@@ -9,15 +9,13 @@ export default {
   resolve: {
     preserveSymlinks: true,
     alias: {
-      '@': path.resolve(__dirname, '../src')
+      '@': path.resolve(__dirname, './src')
     }
   },
   plugins: [
     Vue(),
     Components({
-      dirs: [
-        path.resolve(__dirname, './src/components')
-      ]
+      dirs: [path.resolve(__dirname, './src/components')]
     }),
     Pages(),
     createSvgIconsPlugin({
