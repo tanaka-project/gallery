@@ -1,15 +1,13 @@
 import { createApp } from 'vue'
 import { createHead } from '@vueuse/head'
 import { createRouter, createWebHistory } from 'vue-router'
-import PrimeVue from 'primevue/config'
 
 import App from './App.vue'
 import routes from '~pages'
+import useFramework from '@/modules/framework'
 
 import 'normalize.css'
-import 'primevue/resources/themes/lara-dark-purple/theme.css'
-import 'primevue/resources/primevue.min.css'
-import 'primeicons/primeicons.css'
+import '@/styles/main.css'
 import 'virtual:svg-icons-register'
 
 const app = createApp(App)
@@ -19,7 +17,7 @@ const router = createRouter({
   routes
 })
 
+useFramework(app)
 app.use(head)
 app.use(router)
-app.use(PrimeVue, { inputStyle: 'filled' })
 app.mount('#app')
