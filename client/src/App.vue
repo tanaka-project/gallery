@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useHead } from '@vueuse/head'
+import Header from './components/theHeader.vue'
+import TheHeader from './components/theHeader.vue'
 useHead({
   title: 'Tanaka Gallery',
   // meta: [
@@ -20,5 +22,6 @@ useHead({
 </script>
 
 <template>
+  <TheHeader />
   <RouterView />
 </template>

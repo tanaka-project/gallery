@@ -9,6 +9,7 @@ declare module '@vue/runtime-core' {
     Ka: typeof import('./src/components/ka.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    TheHeader: typeof import('./src/components/theHeader.vue')['default']
   }
 }
 
