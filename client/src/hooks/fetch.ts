@@ -14,4 +14,15 @@ const useApi = createFetch({
   }
 })
 
+export function useGet(
+  path: string,
+  params?: ConstructorParameters<typeof URLSearchParams>[0]
+) {
+  return useApi(`${path}${params ? '?' : ''}${new URLSearchParams(params)}`)
+}
+
+export function usePost(path: string, params?: unknown) {
+  return useApi(path).post(params)
+}
+
 export default useApi
