@@ -18,7 +18,7 @@ function redoFetch(url: string, data = {}, method = 'GET') {
 }
 
 const useApi = createFetch({
-  baseUrl: import.meta.env.VITE_API_URL,
+  //baseUrl: import.meta.env.VITE_API_URL,
   options: {
     async beforeFetch({ options }) {
       console.log('beforeFetch', options)
@@ -29,6 +29,7 @@ const useApi = createFetch({
     },
     async onFetchError({ data, response }) {
       if (response && response.status === 401) {
+        console.log('onFetchError', data, response)
         await authStore.refreshTokens()
         try {
           const reResponse = await redoFetch(
@@ -47,8 +48,8 @@ const useApi = createFetch({
     }
   },
   fetchOptions: {
-    mode: 'cors',
-    credentials: 'include'
+    mode: 'cors'
+    // credentials: 'include'
   }
 })
 

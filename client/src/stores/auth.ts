@@ -3,7 +3,7 @@ import axios from 'axios'
 import { router } from '@/main'
 
 axios.defaults.baseURL = import.meta.env.VITE_API_URL
-axios.defaults.withCredentials = true
+// axios.defaults.withCredentials = true
 
 export const useAuthStore = defineStore({
   id: 'auth',
