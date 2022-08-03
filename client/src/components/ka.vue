@@ -3,10 +3,11 @@ import { ref, watch } from 'vue'
 
 const props = withDefaults(
   defineProps<{
-    drawn: boolean
+    drawn?: boolean
     stagger?: number
   }>(),
   {
+    drawn: true,
     stagger: 75
   }
 )
