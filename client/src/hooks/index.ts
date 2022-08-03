@@ -1,1 +1,1 @@
-export { default as useApi } from './fetch'
+export * from './fetch'

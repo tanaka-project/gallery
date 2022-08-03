@@ -1,9 +1,18 @@
 <script setup lang="ts">
+import { useAuthStore } from '@/stores/auth'
+
+const authStore = useAuthStore()
 </script>
 
 <template>
   <header style="height: 60px;">
-    <Ka height="100%" />
+    <router-link to="/">
+      <Ka height="100%" />
+    </router-link>
     Tanaka Gallery
+    <TButton
+      label="Logout"
+      @click="authStore.logout"
+    />
   </header>
 </template>

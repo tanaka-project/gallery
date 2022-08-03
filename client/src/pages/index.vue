@@ -1,18 +1,11 @@
 <script setup lang="ts">
-import { useApi } from '@/hooks'
-import { reactive, ref } from 'vue'
+import { useAuthStore } from '@/stores/auth'
+import { ref } from 'vue'
 
-const loginData = reactive({
-  result: {}
-})
+const authStore = useAuthStore()
 
 function handleLogin(credentials: { email: string; password: string }) {
-  const result = useApi('/auth/').post({
-    request: 'login',
-    ...credentials
-  })
-
-  loginData.result = result
+  authStore.login(credentials)
 }
 
 const drawn = ref(false)

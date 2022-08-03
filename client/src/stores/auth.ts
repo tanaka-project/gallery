@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import axios from 'axios'
-import router from '@/router'
+import { router } from '@/main'
+
+axios.defaults.baseURL = import.meta.env.VITE_API_URL
 
 export const useAuthStore = defineStore({
   id: 'auth',
@@ -11,12 +13,11 @@ export const useAuthStore = defineStore({
     username: localStorage.getItem('username') || ''
   }),
   actions: {
-    async login(email, password) {
+    async login(credentials: { email: string; password: string }) {
       try {
         const { data: d } = await axios.post('auth.php', {
           request: 'login',
-          email: email,
-          password: password
+          ...credentials
         })
         localStorage.setItem('token', d.access_token)
         localStorage.setItem('user_id', d.user.id)
@@ -73,7 +74,7 @@ export const useAuthStore = defineStore({
         localStorage.removeItem('user_id')
         localStorage.removeItem('username')
         this.$patch({
-          authStatus: error,
+          authStatus: error as string,
           token: '',
           user_id: '',
           username: ''
@@ -82,9 +83,9 @@ export const useAuthStore = defineStore({
       }
     },
     validateToken() {
-      var base64Url = this.token.split('.')[1]
-      var base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
-      var jsonPayload = decodeURIComponent(
+      const base64Url = this.token.split('.')[1]
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
+      const jsonPayload = decodeURIComponent(
         atob(base64)
           .split('')
           .map(function (c) {
@@ -97,7 +98,7 @@ export const useAuthStore = defineStore({
         return false
       } else return true
     },
-    setUsername(username) {
+    setUsername(username: string) {
       localStorage.setItem('username', username)
       this.$patch({
         username: username
