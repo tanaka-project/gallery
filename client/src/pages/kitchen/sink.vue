@@ -1,3 +1,9 @@
+<route>
+name: kksink
+meta:
+  title: Sink
+</route>
+
 <script setup lang="ts">
 import { useGet, usePost } from '@/hooks/fetch'
 

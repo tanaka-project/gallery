@@ -79,8 +79,7 @@ export const useAuthStore = defineStore({
           user_id: '',
           username: ''
         })
-        router.push('/login')
-        throw new Error('refreshToken ERROR')
+        router.push({ name: 'signin' })
       }
     },
     validateToken() {

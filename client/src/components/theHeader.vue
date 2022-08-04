@@ -10,15 +10,26 @@ const authStore = useAuthStore()
       <Ka height="100%" />
     </router-link>
     Tanaka Gallery
-    <router-link to="/kksink">
+    <router-link :to="{ name: 'kksink' }">
       <TButton label="Sink" />
     </router-link>
     <router-link :to="{ name: 'authsink' }">
-      <TButton label="AUTHSINK" />
+      <TButton label="Fridge" />
+    </router-link>
+    <router-link :to="{ name: 'realtrash' }">
+      <TButton label="Trash Can" />
     </router-link>
     <TButton
-      label="Logout"
+      v-if="authStore.isLoggedIn"
+      label="Sign Out"
+      class="p-button-danger"
       @click="authStore.logout"
     />
+    <router-link
+      v-else
+      :to="{ name: 'signin' }"
+    >
+      <TButton label="Sign In" />
+    </router-link>
   </header>
 </template>

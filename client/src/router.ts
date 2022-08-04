@@ -22,7 +22,7 @@ router.beforeEach((to, _, next) => {
       }
     } else {
       next({
-        path: '/login'
+        path: '/signin'
         // query: { redirect: to.fullPath } TODO LOL
       })
     }
