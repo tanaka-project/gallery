@@ -25,7 +25,7 @@ export const useAuthStore = defineStore({
         this.$patch({
           token: d.access_token,
           authStatus: 'success',
-          user_id: d.user.id,
+          user_id: d.user.user_id,
           username: d.user.username
         })
       } catch (error) {
@@ -60,12 +60,12 @@ export const useAuthStore = defineStore({
           token: localStorage.getItem('token')
         })
         localStorage.setItem('token', d.access_token)
-        localStorage.setItem('user_id', d.user.id)
+        localStorage.setItem('user_id', d.user.user_id)
         localStorage.setItem('username', d.user.username)
         this.$patch({
           token: d.access_token,
           authStatus: 'success',
-          user_id: d.user.id,
+          user_id: d.user.user_id,
           username: d.user.username
         })
       } catch (error) {
