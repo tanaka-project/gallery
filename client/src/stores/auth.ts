@@ -49,7 +49,7 @@ export const useAuthStore = defineStore({
           user_id: '',
           username: ''
         })
-        router.push('/login')
+        router.push('/')
       } catch (error) {
         throw new Error('logout ERROR')
       }

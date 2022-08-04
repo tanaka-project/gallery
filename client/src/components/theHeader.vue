@@ -10,6 +10,9 @@ const authStore = useAuthStore()
       <Ka height="100%" />
     </router-link>
     Tanaka Gallery
+    <router-link to="/kksink">
+      <TButton label="Sink" />
+    </router-link>
     <TButton
       label="Logout"
       @click="authStore.logout"
