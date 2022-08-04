@@ -7,13 +7,21 @@ function getToken() {
   return localStorage.getItem('token')
 }
 
+function buildQueryString(
+  path: string,
+  params?: ConstructorParameters<typeof URLSearchParams>[0]
+) {
+  const hasParams = params && Object.keys(params).length > 0
+  return `${path}${hasParams ? '?' : ''}${new URLSearchParams(params)}`
+}
+
 function redoFetch(url: string, data = {}, method = 'GET') {
   return fetch(url, {
     method,
     headers: {
       authorization: getToken()
     } as HeadersInit,
-    body: JSON.stringify(data)
+    body: method === 'GET' ? null : JSON.stringify(data)
   })
 }
 
@@ -21,7 +29,6 @@ const useApi = createFetch({
   //baseUrl: import.meta.env.VITE_API_URL, TODO LOL
   options: {
     async beforeFetch({ options }) {
-      console.log('beforeFetch', options)
       options.headers = {
         authorization: getToken()
       } as HeadersInit
@@ -29,16 +36,16 @@ const useApi = createFetch({
     },
     async onFetchError({ data, response }) {
       if (response && response.status === 401) {
-        console.log('onFetchError', data, response)
-        await authStore.refreshTokens()
+        const errorData = JSON.parse(data)
         try {
+          await authStore.refreshTokens()
           const reResponse = await redoFetch(
             response.url,
-            data.input,
-            data.method
+            { request: errorData.request, ...errorData.data },
+            errorData.method
           )
-          const jsonData = await reResponse.json()
-          return { data: jsonData, response: reResponse }
+          const reData = await reResponse.text()
+          return { data: reData, response: reResponse }
         } catch (error) {
           console.error(error)
           authStore.logout()
@@ -49,7 +56,6 @@ const useApi = createFetch({
   },
   fetchOptions: {
     mode: 'cors'
-    // credentials: 'include'
   }
 })
 
@@ -57,7 +63,7 @@ export function useGet<T>(
   path: string,
   params?: ConstructorParameters<typeof URLSearchParams>[0]
 ) {
-  return useApi<T>(`${path}${params ? '?' : ''}${new URLSearchParams(params)}`)
+  return useApi<T>(buildQueryString(path, params))
 }
 
 export function usePost<T>(path: string, params?: unknown) {
