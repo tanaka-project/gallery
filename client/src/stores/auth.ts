@@ -20,7 +20,7 @@ export const useAuthStore = defineStore({
           ...credentials
         })
         localStorage.setItem('token', d.access_token)
-        localStorage.setItem('user_id', d.user.id)
+        localStorage.setItem('user_id', d.user.user_id)
         localStorage.setItem('username', d.user.username)
         this.$patch({
           token: d.access_token,
