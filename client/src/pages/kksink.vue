@@ -23,7 +23,9 @@ async function testPostAPI() {
 
 async function testPostAuthAPI() {
   const apiresult = await usePost('/api/', {
-    request: 'test-auth'
+    request: 'test-auth',
+    neco: 'testik',
+    jeste_neco: 'fff'
   })
   console.log(apiresult.data.value)
 }
@@ -44,7 +46,7 @@ console.log('FUCK')
       class="mr-1"
       @click="testGetAuthAPI"
     >
-      test GET authAPI
+      test GET auth API
     </TButton>
     <TButton
       class="mr-1"
@@ -53,7 +55,7 @@ console.log('FUCK')
       test POST API
     </TButton>
     <TButton @click="testPostAuthAPI">
-      test POST API
+      test POST auth API
     </TButton>
   </div>
 </template>
