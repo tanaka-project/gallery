@@ -40,15 +40,8 @@ export default function ({ mode }) {
         google: {
           families: [
             {
-              name: 'IBM Plex Mono'
-            },
-            {
               name: 'IBM Plex Sans',
               styles: 'wght@400;600'
-            },
-            {
-              name: 'Josefin Sans',
-              styles: 'wght@400..700'
             }
           ]
         }
