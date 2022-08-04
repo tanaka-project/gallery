@@ -18,7 +18,7 @@ function redoFetch(url: string, data = {}, method = 'GET') {
 }
 
 const useApi = createFetch({
-  //baseUrl: import.meta.env.VITE_API_URL,
+  //baseUrl: import.meta.env.VITE_API_URL, TODO LOL
   options: {
     async beforeFetch({ options }) {
       console.log('beforeFetch', options)

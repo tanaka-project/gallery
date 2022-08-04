@@ -9,6 +9,7 @@ import { defineConfig, loadEnv } from 'vite'
 export default function ({ mode }) {
   process.env = { ...process.env, ...loadEnv(mode, process.cwd()) }
   return defineConfig({
+    // @TODO use real base url in production
     server: {
       proxy: {
         '/api': {
@@ -16,7 +17,8 @@ export default function ({ mode }) {
           rewrite: (path) => path.replace(/^\/api/, '')
         },
         '/auth': {
-          target: `${process.env.VITE_API_URL}/auth`
+          target: `${process.env.VITE_API_URL}/auth`,
+          rewrite: (path) => path.replace(/^\/auth/, '')
         }
       }
     },

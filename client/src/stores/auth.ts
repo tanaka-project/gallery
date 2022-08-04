@@ -2,8 +2,7 @@ import { defineStore } from 'pinia'
 import axios from 'axios'
 import { router } from '@/main'
 
-axios.defaults.baseURL = import.meta.env.VITE_API_URL
-// axios.defaults.withCredentials = true
+// axios.defaults.baseURL = import.meta.env.VITE_API_URL TODO LOL
 
 export const useAuthStore = defineStore({
   id: 'auth',
@@ -16,7 +15,7 @@ export const useAuthStore = defineStore({
   actions: {
     async login(credentials: { email: string; password: string }) {
       try {
-        const { data: d } = await axios.post('auth.php', {
+        const { data: d } = await axios.post('/auth', {
           request: 'login',
           ...credentials
         })
@@ -35,7 +34,7 @@ export const useAuthStore = defineStore({
     },
     async logout() {
       try {
-        await axios.post('../../auth.php', {
+        await axios.post('/auth', {
           request: 'logout',
           user_id: localStorage.getItem('user_id')
         })
@@ -56,7 +55,7 @@ export const useAuthStore = defineStore({
     },
     async refreshTokens() {
       try {
-        const { data: d } = await axios.post('auth.php', {
+        const { data: d } = await axios.post('/auth', {
           request: 'refresh_tokens',
           token: localStorage.getItem('token')
         })
