@@ -33,7 +33,9 @@ export default function ({ mode }) {
       Components({
         dirs: [path.resolve(__dirname, './src/components')]
       }),
-      Pages(),
+      Pages({
+        routeBlockLang: 'yaml'
+      }),
       createSvgIconsPlugin({
         iconDirs: [path.resolve(__dirname, './src/icons')],
         symbolId: 'icon-[dir]-[name]'

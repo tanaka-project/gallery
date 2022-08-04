@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import axios from 'axios'
-import { router } from '@/main'
+import { router } from '@/router'
 
 // axios.defaults.baseURL = import.meta.env.VITE_API_URL TODO LOL
 
@@ -79,6 +79,7 @@ export const useAuthStore = defineStore({
           user_id: '',
           username: ''
         })
+        router.push('/login')
         throw new Error('refreshToken ERROR')
       }
     },
@@ -106,9 +107,6 @@ export const useAuthStore = defineStore({
     }
   },
   getters: {
-    authStatus(state) {
-      return state.authStatus
-    },
     isLoggedIn(state) {
       return !!state.token
     }

@@ -13,6 +13,9 @@ const authStore = useAuthStore()
     <router-link to="/kksink">
       <TButton label="Sink" />
     </router-link>
+    <router-link :to="{ name: 'authsink' }">
+      <TButton label="AUTHSINK" />
+    </router-link>
     <TButton
       label="Logout"
       @click="authStore.logout"
