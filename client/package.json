@@ -2,7 +2,7 @@
   "private": true,
   "scripts": {
     "build": "vite build",
-    "dev": "vite",
+    "dev": "vite --host",
     "lint:eslint": "eslint src/**/*.{ts,vue}",
     "lint:stylelint": "stylelint **/*.{css,vue}",
     "preview": "vite preview"
