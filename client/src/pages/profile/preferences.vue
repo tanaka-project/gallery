@@ -1,8 +1,8 @@
 <route>
-name:
+name: profile/preference
 meta:
-  title: ...
-  requiresAuth: false
+  title: Profile preferences
+  requiresAuth: true
 </route>
 
 <script setup lang="ts">
@@ -10,6 +10,6 @@ meta:
 
 <template>
   <div>
-    ...
+    <h1>Your profile preferences</h1>
   </div>
 </template>

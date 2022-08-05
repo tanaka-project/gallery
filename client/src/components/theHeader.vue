@@ -19,6 +19,14 @@ const authStore = useAuthStore()
     <router-link :to="{ name: 'realtrash' }">
       <TButton label="Trash Can" />
     </router-link>
+    <router-link
+      v-if="authStore.isLoggedIn"
+      :to="{ name: 'profile/preference' }"
+      class="ml-2"
+    >
+      {{ authStore.username }}
+    </router-link>
+
     <TButton
       v-if="authStore.isLoggedIn"
       label="Sign Out"
