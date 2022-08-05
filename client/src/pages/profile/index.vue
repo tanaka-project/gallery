@@ -1,5 +1,5 @@
 <route>
-name:
+name: profile
 meta:
   title: ...
   requiresAuth: false
