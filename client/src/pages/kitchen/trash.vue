@@ -8,6 +8,7 @@ meta:
 import { ref } from 'vue'
 
 const drawn = ref(false)
+const reverse = ref(false)
 setTimeout(() => {
   drawn.value = true
 }, 100)
@@ -18,8 +19,13 @@ setTimeout(() => {
     v-model="drawn"
     :binary="true"
   />
+  <TCheckbox
+    v-model="reverse"
+    :binary="true"
+  />
   <ka
     :drawn="drawn"
+    :reverse="reverse"
     height="150"
   />
   <PillContainer
