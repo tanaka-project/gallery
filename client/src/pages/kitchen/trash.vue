@@ -22,4 +22,23 @@ setTimeout(() => {
     :drawn="drawn"
     height="150"
   />
+  <PillContainer
+    :active="2"
+    style="margin: auto;"
+  >
+    <PillItem style="padding: 0;">
+      <img
+        src="//placekitten.com/60/60"
+        style="border-radius: 999em;"
+      >
+    </PillItem>
+    <PillItem>THICCCCCCCCCCCCCCCCCCCCCCCC</PillItem>
+    <PillItem>
+      <input
+        id="test"
+        type="text"
+        name="test"
+      >
+    </PillItem>
+  </PillContainer>
 </template>

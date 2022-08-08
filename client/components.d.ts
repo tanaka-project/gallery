@@ -7,6 +7,8 @@ declare module '@vue/runtime-core' {
   export interface GlobalComponents {
     Auth: typeof import('./src/components/auth.vue')['default']
     Ka: typeof import('./src/components/ka.vue')['default']
+    PillContainer: typeof import('./src/components/pill/pillContainer.vue')['default']
+    PillItem: typeof import('./src/components/pill/pillItem.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     TheHeader: typeof import('./src/components/theHeader.vue')['default']
