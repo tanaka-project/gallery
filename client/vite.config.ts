@@ -1,5 +1,6 @@
 import * as path from 'path'
 import Vue from '@vitejs/plugin-vue'
+import { createHtmlPlugin } from 'vite-plugin-html'
 import Pages from 'vite-plugin-pages'
 import Components from 'unplugin-vue-components/vite'
 import { VitePluginFonts } from 'vite-plugin-fonts'
@@ -30,6 +31,15 @@ export default function ({ mode }) {
     },
     plugins: [
       Vue(),
+      createHtmlPlugin({
+        minify: true,
+        entry: '/src/main.ts',
+        inject: {
+          data: {
+            icon: mode === 'production' ? 'icon' : 'icon-dev'
+          }
+        }
+      }),
       Components({
         dirs: [path.resolve(__dirname, './src/components')]
       }),
@@ -44,8 +54,8 @@ export default function ({ mode }) {
         google: {
           families: [
             {
-              name: 'IBM Plex Sans',
-              styles: 'wght@400;600'
+              name: 'Sora',
+              styles: 'wght@400..600'
             }
           ]
         }

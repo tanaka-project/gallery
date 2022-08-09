@@ -1,0 +1,13 @@
+{
+  "name": "Tanaka Gallery",
+  "short_name": "Tanaka",
+  "description": "Tidy image board client with advanced sharing.",
+  "display": "standalone",
+  "theme_color": "#E96571",
+  "background_color": "#1A1F2D",
+  "start_url": "/",
+  "icons": [
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}

@@ -42,6 +42,7 @@
     "unplugin-vue-components": "^0.20.1",
     "vite": "^2.9.12",
     "vite-plugin-fonts": "^0.5.0",
+    "vite-plugin-html": "^3.2.0",
     "vite-plugin-pages": "^0.24.2",
     "vite-plugin-svg-icons": "^2.0.1",
     "vue-tsc": "^0.38.1"
