@@ -30,8 +30,9 @@ function animate(options?: {
   } = options || {}
   const l = self.value?.querySelectorAll('path, .skirt').length || 0
 
-  const reverseOffset = (el: SVGPathElement) =>
-    2 * el.getTotalLength() - anime.setDashoffset(el)
+  const o = (mult: number) => {
+    return (el: SVGPathElement) => anime.setDashoffset(el) * mult
+  }
 
   const stagger = (el: SVGElement | HTMLElement, i: number) => {
     const orderedIndex = el.dataset.order ? parseInt(el.dataset.order) : i
@@ -39,9 +40,9 @@ function animate(options?: {
     return animationIndex * props.stagger
   }
 
-  let fromTo = reverse ? [reverseOffset, 0] : [anime.setDashoffset, 0]
+  let fromTo = reverse ? [o(1), o(2)] : [o(1), o(0)]
   if (erase) {
-    fromTo = reverse ? [0, anime.setDashoffset] : [0, reverseOffset]
+    fromTo = reverse ? [o(0), o(1)] : [o(2), o(1)]
   }
 
   const rotationAmount = 30
