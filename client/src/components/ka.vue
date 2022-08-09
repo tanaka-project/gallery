@@ -28,7 +28,6 @@ function animate(options?: {
   const stagger = (el: SVGElement | HTMLElement, i: number) => {
     const orderedIndex = el.dataset.order ? parseInt(el.dataset.order) : i
     const animationIndex = reverse ? l - orderedIndex : orderedIndex
-    console.log(el, orderedIndex, animationIndex)
     return animationIndex * props.stagger
   }
 
