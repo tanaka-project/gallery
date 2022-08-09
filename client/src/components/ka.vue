@@ -7,11 +7,13 @@ const self = ref<SVGElement>()
 const props = withDefaults(
   defineProps<{
     drawn?: boolean
+    duration?: number
     stagger?: number
     reverse?: boolean
   }>(),
   {
     drawn: true,
+    duration: 500,
     stagger: 75
   }
 )
@@ -21,10 +23,16 @@ function animate(options?: {
   reverse?: boolean
   duration?: number
 }) {
-  const { erase = false, reverse = false, duration = 500 } = options || {}
+  const {
+    erase = false,
+    reverse = false,
+    duration = props.duration
+  } = options || {}
   const l = self.value?.querySelectorAll('path, .skirt').length || 0
-  const reverseOffset = (el: Parameters<typeof anime.setDashoffset>[0]) =>
-    -1 * anime.setDashoffset(el)
+
+  const reverseOffset = (el: SVGPathElement) =>
+    2 * el.getTotalLength() - anime.setDashoffset(el)
+
   const stagger = (el: SVGElement | HTMLElement, i: number) => {
     const orderedIndex = el.dataset.order ? parseInt(el.dataset.order) : i
     const animationIndex = reverse ? l - orderedIndex : orderedIndex
