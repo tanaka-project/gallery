@@ -8,7 +8,9 @@ export const router = createRouter({
 })
 
 router.afterEach((to) => {
-  document.title = to.meta.title as string
+  const routeTitle = to.meta.title
+  const appName = import.meta.env.VITE_APP_NAME
+  document.title = routeTitle ? `${routeTitle} – ${appName}` : appName
 })
 
 router.beforeEach((to, _, next) => {
