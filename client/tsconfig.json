@@ -12,6 +12,7 @@
     "isolatedModules": true,
     "esModuleInterop": true,
     "lib": ["esnext", "dom"],
+    "types": ["vite-plugin-svg-icons/client"],
     "skipLibCheck": true,
     "baseUrl": ".",
     "paths": {

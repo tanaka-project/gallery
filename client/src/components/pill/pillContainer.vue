@@ -10,7 +10,7 @@ const props = withDefaults(
   }>(),
   {
     active: 0,
-    resizeDuration: 500
+    resizeDuration: 300
   }
 )
 
@@ -22,7 +22,7 @@ provide('pill-items', items)
 
 function resizeToFit(activeIndex: number, instant = false) {
   const duration = instant ? 0 : props.resizeDuration
-  const easing = 'easeInOutExpo'
+  const easing = 'easeInOutCubic'
   const index = Math.max(0, Math.min(activeIndex, items.value.length - 1))
   const itemWidths = items.value.map(
     (item) => item.el.getBoundingClientRect().width
@@ -72,7 +72,7 @@ watch(
 
 <style>
 .pill-container-wrapper {
-  background: salmon;
+  background: rgb(240, 87, 70);
   overflow: hidden;
   border-radius: 999em;
   width: 0;
