@@ -1,39 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
 import anime, { AnimeInstance } from 'animejs'
+import { storeToRefs } from 'pinia'
+import { useUiStore, Mode } from '@/stores/ui'
 
-enum Mode {
-  Home,
-  Closed,
-  Search
-}
+import { Home, Search } from '@/components/panels'
 
-const mode = ref(Mode.Closed)
+const uiState = useUiStore()
+const { isOpen } = storeToRefs(uiState)
+const activePanel = computed(() =>
+  uiState.activePanelMode === Mode.Search ? Search : Home
+)
 
 const chrome = ref<HTMLElement>()
 const container = ref<HTMLElement>()
-const panel = ref<HTMLElement>()
-const toggle = ref<HTMLElement>()
-
-let lastPanel = Mode.Home
-const activePanel = computed<string>(() => {
-  const m = mode.value
-  if (m == Mode.Home || m == Mode.Search) {
-    lastPanel = m
-  }
-  switch (lastPanel) {
-    case Mode.Home:
-      return 'homePanel'
-    case Mode.Search:
-      return 'searchPanel'
-    default:
-      return 'homePanel'
-  }
-})
-
-const isOpen = computed(() => mode.value != Mode.Closed)
 
 const swipeCloseVelocity = -20
+const swipeReboundVelocity = -10
 const proximityCloseDistance = 50
 
 // LERP
@@ -45,7 +28,7 @@ function tLerp(el: HTMLElement) {
   const current = parseInt(anime.get(el, 'translateY') as string)
   const next = (1 - lerpAlpha) * current + lerpAlpha * tLerpTarget
   anime.set(el, { translateY: next, translateX: '-50%' })
-  if (Math.abs(tLerpTarget - next) < 2) {
+  if (Math.abs(tLerpTarget - current) < 1) {
     anime.set(el, { translateY: tLerpTarget, translateX: '-50%' })
     lerping = false
     return
@@ -53,10 +36,12 @@ function tLerp(el: HTMLElement) {
   requestAnimationFrame(() => tLerp(el))
 }
 
-watch(isOpen, (isOpen) => {
+let scrollAni: AnimeInstance
+let rebounding = false
+function animatePanel(isOpen: boolean, callback?: () => void) {
   const c = container.value
-  if (isOpen && c) {
-    //anime.set(c, { scrollTop: c.getBoundingClientRect().height / 2 })
+  if (!c) throw new Error('container is not set')
+  if (isOpen) {
     anime({
       targets: c,
       scrollTop: [
@@ -67,6 +52,29 @@ watch(isOpen, (isOpen) => {
       easing: 'easeOutExpo',
       duration: 500
     })
+  } else {
+    rebounding = false
+    if (scrollAni) scrollAni.pause()
+    anime({
+      targets: c,
+      scrollTop: 0,
+      translateY: '100%',
+      easing: 'easeInQuad',
+      duration: 100,
+      complete() {
+        anime.set(c, { scrollTop: 0 })
+        if (callback) callback()
+      }
+    })
+  }
+}
+
+watch(isOpen, (v) => {
+  animatePanel(v)
+  if (v) {
+    document.body.style.overflow = 'hidden'
+  } else {
+    document.body.style.overflow = 'auto'
   }
 })
 
@@ -83,8 +91,8 @@ onMounted(() => {
   //
   // set up panel full-width animation
   const panelAnimationProps = {
-    w: '90%',
-    br: '10px',
+    w: '95%',
+    br: '20px',
     gs: '10%'
   }
   const ani = anime({
@@ -102,9 +110,7 @@ onMounted(() => {
   })
   //
   // set up scroll handler
-  let scrollAni: AnimeInstance
   let touch = false
-  let rebounding = false
   container.addEventListener('touchstart', () => {
     touch = true
   })
@@ -113,7 +119,7 @@ onMounted(() => {
     touch = false
     if (
       container.scrollTop < ch / 2 &&
-      mode.value != Mode.Closed &&
+      uiState.mode != Mode.Closed &&
       !rebounding
     ) {
       rebounding = true
@@ -150,10 +156,19 @@ onMounted(() => {
       const progress = Math.max(0, Math.min(1, (1 / top) * scrolled))
       ani.seek(progress * ani.duration)
       // pill handler
-      const bgap = parseInt(tstyle.getPropertyValue('margin-bottom'))
-      const tc = parseInt(tstyle.getPropertyValue('height'))
-      const ctop = -container.scrollTop + bgap + tc / 2
-      tLerpTarget = Math.max(-ch + top, Math.min(0, ctop))
+      const pillStartMargin = parseInt(
+        tstyle.getPropertyValue('margin-block-start')
+      )
+      const pillEndMargin = parseInt(
+        tstyle.getPropertyValue('margin-block-end')
+      )
+      const pillHeight = parseInt(tstyle.getPropertyValue('height'))
+      const pillTargetTop =
+        -container.scrollTop + pillEndMargin + pillHeight / 2
+      tLerpTarget = Math.max(
+        -ch + pillStartMargin + pillHeight + pillEndMargin,
+        Math.min(0, pillTargetTop)
+      )
       if (!lerping) tLerp(toggle)
       //
       // close handler
@@ -163,31 +178,21 @@ onMounted(() => {
           touchScroll &&
           touch == false) ||
           container.scrollTop <= proximityCloseDistance) &&
-        mode.value != Mode.Closed
+        uiState.mode != Mode.Closed
       ) {
-        mode.value = Mode.Closed
+        uiState.mode = Mode.Closed
         touchScroll = false
         if (scrollAni) scrollAni.pause()
-        anime({
-          targets: container,
-          scrollTop: 0,
-          translateY: '100%',
-          easing: 'easeInQuad',
-          duration: 100,
-          complete() {
-            anime.set(container, { scrollTop: 0 })
-            rebounding = false
-          }
-        })
+        animatePanel(false)
       }
       //
       // rebound handler (touch only)
       if (
         container.scrollTop <= ch / 2 &&
-        velocity > swipeCloseVelocity &&
+        velocity > swipeReboundVelocity &&
         touchScroll &&
         touch == false &&
-        mode.value != Mode.Closed &&
+        uiState.mode != Mode.Closed &&
         !rebounding
       ) {
         rebounding = true
@@ -203,6 +208,11 @@ onMounted(() => {
     },
     { passive: true }
   )
+  animatePanel(isOpen.value)
+})
+
+onBeforeUnmount(() => {
+  document.body.style.overflow = 'auto'
 })
 </script>
 
@@ -219,54 +229,53 @@ onMounted(() => {
     >
       <div
         class="panel-pad"
-        aria-hidden
+        aria-hidden="true"
+        @click="uiState.close"
       />
       <div
         ref="panel"
         class="panel"
       >
-        <component :is="activePanel" />
+        <keep-alive>
+          <component :is="activePanel" />
+        </keep-alive>
       </div>
     </div>
     <!-- nav-pill -->
     <PillContainer
       ref="toggle"
       class="nav-pill"
-      :active="mode"
+      :active="uiState.mode"
     >
-      <PillItem>
-        ...avatar
+      <PillItem class="pill-avatar">
+        <Avatar />
       </PillItem>
       <PillItem>
-        <div class="mode-toggles">
-          <button @click="mode = Mode.Home">
-            home
+        <div class="tanaka-mode-toggles">
+          <button @click="uiState.mode = Mode.Home">
+            <Icon name="mode-home" />
           </button>
-          <button @click="mode = Mode.Search">
-            search
+          <button @click="uiState.mode = Mode.Search">
+            <Icon name="mode-search" />
           </button>
         </div>
       </PillItem>
-      <PillItem>
+      <PillItem background="hsl(var(--neutral-light))">
         <input type="text">
       </PillItem>
     </PillContainer>
-    <!-- wide screen parts -->
-    <div class="ws-chrome ws-nav">
-      ...nav
-    </div>
-    <div class="ws-chrome ws-avatar">
-      ...avatar
-    </div>
   </header>
 </template>
 
 <style scoped>
 .chrome-wrapper {
   /* Panel animation variables */
-  --br: 10px;
-  --w: 90%;
+  --w: 95%;
+  --br: 20px;
   --gs: 10%;
+
+  position: fixed;
+  z-index: 999;
 }
 
 .panel-container {
@@ -283,17 +292,19 @@ onMounted(() => {
 
 .panel {
   color: #fff;
-  height: 120vh;
+  min-height: 50vh;
   background-image:
     linear-gradient(
       to bottom,
-      rgb(22 42 88 / 100%) var(--gs),
-      rgb(22 42 88 / 70%)
+      hsl(var(--compl-dark) / 100%) var(--gs),
+      hsl(var(--compl-dark) / 85%)
     );
   margin: 0 auto;
   width: var(--w);
-  border-radius: var(--br);
-  padding: 1em;
+  border-radius: var(--br) var(--br) 0 0;
+  padding-inline: 1em;
+  padding-block: 2em;
+  text-align: center;
 }
 
 .nav-pill {
@@ -301,7 +312,22 @@ onMounted(() => {
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
-  margin-bottom: 2em;
+  margin-block-start: 1em;
+  margin-block-start: calc(var(--safe-top) + 1em);
+  margin-block-end: 2em;
+  margin-block-end: calc(var(--safe-bottom) + 2em);
+  font-size: 1.25em;
+  height: 3em;
+  touch-action: manipulation;
+  box-shadow: 0 0.25em 2em hsl(var(--compl-background) / 100%);
 }
 
+.pill-avatar {
+  height: inherit;
+  aspect-ratio: 1;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 </style>

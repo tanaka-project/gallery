@@ -1,3 +1,15 @@
+<route>
+name: posts
+alias: /posts
+meta:
+  title: Posts
+  nav:
+    icon: page-posts
+    order: 1
+    authOnly: false
+  requiresAuth: false
+</route>
+
 <script setup lang="ts">
 import { ref } from 'vue'
 import ZenBridge, { Danbooru2, Moebooru } from 'zen-bridge'

@@ -7,3 +7,18 @@ declare module '*.vue' {
   const component: DefineComponent<{}, {}, any>
   export default component
 }
+
+import 'vue-router'
+declare module 'vue-router' {
+  interface RouteMeta {
+    // is optional
+    nav?: {
+      icon: string
+      order?: number
+      authOnly?: boolean
+    }
+    // must be declared by every route
+    title: string
+    requiresAuth: boolean
+  }
+}

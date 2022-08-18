@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, provide, watch, onMounted } from 'vue'
+import { ref, provide, watch, computed, onMounted } from 'vue'
 import { IPillItem } from '@/types/common'
 import anime from 'animejs'
 
@@ -20,10 +20,21 @@ const inner = ref<HTMLDivElement>()
 const items = ref<IPillItem[]>([])
 provide('pill-items', items)
 
-function resizeToFit(activeIndex: number, instant = false) {
-  const duration = instant ? 0 : props.resizeDuration
+const activeIndex = () =>
+  Math.max(0, Math.min(props.active, items.value.length - 1))
+
+const activeBackground = computed(() => {
+  const index = activeIndex()
+  if (index < items.value.length) {
+    return items.value[index].background
+  }
+  return undefined
+})
+
+function updatePill() {
+  const duration = props.resizeDuration
   const easing = 'easeInOutCubic'
-  const index = Math.max(0, Math.min(activeIndex, items.value.length - 1))
+  const index = activeIndex()
   const itemWidths = items.value.map(
     (item) => item.el.getBoundingClientRect().width
   )
@@ -42,28 +53,44 @@ function resizeToFit(activeIndex: number, instant = false) {
     duration,
     easing
   })
+
+  const bg = activeBackground.value || ''
+  const transitionEl = wrapper.value?.querySelector<HTMLElement>(
+    '.pill-bg-transition'
+  )
+  const wrap = wrapper.value
+  if (!transitionEl || !wrap) return
+  //
+  transitionEl.style.background = bg
+  anime({
+    targets: transitionEl,
+    opacity: [0, 1],
+    duration,
+    easing,
+    complete() {
+      wrap.style.background = bg
+      transitionEl.style.opacity = '0'
+    }
+  })
 }
 
-onMounted(() => {
-  resizeToFit(props.active, true)
-})
+onMounted(updatePill)
 
-watch(
-  () => props.active,
-  (active) => {
-    resizeToFit(active)
-  }
-)
+watch(() => props.active, updatePill)
 </script>
 
 <template>
   <div
     ref="wrapper"
-    class="pill-container-wrapper"
+    class="tanaka-floating-pill pill-container-wrapper"
   >
     <div
+      class="pill-bg-transition"
+      aria-hidden="true"
+    />
+    <div
       ref="inner"
-      class="pill-container-inner"
+      class="tanaka-floating-pill-flex-layout pill-container-inner"
     >
       <slot />
     </div>
@@ -72,17 +99,18 @@ watch(
 
 <style>
 .pill-container-wrapper {
-  background: rgb(240, 87, 70);
-  overflow: hidden;
-  border-radius: 999em;
   width: 0;
   will-change: width;
 }
 
-.pill-container-inner {
-  display: flex;
-  width: max-content;
-  align-items: center;
-  justify-content: center;
+.pill-bg-transition {
+  background: var(--default-bg);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
 }
 </style>

@@ -1,0 +1,30 @@
+:root {
+  /* Tanaka colors */
+  --primary-dark: 355deg 75% 66%;
+  --primary-light: 6deg 84% 75%;
+  --accent: 359deg 44% 38%;
+  --neutral-light: 34deg 16% 96%;
+  --compl: 223deg 31% 44%;
+  --compl-dark: 224deg 30% 29%;
+  --compl-background: 224deg 27% 14%;
+  --primary-gradient: linear-gradient(to bottom, hsl(var(--primary-light)), hsl(var(--primary-dark)));
+
+  /* Sunset Orange styles */
+  --aqua: 173deg 38% 52%;
+  --aer: 170deg 43% 72%;
+  --terra: 71deg 21% 68%;
+  --lux: 22deg 92% 72%;
+  --ignis: 21deg 89% 62%;
+}
+
+.grad-type {
+  color: hsl(var(--primary-light));
+}
+
+@supports (background-clip: text) {
+  .grad-type {
+    background: linear-gradient(180deg, #ffcfca 0%, #f37c87 100%);
+    background-clip: text;
+    color: transparent !important;
+  }
+}

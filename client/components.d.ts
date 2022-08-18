@@ -6,15 +6,24 @@ import '@vue/runtime-core'
 declare module '@vue/runtime-core' {
   export interface GlobalComponents {
     Auth: typeof import('./src/components/auth.vue')['default']
+    Avatar: typeof import('./src/components/avatar.vue')['default']
+    HomePanel: typeof import('./src/components/panels/homePanel.vue')['default']
+    'HomePanel copy': typeof import('./src/components/panels/homePanel copy.vue')['default']
     Icon: typeof import('./src/components/icon.vue')['default']
     Ka: typeof import('./src/components/ka.vue')['default']
+    Modal: typeof import('./src/components/modal.vue')['default']
+    Navigation: typeof import('./src/components/navigation.vue')['default']
     OverlayPanel: typeof import('./src/components/overlayPanel.vue')['default']
     PillContainer: typeof import('./src/components/pill/pillContainer.vue')['default']
     PillItem: typeof import('./src/components/pill/pillItem.vue')['default']
+    Pins: typeof import('./src/components/pins.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    SearchPanel: typeof import('./src/components/panels/searchPanel.vue')['default']
     TheHeader: typeof import('./src/components/theHeader.vue')['default']
-    TheChrome: typeof import('./src/components/theChrome.vue')['default']
+    TheMobileInterface: typeof import('./src/components/theMobileInterface.vue')['default']
+    UiPanelHome: typeof import('./src/components/panels/uiPanelHome.vue')['default']
+    UiPanelSearch: typeof import('./src/components/panels/uiPanelSearch.vue')['default']
   }
 }
 

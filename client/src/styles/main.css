@@ -1,3 +1,6 @@
+@import "./color.css";
+@import "./component-common.css";
+
 * {
   font-family:
     Sora,
@@ -11,4 +14,20 @@
     "Apple Color Emoji",
     "Segoe UI Emoji",
     "Segoe UI Symbol";
+}
+
+:root {
+  /* Insets */
+  --safe-top: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-bottom);
+  --safe-left: env(safe-area-inset-left);
+  --safe-right: env(safe-area-inset-right);
+
+  /* Dimensions */
+  --header-height: 5em;
+}
+
+body {
+  background-color: hsl(var(--compl-background));
+  color: hsl(var(--neutral-light));
 }

@@ -12,6 +12,8 @@ const reverse = ref(false)
 setTimeout(() => {
   drawn.value = true
 }, 100)
+
+const pillIndex = ref(1)
 </script>
 
 <template>
@@ -29,17 +31,33 @@ setTimeout(() => {
     height="150"
   />
   <PillContainer
-    :active="2"
-    style="margin: auto;"
+    :active="pillIndex"
+    class="nav-pill"
   >
     <PillItem style="padding: 0;">
       <img
-        src="//placekitten.com/60/60"
+        src="//placekitten.com/64/64"
         style="border-radius: 999em;"
+        @click="pillIndex = 1"
       >
     </PillItem>
-    <PillItem>THICCCCCCCCCCCCCCCCCCCCCCCC</PillItem>
     <PillItem>
+      <div class="core-nav">
+        <Icon
+          name="home-2"
+          @click="pillIndex = 0"
+        />
+        <Icon
+          name="search-normal"
+          @click="pillIndex = 2"
+        />
+      </div>
+    </PillItem>
+    <PillItem>
+      <Icon
+        name="arrow-left-2"
+        @click="pillIndex = 1"
+      />
       <input
         id="test"
         type="text"
@@ -47,4 +65,23 @@ setTimeout(() => {
       >
     </PillItem>
   </PillContainer>
+  <Icon name="setting-2" />
 </template>
+
+<style scoped>
+.nav-pill {
+  font-size: 1.5rem;
+  position: fixed;
+  bottom: 1em;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  touch-action: manipulation;
+}
+
+.core-nav {
+  color: white;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1em;
+}
+</style>

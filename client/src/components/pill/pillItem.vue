@@ -2,6 +2,15 @@
 import { ref, inject, onMounted, Ref } from 'vue'
 import { IPillItem } from '@/types/common'
 
+const props = withDefaults(
+  defineProps<{
+    background?: string
+  }>(),
+  {
+    background: undefined
+  }
+)
+
 // This is wrong and should use InjectionKey Symbol but TS is an idiot or something
 const items = inject('pill-items', ref([])) as Ref<IPillItem[]>
 const self = ref<HTMLDivElement>()
@@ -9,7 +18,8 @@ const self = ref<HTMLDivElement>()
 onMounted(() => {
   if (self.value) {
     items.value.push({
-      el: self as Ref<HTMLDivElement>
+      el: self as Ref<HTMLDivElement>,
+      background: props.background
     })
   }
 })

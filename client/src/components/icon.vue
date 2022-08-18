@@ -13,7 +13,7 @@ const props = withDefaults(
     prefix: 'icon',
     color: 'inherit',
     size: '1em',
-    thickness: '2px'
+    thickness: '2'
   }
 )
 
@@ -22,6 +22,7 @@ const symbolId = computed(() => `#${props.prefix}-${props.name}`)
 
 <template>
   <svg
+    class="icon"
     viewBox="0 0 24 24"
     aria-hidden="true"
     :height="size ? size : undefined"

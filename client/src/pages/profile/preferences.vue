@@ -1,8 +1,12 @@
 <route>
 name: profile/preference
 meta:
-  title: Profile preferences
-  requiresAuth: true
+  title: Preferences
+  nav:
+    icon: page-preferences
+    order: 6
+    authOnly: false
+  requiresAuth: false
 </route>
 
 <script setup lang="ts">
