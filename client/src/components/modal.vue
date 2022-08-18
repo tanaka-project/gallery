@@ -19,11 +19,12 @@ const position = computed(() => {
   const insetKeyBlock = y > 50 ? 'inset-block-end' : 'inset-block-start'
   const [dx, dy] = [x, y].map((v) => (v > 50 ? 100 - v : v))
   const [mx, my] = [x, y].map((v) => Math.abs(v - 50) / 50)
+  const [tx, ty] = [x, y].map((v) => (v > 50 ? 100 - v : -v))
   return {
     [insetKeyInline]: `${dx}%`,
     [insetKeyBlock]: `${dy}%`,
     'margin': `${my}em ${mx}em`,
-    'transform': `translate(-${dx}%, -${dy}%)`,
+    'transform': `translate(${tx}%, ${ty}%)`,
     'transform-origin': `${x}% ${y}%`
   }
 })
