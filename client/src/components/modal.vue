@@ -15,10 +15,15 @@ const props = withDefaults(
 
 const position = computed(() => {
   const [x, y] = props.dock
+  const insetKeyInline = x > 50 ? 'inset-inline-end' : 'inset-inline-start'
+  const insetKeyBlock = y > 50 ? 'inset-block-end' : 'inset-block-start'
+  const [dx, dy] = [x, y].map((v) => (v > 50 ? 100 - v : v))
+  const [mx, my] = [x, y].map((v) => Math.abs(v - 50) / 50)
   return {
-    'inset-inline-start': `${x}%`,
-    'inset-block-start': `${y}%`,
-    'transform': `translate(-${x}%, -${y}%)`,
+    [insetKeyInline]: `${dx}%`,
+    [insetKeyBlock]: `${dy}%`,
+    'margin': `${my}em ${mx}em`,
+    'transform': `translate(-${dx}%, -${dy}%)`,
     'transform-origin': `${x}% ${y}%`
   }
 })
@@ -73,9 +78,10 @@ function leaveTransition(el: HTMLElement, done: () => void) {
 <style scoped>
 .modal {
   position: absolute;
-  margin: 1em;
   padding: 1em;
   border-radius: 1em;
   background: hsl(var(--compl-dark));
+  box-shadow: 0 0 3em 1em hsl(var(--compl-background));
+  pointer-events: all;
 }
 </style>

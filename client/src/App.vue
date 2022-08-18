@@ -53,6 +53,7 @@ main {
 }
 
 .modal-mount {
+  pointer-events: none;
   position: fixed;
   inset: 0;
   inset-block-start: var(--header-height);
@@ -61,6 +62,7 @@ main {
 }
 
 .status-bar-shade {
+  pointer-events: none;
   position: fixed;
   top: 0;
   left: 0;
