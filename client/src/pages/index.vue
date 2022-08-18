@@ -22,19 +22,21 @@ const bridge = new ZenBridge([testbooru, danbooru])
 const results = ref()
 bridge
   .aggregate('posts', {
-    tags: ['fukumaaya', 'rating:s']
+    tags: ['fukumaaya'],
+    limit: 100
   })
+  .then(ZenBridge.merge)
   .then((result) => {
-    results.value = result.flatMap((r) => r.data)
+    results.value = result
   })
 </script>
 
 <template>
   <div>
-    <img
+    <Post
       v-for="post in results"
       :key="post.id"
-      :src="post.files.preview"
-    >
+      :data="post"
+    />
   </div>
 </template>
