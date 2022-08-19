@@ -17,6 +17,7 @@ declare module '@vue/runtime-core' {
     PillItem: typeof import('./src/components/pill/pillItem.vue')['default']
     Pins: typeof import('./src/components/pins.vue')['default']
     Post: typeof import('./src/components/post.vue')['default']
+    PostList: typeof import('./src/components/postList.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SearchPanel: typeof import('./src/components/panels/searchPanel.vue')['default']

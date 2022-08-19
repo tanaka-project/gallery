@@ -2,7 +2,8 @@
 import { ref, watch, computed } from 'vue'
 import { useImage } from '@vueuse/core'
 import { Fidelity, CensorCriteria } from '@/types/common'
-import { Post } from 'zen-bridge/build/module/lib/types/interfaces/data' // @TODO export properly
+// @TODO: export properly from the zen-bridge package
+import { type Post } from 'zen-bridge/build/module/lib/types/interfaces/data'
 
 const props = withDefaults(
   defineProps<{
