@@ -10,6 +10,7 @@ const props = withDefaults(
     fidelity?: Fidelity
     censor?: CensorCriteria
     revealed?: boolean
+    crop?: boolean
   }>(),
   {
     fidelity: Fidelity.Preview,
@@ -28,7 +29,8 @@ const isCensored = computed(() => {
   if (!criteria) return false
   // Check by censor criteria
   if (criteria.ratings?.includes(props.data.rating)) return true
-  if (criteria.spoilers && props.data.tags.meta.includes('spoiler')) return true
+  if (criteria.spoilers && props.data.tags.meta?.includes('spoiler'))
+    return true
   if (criteria.tags?.some((tag) => props.data.tags.all.includes(tag)))
     return true
   // No match, resolve uncensored
@@ -47,12 +49,18 @@ watch(
     imageOptions.value.src = props.data.files[newSize] ?? ''
   }
 )
+
+const aspect = computed(() =>
+  props.crop
+    ? '1/1'
+    : `${props.data.dimensions.width}/${props.data.dimensions.height}`
+)
 </script>
 
 <template>
   <div
     class="post-container"
-    :style="{'aspect-ratio': `${data.dimensions.width}/${data.dimensions.height}`}"
+    :style="{'aspect-ratio': aspect}"
   >
     <div
       v-if="isLoading || error"
@@ -78,6 +86,7 @@ watch(
   position: relative;
   overflow: hidden;
   background-color: hsl(var(--compl-dark));
+  transition: all 200ms;
 }
 
 .post-image {
