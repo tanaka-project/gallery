@@ -11,10 +11,10 @@ export interface IPillItem {
 }
 
 export enum PreviewSize {
-  Small = 100,
+  Small = 150,
   Medium = 200,
-  Large = 400,
-  Huge = 800,
+  Large = 350,
+  Huge = 600,
   Full = Infinity
 }
 

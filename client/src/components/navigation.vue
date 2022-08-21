@@ -118,6 +118,10 @@ function onPointerMove(e: MouseEvent) {
   height: 100%;
 }
 
+.navigation-item a.router-link-active {
+  color: hsl(var(--primary-text));
+}
+
 .navigation-item-content {
   display: flex;
   flex-direction: column;
@@ -144,7 +148,9 @@ function onPointerMove(e: MouseEvent) {
 
 .linear .navigation-item-content {
   flex-direction: row;
-  filter: drop-shadow(0 0 0.5rem hsl(var(--compl-background) / 100%));
+  filter:
+    drop-shadow(0 0.15rem 0.4rem hsl(var(--compl-background)))
+    drop-shadow(0 0       0.2rem hsl(var(--compl-background) / 60%));
 }
 
 .linear .navigation-item-content .icon {

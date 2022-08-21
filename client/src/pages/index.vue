@@ -35,7 +35,7 @@ bridge
 
 const cropped = ref(false)
 const psizes = Object.keys(PreviewSize).filter((key) => !isNaN(Number(key)))
-const psize = ref(PreviewSize.Medium)
+const psize = ref<number>(PreviewSize.Medium)
 </script>
 
 <template>

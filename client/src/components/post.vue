@@ -63,21 +63,54 @@ const aspect = computed(() =>
     class="post-container"
     :style="{'aspect-ratio': aspect}"
   >
-    <div
-      v-if="isLoading || error"
-      class="skeleton"
+    <transition
+      name="fade"
+      mode="out-in"
     >
-      {{ error ? 'Error' : 'Loading' }}
-    </div>
-    <img
-      v-else
-      :src="imageOptions.src"
-      :class="[
-        'post-image', 
-        `post-image-${props.fidelity}`,
-        { 'post-image-censored': isCensored }
-      ]"
-    >
+      <div
+        v-if="isLoading || error"
+        class="skeleton"
+        :class="{ error }"
+      >
+        <div class="id">
+          <span
+            v-for="(d, i) in props.data.id.toString().split('')"
+            :key="d"
+            class="idd"
+            :style="{'animation-delay': `${50 * i}ms`}"
+          >
+            {{ d }}
+          </span>
+        </div>
+        <div
+          v-if="error"
+          class="error-message"
+        >
+          Failed to load.
+          <div
+            v-if="props.data.source"
+            class="source-link"
+          >
+            <a
+              :href="props.data.source"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Visit Source
+            </a>
+          </div>
+        </div>
+      </div>
+      <img
+        v-else
+        :src="imageOptions.src"
+        :class="[
+          'post-image',
+          `post-image-${props.fidelity}`,
+          { 'post-image-censored': isCensored }
+        ]"
+      >
+    </transition>
   </div>
 </template>
 
@@ -100,5 +133,67 @@ const aspect = computed(() =>
 .post-image-censored:not(:hover) {
   filter: blur(10px);
   transform: scale(1.2);
+}
+
+.skeleton {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 0.8em;
+}
+
+.id {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  flex-wrap: wrap;
+  margin: 1em;
+  color: hsl(var(--compl));
+}
+
+.error .id {
+  color: hsl(var(--accent));
+}
+
+.idd {
+  display: inline-block;
+  margin: 0.2em;
+  width: 1ch;
+  text-align: center;
+  animation: idd 1s infinite;
+}
+
+.error .idd { animation: none; }
+
+.error-message {
+  text-align: center;
+}
+
+.source-link a {
+  color: inherit;
+}
+
+@keyframes idd {
+  60% {
+    color: hsl(var(--compl-background));
+  }
+}
+
+/* transitions */
+.fade-enter-active,
+.fade-leave-active {
+  transition-property: opacity;
+}
+
+.fade-enter-active { transition-duration: 250ms; }
+.fade-leave-active { transition-duration: 050ms; }
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 </style>
