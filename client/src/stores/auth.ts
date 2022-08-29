@@ -19,6 +19,7 @@ export const useAuthStore = defineStore({
           request: 'login',
           ...credentials
         })
+        if (!d.access_token) throw new Error('No access token')
         localStorage.setItem('token', d.access_token)
         localStorage.setItem('user_id', d.user.user_id)
         localStorage.setItem('username', d.user.username)
