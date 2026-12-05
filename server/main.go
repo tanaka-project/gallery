@@ -7,10 +7,8 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -63,11 +61,6 @@ func newApp(board testbooruClient, env *config.Env) (*laravel.App, error) {
 			m.Web.Append(auth.Session[User]{})
 		},
 		Routes: laravel.Routes{
-			APIPrefix: apiPrefix,
-			API: func(route *routing.Router, _ *config.Config) {
-				route.Get("/posts", p.searchPosts)
-				route.Get("/posts/{post}", p.showPost)
-			},
 			Web: func(route *routing.Router, _ *config.Config) {
 				accounts := route.Prefix(accountPrefix).JSON()
 				accounts.Get("", currentAccount)
@@ -82,6 +75,7 @@ func newApp(board testbooruClient, env *config.Env) (*laravel.App, error) {
 				board.Get("/posts/{post}/favorite", p.readFavorite)
 				board.Put("/posts/{post}/favorite", p.writeFavorite)
 				registerAlbumRoutes(route)
+				registerProfileBoardRoutes(route)
 				registerActivityRoutes(route)
 			},
 		},
@@ -157,43 +151,6 @@ func (p *prototype) disconnect(r *web.Request) *web.Response {
 		return problem(http.StatusInternalServerError, "Could not disconnect Testbooru.")
 	}
 	return web.JSON(map[string]bool{"connected": false})
-}
-
-func (p *prototype) searchPosts(r *web.Request) *web.Response {
-	// Only forward parameters the gallery uses. The upstream enforces its tag limit.
-	request := r.URL.Query()
-	query := make(url.Values)
-	for _, field := range []string{"page", "limit"} {
-		value := request.Get(field)
-		if value == "" {
-			continue
-		}
-		number, err := strconv.ParseUint(value, 10, 32)
-		if err != nil || number == 0 {
-			return problem(http.StatusBadRequest, "Page and limit must be positive integers.")
-		}
-		query.Set(field, strconv.FormatUint(number, 10))
-	}
-	if tags := strings.TrimSpace(request.Get("tags")); tags != "" {
-		query.Set("tags", tags)
-	}
-	posts, err := p.board.posts(r.Context(), query)
-	if err != nil {
-		return upstreamProblem(err)
-	}
-	return web.JSON(posts)
-}
-
-func (p *prototype) showPost(r *web.Request) *web.Response {
-	postID, err := r.PathInt("post")
-	if err != nil || postID < 1 {
-		return problem(http.StatusBadRequest, "Invalid Testbooru post ID.")
-	}
-	post, err := p.board.post(r.Context(), postID)
-	if err != nil {
-		return upstreamProblem(err)
-	}
-	return web.JSON(post)
 }
 
 func (p *prototype) readFavorite(r *web.Request) *web.Response {

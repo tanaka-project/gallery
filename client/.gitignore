@@ -98,3 +98,5 @@ draft
 
 # Testing files
 cypress/screenshots
+# Local zen-bridge prerelease used by npm ci and Docker.
+!vendor/zen-bridge-*.tgz

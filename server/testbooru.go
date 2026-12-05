@@ -104,22 +104,6 @@ func (c testbooruClient) request(ctx context.Context, method, path string, auth 
 	return json.Unmarshal(payload, result)
 }
 
-// Keep the board's JSON shape while zen-bridge still handles normalization in the client.
-func (c testbooruClient) posts(ctx context.Context, query url.Values) ([]json.RawMessage, error) {
-	var posts []json.RawMessage
-	err := c.request(ctx, http.MethodGet, "/posts.json?"+query.Encode(), credentials{}, 0, nil, &posts)
-	if posts == nil {
-		posts = []json.RawMessage{}
-	}
-	return posts, err
-}
-
-func (c testbooruClient) post(ctx context.Context, postID int64) (json.RawMessage, error) {
-	var post json.RawMessage
-	err := c.request(ctx, http.MethodGet, fmt.Sprintf("/posts/%d.json", postID), credentials{}, 0, nil, &post)
-	return post, err
-}
-
 func (c testbooruClient) profile(ctx context.Context, auth credentials) (boardUser, error) {
 	var user boardUser
 	err := c.request(ctx, http.MethodGet, "/profile.json", auth, 0, nil, &user)

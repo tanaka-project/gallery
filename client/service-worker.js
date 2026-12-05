@@ -1,7 +1,7 @@
 const shellCache = 'tanaka-shell-' + BUILD_ID
 const publicPostsCache = 'tanaka-public-posts-v1'
 const shellURLs = new Set(SHELL_FILES.map((path) => new URL(path, self.location.origin).href))
-const boardHosts = new Set(['safebooru.donmai.us', 'testbooru.donmai.us'])
+const boardHosts = new Set(['safebooru.donmai.us', 'testbooru.donmai.us', 'danbooru.donmai.us'])
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(shellCache).then((cache) =>

@@ -13,8 +13,6 @@ export interface SearchFilters {
   height?: number
 }
 
-export const tagLimit = 3
-
 export function parseTagQuery(value: unknown): string[] {
   return typeof value === 'string' ? value.trim().split(/\s+/).filter(Boolean) : []
 }
@@ -31,10 +29,6 @@ export function canonicalTag(value: string, excluded = false) {
   const name = tagName(value.trim()).trim().replace(/\s+/g, '_').toLowerCase()
   if (!name || name.startsWith('-')) return ''
   return (excluded || value.trim().startsWith('-') ? '-' : '') + name
-}
-
-export function tagCount(terms: string[]) {
-  return terms.filter((value) => !/^[a-z][a-z0-9_]*:/i.test(tagName(value))).length
 }
 
 function positiveDimension(value: unknown) {

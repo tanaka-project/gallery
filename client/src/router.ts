@@ -1,3 +1,4 @@
+import { loadBoardProfile } from '@/modules/boards'
 import { useAuthStore } from '@/stores/auth'
 import { createRouter, createWebHistory } from 'vue-router'
 import routes from '~pages'
@@ -24,10 +25,12 @@ router.afterEach((to) => {
 
 router.beforeEach(async (to) => {
   const authStore = useAuthStore()
-  if (!to.matched.some((record) => record.meta.requiresAuth)) {
+  const profileBoard = typeof to.query.board === 'string' && to.query.board.startsWith('profile-')
+  if (!profileBoard && !to.matched.some((record) => record.meta.requiresAuth)) {
     void authStore.ensureSession()
     return
   }
   await authStore.ensureSession()
   if (!authStore.isLoggedIn) return { name: 'signin', query: { redirect: to.fullPath } }
+  await loadBoardProfile()
 })

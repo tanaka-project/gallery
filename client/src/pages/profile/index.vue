@@ -34,6 +34,7 @@ async function signOut() {
     <h1>{{ auth.username }}</h1>
     <p>{{ auth.user?.email }}</p>
     <RouterLink :to="{ name: 'posts', query: { board: 'testbooru' } }">Browse Testbooru</RouterLink>
+    <p><RouterLink :to="{ name: 'profile/preference' }">Manage image boards</RouterLink></p>
     <button type="button" :disabled="pending" @click="signOut">Sign out</button>
     <p v-if="error" role="alert">{{ error }}</p>
   </section>

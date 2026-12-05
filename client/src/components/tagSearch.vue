@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
-import { safebooru, testbooru, type TagSuggestion } from '@/modules/safebooru'
+import { boardQuery, resolveBoard } from '@/modules/boards'
+import type { TagSuggestion } from '@/modules/safebooru'
 import {
   canonicalTag, displayTag, parseTagQuery, searchFilterParams, searchFilters,
-  searchSortOptions, tagCount, tagLimit, tagName, type SearchSort
+  searchSortOptions, tagName, type SearchSort
 } from '@/modules/searchQuery'
 import { useUiStore } from '@/stores/ui'
 import moreIcon from '@/assets/search/more.svg'
@@ -43,7 +44,8 @@ const categories = [
   { id: 5, label: 'Meta' }
 ]
 
-const board = computed(() => route.query.board === 'testbooru' ? testbooru : safebooru)
+const board = computed(() => resolveBoard(route.query.board))
+const hasFilters = computed(() => board.value?.family === 'danbooru2')
 const suggestionQuery = computed(() => {
   const query = tagName(canonicalTag(input.value))
   return query.length >= 2 && !/^[a-z][a-z0-9_]*:/i.test(query) ? query : ''
@@ -61,6 +63,7 @@ watch(
   () => {
     terms.value = parseTagQuery(route.query.tags)
     const filters = searchFilters(route.query)
+    selectedSection.value = 'tags'
     sort.value = filters.sort
     width.value = filters.width ?? ''
     height.value = filters.height ?? ''
@@ -81,12 +84,13 @@ watch([board, suggestionQuery, suggest], ([currentBoard, query, enabled], _, onC
   suggestions.value = []
   activeIndex.value = -1
   suggestionStatus.value = 'idle'
-  if (!query || !enabled) return
+  const suggestTags = currentBoard?.suggestTags
+  if (!query || !enabled || !suggestTags) return
 
   timer = setTimeout(async () => {
     suggestionStatus.value = 'loading'
     try {
-      const results = await currentBoard.suggestTags(query, controller.signal)
+      const results = await suggestTags(query, controller.signal)
       if (!controller.signal.aborted) {
         suggestions.value = results
         suggestionStatus.value = 'idle'
@@ -127,10 +131,6 @@ function addTag(value = input.value) {
   const next = [...terms.value]
   if (position === -1) next.push(term)
   else next[position] = term
-  if (tagCount(next) > tagLimit) {
-    error.value = `Enter up to ${tagLimit} tags.`
-    return false
-  }
   terms.value = next
   clearInput()
   error.value = ''
@@ -179,16 +179,17 @@ function optionId(suggestion: TagSuggestion) {
 }
 
 async function search() {
-  if (input.value.trim() && !addTag()) return
+  const selected = board.value
+  if (!selected || (input.value.trim() && !addTag())) return
   error.value = ''
   suggest.value = false
   const filters = searchFilters({ sort: sort.value, width: width.value, height: height.value })
   const failure = await router.push({
     name: 'posts',
     query: {
-      board: route.query.board === 'testbooru' ? 'testbooru' : undefined,
+      board: boardQuery(selected.id),
       tags: terms.value.join(' ') || undefined,
-      ...searchFilterParams(filters)
+      ...searchFilterParams(hasFilters.value ? filters : { sort: 'newest' })
     }
   })
   const sameSearch = isNavigationFailure(failure, NavigationFailureType.duplicated)
@@ -233,7 +234,7 @@ async function search() {
       </li>
     </ul>
 
-    <div class="search-sections" aria-label="Search options">
+    <div v-if="hasFilters" class="search-sections" aria-label="Search options">
       <button type="button" :aria-pressed="selectedSection === 'tags'" @click="selectedSection = 'tags'">
         <img :src="tagIcon" alt=""> Tags
       </button>
@@ -245,7 +246,7 @@ async function search() {
       </button>
     </div>
 
-    <div v-if="selectedSection === 'criteria'" class="search-filters">
+    <div v-if="hasFilters && selectedSection === 'criteria'" class="search-filters">
       <label>
         Minimum width (px)
         <input v-model="width" type="number" min="1" step="1" inputmode="numeric">
@@ -256,7 +257,7 @@ async function search() {
       </label>
     </div>
 
-    <div v-else-if="selectedSection === 'sorting'" class="search-filters">
+    <div v-else-if="hasFilters && selectedSection === 'sorting'" class="search-filters">
       <label>
         Sort by
         <select v-model="sort">
@@ -278,10 +279,10 @@ async function search() {
         :value="input"
         type="text"
         :form="formId"
-        role="combobox"
+        :role="board?.suggestTags ? 'combobox' : undefined"
         aria-label="Add tag"
-        aria-autocomplete="list"
-        :aria-expanded="expanded"
+        :aria-autocomplete="board?.suggestTags ? 'list' : undefined"
+        :aria-expanded="board?.suggestTags ? expanded : undefined"
         :aria-controls="expanded ? listId : undefined"
         :aria-activedescendant="activeOption ? optionId(activeOption) : undefined"
         :aria-invalid="Boolean(error)"

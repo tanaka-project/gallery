@@ -92,7 +92,7 @@ func ownerAlbums(r *web.Request) *web.Response {
 	if albums == nil {
 		albums = []albumSummary{}
 	}
-	return web.JSON(albums)
+	return web.JSON(albums).WithHeader("Cache-Control", "no-store")
 }
 
 func createAlbum(r *web.Request) *web.Response {
@@ -155,7 +155,7 @@ func showAlbum(r *web.Request) *web.Response {
 	if err != nil {
 		return albumProblem(err)
 	}
-	return web.JSON(albumDetail{album: row, Items: items})
+	return web.JSON(albumDetail{album: row, Items: items}).WithHeader("Cache-Control", "no-store")
 }
 
 func addAlbumItem(r *web.Request) *web.Response {
@@ -165,10 +165,18 @@ func addAlbumItem(r *web.Request) *web.Response {
 	}
 	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
 	var item albumItem
-	if err := r.JSONInto(&item); err != nil || !validAlbumItem(item) {
+	if err := r.JSONInto(&item); err != nil || item.PostID < 1 {
 		return problem(http.StatusBadRequest, "Choose a post from a supported board.")
 	}
-	_, err := db.Exec(r.Context(), `
+	user := auth.User[User](r.Context())
+	allowed, err := availableProfileBoard(r.Context(), user.ID, item.Board)
+	if err != nil {
+		return albumProblem(err)
+	}
+	if !allowed {
+		return problem(http.StatusBadRequest, "Choose a post from one of your boards.")
+	}
+	_, err = db.Exec(r.Context(), `
 		insert into album_items (album_id, board, post_id) values (?, ?, ?)
 		on conflict (album_id, board, post_id) do nothing
 	`, row.ID, item.Board, item.PostID)
@@ -185,7 +193,7 @@ func removeAlbumItem(r *web.Request) *web.Response {
 	}
 	postID, err := strconv.ParseInt(r.URL.Query().Get("postId"), 10, 64)
 	item := albumItem{Board: r.URL.Query().Get("board"), PostID: postID}
-	if err != nil || !validAlbumItem(item) {
+	if err != nil || item.PostID < 1 || item.Board == "" {
 		return problem(http.StatusBadRequest, "Invalid album item.")
 	}
 	_, err = db.Exec(r.Context(), `delete from album_items where album_id = ? and board = ? and post_id = ?`,
@@ -194,10 +202,6 @@ func removeAlbumItem(r *web.Request) *web.Response {
 		return albumProblem(err)
 	}
 	return web.JSON(map[string]bool{"removed": true})
-}
-
-func validAlbumItem(item albumItem) bool {
-	return item.PostID > 0 && (item.Board == safebooruURL || item.Board == testbooruURL)
 }
 
 func enableAlbumShare(r *web.Request) *web.Response {
@@ -241,7 +245,13 @@ func showSharedAlbum(r *web.Request) *web.Response {
 	if err != nil {
 		return albumProblem(err)
 	}
-	return web.JSON(map[string]any{"title": row.Title, "items": items})
+	publicItems := items[:0]
+	for _, item := range items {
+		if builtinBoard(item.Board) {
+			publicItems = append(publicItems, item)
+		}
+	}
+	return web.JSON(map[string]any{"title": row.Title, "items": publicItems})
 }
 
 func albumProblem(err error) *web.Response {

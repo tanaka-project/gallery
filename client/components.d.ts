@@ -25,6 +25,7 @@ declare module 'vue' {
     PinSearch: typeof import('./src/components/pinSearch.vue')['default']
     Post: typeof import('./src/components/post.vue')['default']
     PostList: typeof import('./src/components/postList.vue')['default']
+    ProfileFavorite: typeof import('./src/components/profileFavorite.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     TagSearch: typeof import('./src/components/tagSearch.vue')['default']

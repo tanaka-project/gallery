@@ -1,5 +1,4 @@
-// @TODO: export properly from the zen-bridge package
-import { rating } from 'zen-bridge/build/main/lib/types/aliases'
+import type { Rating } from 'zen-bridge'
 
 export interface Credentials {
   email: string
@@ -27,7 +26,7 @@ export enum Fidelity {
 }
 
 export interface CensorCriteria {
-  ratings?: rating[]
+  ratings?: Rating[]
   spoilers?: boolean
   tags?: string[]
 }

@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import { createHead } from '@vueuse/head'
 import { createPinia } from 'pinia'
+import { watchBoardProfile } from '@/modules/boards'
 import { router } from '@/router'
 
 import App from './App.vue'
@@ -18,6 +19,7 @@ const head = createHead()
 useFramework(app)
 app.use(head)
 app.use(pinia)
+watchBoardProfile()
 app.use(router)
 app.mount('#app')
 

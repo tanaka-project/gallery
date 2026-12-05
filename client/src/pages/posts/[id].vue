@@ -10,7 +10,8 @@ import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { safebooru, testbooru, type Post } from '@/modules/safebooru'
+import { boardQuery, resolveBoard } from '@/modules/boards'
+import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { activePostTransition, galleryBack, galleryHandoff, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { displayTag } from '@/modules/searchQuery'
@@ -39,9 +40,9 @@ const compactFavorite = computed(() => Boolean(mobile?.value && !inDetails.value
 const backLink = computed(() => ({ name: 'posts', query: route.query }))
 const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPath } }))
 const auth = useAuthStore()
-const isTestbooru = computed(() => route.query.board === 'testbooru')
-const boardName = computed(() => isTestbooru.value ? 'Testbooru' : 'Safebooru')
-const board = computed(() => isTestbooru.value ? testbooru : safebooru)
+const board = computed(() => resolveBoard(route.query.board))
+const isTestbooru = computed(() => board.value?.id === 'testbooru')
+const boardName = computed(() => board.value?.label ?? 'Board')
 const post = ref<Post>()
 const loading = ref(false)
 const error = ref('')
@@ -57,7 +58,7 @@ const image = computed(() => {
 })
 const transitionName = computed(() => post.value && activePostTransition.value === post.value.id ? 'tanaka-post-image' : undefined)
 
-watch([() => route.params.id, isTestbooru, retry], async ([param, onTestbooru], _, onCleanup) => {
+watch([() => route.params.id, board, retry], async ([param, selected], _, onCleanup) => {
   let current = true
   onCleanup(() => { current = false })
   const handoff = galleryHandoff.value
@@ -74,12 +75,20 @@ watch([() => route.params.id, isTestbooru, retry], async ([param, onTestbooru], 
     return
   }
 
+  if (!selected) {
+    post.value = undefined
+    error.value = 'This board is unavailable in this browser.'
+    return
+  }
+
   loading.value = !post.value
   try {
-    const result = await board.value.post(id)
+    const result = await selected.post(id)
     if (current) {
       post.value = result
-      void recordActivity({ kind: 'post', board: onTestbooru ? 'testbooru' : 'safebooru', postId: id })
+      if (selected.accountBoard) {
+        void recordActivity({ kind: 'post', board: selected.accountBoard, postId: id })
+      }
     }
   } catch (reason) {
     if (current && !post.value) {
@@ -183,9 +192,10 @@ function endSwipe(event: TouchEvent) {
 async function share() {
   shareResult.value = ''
   try {
-    if (navigator.share) await navigator.share({ title: `${boardName.value} #${post.value?.id}`, url: location.href })
+    const url = board.value && !board.value.accountBoard && post.value ? board.value.postUrl(post.value.id) : location.href
+    if (navigator.share) await navigator.share({ title: `${boardName.value} #${post.value?.id}`, url })
     else {
-      await navigator.clipboard.writeText(location.href)
+      await navigator.clipboard.writeText(url)
       shareResult.value = 'Link copied.'
     }
   } catch (reason) {
@@ -250,13 +260,15 @@ async function share() {
         <div class="post-actions">
           <button type="button" class="visual-action" @click="share"><img :src="shareIcon" alt=""> Share</button>
           <AddToAlbum
-            v-if="auth.user"
+            v-if="board?.libraryKey && auth.user"
             :key="`${auth.user.id}:${board.base}:${post.id}`"
-            :board="board.base"
+            :board="board.libraryKey"
             :post-id="post.id"
             visual
           />
-          <RouterLink v-else :to="signIn" class="visual-action"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
+          <RouterLink v-else-if="board?.libraryKey" :to="signIn" class="visual-action"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
+          <ProfileFavorite v-if="board?.libraryKey && !isTestbooru && auth.user"
+            :key="`favorite:${auth.user.id}:${board.libraryKey}:${post.id}`" :board="board.libraryKey" :post-id="post.id" />
           <div v-if="isTestbooru" ref="favoriteDock" class="favorite-dock" :class="{ 'favorite-compact': compactFavorite }">
             <TestbooruFavorite
               v-if="auth.user"
@@ -275,7 +287,7 @@ async function share() {
         <h2 class="grad-type">Information</h2>
         <div class="post-metadata">
           <div>
-            <a :href="`${board.base}/posts/${post.id}`" target="_blank" rel="noopener noreferrer">
+            <a :href="board?.postUrl(post.id)" target="_blank" rel="noopener noreferrer">
               <img :src="boardIcon" alt="">{{ boardName }}
             </a>
             <ul>
@@ -290,7 +302,7 @@ async function share() {
         <h2 v-if="visibleTags.length" class="grad-type">Tags</h2>
         <ul class="post-tags">
           <li v-for="{ tag, category } in visibleTags" :key="category + tag" :class="category">
-            <RouterLink :to="{ name: 'posts', query: { board: isTestbooru ? 'testbooru' : undefined, tags: tag } }">{{ displayTag(tag) }}</RouterLink>
+            <RouterLink :to="{ name: 'posts', query: { board: board && boardQuery(board.id), tags: tag } }">{{ displayTag(tag) }}</RouterLink>
           </li>
         </ul>
       </section>

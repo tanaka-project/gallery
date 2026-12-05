@@ -9,9 +9,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
-	"net/url"
 	"os"
-	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -21,58 +19,6 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 )
-
-func TestTestbooruPublicReads(t *testing.T) {
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "" {
-			t.Error("public reads forwarded credentials to Testbooru")
-		}
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/posts.json":
-			want := url.Values{"page": {"2"}, "limit": {"30"}, "tags": {"cat outdoors grass"}}
-			if !reflect.DeepEqual(r.URL.Query(), want) {
-				t.Errorf("query = %v, want %v", r.URL.Query(), want)
-			}
-			_, _ = w.Write([]byte(`[{"id":357,"tag_string":"cat outdoors grass"}]`))
-		case "/posts/357.json":
-			_, _ = w.Write([]byte(`{"id":357,"tag_string":"cat outdoors grass"}`))
-		case "/posts/404.json":
-			w.WriteHeader(http.StatusNotFound)
-		default:
-			t.Errorf("unexpected upstream path: %s", r.URL.Path)
-			w.WriteHeader(http.StatusInternalServerError)
-		}
-	}))
-	defer upstream.Close()
-	app, err := newApp(newTestbooruClient(upstream.URL), config.NewEnv(map[string]string{
-		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM),
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer app.Close()
-	handler := appHandler(app)
-	for _, test := range []struct {
-		path   string
-		status int
-		body   string
-	}{
-		{"/posts?page=2&limit=30&tags=cat+outdoors+grass&ignored=1", http.StatusOK, `[{"id":357,"tag_string":"cat outdoors grass"}]`},
-		{"/posts/357", http.StatusOK, `{"id":357,"tag_string":"cat outdoors grass"}`},
-		{"/posts/404", http.StatusNotFound, ""},
-		{"/posts/0", http.StatusBadRequest, ""},
-		{"/posts?page=-1", http.StatusBadRequest, ""},
-	} {
-		req := httptest.NewRequest(http.MethodGet, "http://localhost"+apiPrefix+test.path, nil)
-		req.SetBasicAuth("not-the-board-user", "not-the-board-key")
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
-		if rec.Code != test.status || (test.body != "" && strings.TrimSpace(rec.Body.String()) != test.body) {
-			t.Errorf("%s: got HTTP %d %s, want HTTP %d %s", test.path, rec.Code, rec.Body.String(), test.status, test.body)
-		}
-	}
-}
 
 func TestTestbooruConnectionAndFavoriteRoundTrip(t *testing.T) {
 	databaseURL := os.Getenv("TANAKA_TEST_DATABASE_URL")
@@ -142,6 +88,7 @@ func TestTestbooruConnectionAndFavoriteRoundTrip(t *testing.T) {
 	first, second := newBrowserClient(t), newBrowserClient(t)
 	emailA := strings.ToLower(rand.Text()) + "@example.invalid"
 	emailB := strings.ToLower(rand.Text()) + "@example.invalid"
+	password := rand.Text()
 	defer func() {
 		ctx := app.Context(context.Background())
 		_, _ = db.Exec(ctx, "delete from sessions where user_id in (select id from users where email in (?, ?))", emailA, emailB)
@@ -162,7 +109,7 @@ func TestTestbooruConnectionAndFavoriteRoundTrip(t *testing.T) {
 		{first, emailA}, {second, emailB},
 	} {
 		call(registration.client, "GET", accountPrefix, "", http.StatusOK)
-		body, _ := json.Marshal(accountInput{Name: "Integration demo", Email: registration.email, Password: rand.Text()})
+		body, _ := json.Marshal(accountInput{Name: "Integration demo", Email: registration.email, Password: password})
 		call(registration.client, "POST", accountPrefix+"/register", string(body), http.StatusCreated)
 	}
 	call(first, "POST", connections, `{"username":"example","apiKey":"wrong"}`, http.StatusUnauthorized)
@@ -206,6 +153,22 @@ func TestTestbooruConnectionAndFavoriteRoundTrip(t *testing.T) {
 	anonymous := newBrowserClient(t)
 	call(anonymous, "GET", ownerPath, "", http.StatusUnauthorized)
 	call(anonymous, "GET", sharedPath, "", http.StatusOK)
+	const profile = "/tanaka-api/profile"
+	boardInput := `{"base":"http://private-board.example/subpath","family":"moebooru"}`
+	board := call(first, "POST", profile+"/boards", boardInput, http.StatusOK)
+	boardID := board["id"].(string)
+	if again := call(first, "POST", profile+"/boards", boardInput, http.StatusOK); again["id"] != boardID {
+		t.Fatalf("re-adding the same board changed its ID: %v", again)
+	}
+	customItem := fmt.Sprintf(`{"board":%q,"postId":357}`, boardID)
+	call(first, "POST", ownerPath+"/items", customItem, http.StatusOK)
+	customFavorite := profile + "/favorites/357?board=" + boardID
+	call(first, "PUT", customFavorite, `{"favorite":true}`, http.StatusOK)
+	call(second, "GET", customFavorite, "", http.StatusNotFound)
+	call(second, "PUT", profile+"/boards/"+boardID, `{"archived":true}`, http.StatusNotFound)
+	otherAlbum := call(second, "POST", albums, `{"title":"Another account"}`, http.StatusCreated)
+	call(second, "POST", fmt.Sprintf("%s/%.0f/items", albums, otherAlbum["id"]), customItem, http.StatusBadRequest)
+	call(first, "PUT", profile+"/boards/"+boardID, `{"archived":true}`, http.StatusOK)
 
 	const activityPath = "/tanaka-api/activity"
 	const search = `{"kind":"search","board":"testbooru","tags":"hair_ribbon -blue_eyes","sort":"score","width":900}`
@@ -238,6 +201,29 @@ func TestTestbooruConnectionAndFavoriteRoundTrip(t *testing.T) {
 		if !ok || user["email"] != session.email {
 			t.Fatalf("account session was not retained across restart: %v", data)
 		}
+	}
+
+	fresh := newBrowserClient(t)
+	call(fresh, "GET", accountPrefix, "", http.StatusOK)
+	login, _ := json.Marshal(accountInput{Email: emailA, Password: password})
+	call(fresh, "POST", accountPrefix+"/login", string(login), http.StatusOK)
+	var boards []profileBoard
+	res, err := fresh.http.Get(server.URL + profile + "/boards")
+	if err != nil {
+		t.Fatal(err)
+	}
+	decodeErr := json.NewDecoder(res.Body).Decode(&boards)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || decodeErr != nil || len(boards) != 1 ||
+		boards[0].ID != boardID || !boards[0].Archived || boards[0].Family != "moebooru" {
+		t.Fatalf("profile board did not survive a fresh session: %+v (%v)", boards, decodeErr)
+	}
+	if data := call(fresh, "GET", customFavorite, "", http.StatusOK); data["favorite"] != true {
+		t.Fatalf("custom favorite did not survive a fresh session: %v", data)
+	}
+	if items := call(fresh, "GET", ownerPath, "", http.StatusOK)["items"].([]any); len(items) != 3 ||
+		items[2].(map[string]any)["board"] != boardID {
+		t.Fatalf("custom album item did not survive a fresh session: %v", items)
 	}
 	if data := call(second, "GET", connections, "", http.StatusOK); data["connected"] != false {
 		t.Fatalf("second user sees a connection after restart: %v", data)

@@ -95,6 +95,7 @@ function remove(item: AlbumItem) {
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="album">
       <h1>{{ album.title }}</h1>
+      <p v-if="album.items.some((item) => item.board.startsWith('profile-'))">Posts from custom boards are visible only in your account.</p>
       <button v-if="!shareLink" type="button" :disabled="pending" @click="share(true)">
         Create read-only link
       </button>

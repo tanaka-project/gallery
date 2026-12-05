@@ -68,30 +68,81 @@ reports a network error, so the client cannot determine the original status
 code from that request. In previous browser sessions, requests began
 working after a clearance session had been established.
 
-**Implemented.** Anonymous gallery reads and tag autocomplete use the public
-board APIs from the client. The gallery retries transient network failures
-after 1, 3, and 6 seconds and offers manual retry. Tag entry remains available
-if autocomplete fails. Testbooru connections and favorites use the Go
-backend. Tanaka sessions persist in Postgres and stored board API keys are
-encrypted with the environment's `APP_KEY`. Board favorites are read back
-from Testbooru.
+**Implemented.** Vue reads the public board APIs through zen-bridge.
+Safebooru, Testbooru and Danbooru use the same Danbooru2 adapter configured
+with different instance URLs. The adapter owns list and detail normalization,
+Danbooru cursor serialization, and tag autocomplete. It forwards search
+terms intact and the board enforces its own query limits. A Tanaka session
+does not authenticate the browser to the upstream board. Testbooru account
+connections and favorites still use the server session and CSRF flow.
 
-**Verified.** Browser tests exercised the retry and autocomplete fallback
-with controlled responses. Direct public Testbooru reads also worked.
-Postgres integration tests covered private connections, activity and albums,
-and session and connection behavior across a backend restart.
+Tanaka pins an npm archive built from the sibling zen-bridge repository for
+this prerelease. This lets a clean install and the Docker build use the
+same dependency before a registry release. The archive is generated with
+both TypeScript builds and `npm pack` in zen-bridge.
 
-**Open.** Verify upstream public-read behavior from the eventual hosting
-environment before moving those reads behind Go. The localhost-only Go
-service and LAN client preview are development surfaces. Board account
-connection and favorite writes currently cover Testbooru.
+**Verified.** Package fixtures cover Danbooru2 and Moebooru list/detail
+normalization, Danbooru2 cursor queries and tag suggestions. The packaged adapter read the list, detail, cursor page and tag suggestions
+from live Testbooru. A guest search with three ordinary tags returned HTTP
+422 with an upstream message. Safebooru previously
+returned a Cloudflare challenge to a direct HTTP client. A live check of
+Konachan's Moebooru API returned HTTP 403.
+
+**Open.** Verify Safebooru and Konachan from a real browser, including CORS,
+when selecting public presets. Konachan is available as a manually configured
+Moebooru instance when its API is reachable from the browser.
+
+## User-configured board instances
+
+**Implemented.** Profile boards store an HTTP(S) base URL, adapter family and
+opaque ID under the Tanaka account. The same account resolves those IDs on
+another device, including boards hidden from the gallery. An album
+item or Tanaka favorite stores the ID and the external post ID. Existing
+album items still resolve by built-in board URL. Testbooru favorites stay
+upstream.
+
+The Go API stores and authorizes references. The browser continues to read the
+upstream board directly through zen-bridge, without requiring the Tanaka
+backend to contact custom origins. URL probes only happen after the user
+submits an address. Public share responses include only built-in board
+references and exclude profile URLs and IDs. A direct link for a profile
+board requires the owning account. CORS and browser mixed-content
+restrictions apply to the underlying board requests.
+
+**Verified.** Browser tests with simulated upstream APIs covered auto and
+manual family selection, browsing with the Tanaka API blocked, and mobile
+search and gallery return. Isolated PostgreSQL tests covered a fresh login
+after restart, album and favorite references, board hiding, rejecting
+another account's ID, and removing private references from public shares.
+Chromium against the same isolated database verified the profile board,
+album item and favorite from a fresh browser session, including resolution
+after hiding the board. The guest shared album made no requests to the
+custom board.
 
 ## Offline and LAN previews
 
 The production service worker precaches the app shell and can reuse public
-post metadata and unfiltered gallery pages. Account responses and tag search
-results stay outside that cache. The production preview on localhost was
-tested offline on the gallery and a previously loaded post detail.
+post metadata and unfiltered gallery pages from the built-in board hosts. Account responses, tag searches and cursor pages stay outside that
+cache. Earlier production preview checks on localhost covered offline
+opening of the gallery and a previously loaded detail. Repeat those checks
+with the updated zen-bridge build.
+
+When the Tanaka API is unavailable and the board is reachable, zen-bridge
+can still read public metadata and the browser can still load board media.
+With neither connection, the shell and previously cached public metadata
+remain subject to what the browser has stored. The worker does not cache
+images, private account responses, or metadata from user-configured origins. Profile board settings and Tanaka
+favorites are stored on the server and fetched after authentication.
+
+Account snapshots and an outbox are follow-up work. Store cached pins,
+favorite state and album data under the Tanaka account in application
+storage. Keep snapshots available during temporary connection loss and
+clear the local account data on sign-out or account change. Revalidate the
+session and CSRF token before replaying local writes for that same account.
+Tanaka-owned pins and album changes can sync as desired state. Board
+favorites still need upstream confirmation because the upstream account is
+their source of truth. Public share-link creation and revocation require a
+server round trip.
 
 For physical iPhone testing, the frontend can run a preview bound to a Wi-Fi
 address and proxy `/tanaka-api` to the Go service on loopback. The preview

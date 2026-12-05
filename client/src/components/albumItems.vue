@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { albumBoardName, albumItemKey, albumPostLink, albumPreviews, type AlbumItem } from '@/modules/albums'
 
-const props = defineProps<{ items: AlbumItem[]; editable?: boolean; busy?: boolean }>()
+const props = defineProps<{ items: AlbumItem[]; editable?: boolean; busy?: boolean; empty?: string }>()
 const emit = defineEmits<{ (event: 'remove', item: AlbumItem): void }>()
 const pageSize = 30
 const page = ref(1)
@@ -35,7 +35,7 @@ function previewFailed(item: AlbumItem) {
 
 <template>
   <div>
-    <p v-if="!items.length">This album is empty.</p>
+    <p v-if="!items.length">{{ empty ?? 'This album is empty.' }}</p>
     <p v-if="failed" role="status">
       Some previews could not be loaded.
       <button type="button" @click="retry++">Retry previews</button>

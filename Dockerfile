@@ -1,6 +1,7 @@
 FROM node:24-bookworm-slim AS frontend
 WORKDIR /src
 COPY client/package.json client/package-lock.json ./
+COPY client/vendor/ ./vendor/
 RUN npm ci
 COPY client/ ./
 ENV VITE_APP_NAME=Tanaka

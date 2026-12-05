@@ -1,3 +1,4 @@
+import { resolveBoard } from '@/modules/boards'
 import { useAuthStore } from '@/stores/auth'
 import { displayTag, parseTagQuery, searchFilterParams, searchFilters } from '@/modules/searchQuery'
 import { tanakaRequest } from '@/modules/tanakaApi'
@@ -33,12 +34,14 @@ export interface Activity {
 const pendingActivity = new Set<Promise<void>>()
 
 export function savedSearch(query: Record<string, unknown>): SavedSearch | undefined {
+  const board = resolveBoard(query.board)?.accountBoard
+  if (!board) return
   const tags = parseTagQuery(query.tags).join(' ')
   const { sort, width, height } = searchFilters(query)
   if (!tags && sort === 'newest' && !width && !height) return
   return {
     kind: 'search',
-    board: query.board === 'testbooru' ? 'testbooru' : 'safebooru',
+    board,
     tags: tags || undefined,
     sort: sort === 'newest' ? undefined : sort,
     width,

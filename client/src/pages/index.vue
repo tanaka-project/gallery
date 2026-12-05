@@ -15,10 +15,11 @@ import axios from 'axios'
 import { computed, inject, ref, shallowRef, watch } from 'vue'
 import { useEventListener, useSessionStorage } from '@vueuse/core'
 import { useRoute } from 'vue-router'
-import { safebooru, testbooru, type PostCursor } from '@/modules/safebooru'
+import { boardQuery, boards, resolveBoard, type BoardFamily } from '@/modules/boards'
+import type { PostCursor } from '@/modules/safebooru'
 import { recordActivity, savedSearch } from '@/modules/activity'
 import { readGalleryPosition, thumbnailRange, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
-import { parseTagQuery, searchFilterParams, searchFilters, tagCount, tagLimit } from '@/modules/searchQuery'
+import { parseTagQuery, searchFilterParams, searchFilters } from '@/modules/searchQuery'
 import { useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
 import layoutIcon from '@/assets/gallery/layout.svg'
@@ -46,17 +47,17 @@ const previewSize = computed({
 const settings = ref(false)
 const layoutButton = ref<HTMLButtonElement>()
 
-const isTestbooru = computed(() => route.query.board === 'testbooru')
-const boardName = computed(() => isTestbooru.value ? 'Testbooru' : 'Safebooru')
+const board = computed(() => resolveBoard(route.query.board))
+const boardName = computed(() => board.value?.label ?? 'Board')
 const tags = computed(() => parseTagQuery(route.query.tags))
 const filters = computed(() => searchFilters(route.query))
 const activitySearch = computed(() => savedSearch(route.query))
-const overTagLimit = computed(() => tagCount(tags.value) > tagLimit)
 const requestedPage = computed(() => {
   const value = Number(route.query.page)
   return Number.isSafeInteger(value) && value > 0 ? value : 1
 })
-const signature = computed(() => JSON.stringify([isTestbooru.value, tags.value, filters.value]))
+const signature = computed(() => JSON.stringify([board.value?.id ?? route.query.board ?? null, tags.value, filters.value]))
+const boardReady = computed(() => Boolean(board.value))
 
 let generation = 0
 let loadedSignature = ''
@@ -73,13 +74,13 @@ type Direction = 'initial' | 'earlier' | 'more'
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let seen = new Set<number>()
 
-function boardLink(onTestbooru: boolean) {
+function boardLink(id: string, family: BoardFamily) {
   return {
     name: 'posts',
     query: {
-      board: onTestbooru ? 'testbooru' : undefined,
+      board: boardQuery(id),
       tags: tags.value.join(' ') || undefined,
-      ...searchFilterParams(filters.value)
+      ...searchFilterParams(family === 'danbooru2' ? filters.value : { sort: 'newest' })
     }
   }
 }
@@ -91,23 +92,23 @@ function begin(page: number) {
   saved = page === 1 ? readGalleryPosition(signature.value) : undefined
   firstPage = nextPage = navigator.onLine ? saved?.page ?? page : page
   rankedAscending = filters.value.sort === 'oldest'
-  cursorMode = navigator.onLine && page === 1 && (filters.value.sort === 'newest' || rankedAscending) &&
+  cursorMode = board.value?.family === 'danbooru2' && navigator.onLine && page === 1 && (filters.value.sort === 'newest' || rankedAscending) &&
     !tags.value.some((tag) => /^(?:order|date|age|ordfav|ordfavgroup|ordvote|ordpool|random):/i.test(tag))
   entries.value = []
   seen = new Set()
   restore.value = undefined
   ended.value = false
   canLoadEarlier.value = false
-  error.value = overTagLimit.value ? `Enter up to ${tagLimit} tags.` : ''
+  error.value = board.value ? '' : 'This board is unavailable in this browser.'
   loading.value = false
   failedDirection = 'initial'
-  if (!overTagLimit.value) void load('initial')
+  void load('initial')
 }
 
-watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVersion], ([name, key, page, retry], previous) => {
+watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVersion, boardReady], ([name, key, page, retry, available], previous) => {
   if (name !== 'posts') return
-  if (key === loadedSignature && retry === retryVersion && entries.value.length && previous?.[0] !== 'posts') return
-  if (key === loadedSignature && retry !== retryVersion && error.value && !overTagLimit.value) {
+  if (available && key === loadedSignature && retry === retryVersion && entries.value.length && previous?.[0] !== 'posts') return
+  if (available && key === loadedSignature && retry !== retryVersion && error.value) {
     retryVersion = retry
     error.value = ''
     void load(failedDirection)
@@ -127,7 +128,8 @@ async function load(direction: Direction, attempt = 0) {
   if (route.name !== 'posts' || error.value || (loading.value && attempt === 0) ||
       (direction === 'earlier' && !canLoadEarlier.value) || (direction === 'more' && ended.value)) return
   const ticket = generation
-  const board = isTestbooru.value ? testbooru : safebooru
+  const selected = board.value
+  if (!selected) return
   const searchToRecord = activitySearch.value
   const query = tags.value
   const options = filters.value
@@ -135,8 +137,8 @@ async function load(direction: Direction, attempt = 0) {
   const page = direction === 'earlier' ? Math.max(1, firstPage - 1) : nextPage
   loading.value = direction === 'initial' ? 'initial' : 'more'
 
-  async function fetchPage(pagination: number | PostCursor) {
-    const posts = await board.searchPosts(query, options, pagination, pageSize)
+  const fetchPage = async (pagination: number | PostCursor) => {
+    const posts = await selected.searchPosts(query, options, pagination, pageSize)
     if (typeof pagination === 'string') posts.sort((a, b) => rankedAscending ? a.id - b.id : b.id - a.id)
     return posts
   }
@@ -209,7 +211,9 @@ async function load(direction: Direction, attempt = 0) {
   } catch (reason) {
     if (ticket !== generation) return
     const delay = retryDelays[attempt]
-    if (delay !== undefined && axios.isAxiosError(reason) && reason.code === 'ERR_NETWORK' && route.name === 'posts') {
+    const boardError = axios.isAxiosError(reason) ? reason : undefined
+    const transient = boardError?.code === 'ERR_NETWORK'
+    if (delay !== undefined && transient && route.name === 'posts') {
       loading.value = 'retrying'
       retryTimer = setTimeout(() => {
         if (route.name === 'posts') void load(direction, attempt + 1)
@@ -217,10 +221,12 @@ async function load(direction: Direction, attempt = 0) {
       }, delay)
       return
     }
-    const data = axios.isAxiosError(reason) && reason.response?.status === 422 ? reason.response.data : undefined
     failedDirection = direction
-    error.value = data && typeof data === 'object' && 'message' in data && typeof data.message === 'string'
-      ? data.message
+    const response = boardError?.response
+    const data = response?.data
+    const message = data && typeof data === 'object' && 'message' in data ? data.message : undefined
+    error.value = response && response.status >= 400 && response.status < 500 && typeof message === 'string'
+      ? message
       : `Could not load ${entries.value.length ? 'more posts' : 'posts'} from ${boardName.value}.`
   }
   loading.value = false
@@ -277,11 +283,12 @@ watch(() => uiState.isOpen, (open) => {
         @keydown.esc.stop="closeSettings(true)"
       >
         <nav class="boards" aria-label="Image boards">
-          <RouterLink :to="boardLink(false)" :aria-current="!isTestbooru ? 'true' : undefined">Safebooru</RouterLink>
-          <RouterLink :to="boardLink(true)" :aria-current="isTestbooru ? 'true' : undefined">Testbooru</RouterLink>
+          <RouterLink v-for="instance in boards" :key="instance.id" :to="boardLink(instance.id, instance.family)"
+            :aria-current="board?.id === instance.id ? 'true' : undefined">{{ instance.label }}</RouterLink>
+          <RouterLink :to="{ name: 'profile/preference' }">Manage boards</RouterLink>
         </nav>
         <TagSearch v-if="!mobile" panel />
-        <PinSearch v-if="activitySearch && !overTagLimit" :search="activitySearch" />
+        <PinSearch v-if="activitySearch" :search="activitySearch" />
         <div class="gallery-controls">
           <label>
             Thumbnail size
@@ -312,7 +319,7 @@ watch(() => uiState.isOpen, (open) => {
       </p>
       <div v-else-if="error" class="gallery-feedback" role="alert">
         <p>{{ error }}</p>
-        <button v-if="!overTagLimit" type="button" @click="uiState.retryPosts">Try again</button>
+        <button v-if="board" type="button" @click="uiState.retryPosts">Try again</button>
       </div>
       <p v-else-if="!entries.length" class="gallery-feedback" role="status">No matching posts.</p>
       <div v-else-if="!ended" class="gallery-feedback">

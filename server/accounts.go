@@ -52,6 +52,7 @@ var migrations = []db.Migration{
 	}},
 	{Name: "2026_12_05_000004_create_albums", Run: createAlbums},
 	{Name: "2026_12_05_000005_create_gallery_activity", Run: createActivity},
+	{Name: "2026_12_05_000006_create_profile_boards", Run: createProfileBoards},
 }
 
 type accountInput struct {

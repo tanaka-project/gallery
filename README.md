@@ -19,8 +19,9 @@ other people.
 - Keep browsing responsive with Vue, Vite, and client-side navigation. The PWA
   should open offline after its first successful load and show previously
   available content where possible.
-- Put board API calls behind the Laravel Go backend over time. Add support
-  board by board and normalize only what the gallery actually uses.
+- Read public board APIs through client-side zen-bridge adapters organized by
+  board software. Use the Laravel Go backend for Tanaka accounts and private
+  board account operations.
 - Keep each board connection private to its Tanaka account. Encrypt board
   secrets on the server. An album item identifies a post by its board instance
   and external post ID. Sharing an album does not share the owner's board
@@ -31,6 +32,19 @@ other people.
 The first account milestone is two Tanaka users with isolated Testbooru
 connections. A signed-in session and its board connection should both survive
 a server restart.
+
+## Board instances
+
+Safebooru, Testbooru and Danbooru are built in. Open **Manage image boards**
+from your profile to add a Danbooru2 or Moebooru instance by base URL.
+Tanaka can try to detect the family, or you can select it yourself.
+Custom boards are saved to the signed-in Tanaka account. The board needs
+to allow public API requests from the Tanaka origin.
+
+A profile board retains its ID when hidden from the gallery. Saved posts
+from it are available through the owner's albums and Tanaka Favorites
+after signing in on another device. Testbooru favorites use the connected
+Testbooru account. Shared album links expose only items from built-in boards.
 
 ## Local accounts and Testbooru
 
@@ -70,6 +84,9 @@ when the browser has no usable response.
 Set `TANAKA_TEST_DATABASE_URL` to a migrated test database to include the
 two-account and restart checks in `go test ./...`. These tests use a fixture
 for the Testbooru API.
+
+See [Functional inventory](docs/feature-inventory.md) for what is implemented,
+what remains open, and the proposed sequence for board interoperability and offline browsing.
 
 See [Technical notes](docs/technical-notes.md) for known issues, decisions, and
 verification status.
