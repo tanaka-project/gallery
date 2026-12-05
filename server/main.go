@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	laravel "go.laravel.com"
@@ -58,7 +59,7 @@ func newApp(board testbooruClient, env *config.Env) (*laravel.App, error) {
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations,
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
-			m.Replace(middleware.TrustHosts{Hosts: []string{"localhost", "127.0.0.1", "::1"}})
+			m.Replace(middleware.TrustHosts{Hosts: trustedHosts(env)})
 			m.Web.Append(auth.Session[User]{})
 		},
 		Routes: laravel.Routes{
@@ -88,17 +89,7 @@ func newApp(board testbooruClient, env *config.Env) (*laravel.App, error) {
 }
 
 func appHandler(app *laravel.App) http.Handler {
-	handler := http.NewCrossOriginProtection().Handler(app)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		host := (&url.URL{Host: r.Host}).Hostname()
-		ip := net.ParseIP(host)
-		if host != "localhost" && !ip.IsLoopback() {
-			http.Error(w, "This prototype is available on localhost only.", http.StatusForbidden)
-			return
-		}
-		handler.ServeHTTP(w, r)
-	})
+	return siteHandler(app, trustedHosts(config.NewEnv(nil)), nil)
 }
 
 func (p *prototype) connection(r *web.Request) *web.Response {
@@ -306,11 +297,23 @@ func main() {
 		}
 		return
 	}
+	addr := "127.0.0.1:8081"
+	if port := env.String("PORT", ""); port != "" {
+		addr = net.JoinHostPort("0.0.0.0", port)
+	}
+	var assets http.FileSystem
+	if dir := env.String("TANAKA_WEB_ROOT", ""); dir != "" {
+		file, err := os.Stat(dir + "/index.html")
+		if err != nil || !file.Mode().IsRegular() {
+			log.Fatal("TANAKA_WEB_ROOT must contain the built client index.html")
+		}
+		assets = http.Dir(dir)
+	}
 	server := &http.Server{
-		Addr: "127.0.0.1:8081", Handler: appHandler(app),
+		Addr: addr, Handler: siteHandler(app, trustedHosts(env), assets),
 		ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second,
 	}
-	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	go func() {
 		<-stop.Done()
