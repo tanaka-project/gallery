@@ -226,7 +226,7 @@ async function search() {
             <img :src="removeIcon" alt="">
           </button>
           <div v-if="openMenu === term" class="term-menu">
-            <button type="button" @click="changePolarity(term)">
+            <button type="button" class="button button-quiet button-small" @click="changePolarity(term)">
               {{ term.startsWith('-') ? 'Include tag' : 'Exclude tag' }}
             </button>
           </div>
@@ -247,25 +247,33 @@ async function search() {
     </div>
 
     <div v-if="hasFilters && selectedSection === 'criteria'" class="search-filters">
-      <label>
-        Minimum width (px)
-        <input v-model="width" type="number" min="1" step="1" inputmode="numeric">
+      <label class="field">
+        Minimum width
+        <span class="unit-field">
+          <input v-model="width" type="number" min="1" step="1" inputmode="numeric" placeholder="Any">
+          <span aria-hidden="true">px</span>
+        </span>
       </label>
-      <label>
-        Minimum height (px)
-        <input v-model="height" type="number" min="1" step="1" inputmode="numeric">
+      <label class="field">
+        Minimum height
+        <span class="unit-field">
+          <input v-model="height" type="number" min="1" step="1" inputmode="numeric" placeholder="Any">
+          <span aria-hidden="true">px</span>
+        </span>
       </label>
     </div>
 
-    <div v-else-if="hasFilters && selectedSection === 'sorting'" class="search-filters">
-      <label>
-        Sort by
-        <select v-model="sort">
-          <option v-for="option in searchSortOptions" :key="option.value" :value="option.value">
-            {{ option.label }}
-          </option>
-        </select>
-      </label>
+    <div v-else-if="hasFilters && selectedSection === 'sorting'" class="sort-options" role="group" aria-label="Sort by">
+      <button
+        v-for="option in searchSortOptions"
+        :key="option.value"
+        type="button"
+        class="chip"
+        :aria-pressed="sort === option.value"
+        @click="sort = option.value"
+      >
+        {{ option.label }}
+      </button>
     </div>
 
     <Teleport defer :to="props.inputTarget ?? 'body'" :disabled="!props.inputTarget">
@@ -341,10 +349,10 @@ async function search() {
 }
 
 .search-title {
-  margin: 0;
-  text-align: center;
-  font-size: 1.75rem;
-  font-weight: 700;
+  justify-self: center;
+  margin: 0 0 0.25rem;
+  font-size: 1.85rem;
+  font-weight: 800;
 }
 
 .search-terms,
@@ -375,7 +383,7 @@ async function search() {
 }
 
 .excluded {
-  color: #f59489;
+  color: hsl(var(--primary-light));
 }
 
 .term-actions {
@@ -397,13 +405,15 @@ async function search() {
 
 .term-menu {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   inset-inline-end: 0;
-  inset-block-start: 100%;
+  inset-block-start: calc(100% + 0.25rem);
   white-space: nowrap;
-  padding: 0.25rem;
-  border-radius: 0.4rem;
-  background: hsl(var(--compl-dark));
+  padding: 0.3rem;
+  border: 1px solid hsl(var(--line));
+  border-radius: var(--radius-s);
+  background: hsl(var(--surface-raised));
+  box-shadow: var(--shadow-float);
 }
 
 .search-sections {
@@ -427,30 +437,49 @@ async function search() {
 }
 
 .search-sections button[aria-pressed='true'] {
-  background: linear-gradient(#f59489, #e96571);
+  background: var(--primary-gradient);
   color: white;
 }
 
 .search-filters {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.search-filters label {
   display: grid;
-  min-width: 0;
-  flex: 1;
-  gap: 0.25rem;
-  text-align: start;
-  font-size: 0.8rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding-inline: 0.25rem;
 }
 
-.search-filters input,
-.search-filters select {
-  min-width: 0;
-  width: 100%;
+.sort-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+  padding-inline: 0.25rem;
+}
+
+.unit-field {
+  position: relative;
+  display: block;
+}
+
+.unit-field input {
+  padding-inline-end: 2.5rem;
+  -moz-appearance: textfield;
+}
+
+.unit-field input::-webkit-inner-spin-button,
+.unit-field input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.unit-field span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0.95rem;
+  display: grid;
+  place-items: center;
+  color: hsl(var(--text-muted));
+  font-size: 0.85rem;
+  pointer-events: none;
 }
 
 .tag-input {
@@ -495,36 +524,42 @@ async function search() {
 .tag-suggestions {
   max-height: min(15rem, 40vh);
   overflow-y: auto;
-  border-radius: 0.75rem;
-  padding: 0.5rem;
-  background: hsl(var(--compl-dark));
+  border-radius: var(--radius-s);
+  padding: 0.4rem;
+  background: hsl(var(--compl-background) / 70%);
   text-align: start;
 }
 
 .suggestion-category {
   display: block;
-  padding: 0.35rem 0.5rem 0.15rem;
-  font-size: 0.75rem;
-  font-weight: bold;
+  padding: 0.5rem 0.6rem 0.2rem;
+  color: hsl(var(--text-muted));
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .tag-suggestions button {
   width: 100%;
-  padding: 0.4rem 0.5rem;
-  min-height: 2rem;
+  padding: 0.45rem 0.6rem;
+  min-height: 2.25rem;
+  border: 0;
+  border-radius: 0.6rem;
   background: transparent;
   color: inherit;
-  border: 0;
+  font-weight: 600;
   text-align: start;
 }
 
 .tag-suggestions button:hover,
 .tag-suggestions button[aria-selected='true'] {
-  background: hsl(var(--compl));
+  background: hsl(var(--neutral-light) / 10%);
 }
 
 .search-status {
   margin: 0;
+  color: hsl(var(--text-muted));
   text-align: center;
   font-size: 0.8rem;
 }

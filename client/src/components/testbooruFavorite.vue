@@ -101,58 +101,62 @@ onMounted(load)
 
 <template>
   <section class="testbooru-favorite" :class="{ 'favorite-is-compact': compact }" aria-label="Testbooru favorite">
-    <div class="favorite-actions">
-      <button
-        class="favorite-button"
-        type="button"
-        :aria-label="favorited ? 'Favorited' : 'Favorite'"
-        :disabled="pending || (connection?.connected && favorited === undefined)"
-        :aria-pressed="connection?.connected ? favorited : undefined"
-        :aria-expanded="connection?.connected === false ? showConnectionForm : undefined"
-        @click="favorite"
-      >
-        <img :src="compact ? compactHeart : heart" alt="">
-        <span v-show="!compact">{{ favorited ? 'Favorited' : 'Favorite' }}</span>
-      </button>
-      <template v-if="connection?.connected && !compact">
-        <span>{{ connection.username }} on Testbooru</span>
-        <button type="button" :disabled="pending" @click="disconnect">Disconnect</button>
-      </template>
-    </div>
+    <button
+      class="favorite-button"
+      type="button"
+      :aria-label="favorited ? 'Favorited' : 'Favorite'"
+      :disabled="pending || (connection?.connected && favorited === undefined)"
+      :aria-pressed="connection?.connected ? favorited : undefined"
+      :aria-expanded="connection?.connected === false ? showConnectionForm : undefined"
+      @click="favorite"
+    >
+      <img :src="compact ? compactHeart : heart" alt="">
+      <span v-show="!compact">{{ favorited ? 'Favorited' : 'Favorite' }}</span>
+    </button>
+    <p v-if="connection?.connected && !compact" class="favorite-account">
+      as {{ connection.username }}
+      <button type="button" class="link-button" :disabled="pending" @click="disconnect">Disconnect</button>
+    </p>
 
     <Transition name="favorite-chooser">
-    <form v-if="showConnectionForm && !connection?.connected && !compact" class="connect-form" @submit.prevent="connect" @keydown.esc.stop="showConnectionForm = false">
-      <h2>Connect Testbooru</h2>
-      <label>
-        Username
-        <input v-model="username" required maxlength="100" autocapitalize="off" autocomplete="username">
-      </label>
-      <label>
-        API key
-        <input v-model="apiKey" type="password" required maxlength="256" autocomplete="off">
-      </label>
-      <button type="submit" :disabled="pending">Connect</button>
-    </form>
+      <form
+        v-if="showConnectionForm && !connection?.connected && !compact"
+        class="connect-form popover stack"
+        @submit.prevent="connect"
+        @keydown.esc.stop="showConnectionForm = false"
+      >
+        <div>
+          <h2>Connect Testbooru</h2>
+          <p class="page-subtitle">Favorites are saved to your Testbooru account. Find the API key in your Testbooru profile.</p>
+        </div>
+        <label class="field">
+          Username
+          <input v-model="username" required maxlength="100" autocapitalize="off" autocomplete="username">
+        </label>
+        <label class="field">
+          API key
+          <input v-model="apiKey" type="password" required maxlength="256" autocomplete="off">
+        </label>
+        <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
+        <div class="row connect-actions">
+          <button type="button" class="button button-quiet" @click="showConnectionForm = false">Cancel</button>
+          <button type="submit" class="button button-primary" :disabled="pending">Connect</button>
+        </div>
+      </form>
     </Transition>
-    <div v-if="error && !compact" role="alert">
+    <div v-if="error && !compact && !showConnectionForm" class="favorite-error" role="alert">
       <p>{{ error }}</p>
-      <button v-if="!showConnectionForm" type="button" :disabled="pending" @click="load">
-        Refresh favorite status
-      </button>
+      <button type="button" class="link-button" :disabled="pending" @click="load">Retry</button>
     </div>
   </section>
 </template>
 
 <style scoped>
 .testbooru-favorite {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
   margin: 0;
-}
-
-.favorite-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
 }
 
 .favorite-button {
@@ -160,57 +164,98 @@ onMounted(load)
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  min-width: 76px;
-  min-height: 76px;
+  gap: 0.55rem;
+  min-width: 4.65rem;
+  min-height: 4.65rem;
+  padding: 0.5rem;
   color: hsl(var(--neutral-light));
   background: transparent;
   border: 0;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-s);
   font-size: 0.76rem;
-  font-weight: bold;
+  font-weight: 700;
+  transition: background-color 150ms;
+}
+
+.favorite-button:hover,
+.favorite-button[aria-expanded='true'] {
+  background: hsl(var(--neutral-light) / 7%);
 }
 
 .favorite-button[aria-pressed='true'] {
-  background: hsl(var(--accent) / 25%);
-  color: hsl(var(--neutral-light));
+  color: hsl(var(--primary-light));
+}
+
+.favorite-button[aria-pressed='true'] img {
+  filter: drop-shadow(0 0 0.4rem hsl(var(--primary-dark) / 70%));
+}
+
+.favorite-account,
+.favorite-error {
+  margin: 0;
+  color: hsl(var(--text-muted));
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.favorite-error p { margin: 0; }
+
+.link-button {
+  display: block;
+  margin-inline: auto;
+  padding: 0.25rem;
+  border: 0;
+  background: none;
+  color: hsl(var(--primary-light));
+  font-size: inherit;
+  font-weight: 700;
 }
 
 .favorite-is-compact .favorite-button {
   min-width: 2.75rem;
   min-height: 2.75rem;
+  padding: 0;
   border-radius: 50%;
-  background: #572d35e6;
+  background: hsl(var(--wine) / 90%);
 }
+
 .favorite-is-compact .favorite-button[aria-pressed='true'] {
-  background: hsl(var(--accent));
-}
-.favorite-chooser-enter-active, .favorite-chooser-leave-active {
-  transition: opacity 180ms var(--gallery-ease), transform 220ms var(--gallery-ease);
-}
-.favorite-chooser-enter-from, .favorite-chooser-leave-to { opacity: 0; transform: translateY(-0.4rem); }
-@media (prefers-reduced-motion: reduce) {
-  .favorite-chooser-enter-active, .favorite-chooser-leave-active { transition: none; }
+  background: var(--primary-gradient);
+  color: #fff;
 }
 
 .connect-form {
-  display: grid;
-  gap: 0.75rem;
-  max-width: 24rem;
-  margin-block: 0.75rem;
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  right: 0;
+  width: min(100%, 22rem);
+  margin-inline: auto;
+  text-align: start;
 }
 
 .connect-form h2 {
-  margin-block: 0;
-  font-size: 1.2rem;
+  margin: 0 0 0.3rem;
+  font-size: 1.1rem;
+  font-weight: 800;
 }
 
-.connect-form label {
-  display: grid;
-  gap: 0.25rem;
+.connect-form .page-subtitle {
+  font-size: 0.8rem;
 }
 
-.connect-form button {
-  justify-self: start;
+.connect-actions {
+  justify-content: flex-end;
+}
+
+.favorite-chooser-enter-active, .favorite-chooser-leave-active {
+  transition: opacity 180ms var(--gallery-ease), transform 220ms var(--gallery-ease);
+}
+
+.favorite-chooser-enter-from, .favorite-chooser-leave-to { opacity: 0; transform: translateY(-0.4rem); }
+
+@media (prefers-reduced-motion: reduce) {
+  .favorite-chooser-enter-active, .favorite-chooser-leave-active { transition: none; }
 }
 </style>

@@ -17,14 +17,8 @@ const pillIndex = ref(1)
 </script>
 
 <template>
-  <TCheckbox
-    v-model="drawn"
-    :binary="true"
-  />
-  <TCheckbox
-    v-model="reverse"
-    :binary="true"
-  />
+  <input v-model="drawn" type="checkbox">
+  <input v-model="reverse" type="checkbox">
   <ka
     :drawn="drawn"
     :reverse="reverse"

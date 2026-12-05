@@ -6,6 +6,7 @@ const props = withDefaults(
   defineProps<{
     dock: [number, number]
     active: boolean
+    width?: string
   }>(),
   {
     dock: () => [50, 50],
@@ -67,7 +68,7 @@ function leaveTransition(el: Element, done: () => void) {
     >
       <div
         v-show="active"
-        :style="{ ...position }"
+        :style="{ ...position, '--modal-width': props.width }"
         class="modal"
       >
         <slot />
@@ -79,10 +80,16 @@ function leaveTransition(el: Element, done: () => void) {
 <style scoped>
 .modal {
   position: absolute;
-  padding: 1em;
-  border-radius: 1em;
+  box-sizing: border-box;
+  width: min(var(--modal-width, 26rem), calc(100vw - 2rem));
+  max-height: calc(100dvh - var(--header-height) - 2rem);
+  overflow: auto;
+  padding: 1.5rem;
+  border: 1px solid hsl(var(--line));
+  border-radius: var(--radius-m);
   background: hsl(var(--compl-dark));
-  box-shadow: 0 0 3em 1em hsl(var(--compl-background));
+  box-shadow: var(--shadow-float);
+  text-align: center;
   pointer-events: all;
 }
 </style>

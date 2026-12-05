@@ -219,13 +219,13 @@ async function share() {
       <RouterLink v-if="!mobile" v-slot="{ href }" :to="backLink" custom>
         <a class="back-link" :href="href" @click="back">Back to posts</a>
       </RouterLink>
-      <p v-if="loading" role="status">Loading post…</p>
-      <div v-else-if="error" role="alert">
+      <p v-if="loading" class="stage-message" role="status">Loading post…</p>
+      <div v-else-if="error" class="stage-message" role="alert">
         <p>{{ error }}</p>
-        <button v-if="error.startsWith('Could not')" type="button" @click="retry++">Try again</button>
+        <button v-if="error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
       </div>
       <template v-else-if="post">
-        <p v-if="mediaFailed || (!video && !image)" role="status">Media unavailable.</p>
+        <p v-if="mediaFailed || (!video && !image)" class="stage-message" role="status">Media unavailable.</p>
         <video v-else-if="video" :src="full" :poster="post.files.preview" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
         <img
           v-else
@@ -267,11 +267,16 @@ async function share() {
             visual
           />
           <RouterLink v-else-if="board?.libraryKey" :to="signIn" class="visual-action"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
-          <ProfileFavorite v-if="board?.libraryKey && !isTestbooru && auth.user"
-            :key="`favorite:${auth.user.id}:${board.libraryKey}:${post.id}`" :board="board.libraryKey" :post-id="post.id" />
-          <div v-if="isTestbooru" ref="favoriteDock" class="favorite-dock" :class="{ 'favorite-compact': compactFavorite }">
+          <div v-if="isTestbooru || board?.libraryKey" ref="favoriteDock" class="favorite-dock" :class="{ 'favorite-compact': compactFavorite }">
+            <ProfileFavorite
+              v-if="!isTestbooru && board?.libraryKey && auth.user"
+              :key="`favorite:${auth.user.id}:${board.libraryKey}:${post.id}`"
+              :board="board.libraryKey"
+              :post-id="post.id"
+              :compact="compactFavorite"
+            />
             <TestbooruFavorite
-              v-if="auth.user"
+              v-else-if="isTestbooru && auth.user"
               :key="`${auth.user.id}:${post.id}`"
               :post-id="post.id"
               :compact="compactFavorite"
@@ -282,7 +287,7 @@ async function share() {
             </RouterLink>
           </div>
         </div>
-        <p v-if="shareResult" role="status">{{ shareResult }}</p>
+        <p v-if="shareResult" class="share-result" role="status">{{ shareResult }}</p>
 
         <h2 class="grad-type">Information</h2>
         <div class="post-metadata">
@@ -339,15 +344,39 @@ async function share() {
   max-width: none;
   max-height: none;
 }
-.zoom-reset, .back-link {
+.zoom-reset, .post-stage .back-link {
   position: absolute;
   z-index: 1;
   top: 0.75rem;
   left: 0.75rem;
-  padding: 0.6rem 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0 1rem;
   border: 0;
-  border-radius: 2rem;
-  background: #1a1f2de8;
+  border-radius: 999px;
+  background: hsl(var(--compl-background) / 82%);
+  backdrop-filter: blur(8px);
+  color: hsl(var(--neutral-light));
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.stage-message {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1.5rem;
+  color: hsl(var(--text-muted));
+  text-align: center;
+}
+.stage-message p { margin: 0; }
+.share-result {
+  margin: 0.25rem 0 0;
+  color: hsl(var(--text-muted));
+  font-size: 0.85rem;
+  text-align: center;
 }
 .post-info {
   padding: 0.75rem 1.25rem 1rem;
@@ -380,11 +409,12 @@ async function share() {
 .post-tools a:hover, .post-metadata a:hover, .post-tags a:hover { text-decoration: underline; }
 .post-actions {
   position: relative;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-items: center;
   align-items: start;
-  gap: 0.55rem;
-  margin-block-start: 1rem;
+  gap: 0.5rem;
+  margin-block-start: 1.25rem;
 }
 .visual-action {
   display: inline-flex;
@@ -396,13 +426,16 @@ async function share() {
   min-height: 4.65rem;
   font-size: 0.76rem;
   font-weight: 700;
+  padding: 0.5rem;
   border: 0;
-  border-radius: 0.8rem;
+  border-radius: var(--radius-s);
   background: transparent;
   color: inherit;
   text-align: center;
   text-decoration: none;
+  transition: background-color 150ms;
 }
+.visual-action:hover { background: hsl(var(--neutral-light) / 7%); }
 .post-actions :deep(input), .post-actions :deep(select) { max-width: 100%; }
 .favorite-dock, .post-actions :deep(.add-to-album) { min-width: 0; }
 .post-metadata ul, .post-tags {
@@ -410,15 +443,19 @@ async function share() {
   list-style: none;
 }
 .post-metadata ul {
-  margin: 0.2rem 0 0 1.9rem;
+  display: grid;
+  gap: 0.1rem;
+  margin: 0.35rem 0 0 1.9rem;
+  color: hsl(var(--text-muted));
   font-size: 0.8rem;
 }
 .post-score, .post-tags .character { color: #5cdea0; }
 .post-rating, .post-tags .copyright { color: #78b2f3; }
 .post-tags .artist { color: #f36688; }
 .post-tags .meta { color: #efb978; }
-.post-tags li { margin-block: 0.35rem; }
-.post-tags a { display: inline-block; padding-block: 0.2rem; text-decoration: none; font-weight: 600; }
+.post-tags { margin: 0; }
+.post-tags li { margin-block: 0.15rem; }
+.post-tags a { display: inline-block; padding-block: 0.25rem; text-decoration: none; font-weight: 700; }
 a { color: inherit; }
 .detail-more, .favorite-compact {
   position: fixed;
@@ -434,14 +471,17 @@ a { color: inherit; }
   width: 2.75rem;
   height: 2.75rem;
   left: max(1.375rem, env(safe-area-inset-left));
-  background: #572d35e6;
+  background: hsl(var(--wine) / 90%);
 }
 .favorite-compact { right: max(1.375rem, env(safe-area-inset-right)); }
 .favorite-compact > .visual-action {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
   border-radius: 50%;
-  background: #572d35e6;
+  background: hsl(var(--wine) / 90%);
 }
 .dock-action-enter-active, .dock-action-leave-active {
   transition: opacity 210ms var(--gallery-ease), transform 260ms var(--gallery-ease);

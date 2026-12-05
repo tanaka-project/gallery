@@ -1,0 +1,379 @@
+/*
+ * Shared building blocks for every Tanaka screen.
+ * Component styles stay scoped; anything reused across pages lives here so
+ * buttons, fields and pages look the same wherever they appear.
+ */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  color-scheme: dark;
+}
+
+body {
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: hsl(var(--primary-light));
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+/* Fields. :where() keeps specificity at zero so component styles always win. */
+
+:where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.95rem;
+  border: 1px solid hsl(var(--line));
+  border-radius: var(--radius-s);
+  background-color: hsl(var(--surface-sunken) / 55%);
+  color: hsl(var(--neutral-light));
+  font: inherit;
+  font-size: 1rem;
+  transition: border-color 150ms, background-color 150ms;
+}
+
+:where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea):focus {
+  outline: none;
+  border-color: hsl(var(--primary-light));
+  background-color: hsl(var(--surface-sunken) / 80%);
+}
+
+:where(input, select, textarea):disabled {
+  opacity: 0.55;
+}
+
+::placeholder {
+  color: hsl(var(--neutral-light) / 42%);
+  opacity: 1;
+}
+
+:where(select) {
+  appearance: none;
+  padding-inline-end: 2.4rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23ece9e5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1.1rem;
+}
+
+:where(input[type='checkbox'], input[type='radio'], input[type='range']) {
+  accent-color: hsl(var(--primary-dark));
+}
+
+:where(input[type='checkbox']) {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+}
+
+:where(input[type='range']) {
+  width: 100%;
+  margin: 0;
+}
+
+.field {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  color: hsl(var(--text-muted));
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: start;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  font-size: 0.9rem;
+}
+
+/* Buttons */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.15rem;
+  border: 0;
+  border-radius: 999px;
+  background: hsl(var(--neutral-light) / 10%);
+  color: hsl(var(--neutral-light));
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 150ms, opacity 150ms, transform 120ms var(--gallery-ease);
+}
+
+.button:hover {
+  background: hsl(var(--neutral-light) / 16%);
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.button:disabled {
+  opacity: 0.5;
+}
+
+.button-primary {
+  background: var(--primary-gradient);
+  color: #fff;
+  box-shadow: 0 0.35rem 1.1rem hsl(var(--primary-dark) / 28%);
+}
+
+.button-primary:hover {
+  background: var(--primary-gradient);
+  filter: brightness(1.06);
+}
+
+.button-quiet {
+  background: transparent;
+}
+
+.button-danger {
+  color: hsl(var(--primary-text));
+}
+
+.button-small {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.8rem;
+}
+
+.button-block {
+  width: 100%;
+}
+
+.button img,
+.button svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+
+/* Segmented controls and chips */
+
+.segmented {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: hsl(var(--surface-sunken) / 55%);
+}
+
+.segmented > *,
+.chip {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 150ms, color 150ms;
+}
+
+.chip {
+  flex: none;
+  background: hsl(var(--neutral-light) / 8%);
+}
+
+.segmented > :hover:not([aria-current], [aria-pressed='true']),
+.chip:hover:not([aria-pressed='true'], [aria-current]) {
+  background: hsl(var(--neutral-light) / 10%);
+}
+
+.segmented > [aria-current],
+.segmented > [aria-pressed='true'],
+.chip[aria-pressed='true'],
+.chip[aria-current] {
+  background: var(--primary-gradient);
+  color: #fff;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+/* Pages */
+
+.page {
+  box-sizing: border-box;
+  width: min(100%, 46rem);
+  margin-inline: auto;
+  padding: 1.75rem 1.25rem 8rem;
+}
+
+.page-wide {
+  width: min(100%, 80rem);
+}
+
+.page-header {
+  display: grid;
+  gap: 0.35rem;
+  margin-block-end: 1.5rem;
+}
+
+.page-title {
+  width: fit-content;
+  margin: 0;
+  font-size: clamp(2rem, 8vw, 2.6rem);
+  font-weight: 800;
+}
+
+.page-subtitle {
+  margin: 0;
+  color: hsl(var(--text-muted));
+  font-size: 0.9rem;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  color: hsl(var(--text-muted));
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  color: hsl(var(--neutral-light));
+}
+
+.back-link::before {
+  content: '‹';
+  font-size: 1.3em;
+  line-height: 1;
+}
+
+.section-title {
+  width: fit-content;
+  margin: 2.25rem 0 0.85rem;
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+
+.card {
+  box-sizing: border-box;
+  padding: 1.25rem;
+  border-radius: var(--radius-m);
+  background: hsl(var(--surface));
+}
+
+.popover {
+  box-sizing: border-box;
+  padding: 1rem;
+  border: 1px solid hsl(var(--line));
+  border-radius: var(--radius-m);
+  background: hsl(var(--surface));
+  box-shadow: var(--shadow-float);
+}
+
+.stack {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* Feedback */
+
+.notice {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-s);
+  background: hsl(var(--neutral-light) / 6%);
+  color: hsl(var(--text-muted));
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.notice-error {
+  background: hsl(var(--primary-dark) / 14%);
+  color: hsl(var(--primary-text));
+}
+
+.notice .button {
+  margin-block-start: 0.6rem;
+}
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 3rem 1rem;
+  color: hsl(var(--text-muted));
+  text-align: center;
+}
+
+.empty-state .icon {
+  width: 3rem;
+  height: 3rem;
+  margin-block-end: 0.4rem;
+  color: hsl(var(--primary-light));
+}
+
+.empty-state h2 {
+  margin: 0;
+  color: hsl(var(--neutral-light));
+  font-size: 1.2rem;
+}
+
+.empty-state p {
+  max-width: 22rem;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button { transition: none; }
+}

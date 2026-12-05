@@ -72,73 +72,127 @@ async function updateBoard(action: () => Promise<unknown>) {
 </script>
 
 <template>
-  <article class="board-settings">
-    <h1>Image boards</h1>
-    <ul class="board-list">
-      <li v-for="board in boards.filter((item) => !item.id.startsWith('profile-'))" :key="board.id">
-        <RouterLink :to="{ name: 'posts', query: { board: boardQuery(board.id) } }">{{ board.label }}</RouterLink>
-        <span>{{ board.family === 'danbooru2' ? 'Danbooru2' : 'Moebooru' }}</span>
-      </li>
-      <li v-for="board in accountBoards" :key="board.id">
-        <RouterLink :to="{ name: 'posts', query: { board: board.id } }">{{ board.label }}</RouterLink>
-        <span>{{ board.family === 'danbooru2' ? 'Danbooru2' : 'Moebooru' }}</span>
-        <button type="button" :disabled="changing" @click="updateBoard(() => hideAccountBoard(board.id, !board.archived))">
-          {{ board.archived ? 'Show in gallery' : 'Hide from gallery' }}
-        </button>
-      </li>
-    </ul>
+  <article class="page">
+    <header class="page-header">
+      <h1 class="page-title grad-type">Preferences</h1>
+    </header>
 
-    <form v-if="auth.user" class="board-form" @submit.prevent="save">
-      <h2>Add a board</h2>
-      <p>The board must allow public requests from this site.</p>
-      <label>
-        Board URL
-        <input v-model="url" type="url" placeholder="https://board.example" required :disabled="checking">
-      </label>
-      <label>
-        Board software
-        <select v-model="mode" :disabled="checking">
-          <option value="auto">Detect automatically</option>
-          <option value="danbooru2">Danbooru2</option>
-          <option value="moebooru">Moebooru</option>
-        </select>
-      </label>
-      <button type="submit" :disabled="checking">{{ checking ? 'Checking board…' : 'Add board' }}</button>
-      <p v-if="error" role="alert">{{ error }}</p>
-    </form>
-    <RouterLink v-else :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in to add a board</RouterLink>
+    <section aria-labelledby="boards-title">
+      <h2 id="boards-title" class="section-title">Image boards</h2>
+      <ul class="board-list">
+        <li v-for="board in boards.filter((item) => !item.id.startsWith('profile-'))" :key="board.id" class="board-row">
+          <RouterLink class="board-main" :to="{ name: 'posts', query: { board: boardQuery(board.id) } }">
+            <span class="board-name">{{ board.label }}</span>
+            <small>{{ board.family === 'danbooru2' ? 'Danbooru2' : 'Moebooru' }} · built in</small>
+          </RouterLink>
+        </li>
+        <li v-for="board in accountBoards" :key="board.id" class="board-row" :class="{ archived: board.archived }">
+          <RouterLink class="board-main" :to="{ name: 'posts', query: { board: board.id } }">
+            <span class="board-name">{{ board.label }}</span>
+            <small>{{ board.family === 'danbooru2' ? 'Danbooru2' : 'Moebooru' }}{{ board.archived ? ' · hidden' : '' }}</small>
+          </RouterLink>
+          <button
+            type="button"
+            class="button button-small button-quiet"
+            :disabled="changing"
+            @click="updateBoard(() => hideAccountBoard(board.id, !board.archived))"
+          >
+            {{ board.archived ? 'Show' : 'Hide' }}
+          </button>
+        </li>
+      </ul>
+
+      <form v-if="auth.user" class="board-form card stack" @submit.prevent="save">
+        <div>
+          <h3>Add a board</h3>
+          <p class="page-subtitle">The board must allow public requests from this site.</p>
+        </div>
+        <label class="field">
+          Board URL
+          <input v-model="url" type="url" placeholder="https://board.example" required :disabled="checking">
+        </label>
+        <div class="field">
+          <span id="board-software">Board software</span>
+          <div class="segmented" role="group" aria-labelledby="board-software">
+            <button type="button" :aria-pressed="mode === 'auto'" :disabled="checking" @click="mode = 'auto'">Detect</button>
+            <button type="button" :aria-pressed="mode === 'danbooru2'" :disabled="checking" @click="mode = 'danbooru2'">Danbooru2</button>
+            <button type="button" :aria-pressed="mode === 'moebooru'" :disabled="checking" @click="mode = 'moebooru'">Moebooru</button>
+          </div>
+        </div>
+        <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
+        <button type="submit" class="button button-primary" :disabled="checking">{{ checking ? 'Checking board…' : 'Add board' }}</button>
+      </form>
+      <div v-else class="notice">
+        <p>Sign in to add your own boards.</p>
+        <RouterLink class="button button-primary button-small" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
+      </div>
+    </section>
   </article>
 </template>
 
 <style scoped>
-.board-settings {
-  max-inline-size: 40rem;
-  margin-inline: auto;
-  padding: 1rem 1rem 6rem;
-}
-.board-list, .board-form {
-  display: grid;
-  gap: 0.75rem;
-}
 .board-list {
-  list-style: none;
-  padding: 0;
-}
-.board-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem;
-  overflow-wrap: anywhere;
-}
-.board-form label {
   display: grid;
-  gap: 0.3rem;
+  margin: 0 0 1.25rem;
+  padding: 0.35rem;
+  list-style: none;
+  border-radius: var(--radius-m);
+  background: hsl(var(--surface));
 }
-.board-form button, .board-list button {
+
+.board-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-inline-end: 0.5rem;
+  border-radius: var(--radius-s);
+}
+
+.board-row + .board-row {
+  box-shadow: 0 -1px 0 hsl(var(--line));
+}
+
+.board-row:hover {
+  background: hsl(var(--neutral-light) / 5%);
+}
+
+.board-row.archived .board-name {
+  opacity: 0.55;
+}
+
+.board-main {
+  display: grid;
+  flex: 1;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0.7rem 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.board-name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-main small {
+  color: hsl(var(--text-muted));
+  font-size: 0.78rem;
+}
+
+.board-form h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.board-form .segmented > button {
+  font-size: 0.8rem;
+}
+
+.board-form > .button {
   justify-self: start;
-}
-.board-form :is(button, input, select), .board-list button {
-  min-block-size: 2.75rem;
 }
 </style>

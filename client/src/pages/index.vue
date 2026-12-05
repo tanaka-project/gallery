@@ -283,25 +283,37 @@ watch(() => uiState.isOpen, (open) => {
         @keydown.esc.stop="closeSettings(true)"
       >
         <nav class="boards" aria-label="Image boards">
-          <RouterLink v-for="instance in boards" :key="instance.id" :to="boardLink(instance.id, instance.family)"
-            :aria-current="board?.id === instance.id ? 'true' : undefined">{{ instance.label }}</RouterLink>
-          <RouterLink :to="{ name: 'profile/preference' }">Manage boards</RouterLink>
+          <div class="chips board-chips">
+            <RouterLink
+              v-for="instance in boards"
+              :key="instance.id"
+              class="chip"
+              :to="boardLink(instance.id, instance.family)"
+              :aria-current="board?.id === instance.id ? 'true' : undefined"
+            >
+              {{ instance.label }}
+            </RouterLink>
+          </div>
+          <RouterLink class="manage-boards" :to="{ name: 'profile/preference' }">Manage boards</RouterLink>
         </nav>
         <TagSearch v-if="!mobile" panel />
-        <PinSearch v-if="activitySearch" :search="activitySearch" />
         <div class="gallery-controls">
-          <label>
+          <label class="field">
             Thumbnail size
             <input v-model.number="previewSize" type="range" :min="thumbnailRange.min" :max="thumbnailRange.max" step="1">
           </label>
-          <button type="button" class="shape-toggle" :aria-pressed="cropped" @click="cropped = !cropped">Square previews</button>
+          <div class="segmented" role="group" aria-label="Preview shape">
+            <button type="button" :aria-pressed="!cropped" @click="cropped = false">Original</button>
+            <button type="button" :aria-pressed="cropped" @click="cropped = true">Square</button>
+          </div>
         </div>
+        <PinSearch v-if="activitySearch" :search="activitySearch" />
       </aside>
     </Transition>
     <div v-if="mobile && settings" class="layout-dismiss" aria-hidden="true" @click="closeSettings()" />
 
     <div class="gallery-results">
-      <button v-if="canLoadEarlier" type="button" class="earlier-button" :disabled="Boolean(loading)" @click="load('earlier')">Load earlier results</button>
+      <button v-if="canLoadEarlier" type="button" class="earlier-button button button-small" :disabled="Boolean(loading)" @click="load('earlier')">Load earlier results</button>
       <PostList
         v-if="entries.length"
         v-model:size="previewSize"
@@ -314,16 +326,21 @@ watch(() => uiState.isOpen, (open) => {
         @more="load('more')"
         @earlier="load('earlier')"
       />
-      <p v-if="loading" class="gallery-feedback" role="status">
+      <p v-if="loading" class="gallery-feedback" :class="{ 'gallery-feedback-initial': !entries.length }" role="status">
+        <span class="spinner" aria-hidden="true" />
         {{ loading === 'retrying' ? `Reconnecting to ${boardName}…` : loading === 'more' ? 'Loading more posts…' : 'Loading posts…' }}
       </p>
-      <div v-else-if="error" class="gallery-feedback" role="alert">
+      <div v-else-if="error" class="gallery-feedback" :class="{ 'gallery-feedback-initial': !entries.length }" role="alert">
         <p>{{ error }}</p>
-        <button v-if="board" type="button" @click="uiState.retryPosts">Try again</button>
+        <button v-if="board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
       </div>
-      <p v-else-if="!entries.length" class="gallery-feedback" role="status">No matching posts.</p>
+      <div v-else-if="!entries.length" class="gallery-feedback empty-state" role="status">
+        <Icon name="page-posts" thickness="1.5" />
+        <h2>No matching posts</h2>
+        <p>Try fewer tags or loosen the search criteria.</p>
+      </div>
       <div v-else-if="!ended" class="gallery-feedback">
-        <button type="button" @click="load('more')">Load more</button>
+        <button type="button" class="button" @click="load('more')">Load more</button>
       </div>
     </div>
   </section>
@@ -337,30 +354,27 @@ watch(() => uiState.isOpen, (open) => {
 }
 .gallery-settings {
   display: grid;
-  gap: 1rem;
+  gap: 1.1rem;
   color: hsl(var(--neutral-light));
 }
-.boards, .gallery-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem;
+.boards {
+  display: grid;
+  gap: 0.5rem;
 }
-.boards a, .shape-toggle {
-  border-radius: 1rem;
-  background: hsl(var(--compl) / 22%);
-  color: inherit;
-  padding: 0.5rem 0.7rem;
-  border: 0;
+.board-chips { justify-content: flex-start; }
+.manage-boards {
+  justify-self: start;
+  color: hsl(var(--text-muted));
+  font-size: 0.75rem;
+  font-weight: 700;
   text-decoration: none;
-  font-size: 0.8rem;
 }
-.boards [aria-current], .shape-toggle[aria-pressed='true'] {
-  background: hsl(var(--accent) / 32%);
+.manage-boards:hover { color: hsl(var(--neutral-light)); }
+.gallery-controls {
+  display: grid;
+  gap: 0.9rem;
 }
-.gallery-controls { align-items: start; flex-direction: column; }
-.gallery-controls label { display: grid; gap: 0.35rem; font-size: 0.8rem; }
-.gallery-controls input { accent-color: hsl(var(--accent)); }
+.gallery-controls .field input { margin-block: 0.35rem; }
 .gallery-results { position: relative; overflow-anchor: none; }
 .earlier-button {
   position: absolute;
@@ -376,8 +390,27 @@ watch(() => uiState.isOpen, (open) => {
   overflow: hidden;
   pointer-events: none;
 }
-.gallery-feedback { padding: 0.85rem; text-align: center; }
-.gallery-feedback a { color: inherit; }
+.gallery-feedback {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 1.25rem;
+  color: hsl(var(--text-muted));
+  font-size: 0.9rem;
+  text-align: center;
+}
+.gallery-feedback p { margin: 0; }
+p.gallery-feedback { display: flex; justify-content: center; align-items: center; gap: 0.6rem; }
+.gallery-feedback-initial { min-height: 50svh; align-content: center; }
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid hsl(var(--neutral-light) / 20%);
+  border-top-color: hsl(var(--primary-light));
+  border-radius: 50%;
+  animation: gallery-spin 800ms linear infinite;
+}
+@keyframes gallery-spin { to { transform: rotate(1turn); } }
 .layout-toggle {
   position: fixed;
   z-index: 980;
@@ -392,7 +425,9 @@ watch(() => uiState.isOpen, (open) => {
   background: hsl(var(--compl) / 88%);
   backdrop-filter: blur(6px);
   color: hsl(var(--neutral-light));
+  box-shadow: 0 0.25em 1.5em hsl(var(--compl-background) / 60%);
 }
+.layout-toggle[aria-expanded='true'] { background: hsl(var(--compl)); }
 .layout-dismiss { position: fixed; inset: 0; z-index: 970; }
 .gallery-panel-enter-active, .gallery-panel-leave-active {
   transition: opacity 220ms var(--gallery-ease), transform 310ms var(--gallery-ease);
@@ -405,11 +440,14 @@ watch(() => uiState.isOpen, (open) => {
     z-index: 980;
     left: max(1.375rem, env(safe-area-inset-left));
     bottom: calc(var(--safe-bottom) + 6rem);
-    padding: 1rem;
-    border-radius: 1.25rem;
-    max-width: calc(100vw - 2.75rem);
-    background: hsl(var(--compl-dark) / 96%);
-    box-shadow: 0 0.75rem 2rem #0008;
+    box-sizing: border-box;
+    width: min(18rem, calc(100vw - 2.75rem));
+    padding: 1.1rem;
+    border: 1px solid hsl(var(--line));
+    border-radius: var(--radius-m);
+    background: hsl(var(--compl-dark) / 97%);
+    backdrop-filter: blur(12px);
+    box-shadow: var(--shadow-float);
   }
 }
 @media (min-width: 1025px) {
@@ -426,11 +464,11 @@ watch(() => uiState.isOpen, (open) => {
     top: calc(var(--header-height) + 0.5rem);
     max-height: calc(100dvh - var(--header-height) - 1rem);
     overflow: auto;
-    padding: 0.9rem;
-    border-radius: 1.1rem;
+    padding: 1.1rem;
+    border-radius: var(--radius-m);
     background: hsl(var(--compl-dark));
   }
-  .gallery-settings :deep(.search-title) { text-align: start; font-size: 1.55rem; }
+  .gallery-settings :deep(.search-title) { justify-self: start; font-size: 1.55rem; }
   .gallery-settings :deep(.search-sections) {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -445,5 +483,6 @@ watch(() => uiState.isOpen, (open) => {
 }
 @media (prefers-reduced-motion: reduce) {
   .gallery-panel-enter-active, .gallery-panel-leave-active { transition: none; }
+  .spinner { animation-duration: 3s; }
 }
 </style>

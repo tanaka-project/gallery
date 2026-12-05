@@ -50,8 +50,26 @@ async function togglePin() {
 </script>
 
 <template>
-  <div v-if="auth.isLoggedIn && ready">
-    <button type="button" :disabled="busy" @click="togglePin">{{ pinned ? 'Unpin search' : 'Pin search' }}</button>
-    <p v-if="error" role="alert">{{ error }}</p>
+  <div v-if="auth.isLoggedIn && ready" class="pin-search">
+    <button type="button" class="button button-small button-block" :aria-pressed="pinned" :disabled="busy" @click="togglePin">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" /></svg>
+      {{ pinned ? 'Pinned to Home' : 'Pin this search' }}
+    </button>
+    <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
   </div>
 </template>
+
+<style scoped>
+.pin-search { display: grid; gap: 0.5rem; }
+.pin-search svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pin-search [aria-pressed='true'] {
+  background: hsl(var(--primary-dark) / 22%);
+  color: hsl(var(--primary-text));
+}
+</style>

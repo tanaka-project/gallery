@@ -30,18 +30,15 @@ watch(() => route.params.token, async (token, _, onCleanup) => {
 </script>
 
 <template>
-  <article class="shared-album">
-    <p v-if="error" role="alert">{{ error }}</p>
+  <article class="page page-wide">
+    <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <template v-else-if="album">
-      <h1>{{ album.title }}</h1>
+      <header class="page-header">
+        <h1 class="page-title grad-type">{{ album.title }}</h1>
+        <p class="page-subtitle">Shared album · {{ album.items.length }} {{ album.items.length === 1 ? 'post' : 'posts' }}</p>
+      </header>
       <AlbumItems :items="album.items" />
     </template>
-    <p v-else role="status">Loading album…</p>
+    <p v-else class="notice" role="status">Loading album…</p>
   </article>
 </template>
-
-<style scoped>
-.shared-album {
-  padding: 1rem 1rem 7rem;
-}
-</style>

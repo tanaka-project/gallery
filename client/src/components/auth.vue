@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
-const props = defineProps<{ register?: boolean }>()
+const props = defineProps<{ register?: boolean; embedded?: boolean }>()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
@@ -23,7 +23,7 @@ async function submit() {
     else await auth.login(credentials)
     const redirect = route.query.redirect
     const localPath = typeof redirect === 'string' && /^\/[a-z0-9]/i.test(redirect)
-    await router.replace(localPath ? redirect : { name: 'profile' })
+    await router.replace(localPath ? redirect : { name: 'posts' })
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Could not sign in.'
   } finally {
@@ -33,60 +33,101 @@ async function submit() {
 </script>
 
 <template>
-  <form class="surface-card p-4 shadow-2 border-round w-full lg:w-6" @submit.prevent="submit">
-    <div class="text-center mb-5">
-      <h1 class="text-900 text-3xl font-medium mb-3">
-        {{ register ? 'Create a Tanaka account' : 'Sign in to Tanaka' }}
-      </h1>
-      <RouterLink
-        class="font-medium ml-2 text-blue-500"
-        :to="{ name: register ? 'signin' : 'signup', query: route.query }"
-      >
-        {{ register ? 'Sign in' : 'Create an account' }}
-      </RouterLink>
-    </div>
+  <div :class="['auth', { 'auth-page': !embedded }]">
+    <form class="auth-card stack" :class="{ card: !embedded }" @submit.prevent="submit">
+      <header class="auth-header">
+        <img v-if="!embedded" class="auth-mark" src="@/assets/logo.svg" alt="">
+        <h1 class="auth-title grad-type">{{ register ? 'Create account' : 'Sign in' }}</h1>
+        <p class="page-subtitle">
+          {{ register ? 'Albums, pins and favorites follow you across devices.' : 'Your albums, pins and favorites are waiting.' }}
+        </p>
+      </header>
 
-    <label v-if="register" class="block text-900 font-medium mb-2">
-      Name
-      <TInputText v-model="name" required maxlength="100" autocomplete="name" class="w-full mb-3" />
-    </label>
+      <label v-if="register" class="field">
+        Name
+        <input v-model="name" required maxlength="100" autocomplete="name">
+      </label>
+      <label class="field">
+        Email
+        <input v-model="email" type="email" required maxlength="254" autocomplete="username">
+      </label>
+      <label class="field">
+        Password
+        <input
+          v-model="password"
+          type="password"
+          required
+          :minlength="register ? 12 : undefined"
+          :autocomplete="register ? 'new-password' : 'current-password'"
+        >
+      </label>
+      <label v-if="!register" class="check">
+        <input v-model="remember" type="checkbox">
+        Remember me
+      </label>
 
-    <label class="block text-900 font-medium mb-2">
-      Email
-      <TInputText
-        v-model="email"
-        type="email"
-        required
-        maxlength="254"
-        autocomplete="username"
-        class="w-full mb-3"
-      />
-    </label>
-
-    <label class="block text-900 font-medium mb-2">
-      Password
-      <TInputText
-        v-model="password"
-        type="password"
-        required
-        :minlength="register ? 12 : undefined"
-        :autocomplete="register ? 'new-password' : 'current-password'"
-        class="w-full mb-3"
-      />
-    </label>
-
-    <label v-if="!register" class="block mb-3">
-      <input v-model="remember" type="checkbox">
-      Remember me
-    </label>
-
-    <p v-if="error" role="alert">{{ error }}</p>
-    <TButton
-      :label="register ? 'Create account' : 'Sign in'"
-      type="submit"
-      icon="pi pi-user"
-      class="w-full"
-      :disabled="pending"
-    />
-  </form>
+      <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
+      <button class="button button-primary button-block" type="submit" :disabled="pending">
+        {{ pending ? 'One moment…' : register ? 'Create account' : 'Sign in' }}
+      </button>
+      <p class="auth-switch">
+        {{ register ? 'Already have an account?' : 'New to Tanaka?' }}
+        <RouterLink :to="{ name: register ? 'signin' : 'signup', query: route.query }">
+          {{ register ? 'Sign in' : 'Create an account' }}
+        </RouterLink>
+      </p>
+    </form>
+  </div>
 </template>
+
+<style scoped>
+.auth-page {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-height: calc(100svh - var(--safe-top) - var(--safe-bottom));
+  padding: 2rem 1.25rem 8rem;
+}
+
+.auth-card {
+  width: min(100%, 24rem);
+  margin-inline: auto;
+  text-align: start;
+}
+
+.card.auth-card {
+  padding: 2rem 1.5rem;
+}
+
+.auth-header {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  margin-block-end: 0.5rem;
+  text-align: center;
+}
+
+.auth-mark {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-block-end: 0.5rem;
+}
+
+.auth-title {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 800;
+}
+
+.auth-switch {
+  margin: 0.25rem 0 0;
+  color: hsl(var(--text-muted));
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.auth-switch a {
+  font-weight: 700;
+  text-decoration: none;
+}
+</style>

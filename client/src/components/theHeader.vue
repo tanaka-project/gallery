@@ -1,16 +1,20 @@
 <script setup lang="ts">
+import { watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore, Mode } from '@/stores/ui'
 import { useRoute } from 'vue-router'
+import { useSignOut } from '@/modules/signOut'
 
 const authStore = useAuthStore()
 const uiState = useUiStore()
 const route = useRoute()
+const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
 function toggleUi(mode: Mode) {
   if (mode === Mode.Search && route.name === 'posts') {
     uiState.close()
-    document.querySelector<HTMLElement>('#gallery-settings [role="combobox"]')?.focus()
+    document.querySelector<HTMLElement>('#gallery-settings input[aria-label="Add tag"]')?.focus()
     return
   }
   if (mode != uiState.mode) {
@@ -19,6 +23,16 @@ function toggleUi(mode: Mode) {
     uiState.close()
   }
 }
+
+// Popouts behave like menus: navigation, Escape and clicks elsewhere dismiss them.
+watch(() => route.fullPath, () => { if (uiState.isOpen) uiState.close() })
+useEventListener(document, 'keydown', (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && !event.defaultPrevented && uiState.isOpen) uiState.close()
+})
+useEventListener(document, 'pointerdown', (event: PointerEvent) => {
+  if (!uiState.isOpen || !(event.target instanceof Element)) return
+  if (!event.target.closest('.modal, .tanaka-mode-toggles, .account-chip')) uiState.close()
+})
 </script>
 
 <template>
@@ -28,14 +42,18 @@ function toggleUi(mode: Mode) {
         <button
           class="mode-toggle-activatable"
           :class="{ 'mode-toggle-active': uiState.mode == Mode.Home }"
+          aria-label="Pinned searches"
+          title="Pinned searches"
+          :aria-expanded="uiState.mode == Mode.Home"
           @click="toggleUi(Mode.Home)"
         >
-          <Icon name="mode-home" />
+          <Icon name="mode-pin" />
         </button>
         <button
           class="mode-toggle-activatable"
           :class="{ 'mode-toggle-active': uiState.mode == Mode.Search }"
           aria-label="Open search"
+          title="Search"
           @click="toggleUi(Mode.Search)"
         >
           <Icon name="mode-search" />
@@ -44,26 +62,45 @@ function toggleUi(mode: Mode) {
     </div>
     <Navigation />
     <div class="auth">
-      <RouterLink v-if="authStore.isLoggedIn" :to="{ name: 'profile' }" class="auth-link">
-        {{ authStore.username }}
-      </RouterLink>
-      <router-link
-        v-else
-        class="auth-link"
-        :to="{ name: 'signin' }"
+      <button
+        v-if="authStore.isLoggedIn"
+        type="button"
+        class="account-chip"
+        :aria-expanded="uiState.mode == Mode.Account"
+        @click="toggleUi(Mode.Account)"
       >
-        Sign In or Create Account
-      </router-link>
+        <span class="account-avatar"><Avatar /></span>
+        {{ authStore.username }}
+      </button>
+      <RouterLink v-else class="button button-primary" :to="{ name: 'signin' }">
+        Sign in
+      </RouterLink>
     </div>
-    <!-- Home panel -->
-    <Modal
-      :active="uiState.mode == Mode.Home"
-      :dock="[0, 0]"
-    >
-      <UiPanelHome />
+
+    <Modal :active="uiState.mode == Mode.Home" :dock="[0, 0]">
+      <section class="pins-popout" aria-label="Pinned searches">
+        <h2 class="popout-title">Pins</h2>
+        <Pins v-if="authStore.isLoggedIn" />
+        <div v-else class="pins-signin">
+          <p class="page-subtitle">Sign in to pin searches and find them here.</p>
+          <RouterLink class="button button-primary" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
+        </div>
+      </section>
     </Modal>
     <Modal v-if="route.name !== 'posts'" :active="uiState.mode == Mode.Search" :dock="[0, 0]">
       <UiPanelSearch />
+    </Modal>
+    <Modal v-if="authStore.isLoggedIn" :active="uiState.mode == Mode.Account" :dock="[100, 0]" width="19rem">
+      <section class="account-popout" aria-label="Account">
+        <div class="account-popout-avatar"><Avatar /></div>
+        <h2 class="account-name grad-type">{{ authStore.username }}</h2>
+        <p class="page-subtitle">{{ authStore.user?.email }}</p>
+        <div class="account-actions">
+          <RouterLink class="button button-quiet" to="/help">Help</RouterLink>
+          <button type="button" class="button button-quiet button-danger" :disabled="signingOut" @click="signOut">Sign out</button>
+        </div>
+        <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
+      </section>
     </Modal>
   </header>
 </template>
@@ -78,8 +115,8 @@ function toggleUi(mode: Mode) {
   align-items: center;
   justify-content: space-between;
   grid-template-columns: repeat(3, 1fr);
-  padding: 1.25em;
-  padding-block-start: 0.75em;
+  box-sizing: border-box;
+  padding: 0.75rem 1.25rem;
   background: linear-gradient(to bottom, hsl(var(--compl-background)), transparent);
 }
 
@@ -118,14 +155,73 @@ function toggleUi(mode: Mode) {
   justify-content: flex-end;
 }
 
-.auth-link {
-  background-color: hsl(var(--neutral-light));
-  color: hsl(var(--primary-dark));
-  border: 0.2em solid;
+.account-chip {
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 1rem 0.3rem 0.3rem;
+  border-radius: 999px;
+  background: hsl(var(--compl-dark) / 85%);
+  backdrop-filter: blur(8px);
+  color: hsl(var(--neutral-light));
+  font-size: 0.9rem;
+  font-weight: 700;
   text-decoration: none;
-  display: inline-block;
-  padding: 0.5em 0.75em;
-  border-radius: 999em;
   white-space: nowrap;
+  transition: background-color 150ms;
+}
+
+.account-chip:hover,
+.account-chip[aria-expanded='true'] {
+  background: hsl(var(--surface-raised));
+}
+
+.account-avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.popout-title {
+  margin: 0 0 1rem;
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.pins-signin {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+}
+
+.account-popout {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.account-popout-avatar {
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-block-end: 0.5rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px hsl(var(--surface)), 0 0 0 6px hsl(var(--primary-light) / 50%);
+}
+
+.account-name {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.account-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  width: 100%;
+  margin-block-start: 1rem;
+  padding-block-start: 0.75rem;
+  border-top: 1px solid hsl(var(--line));
 }
 </style>

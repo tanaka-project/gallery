@@ -60,39 +60,52 @@ async function unpin(search: SavedSearch) {
 </script>
 
 <template>
-  <section class="recents">
-    <h1>Recents</h1>
-    <p v-if="error" role="alert">{{ error }} <button type="button" @click="retry++">Try again</button></p>
-    <p v-else-if="!activity" role="status">Loading your activity…</p>
+  <section class="page">
+    <header class="page-header">
+      <h1 class="page-title grad-type">Recents</h1>
+      <p class="page-subtitle">Searches and posts you opened while signed in.</p>
+    </header>
+    <p v-if="error" class="notice notice-error" role="alert">
+      {{ error }}
+      <button type="button" class="button button-small" @click="retry++">Try again</button>
+    </p>
+    <p v-else-if="!activity" class="notice" role="status">Loading your activity…</p>
     <template v-if="activity">
       <section>
-        <h2>Pinned searches</h2>
-        <p v-if="!activity.pinned.length">No pinned searches.</p>
-        <ul v-else>
-          <li v-for="search in activity.pinned" :key="searchKey(search)">
-            <RouterLink :to="searchLink(search)">{{ searchLabel(search) }}</RouterLink>
-            <small>{{ [boardLabel(search.board), filtersLabel(search)].filter(Boolean).join(' · ') }}</small>
-            <button type="button" :disabled="busy" @click="unpin(search)">Unpin</button>
+        <h2 class="section-title">Pinned searches</h2>
+        <p v-if="!activity.pinned.length" class="notice">Nothing pinned yet. Pin a search from the gallery layout menu.</p>
+        <ul v-else class="activity-list">
+          <li v-for="search in activity.pinned" :key="searchKey(search)" class="activity-row">
+            <RouterLink class="activity-main" :to="searchLink(search)">
+              <span class="activity-title">{{ searchLabel(search) }}</span>
+              <small>{{ [boardLabel(search.board), filtersLabel(search)].filter(Boolean).join(' · ') }}</small>
+            </RouterLink>
+            <button type="button" class="button button-small button-quiet" :disabled="busy" @click="unpin(search)">Unpin</button>
           </li>
         </ul>
       </section>
       <section>
-        <h2>Recent searches</h2>
-        <p v-if="!activity.searches.length">No recent searches.</p>
-        <ul v-else>
-          <li v-for="search in activity.searches" :key="searchKey(search)">
-            <RouterLink :to="searchLink(search)">{{ searchLabel(search) }}</RouterLink>
-            <small>{{ [boardLabel(search.board), filtersLabel(search)].filter(Boolean).join(' · ') }}</small>
+        <h2 class="section-title">Recent searches</h2>
+        <p v-if="!activity.searches.length" class="notice">No recent searches.</p>
+        <ul v-else class="activity-list">
+          <li v-for="search in activity.searches" :key="searchKey(search)" class="activity-row">
+            <RouterLink class="activity-main" :to="searchLink(search)">
+              <span class="activity-title">{{ searchLabel(search) }}</span>
+              <small>{{ [boardLabel(search.board), filtersLabel(search)].filter(Boolean).join(' · ') }}</small>
+            </RouterLink>
             <time v-if="search.seenAt" :datetime="search.seenAt">{{ formatter.format(new Date(search.seenAt)) }}</time>
           </li>
         </ul>
       </section>
       <section>
-        <h2>Viewed posts</h2>
-        <p v-if="!activity.posts.length">No viewed posts.</p>
-        <ul v-else>
-          <li v-for="post in activity.posts" :key="`${post.board}:${post.postId}`">
-            <RouterLink :to="activityPostLink(post)">{{ boardLabel(post.board) }} #{{ post.postId }}</RouterLink>
+        <h2 class="section-title">Viewed posts</h2>
+        <p v-if="!activity.posts.length" class="notice">No viewed posts.</p>
+        <ul v-else class="activity-list">
+          <li v-for="post in activity.posts" :key="`${post.board}:${post.postId}`" class="activity-row">
+            <RouterLink class="activity-main" :to="activityPostLink(post)">
+              <span class="activity-title">Post #{{ post.postId }}</span>
+              <small>{{ boardLabel(post.board) }}</small>
+            </RouterLink>
             <time v-if="post.seenAt" :datetime="post.seenAt">{{ formatter.format(new Date(post.seenAt)) }}</time>
           </li>
         </ul>
@@ -102,23 +115,56 @@ async function unpin(search: SavedSearch) {
 </template>
 
 <style scoped>
-.recents {
-  margin-inline: auto;
-  max-width: 44rem;
-  padding: 1rem;
-}
-.recents ul {
-  padding: 0;
+.activity-list {
+  display: grid;
+  margin: 0;
+  padding: 0.35rem;
   list-style: none;
+  border-radius: var(--radius-m);
+  background: hsl(var(--surface));
 }
-.recents li {
+
+.activity-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding-block: 0.4rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding-inline-end: 0.6rem;
+  border-radius: var(--radius-s);
 }
-.recents time {
-  font-size: 0.8rem;
+
+.activity-row + .activity-row {
+  box-shadow: 0 -1px 0 hsl(var(--line));
+}
+
+.activity-row:hover {
+  background: hsl(var(--neutral-light) / 5%);
+}
+
+.activity-main {
+  display: grid;
+  flex: 1;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0.7rem 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.activity-title {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-main small,
+.activity-row time {
+  color: hsl(var(--text-muted));
+  font-size: 0.78rem;
+}
+
+.activity-row time {
+  flex: none;
+  text-align: end;
 }
 </style>

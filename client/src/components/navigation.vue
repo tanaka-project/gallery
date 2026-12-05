@@ -79,12 +79,8 @@ function onPointerMove(e: MouseEvent) {
 
 <style scoped>
 .navigation-list {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  padding: 1em;
-  gap: 1em;
-  justify-content: center;
   margin: 0;
+  padding: 0;
   list-style: none;
   color: hsl(var(--neutral-light));
 }
@@ -94,81 +90,106 @@ function onPointerMove(e: MouseEvent) {
   --y: 50%;
 
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.25em 0.5em;
-  border-radius: 999em;
   overflow: hidden;
-  transition: box-shadow 500ms;
   -webkit-tap-highlight-color: transparent;
-  z-index: 1;
-}
-
-.stack .navigation-item {
-  width: 8ch;
-  border-radius: 1em;
 }
 
 .navigation-item a {
+  display: block;
   color: inherit;
   text-decoration: none;
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 
 .navigation-item a.router-link-active {
-  color: hsl(var(--primary-text));
+  color: hsl(var(--primary-light));
 }
 
 .navigation-item-content {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 0.5rem;
+}
+
+/* stack: the icon grid in the Home panel */
+
+.navigation-list.stack {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 24rem;
+  margin-inline: auto;
+  padding-block: 0.5rem;
+}
+
+.stack .navigation-item {
+  border-radius: var(--radius-m);
+  transition: background-color 150ms;
+}
+
+.stack .navigation-item:hover,
+.stack .navigation-item:has(:focus-visible) {
+  background: hsl(var(--neutral-light) / 7%);
+}
+
+.stack .navigation-item a:active {
+  transform: scale(0.95);
+}
+
+.stack .navigation-item-content {
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 0.25rem;
 }
 
 .stack .navigation-item-content .icon {
-  height: 2.5em;
-  margin-block-end: 1em;
+  width: 2.5rem;
+  height: 2.5rem;
 }
 
-.navigation-item-content .label {
-  font-size: 0.85em;
+.stack .label {
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-/* linear */
+/* linear: the desktop header */
 
 .navigation-list.linear {
   display: flex;
-  padding-block: 0;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.linear .navigation-item {
+  border-radius: 999px;
+  transition: box-shadow 500ms;
 }
 
 .linear .navigation-item-content {
-  flex-direction: row;
+  gap: 0.4rem;
+  padding: 0.55rem 0.85rem;
   filter:
     drop-shadow(0 0.15rem 0.4rem hsl(var(--compl-background)))
-    drop-shadow(0 0       0.2rem hsl(var(--compl-background) / 60%));
+    drop-shadow(0 0 0.2rem hsl(var(--compl-background) / 60%));
 }
 
 .linear .navigation-item-content .icon {
-  height: 1.5em;
-  margin-inline-end: 0.25em;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
-.linear .navigation-item-content .label {
-  font-size: 0.95em;
+.linear .label {
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
 /* pointer candy */
 
-.navigation-item:hover {
+.linear .navigation-item:hover {
   box-shadow: inset 0 0 1em hsl(var(--neutral-light) / 20%);
 }
 
-.navigation-item::before {
+.linear .navigation-item::before {
   pointer-events: none;
   position: absolute;
   content: "";
@@ -183,11 +204,11 @@ function onPointerMove(e: MouseEvent) {
   transition: opacity 500ms;
 }
 
-nav:hover .navigation-item::before {
+nav:hover .linear .navigation-item::before {
   opacity: 0.5;
 }
 
-nav .navigation-item:hover::before {
+nav .linear .navigation-item:hover::before {
   transition: opacity 100ms;
   opacity: 1;
 }

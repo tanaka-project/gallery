@@ -38,6 +38,46 @@ Automation simulates the viewport changes and inertial scroll sequence. Check
 with the toolbar expanded and collapsed, with the keyboard visible, and near
 the half-open stop.
 
+## Visual system and the expanded Home sheet
+
+**Observed.** Screens outside the gallery mixed the Figma styling with
+unstyled native controls and a light PrimeVue sign-in card. The fully
+expanded Home sheet parked the avatar 12px from the top, under the iPhone
+status bar and over the username, and `.panel` was 40px wider than the
+viewport because its padding was added to `width: 100%`.
+
+**Implemented.** `client/src/styles/base.css` holds the shared pieces:
+zero-specificity field styles, `.button` variants, `.segmented` and `.chip`,
+`.page` layout, `.card`, `.popover`, `.notice` and `.empty-state`. Tokens for
+surfaces, text and radii live in `color.css`. PrimeVue, PrimeFlex and
+PrimeIcons were removed. The hand-drawn navigation icons in `client/src/icons/`
+are intentional and stay as drawn. In `theMobileInterface.vue` the avatar now parks 16px below
+the safe area, measured through a hidden element sized by
+`env(safe-area-inset-top)`. Panel content is translated into the space
+under it by `--panel-expansion` instead of changing padding, so the scroll
+height stays stable during the gesture. Help and Sign Out flank the avatar
+only once the sheet is expanded, and a shade appears behind the avatar when
+the sheet scrolls further. Home pins show the first previews of each pinned
+search from its public board.
+
+On desktop the header splits Home into two popouts. The pin button opens
+pinned searches only, since the header already shows the navigation. The
+name chip opens the account popout with email, Help, and Sign out. Popouts
+close on navigation, Escape, or a click outside. The separate `/profile`
+page was removed and sign-in now returns to the gallery unless a redirect is
+given. Sign-out goes through `client/src/modules/signOut.ts` on both layouts.
+After rebasing onto profile boards, the gallery layout menu lists boards as
+wrapping chips with a link to Preferences, which now holds board management.
+Tanaka favorites share the Testbooru heart, including the compact heart that
+docks beside the pill on mobile.
+
+**Verified.** Simulated iPhone 13 viewport in headless Chromium with mocked
+`/tanaka-api` responses, against the Figma frames for the Home overlay,
+fullscreen Home, Search, results and post detail. Desktop at 1440px.
+
+**Open.** Check the parked avatar and the Help and Sign Out row on a physical
+iPhone with the toolbar expanded and collapsed.
+
 ## Masonry, pagination, and preserving position
 
 **Observed.** Saving a page number in the URL restored an offset into a live

@@ -10,6 +10,19 @@
   --compl-background: 224deg 27% 14%;
   --primary-gradient: linear-gradient(to bottom, hsl(var(--primary-light)), hsl(var(--primary-dark)));
 
+  /* Surfaces and text, derived from the palette above */
+  --surface: var(--compl-dark);
+  --surface-raised: 224deg 27% 35%;
+  --surface-sunken: 225deg 28% 10%;
+  --wine: 348deg 32% 23%;
+  --text-muted: 224deg 18% 74%;
+  --line: 0deg 0% 100% / 9%;
+
+  /* Shape */
+  --radius-s: 0.75rem;
+  --radius-m: 1.25rem;
+  --shadow-float: 0 0.75rem 2.5rem hsl(225deg 40% 4% / 55%);
+
   /* Sunset Orange styles */
   --aqua: 173deg 38% 52%;
   --aer: 170deg 43% 72%;

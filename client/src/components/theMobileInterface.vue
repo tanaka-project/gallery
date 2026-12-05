@@ -6,8 +6,6 @@ import { useUiStore, Mode } from '@/stores/ui'
 import { useRoute, useRouter } from 'vue-router'
 import { activePostTransition, galleryBack, galleryHandoff, transitionPost } from '@/modules/galleryNavigation'
 import backIcon from '@/assets/gallery/back.svg'
-import homeIcon from '@/assets/gallery/home.svg'
-import detailHomeIcon from '@/assets/gallery/home-detail.svg'
 
 import { Home, Search } from '@/components/panels'
 
@@ -18,6 +16,8 @@ const onPost = computed(() => route.name === 'post')
 const searching = computed(() => uiState.mode === Mode.Search)
 const { isOpen } = storeToRefs(uiState)
 const dockAtRest = ref(false)
+const expanded = ref(false)
+const scrolledPast = ref(false)
 const dockMode = computed(() => dockAtRest.value ? Mode.Closed : uiState.mode)
 const activePanel = computed(() =>
   uiState.activePanelMode === Mode.Search ? Search : Home
@@ -28,6 +28,7 @@ const container = ref<HTMLElement>()
 const panel = ref<HTMLElement>()
 const dock = ref<HTMLElement>()
 const searchTrigger = ref<HTMLButtonElement>()
+const safeProbe = ref<HTMLElement>()
 
 async function backToGallery() {
   uiState.close()
@@ -74,13 +75,17 @@ function layout() {
   const panelTop = content.offsetTop - Math.max(0, sheet.scrollTop)
   const expansion = Math.max(0, Math.min(1, 1 - panelTop / 200))
   root.style.setProperty('--panel-expansion', String(expansion))
+  expanded.value = expansion > 0.92
+  scrolledPast.value = panelTop < -24
   // The dock is centered independently of the sheet and follows only its vertical edge.
   const gap = dock.value ? parseFloat(getComputedStyle(dock.value).bottom) || 0 : 34
   const home = uiState.mode === Mode.Home
   const dockHeight = dock.value?.offsetHeight ?? 60
   const distanceToRest = height - panelTop - gap - (home ? dockHeight / 2 : dockHeight)
   const lift = home ? Math.max(0, distanceToRest) : 0
-  root.style.setProperty('--dock-lift', Math.min(lift, Math.max(0, height - gap - 72)) + 'px')
+  // Fully expanded, the avatar parks just below the status bar.
+  const ceiling = (safeProbe.value?.offsetHeight ?? 0) + 16
+  root.style.setProperty('--dock-lift', Math.min(lift, Math.max(0, height - gap - dockHeight - ceiling)) + 'px')
   // Home follows the sheet. Search stays docked until the sheet passes its upper edge.
   if (!isOpen.value || distanceToRest >= 8) dockAtRest.value = false
   else if (distanceToRest <= 1) dockAtRest.value = true
@@ -257,9 +262,10 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'on-post': onPost, 'is-searching': searching, 'is-open': isOpen }"
+    :class="{ 'on-post': onPost, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
+    <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
     <!-- collapsible bottom panel -->
     <div
       ref="container"
@@ -288,13 +294,14 @@ onBeforeUnmount(() => {
         </keep-alive>
       </div>
     </div>
+    <div class="sheet-shade" aria-hidden="true" />
     <!-- nav-pill -->
     <div ref="dock" class="nav-dock">
       <PillContainer class="nav-pill" :active="dockMode">
         <PillItem :mode="Mode.Closed">
           <div class="tanaka-mode-toggles">
             <button aria-label="Home menu" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
-              <img :src="onPost ? detailHomeIcon : homeIcon" class="home-symbol" alt="">
+              <Icon name="mode-home" />
             </button>
             <button
               ref="searchTrigger"
@@ -308,7 +315,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </PillItem>
-        <PillItem :mode="Mode.Search" class="pill-search-slot" background="#ece9e5">
+        <PillItem :mode="Mode.Search" class="pill-search-slot" background="hsl(var(--neutral-light))">
           <div id="mobile-search-pill" />
         </PillItem>
         <PillItem :mode="Mode.Home" class="pill-avatar">
@@ -353,6 +360,7 @@ onBeforeUnmount(() => {
 
 .panel {
   position: relative;
+  box-sizing: border-box;
   color: #fff;
   min-height: 100%;
   background-image:
@@ -364,9 +372,41 @@ onBeforeUnmount(() => {
   margin-inline: auto;
   width: calc(95% + 5% * var(--panel-expansion, 0));
   border-radius: calc(20px * (1 - var(--panel-expansion, 0))) calc(20px * (1 - var(--panel-expansion, 0))) 0 0;
-  padding-inline: 1em;
-  padding-block: 2em;
+  padding-inline: 1.25rem;
+  /* Room for the parked avatar; content slides into it as the sheet expands. */
+  padding-block: 2rem calc(2rem + var(--safe-top) + 3.75rem);
   text-align: center;
+  box-shadow: 0 -0.5rem 2.5rem hsl(var(--compl-background) / 35%);
+}
+
+.panel > * {
+  transform: translate3d(0, calc(var(--panel-expansion, 0) * (var(--safe-top) + 3.75rem)), 0);
+}
+
+.sheet-shade {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--safe-top) + 6rem);
+  background: linear-gradient(hsl(var(--compl-dark)) 55%, hsl(var(--compl-dark) / 0%));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--gallery-ease);
+}
+
+.is-open.is-scrolled:not(.is-searching) .sheet-shade {
+  opacity: 1;
+}
+
+.safe-probe {
+  position: absolute;
+  visibility: hidden;
+  height: var(--safe-top);
+}
+
+.chrome-wrapper:not(.is-expanded) :deep(.home-topbar-floating) {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms, visibility 0s 120ms;
 }
 
 .nav-dock {
@@ -396,7 +436,7 @@ onBeforeUnmount(() => {
 }
 
 .is-searching .nav-pill { touch-action: auto; }
-.is-searching .panel { padding-block-end: 5rem; }
+.is-searching .panel { padding-block-end: calc(5rem + var(--safe-top) + 3.75rem); }
 
 .pill-search-slot {
   display: grid;
@@ -406,8 +446,6 @@ onBeforeUnmount(() => {
   padding: 0;
 }
 
-.home-symbol { display: block; }
-.chrome-wrapper:not(.on-post) .home-symbol { transform: translateY(3px); }
 .tanaka-mode-toggles > button {
   display: grid;
   place-items: center;

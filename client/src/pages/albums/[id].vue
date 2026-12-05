@@ -89,36 +89,68 @@ function remove(item: AlbumItem) {
 </script>
 
 <template>
-  <article class="album">
-    <RouterLink :to="{ name: 'albums' }">Back to albums</RouterLink>
-    <p v-if="loading" role="status">Loading album…</p>
-    <p v-if="error" role="alert">{{ error }}</p>
+  <article class="page page-wide">
+    <header class="page-header">
+      <RouterLink class="back-link" :to="{ name: 'albums' }">Albums</RouterLink>
+      <h1 v-if="album" class="page-title grad-type">{{ album.title }}</h1>
+      <p v-if="album" class="page-subtitle">
+        {{ album.items.length }} {{ album.items.length === 1 ? 'post' : 'posts' }}{{ shareLink ? ' · shared' : '' }}
+      </p>
+    </header>
+    <p v-if="loading" class="notice" role="status">Loading album…</p>
+    <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <template v-if="album">
-      <h1>{{ album.title }}</h1>
-      <p v-if="album.items.some((item) => item.board.startsWith('profile-'))">Posts from custom boards are visible only in your account.</p>
-      <button v-if="!shareLink" type="button" :disabled="pending" @click="share(true)">
-        Create read-only link
-      </button>
-      <div v-else class="share-actions">
-        <a :href="shareLink">Open shared album</a>
-        <button type="button" @click="copyLink">Copy link</button>
-        <button type="button" :disabled="pending" @click="share(false)">Revoke link</button>
-        <span v-if="copied" role="status">Link copied.</span>
-      </div>
+      <section class="share card" aria-label="Sharing">
+        <template v-if="!shareLink">
+          <p>Anyone with a read-only link can view this album without signing in.</p>
+          <button type="button" class="button button-primary" :disabled="pending" @click="share(true)">
+            Create link
+          </button>
+        </template>
+        <template v-else>
+          <input class="share-link" :value="shareLink" readonly aria-label="Shared album link" @focus="($event.target as HTMLInputElement).select()">
+          <div class="row">
+            <button type="button" class="button button-primary button-small" @click="copyLink">{{ copied ? 'Copied' : 'Copy link' }}</button>
+            <a class="button button-small" :href="shareLink">Open</a>
+            <button type="button" class="button button-quiet button-small button-danger" :disabled="pending" @click="share(false)">Revoke</button>
+          </div>
+        </template>
+      </section>
+      <p v-if="album.items.some((item) => item.board.startsWith('profile-'))" class="notice private-note">
+        Posts from your custom boards are visible only in your account, not through the shared link.
+      </p>
       <AlbumItems :items="album.items" :busy="pending" editable @remove="remove" />
     </template>
   </article>
 </template>
 
 <style scoped>
-.album {
-  padding: 1rem 1rem 7rem;
-}
-
-.share-actions {
+.share {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-block-end: 1.75rem;
+  padding: 1rem 1.1rem;
+}
+
+.share p {
+  flex: 1 1 14rem;
+  margin: 0;
+  color: hsl(var(--text-muted));
+  font-size: 0.9rem;
+}
+
+.private-note {
+  margin-block: -0.75rem 1.75rem;
+  text-align: start;
+}
+
+.share-link {
+  flex: 1 1 14rem;
+  min-height: 2.25rem;
+  padding-block: 0.4rem;
+  font-size: 0.85rem;
 }
 </style>

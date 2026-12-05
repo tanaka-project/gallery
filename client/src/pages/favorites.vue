@@ -30,16 +30,16 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="profile-favorites">
-    <h1>Tanaka favorites</h1>
-    <p v-if="error" role="alert">{{ error }} <button type="button" @click="load">Try again</button></p>
-    <AlbumItems v-else-if="items" :items="items" empty="You have no Tanaka favorites yet." />
-    <p v-else role="status">Loading favorites…</p>
+  <section class="page page-wide">
+    <header class="page-header">
+      <h1 class="page-title grad-type">Favorites</h1>
+      <p class="page-subtitle">Posts you favorited in Tanaka, from any board.</p>
+    </header>
+    <p v-if="error" class="notice notice-error" role="alert">
+      {{ error }}
+      <button type="button" class="button button-small" @click="load">Try again</button>
+    </p>
+    <AlbumItems v-else-if="items" :items="items" empty="No favorites yet" />
+    <p v-else class="notice" role="status">Loading favorites…</p>
   </section>
 </template>
-
-<style scoped>
-.profile-favorites {
-  padding: 1rem 1rem 7rem;
-}
-</style>

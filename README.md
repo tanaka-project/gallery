@@ -35,8 +35,9 @@ a server restart.
 
 ## Board instances
 
-Safebooru, Testbooru and Danbooru are built in. Open **Manage image boards**
-from your profile to add a Danbooru2 or Moebooru instance by base URL.
+Safebooru, Testbooru and Danbooru are built in. Open **Preferences**, or
+**Manage boards** in the gallery layout menu, to add a Danbooru2 or Moebooru
+instance by base URL.
 Tanaka can try to detect the family, or you can select it yourself.
 Custom boards are saved to the signed-in Tanaka account. The board needs
 to allow public API requests from the Tanaka origin.

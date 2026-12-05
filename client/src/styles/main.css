@@ -1,5 +1,6 @@
 @import "./color.css";
 @import "./component-common.css";
+@import "./base.css";
 
 * {
   font-family:

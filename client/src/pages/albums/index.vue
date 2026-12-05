@@ -64,18 +64,25 @@ function coverKey(album: Album) {
 </script>
 
 <template>
-  <section class="albums">
-    <h1>Albums</h1>
-    <form @submit.prevent="create">
-      <label>
-        New album name
-        <input v-model="title" required maxlength="100" :disabled="creating">
-      </label>
-      <button :disabled="creating" type="submit">Create album</button>
+  <section class="page page-wide">
+    <header class="page-header">
+      <h1 class="page-title grad-type">Albums</h1>
+      <p class="page-subtitle">Collect posts from any board and share them with a read-only link.</p>
+    </header>
+
+    <form class="create-album" @submit.prevent="create">
+      <label class="visually-hidden" for="new-album">New album name</label>
+      <input id="new-album" v-model="title" required maxlength="100" :disabled="creating" placeholder="New album name">
+      <button class="button button-primary" :disabled="creating" type="submit">Create</button>
     </form>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="loading" role="status">Loading albums…</p>
-    <p v-else-if="!albums.length && !error">You have no albums yet.</p>
+
+    <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
+    <p v-if="loading" class="notice" role="status">Loading albums…</p>
+    <div v-else-if="!albums.length && !error" class="empty-state">
+      <Icon name="page-albums" thickness="1.5" />
+      <h2>No albums yet</h2>
+      <p>Name your first album above, or use “Add to Album” on any post.</p>
+    </div>
     <ul v-else class="album-cards">
       <li v-for="album in albums" :key="album.id">
         <RouterLink class="album-card" :to="{ name: 'album', params: { id: album.id } }">
@@ -92,7 +99,8 @@ function coverKey(album: Album) {
             </Transition>
             <img class="empty-cover" :src="albumIcon" alt="">
           </div>
-          <span>{{ album.title }}</span>
+          <span class="album-name">{{ album.title }}</span>
+          <span v-if="album.shareToken" class="album-meta">Shared</span>
         </RouterLink>
       </li>
     </ul>
@@ -100,44 +108,53 @@ function coverKey(album: Album) {
 </template>
 
 <style scoped>
-.albums {
-  padding: 1rem 1rem 7rem;
-}
-
-form {
+.create-album {
   display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem;
+  gap: 0.6rem;
+  max-width: 30rem;
+  margin-block-end: 1.75rem;
 }
 
-label {
-  display: grid;
-  gap: 0.25rem;
+.create-album input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 999px;
+  padding-inline: 1.15rem;
 }
 
 .album-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: 1.25rem 1rem;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
+
 .album-card {
   display: grid;
-  gap: 0.45rem;
+  gap: 0.2rem;
   color: inherit;
   text-decoration: none;
 }
+
 .album-cover {
   position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 1;
+  margin-block-end: 0.5rem;
   overflow: hidden;
-  border-radius: 0.8rem;
-  background: hsl(var(--compl-dark));
+  border-radius: var(--radius-m);
+  background: hsl(var(--surface));
+  transition: transform 200ms var(--gallery-ease), box-shadow 200ms;
 }
+
+.album-card:hover .album-cover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.6rem 1.5rem hsl(var(--surface-sunken) / 60%);
+}
+
 .album-cover img:not(.empty-cover) {
   position: absolute;
   inset: 0;
@@ -146,11 +163,29 @@ label {
   object-fit: cover;
   z-index: 1;
 }
+
+.empty-cover {
+  width: 2.5rem;
+  opacity: 0.5;
+}
+
+.album-name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.album-meta {
+  color: hsl(var(--text-muted));
+  font-size: 0.8rem;
+}
+
 .album-cover-enter-active, .album-cover-leave-active {
   transition: opacity 200ms var(--gallery-ease);
 }
 .album-cover-enter-from, .album-cover-leave-to { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .album-cover-enter-active, .album-cover-leave-active { transition: none; }
+  .album-cover-enter-active, .album-cover-leave-active, .album-cover { transition: none; }
 }
 </style>

@@ -3,7 +3,9 @@ import { defineStore } from 'pinia'
 export enum Mode {
   Home,
   Closed,
-  Search
+  Search,
+  // Desktop only: the account popout under the name in the header.
+  Account
 }
 
 let lastPanel = Mode.Home
