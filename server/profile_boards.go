@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/schema"
 	"go.laravel.com/web"
@@ -50,6 +51,8 @@ func registerProfileBoardRoutes(route *routing.Router) {
 	profile.Get("/boards", listProfileBoards)
 	profile.Post("/boards", saveProfileBoard)
 	profile.Put("/boards/{board}", archiveProfileBoard)
+	profile.Middleware(middleware.ThrottlePerMinute(20).WithBucket("board-detect")).Post("/boards/detect", detectProfileBoard)
+	profile.Middleware(middleware.ThrottlePerMinute(240).WithBucket("board-proxy")).Get("/boards/{board}/api/{path...}", proxyProfileBoard)
 	profile.Get("/favorites", listProfileFavorites)
 	profile.Get("/favorites/{post}", readProfileFavorite)
 	profile.Put("/favorites/{post}", writeProfileFavorite)

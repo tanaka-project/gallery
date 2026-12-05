@@ -1,0 +1,101 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"net/url"
+	"testing"
+)
+
+func TestPublicAddress(t *testing.T) {
+	cases := map[string]bool{
+		"104.16.0.1":       true,
+		"2606:4700::1":     true,
+		"127.0.0.1":        false,
+		"10.1.2.3":         false,
+		"172.16.0.1":       false,
+		"192.168.1.1":      false,
+		"169.254.169.254":  false,
+		"100.64.0.1":       false,
+		"0.0.0.0":          false,
+		"::1":              false,
+		"fd00::1":          false,
+		"fe80::1":          false,
+		"::ffff:127.0.0.1": false,
+		"::ffff:10.0.0.1":  false,
+	}
+	for address, want := range cases {
+		if got := publicAddress(netip.MustParseAddr(address)); got != want {
+			t.Errorf("publicAddress(%s) = %v, want %v", address, got, want)
+		}
+	}
+}
+
+func TestAllowedBoardPath(t *testing.T) {
+	cases := []struct {
+		family, path string
+		want         bool
+	}{
+		{"danbooru2", "/posts.json", true},
+		{"danbooru2", "/posts/123.json", true},
+		{"danbooru2", "/autocomplete.json", true},
+		{"danbooru2", "/posts/../users.json", false},
+		{"danbooru2", "/favorites.json", false},
+		{"danbooru2", "/post.json", false},
+		{"moebooru", "/post.json", true},
+		{"moebooru", "/post/vote.json", false},
+		{"moebooru", "/user.json", false},
+		{"unknown", "/post.json", false},
+	}
+	for _, c := range cases {
+		if got := allowedBoardPath(c.family, c.path); got != c.want {
+			t.Errorf("allowedBoardPath(%q, %q) = %v, want %v", c.family, c.path, got, c.want)
+		}
+	}
+}
+
+func TestFetchBoardJSON(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/post.json":
+			if r.URL.Query().Get("tags") != "cat ears" || r.Header.Get("Cookie") != "" {
+				http.Error(w, "unexpected request", http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`[{"id":1}]`))
+		case "/challenge":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<html>challenge</html>"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer upstream.Close()
+
+	if _, err := fetchBoardJSON(context.Background(), upstream.URL, "/post.json", url.Values{"tags": {"cat ears"}}); !errors.Is(err, errPrivateAddress) {
+		t.Fatalf("loopback board was not refused: %v", err)
+	}
+
+	allowAddress = func(netip.Addr) bool { return true }
+	boardProxyClient = newBoardProxyClient()
+	defer func() {
+		allowAddress = publicAddress
+		boardProxyClient = newBoardProxyClient()
+	}()
+
+	body, err := fetchBoardJSON(context.Background(), upstream.URL, "/post.json", url.Values{"tags": {"cat ears"}})
+	if err != nil || string(body) != `[{"id":1}]` {
+		t.Fatalf("fetchBoardJSON = %s, %v", body, err)
+	}
+	if _, err := fetchBoardJSON(context.Background(), upstream.URL, "/challenge", nil); err == nil {
+		t.Fatal("an HTML challenge was accepted as board JSON")
+	}
+	var rejection boardFetchError
+	if _, err := fetchBoardJSON(context.Background(), upstream.URL, "/missing.json", nil); !errors.As(err, &rejection) || rejection.status != http.StatusNotFound {
+		t.Fatalf("missing item error = %v", err)
+	}
+}
