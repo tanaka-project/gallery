@@ -1,9 +1,10 @@
 import { computed, shallowRef, watch } from 'vue'
-import ZenBridge, { Moebooru } from 'zen-bridge'
+import axios from 'axios'
+import ZenBridge, { Danbooru2, Moebooru } from 'zen-bridge'
 import { DanbooruBoard, safebooru, testbooru, type Post, type PostCursor } from '@/modules/safebooru'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
-import type { SearchFilters } from '@/modules/searchQuery'
+import { ratingTerms, type SearchFilters } from '@/modules/searchQuery'
 
 export type BoardFamily = 'danbooru2' | 'moebooru'
 
@@ -14,9 +15,10 @@ interface BoardDefinition {
   archived?: boolean
 }
 
+// Testbooru is a development board: it is built in only for local builds.
 const defaults: BoardDefinition[] = [
   { id: 'safebooru', base: safebooru.base, family: 'danbooru2' },
-  { id: 'testbooru', base: testbooru.base, family: 'danbooru2' },
+  ...(import.meta.env.DEV ? [{ id: 'testbooru', base: testbooru.base, family: 'danbooru2' as const }] : []),
   { id: 'danbooru', base: 'https://danbooru.donmai.us', family: 'danbooru2' }
 ]
 
@@ -42,10 +44,33 @@ export function boardBase(input: string) {
   }
 }
 
-// Profile boards rarely send CORS headers, so their API is read through the
-// owner's Tanaka session. Media still loads straight from the board.
+// A profile board is read directly when it allows it. Boards without CORS
+// headers, or plain HTTP boards on an HTTPS site, fall back to a relay through
+// the owner's Tanaka session; the choice is remembered for the browser session.
+// Media always loads straight from the board.
 function proxyBase(id: string) {
   return `${location.origin}/tanaka-api/profile/boards/${encodeURIComponent(id)}/api`
+}
+
+const routeKey = 'tanaka-board-relay:'
+function relayed(id: string) {
+  try {
+    return sessionStorage.getItem(routeKey + id) === '1'
+  } catch {
+    return false
+  }
+}
+function rememberRelay(id: string) {
+  try {
+    sessionStorage.setItem(routeKey + id, '1')
+  } catch {
+    // The relay is still used for this request.
+  }
+}
+
+// A blocked cross-origin read surfaces as a network error without a response.
+function unreachable(reason: unknown) {
+  return axios.isAxiosError(reason) && !reason.response && reason.code === 'ERR_NETWORK'
 }
 
 function mediaFixer(apiBase: string, base: string) {
@@ -61,29 +86,53 @@ function mediaFixer(apiBase: string, base: string) {
   })
 }
 
+type Adapter = DanbooruBoard | Moebooru
+
 function connectBoard(definition: BoardDefinition) {
   const { id, base, family } = definition
   const label = defaultNames[id] ?? base.replace(/^https?:\/\//, '')
   const danbooru = family === 'danbooru2'
-  const apiBase = id.startsWith('profile-') ? proxyBase(id) : base
-  const adapter = danbooru ? new DanbooruBoard(apiBase) : new Moebooru(apiBase)
-  const media = apiBase === base ? (post: Post) => post : mediaFixer(apiBase, base)
-  const accountBoard: 'safebooru' | 'testbooru' | undefined = id === 'safebooru' || id === 'testbooru' ? id : undefined
+  const adapterFor = (url: string) => danbooru ? new DanbooruBoard(url) : new Moebooru(url)
+  const direct = adapterFor(base)
+  const relay = id.startsWith('profile-') ? adapterFor(proxyBase(id)) : undefined
+  const fromRelay = mediaFixer(proxyBase(id), base)
+
+  async function read<T>(work: (adapter: Adapter) => Promise<T>) {
+    if (relay && relayed(id)) return { value: await work(relay), relayed: true }
+    try {
+      return { value: await work(direct), relayed: false }
+    } catch (reason) {
+      if (!relay || !unreachable(reason)) throw reason
+      rememberRelay(id)
+      return { value: await work(relay), relayed: true }
+    }
+  }
+  async function readPosts(work: (adapter: Adapter) => Promise<Post[]>) {
+    const result = await read(work)
+    return result.relayed ? result.value.map(fromRelay) : result.value
+  }
 
   return {
     ...definition,
     label,
     aggregate: false,
-    accountBoard,
     libraryKey: id.startsWith('profile-') ? id : base,
-    post: async (postId: number) => media(await adapter.post(postId)),
-    posts: async (tags: string[], limit: number) => (await adapter.posts({ tags, limit })).map(media),
+    async post(postId: number) {
+      const result = await read((adapter) => adapter.post(postId))
+      return result.relayed ? fromRelay(result.value) : result.value
+    },
+    posts: (tags: string[], limit: number) => readPosts((adapter) => adapter.posts({ tags, limit })),
     postUrl: (postId: number) => base + (danbooru ? '/posts/' : '/post/show/') + postId,
-    suggestTags: adapter instanceof DanbooruBoard ? adapter.suggestTags.bind(adapter) : undefined,
-    async searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {
-      if (adapter instanceof DanbooruBoard) return (await adapter.searchPosts(terms, filters, page, limit)).map(media)
-      if (typeof page !== 'number') throw new TypeError('Moebooru uses numbered pages.')
-      return (await adapter.posts({ tags: terms, page, limit })).map(media)
+    suggestTags: danbooru
+      ? async (query: string, signal: AbortSignal) => (await read((adapter) => (adapter as DanbooruBoard).suggestTags(query, signal))).value
+      : undefined,
+    searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {
+      return readPosts((adapter) => {
+        if (adapter instanceof DanbooruBoard) return adapter.searchPosts(terms, filters, page, limit)
+        if (typeof page !== 'number') throw new TypeError('Moebooru uses numbered pages.')
+        const rated = terms.some((term) => /^-?rating:/i.test(term)) ? [] : ratingTerms('moebooru', filters.ratings)
+        return adapter.posts({ tags: [...terms, ...rated], page, limit })
+      })
     }
   }
 }
@@ -127,7 +176,6 @@ const everywhere = computed(() => {
     archived: false,
     label: 'All boards',
     aggregate: true,
-    accountBoard: undefined,
     libraryKey: '',
     post: (): Promise<Post> => Promise.reject(new Error('Open a post from its own board.')),
     posts: async (): Promise<Post[]> => [],
@@ -136,7 +184,7 @@ const everywhere = computed(() => {
     async searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {
       if (typeof page !== 'number') throw new TypeError('All boards use numbered pages.')
       const search = (board: (typeof sources)[number]) =>
-        board.searchPosts(terms, board.family === 'danbooru2' ? filters : { sort: 'newest' }, page, limit)
+        board.searchPosts(terms, board.family === 'danbooru2' ? filters : { sort: 'newest', ratings: filters.ratings }, page, limit)
       // One board failing should not hide the rest, so each gets a second try on its own.
       const settled = await Promise.allSettled(sources.map((board) =>
         search(board).catch(() => new Promise<Post[]>((resolve) => setTimeout(resolve, 1200)).then(() => search(board)))))
@@ -224,9 +272,36 @@ export function boardQuery(id: string) {
   return id === 'safebooru' ? undefined : id
 }
 
-// Detection runs on the server: most boards cannot be read from the browser.
+async function detectDirect(base: string): Promise<BoardFamily> {
+  const adapters = [
+    { family: 'danbooru2' as const, adapter: new Danbooru2(base) },
+    { family: 'moebooru' as const, adapter: new Moebooru(base) }
+  ]
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      Promise.any(adapters.map(async ({ family, adapter }) => {
+        const posts = await adapter.posts({ limit: 1 })
+        if (!Array.isArray(posts)) throw new TypeError('Not a post list.')
+        return family
+      })),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Board detection timed out.')), 5000)
+      })
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// Detection tries the board directly first, then asks the server, which can
+// reach boards that do not allow reads from this site.
 export async function detectBoard(base: string): Promise<BoardFamily> {
-  const auth = useAuthStore()
-  const result = await tanakaRequest<{ family: BoardFamily }>('/profile/boards/detect', 'POST', { base }, auth.csrfToken)
-  return result.family
+  try {
+    return await detectDirect(base)
+  } catch {
+    const auth = useAuthStore()
+    const result = await tanakaRequest<{ family: BoardFamily }>('/profile/boards/detect', 'POST', { base }, auth.csrfToken)
+    return result.family
+  }
 }

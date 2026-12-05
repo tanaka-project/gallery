@@ -21,6 +21,7 @@ type activityItem struct {
 	Sort   string `json:"sort,omitempty"`
 	Width  int    `json:"width,omitempty"`
 	Height int    `json:"height,omitempty"`
+	Rating string `json:"rating,omitempty"`
 	PostID int64  `json:"postId,omitempty"`
 }
 
@@ -94,13 +95,14 @@ func decodeActivity(r *web.Request) (activityItem, *bool, bool) {
 		activityItem
 		Pinned *bool `json:"pinned"`
 	}
-	if r.JSONInto(&input) != nil || (input.Board != "safebooru" && input.Board != "testbooru") {
+	if r.JSONInto(&input) != nil || !activityBoardName(input.Board) {
 		return activityItem{}, nil, false
 	}
 	item := input.activityItem
 	switch item.Kind {
 	case "post":
-		return activityItem{Kind: item.Kind, Board: item.Board, PostID: item.PostID}, input.Pinned, item.PostID > 0 && item.PostID <= 9007199254740991
+		return activityItem{Kind: item.Kind, Board: item.Board, PostID: item.PostID}, input.Pinned,
+			item.Board != "all" && item.PostID > 0 && item.PostID <= 9007199254740991
 	case "search":
 		item.Tags = strings.Join(strings.Fields(item.Tags), " ")
 		item.PostID = 0
@@ -112,12 +114,58 @@ func decodeActivity(r *web.Request) (activityItem, *bool, bool) {
 		default:
 			return activityItem{}, nil, false
 		}
-		valid := len(item.Tags) <= 1024 && !strings.ContainsRune(item.Tags, 0) &&
+		rating, ratingValid := canonicalRating(item.Rating)
+		item.Rating = rating
+		valid := ratingValid && len(item.Tags) <= 1024 && !strings.ContainsRune(item.Tags, 0) &&
 			item.Width >= 0 && item.Width <= 9007199254740991 && item.Height >= 0 && item.Height <= 9007199254740991 &&
-			(item.Tags != "" || item.Sort != "" || item.Width > 0 || item.Height > 0)
+			(item.Tags != "" || item.Sort != "" || item.Width > 0 || item.Height > 0 || item.Rating != "" || item.Board != "safebooru")
 		return item, input.Pinned, valid
 	}
 	return activityItem{}, nil, false
+}
+
+var ratingOrder = []string{"safe", "sensitive", "questionable", "explicit"}
+
+// canonicalRating orders a comma-separated rating filter. Every rating, like
+// none, means no filter and is stored empty.
+func canonicalRating(value string) (string, bool) {
+	if value == "" {
+		return "", true
+	}
+	requested := strings.Split(value, ",")
+	allowed := make([]string, 0, len(ratingOrder))
+	for _, rating := range ratingOrder {
+		for _, candidate := range requested {
+			if candidate == rating {
+				allowed = append(allowed, rating)
+				break
+			}
+		}
+	}
+	if len(allowed) != len(requested) {
+		return "", false
+	}
+	if len(allowed) == len(ratingOrder) {
+		return "", true
+	}
+	return strings.Join(allowed, ","), true
+}
+
+// activityBoardName accepts the board IDs used in gallery URLs: built-in
+// slugs, "all", and profile board IDs (ownership is checked separately).
+func activityBoardName(board string) bool {
+	switch board {
+	case "safebooru", "testbooru", "danbooru", "all":
+		return true
+	}
+	return strings.HasPrefix(board, "profile-") && len(board) == 34
+}
+
+func ownedActivityBoard(ctx context.Context, userID int64, board string) (bool, error) {
+	if !strings.HasPrefix(board, "profile-") {
+		return true, nil
+	}
+	return availableProfileBoard(ctx, userID, board)
 }
 
 func recordActivity(r *web.Request) *web.Response {
@@ -126,6 +174,13 @@ func recordActivity(r *web.Request) *web.Response {
 		return loginRequired()
 	}
 	item, _, valid := decodeActivity(r)
+	if valid {
+		owned, err := ownedActivityBoard(r.Context(), user.ID, item.Board)
+		if err != nil {
+			return activityProblem()
+		}
+		valid = owned
+	}
 	if !valid {
 		return problem(http.StatusBadRequest, "Choose a search or post to save.")
 	}
@@ -146,6 +201,13 @@ func pinSearch(r *web.Request) *web.Response {
 		return loginRequired()
 	}
 	item, pinned, valid := decodeActivity(r)
+	if valid {
+		owned, err := ownedActivityBoard(r.Context(), user.ID, item.Board)
+		if err != nil {
+			return activityProblem()
+		}
+		valid = owned
+	}
 	if !valid || pinned == nil || item.Kind != "search" {
 		return problem(http.StatusBadRequest, "Choose a search to pin or unpin.")
 	}

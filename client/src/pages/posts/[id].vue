@@ -86,9 +86,7 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
     const result = await selected.post(id)
     if (current) {
       post.value = result
-      if (selected.accountBoard) {
-        void recordActivity({ kind: 'post', board: selected.accountBoard, postId: id })
-      }
+      void recordActivity({ kind: 'post', board: selected.id, postId: id })
     }
   } catch (reason) {
     if (current && !post.value) {
@@ -192,7 +190,7 @@ function endSwipe(event: TouchEvent) {
 async function share() {
   shareResult.value = ''
   try {
-    const url = board.value && !board.value.accountBoard && post.value ? board.value.postUrl(post.value.id) : location.href
+    const url = board.value?.id.startsWith('profile-') && post.value ? board.value.postUrl(post.value.id) : location.href
     if (navigator.share) await navigator.share({ title: `${boardName.value} #${post.value?.id}`, url })
     else {
       await navigator.clipboard.writeText(url)

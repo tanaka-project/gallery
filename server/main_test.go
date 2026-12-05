@@ -175,7 +175,9 @@ func TestTestbooruConnectionAndFavoriteRoundTrip(t *testing.T) {
 	const pin = `{"kind":"search","board":"testbooru","tags":"hair_ribbon -blue_eyes","sort":"score","width":900,"pinned":true}`
 	const unpin = `{"kind":"search","board":"testbooru","tags":"hair_ribbon -blue_eyes","sort":"score","width":900,"pinned":false}`
 	call(anonymous, "GET", activityPath, "", http.StatusUnauthorized)
-	call(first, "POST", activityPath, `{"kind":"search","board":"testbooru","sort":"newest"}`, http.StatusBadRequest)
+	call(first, "POST", activityPath, `{"kind":"search","board":"safebooru","sort":"newest"}`, http.StatusBadRequest)
+	call(first, "POST", activityPath, `{"kind":"search","board":"profile-AAAAAAAAAAAAAAAAAAAAAAAAAA","tags":"cat"}`, http.StatusBadRequest)
+	call(first, "POST", activityPath, `{"kind":"post","board":"all","postId":1}`, http.StatusBadRequest)
 	call(first, "POST", activityPath, search, http.StatusOK)
 	call(first, "POST", activityPath, search, http.StatusOK)
 	call(first, "POST", activityPath, `{"kind":"post","board":"testbooru","postId":357}`, http.StatusOK)

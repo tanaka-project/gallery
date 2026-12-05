@@ -35,13 +35,15 @@ a server restart.
 
 ## Board instances
 
-Safebooru, Testbooru and Danbooru are built in. Open **Preferences**, or
+Safebooru and Danbooru are built in; Testbooru is built in only in
+development builds. Open **Preferences**, or
 **Manage boards** in the gallery layout menu, to add a Danbooru2 or Moebooru
 instance by base URL.
 Tanaka can try to detect the family, or you can select it yourself.
-Custom boards are saved to the signed-in Tanaka account. Their API is read
-through the Tanaka server for the owner, so boards without CORS headers, such
-as Konachan, work too; images still load directly from the board. Choose
+Custom boards are saved to the signed-in Tanaka account. Tanaka reads them
+directly when the board allows it and falls back to the Tanaka server for the
+owner otherwise, so boards without CORS headers, such as Konachan, work too;
+images always load directly from the board. Choose
 **All boards** in Search to query every visible board at once.
 
 A profile board retains its ID when hidden from the gallery. Saved posts

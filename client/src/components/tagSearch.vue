@@ -4,8 +4,8 @@ import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 
 import { boardQuery, boards, everywhereId, resolveBoard } from '@/modules/boards'
 import type { TagSuggestion } from '@/modules/safebooru'
 import {
-  canonicalTag, displayTag, parseTagQuery, searchFilterParams, searchFilters,
-  searchSortOptions, tagName, type SearchSort
+  canonicalTag, displayTag, parseTagQuery, ratingOptions, searchFilterParams, searchFilters,
+  searchSortOptions, tagName, type SearchRating, type SearchSort
 } from '@/modules/searchQuery'
 import { useUiStore } from '@/stores/ui'
 import moreIcon from '@/assets/search/more.svg'
@@ -29,6 +29,8 @@ const terms = ref<string[]>([])
 const sort = ref<SearchSort>('newest')
 const width = ref<number | string>('')
 const height = ref<number | string>('')
+const allRatings = ratingOptions.map((option) => option.value)
+const ratings = ref<SearchRating[]>([...allRatings])
 const selectedSection = ref<'tags' | 'criteria' | 'sorting'>('tags')
 const openMenu = ref<string>()
 const suggest = ref(false)
@@ -47,12 +49,19 @@ const categories = [
 // The board is part of the search: it applies with the tags on submit.
 const selectedBoard = ref('safebooru')
 const board = computed(() => resolveBoard(selectedBoard.value))
+// Rating works on every board; size and sort need Danbooru2 metatags.
 const hasFilters = computed(() => board.value?.family === 'danbooru2')
 const boardChoices = computed(() => [
   { id: everywhereId, label: 'All boards' },
   ...boards.value.map((item) => ({ id: item.id, label: item.label }))
 ])
-watch(hasFilters, (available) => { if (!available) selectedSection.value = 'tags' })
+watch(hasFilters, (available) => { if (!available && selectedSection.value === 'sorting') selectedSection.value = 'tags' })
+
+function toggleRating(rating: SearchRating) {
+  const on = ratings.value.includes(rating)
+  if (on && ratings.value.length === 1) return
+  ratings.value = allRatings.filter((value) => value === rating ? !on : ratings.value.includes(value))
+}
 const suggestionQuery = computed(() => {
   const query = tagName(canonicalTag(input.value))
   return query.length >= 2 && !/^[a-z][a-z0-9_]*:/i.test(query) ? query : ''
@@ -73,6 +82,7 @@ watch(
     const filters = searchFilters(route.query)
     selectedSection.value = 'tags'
     sort.value = filters.sort
+    ratings.value = filters.ratings ? [...filters.ratings] : [...allRatings]
     width.value = filters.width ?? ''
     height.value = filters.height ?? ''
     clearInput()
@@ -191,13 +201,13 @@ async function search() {
   if (!selected || (input.value.trim() && !addTag())) return
   error.value = ''
   suggest.value = false
-  const filters = searchFilters({ sort: sort.value, width: width.value, height: height.value })
+  const filters = searchFilters({ sort: sort.value, width: width.value, height: height.value, rating: ratings.value })
   const failure = await router.push({
     name: 'posts',
     query: {
       board: boardQuery(selected.id),
       tags: terms.value.join(' ') || undefined,
-      ...searchFilterParams(hasFilters.value ? filters : { sort: 'newest' })
+      ...searchFilterParams(hasFilters.value ? filters : { sort: 'newest', ratings: filters.ratings })
     }
   })
   const sameSearch = isNavigationFailure(failure, NavigationFailureType.duplicated)
@@ -260,19 +270,35 @@ async function search() {
       </li>
     </ul>
 
-    <div v-if="hasFilters" class="search-sections" aria-label="Search options">
+    <div class="search-sections" aria-label="Search options">
       <button type="button" :aria-pressed="selectedSection === 'tags'" @click="selectedSection = 'tags'">
         <img :src="tagIcon" alt=""> Tags
       </button>
       <button type="button" :aria-pressed="selectedSection === 'criteria'" @click="selectedSection = 'criteria'">
         <img :src="criteriaIcon" alt=""> Criteria
       </button>
-      <button type="button" :aria-pressed="selectedSection === 'sorting'" @click="selectedSection = 'sorting'">
+      <button v-if="hasFilters" type="button" :aria-pressed="selectedSection === 'sorting'" @click="selectedSection = 'sorting'">
         <img :src="sortingIcon" alt=""> Sorting
       </button>
     </div>
 
-    <div v-if="hasFilters && selectedSection === 'criteria'" class="search-filters">
+    <div v-if="selectedSection === 'criteria'" class="search-criteria">
+      <div class="field">
+        <span :id="`${fieldId}-rating`">Rating</span>
+        <div class="rating-options" role="group" :aria-labelledby="`${fieldId}-rating`">
+          <button
+            v-for="option in ratingOptions"
+            :key="option.value"
+            type="button"
+            class="chip"
+            :aria-pressed="ratings.includes(option.value)"
+            @click="toggleRating(option.value)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+      </div>
+      <div v-if="hasFilters" class="search-filters">
       <label class="field">
         Minimum width
         <span class="unit-field">
@@ -287,6 +313,7 @@ async function search() {
           <span aria-hidden="true">px</span>
         </span>
       </label>
+      </div>
     </div>
 
     <div v-else-if="hasFilters && selectedSection === 'sorting'" class="sort-options" role="group" aria-label="Sort by">
@@ -507,6 +534,23 @@ async function search() {
 .search-sections button[aria-pressed='true'] {
   background: var(--primary-gradient);
   color: white;
+}
+
+.search-criteria {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.rating-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: 0.35rem;
+}
+
+.rating-options .chip {
+  min-height: 2rem;
+  padding-inline: 0.25rem;
+  font-size: 0.72rem;
 }
 
 .search-filters {

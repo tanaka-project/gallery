@@ -15,7 +15,7 @@ import { useAuthStore } from '@/stores/auth'
 import {
   activityPostLink, boardLabel, loadActivity, searchKey, searchLabel, searchLink, setPinned, type Activity, type SavedSearch
 } from '@/modules/activity'
-import { searchSortOptions } from '@/modules/searchQuery'
+import { parseRatings, ratingOptions, searchSortOptions } from '@/modules/searchQuery'
 
 const auth = useAuthStore()
 const activity = ref<Activity>()
@@ -40,7 +40,8 @@ watch([() => auth.user?.id, retry], async ([id], _, onCleanup) => {
 
 function filtersLabel(search: SavedSearch) {
   const sort = searchSortOptions.find((option) => option.value === search.sort)?.label
-  return [sort, search.width && `width ≥ ${search.width}px`, search.height && `height ≥ ${search.height}px`].filter(Boolean).join(', ')
+  const ratings = parseRatings(search.rating)?.map((rating) => ratingOptions.find((option) => option.value === rating)?.label).join(' or ')
+  return [sort, ratings, search.width && `width ≥ ${search.width}px`, search.height && `height ≥ ${search.height}px`].filter(Boolean).join(', ')
 }
 
 async function unpin(search: SavedSearch) {

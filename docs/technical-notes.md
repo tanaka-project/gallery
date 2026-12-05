@@ -159,12 +159,15 @@ The Go API stores and authorizes references. Public share responses include
 only built-in board references and exclude profile URLs and IDs. A direct link
 for a profile board requires the owning account.
 
-**Changed: profile board reads go through Go.** The original design read custom
-boards from the browser. Konachan and yande.re (Moebooru) answer without
+**Changed: a server relay as fallback.** The original design read custom
+boards only from the browser. Konachan and yande.re (Moebooru) answer without
 `Access-Control-Allow-Origin`, so the browser could neither detect nor browse
-them. Since 2026-12-05 the owner's profile boards use
-`GET /tanaka-api/profile/boards/{id}/api/{path}` as the zen-bridge base, and
-detection uses `POST /tanaka-api/profile/boards/detect`
+them. Since 2026-12-05 a profile board is still read directly first, which
+suits a self-hosted board that sends CORS headers. When a direct read fails
+with a network error (blocked CORS or mixed content), that board switches to
+`GET /tanaka-api/profile/boards/{id}/api/{path}` for the rest of the browser
+session (`client/src/modules/boards.ts`). Detection likewise tries the board
+directly and then `POST /tanaka-api/profile/boards/detect`
 (`server/board_proxy.go`). The proxy requires the owning session and forwards
 only read paths (`/posts.json`, `/posts/{id}.json`, `/autocomplete.json` for
 Danbooru2 and `/post.json` for Moebooru). It drops cookies, accepts JSON only,
@@ -194,6 +197,25 @@ which is what detection relies on.
 pending, then verify adding Konachan and browsing it while signed in. Check
 the hosted server's egress to custom boards.
 
+## Rating filter and universal activity
+
+Criteria offer a rating filter on every board, stored as
+`rating=safe,sensitive` (zen-bridge rating names). Danbooru2 receives one
+`rating:g,s` term. Moebooru has no comma lists and a single `s` for general
+and sensitive, so it receives exclusions such as `-rating:q -rating:e`. A
+rating term typed by hand takes precedence. Size and sort remain
+Danbooru2-only. Verified in Yab: All boards sent `rating:g,s` to each
+Danbooru2 board, and Danbooru returned only g and s posts.
+
+Activity and pins store the gallery board ID (built-in slug, `all`, or a
+profile board ID) and the rating. The server accepts profile IDs only for
+boards the account owns. The payload is JSON text, so no migration was
+needed. Recents names a board that no longer resolves "Removed board".
+
+Testbooru is built in only in development builds; it remains the fixture for
+the upstream favorite connection. The server still treats its URL as built in,
+so a production account cannot add it as a profile board.
+
 ## Searching all boards
 
 `?board=all` searches every visible board, including the owner's profile
@@ -203,8 +225,7 @@ by creation date; other orders alternate between boards. Each post remembers
 its board, so gallery keys use `board:id` and a post opens on its own board.
 A failing board is retried once, then listed under the results instead of
 failing the search. Danbooru2 filters apply only to Danbooru2 boards.
-Position restore and cursors are off in this mode, and it is not recorded in
-activity or pins because those store a single built-in board. Danbooru
+Position restore and cursors are off in this mode. Danbooru
 carries explicit posts, so this mode mixes them in with Safebooru results.
 Verified in Yab on desktop against Safebooru, Testbooru and Danbooru, including
 opening a post and returning.

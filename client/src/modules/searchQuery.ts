@@ -7,10 +7,23 @@ export const searchSortOptions = [
 
 export type SearchSort = typeof searchSortOptions[number]['value']
 
+// Values follow zen-bridge's ratings. Moebooru has a single "s" for both
+// general and sensitive posts.
+export const ratingOptions = [
+  { value: 'safe', label: 'General', danbooru: 'g', moebooru: 's' },
+  { value: 'sensitive', label: 'Sensitive', danbooru: 's', moebooru: 's' },
+  { value: 'questionable', label: 'Questionable', danbooru: 'q', moebooru: 'q' },
+  { value: 'explicit', label: 'Explicit', danbooru: 'e', moebooru: 'e' }
+] as const
+
+export type SearchRating = typeof ratingOptions[number]['value']
+
 export interface SearchFilters {
   sort: SearchSort
   width?: number
   height?: number
+  /** Allowed ratings; undefined allows every rating. */
+  ratings?: SearchRating[]
 }
 
 export function parseTagQuery(value: unknown): string[] {
@@ -39,19 +52,36 @@ function positiveDimension(value: unknown) {
   return Number.isSafeInteger(number) && number > 0 ? number : undefined
 }
 
+export function parseRatings(value: unknown): SearchRating[] | undefined {
+  const requested = typeof value === 'string' ? value.split(',') : Array.isArray(value) ? value : []
+  const ratings = ratingOptions.map((option) => option.value).filter((rating) => requested.includes(rating))
+  return ratings.length && ratings.length < ratingOptions.length ? ratings : undefined
+}
+
 export function searchFilters(query: Record<string, unknown>): SearchFilters {
   const order = searchSortOptions.find((option) => option.value === query.sort)
   return {
     sort: order?.value ?? 'newest',
     width: positiveDimension(query.width),
-    height: positiveDimension(query.height)
+    height: positiveDimension(query.height),
+    ratings: parseRatings(query.rating)
   }
 }
 
-export function searchFilterParams({ sort, width, height }: SearchFilters) {
+export function searchFilterParams({ sort, width, height, ratings }: SearchFilters) {
   return {
     sort: sort === 'newest' ? undefined : sort,
     width: width?.toString(),
-    height: height?.toString()
+    height: height?.toString(),
+    rating: ratings?.join(',')
   }
+}
+
+/** Search terms that limit results to the allowed ratings on a board family. */
+export function ratingTerms(family: 'danbooru2' | 'moebooru', ratings?: SearchRating[]) {
+  if (!ratings) return []
+  const allowed = ratingOptions.filter((option) => ratings.includes(option.value))
+  if (family === 'danbooru2') return [`rating:${allowed.map((option) => option.danbooru).join(',')}`]
+  const codes = new Set<string>(allowed.map((option) => option.moebooru))
+  return ['s', 'q', 'e'].filter((code) => !codes.has(code)).map((code) => `-rating:${code}`)
 }

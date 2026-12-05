@@ -1,9 +1,10 @@
-import { resolveBoard } from '@/modules/boards'
+import { boardQuery, resolveBoard } from '@/modules/boards'
 import { useAuthStore } from '@/stores/auth'
 import { displayTag, parseTagQuery, searchFilterParams, searchFilters } from '@/modules/searchQuery'
 import { tanakaRequest } from '@/modules/tanakaApi'
 
-type Board = 'safebooru' | 'testbooru'
+// A board ID as used in the gallery URL: a built-in slug, a profile board ID or "all".
+type Board = string
 
 export interface SavedSearch {
   kind: 'search'
@@ -12,6 +13,7 @@ export interface SavedSearch {
   sort?: string
   width?: number
   height?: number
+  rating?: string
 }
 
 export interface ViewedPost {
@@ -34,18 +36,19 @@ export interface Activity {
 const pendingActivity = new Set<Promise<void>>()
 
 export function savedSearch(query: Record<string, unknown>): SavedSearch | undefined {
-  const board = resolveBoard(query.board)?.accountBoard
-  if (!board) return
+  const board = typeof query.board === 'string' ? query.board : 'safebooru'
+  if (!resolveBoard(board)) return
   const tags = parseTagQuery(query.tags).join(' ')
-  const { sort, width, height } = searchFilters(query)
-  if (!tags && sort === 'newest' && !width && !height) return
+  const { sort, width, height, ratings } = searchFilters(query)
+  if (!tags && sort === 'newest' && !width && !height && !ratings && board === 'safebooru') return
   return {
     kind: 'search',
     board,
     tags: tags || undefined,
     sort: sort === 'newest' ? undefined : sort,
     width,
-    height
+    height,
+    rating: ratings?.join(',')
   }
 }
 
@@ -53,7 +56,7 @@ export function searchLink(search: SavedSearch) {
   return {
     name: 'posts',
     query: {
-      board: search.board === 'testbooru' ? 'testbooru' : undefined,
+      board: boardQuery(search.board),
       tags: search.tags || undefined,
       ...searchFilterParams(searchFilters({ ...search }))
     }
@@ -64,12 +67,12 @@ export function activityPostLink(post: ViewedPost) {
   return {
     name: 'post',
     params: { id: post.postId },
-    query: { board: post.board === 'testbooru' ? 'testbooru' : undefined }
+    query: { board: boardQuery(post.board) }
   }
 }
 
 export function boardLabel(board: Board) {
-  return board === 'testbooru' ? 'Testbooru' : 'Safebooru'
+  return resolveBoard(board)?.label ?? (board.startsWith('profile-') ? 'Removed board' : board)
 }
 
 export function searchLabel(search: SavedSearch) {
