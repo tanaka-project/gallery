@@ -56,9 +56,10 @@ Testbooru account. Shared album links expose only items from built-in boards.
 Run the Laravel Go backend alongside the Vue client. The client proxies
 `/tanaka-api` to the backend on `127.0.0.1:8081`.
 
-1. In `server/`, copy `.env.example` to `.env` and set a Neon Postgres
-   `DATABASE_URL` and a stable `APP_KEY`. Run `go run . migrate` followed by
-   `go run .` with the Go toolchain declared in `server/go.mod`.
+1. In `server/`, copy `.env.example` to `.env`. Point `DATABASE_URL` at the
+   Neon `dev` branch, never at `main`, which production uses. Keep the stable
+   `APP_KEY` and `APP_ENV=local`. Run `go run . migrate` followed by `go run .`
+   with the Go toolchain declared in `server/go.mod`.
 2. In `client`, run `npm ci` and `npm run dev -- --host 127.0.0.1`.
 3. Create or sign in to a Tanaka account. Switch the gallery to **Testbooru**,
    open a Testbooru post, and select **Favorite** to connect with your Testbooru

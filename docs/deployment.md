@@ -11,8 +11,10 @@
    the Free Docker service in Frankfurt, the `/healthz` probe, and
    **After CI Checks Pass** for subsequent deploys. Keep the workspace without
    a payment method for the intended Free-tier behavior.
-3. Enter the existing Neon `DATABASE_URL` and the matching stable `APP_KEY`
-   in Render. To keep existing board connections and sessions readable in the
+3. Enter the Neon `DATABASE_URL` of the `main` branch and the matching stable
+   `APP_KEY` in Render. Local development uses the separate `dev` branch, so
+   do not copy the local `.env`. Leave `APP_ENV` unset so the server runs as
+   production. To keep existing board connections and sessions readable in the
    database, preserve its key. Existing browser sessions remain scoped to
    their original hostname. The container applies pending migrations at
    startup and serves traffic after migration succeeds.
