@@ -1,0 +1,40 @@
+# Tanaka project guide
+
+## Project layout
+
+- `client/` is the Vue and TypeScript PWA. Vite builds the client and proxies
+  `/tanaka-api` to `127.0.0.1:8081` during local development.
+- `server/` is the Go module. It runs Laravel Go with Postgres for Tanaka
+  accounts, sessions, board connections, albums, and activity.
+- [README.md](README.md) contains the project goals and local setup.
+  [docs/technical-notes.md](docs/technical-notes.md) is the engineering log.
+
+## Working in this repo
+
+- Open the technical notes before changing board networking, pagination,
+  offline behavior, or mobile navigation. Update the relevant entry when work
+  changes an existing decision, resolves a regression, or uncovers a new
+  constraint. Record the observed behavior, implementation, verification,
+  and any remaining check. Mark simulated behavior and physical-device
+  observations separately.
+- Keep guest browsing available within each board's public access. Keep Tanaka
+  account features on `/tanaka-api`, and pass account writes through the existing
+  session and CSRF flow. Scope private records to the signed-in user and resolve
+  shared album media through public board reads.
+- Keep local configuration in the ignored `server/.env`. Preserve the existing
+  `APP_KEY` when moving or restarting an environment. It protects session data
+  and board credentials. Use `server/.env.example` for configuration examples.
+- Check mobile changes with touch, keyboard, and mouse controls where applicable.
+  Verify the search and gallery return paths with the existing mobile pill and
+  preserve one visible set of controls for each mode.
+
+## Local validation
+
+- Client, from `client/` after installing the locked dependencies with `npm ci`.
+  Run `npm run typecheck` and `npm run build`.
+- Server, from `server/` with the Go toolchain declared in `go.mod`.
+  Run `go test ./...`. Set `TANAKA_TEST_DATABASE_URL` to a migrated test database
+  for the two-account and restart checks. These tests use a Testbooru fixture.
+- Use `npm run preview` to test the production service worker on localhost.
+  Refer to the technical notes for the distinction between mobile browser
+  emulation and a physical iPhone test.

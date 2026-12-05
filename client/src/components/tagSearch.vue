@@ -1,0 +1,530 @@
+<script setup lang="ts">
+import { computed, ref, useId, watch } from 'vue'
+import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
+import { safebooru, testbooru, type TagSuggestion } from '@/modules/safebooru'
+import {
+  canonicalTag, displayTag, parseTagQuery, searchFilterParams, searchFilters,
+  searchSortOptions, tagCount, tagLimit, tagName, type SearchSort
+} from '@/modules/searchQuery'
+import { useUiStore } from '@/stores/ui'
+import moreIcon from '@/assets/search/more.svg'
+import removeIcon from '@/assets/search/remove.svg'
+import tagIcon from '@/assets/search/tag.svg'
+import criteriaIcon from '@/assets/search/criteria.svg'
+import sortingIcon from '@/assets/search/sorting.svg'
+import submitIcon from '@/assets/search/submit.svg'
+
+const props = defineProps<{ panel?: boolean; inputTarget?: string }>()
+const emit = defineEmits<{ (event: 'search'): void }>()
+const route = useRoute()
+const router = useRouter()
+const uiState = useUiStore()
+const fieldId = useId()
+const formId = fieldId + '-form'
+const listId = fieldId + '-suggestions'
+const field = ref<HTMLInputElement>()
+const input = ref('')
+const terms = ref<string[]>([])
+const sort = ref<SearchSort>('newest')
+const width = ref<number | string>('')
+const height = ref<number | string>('')
+const selectedSection = ref<'tags' | 'criteria' | 'sorting'>('tags')
+const openMenu = ref<string>()
+const suggest = ref(false)
+const suggestions = ref<TagSuggestion[]>([])
+const suggestionStatus = ref<'idle' | 'loading' | 'unavailable'>('idle')
+const activeIndex = ref(-1)
+const error = ref('')
+const categories = [
+  { id: 0, label: 'Tags' },
+  { id: 1, label: 'Artists' },
+  { id: 3, label: 'Copyrights' },
+  { id: 4, label: 'Characters' },
+  { id: 5, label: 'Meta' }
+]
+
+const board = computed(() => route.query.board === 'testbooru' ? testbooru : safebooru)
+const suggestionQuery = computed(() => {
+  const query = tagName(canonicalTag(input.value))
+  return query.length >= 2 && !/^[a-z][a-z0-9_]*:/i.test(query) ? query : ''
+})
+const groups = computed(() => categories.map((category) => ({
+  ...category,
+  suggestions: suggestions.value.filter((suggestion) => suggestion.category === category.id)
+})).filter((group) => group.suggestions.length > 0))
+const options = computed(() => groups.value.flatMap((group) => group.suggestions))
+const expanded = computed(() => suggest.value && options.value.length > 0)
+const activeOption = computed(() => expanded.value ? options.value[activeIndex.value] : undefined)
+
+watch(
+  () => [route.query.board, route.query.tags, route.query.sort, route.query.width, route.query.height],
+  () => {
+    terms.value = parseTagQuery(route.query.tags)
+    const filters = searchFilters(route.query)
+    sort.value = filters.sort
+    width.value = filters.width ?? ''
+    height.value = filters.height ?? ''
+    clearInput()
+    openMenu.value = undefined
+    error.value = ''
+  },
+  { immediate: true }
+)
+
+watch([board, suggestionQuery, suggest], ([currentBoard, query, enabled], _, onCleanup) => {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  onCleanup(() => {
+    clearTimeout(timer)
+    controller.abort()
+  })
+  suggestions.value = []
+  activeIndex.value = -1
+  suggestionStatus.value = 'idle'
+  if (!query || !enabled) return
+
+  timer = setTimeout(async () => {
+    suggestionStatus.value = 'loading'
+    try {
+      const results = await currentBoard.suggestTags(query, controller.signal)
+      if (!controller.signal.aborted) {
+        suggestions.value = results
+        suggestionStatus.value = 'idle'
+      }
+    } catch {
+      if (!controller.signal.aborted) suggestionStatus.value = 'unavailable'
+    }
+  }, 220)
+})
+
+function updateInput(event: Event) {
+  const element = event.target as HTMLInputElement
+  const next = element.value.replaceAll('_', ' ')
+  if (next !== element.value) {
+    const caret = element.selectionStart
+    element.value = next
+    if (caret !== null) element.setSelectionRange(caret, caret)
+  }
+  input.value = next
+  suggest.value = true
+  openMenu.value = undefined
+  error.value = ''
+}
+
+function clearInput() {
+  input.value = ''
+  suggest.value = false
+  activeIndex.value = -1
+}
+
+function addTag(value = input.value) {
+  const term = canonicalTag(value, input.value.trim().startsWith('-'))
+  if (!term) {
+    error.value = 'Enter a tag name.'
+    return false
+  }
+  const position = terms.value.findIndex((previous) => tagName(previous) === tagName(term))
+  const next = [...terms.value]
+  if (position === -1) next.push(term)
+  else next[position] = term
+  if (tagCount(next) > tagLimit) {
+    error.value = `Enter up to ${tagLimit} tags.`
+    return false
+  }
+  terms.value = next
+  clearInput()
+  error.value = ''
+  return true
+}
+
+function chooseSuggestion(suggestion: TagSuggestion) {
+  if (addTag(suggestion.value)) field.value?.focus()
+}
+
+function changePolarity(term: string) {
+  terms.value = terms.value.map((value) => value === term
+    ? (term.startsWith('-') ? tagName(term) : '-' + term)
+    : value)
+  openMenu.value = undefined
+}
+
+function removeTag(term: string) {
+  terms.value = terms.value.filter((value) => value !== term)
+  openMenu.value = undefined
+  error.value = ''
+}
+
+function keydown(event: KeyboardEvent) {
+  if (event.isComposing) return
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    if (!input.value.trim()) void search()
+    else if (activeOption.value) chooseSuggestion(activeOption.value)
+    else addTag()
+  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (!expanded.value) return
+    event.preventDefault()
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    const count = options.value.length
+    const start = activeIndex.value < 0 && step < 0 ? 0 : activeIndex.value
+    activeIndex.value = (start + step + count) % count
+  } else if (event.key === 'Escape' && suggest.value) {
+    event.preventDefault()
+    suggest.value = false
+  }
+}
+
+function optionId(suggestion: TagSuggestion) {
+  return listId + '-' + options.value.indexOf(suggestion)
+}
+
+async function search() {
+  if (input.value.trim() && !addTag()) return
+  error.value = ''
+  suggest.value = false
+  const filters = searchFilters({ sort: sort.value, width: width.value, height: height.value })
+  const failure = await router.push({
+    name: 'posts',
+    query: {
+      board: route.query.board === 'testbooru' ? 'testbooru' : undefined,
+      tags: terms.value.join(' ') || undefined,
+      ...searchFilterParams(filters)
+    }
+  })
+  const sameSearch = isNavigationFailure(failure, NavigationFailureType.duplicated)
+  if (sameSearch) uiState.retryPosts()
+  if (!failure || sameSearch) emit('search')
+}
+</script>
+
+<template>
+  <form :id="formId" class="tag-search" :class="{ 'tag-search-panel': props.panel }" role="search" @submit.prevent="search">
+    <h2 v-if="props.panel" class="search-title grad-type">Search</h2>
+
+    <ul v-if="terms.length" class="search-terms" aria-label="Search tags">
+      <li v-for="term in terms" :key="term" class="search-term">
+        <span class="term-value">
+          <span v-if="term.startsWith('-')" class="excluded">not </span>{{ displayTag(term) }}
+        </span>
+        <div class="term-actions">
+          <button
+            type="button"
+            class="icon-button"
+            :aria-label="`Options for ${displayTag(term)}`"
+            :aria-expanded="openMenu === term"
+            @click="openMenu = openMenu === term ? undefined : term"
+          >
+            <img :src="moreIcon" alt="">
+          </button>
+          <button
+            type="button"
+            class="icon-button"
+            :aria-label="`Remove ${displayTag(term)}`"
+            @click="removeTag(term)"
+          >
+            <img :src="removeIcon" alt="">
+          </button>
+          <div v-if="openMenu === term" class="term-menu">
+            <button type="button" @click="changePolarity(term)">
+              {{ term.startsWith('-') ? 'Include tag' : 'Exclude tag' }}
+            </button>
+          </div>
+        </div>
+      </li>
+    </ul>
+
+    <div class="search-sections" aria-label="Search options">
+      <button type="button" :aria-pressed="selectedSection === 'tags'" @click="selectedSection = 'tags'">
+        <img :src="tagIcon" alt=""> Tags
+      </button>
+      <button type="button" :aria-pressed="selectedSection === 'criteria'" @click="selectedSection = 'criteria'">
+        <img :src="criteriaIcon" alt=""> Criteria
+      </button>
+      <button type="button" :aria-pressed="selectedSection === 'sorting'" @click="selectedSection = 'sorting'">
+        <img :src="sortingIcon" alt=""> Sorting
+      </button>
+    </div>
+
+    <div v-if="selectedSection === 'criteria'" class="search-filters">
+      <label>
+        Minimum width (px)
+        <input v-model="width" type="number" min="1" step="1" inputmode="numeric">
+      </label>
+      <label>
+        Minimum height (px)
+        <input v-model="height" type="number" min="1" step="1" inputmode="numeric">
+      </label>
+    </div>
+
+    <div v-else-if="selectedSection === 'sorting'" class="search-filters">
+      <label>
+        Sort by
+        <select v-model="sort">
+          <option v-for="option in searchSortOptions" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+      </label>
+    </div>
+
+    <Teleport defer :to="props.inputTarget ?? 'body'" :disabled="!props.inputTarget">
+    <div class="tag-input" :class="{ 'tag-input-dock': props.inputTarget }">
+      <button v-if="props.inputTarget" class="icon-button close-search" type="button" aria-label="Close search" @click="uiState.close">
+        <img :src="removeIcon" alt="">
+      </button>
+      <input
+        :id="fieldId"
+        ref="field"
+        :value="input"
+        type="text"
+        :form="formId"
+        role="combobox"
+        aria-label="Add tag"
+        aria-autocomplete="list"
+        :aria-expanded="expanded"
+        :aria-controls="expanded ? listId : undefined"
+        :aria-activedescendant="activeOption ? optionId(activeOption) : undefined"
+        :aria-invalid="Boolean(error)"
+        :enterkeyhint="input.trim() ? 'done' : 'search'"
+        placeholder="Add tag..."
+        autocomplete="off"
+        autocapitalize="off"
+        :spellcheck="false"
+        @input="updateInput"
+        @keydown="keydown"
+      >
+      <button type="submit" :form="formId" class="search-submit icon-button" aria-label="Search" title="Search">
+        <img :src="submitIcon" alt="">
+      </button>
+    </div>
+    </Teleport>
+
+    <ul v-if="expanded" :id="listId" class="tag-suggestions" role="listbox" aria-label="Tag suggestions">
+      <li v-for="group in groups" :key="group.id" role="group" :aria-label="group.label">
+        <span class="suggestion-category" aria-hidden="true">{{ group.label }}</span>
+        <button
+          v-for="suggestion in group.suggestions"
+          :id="optionId(suggestion)"
+          :key="suggestion.value"
+          type="button"
+          role="option"
+          tabindex="-1"
+          :aria-selected="suggestion === activeOption"
+          @mousedown.prevent
+          @click="chooseSuggestion(suggestion)"
+        >
+          {{ displayTag(suggestion.value) }}
+        </button>
+      </li>
+    </ul>
+    <p v-else-if="suggestionStatus === 'loading'" class="search-status" role="status">Looking up tags…</p>
+    <p v-else-if="suggestionStatus === 'unavailable'" class="search-status" role="status">
+      Suggestions unavailable. Press Enter to add this tag.
+    </p>
+    <p v-if="error" class="search-status" role="alert">{{ error }}</p>
+  </form>
+</template>
+
+<style scoped>
+.tag-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+  color: hsl(var(--neutral-light));
+  width: 100%;
+}
+
+.tag-search-panel {
+  margin-inline: auto;
+  max-width: 24rem;
+}
+
+.search-title {
+  margin: 0;
+  text-align: center;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.search-terms,
+.tag-suggestions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-term,
+.term-actions,
+.search-sections,
+.tag-input {
+  display: flex;
+  align-items: center;
+}
+
+.search-term {
+  justify-content: space-between;
+  padding-inline: 1rem;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.term-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.excluded {
+  color: #f59489;
+}
+
+.term-actions {
+  gap: 0.25rem;
+  position: relative;
+}
+
+.icon-button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  min-height: 2rem;
+  min-width: 2rem;
+  cursor: pointer;
+}
+
+.term-menu {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 0;
+  inset-block-start: 100%;
+  white-space: nowrap;
+  padding: 0.25rem;
+  border-radius: 0.4rem;
+  background: hsl(var(--compl-dark));
+}
+
+.search-sections {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: clamp(0.2rem, 2vw, 0.9rem);
+}
+
+.search-sections button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  min-height: 2rem;
+  border: 0;
+  border-radius: 30px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.search-sections button[aria-pressed='true'] {
+  background: linear-gradient(#f59489, #e96571);
+  color: white;
+}
+
+.search-filters {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.search-filters label {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 0.25rem;
+  text-align: start;
+  font-size: 0.8rem;
+}
+
+.search-filters input,
+.search-filters select {
+  min-width: 0;
+  width: 100%;
+}
+
+.tag-input {
+  min-height: 3rem;
+  padding-inline: 1.25rem 0.7rem;
+  border-radius: 30px;
+  background: hsl(var(--neutral-light));
+  color: #893637;
+  box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 40%);
+}
+
+.tag-input input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+}
+
+.tag-input input::placeholder {
+  color: inherit;
+}
+
+.tag-input-dock {
+  box-shadow: none;
+  min-height: 3rem;
+  width: 100%;
+  padding-inline: 0.55rem 0.4rem;
+}
+.close-search { margin-inline-end: 0.35rem; min-width: 2.75rem; min-height: 2.75rem; }
+.close-search img { filter: brightness(0) saturate(100%) invert(27%) sepia(24%) saturate(1800%) hue-rotate(320deg); }
+
+.search-submit {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.tag-suggestions {
+  max-height: min(15rem, 40vh);
+  overflow-y: auto;
+  border-radius: 0.75rem;
+  padding: 0.5rem;
+  background: hsl(var(--compl-dark));
+  text-align: start;
+}
+
+.suggestion-category {
+  display: block;
+  padding: 0.35rem 0.5rem 0.15rem;
+  font-size: 0.75rem;
+  font-weight: bold;
+}
+
+.tag-suggestions button {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  min-height: 2rem;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  text-align: start;
+}
+
+.tag-suggestions button:hover,
+.tag-suggestions button[aria-selected='true'] {
+  background: hsl(var(--compl));
+}
+
+.search-status {
+  margin: 0;
+  text-align: center;
+  font-size: 0.8rem;
+}
+</style>

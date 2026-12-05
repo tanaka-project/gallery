@@ -1,27 +1,19 @@
 <script setup lang="ts">
-import { ref, inject, onMounted, Ref } from 'vue'
-import { IPillItem } from '@/types/common'
+import { computed, inject, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import type { IPillItem } from '@/types/common'
 
-const props = withDefaults(
-  defineProps<{
-    background?: string
-  }>(),
-  {
-    background: undefined
-  }
-)
-
-// This is wrong and should use InjectionKey Symbol but TS is an idiot or something
-const items = inject('pill-items', ref([])) as Ref<IPillItem[]>
+const props = defineProps<{ mode: number; background?: string }>()
+const items = inject<Ref<IPillItem[]>>('pill-items')
+const activeElement = inject<Ref<HTMLElement | undefined>>('pill-active')
 const self = ref<HTMLDivElement>()
+const active = computed(() => !activeElement || Boolean(self.value && self.value === activeElement.value))
 
 onMounted(() => {
-  if (self.value) {
-    items.value.push({
-      el: self as Ref<HTMLDivElement>,
-      background: props.background
-    })
-  }
+  if (self.value) items?.value.push({ el: self.value, mode: props.mode })
+})
+onBeforeUnmount(() => {
+  const index = items?.value.findIndex((item) => item.el === self.value) ?? -1
+  if (index >= 0) items?.value.splice(index, 1)
 })
 </script>
 
@@ -29,6 +21,10 @@ onMounted(() => {
   <div
     ref="self"
     class="pill-item"
+    :class="{ 'is-active': active }"
+    :style="{ '--pill-background': props.background }"
+    :inert="!active"
+    :aria-hidden="!active"
   >
     <slot />
   </div>
@@ -36,6 +32,39 @@ onMounted(() => {
 
 <style>
 .pill-item {
+  grid-area: 1 / 1;
+  justify-self: center;
+  position: relative;
+  width: max-content;
   padding: 0.5em 1em;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(0.35rem);
+  pointer-events: none;
+  transition:
+    opacity calc(var(--pill-duration, 300ms) * 0.55) var(--gallery-ease),
+    transform var(--pill-duration, 300ms) var(--gallery-ease),
+    visibility 0s linear var(--pill-duration, 300ms);
+}
+
+.pill-item::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -2rem -10rem;
+  background: var(--pill-background, transparent);
+}
+
+.pill-item.is-active {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  z-index: 1;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill-item { transition: none; }
 }
 </style>

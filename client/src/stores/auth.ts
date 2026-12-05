@@ -1,114 +1,60 @@
 import { defineStore } from 'pinia'
-import axios from 'axios'
-import { router } from '@/router'
+import { tanakaRequest } from '@/modules/tanakaApi'
+import type { Credentials } from '@/types/common'
 
-// axios.defaults.baseURL = import.meta.env.VITE_API_URL TODO LOL
+interface User {
+  id: number
+  name: string
+  email: string
+}
 
-export const useAuthStore = defineStore({
-  id: 'auth',
+interface Session {
+  user: User | null
+  csrfToken: string
+}
+
+const accountPath = '/account'
+let loadingSession: Promise<void> | undefined
+
+export const useAuthStore = defineStore('auth', {
   state: () => ({
-    authStatus: '',
-    token: localStorage.getItem('token') || '',
-    user_id: localStorage.getItem('user_id') || '',
-    username: localStorage.getItem('username') || ''
+    user: null as User | null,
+    csrfToken: '',
+    loaded: false
   }),
+  getters: {
+    isLoggedIn: (state) => state.user !== null,
+    username: (state) => state.user?.name ?? ''
+  },
   actions: {
-    async login(credentials: { email: string; password: string }) {
-      try {
-        const { data: d } = await axios.post('/auth', {
-          request: 'login',
-          ...credentials
-        })
-        if (!d.access_token) throw new Error('No access token')
-        localStorage.setItem('token', d.access_token)
-        localStorage.setItem('user_id', d.user.user_id)
-        localStorage.setItem('username', d.user.username)
-        this.$patch({
-          token: d.access_token,
-          authStatus: 'success',
-          user_id: d.user.user_id,
-          username: d.user.username
-        })
-      } catch (error) {
-        throw new Error('login ERROR')
-      }
+    async readAccount() {
+      const session = await tanakaRequest<Session>(accountPath)
+      this.$patch({ ...session, loaded: true })
+    },
+    ensureSession() {
+      if (this.loaded) return Promise.resolve()
+      loadingSession ??= this.readAccount().catch(() => {}).finally(() => {
+        loadingSession = undefined
+      })
+      return loadingSession
+    },
+    async login(credentials: Credentials) {
+      await this.ensureSession()
+      if (!this.csrfToken) await this.readAccount()
+      const session = await tanakaRequest<Session>(accountPath + '/login', 'POST', credentials, this.csrfToken)
+      this.$patch({ ...session, loaded: true })
+    },
+    async register(name: string, credentials: Credentials) {
+      await this.ensureSession()
+      if (!this.csrfToken) await this.readAccount()
+      const session = await tanakaRequest<Session>(
+        accountPath + '/register', 'POST', { name, ...credentials }, this.csrfToken
+      )
+      this.$patch({ ...session, loaded: true })
     },
     async logout() {
-      try {
-        await axios.post('/auth', {
-          request: 'logout',
-          user_id: localStorage.getItem('user_id')
-        })
-        delete axios.defaults.headers.common['authorization']
-        localStorage.removeItem('token')
-        localStorage.removeItem('user_id')
-        localStorage.removeItem('username')
-        this.$patch({
-          authStatus: '',
-          token: '',
-          user_id: '',
-          username: ''
-        })
-        router.push('/')
-      } catch (error) {
-        throw new Error('logout ERROR')
-      }
-    },
-    async refreshTokens() {
-      try {
-        const { data: d } = await axios.post('/auth', {
-          request: 'refresh_tokens',
-          token: localStorage.getItem('token')
-        })
-        localStorage.setItem('token', d.access_token)
-        localStorage.setItem('user_id', d.user.user_id)
-        localStorage.setItem('username', d.user.username)
-        this.$patch({
-          token: d.access_token,
-          authStatus: 'success',
-          user_id: d.user.user_id,
-          username: d.user.username
-        })
-      } catch (error) {
-        delete axios.defaults.headers.common['authorization']
-        localStorage.removeItem('token')
-        localStorage.removeItem('user_id')
-        localStorage.removeItem('username')
-        this.$patch({
-          authStatus: error as string,
-          token: '',
-          user_id: '',
-          username: ''
-        })
-        router.push({ name: 'signin' })
-      }
-    },
-    validateToken() {
-      const base64Url = this.token.split('.')[1]
-      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
-      const jsonPayload = decodeURIComponent(
-        atob(base64)
-          .split('')
-          .map(function (c) {
-            return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
-          })
-          .join('')
-      )
-      const jwtPayload = JSON.parse(jsonPayload)
-      if (jwtPayload.exp < Date.now() / 1000) {
-        return false
-      } else return true
-    },
-    setUsername(username: string) {
-      localStorage.setItem('username', username)
-      this.$patch({
-        username: username
-      })
-    }
-  },
-  getters: {
-    isLoggedIn(state) {
-      return !!state.token
+      const session = await tanakaRequest<Session>(accountPath + '/logout', 'POST', undefined, this.csrfToken)
+      this.$patch({ ...session, loaded: true })
     }
   }
 })

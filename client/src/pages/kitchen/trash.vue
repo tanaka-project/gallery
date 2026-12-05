@@ -34,14 +34,14 @@ const pillIndex = ref(1)
     :active="pillIndex"
     class="nav-pill"
   >
-    <PillItem style="padding: 0;">
+    <PillItem :mode="0" style="padding: 0;">
       <img
         src="//placekitten.com/64/64"
         style="border-radius: 999em;"
         @click="pillIndex = 1"
       >
     </PillItem>
-    <PillItem>
+    <PillItem :mode="1">
       <div class="core-nav">
         <Icon
           name="home-2"
@@ -53,7 +53,7 @@ const pillIndex = ref(1)
         />
       </div>
     </PillItem>
-    <PillItem>
+    <PillItem :mode="2">
       <Icon
         name="arrow-left-2"
         @click="pillIndex = 1"

@@ -1,15 +1,467 @@
 <route>
-name:
+name: post
 meta:
-  title: ...
+  title: Post
   requiresAuth: false
 </route>
 
 <script setup lang="ts">
+import { computed, inject, nextTick, ref, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { safebooru, testbooru, type Post } from '@/modules/safebooru'
+import { recordActivity } from '@/modules/activity'
+import { activePostTransition, galleryBack, galleryHandoff, plainClick, transitionPost } from '@/modules/galleryNavigation'
+import { displayTag } from '@/modules/searchQuery'
+import { isMobileKey } from '@/types/symbols'
+import moreIcon from '@/assets/search/more.svg'
+import zoomIcon from '@/assets/gallery/zoom.svg'
+import downloadIcon from '@/assets/gallery/download.svg'
+import shareIcon from '@/assets/gallery/share.svg'
+import albumIcon from '@/assets/gallery/album.svg'
+import boardIcon from '@/assets/gallery/board.svg'
+import sourceIcon from '@/assets/gallery/source.svg'
+import scoreIcon from '@/assets/gallery/score.svg'
+import heartIcon from '@/assets/favorite-heart.svg'
+import compactHeart from '@/assets/gallery/favorite-compact.svg'
+
+const route = useRoute()
+const router = useRouter()
+const mobile = inject(isMobileKey)
+const stage = ref<HTMLElement>()
+const info = ref<HTMLElement>()
+const favoriteDock = ref<HTMLElement>()
+const inDetails = ref(false)
+const zoomed = ref(false)
+const shareResult = ref('')
+const compactFavorite = computed(() => Boolean(mobile?.value && !inDetails.value))
+const backLink = computed(() => ({ name: 'posts', query: route.query }))
+const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPath } }))
+const auth = useAuthStore()
+const isTestbooru = computed(() => route.query.board === 'testbooru')
+const boardName = computed(() => isTestbooru.value ? 'Testbooru' : 'Safebooru')
+const board = computed(() => isTestbooru.value ? testbooru : safebooru)
+const post = ref<Post>()
+const loading = ref(false)
+const error = ref('')
+const retry = ref(0)
+const mediaFailed = ref(false)
+
+const full = computed(() => post.value?.files.full)
+const video = computed(() => /\.(mp4|webm)(?:[?#]|$)/i.test(full.value ?? ''))
+const image = computed(() => {
+  const files = post.value?.files
+  if (!files) return undefined
+  return files.sample || (video.value ? undefined : files.full) || files.preview
+})
+const transitionName = computed(() => post.value && activePostTransition.value === post.value.id ? 'tanaka-post-image' : undefined)
+
+watch([() => route.params.id, isTestbooru, retry], async ([param, onTestbooru], _, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
+  const handoff = galleryHandoff.value
+  post.value = handoff?.post.id === Number(param) && handoff?.board === route.query.board ? handoff?.post : undefined
+  zoomed.value = false
+  shareResult.value = ''
+  error.value = ''
+  mediaFailed.value = false
+  loading.value = false
+
+  const id = Number(param)
+  if (typeof param !== 'string' || !/^\d+$/.test(param) || !Number.isSafeInteger(id) || id < 1) {
+    error.value = 'Invalid post ID.'
+    return
+  }
+
+  loading.value = !post.value
+  try {
+    const result = await board.value.post(id)
+    if (current) {
+      post.value = result
+      void recordActivity({ kind: 'post', board: onTestbooru ? 'testbooru' : 'safebooru', postId: id })
+    }
+  } catch (reason) {
+    if (current && !post.value) {
+      const status = (reason as { response?: { status?: number } } | undefined)?.response?.status
+      error.value = status === 404
+        ? `Post not found on ${boardName.value}.`
+        : `Could not load this post from ${boardName.value}.`
+    }
+  } finally {
+    if (current) loading.value = false
+  }
+}, { immediate: true })
+
+const visibleTags = computed(() => {
+  const tags = post.value?.tags
+  if (!tags) return []
+  const groups = [['artist', 'artist'], ['copyright', 'copyright'], ['character', 'character'], ['general', 'general'], ['meta', 'meta']]
+  const seen = new Set<string>()
+  const ordered = groups.flatMap(([key, category]) => (tags[key] ?? []).filter(Boolean).map((tag) => {
+    seen.add(tag)
+    return { tag, category }
+  }))
+  return [...ordered, ...tags.all.filter((tag) => tag && !seen.has(tag)).map((tag) => ({ tag, category: 'general' }))]
+})
+
+const source = computed(() => {
+  try {
+    const url = new URL(post.value?.source ?? '')
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url
+  } catch {
+    // The board may return a free-form source instead of a link.
+  }
+})
+
+function updateDetails() {
+  const rect = info.value?.getBoundingClientRect()
+  inDetails.value = Boolean(rect && rect.top < window.innerHeight - 155)
+}
+useEventListener(window, 'scroll', updateDetails, { passive: true })
+useEventListener(window, 'resize', updateDetails, { passive: true })
+watch(info, updateDetails, { flush: 'post' })
+watch(stage, (element) => {
+  const handoff = galleryHandoff.value
+  if (element && handoff?.fromKeyboard && handoff.post.id === Number(route.params.id)) element.focus({ preventScroll: true })
+}, { flush: 'post' })
+
+function showInfo() {
+  info.value?.scrollIntoView({
+    block: 'start',
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+  })
+}
+
+watch(compactFavorite, async () => {
+  const element = favoriteDock.value
+  if (!element || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const before = element.getBoundingClientRect()
+  element.getAnimations().forEach((animation) => animation.cancel())
+  await nextTick()
+  const after = element.getBoundingClientRect()
+  if (!after.width || !before.width) return
+  element.animate(
+    [{ transform: `translate(${before.x - after.x}px, ${before.y - after.y}px)` }, { transform: 'none' }],
+    { duration: 300, easing: 'cubic-bezier(0.2, 0.75, 0.22, 1)' }
+  )
+}, { flush: 'pre' })
+
+async function back(event?: MouseEvent) {
+  if (event && !plainClick(event)) return
+  event?.preventDefault()
+  const handoff = galleryHandoff.value
+  activePostTransition.value = handoff?.post.id === post.value?.id && handoff?.board === route.query.board ? post.value?.id : undefined
+  await nextTick()
+  void transitionPost(() => galleryBack(router, backLink.value)).catch(() => {})
+}
+
+function keyboard(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.defaultPrevented ||
+      (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, .chrome-wrapper'))) return
+  if (zoomed.value) zoomed.value = false
+  else if (mobile?.value && inDetails.value) stage.value?.scrollIntoView({ behavior: 'smooth' })
+  else void back()
+}
+useEventListener(window, 'keydown', keyboard)
+
+let swipeStart: { x: number; y: number } | undefined
+function startSwipe(event: TouchEvent) {
+  swipeStart = event.touches.length === 1 && !zoomed.value
+    ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined
+}
+function endSwipe(event: TouchEvent) {
+  const finger = event.changedTouches[0]
+  if (finger && swipeStart && !event.touches.length) {
+    const x = finger.clientX - swipeStart.x
+    const y = Math.abs(finger.clientY - swipeStart.y)
+    if (x > 80 && x > y * 1.8) void back()
+  }
+  swipeStart = undefined
+}
+
+async function share() {
+  shareResult.value = ''
+  try {
+    if (navigator.share) await navigator.share({ title: `${boardName.value} #${post.value?.id}`, url: location.href })
+    else {
+      await navigator.clipboard.writeText(location.href)
+      shareResult.value = 'Link copied.'
+    }
+  } catch (reason) {
+    if (!(reason instanceof DOMException && reason.name === 'AbortError')) shareResult.value = 'Could not share the link.'
+  }
+}
 </script>
 
 <template>
-  <div>
-    ...
-  </div>
+  <article class="post-detail" :class="{ 'is-detail': inDetails }">
+    <section
+      ref="stage"
+      class="post-stage"
+      :class="{ zoomed }"
+      aria-label="Post media"
+      tabindex="-1"
+      @touchstart.passive="startSwipe"
+      @touchend.passive="endSwipe"
+      @touchcancel="swipeStart = undefined"
+    >
+      <RouterLink v-if="!mobile" v-slot="{ href }" :to="backLink" custom>
+        <a class="back-link" :href="href" @click="back">Back to posts</a>
+      </RouterLink>
+      <p v-if="loading" role="status">Loading post…</p>
+      <div v-else-if="error" role="alert">
+        <p>{{ error }}</p>
+        <button v-if="error.startsWith('Could not')" type="button" @click="retry++">Try again</button>
+      </div>
+      <template v-else-if="post">
+        <p v-if="mediaFailed || (!video && !image)" role="status">Media unavailable.</p>
+        <video v-else-if="video" :src="full" :poster="post.files.preview" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
+        <img
+          v-else
+          :src="image"
+          :alt="`${boardName} post #${post.id}`"
+          :style="{ viewTransitionName: transitionName }"
+          draggable="false"
+          @error="mediaFailed = true"
+          @dblclick="zoomed = !zoomed"
+        >
+        <button v-if="image && !video && zoomed" class="zoom-reset" type="button" aria-label="Fit image" @click="zoomed = false">
+          <img :src="zoomIcon" alt=""> Fit
+        </button>
+      </template>
+    </section>
+    <template v-if="post">
+      <Transition name="dock-action">
+        <button v-if="mobile && !inDetails" class="detail-more" type="button" aria-label="Post information" @click="showInfo">
+          <img :src="moreIcon" alt="">
+        </button>
+      </Transition>
+      <section ref="info" class="post-info" aria-label="Post information">
+        <h1 class="visually-hidden">Post #{{ post.id }}</h1>
+        <div class="post-tools">
+          <button v-if="image && !video" type="button" :aria-pressed="zoomed" aria-label="Zoom image" @click="zoomed = !zoomed; stage?.scrollIntoView()">
+            <img :src="zoomIcon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
+          </button>
+          <span v-else>{{ post.dimensions.width }} × {{ post.dimensions.height }}</span>
+          <a v-if="full" :href="full" target="_blank" rel="noopener noreferrer">Original file <img :src="downloadIcon" alt=""></a>
+        </div>
+
+        <div class="post-actions">
+          <button type="button" class="visual-action" @click="share"><img :src="shareIcon" alt=""> Share</button>
+          <AddToAlbum
+            v-if="auth.user"
+            :key="`${auth.user.id}:${board.base}:${post.id}`"
+            :board="board.base"
+            :post-id="post.id"
+            visual
+          />
+          <RouterLink v-else :to="signIn" class="visual-action"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
+          <div v-if="isTestbooru" ref="favoriteDock" class="favorite-dock" :class="{ 'favorite-compact': compactFavorite }">
+            <TestbooruFavorite
+              v-if="auth.user"
+              :key="`${auth.user.id}:${post.id}`"
+              :post-id="post.id"
+              :compact="compactFavorite"
+              @reveal="showInfo"
+            />
+            <RouterLink v-else :to="signIn" class="visual-action" aria-label="Sign in to favorite">
+              <img :src="compactFavorite ? compactHeart : heartIcon" alt=""><span v-show="!compactFavorite">Favorite</span>
+            </RouterLink>
+          </div>
+        </div>
+        <p v-if="shareResult" role="status">{{ shareResult }}</p>
+
+        <h2 class="grad-type">Information</h2>
+        <div class="post-metadata">
+          <div>
+            <a :href="`${board.base}/posts/${post.id}`" target="_blank" rel="noopener noreferrer">
+              <img :src="boardIcon" alt="">{{ boardName }}
+            </a>
+            <ul>
+              <li v-if="post.createdAt">{{ post.createdAt.slice(0, 10) }}</li>
+              <li v-if="Number.isFinite(post.votes.score)" class="post-score">{{ post.votes.score }} <img :src="scoreIcon" alt="score"></li>
+              <li v-if="post.rating" class="post-rating">{{ post.rating }} rating</li>
+            </ul>
+          </div>
+          <a v-if="source" :href="source.href" target="_blank" rel="noopener noreferrer">{{ source.hostname.replace(/^www\./, '') }} <img :src="sourceIcon" alt=""></a>
+        </div>
+
+        <h2 v-if="visibleTags.length" class="grad-type">Tags</h2>
+        <ul class="post-tags">
+          <li v-for="{ tag, category } in visibleTags" :key="category + tag" :class="category">
+            <RouterLink :to="{ name: 'posts', query: { board: isTestbooru ? 'testbooru' : undefined, tags: tag } }">{{ displayTag(tag) }}</RouterLink>
+          </li>
+        </ul>
+      </section>
+    </template>
+  </article>
 </template>
+
+<style scoped>
+.post-detail {
+  overflow-anchor: none;
+  padding-block-end: 7rem;
+}
+.post-stage {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-height: calc(100svh - var(--safe-top));
+  background: #080808;
+  color: hsl(var(--neutral-light));
+}
+.post-stage > img, .post-stage > video {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100svh - 8rem);
+  object-fit: contain;
+}
+.post-stage.zoomed {
+  display: block;
+  overflow: auto;
+  max-height: 100svh;
+}
+.post-stage.zoomed > img {
+  width: max(150%, 50rem);
+  max-width: none;
+  max-height: none;
+}
+.zoom-reset, .back-link {
+  position: absolute;
+  z-index: 1;
+  top: 0.75rem;
+  left: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border: 0;
+  border-radius: 2rem;
+  background: #1a1f2de8;
+}
+.post-info {
+  padding: 0.75rem 1.25rem 1rem;
+  scroll-margin-top: calc(var(--safe-top) + 1rem);
+}
+.post-info h2 {
+  width: fit-content;
+  margin-block: 1.65rem 0.9rem;
+  font-size: clamp(1.55rem, 5vw, 1.85rem);
+}
+.post-tools, .post-metadata {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.post-tools { color: hsl(var(--primary-light)); }
+.post-tools button, .post-tools a, .post-metadata a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-weight: 700;
+  padding: 0;
+  text-decoration: none;
+}
+.post-tools a:hover, .post-metadata a:hover, .post-tags a:hover { text-decoration: underline; }
+.post-actions {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 0.55rem;
+  margin-block-start: 1rem;
+}
+.visual-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 4.65rem;
+  min-height: 4.65rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border: 0;
+  border-radius: 0.8rem;
+  background: transparent;
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
+.post-actions :deep(input), .post-actions :deep(select) { max-width: 100%; }
+.favorite-dock, .post-actions :deep(.add-to-album) { min-width: 0; }
+.post-metadata ul, .post-tags {
+  padding: 0;
+  list-style: none;
+}
+.post-metadata ul {
+  margin: 0.2rem 0 0 1.9rem;
+  font-size: 0.8rem;
+}
+.post-score, .post-tags .character { color: #5cdea0; }
+.post-rating, .post-tags .copyright { color: #78b2f3; }
+.post-tags .artist { color: #f36688; }
+.post-tags .meta { color: #efb978; }
+.post-tags li { margin-block: 0.35rem; }
+.post-tags a { display: inline-block; padding-block: 0.2rem; text-decoration: none; font-weight: 600; }
+a { color: inherit; }
+.detail-more, .favorite-compact {
+  position: fixed;
+  z-index: 980;
+  bottom: calc(var(--safe-bottom) + 2.625rem);
+  border: 0;
+  border-radius: 50%;
+  color: hsl(var(--neutral-light));
+}
+.detail-more {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  left: max(1.375rem, env(safe-area-inset-left));
+  background: #572d35e6;
+}
+.favorite-compact { right: max(1.375rem, env(safe-area-inset-right)); }
+.favorite-compact > .visual-action {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 50%;
+  background: #572d35e6;
+}
+.dock-action-enter-active, .dock-action-leave-active {
+  transition: opacity 210ms var(--gallery-ease), transform 260ms var(--gallery-ease);
+}
+.dock-action-enter-from, .dock-action-leave-to { opacity: 0; transform: translateY(0.65rem) scale(0.9); }
+@media (min-width: 1025px) {
+  .post-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem);
+    max-width: 105rem;
+    margin-inline: auto;
+    gap: 1rem;
+    padding-inline: 1rem;
+  }
+  .post-stage {
+    align-self: start;
+    position: sticky;
+    top: var(--header-height);
+    min-height: calc(100svh - var(--header-height) - 1rem);
+    border-radius: 0.9rem;
+    overflow: hidden;
+  }
+  .post-stage > img, .post-stage > video { max-height: calc(100svh - var(--header-height) - 1rem); }
+  .post-info { scroll-margin-top: calc(var(--header-height) + 1rem); }
+}
+@media (max-width: 1024px) {
+  .post-info {
+    min-height: calc(100svh - 8rem);
+    scroll-margin-top: max(calc(var(--safe-top) + 1rem), 14svh);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-action-enter-active, .dock-action-leave-active { transition: none; }
+}
+</style>

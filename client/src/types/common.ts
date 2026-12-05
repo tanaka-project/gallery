@@ -1,13 +1,15 @@
-import { Ref } from 'vue'
-
 // @TODO: export properly from the zen-bridge package
 import { rating } from 'zen-bridge/build/main/lib/types/aliases'
 
-export type Credentials = { email: string; password: string }
+export interface Credentials {
+  email: string
+  password: string
+  remember?: boolean
+}
 
 export interface IPillItem {
-  el: Ref<HTMLElement>
-  background?: string
+  el: HTMLElement
+  mode: number
 }
 
 export enum PreviewSize {

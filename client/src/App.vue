@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, provide } from 'vue'
 import { isMobileKey } from './types/symbols'
-import { useMediaQuery } from '@vueuse/core'
+import { useMediaQuery, useOnline } from '@vueuse/core'
 import { useUiStore } from '@/stores/ui'
 const uiState = useUiStore()
 const isMobileScreen = useMediaQuery('(max-width: 1024px)')
+const online = useOnline()
 
 // Only change UI mode if panels are closed
 // to prevent data loss ex. on orientation change
@@ -27,7 +28,12 @@ provide(isMobileKey, isMobile)
     class="safe-area"
     :class="{ 'safe-area-widescreen': !isMobile }"
   >
-    <RouterView />
+    <p v-if="!online" class="offline-notice" role="status">Offline. Some content and account features need a connection.</p>
+    <RouterView v-slot="{ Component }">
+      <KeepAlive include="PostsGallery">
+        <component :is="Component" />
+      </KeepAlive>
+    </RouterView>
   </main>
   <div class="modal-mount" />
   <div
@@ -37,9 +43,44 @@ provide(isMobileKey, isMobile)
 </template>
 
 <style>
+:root {
+  --gallery-ease: cubic-bezier(0.2, 0.75, 0.22, 1);
+}
+
+@media (min-width: 1025px) {
+  html { scrollbar-gutter: stable; }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+::view-transition-group(tanaka-post-image) {
+  animation-duration: 330ms;
+  animation-timing-function: var(--gallery-ease);
+}
+
+::view-transition-old(tanaka-post-image),
+::view-transition-new(tanaka-post-image) {
+  height: 100%;
+  object-fit: cover;
+}
+
 main {
   position: relative;
   min-height: 100vh;
+}
+
+.offline-notice {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  text-align: center;
 }
 
 .safe-area {

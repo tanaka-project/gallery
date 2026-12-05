@@ -1,161 +1,262 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { useElementSize } from '@vueuse/core'
-import { PreviewSize } from '@/types/common'
-// @TODO: export properly from the zen-bridge package
-import { type Post } from 'zen-bridge/build/module/lib/types/interfaces/data'
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { useRoute, useRouter } from 'vue-router'
+import { Fidelity } from '@/types/common'
+import { masonry, thumbnailRange, visibleTiles, type GalleryEntry, type GalleryPosition, type Tile } from '@/modules/galleryLayout'
+import { activePostTransition, galleryHandoff, plainClick, transitionPost } from '@/modules/galleryNavigation'
 
-const props = withDefaults(
-  defineProps<{
-    posts: Post[]
-    crop?: boolean
-    minColumnWidth?: number
-    gap?: number
-  }>(),
-  {
-    minColumnWidth: PreviewSize.Large,
-    gap: 12
-  }
-)
+const props = defineProps<{ entries: GalleryEntry[]; gap: number; restore?: GalleryPosition }>()
+const size = defineModel<number>('size', { required: true })
+const square = defineModel<boolean>('square', { required: true })
+const emit = defineEmits<{ position: [GalleryPosition]; more: []; earlier: []; restored: [] }>()
+const route = useRoute()
+const router = useRouter()
+const grid = ref<HTMLElement>()
+const width = ref(0)
+const viewport = ref({ top: 0, height: window.innerHeight })
+const focused = ref<number>()
+const layout = computed(() => masonry(props.entries, width.value, size.value, props.gap, square.value))
+const tileById = computed(() => new Map(layout.value.tiles.map((tile) => [tile.post.id, tile])))
+const tiles = computed(() => {
+  if (!width.value) return []
+  const { top, height } = viewport.value
+  const screen = visibleTiles(layout.value.columns, top - 480, top + height + 600)
+  const anchor = activePostTransition.value === undefined ? undefined : tileById.value.get(activePostTransition.value)
+  const retained = focused.value === undefined ? undefined : layout.value.tiles[focused.value]
+  for (const tile of [anchor, retained]) if (tile && !screen.includes(tile)) screen.push(tile)
+  return screen.sort((a, b) => a.index - b.index)
+})
 
-const container = ref<HTMLElement>()
-const { width } = useElementSize(container)
-
-const columnCount = computed(() =>
-  Math.max(1, Math.floor(width.value / props.minColumnWidth))
-)
-
-const gutterCount = computed(() => Math.max(0, columnCount.value - 1))
-
-const pxgap = computed(() => props.gap + 'px')
-const pxgw = computed(() => props.gap * gutterCount.value + 'px')
-
-// function that splits the array into n arrays where
-// element 0 is the first array, element 1 is the second array, etc.
-function unzip<T>(array: T[], n: number) {
-  if (n == 0 || array.length == 0) return []
-  if (n == 1) return [array]
-  const result: T[][] = []
-  for (let i = 0; i < n; i++) {
-    result.push([])
-  }
-  for (let i = 0; i < array.length; i++) {
-    result[i % n].push(array[i])
-  }
-  return result
+let frame = 0
+let enabled = true
+function measure() {
+  if (!grid.value || !enabled) return
+  const rect = grid.value.getBoundingClientRect()
+  const height = window.innerHeight
+  const top = -rect.top
+  const previousTop = viewport.value.top
+  width.value = rect.width
+  viewport.value = { top, height }
+  if (props.restore || top + height <= 0 || !layout.value.tiles.length) return
+  const scan = Math.max(0, top + (window.innerWidth > 1024 ? 84 : 1))
+  const visible = visibleTiles(layout.value.columns, scan, scan + props.gap)
+  const leading = visible.reduce<Tile | undefined>((best, tile) => !best || tile.top > best.top ? tile : best, undefined)
+  if (leading) emit('position', { id: leading.post.id, page: leading.page, offset: Math.round(rect.top + leading.top) })
+  if (top < previousTop - 1 && top < height * 0.6) emit('earlier')
+  else if (rect.top + layout.value.height < height * 1.65) emit('more')
 }
 
-const highestColumnConfig = computed(() => {
-  if (props.posts.length == 0) return { itemCount: 0, heightCoefficient: 0 }
-  if (props.crop) {
-    const count = Math.ceil(props.posts.length / columnCount.value)
-    return {
-      itemCount: count,
-      heightCoefficient: count
+function queueMeasure() {
+  if (frame || !enabled) return
+  frame = requestAnimationFrame(() => {
+    frame = 0
+    measure()
+  })
+}
+
+useEventListener(window, 'scroll', queueMeasure, { passive: true })
+useEventListener(window, 'resize', queueMeasure, { passive: true })
+useEventListener(window, 'tanaka-gallery-restored', measure)
+useResizeObserver(grid, queueMeasure)
+onMounted(queueMeasure)
+onActivated(() => {
+  enabled = true
+  queueMeasure()
+  const handoff = galleryHandoff.value
+  if (handoff?.fromKeyboard && handoff.returnTo === route.fullPath) {
+    requestAnimationFrame(() => {
+      if (!enabled) return
+      measure()
+      const tile = tileById.value.get(handoff.post.id)
+      if (tile) {
+        focused.value = tile.index
+        void nextTick(() => grid.value?.querySelector<HTMLElement>(`[data-tile="${tile.index}"]`)?.focus({ preventScroll: true }))
+      }
+    })
+  }
+})
+onDeactivated(() => {
+  enabled = false
+  focused.value = undefined
+  cancelAnimationFrame(frame)
+  frame = 0
+})
+onUnmounted(() => cancelAnimationFrame(frame))
+
+watch([layout, () => props.restore], ([next, restore], [previous]) => {
+  const { top } = viewport.value
+  if (restore && width.value && grid.value && next.tiles.length) {
+    const tile = tileById.value.get(restore.id)
+    if (tile) window.scrollBy(0, grid.value.getBoundingClientRect().top + tile.top - restore.offset)
+    viewport.value = { ...viewport.value, top: -grid.value.getBoundingClientRect().top }
+    emit('restored')
+  } else if (width.value && previous.tiles.length && next.tiles.length) {
+    const prepended = next.tiles[0].post.id !== previous.tiles[0].post.id && tileById.value.has(previous.tiles[0].post.id)
+    const resized = top > 0 && (next.columns.length !== previous.columns.length || next.tiles[0].height !== previous.tiles[0].height)
+    const anchor = (prepended || resized) && (visibleTiles(previous.columns, Math.max(0, top), Math.max(0, top) + 60)[0] ?? previous.tiles[0])
+    const after = anchor && tileById.value.get(anchor.post.id)
+    if (after) {
+      const shift = after.top - anchor.top
+      window.scrollBy(0, shift)
+      viewport.value = { ...viewport.value, top: top + shift }
     }
+  }
+  queueMeasure()
+}, { flush: 'post' })
+
+function postLocation(tile: Tile) {
+  return { name: 'post', params: { id: tile.post.id }, query: route.query }
+}
+
+let skipTap = 0
+async function openPost(event: MouseEvent, tile: Tile) {
+  if (!plainClick(event)) return
+  event.preventDefault()
+  if (event instanceof PointerEvent && event.pointerType === 'touch' && performance.now() < skipTap) return
+  galleryHandoff.value = {
+    post: tile.post, board: route.query.board, returnTo: route.fullPath,
+    fromKeyboard: event.detail === 0, scrollTop: window.scrollY
+  }
+  activePostTransition.value = tile.post.id
+  await nextTick()
+  void transitionPost(() => router.push(postLocation(tile))).catch(() => {})
+}
+
+function moveFocus(event: KeyboardEvent, tile: Tile) {
+  const axis = {
+    ArrowDown: [0, 1], ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowLeft: [-1, 0]
+  }[event.key]
+  const target = event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey
+    ? layout.value.tiles[tile.index + (event.shiftKey ? -1 : 1)]
+    : axis && nearestTile(tile, axis)
+  if (!target) return
+  event.preventDefault()
+  focused.value = target.index
+  const box = grid.value?.getBoundingClientRect()
+  if (box && (box.top + target.top < 70 || box.top + target.top + Math.min(target.height, 120) > window.innerHeight - 80)) {
+    window.scrollBy(0, box.top + target.top - 80)
+    measure()
+  }
+  void nextTick(() => grid.value?.querySelector<HTMLElement>(`[data-tile="${target.index}"]`)?.focus({ preventScroll: true }))
+}
+
+function nearestTile(tile: Tile, [x, y]: number[]) {
+  const centerX = tile.left + tile.width / 2
+  const centerY = tile.top + tile.height / 2
+  let best: Tile | undefined
+  let distance = Infinity
+  for (const other of layout.value.tiles) {
+    const dx = other.left + other.width / 2 - centerX
+    const dy = other.top + other.height / 2 - centerY
+    const primary = x * dx + y * dy
+    if (primary <= 1) continue
+    const cost = primary + 2.5 * Math.abs(x * dy - y * dx)
+    if (cost < distance) {
+      distance = cost
+      best = other
+    }
+  }
+  return best
+}
+
+function position(tile: Tile) {
+  return {
+    width: tile.width + 'px',
+    height: tile.height + 'px',
+    transform: `translate(${tile.left}px, ${tile.top}px)`,
+    viewTransitionName: activePostTransition.value === tile.post.id ? 'tanaka-post-image' : undefined
+  }
+}
+
+function fingerDistance(touches: TouchList) {
+  const x = touches[0].clientX - touches[1].clientX
+  const y = touches[0].clientY - touches[1].clientY
+  return { distance: Math.hypot(x, y), vertical: Math.abs(x) <= Math.abs(y) * 0.4 }
+}
+
+let pinch: { distance: number; vertical: boolean; size: number } | undefined
+function startPinch(event: TouchEvent) {
+  if (event.touches.length === 1 && !pinch) skipTap = 0
+  if (event.touches.length !== 2) return
+  const start = fingerDistance(event.touches)
+  if (start.distance < 12) return
+  pinch = { ...start, size: size.value }
+  skipTap = Infinity
+}
+
+function movePinch(event: TouchEvent) {
+  if (event.touches.length !== 2 || !pinch) return
+  if (event.cancelable) event.preventDefault()
+  const { distance } = fingerDistance(event.touches)
+  const scale = distance / pinch.distance
+  if (pinch.vertical) {
+    if (scale > 1.18) square.value = false
+    if (scale < 0.85) square.value = true
   } else {
-    const heights = props.posts.map(
-      (post) => post.dimensions.height / post.dimensions.width
-    )
-    const columns = unzip(heights, columnCount.value)
-    const colHeights = columns.map((column) =>
-      column.reduce((a, b) => a + b, 0)
-    )
-    const highestIndex = colHeights.indexOf(Math.max(...colHeights))
-    return {
-      itemCount: columns[highestIndex].length,
-      heightCoefficient: colHeights[highestIndex]
-    }
+    size.value = Math.max(thumbnailRange.min, Math.min(thumbnailRange.max, Math.round(pinch.size * scale)))
   }
-})
-
-const height = computed(
-  () =>
-    `${
-      highestColumnConfig.value.heightCoefficient *
-        (width.value / columnCount.value) +
-      props.gap * highestColumnConfig.value.itemCount
-    }px`
-)
-
-function getOrderingStyle() {
-  const cols = columnCount.value
-  let style = ''
-  for (let i = 1; i <= cols; i++) {
-    if (i == cols) {
-      style += `.plist-item:nth-of-type(${cols}n) { order: ${i}; }`
-    } else {
-      style += `.plist-item:nth-of-type(${cols}n+${i}) { order: ${i}; }\n`
-    }
-  }
-  return style
 }
 
-onMounted(() => {
-  const orderingStyleEl = document.createElement('style')
-  orderingStyleEl.dataset.plist = 'ordering'
-  document.head.appendChild(orderingStyleEl)
-  orderingStyleEl.textContent = getOrderingStyle()
-})
-
-onUnmounted(() => {
-  const orderingStyleEl = document.querySelector(
-    '[data-plist="ordering"]'
-  ) as HTMLElement
-  if (orderingStyleEl) {
-    document.head.removeChild(orderingStyleEl)
-  }
-})
-
-watch(columnCount, () => {
-  const orderingStyleEl = document.querySelector(
-    '[data-plist="ordering"]'
-  ) as HTMLElement
-  if (orderingStyleEl) {
-    orderingStyleEl.textContent = getOrderingStyle()
-  }
-})
+function endPinch() {
+  if (!pinch) return
+  pinch = undefined
+  skipTap = performance.now() + 350
+}
 </script>
 
 <template>
   <div
-    ref="container"
-    class="plist-container"
-    :style="{ '--cols': columnCount, height }"
+    ref="grid"
+    class="post-masonry"
+    aria-label="Posts"
+    :style="{ height: layout.height + 'px' }"
+    @touchstart.passive="startPinch"
+    @touchmove="movePinch"
+    @touchend.passive="endPinch"
+    @touchcancel.passive="endPinch"
+    @focusout="focused = undefined"
   >
     <Post
-      v-for="post in posts"
-      :key="post.md5"
-      :data="post"
-      :crop="crop"
+      v-for="tile in tiles"
+      :key="tile.post.id"
+      :data="tile.post"
+      :crop="square"
+      :to="postLocation(tile)"
+      :fidelity="Fidelity.Sample"
+      :style="position(tile)"
+      :data-tile="tile.index"
+      :data-page="tile.page"
+      :navigate="(event: MouseEvent) => openPost(event, tile)"
       revealed
-      fidelity="sample"
-      class="plist-item"
-    />
-    <span
-      v-for="i in gutterCount"
-      :key="i"
-      class="plist-item plist-gutter"
+      class="post-tile"
+      @focus="focused = tile.index"
+      @keydown="moveFocus($event, tile)"
     />
   </div>
 </template>
 
 <style scoped>
-.plist-container {
-  display: flex;
-  flex-flow: column wrap;
-  align-content: space-between;
-  transition: height 200ms;
+.post-masonry {
+  position: relative;
+  overflow-anchor: none;
+  touch-action: pan-y;
 }
 
-.plist-item {
-  width: calc((100% - v-bind(pxgw))/ var(--cols));
-  margin-block-end: v-bind(pxgap);
+.post-masonry > :deep(.post-tile) {
+  position: absolute;
+  inset: 0 auto auto 0;
+  border-radius: var(--tile-radius, 0);
+  transition: transform 280ms var(--gallery-ease), width 280ms var(--gallery-ease), height 280ms var(--gallery-ease);
 }
 
-.plist-gutter {
-  flex-basis: 100%;
-  width: v-bind(pxgap);
-  margin: 0;
+.post-masonry > :deep(.post-tile:focus-visible) {
+  z-index: 1;
+  outline: 3px solid hsl(var(--accent));
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .post-masonry > :deep(.post-tile) { transition: none; }
 }
 </style>

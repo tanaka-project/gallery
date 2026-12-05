@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore, Mode } from '@/stores/ui'
+import { useRoute } from 'vue-router'
 
 const authStore = useAuthStore()
 const uiState = useUiStore()
+const route = useRoute()
 
 function toggleUi(mode: Mode) {
+  if (mode === Mode.Search && route.name === 'posts') {
+    uiState.close()
+    document.querySelector<HTMLElement>('#gallery-settings [role="combobox"]')?.focus()
+    return
+  }
   if (mode != uiState.mode) {
     uiState.mode = mode
   } else {
@@ -28,6 +35,7 @@ function toggleUi(mode: Mode) {
         <button
           class="mode-toggle-activatable"
           :class="{ 'mode-toggle-active': uiState.mode == Mode.Search }"
+          aria-label="Open search"
           @click="toggleUi(Mode.Search)"
         >
           <Icon name="mode-search" />
@@ -36,7 +44,9 @@ function toggleUi(mode: Mode) {
     </div>
     <Navigation />
     <div class="auth">
-      <Avatar v-if="authStore.isLoggedIn" />
+      <RouterLink v-if="authStore.isLoggedIn" :to="{ name: 'profile' }" class="auth-link">
+        {{ authStore.username }}
+      </RouterLink>
       <router-link
         v-else
         class="auth-link"
@@ -51,6 +61,9 @@ function toggleUi(mode: Mode) {
       :dock="[0, 0]"
     >
       <UiPanelHome />
+    </Modal>
+    <Modal v-if="route.name !== 'posts'" :active="uiState.mode == Mode.Search" :dock="[0, 0]">
+      <UiPanelSearch />
     </Modal>
   </header>
 </template>
@@ -72,6 +85,8 @@ function toggleUi(mode: Mode) {
 
 .tanaka-mode-toggles {
   margin: 0.5em;
+  flex-wrap: nowrap;
+  min-width: max-content;
 }
 
 .mode-toggle-activatable {

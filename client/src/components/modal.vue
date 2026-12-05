@@ -34,7 +34,7 @@ onMounted(() => {
   mounted.value = true
 })
 
-function enterTransition(el: HTMLElement, done: () => void) {
+function enterTransition(el: Element, done: () => void) {
   anime({
     targets: el,
     opacity: { value: [0, 1], easing: 'easeOutExpo', duration: 400 },
@@ -43,7 +43,7 @@ function enterTransition(el: HTMLElement, done: () => void) {
   })
 }
 
-function leaveTransition(el: HTMLElement, done: () => void) {
+function leaveTransition(el: Element, done: () => void) {
   anime({
     targets: el,
     opacity: [1, 0],

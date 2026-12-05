@@ -10,7 +10,7 @@ const authStore = useAuthStore()
   <div>
     <router-link
       v-if="authStore.isLoggedIn"
-      :to="{ name: 'profile/preference' }"
+      :to="{ name: 'profile' }"
       class="username-display grad-type"
     >
       {{ authStore.username }}
@@ -28,8 +28,6 @@ const authStore = useAuthStore()
       v-else
       class="signin"
     >
-      <h1>Sign In</h1>
-      <h2>Access albums, favorites, and more.</h2>
       <Auth />
     </section>
   </div>

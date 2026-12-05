@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
-import { useImage } from '@vueuse/core'
+import { computed, ref, watch } from 'vue'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { Fidelity, CensorCriteria } from '@/types/common'
-// @TODO: export properly from the zen-bridge package
-import { type Post } from 'zen-bridge/build/module/lib/types/interfaces/data'
+import type { Post } from '@/modules/safebooru'
+
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -12,6 +13,8 @@ const props = withDefaults(
     censor?: CensorCriteria
     revealed?: boolean
     crop?: boolean
+    to: RouteLocationRaw
+    navigate?: (event: MouseEvent) => void
   }>(),
   {
     fidelity: Fidelity.Preview,
@@ -38,162 +41,86 @@ const isCensored = computed(() => {
   return false
 })
 
-const imageOptions = ref({
-  src: props.data.files[props.fidelity] ?? ''
+const sampleFailed = ref(false)
+const loaded = ref(false)
+const error = ref(false)
+const source = computed(() => {
+  const preferred = props.data.files[props.fidelity]
+  return !sampleFailed.value && preferred && !/\.(?:mp4|webm)(?:[?#]|$)/i.test(preferred)
+    ? preferred : props.data.files.preview
 })
+watch(() => props.data, () => { sampleFailed.value = false })
+watch(source, () => { error.value = false; loaded.value = false })
 
-const { isLoading, error } = useImage(imageOptions)
+function failed() {
+  if (!sampleFailed.value && props.data.files.preview && source.value !== props.data.files.preview) {
+    sampleFailed.value = true
+  } else error.value = true
+}
 
-watch(
-  () => props.fidelity,
-  (newSize) => {
-    imageOptions.value.src = props.data.files[newSize] ?? ''
-  }
-)
-
-const aspect = computed(() =>
-  props.crop
-    ? '1/1'
-    : `${props.data.dimensions.width}/${props.data.dimensions.height}`
-)
+const aspect = computed(() => {
+  const { width, height } = props.data.dimensions
+  return props.crop || !(width > 0 && height > 0) ? '1 / 1' : `${width} / ${height}`
+})
 </script>
 
 <template>
-  <div
-    class="post-container"
-    :style="{'aspect-ratio': aspect}"
-  >
-    <transition
-      name="fade"
-      mode="out-in"
+  <RouterLink v-slot="{ href, navigate }" :to="props.to" custom>
+    <a
+      v-bind="$attrs"
+      :href="href"
+      :aria-label="`Open post #${props.data.id}`"
+      class="post-container"
+      :style="{ aspectRatio: aspect }"
+      @click="props.navigate ? props.navigate($event) : navigate($event)"
     >
-      <div
-        v-if="isLoading || error"
-        class="skeleton"
-        :class="{ error }"
-      >
-        <div class="id">
-          <span
-            v-for="(d, i) in props.data.id.toString().split('')"
-            :key="d"
-            class="idd"
-            :style="{'animation-delay': `${50 * i}ms`}"
-          >
-            {{ d }}
-          </span>
-        </div>
-        <div
-          v-if="error"
-          class="error-message"
-        >
-          Failed to load.
-          <div
-            v-if="props.data.source"
-            class="source-link"
-          >
-            <a
-              :href="props.data.source"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Visit Source
-            </a>
-          </div>
-        </div>
-      </div>
       <img
-        v-else
-        :src="imageOptions.src"
-        :class="[
-          'post-image',
-          `post-image-${props.fidelity}`,
-          { 'post-image-censored': isCensored }
-        ]"
+        v-if="source && !error"
+        :key="source"
+        :src="source"
+        alt=""
+        decoding="async"
+        draggable="false"
+        :class="['post-image', { ready: loaded, 'post-image-censored': isCensored }]"
+        @load="loaded = true"
+        @error="failed"
       >
-    </transition>
-  </div>
+      <span v-else class="unavailable">Preview unavailable</span>
+    </a>
+  </RouterLink>
 </template>
 
 <style scoped>
 .post-container {
-  display: inline-block;
+  display: block;
+  color: inherit;
+  text-decoration: none;
   position: relative;
   overflow: hidden;
   background-color: hsl(var(--compl-dark));
-  transition: all 200ms;
 }
 
 .post-image {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 200ms, filter 200ms;
-}
-
-.post-image-censored:not(:hover) {
-  filter: blur(10px);
-  transform: scale(1.2);
-}
-
-.skeleton {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  font-size: 0.8em;
-}
-
-.id {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  flex-wrap: wrap;
-  margin: 1em;
-  color: hsl(var(--compl));
-}
-
-.error .id {
-  color: hsl(var(--accent));
-}
-
-.idd {
-  display: inline-block;
-  margin: 0.2em;
-  width: 1ch;
-  text-align: center;
-  animation: idd 1s infinite;
-}
-
-.error .idd { animation: none; }
-
-.error-message {
-  text-align: center;
-}
-
-.source-link a {
-  color: inherit;
-}
-
-@keyframes idd {
-  60% {
-    color: hsl(var(--compl-background));
-  }
-}
-
-/* transitions */
-.fade-enter-active,
-.fade-leave-active {
-  transition-property: opacity;
-}
-
-.fade-enter-active { transition-duration: 250ms; }
-.fade-leave-active { transition-duration: 050ms; }
-
-.fade-enter-from,
-.fade-leave-to {
   opacity: 0;
+  transition: opacity 200ms var(--gallery-ease), filter 200ms;
+}
+.post-image.ready { opacity: 1; }
+.post-image-censored:not(:hover) { filter: blur(10px); }
+
+.unavailable {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 0.6rem;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .post-image { transition: none; }
 }
 </style>

@@ -10,7 +10,8 @@ let lastPanel = Mode.Home
 export const useUiStore = defineStore({
   id: 'ui',
   state: () => ({
-    mode: Mode.Closed
+    mode: Mode.Closed,
+    postsRequestVersion: 0
   }),
   getters: {
     isOpen: (state) => state.mode !== Mode.Closed,
@@ -22,6 +23,9 @@ export const useUiStore = defineStore({
     }
   },
   actions: {
+    retryPosts() {
+      this.postsRequestVersion++
+    },
     close() {
       this.$patch({ mode: Mode.Closed })
     }

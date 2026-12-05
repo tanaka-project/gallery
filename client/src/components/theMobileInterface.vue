@@ -1,218 +1,255 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
-import anime, { AnimeInstance } from 'animejs'
+import { nextTick, onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { useUiStore, Mode } from '@/stores/ui'
+import { useRoute, useRouter } from 'vue-router'
+import { activePostTransition, galleryBack, galleryHandoff, transitionPost } from '@/modules/galleryNavigation'
+import backIcon from '@/assets/gallery/back.svg'
+import homeIcon from '@/assets/gallery/home.svg'
+import detailHomeIcon from '@/assets/gallery/home-detail.svg'
 
 import { Home, Search } from '@/components/panels'
 
 const uiState = useUiStore()
+const route = useRoute()
+const router = useRouter()
+const onPost = computed(() => route.name === 'post')
+const searching = computed(() => uiState.mode === Mode.Search)
 const { isOpen } = storeToRefs(uiState)
+const dockAtRest = ref(false)
+const dockMode = computed(() => dockAtRest.value ? Mode.Closed : uiState.mode)
 const activePanel = computed(() =>
   uiState.activePanelMode === Mode.Search ? Search : Home
 )
 
 const chrome = ref<HTMLElement>()
 const container = ref<HTMLElement>()
+const panel = ref<HTMLElement>()
+const dock = ref<HTMLElement>()
+const searchTrigger = ref<HTMLButtonElement>()
 
-const swipeCloseVelocity = -20
-const swipeReboundVelocity = -10
-const proximityCloseDistance = 50
+async function backToGallery() {
+  uiState.close()
+  const handoff = galleryHandoff.value
+  const fromGallery = handoff?.post.id === Number(route.params.id) && handoff?.board === route.query.board
+  activePostTransition.value = fromGallery ? handoff?.post.id : undefined
+  await nextTick()
+  void transitionPost(() => galleryBack(router, { name: 'posts', query: route.query })).catch(() => {})
+}
 
-// LERP
-const lerpAlpha = 0.3
-let tLerpTarget = 0
-let lerping = false
-function tLerp(el: HTMLElement) {
-  lerping = true
-  const current = parseInt(anime.get(el, 'translateY') as string)
-  const next = (1 - lerpAlpha) * current + lerpAlpha * tLerpTarget
-  anime.set(el, { translateY: next, translateX: '-50%' })
-  if (Math.abs(tLerpTarget - current) < 1) {
-    anime.set(el, { translateY: tLerpTarget, translateX: '-50%' })
-    lerping = false
+watch(() => route.name, () => { if (uiState.isOpen) uiState.close() })
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+let peek = 0
+let layoutFrame = 0
+let returningToPeek = false
+let settleTimer: ReturnType<typeof setTimeout> | undefined
+let gesture: { y: number; time: number; speed: number } | undefined
+let userScrolled = false
+let releaseSpeed = 0
+let priorOverflow: string | undefined
+let dockTimer: ReturnType<typeof setTimeout> | undefined
+let lastViewport = ''
+
+function layout() {
+  const root = chrome.value
+  const sheet = container.value
+  const content = panel.value
+  const viewport = window.visualViewport
+  if (!root || !sheet || !content) return
+  const height = viewport?.height ?? window.innerHeight
+  const width = viewport?.width ?? window.innerWidth
+  const y = viewport?.offsetTop ?? 0
+  const x = viewport?.offsetLeft ?? 0
+  const geometry = [height, width, y, x].join(',')
+  if (geometry !== lastViewport) {
+    lastViewport = geometry
+    root.style.setProperty('--viewport-height', height + 'px')
+    root.style.setProperty('--viewport-width', width + 'px')
+    root.style.setProperty('--viewport-y', y + 'px')
+    root.style.setProperty('--viewport-x', x + 'px')
+  }
+
+  const panelTop = content.offsetTop - Math.max(0, sheet.scrollTop)
+  const expansion = Math.max(0, Math.min(1, 1 - panelTop / 200))
+  root.style.setProperty('--panel-expansion', String(expansion))
+  // The dock is centered independently of the sheet and follows only its vertical edge.
+  const gap = dock.value ? parseFloat(getComputedStyle(dock.value).bottom) || 0 : 34
+  const home = uiState.mode === Mode.Home
+  const dockHeight = dock.value?.offsetHeight ?? 60
+  const distanceToRest = height - panelTop - gap - (home ? dockHeight / 2 : dockHeight)
+  const lift = home ? Math.max(0, distanceToRest) : 0
+  root.style.setProperty('--dock-lift', Math.min(lift, Math.max(0, height - gap - 72)) + 'px')
+  // Home follows the sheet. Search stays docked until the sheet passes its upper edge.
+  if (!isOpen.value || distanceToRest >= 8) dockAtRest.value = false
+  else if (distanceToRest <= 1) dockAtRest.value = true
+  if (isOpen.value && userScrolled && !gesture && panelTop >= height) uiState.close()
+}
+
+function queueLayout() {
+  if (layoutFrame) return
+  layoutFrame = requestAnimationFrame(() => {
+    layoutFrame = 0
+    layout()
+  })
+}
+
+function cancelSettle() {
+  clearTimeout(settleTimer)
+  const sheet = container.value
+  if (returningToPeek && sheet) sheet.scrollTo({ top: sheet.scrollTop, behavior: 'instant' })
+  returningToPeek = false
+}
+
+function openSheet() {
+  const sheet = container.value
+  if (!sheet || !chrome.value) return
+  peek = Math.round((window.visualViewport?.height ?? window.innerHeight) / 2)
+  chrome.value.style.setProperty('--sheet-peek', peek + 'px')
+  sheet.scrollTop = peek
+  layout()
+}
+
+function reopenSheet() {
+  cancelSettle()
+  gesture = undefined
+  userScrolled = false
+  releaseSpeed = 0
+  openSheet()
+}
+
+function openSearch() {
+  if (searching.value) reopenSheet()
+  else uiState.mode = Mode.Search
+}
+
+function stopDockTransition() {
+  clearTimeout(dockTimer)
+  chrome.value?.classList.remove('moving-dock')
+}
+
+watch(isOpen, (open) => {
+  cancelSettle()
+  stopDockTransition()
+  chrome.value?.classList.add('moving-dock')
+  dockTimer = setTimeout(stopDockTransition, 360)
+  gesture = undefined
+  userScrolled = false
+  releaseSpeed = 0
+  if (open) {
+    priorOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    openSheet()
+  } else {
+    document.body.style.overflow = priorOverflow ?? ''
+    priorOverflow = undefined
+    queueLayout()
+  }
+}, { flush: 'post' })
+
+watch(searching, async (open) => {
+  queueLayout()
+  if (open) {
+    if (dockAtRest.value) {
+      await nextTick()
+      if (searching.value) reopenSheet()
+    }
     return
   }
-  requestAnimationFrame(() => tLerp(el))
+  const composer = chrome.value?.querySelector('#mobile-search-pill')
+  const active = document.activeElement
+  if (active instanceof HTMLElement && composer?.contains(active)) {
+    active.blur()
+    await nextTick()
+    if (!onPost.value) searchTrigger.value?.focus({ preventScroll: true })
+  }
+}, { flush: 'pre' })
+
+function shouldDismiss(top: number) {
+  return top < peek * 0.3 || (releaseSpeed > 0.65 && top < peek * 0.78)
 }
 
-let scrollAni: AnimeInstance
-let rebounding = false
-function animatePanel(isOpen: boolean, callback?: () => void) {
-  const c = container.value
-  if (!c) throw new Error('container is not set')
-  if (isOpen) {
-    anime({
-      targets: c,
-      scrollTop: [
-        proximityCloseDistance + 1,
-        c.getBoundingClientRect().height / 2
-      ],
-      translateY: '0%',
-      easing: 'easeOutExpo',
-      duration: 500
-    })
-  } else {
-    rebounding = false
-    if (scrollAni) scrollAni.pause()
-    anime({
-      targets: c,
-      scrollTop: 0,
-      translateY: '100%',
-      easing: 'easeInQuad',
-      duration: 100,
-      complete() {
-        anime.set(c, { scrollTop: 0 })
-        if (callback) callback()
-      }
-    })
+function settleSheet() {
+  const sheet = container.value
+  if (!sheet || !isOpen.value || gesture || !userScrolled || returningToPeek) return
+  clearTimeout(settleTimer)
+  userScrolled = false
+  const start = Math.max(0, sheet.scrollTop)
+  if (start >= peek - 1) return
+  if (shouldDismiss(start)) {
+    uiState.close()
+    return
   }
+
+  returningToPeek = !reducedMotion.matches
+  sheet.scrollTo({ top: peek, behavior: returningToPeek ? 'smooth' : 'instant' })
 }
 
-watch(isOpen, (v) => {
-  animatePanel(v)
-  if (v) {
-    document.body.style.overflow = 'hidden'
-  } else {
-    document.body.style.overflow = 'auto'
-  }
-})
+function scheduleSettle() {
+  clearTimeout(settleTimer)
+  if (!gesture && userScrolled && !returningToPeek) settleTimer = setTimeout(settleSheet, 120)
+}
 
+function touchStart(event: TouchEvent) {
+  const point = event.touches[0]
+  if (!point) return
+  cancelSettle()
+  stopDockTransition()
+  userScrolled = true
+  releaseSpeed = 0
+  gesture = { y: point.clientY, time: event.timeStamp, speed: 0 }
+}
+
+function touchMove(event: TouchEvent) {
+  const point = event.touches[0]
+  if (!gesture || !point) return
+  const elapsed = event.timeStamp - gesture.time
+  if (elapsed < 8) return
+  gesture = { y: point.clientY, time: event.timeStamp, speed: (point.clientY - gesture.y) / elapsed }
+}
+
+function touchEnd(event: TouchEvent) {
+  if (event.touches.length) return
+  releaseSpeed = gesture && event.type === 'touchend' && event.timeStamp - gesture.time < 85 ? gesture.speed : 0
+  gesture = undefined
+  const top = container.value?.scrollTop ?? peek
+  if (event.type === 'touchend' && top < peek - 1) settleSheet()
+  else scheduleSettle()
+}
+
+function wheel() {
+  cancelSettle()
+  stopDockTransition()
+  userScrolled = true
+  releaseSpeed = 0
+  scheduleSettle()
+}
+
+function sheetScroll() {
+  queueLayout()
+  const top = container.value?.scrollTop ?? peek
+  if (returningToPeek) {
+    if (Math.abs(top - peek) < 1) returningToPeek = false
+    return
+  }
+  if (!gesture && userScrolled && releaseSpeed > 0.65 && shouldDismiss(top)) settleSheet()
+  else scheduleSettle()
+}
+
+useEventListener(window, 'resize', queueLayout, { passive: true })
+useEventListener(window.visualViewport, 'resize', queueLayout, { passive: true })
+useEventListener(window.visualViewport, 'scroll', queueLayout, { passive: true })
 onMounted(() => {
-  const ui = chrome.value
-  if (!ui) throw new Error('UI chrome not found')
-  // get hold of elements
-  const container = ui.querySelector<HTMLElement>('.panel-container')
-  const panel = ui.querySelector<HTMLElement>('.panel')
-  const toggle = ui.querySelector<HTMLElement>('.nav-pill')
-  if (!container || !panel || !toggle) throw new Error('UI bits not found')
-  //
-  const tstyle = getComputedStyle(toggle)
-  //
-  // set up panel full-width animation
-  const panelAnimationProps = {
-    w: '95%',
-    br: '20px',
-    gs: '10%'
-  }
-  const ani = anime({
-    targets: panelAnimationProps,
-    w: '100%',
-    br: '0px',
-    gs: '100%',
-    easing: 'easeInSine',
-    autoplay: false,
-    update() {
-      for (const [key, value] of Object.entries(panelAnimationProps)) {
-        ui.style.setProperty(`--${key}`, value)
-      }
-    }
-  })
-  //
-  // set up scroll handler
-  let touch = false
-  container.addEventListener('touchstart', () => {
-    touch = true
-  })
-  container.addEventListener('touchend', () => {
-    const ch = container.getBoundingClientRect().height
-    touch = false
-    if (
-      container.scrollTop < ch / 2 &&
-      uiState.mode != Mode.Closed &&
-      !rebounding
-    ) {
-      rebounding = true
-      scrollAni = anime({
-        targets: container,
-        scrollTop: ch / 2,
-        complete() {
-          rebounding = false
-        }
-      })
-    }
-  })
-  //
-  let lastTop = 0
-  let touchScroll = false
-  container.addEventListener(
-    'scroll',
-    () => {
-      const ch = container.getBoundingClientRect().height
-      const currentTop = container.scrollTop
-      const velocity = currentTop - lastTop
-      lastTop = currentTop
-      if (touch) {
-        touchScroll = true
-        if (scrollAni && scrollAni.began) {
-          scrollAni.pause()
-          rebounding = false
-        }
-      }
-      // panel width handler
-      const top = 200
-      const topDist = -(container.scrollTop - panel.offsetTop)
-      const scrolled = top - topDist
-      const progress = Math.max(0, Math.min(1, (1 / top) * scrolled))
-      ani.seek(progress * ani.duration)
-      // pill handler
-      const pillStartMargin = parseInt(
-        tstyle.getPropertyValue('margin-block-start')
-      )
-      const pillEndMargin = parseInt(
-        tstyle.getPropertyValue('margin-block-end')
-      )
-      const pillHeight = parseInt(tstyle.getPropertyValue('height'))
-      const pillTargetTop =
-        -container.scrollTop + pillEndMargin + pillHeight / 2
-      tLerpTarget = Math.max(
-        -ch + pillStartMargin + pillHeight + pillEndMargin,
-        Math.min(0, pillTargetTop)
-      )
-      if (!lerping) tLerp(toggle)
-      //
-      // close handler
-      if (
-        ((container.scrollTop <= ch / 2 &&
-          velocity <= swipeCloseVelocity &&
-          touchScroll &&
-          touch == false) ||
-          container.scrollTop <= proximityCloseDistance) &&
-        uiState.mode != Mode.Closed
-      ) {
-        uiState.mode = Mode.Closed
-        touchScroll = false
-        if (scrollAni) scrollAni.pause()
-        animatePanel(false)
-      }
-      //
-      // rebound handler (touch only)
-      if (
-        container.scrollTop <= ch / 2 &&
-        velocity > swipeReboundVelocity &&
-        touchScroll &&
-        touch == false &&
-        uiState.mode != Mode.Closed &&
-        !rebounding
-      ) {
-        rebounding = true
-        touchScroll = false
-        scrollAni = anime({
-          targets: container,
-          scrollTop: ch / 2,
-          complete() {
-            rebounding = false
-          }
-        })
-      }
-    },
-    { passive: true }
-  )
-  animatePanel(isOpen.value)
+  if (isOpen.value) openSheet()
+  else layout()
 })
 
 onBeforeUnmount(() => {
-  document.body.style.overflow = 'auto'
+  cancelSettle()
+  stopDockTransition()
+  cancelAnimationFrame(layoutFrame)
+  if (priorOverflow !== undefined) document.body.style.overflow = priorOverflow
 })
 </script>
 
@@ -220,12 +257,22 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
+    :class="{ 'on-post': onPost, 'is-searching': searching, 'is-open': isOpen }"
+    @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <!-- collapsible bottom panel -->
     <div
       ref="container"
       class="panel-container"
-      style="transform: translateY(100%);"
+      :inert="!isOpen"
+      :aria-hidden="!isOpen"
+      @scroll.passive="sheetScroll"
+      @scrollend="settleSheet"
+      @touchstart.passive="touchStart"
+      @touchmove.passive="touchMove"
+      @touchend.passive="touchEnd"
+      @touchcancel.passive="touchEnd"
+      @wheel.passive="wheel"
     >
       <div
         class="panel-pad"
@@ -237,94 +284,151 @@ onBeforeUnmount(() => {
         class="panel"
       >
         <keep-alive>
-          <component :is="activePanel" />
+          <component :is="activePanel" v-bind="activePanel === Search ? { inputTarget: '#mobile-search-pill' } : {}" />
         </keep-alive>
       </div>
     </div>
     <!-- nav-pill -->
-    <PillContainer
-      ref="toggle"
-      class="nav-pill"
-      :active="uiState.mode"
-    >
-      <PillItem class="pill-avatar">
-        <Avatar />
-      </PillItem>
-      <PillItem>
-        <div class="tanaka-mode-toggles">
-          <button @click="uiState.mode = Mode.Home">
-            <Icon name="mode-home" />
-          </button>
-          <button @click="uiState.mode = Mode.Search">
-            <Icon name="mode-search" />
-          </button>
-        </div>
-      </PillItem>
-      <PillItem background="hsl(var(--neutral-light))">
-        <input type="text">
-      </PillItem>
-    </PillContainer>
+    <div ref="dock" class="nav-dock">
+      <PillContainer class="nav-pill" :active="dockMode">
+        <PillItem :mode="Mode.Closed">
+          <div class="tanaka-mode-toggles">
+            <button aria-label="Home menu" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
+              <img :src="onPost ? detailHomeIcon : homeIcon" class="home-symbol" alt="">
+            </button>
+            <button
+              ref="searchTrigger"
+              :aria-label="onPost ? 'Back to posts' : 'Open search'"
+              @click="onPost ? backToGallery() : openSearch()"
+            >
+              <Transition name="mode-icon" mode="out-in">
+                <img v-if="onPost" :src="backIcon" alt="">
+                <Icon v-else name="mode-search" />
+              </Transition>
+            </button>
+          </div>
+        </PillItem>
+        <PillItem :mode="Mode.Search" class="pill-search-slot" background="#ece9e5">
+          <div id="mobile-search-pill" />
+        </PillItem>
+        <PillItem :mode="Mode.Home" class="pill-avatar">
+          <Avatar />
+        </PillItem>
+      </PillContainer>
+    </div>
   </header>
 </template>
 
 <style scoped>
 .chrome-wrapper {
-  /* Panel animation variables */
-  --w: 95%;
-  --br: 20px;
-  --gs: 10%;
-
   position: fixed;
+  inset: 0 auto auto 0;
+  width: var(--viewport-width, 100vw);
+  height: var(--viewport-height, 100dvh);
+  transform: translate3d(var(--viewport-x, 0px), var(--viewport-y, 0px), 0);
   z-index: 999;
+  pointer-events: none;
+  --dock-gap: max(2.125rem, calc(var(--safe-bottom) + 0.5rem));
 }
 
 .panel-container {
-  position: fixed;
-  bottom: 0;
-  width: 100%;
-  height: 100vh;
+  position: absolute;
+  inset: 0;
   overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior-y: contain;
+  transform: translate3d(0, 100%, 0);
+  transition: transform 230ms var(--gallery-ease);
+}
+
+.is-open .panel-container {
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0);
+  transition-duration: 360ms;
 }
 
 .panel-pad {
-  height: 100vh;
+  height: calc(var(--sheet-peek, 40vh) + 50%);
 }
 
 .panel {
+  position: relative;
   color: #fff;
-  min-height: 50vh;
+  min-height: 100%;
   background-image:
     linear-gradient(
       to bottom,
-      hsl(var(--compl-dark) / 100%) var(--gs),
+      hsl(var(--compl-dark)) calc(10% + 90% * var(--panel-expansion, 0)),
       hsl(var(--compl-dark) / 85%)
     );
-  margin: 0 auto;
-  width: var(--w);
-  border-radius: var(--br) var(--br) 0 0;
+  margin-inline: auto;
+  width: calc(95% + 5% * var(--panel-expansion, 0));
+  border-radius: calc(20px * (1 - var(--panel-expansion, 0))) calc(20px * (1 - var(--panel-expansion, 0))) 0 0;
   padding-inline: 1em;
   padding-block: 2em;
   text-align: center;
 }
 
+.nav-dock {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--dock-gap);
+  bottom: max(var(--dock-gap), calc(var(--viewport-height, 100dvh) - 100svh + var(--dock-gap)));
+  display: grid;
+  justify-items: center;
+  transform: translate3d(0, calc(-1 * var(--dock-lift, 0px)), 0);
+}
+.moving-dock .nav-dock {
+  transition: transform 320ms var(--gallery-ease);
+}
+
 .nav-pill {
-  position: fixed;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  margin-block-start: 1em;
-  margin-block-start: calc(var(--safe-top) + 1em);
-  margin-block-end: 2em;
-  margin-block-end: calc(var(--safe-bottom) + 2em);
   font-size: 1.25em;
   height: 3em;
   touch-action: manipulation;
-  box-shadow: 0 0.25em 2em hsl(var(--compl-background) / 100%);
+  pointer-events: auto;
+  box-shadow: 0 0.25em 2em hsl(var(--compl-background));
+}
+
+.on-post .nav-pill {
+  --default-bg: hsl(var(--accent) / 42%);
+  backdrop-filter: blur(6px);
+}
+
+.is-searching .nav-pill { touch-action: auto; }
+.is-searching .panel { padding-block-end: 5rem; }
+
+.pill-search-slot {
+  display: grid;
+  align-items: center;
+  width: min(calc(var(--viewport-width, 100vw) - 1.5rem), 25rem);
+  height: 100%;
+  padding: 0;
+}
+
+.home-symbol { display: block; }
+.chrome-wrapper:not(.on-post) .home-symbol { transform: translateY(3px); }
+.tanaka-mode-toggles > button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline: 0.15rem;
+}
+.tanaka-mode-toggles button :deep(svg) { height: 1.25rem; }
+
+.mode-icon-enter-active, .mode-icon-leave-active {
+  transition: opacity 140ms var(--gallery-ease), transform 170ms var(--gallery-ease);
+}
+.mode-icon-enter-from, .mode-icon-leave-to { opacity: 0; transform: translateX(0.3rem); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-icon-enter-active, .mode-icon-leave-active, .panel-container, .moving-dock .nav-dock { transition: none; }
 }
 
 .pill-avatar {
-  height: inherit;
-  aspect-ratio: 1;
+  height: 3em;
+  width: 3em;
   padding: 0;
   display: flex;
   align-items: center;

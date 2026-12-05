@@ -20,3 +20,9 @@ app.use(head)
 app.use(pinia)
 app.use(router)
 app.mount('#app')
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/service-worker.js').catch(() => {
+    // The gallery remains available online when offline support is unavailable.
+  })
+}
