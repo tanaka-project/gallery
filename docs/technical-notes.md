@@ -193,9 +193,73 @@ fixture upstream. A temporary live test fetched `/post.json` from Konachan and
 yande.re through `fetchBoardJSON` and got a 404 for Konachan's `/posts.json`,
 which is what detection relies on.
 
-**Open.** Run `migrate --force` for `create_profile_boards` where it is still
-pending, then verify adding Konachan and browsing it while signed in. Check
-the hosted server's egress to custom boards.
+**Superseded** by board keys below: profile board IDs and hiding were
+replaced by keys and removal.
+
+## Board keys, removable boards, and board accounts
+
+**Changed (2026-12-06).** Boards used to be named three ways: built-in base
+URLs in albums and favorites, gallery slugs such as `safebooru` in activity,
+and opaque `profile-…` IDs for custom boards. A link to a post therefore
+depended on the viewer's account. Every record and URL now uses a **board
+key**: the host, plus any path with `/` written as `~` (`danbooru.donmai.us`,
+`example.com~booru`). Posts live at `/posts/{key}/{id}`, and galleries at
+`/?board={key}`. `/posts/{id}?board=safebooru` style links redirect
+(`client/src/router.ts`). Migration `2026_12_06_000007_board_keys` rewrites
+album items, favorites, activity payloads and board connections. It adds
+`key` and `created_at` to `profile_boards`, deletes hidden boards (their
+records keep resolving) and seeds Safebooru and Danbooru for every account.
+
+There are no built-in boards any more. New accounts get the two defaults,
+and guests keep their list in `localStorage` (`tanaka-boards`). Any board,
+including the defaults, can be removed in Preferences. Well-known boards are
+offered from a catalog for one-click adding. A key outside the user's list,
+such as one from a shared link, resolves from the catalog, or by detection
+with the Moebooru or Danbooru2 adapters (`ensureBoard`). Signed-in users can
+read such boards through `GET /tanaka-api/profile/relay/{family}/{key}/{path}`,
+which has the same guards as the profile board relay. Shared albums now
+include every item, because each key is a public address.
+
+**Board accounts.** `board_connections` holds one account per Tanaka user and
+board key. Danbooru2 takes a username and API key, which `/profile.json`
+verifies. Moebooru takes the password and stores only the salted SHA-1 that
+the board expects. The salt is known for Konachan and yande.re. Moebooru has
+no read that proves the password, so connecting only checks that the user
+exists. A wrong password fails on the first favorite. Secrets are encrypted
+with `APP_KEY` and never returned. With **Sync favorites** on, enabling (or
+**Sync now**) imports up to 1000 board favorites. These are Danbooru2
+`/favorites.json` or Moebooru `vote:3:{user}`. A Tanaka favorite change is
+then written to the board first: Danbooru2 favorites or a Moebooru vote of 3
+or 0. A rejected board write leaves both sides unchanged.
+
+**Constraint: Danbooru blocks the server.** Every server request to
+`*.donmai.us` from this development machine gets `403 cf-mitigated:
+challenge`, including public `/posts.json`. This affects `curl` and the Go
+client alike. Account verification and favorite sync therefore fail for
+Danbooru and Safebooru from the server, with the message "returned a
+Cloudflare challenge". The browser passes the challenge. Danbooru answers a
+browser `GET /profile.json` without CORS headers when the credentials are
+wrong, and with them when they are right. Konachan and yande.re accept server
+requests.
+
+**Media referrer.** Danbooru's CDN requires a Referer. yande.re's file host
+redirects requests that carry a foreign one. `mediaReferrer()` sends
+`strict-origin` to `donmai.us` and `no-referrer` elsewhere.
+
+**Verified.** Go unit tests cover key derivation, Danbooru2 and Moebooru
+account calls against fixtures (verify, list favorites, idempotent add and
+remove, rejected vote), and the address guard. The Postgres integration test
+was rewritten for the new routes but was not run (no test database). The
+migration ran on the Neon dev branch. In Yab on the developer account, these
+resolved under their new keys: albums, favorites, activity, and
+Konachan.net. yande.re post 1200000 opened from a link outside the list via
+the relay, with the image. Adding and removing yande.re from the catalog
+worked. A Danbooru account check showed the challenge message.
+
+**Open.** Choose how Danbooru account actions run, given the challenge.
+Options are browser-side requests holding the key, or a server egress that
+Danbooru accepts. Board reordering has no UI. The default board is the first
+in the list.
 
 ## Rating filter and universal activity
 

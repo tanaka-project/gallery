@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { mediaReferrer } from '@/modules/preferences'
 import { computed, ref, watch } from 'vue'
 import { albumBoardName, albumItemKey, albumPostLink, albumPreviews, type AlbumItem } from '@/modules/albums'
+import { blurred } from '@/modules/preferences'
+import type { Post } from '@/modules/safebooru'
 
 const props = defineProps<{ items: AlbumItem[]; editable?: boolean; busy?: boolean; empty?: string }>()
 const emit = defineEmits<{ (event: 'remove', item: AlbumItem): void }>()
@@ -9,6 +12,7 @@ const page = ref(1)
 const pages = computed(() => Math.max(1, Math.ceil(props.items.length / pageSize)))
 const items = computed(() => props.items.slice((page.value - 1) * pageSize, page.value * pageSize))
 const previews = ref<Record<string, string>>({})
+const posts = ref<Record<string, Post>>({})
 const loading = ref(false)
 const failed = ref(false)
 const retry = ref(0)
@@ -24,6 +28,7 @@ watch([items, retry], async ([visible], _, onCleanup) => {
   const result = await albumPreviews(visible)
   if (!current) return
   previews.value = result.previews
+  posts.value = result.posts
   loading.value = false
   failed.value = result.failed
 }, { immediate: true })
@@ -50,9 +55,10 @@ function previewFailed(item: AlbumItem) {
           <img
             v-if="previews[albumItemKey(item)]"
             :src="previews[albumItemKey(item)]"
+            :class="{ blurred: posts[albumItemKey(item)] && blurred(posts[albumItemKey(item)]) }"
             alt=""
             loading="lazy"
-            referrerpolicy="strict-origin"
+            :referrerpolicy="mediaReferrer(previews[albumItemKey(item)])"
             @error="previewFailed(item)"
           >
           <span v-else class="album-placeholder" :class="{ pulse: loading }">
@@ -191,5 +197,15 @@ function previewFailed(item: AlbumItem) {
 @media (prefers-reduced-motion: reduce) {
   .pulse { animation: none; }
   .album-item img { transition: none; }
+}
+
+.blurred {
+  filter: blur(12px);
+  transition: filter 200ms;
+}
+
+.album-item:hover .blurred,
+.album-item:focus-visible .blurred {
+  filter: none;
 }
 </style>

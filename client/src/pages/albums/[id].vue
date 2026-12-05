@@ -116,9 +116,6 @@ function remove(item: AlbumItem) {
           </div>
         </template>
       </section>
-      <p v-if="album.items.some((item) => item.board.startsWith('profile-'))" class="notice private-note">
-        Posts from your custom boards are visible only in your account, not through the shared link.
-      </p>
       <AlbumItems :items="album.items" :busy="pending" editable @remove="remove" />
     </template>
   </article>
@@ -140,11 +137,6 @@ function remove(item: AlbumItem) {
   margin: 0;
   color: hsl(var(--text-muted));
   font-size: 0.9rem;
-}
-
-.private-note {
-  margin-block: -0.75rem 1.75rem;
-  text-align: start;
 }
 
 .share-link {

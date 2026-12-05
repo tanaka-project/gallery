@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
-import { boardQuery, boards, everywhereId, resolveBoard } from '@/modules/boards'
+import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
+import { blurExplicit } from '@/modules/preferences'
 import type { TagSuggestion } from '@/modules/safebooru'
 import {
   canonicalTag, displayTag, parseTagQuery, ratingOptions, searchFilterParams, searchFilters,
@@ -47,14 +48,32 @@ const categories = [
 ]
 
 // The board is part of the search: it applies with the tags on submit.
-const selectedBoard = ref('safebooru')
+const selectedBoard = ref('')
 const board = computed(() => resolveBoard(selectedBoard.value))
 // Rating works on every board; size and sort need Danbooru2 metatags.
 const hasFilters = computed(() => board.value?.family === 'danbooru2')
-const boardChoices = computed(() => [
-  { id: everywhereId, label: 'All boards' },
-  ...boards.value.map((item) => ({ id: item.id, label: item.label }))
-])
+// The desktop column has room for every option at once; the mobile sheet uses tabs.
+const stacked = computed(() => Boolean(props.panel && !props.inputTarget))
+const boardChoices = computed(() => {
+  const choices = boards.value.map((item) => ({ key: item.key, label: item.label }))
+  // A board opened from a link stays selectable even when it is not listed.
+  const current = board.value
+  if (current && !current.aggregate && !choices.some((choice) => choice.key === current.key)) {
+    choices.push({ key: current.key, label: current.label })
+  }
+  return choices.length > 1 ? [{ key: everywhereId, label: 'All boards' }, ...choices] : choices
+})
+const manageBoards = '__manage'
+function chooseBoard(event: Event) {
+  const select = event.target as HTMLSelectElement
+  if (select.value === manageBoards) {
+    select.value = selectedBoard.value
+    void router.push({ name: 'profile/preference', hash: '#boards' })
+    emit('search')
+    return
+  }
+  selectedBoard.value = select.value
+}
 watch(hasFilters, (available) => { if (!available && selectedSection.value === 'sorting') selectedSection.value = 'tags' })
 
 function toggleRating(rating: SearchRating) {
@@ -77,7 +96,7 @@ const activeOption = computed(() => expanded.value ? options.value[activeIndex.v
 watch(
   () => [route.query.board, route.query.tags, route.query.sort, route.query.width, route.query.height],
   () => {
-    selectedBoard.value = typeof route.query.board === 'string' ? route.query.board : 'safebooru'
+    selectedBoard.value = typeof route.query.board === 'string' ? route.query.board : defaultBoard.value?.key ?? ''
     terms.value = parseTagQuery(route.query.tags)
     const filters = searchFilters(route.query)
     selectedSection.value = 'tags'
@@ -192,6 +211,12 @@ function keydown(event: KeyboardEvent) {
   }
 }
 
+// Arrow keys move through the list; keep the active row in view.
+watch(activeIndex, async (index) => {
+  await nextTick()
+  if (index >= 0) document.getElementById(listId + '-' + index)?.scrollIntoView({ block: 'nearest' })
+})
+
 function optionId(suggestion: TagSuggestion) {
   return listId + '-' + options.value.indexOf(suggestion)
 }
@@ -205,7 +230,7 @@ async function search() {
   const failure = await router.push({
     name: 'posts',
     query: {
-      board: boardQuery(selected.id),
+      board: selected.key,
       tags: terms.value.join(' ') || undefined,
       ...searchFilterParams(hasFilters.value ? filters : { sort: 'newest', ratings: filters.ratings })
     }
@@ -217,23 +242,17 @@ async function search() {
 </script>
 
 <template>
-  <form :id="formId" class="tag-search" :class="{ 'tag-search-panel': props.panel }" role="search" @submit.prevent="search">
+  <form :id="formId" class="tag-search" :class="{ 'tag-search-panel': stacked, 'tag-search-sheet': props.panel && !stacked }" role="search" @submit.prevent="search">
     <h2 v-if="props.panel" class="search-title grad-type">Search</h2>
 
-    <div class="board-picker" :class="{ 'board-picker-scroll': props.inputTarget }" role="group" aria-label="Board">
-      <button
-        v-for="choice in boardChoices"
-        :key="choice.id"
-        type="button"
-        class="chip"
-        :aria-pressed="selectedBoard === choice.id"
-        @click="selectedBoard = choice.id"
-      >
-        {{ choice.label }}
-      </button>
-      <RouterLink class="chip add-board" :to="{ name: 'profile/preference' }" title="Manage boards" aria-label="Manage boards">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
-      </RouterLink>
+    <div class="board-select">
+      <label :for="`${fieldId}-board`" class="visually-hidden">Board</label>
+      <select :id="`${fieldId}-board`" :value="selectedBoard" @change="chooseBoard">
+        <option v-if="!board" value="" disabled>Choose a board</option>
+        <option v-for="choice in boardChoices" :key="choice.key" :value="choice.key">{{ choice.label }}</option>
+        <option disabled>──────────</option>
+        <option :value="manageBoards">Manage boards…</option>
+      </select>
     </div>
 
     <ul v-if="terms.length" class="search-terms" aria-label="Search tags">
@@ -270,7 +289,7 @@ async function search() {
       </li>
     </ul>
 
-    <div class="search-sections" aria-label="Search options">
+    <div v-if="!stacked" class="search-sections" aria-label="Search options">
       <button type="button" :aria-pressed="selectedSection === 'tags'" @click="selectedSection = 'tags'">
         <img :src="tagIcon" alt=""> Tags
       </button>
@@ -282,53 +301,64 @@ async function search() {
       </button>
     </div>
 
-    <div v-if="selectedSection === 'criteria'" class="search-criteria">
-      <div class="field">
-        <span :id="`${fieldId}-rating`">Rating</span>
-        <div class="rating-options" role="group" :aria-labelledby="`${fieldId}-rating`">
-          <button
-            v-for="option in ratingOptions"
-            :key="option.value"
-            type="button"
-            class="chip"
-            :aria-pressed="ratings.includes(option.value)"
-            @click="toggleRating(option.value)"
-          >
-            {{ option.label }}
-          </button>
-        </div>
+    <div v-if="stacked || selectedSection === 'criteria'" class="search-group">
+      <h3 v-if="stacked" :id="`${fieldId}-rating`" class="group-title"><img :src="criteriaIcon" alt=""> Rating</h3>
+      <span v-else :id="`${fieldId}-rating`" class="visually-hidden">Rating</span>
+      <div class="rating-options" role="group" :aria-labelledby="`${fieldId}-rating`">
+        <button
+          v-for="option in ratingOptions"
+          :key="option.value"
+          type="button"
+          class="chip"
+          :aria-pressed="ratings.includes(option.value)"
+          @click="toggleRating(option.value)"
+        >
+          {{ option.label }}
+        </button>
       </div>
-      <div v-if="hasFilters" class="search-filters">
-      <label class="field">
-        Minimum width
-        <span class="unit-field">
-          <input v-model="width" type="number" min="1" step="1" inputmode="numeric" placeholder="Any">
-          <span aria-hidden="true">px</span>
-        </span>
+      <label class="check blur-toggle">
+        <input v-model="blurExplicit" type="checkbox">
+        Blur explicit previews
       </label>
-      <label class="field">
-        Minimum height
-        <span class="unit-field">
-          <input v-model="height" type="number" min="1" step="1" inputmode="numeric" placeholder="Any">
-          <span aria-hidden="true">px</span>
-        </span>
-      </label>
+    </div>
+
+    <div v-if="hasFilters && (stacked || selectedSection === 'sorting')" class="search-group">
+      <h3 v-if="stacked" :id="`${fieldId}-sort`" class="group-title"><img :src="sortingIcon" alt=""> Sort by</h3>
+      <div class="sort-options" role="group" :aria-labelledby="stacked ? `${fieldId}-sort` : undefined" :aria-label="stacked ? undefined : 'Sort by'">
+        <button
+          v-for="option in searchSortOptions"
+          :key="option.value"
+          type="button"
+          class="chip"
+          :aria-pressed="sort === option.value"
+          @click="sort = option.value"
+        >
+          {{ option.label }}
+        </button>
       </div>
     </div>
 
-    <div v-else-if="hasFilters && selectedSection === 'sorting'" class="sort-options" role="group" aria-label="Sort by">
-      <button
-        v-for="option in searchSortOptions"
-        :key="option.value"
-        type="button"
-        class="chip"
-        :aria-pressed="sort === option.value"
-        @click="sort = option.value"
-      >
-        {{ option.label }}
-      </button>
+    <div v-if="hasFilters && (stacked || selectedSection === 'criteria')" class="search-group">
+      <h3 v-if="stacked" class="group-title">Minimum size</h3>
+      <div class="search-filters">
+        <label class="field">
+          {{ stacked ? 'Width' : 'Minimum width' }}
+          <span class="unit-field">
+            <input v-model="width" type="number" min="1" step="1" inputmode="numeric" placeholder="Any">
+            <span aria-hidden="true">px</span>
+          </span>
+        </label>
+        <label class="field">
+          {{ stacked ? 'Height' : 'Minimum height' }}
+          <span class="unit-field">
+            <input v-model="height" type="number" min="1" step="1" inputmode="numeric" placeholder="Any">
+            <span aria-hidden="true">px</span>
+          </span>
+        </label>
+      </div>
     </div>
 
+    <div class="tag-entry">
     <Teleport defer :to="props.inputTarget ?? 'body'" :disabled="!props.inputTarget">
     <div class="tag-input" :class="{ 'tag-input-dock': props.inputTarget }">
       <button v-if="props.inputTarget" class="icon-button close-search" type="button" aria-label="Close search" @click="uiState.close">
@@ -383,6 +413,7 @@ async function search() {
     <p v-else-if="suggestionStatus === 'unavailable'" class="search-status" role="status">
       Suggestions unavailable. Press Enter to add this tag.
     </p>
+    </div>
     <p v-if="error" class="search-status" role="alert">{{ error }}</p>
   </form>
 </template>
@@ -396,9 +427,14 @@ async function search() {
   width: 100%;
 }
 
-.tag-search-panel {
+.tag-search-panel,
+.tag-search-sheet {
   margin-inline: auto;
   max-width: 24rem;
+}
+
+.tag-search-panel {
+  gap: 0.75rem;
 }
 
 .search-title {
@@ -408,46 +444,96 @@ async function search() {
   font-weight: 800;
 }
 
-.board-picker {
+.board-select {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
+}
+
+.board-select select {
+  appearance: none;
+  min-width: 11rem;
+  max-width: 100%;
+  min-height: 2.5rem;
+  padding: 0.45rem 2.4rem 0.45rem 1rem;
+  border: 1px solid hsl(var(--line));
+  border-radius: 30px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2e9e9' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 0.9rem center / 0.95rem,
+    hsl(var(--neutral-light) / 8%);
+  color: hsl(var(--neutral-light));
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.board-select select:hover {
+  background-color: hsl(var(--neutral-light) / 12%);
+}
+
+.board-select option {
+  background: hsl(var(--surface-raised));
+  color: hsl(var(--neutral-light));
+}
+
+.search-group {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.group-title {
+  display: flex;
+  align-items: center;
   gap: 0.4rem;
+  margin: 0.3rem 0 0;
+  color: hsl(var(--text-muted));
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.board-picker-scroll {
-  flex-wrap: nowrap;
-  justify-content: flex-start;
-  margin-inline: -1.25rem;
-  padding-inline: 1.25rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-  mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent);
+.group-title img {
+  width: 0.9rem;
+  opacity: 0.8;
 }
 
-.board-picker-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.board-picker .chip {
+.blur-toggle {
   min-height: 2rem;
-  padding-block: 0.3rem;
-  font-size: 0.78rem;
+  justify-self: start;
+  font-size: 0.8rem;
 }
 
-.add-board {
-  width: 2rem;
-  padding: 0;
+.tag-entry {
+  display: grid;
+  gap: 0.5rem;
 }
 
-.add-board svg {
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.25;
-  stroke-linecap: round;
+/* Desktop column: board, then the field, then the chosen tags and options. */
+.tag-search-panel > .board-select { order: 1; justify-content: stretch; }
+.tag-search-panel > .board-select select { flex: 1; }
+.tag-search-panel > .tag-entry { order: 2; position: relative; z-index: 3; }
+.tag-search-panel > .search-terms { order: 3; }
+.tag-search-panel > .search-group { order: 4; padding-block-start: 0.85rem; border-block-start: 1px solid hsl(var(--line)); }
+.tag-search-panel > .search-status { order: 3; }
+
+.tag-search-panel .tag-entry .tag-suggestions {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + 0.4rem);
+  max-height: min(20rem, 55vh);
+  border: 1px solid hsl(var(--line));
+  background: hsl(var(--surface-raised));
+  box-shadow: var(--shadow-float);
+}
+
+.tag-search-panel .tag-entry .search-status {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + 0.4rem);
 }
 
 .search-terms,
@@ -536,14 +622,10 @@ async function search() {
   color: white;
 }
 
-.search-criteria {
-  display: grid;
-  gap: 0.75rem;
-}
 
 .rating-options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.35rem;
 }
 
@@ -557,14 +639,17 @@ async function search() {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
-  padding-inline: 0.25rem;
 }
 
 .sort-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.4rem;
-  padding-inline: 0.25rem;
+  gap: 0.35rem;
+}
+
+.sort-options .chip {
+  min-height: 2rem;
+  font-size: 0.75rem;
 }
 
 .unit-field {

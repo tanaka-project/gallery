@@ -30,7 +30,6 @@ declare module 'vue' {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     TagSearch: typeof import('./src/components/tagSearch.vue')['default']
-    TestbooruFavorite: typeof import('./src/components/testbooruFavorite.vue')['default']
     TheHeader: typeof import('./src/components/theHeader.vue')['default']
     TheMobileInterface: typeof import('./src/components/theMobileInterface.vue')['default']
     UiPanelHome: typeof import('./src/components/panels/uiPanelHome.vue')['default']

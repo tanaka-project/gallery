@@ -5,10 +5,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { Fidelity } from '@/types/common'
 import { masonry, thumbnailRange, visibleTiles, type GalleryEntry, type GalleryPosition, type Tile } from '@/modules/galleryLayout'
 import { activePostTransition, galleryHandoff, plainClick, transitionPost } from '@/modules/galleryNavigation'
-import { boardQuery, postBoard } from '@/modules/boards'
+import { postBoard } from '@/modules/boards'
+import { blurExplicit } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
 
-const props = defineProps<{ entries: GalleryEntry[]; gap: number; restore?: GalleryPosition }>()
+const props = defineProps<{ entries: GalleryEntry[]; gap: number; board: string; restore?: GalleryPosition }>()
 const size = defineModel<number>('size', { required: true })
 const square = defineModel<boolean>('square', { required: true })
 const emit = defineEmits<{ position: [GalleryPosition]; more: []; earlier: []; restored: [] }>()
@@ -113,8 +114,7 @@ watch([layout, () => props.restore], ([next, restore], [previous]) => {
 }, { flush: 'post' })
 
 function postLocation(tile: Tile) {
-  const source = postBoard(tile.post)
-  return { name: 'post', params: { id: tile.post.id }, query: source ? { ...route.query, board: boardQuery(source) } : route.query }
+  return { name: 'post', params: { board: postBoard(tile.post) ?? props.board, id: tile.post.id }, query: route.query }
 }
 
 let skipTap = 0
@@ -123,7 +123,7 @@ async function openPost(event: MouseEvent, tile: Tile) {
   event.preventDefault()
   if (event instanceof PointerEvent && event.pointerType === 'touch' && performance.now() < skipTap) return
   galleryHandoff.value = {
-    post: tile.post, board: postLocation(tile).query.board, tileKey: tileKey(tile.post), returnTo: route.fullPath,
+    post: tile.post, board: postLocation(tile).params.board, tileKey: tileKey(tile.post), returnTo: route.fullPath,
     fromKeyboard: event.detail === 0, scrollTop: window.scrollY
   }
   activePostTransition.value = tile.post.id
@@ -237,7 +237,8 @@ function endPinch() {
       :data-tile="tile.index"
       :data-page="tile.page"
       :navigate="(event: MouseEvent) => openPost(event, tile)"
-      revealed
+      :revealed="!blurExplicit"
+      :censor="{ ratings: ['explicit'] }"
       class="post-tile"
       @focus="focused = tile.index"
       @keydown="moveFocus($event, tile)"

@@ -1,9 +1,9 @@
-import { boardQuery, resolveBoard } from '@/modules/boards'
+import { boardLabel as labelFor, defaultBoard, everywhereId, galleryLink, postLink, validBoardKey } from '@/modules/boards'
 import { useAuthStore } from '@/stores/auth'
 import { displayTag, parseTagQuery, searchFilterParams, searchFilters } from '@/modules/searchQuery'
 import { tanakaRequest } from '@/modules/tanakaApi'
 
-// A board ID as used in the gallery URL: a built-in slug, a profile board ID or "all".
+// A board key, or "all" for a search across the user's boards.
 type Board = string
 
 export interface SavedSearch {
@@ -36,11 +36,10 @@ export interface Activity {
 const pendingActivity = new Set<Promise<void>>()
 
 export function savedSearch(query: Record<string, unknown>): SavedSearch | undefined {
-  const board = typeof query.board === 'string' ? query.board : 'safebooru'
-  if (!resolveBoard(board)) return
+  const board = typeof query.board === 'string' ? query.board : defaultBoard.value?.key
+  if (!board || (board !== everywhereId && !validBoardKey(board))) return
   const tags = parseTagQuery(query.tags).join(' ')
   const { sort, width, height, ratings } = searchFilters(query)
-  if (!tags && sort === 'newest' && !width && !height && !ratings && board === 'safebooru') return
   return {
     kind: 'search',
     board,
@@ -53,26 +52,18 @@ export function savedSearch(query: Record<string, unknown>): SavedSearch | undef
 }
 
 export function searchLink(search: SavedSearch) {
-  return {
-    name: 'posts',
-    query: {
-      board: boardQuery(search.board),
-      tags: search.tags || undefined,
-      ...searchFilterParams(searchFilters({ ...search }))
-    }
-  }
+  return galleryLink(search.board, {
+    tags: search.tags || undefined,
+    ...searchFilterParams(searchFilters({ ...search }))
+  })
 }
 
 export function activityPostLink(post: ViewedPost) {
-  return {
-    name: 'post',
-    params: { id: post.postId },
-    query: { board: boardQuery(post.board) }
-  }
+  return postLink(post.board, post.postId)
 }
 
 export function boardLabel(board: Board) {
-  return resolveBoard(board)?.label ?? (board.startsWith('profile-') ? 'Removed board' : board)
+  return board === everywhereId ? 'All boards' : labelFor(board)
 }
 
 export function searchLabel(search: SavedSearch) {

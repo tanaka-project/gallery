@@ -117,8 +117,7 @@ func decodeActivity(r *web.Request) (activityItem, *bool, bool) {
 		rating, ratingValid := canonicalRating(item.Rating)
 		item.Rating = rating
 		valid := ratingValid && len(item.Tags) <= 1024 && !strings.ContainsRune(item.Tags, 0) &&
-			item.Width >= 0 && item.Width <= 9007199254740991 && item.Height >= 0 && item.Height <= 9007199254740991 &&
-			(item.Tags != "" || item.Sort != "" || item.Width > 0 || item.Height > 0 || item.Rating != "" || item.Board != "safebooru")
+			item.Width >= 0 && item.Width <= 9007199254740991 && item.Height >= 0 && item.Height <= 9007199254740991
 		return item, input.Pinned, valid
 	}
 	return activityItem{}, nil, false
@@ -151,21 +150,9 @@ func canonicalRating(value string) (string, bool) {
 	return strings.Join(allowed, ","), true
 }
 
-// activityBoardName accepts the board IDs used in gallery URLs: built-in
-// slugs, "all", and profile board IDs (ownership is checked separately).
+// activityBoardName accepts a board key or "all" for searches across boards.
 func activityBoardName(board string) bool {
-	switch board {
-	case "safebooru", "testbooru", "danbooru", "all":
-		return true
-	}
-	return strings.HasPrefix(board, "profile-") && len(board) == 34
-}
-
-func ownedActivityBoard(ctx context.Context, userID int64, board string) (bool, error) {
-	if !strings.HasPrefix(board, "profile-") {
-		return true, nil
-	}
-	return availableProfileBoard(ctx, userID, board)
+	return board == "all" || validBoardKey(board)
 }
 
 func recordActivity(r *web.Request) *web.Response {
@@ -174,13 +161,6 @@ func recordActivity(r *web.Request) *web.Response {
 		return loginRequired()
 	}
 	item, _, valid := decodeActivity(r)
-	if valid {
-		owned, err := ownedActivityBoard(r.Context(), user.ID, item.Board)
-		if err != nil {
-			return activityProblem()
-		}
-		valid = owned
-	}
 	if !valid {
 		return problem(http.StatusBadRequest, "Choose a search or post to save.")
 	}
@@ -201,13 +181,6 @@ func pinSearch(r *web.Request) *web.Response {
 		return loginRequired()
 	}
 	item, pinned, valid := decodeActivity(r)
-	if valid {
-		owned, err := ownedActivityBoard(r.Context(), user.ID, item.Board)
-		if err != nil {
-			return activityProblem()
-		}
-		valid = owned
-	}
 	if !valid || pinned == nil || item.Kind != "search" {
 		return problem(http.StatusBadRequest, "Choose a search to pin or unpin.")
 	}

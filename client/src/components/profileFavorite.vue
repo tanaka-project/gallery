@@ -5,12 +5,12 @@ import compactHeart from '@/assets/gallery/favorite-compact.svg'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
 
-const props = defineProps<{ board: string; postId: number; compact?: boolean }>()
+const props = defineProps<{ board: string; postId: number; compact?: boolean; synced?: boolean; boardName?: string }>()
 const auth = useAuthStore()
 const favorite = ref<boolean>()
 const pending = ref(false)
 const error = ref('')
-const path = `/profile/favorites/${props.postId}?${new URLSearchParams({ board: props.board })}`
+const path = `/profile/favorites/${encodeURIComponent(props.board)}/${props.postId}`
 
 async function update() {
   pending.value = true
@@ -31,7 +31,12 @@ onMounted(update)
 </script>
 
 <template>
-  <section class="profile-favorite" :class="{ 'favorite-is-compact': compact }" aria-label="Tanaka favorite">
+  <section
+    class="profile-favorite"
+    :class="{ 'favorite-is-compact': compact }"
+    aria-label="Favorite"
+    :title="synced ? `Also saved to your ${boardName ?? 'board'} favorites` : undefined"
+  >
     <button
       type="button"
       class="favorite-button"

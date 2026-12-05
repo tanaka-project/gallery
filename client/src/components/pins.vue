@@ -1,18 +1,21 @@
 <script setup lang="ts">
+import { mediaReferrer } from '@/modules/preferences'
 import { ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { loadActivity, searchKey, searchLabel, searchLink, type SavedSearch } from '@/modules/activity'
-import { resolveBoard } from '@/modules/boards'
+import { boardLabel, postBoard, postLink, resolveBoard } from '@/modules/boards'
+import { blurred, thumbnail, thumbnailFallback } from '@/modules/preferences'
+import type { Post } from '@/modules/safebooru'
 import { parseTagQuery, searchFilters } from '@/modules/searchQuery'
 
 interface Pin {
   search: SavedSearch
-  previews: { id: number; src: string }[]
+  posts: Post[]
   state: 'loading' | 'ready' | 'failed'
 }
 
-const previewCount = 6
+const previewCount = 12
 const auth = useAuthStore()
 const uiState = useUiStore()
 const pins = ref<Pin[]>([])
@@ -26,7 +29,7 @@ async function loadPreviews(pin: Pin) {
   }
   try {
     const posts = await board.searchPosts(parseTagQuery(pin.search.tags), searchFilters({ ...pin.search }), 1, previewCount)
-    pin.previews = posts.flatMap((post) => post.files.preview ? [{ id: post.id, src: post.files.preview }] : [])
+    pin.posts = posts.filter((post) => post.files.preview || post.files.sample)
     pin.state = 'ready'
   } catch {
     pin.state = 'failed'
@@ -44,7 +47,7 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
     const activity = await loadActivity()
     if (!current) return
     const known = new Map(pins.value.map((pin) => [searchKey(pin.search), pin]))
-    pins.value = activity.pinned.map((search) => known.get(searchKey(search)) ?? { search, previews: [], state: 'loading' })
+    pins.value = activity.pinned.map((search) => known.get(searchKey(search)) ?? { search, posts: [], state: 'loading' })
     status.value = 'ready'
     for (const pin of pins.value) if (pin.state !== 'ready') void loadPreviews(pin)
   } catch {
@@ -60,18 +63,30 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
     Pin a search from the gallery layout menu and it will wait for you here.
   </p>
   <ul v-else class="pin-list">
-    <li v-for="pin in pins" :key="searchKey(pin.search)">
-      <RouterLink class="pin-card" :to="searchLink(pin.search)" @click="uiState.close">
+    <li v-for="pin in pins" :key="searchKey(pin.search)" class="pin-card">
+      <RouterLink class="pin-header" :to="searchLink(pin.search)" @click="uiState.close">
         <span class="pin-title">{{ searchLabel(pin.search) }}</span>
-        <span class="pin-strip" aria-hidden="true">
-          <template v-if="pin.previews.length">
-            <img v-for="preview in pin.previews" :key="preview.id" :src="preview.src" alt="" loading="lazy" referrerpolicy="strict-origin">
-          </template>
-          <template v-else>
-            <span v-for="n in 3" :key="n" class="pin-placeholder" :class="{ pulse: pin.state === 'loading' }" />
-          </template>
-        </span>
+        <span class="pin-board">{{ pin.search.board === 'all' ? 'All boards' : boardLabel(pin.search.board) }}</span>
       </RouterLink>
+      <ul v-if="pin.posts.length" class="pin-strip" :aria-label="`Newest posts for ${searchLabel(pin.search)}`">
+        <li v-for="post in pin.posts" :key="`${postBoard(post) ?? pin.search.board}:${post.id}`">
+          <RouterLink :to="postLink(postBoard(post) ?? pin.search.board, post.id)" :aria-label="`Post #${post.id}`" @click="uiState.close">
+            <img
+              :src="thumbnail(post)"
+              :class="{ blurred: blurred(post) }"
+              alt=""
+              loading="lazy"
+              :referrerpolicy="mediaReferrer(thumbnail(post))"
+              @error="thumbnailFallback(post)($event)"
+            >
+          </RouterLink>
+        </li>
+      </ul>
+      <p v-else-if="pin.state === 'ready'" class="pin-empty">No posts match this search right now.</p>
+      <p v-else-if="pin.state === 'failed'" class="pin-empty">Previews are unavailable.</p>
+      <span v-else class="pin-strip" aria-hidden="true">
+        <span v-for="n in 3" :key="n" class="pin-placeholder pulse" />
+      </span>
     </li>
   </ul>
 </template>
@@ -100,21 +115,29 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
 .pin-card {
   display: grid;
   min-width: 0;
-  gap: 0.75rem;
-  padding: 1rem 0 1rem 1.25rem;
+  gap: 0.35rem;
+  padding-block: 0.35rem 0.9rem;
   border-radius: var(--radius-m);
   background: hsl(var(--compl-background));
   color: hsl(var(--neutral-light));
+}
+
+.pin-header {
+  display: grid;
+  gap: 0.1rem;
+  margin-inline: 0.4rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: var(--radius-s);
+  color: inherit;
   text-decoration: none;
   transition: background-color 150ms;
 }
 
-.pin-card:hover {
-  background: hsl(var(--surface-sunken));
+.pin-header:hover {
+  background: hsl(var(--neutral-light) / 6%);
 }
 
 .pin-title {
-  padding-inline-end: 1.25rem;
   overflow: hidden;
   font-size: 1.05rem;
   font-weight: 700;
@@ -122,21 +145,72 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
   white-space: nowrap;
 }
 
+.pin-board {
+  color: hsl(var(--text-muted));
+  font-size: 0.75rem;
+}
+
 .pin-strip {
   display: flex;
-  gap: 0.9rem;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0 1.25rem;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 1.25rem;
+  scrollbar-width: none;
+}
+
+.pin-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.pin-strip li {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.pin-strip a {
+  display: block;
   overflow: hidden;
-  padding-inline-end: 1.25rem;
-  mask-image: linear-gradient(to right, #000 80%, transparent);
+  border-radius: var(--radius-s);
 }
 
 .pin-strip img,
 .pin-placeholder {
+  display: block;
   flex: none;
   width: 6.25rem;
   height: 6.25rem;
   object-fit: cover;
   background: hsl(var(--surface));
+  transition: transform 200ms, filter 200ms;
+}
+
+.pin-strip a:hover img {
+  transform: scale(1.04);
+}
+
+.pin-placeholder {
+  border-radius: var(--radius-s);
+}
+
+.blurred {
+  filter: blur(10px);
+}
+
+.pin-strip a:hover .blurred,
+.pin-strip a:focus-visible .blurred {
+  filter: none;
+}
+
+.pin-empty {
+  margin: 0;
+  padding-inline: 1.25rem;
+  color: hsl(var(--text-muted));
+  font-size: 0.85rem;
 }
 
 .pulse {

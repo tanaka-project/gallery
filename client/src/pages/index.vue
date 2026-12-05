@@ -15,7 +15,7 @@ import axios from 'axios'
 import { computed, inject, ref, shallowRef, watch } from 'vue'
 import { useEventListener, useSessionStorage } from '@vueuse/core'
 import { useRoute } from 'vue-router'
-import { boards, everywhereFailures, postBoard, resolveBoard } from '@/modules/boards'
+import { boards, ensureBoard, everywhereFailures, postBoard, resolveBoard, validBoardKey } from '@/modules/boards'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordActivity, savedSearch } from '@/modules/activity'
 import { readGalleryPosition, thumbnailRange, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
@@ -49,6 +49,14 @@ const layoutButton = ref<HTMLButtonElement>()
 
 const board = computed(() => resolveBoard(route.query.board))
 const boardName = computed(() => board.value?.label ?? 'Board')
+const resolving = ref(false)
+// A board outside the user's list (from a shared link) is detected once.
+watch(() => route.query.board, async (key) => {
+  if (resolveBoard(key) || !validBoardKey(key)) return
+  resolving.value = true
+  await ensureBoard(key)
+  resolving.value = false
+}, { immediate: true })
 const tags = computed(() => parseTagQuery(route.query.tags))
 const filters = computed(() => searchFilters(route.query))
 const activitySearch = computed(() => savedSearch(route.query))
@@ -59,8 +67,8 @@ const requestedPage = computed(() => {
 const everywhere = computed(() => Boolean(board.value?.aggregate))
 // All boards reloads when the set of boards changes, such as after profile boards load.
 const signature = computed(() => JSON.stringify([
-  board.value?.id ?? route.query.board ?? null, tags.value, filters.value,
-  everywhere.value ? boards.value.map((item) => item.id) : null
+  board.value?.key ?? route.query.board ?? null, tags.value, filters.value,
+  everywhere.value ? boards.value.map((item) => item.key) : null
 ]))
 const boardReady = computed(() => Boolean(board.value))
 
@@ -101,7 +109,7 @@ function begin(page: number) {
   restore.value = undefined
   ended.value = false
   canLoadEarlier.value = false
-  error.value = board.value ? '' : 'This board is unavailable in this browser.'
+  error.value = board.value || resolving.value || !boards.value.length ? '' : 'Tanaka could not read this board.'
   loading.value = false
   failedDirection = 'initial'
   void load('initial')
@@ -311,6 +319,7 @@ watch(() => uiState.isOpen, (open) => {
         v-model:size="previewSize"
         v-model:square="cropped"
         :entries="entries"
+        :board="board?.key ?? ''"
         :gap="mobile ? 12 : 14"
         :restore="restore"
         @position="savePosition"
@@ -325,6 +334,15 @@ watch(() => uiState.isOpen, (open) => {
       <div v-else-if="error" class="gallery-feedback" :class="{ 'gallery-feedback-initial': !entries.length }" role="alert">
         <p>{{ error }}</p>
         <button v-if="board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
+      </div>
+      <p v-else-if="resolving" class="gallery-feedback gallery-feedback-initial" role="status">
+        <span class="spinner" aria-hidden="true" /> Connecting to the board…
+      </p>
+      <div v-else-if="!board && !boards.length" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
+        <Icon name="page-posts" thickness="1.5" />
+        <h2>No boards yet</h2>
+        <p>Add a board to start browsing.</p>
+        <RouterLink class="button button-primary" :to="{ name: 'profile/preference', hash: '#boards' }">Add a board</RouterLink>
       </div>
       <div v-else-if="!entries.length" class="gallery-feedback empty-state" role="status">
         <Icon name="page-posts" thickness="1.5" />
@@ -428,7 +446,7 @@ p.gallery-feedback { display: flex; justify-content: center; align-items: center
 @media (min-width: 1025px) {
   .gallery {
     display: grid;
-    grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
+    grid-template-columns: minmax(16.5rem, 19.5rem) minmax(0, 1fr);
     gap: 1.05rem;
     padding-inline: 1rem;
     --tile-radius: 0.5rem;

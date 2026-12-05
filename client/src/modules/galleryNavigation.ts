@@ -3,7 +3,7 @@ import type { RouteLocationRaw, Router } from 'vue-router'
 import type { Post } from '@/modules/safebooru'
 
 export const galleryHandoff = shallowRef<{
-  post: Post; board: unknown; tileKey: string; returnTo: string; fromKeyboard: boolean; scrollTop: number
+  post: Post; board: string; tileKey: string; returnTo: string; fromKeyboard: boolean; scrollTop: number
 }>()
 export const activePostTransition = shallowRef<number>()
 let transitionNumber = 0

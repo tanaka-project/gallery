@@ -10,6 +10,7 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { mediaReferrer } from '@/modules/preferences'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -31,10 +32,8 @@ async function load() {
   error.value = ''
   try {
     albums.value = await tanakaRequest<Album[]>(albumsApi)
-    const items = albums.value.flatMap((album) =>
-      album.coverBoard && album.coverPostId ? [{ board: album.coverBoard, postId: album.coverPostId }] : []
-    )
-    void albumPreviews(items).then((result) => { previews.value = result.previews })
+    const items = albums.value.flatMap((album) => album.covers ?? [])
+    void albumPreviews(items, 'small').then((result) => { previews.value = result.previews })
   } catch (reason) {
     error.value = (reason as Error).message
   } finally {
@@ -57,9 +56,9 @@ async function create() {
 
 onMounted(load)
 
-function coverKey(album: Album) {
-  return album.coverBoard && album.coverPostId
-    ? albumItemKey({ board: album.coverBoard, postId: album.coverPostId } satisfies AlbumItem) : ''
+// Up to three of the newest posts, stacked like prints; the newest is on top.
+function covers(album: Album) {
+  return (album.covers ?? []).map((item: AlbumItem) => albumItemKey(item)).filter((key) => previews.value[key]).reverse()
 }
 </script>
 
@@ -86,18 +85,20 @@ function coverKey(album: Album) {
     <ul v-else class="album-cards">
       <li v-for="album in albums" :key="album.id">
         <RouterLink class="album-card" :to="{ name: 'album', params: { id: album.id } }">
-          <div class="album-cover">
-            <Transition name="album-cover">
+          <div class="album-cover" :data-count="covers(album).length">
+            <TransitionGroup name="album-cover">
               <img
-                v-if="previews[coverKey(album)]"
-                :src="previews[coverKey(album)]"
+                v-for="(key, index) in covers(album)"
+                :key="key"
+                :src="previews[key]"
+                :class="`cover-${covers(album).length - index}`"
                 alt=""
                 loading="lazy"
-                referrerpolicy="strict-origin"
-                @error="delete previews[coverKey(album)]"
+                :referrerpolicy="mediaReferrer(previews[key])"
+                @error="delete previews[key]"
               >
-            </Transition>
-            <img class="empty-cover" :src="albumIcon" alt="">
+            </TransitionGroup>
+            <span v-if="!covers(album).length" class="empty-cover"><img :src="albumIcon" alt=""></span>
           </div>
           <span class="album-name">{{ album.title }}</span>
           <span v-if="album.shareToken" class="album-meta">Shared</span>
@@ -140,31 +141,46 @@ function coverKey(album: Album) {
 
 .album-cover {
   position: relative;
+  isolation: isolate;
   display: grid;
   place-items: center;
   aspect-ratio: 1;
   margin-block-end: 0.5rem;
-  overflow: hidden;
-  border-radius: var(--radius-m);
-  background: hsl(var(--surface));
-  transition: transform 200ms var(--gallery-ease), box-shadow 200ms;
 }
 
-.album-card:hover .album-cover {
-  transform: translateY(-2px);
-  box-shadow: 0 0.6rem 1.5rem hsl(var(--surface-sunken) / 60%);
-}
-
-.album-cover img:not(.empty-cover) {
+/* Prints stacked like the pools icon: the newest (cover-1) sits on top. */
+.album-cover > img,
+.empty-cover {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: 14%;
+  width: 72%;
+  height: 72%;
   object-fit: cover;
-  z-index: 1;
+  border: 3px solid hsl(var(--surface-raised));
+  border-radius: var(--radius-s);
+  background: hsl(var(--surface));
+  box-shadow: 0 0.4rem 1.1rem hsl(var(--surface-sunken) / 70%);
+  transition: transform 260ms var(--gallery-ease);
 }
+
+.album-cover > .cover-1 { z-index: 3; transform: rotate(7deg) translate(7%, -5%); }
+.album-cover > .cover-2 { z-index: 2; transform: rotate(-9deg) translate(-8%, 4%); }
+.album-cover > .cover-3 { z-index: 1; transform: rotate(-2deg) translate(-1%, 10%); }
+.album-cover[data-count='1'] > .cover-1 { transform: rotate(4deg); }
+
+.album-card:hover .cover-1 { transform: rotate(10deg) translate(10%, -8%); }
+.album-card:hover .cover-2 { transform: rotate(-13deg) translate(-12%, 5%); }
+.album-card:hover .cover-3 { transform: rotate(-3deg) translate(-1%, 13%); }
+.album-card:hover .album-cover[data-count='1'] > .cover-1 { transform: rotate(6deg) scale(1.03); }
 
 .empty-cover {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  transform: rotate(-4deg);
+}
+
+.empty-cover img {
   width: 2.5rem;
   opacity: 0.5;
 }
@@ -186,6 +202,6 @@ function coverKey(album: Album) {
 }
 .album-cover-enter-from, .album-cover-leave-to { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .album-cover-enter-active, .album-cover-leave-active, .album-cover { transition: none; }
+  .album-cover-enter-active, .album-cover-leave-active, .album-cover > img { transition: none; }
 }
 </style>

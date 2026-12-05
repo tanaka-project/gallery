@@ -1,42 +1,33 @@
 import { computed, shallowRef, watch } from 'vue'
 import axios from 'axios'
 import ZenBridge, { Danbooru2, Moebooru } from 'zen-bridge'
-import { DanbooruBoard, safebooru, testbooru, type Post, type PostCursor } from '@/modules/safebooru'
+import { DanbooruBoard, type Post, type PostCursor } from '@/modules/safebooru'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
 import { ratingTerms, type SearchFilters } from '@/modules/searchQuery'
 
 export type BoardFamily = 'danbooru2' | 'moebooru'
 
-interface BoardDefinition {
-  id: string
+export interface BoardAccount {
+  username: string
+  syncFavorites: boolean
+}
+
+// A board is named by its key: the host, plus any path with "/" written as
+// "~". Keys appear in post URLs (/posts/danbooru.donmai.us/123) and in every
+// stored record, so links and shared albums work for anyone.
+export interface BoardDefinition {
+  key: string
   base: string
   family: BoardFamily
-  archived?: boolean
+  account?: BoardAccount
 }
-
-// Testbooru is a development board: it is built in only for local builds.
-const defaults: BoardDefinition[] = [
-  { id: 'safebooru', base: safebooru.base, family: 'danbooru2' },
-  ...(import.meta.env.DEV ? [{ id: 'testbooru', base: testbooru.base, family: 'danbooru2' as const }] : []),
-  { id: 'danbooru', base: 'https://danbooru.donmai.us', family: 'danbooru2' }
-]
-
-const defaultNames: Record<string, string> = {
-  safebooru: 'Safebooru',
-  testbooru: 'Testbooru',
-  danbooru: 'Danbooru'
-}
-
-const profileBoards = shallowRef<BoardDefinition[]>([])
-let requestedUser: number | undefined
-let pendingProfile: Promise<void> | undefined
 
 export function boardBase(input: string) {
   try {
     const url = new URL(input.trim())
     if ((url.protocol === 'https:' || url.protocol === 'http:') &&
-        !url.username && !url.password && !url.search && !url.hash) {
+        !url.username && !url.password && !url.search && !url.hash && !url.pathname.includes('~')) {
       return url.origin + url.pathname.replace(/\/+$/, '')
     }
   } catch {
@@ -44,25 +35,96 @@ export function boardBase(input: string) {
   }
 }
 
-// A profile board is read directly when it allows it. Boards without CORS
-// headers, or plain HTTP boards on an HTTPS site, fall back to a relay through
-// the owner's Tanaka session; the choice is remembered for the browser session.
+export function boardKey(base: string) {
+  const url = new URL(base)
+  return url.host.toLowerCase() + url.pathname.replace(/\/+$/, '').replaceAll('/', '~')
+}
+
+const keyPattern = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?(~[A-Za-z0-9._-]+)*$/
+export function validBoardKey(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 255 && keyPattern.test(value)
+}
+
+function preset(base: string, family: BoardFamily, label: string, note: string) {
+  return { key: boardKey(base), base, family, label, note }
+}
+
+// Well-known boards offered for one-click adding. Their family is known, so
+// links to them resolve without detection.
+export const boardCatalog = [
+  preset('https://safebooru.donmai.us', 'danbooru2', 'Safebooru', 'Danbooru without questionable or explicit posts'),
+  preset('https://danbooru.donmai.us', 'danbooru2', 'Danbooru', 'The full Danbooru archive'),
+  preset('https://konachan.net', 'moebooru', 'Konachan.net', 'Wallpapers, safe-rated mirror'),
+  preset('https://konachan.com', 'moebooru', 'Konachan.com', 'Wallpapers'),
+  preset('https://yande.re', 'moebooru', 'yande.re', 'High-resolution scans'),
+  ...(import.meta.env.DEV ? [preset('https://testbooru.donmai.us', 'danbooru2', 'Testbooru', 'Danbooru test instance for development')] : [])
+]
+
+const defaultKeys = ['safebooru.donmai.us', 'danbooru.donmai.us']
+
+// Moebooru boards that Tanaka can sign in to (it must know the password salt).
+const moebooruSignIn = new Set(['konachan.net', 'konachan.com', 'yande.re'])
+export function canConnectAccount(board: BoardDefinition) {
+  return board.family === 'danbooru2' || moebooruSignIn.has(board.key.split('~')[0])
+}
+
+export function boardLabel(key: string) {
+  return boardCatalog.find((board) => board.key === key)?.label ?? key.replaceAll('~', '/')
+}
+
+// Guests keep their board list in this browser; accounts keep it on the server.
+const guestKey = 'tanaka-boards'
+function readGuestBoards(): BoardDefinition[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(guestKey) ?? 'null')
+    if (Array.isArray(saved)) {
+      return saved.flatMap((item) => {
+        const base = typeof item?.base === 'string' ? boardBase(item.base) : undefined
+        return base && (item.family === 'danbooru2' || item.family === 'moebooru')
+          ? [{ key: boardKey(base), base, family: item.family as BoardFamily }] : []
+      })
+    }
+  } catch {
+    // Fall back to the defaults.
+  }
+  return boardCatalog.filter((board) => defaultKeys.includes(board.key)).map(({ key, base, family }) => ({ key, base, family }))
+}
+function writeGuestBoards(list: BoardDefinition[]) {
+  try {
+    localStorage.setItem(guestKey, JSON.stringify(list.map(({ base, family }) => ({ base, family }))))
+  } catch {
+    // The list still applies until the page reloads.
+  }
+}
+
+const savedBoards = shallowRef<BoardDefinition[]>(readGuestBoards())
+const accountList = shallowRef(false)
+const visiting = shallowRef(new Map<string, BoardDefinition>())
+let requestedUser: number | undefined
+let pendingProfile: Promise<void> | undefined
+
+// A board is read directly when it allows it. Boards without CORS headers, or
+// plain HTTP boards on an HTTPS site, fall back to a relay through the
+// owner's Tanaka session; the choice is remembered for the browser session.
 // Media always loads straight from the board.
-function proxyBase(id: string) {
-  return `${location.origin}/tanaka-api/profile/boards/${encodeURIComponent(id)}/api`
+function proxyBase(definition: BoardDefinition, listed: boolean) {
+  const key = encodeURIComponent(definition.key)
+  return listed
+    ? `${location.origin}/tanaka-api/profile/boards/${key}/api`
+    : `${location.origin}/tanaka-api/profile/relay/${definition.family}/${key}`
 }
 
 const routeKey = 'tanaka-board-relay:'
-function relayed(id: string) {
+function relayed(key: string) {
   try {
-    return sessionStorage.getItem(routeKey + id) === '1'
+    return sessionStorage.getItem(routeKey + key) === '1'
   } catch {
     return false
   }
 }
-function rememberRelay(id: string) {
+function rememberRelay(key: string) {
   try {
-    sessionStorage.setItem(routeKey + id, '1')
+    sessionStorage.setItem(routeKey + key, '1')
   } catch {
     // The relay is still used for this request.
   }
@@ -88,22 +150,24 @@ function mediaFixer(apiBase: string, base: string) {
 
 type Adapter = DanbooruBoard | Moebooru
 
-function connectBoard(definition: BoardDefinition) {
-  const { id, base, family } = definition
-  const label = defaultNames[id] ?? base.replace(/^https?:\/\//, '')
+// listed: the board is in the signed-in user's server list. Other boards relay
+// through the linked-board route, which also needs a Tanaka session.
+function connectBoard(definition: BoardDefinition, listed: boolean) {
+  const { key, base, family } = definition
   const danbooru = family === 'danbooru2'
   const adapterFor = (url: string) => danbooru ? new DanbooruBoard(url) : new Moebooru(url)
   const direct = adapterFor(base)
-  const relay = id.startsWith('profile-') ? adapterFor(proxyBase(id)) : undefined
-  const fromRelay = mediaFixer(proxyBase(id), base)
+  const relayBase = proxyBase(definition, listed)
+  const relay = listed || useAuthStore().user ? adapterFor(relayBase) : undefined
+  const fromRelay = mediaFixer(relayBase, base)
 
   async function read<T>(work: (adapter: Adapter) => Promise<T>) {
-    if (relay && relayed(id)) return { value: await work(relay), relayed: true }
+    if (relay && relayed(key)) return { value: await work(relay), relayed: true }
     try {
       return { value: await work(direct), relayed: false }
     } catch (reason) {
       if (!relay || !unreachable(reason)) throw reason
-      rememberRelay(id)
+      rememberRelay(key)
       return { value: await work(relay), relayed: true }
     }
   }
@@ -114,9 +178,8 @@ function connectBoard(definition: BoardDefinition) {
 
   return {
     ...definition,
-    label,
+    label: boardLabel(key),
     aggregate: false,
-    libraryKey: id.startsWith('profile-') ? id : base,
     async post(postId: number) {
       const result = await read((adapter) => adapter.post(postId))
       return result.relayed ? fromRelay(result.value) : result.value
@@ -137,10 +200,13 @@ function connectBoard(definition: BoardDefinition) {
   }
 }
 
-const allBoards = computed(() => [...defaults, ...profileBoards.value].map(connectBoard))
-export const boards = computed(() => allBoards.value.filter((board) => !board.archived))
+export type Board = ReturnType<typeof connectBoard>
 
-// "All boards" searches every visible board at once. Each result remembers the
+/** The boards in the user's list, in their order. */
+export const boards = computed(() => savedBoards.value.map((board) => connectBoard(board, accountList.value)))
+export const defaultBoard = computed(() => boards.value[0])
+
+// "All boards" searches every listed board at once. Each result remembers the
 // board it came from, and posts shared between boards (same md5) appear once.
 export const everywhereId = 'all'
 const postBoards = new WeakMap<Post, string>()
@@ -170,31 +236,31 @@ const everywhere = computed(() => {
   const sources = boards.value
   const suggester = sources.find((board) => board.suggestTags)
   return {
-    id: everywhereId,
+    key: everywhereId,
     base: '',
     family: 'danbooru2' as BoardFamily,
-    archived: false,
+    account: undefined,
     label: 'All boards',
     aggregate: true,
-    libraryKey: '',
     post: (): Promise<Post> => Promise.reject(new Error('Open a post from its own board.')),
     posts: async (): Promise<Post[]> => [],
     postUrl: () => '',
     suggestTags: suggester?.suggestTags,
     async searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {
       if (typeof page !== 'number') throw new TypeError('All boards use numbered pages.')
-      const search = (board: (typeof sources)[number]) =>
+      if (!sources.length) return []
+      const search = (board: Board) =>
         board.searchPosts(terms, board.family === 'danbooru2' ? filters : { sort: 'newest', ratings: filters.ratings }, page, limit)
       // One board failing should not hide the rest, so each gets a second try on its own.
       const settled = await Promise.allSettled(sources.map((board) =>
         search(board).catch(() => new Promise<Post[]>((resolve) => setTimeout(resolve, 1200)).then(() => search(board)))))
       const results = settled.map((result, index) => ({
-        base: sources[index].id,
+        base: sources[index].key,
         status: result.status === 'fulfilled' ? 'ok' : 'error',
         data: result.status === 'fulfilled' ? result.value : result.reason
       }))
       const failed = results.filter((result) => result.status === 'error')
-      everywhereFailures.value = failed.map((result) => sources.find((board) => board.id === result.base)?.label ?? result.base)
+      everywhereFailures.value = failed.map((result) => boardLabel(result.base))
       if (failed.length === results.length && failed[0]) throw failed[0].data
       const unique = new ZenBridge([]).dedupe<Post>(results, uniquePost)
       const lists = unique.filter((result) => result.status === 'ok').map((result) => {
@@ -206,15 +272,68 @@ const everywhere = computed(() => {
     }
   }
 })
-export const accountBoards = computed(() => allBoards.value.filter((board) => board.id.startsWith('profile-')))
+
+export type AnyBoard = Board | typeof everywhere.value
+
+/**
+ * Finds a board by key without network access: the user's list first, then
+ * the catalog and boards detected earlier. Undefined selects the default board.
+ */
+export function resolveBoard(value: unknown): AnyBoard | undefined {
+  if (value === everywhereId) return everywhere.value
+  if (value === undefined || value === null || value === '') return defaultBoard.value
+  if (!validBoardKey(value)) return
+  const saved = boards.value.find((board) => board.key === value)
+  if (saved) return saved
+  const known = boardCatalog.find((board) => board.key === value) ?? visiting.value.get(value)
+  return known && connectBoard(known, false)
+}
+
+const detecting = new Map<string, Promise<Board | undefined>>()
+
+/** Resolves a board, waiting for the account list and detecting unknown boards. */
+export function ensureBoard(key: string): Promise<AnyBoard | undefined> {
+  const found = resolveBoard(key)
+  if (found || !validBoardKey(key)) return Promise.resolve(found)
+  let pending = detecting.get(key)
+  if (!pending) {
+    pending = (async () => {
+      await pendingProfile
+      const listed = resolveBoard(key)
+      if (listed) return listed as Board
+      const base = 'https://' + key.replaceAll('~', '/')
+      try {
+        const family = await detectBoard(base)
+        visiting.value = new Map(visiting.value).set(key, { key, base, family })
+        return resolveBoard(key) as Board
+      } catch {
+        detecting.delete(key)
+      }
+    })()
+    detecting.set(key, pending)
+  }
+  return pending
+}
+
+export function postLink(board: string, id: number) {
+  return { name: 'post', params: { board, id } }
+}
+
+export function galleryLink(board: string, query: Record<string, string | undefined> = {}) {
+  return { name: 'posts', query: { board, ...query } }
+}
 
 export function watchBoardProfile() {
   const auth = useAuthStore()
   watch(() => auth.user?.id, (id) => {
     requestedUser = id
-    profileBoards.value = []
     pendingProfile = undefined
-    if (id !== undefined) void loadBoardProfile()
+    if (id === undefined) {
+      accountList.value = false
+      savedBoards.value = readGuestBoards()
+    } else {
+      void loadBoardProfile()
+    }
   }, { immediate: true, flush: 'sync' })
 }
 
@@ -223,9 +342,12 @@ export function loadBoardProfile() {
   const user = requestedUser
   if (user === undefined) return Promise.resolve()
   const request = tanakaRequest<BoardDefinition[]>('/profile/boards').then((rows) => {
-    if (requestedUser === user && pendingProfile === request) profileBoards.value = rows
+    if (requestedUser === user && pendingProfile === request) {
+      savedBoards.value = rows
+      accountList.value = true
+    }
   }).catch(() => {
-    // Public board browsing stays available when the profile cannot be loaded.
+    // Browsing stays available with the boards already listed.
   }).finally(() => {
     if (pendingProfile === request) pendingProfile = undefined
   })
@@ -233,43 +355,80 @@ export function loadBoardProfile() {
   return request
 }
 
-function updateProfileBoard(row: BoardDefinition) {
-  profileBoards.value = [...profileBoards.value.filter((other) => other.id !== row.id), row]
-    .sort((a, b) => a.base.localeCompare(b.base))
+function signedIn() {
+  const auth = useAuthStore()
+  return auth.user ? auth : undefined
 }
 
-export async function saveAccountBoard(base: string, family: BoardFamily) {
-  const auth = useAuthStore()
+function replaceBoard(row: BoardDefinition) {
+  const list = savedBoards.value
+  const index = list.findIndex((board) => board.key === row.key)
+  savedBoards.value = index === -1 ? [...list, row] : list.map((board, at) => at === index ? row : board)
+}
+
+export async function addBoard(base: string, family: BoardFamily) {
+  const auth = signedIn()
+  if (!auth) {
+    const row = { key: boardKey(base), base, family }
+    if (savedBoards.value.some((board) => board.key === row.key && board.family !== family)) {
+      throw new Error('This board is already listed with a different board type.')
+    }
+    replaceBoard({ ...row, ...savedBoards.value.find((board) => board.key === row.key) })
+    writeGuestBoards(savedBoards.value)
+    return row.key
+  }
   const user = auth.user?.id
-  if (user === undefined) throw new Error('Sign in to save this board to your account.')
   await loadBoardProfile()
   const row = await tanakaRequest<BoardDefinition>('/profile/boards', 'POST', { base, family }, auth.csrfToken)
   if (auth.user?.id !== user) throw new Error('The active account changed.')
-  updateProfileBoard(row)
-  return row.id
+  replaceBoard({ ...savedBoards.value.find((board) => board.key === row.key), ...row })
+  return row.key
 }
 
-export async function hideAccountBoard(id: string, archived: boolean) {
-  const auth = useAuthStore()
-  const user = auth.user?.id
-  if (user === undefined) return
-  await loadBoardProfile()
-  const row = await tanakaRequest<BoardDefinition>('/profile/boards/' + encodeURIComponent(id), 'PUT', { archived }, auth.csrfToken)
-  if (auth.user?.id === user) updateProfileBoard(row)
+export async function removeBoard(key: string) {
+  const auth = signedIn()
+  if (auth) await tanakaRequest('/profile/boards/' + encodeURIComponent(key), 'DELETE', undefined, auth.csrfToken)
+  savedBoards.value = savedBoards.value.filter((board) => board.key !== key)
+  if (!auth) writeGuestBoards(savedBoards.value)
 }
 
-export function resolveBoard(value: unknown) {
-  if (value === everywhereId) return everywhere.value
-  const id = value === undefined ? 'safebooru' : value
-  return allBoards.value.find((board) => board.id === id)
+function accountPath(key: string) {
+  return '/profile/boards/' + encodeURIComponent(key) + '/account'
 }
 
-export function boardForLibrary(key: string) {
-  return allBoards.value.find((board) => board.libraryKey === key)
+function updateAccount(key: string, account: BoardAccount | undefined) {
+  const board = savedBoards.value.find((item) => item.key === key)
+  if (board) replaceBoard({ ...board, account })
 }
 
-export function boardQuery(id: string) {
-  return id === 'safebooru' ? undefined : id
+export async function connectBoardAccount(key: string, username: string, secret: string) {
+  const auth = signedIn()
+  if (!auth) throw new Error('Sign in to Tanaka to connect a board account.')
+  const account = await tanakaRequest<BoardAccount>(accountPath(key), 'PUT', { username, key: secret }, auth.csrfToken)
+  updateAccount(key, account)
+  return account
+}
+
+export async function disconnectBoardAccount(key: string) {
+  const auth = signedIn()
+  if (!auth) return
+  await tanakaRequest(accountPath(key), 'DELETE', undefined, auth.csrfToken)
+  updateAccount(key, undefined)
+}
+
+export async function setFavoriteSync(key: string, enabled: boolean) {
+  const auth = signedIn()
+  if (!auth) throw new Error('Sign in to Tanaka to sync favorites.')
+  const result = await tanakaRequest<{ syncFavorites: boolean; imported: number }>(accountPath(key) + '/sync', 'PUT', { enabled }, auth.csrfToken)
+  const board = savedBoards.value.find((item) => item.key === key)
+  if (board?.account) updateAccount(key, { ...board.account, syncFavorites: result.syncFavorites })
+  return result.imported
+}
+
+export async function syncFavoritesNow(key: string) {
+  const auth = signedIn()
+  if (!auth) throw new Error('Sign in to Tanaka to sync favorites.')
+  return (await tanakaRequest<{ imported: number }>(accountPath(key) + '/sync', 'POST', undefined, auth.csrfToken)).imported
 }
 
 async function detectDirect(base: string): Promise<BoardFamily> {
@@ -299,8 +458,9 @@ async function detectDirect(base: string): Promise<BoardFamily> {
 export async function detectBoard(base: string): Promise<BoardFamily> {
   try {
     return await detectDirect(base)
-  } catch {
-    const auth = useAuthStore()
+  } catch (reason) {
+    const auth = signedIn()
+    if (!auth) throw reason
     const result = await tanakaRequest<{ family: BoardFamily }>('/profile/boards/detect', 'POST', { base }, auth.csrfToken)
     return result.family
   }

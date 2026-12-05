@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore, Mode } from '@/stores/ui'
@@ -25,6 +25,10 @@ function toggleUi(mode: Mode) {
 }
 
 // Popouts behave like menus: navigation, Escape and clicks elsewhere dismiss them.
+// The gallery always shows its search column, so search reads as active there
+// unless the pins popout covers it. Elsewhere it is active only while open.
+const searchVisible = computed(() => route.name === 'posts' ? uiState.mode !== Mode.Home : uiState.mode === Mode.Search)
+
 watch(() => route.fullPath, () => { if (uiState.isOpen) uiState.close() })
 useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   if (event.key === 'Escape' && !event.defaultPrevented && uiState.isOpen) uiState.close()
@@ -51,7 +55,8 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         </button>
         <button
           class="mode-toggle-activatable"
-          :class="{ 'mode-toggle-active': uiState.mode != Mode.Home }"
+          :class="{ 'mode-toggle-active': searchVisible }"
+          :aria-expanded="route.name === 'posts' ? undefined : uiState.mode == Mode.Search"
           aria-label="Open search"
           title="Search"
           @click="toggleUi(Mode.Search)"

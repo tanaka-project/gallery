@@ -29,29 +29,35 @@ other people.
 - Store Tanaka accounts, sessions, connections, and albums in
   Postgres. Use favorites on the board as the source of truth for board favorites.
 
-The first account milestone is two Tanaka users with isolated Testbooru
+The first account milestone is two Tanaka users with isolated board
 connections. A signed-in session and its board connection should both survive
 a server restart.
 
 ## Board instances
 
-Safebooru and Danbooru are built in; Testbooru is built in only in
-development builds. Open **Preferences**, or
-**Manage boards** in the gallery layout menu, to add a Danbooru2 or Moebooru
-instance by base URL.
-Tanaka can try to detect the family, or you can select it yourself.
-Custom boards are saved to the signed-in Tanaka account. Tanaka reads them
-directly when the board allows it and falls back to the Tanaka server for the
-owner otherwise, so boards without CORS headers, such as Konachan, work too;
-images always load directly from the board. Choose
-**All boards** in Search to query every visible board at once.
+Every board is named by its key, the host such as `danbooru.donmai.us`. Posts
+live at `/posts/{key}/{id}`, so a post link works for anyone. New accounts and
+guests start with Safebooru and Danbooru. In **Preferences**, you can remove
+any board, add one from the suggestions (Konachan, yande.re and, in
+development, Testbooru), or add a Danbooru2 or Moebooru instance by base URL.
+Tanaka can detect the family, or you can select it yourself. Guests keep
+their boards in this browser, and signed-in users keep them in their account.
 
-A profile board retains its ID when hidden from the gallery. Saved posts
-from it are available through the owner's albums and Tanaka Favorites
-after signing in on another device. Testbooru favorites use the connected
-Testbooru account. Shared album links expose only items from built-in boards.
+Tanaka reads a board directly when the board allows it. Otherwise it falls
+back to the Tanaka server for signed-in users, so boards without CORS
+headers, such as Konachan and yande.re, work too. Images always load directly
+from the board. Choose **All boards** in Search to query every listed board at
+once.
 
-## Local accounts and Testbooru
+Signed-in users can connect a board account under **Account** in
+Preferences: a Danbooru2 username and API key, or a Konachan or yande.re
+username and password. Tanaka stores only the encrypted key or the board's
+password hash. **Sync favorites** imports the board's favorites and saves new
+Tanaka favorites to the board too. Danbooru currently answers the Tanaka
+server with a Cloudflare challenge, so account features there do not work yet
+(see the technical notes).
+
+## Local development
 
 Run the Laravel Go backend alongside the Vue client. The client proxies
 `/tanaka-api` to the backend on `127.0.0.1:8081`.
@@ -61,15 +67,13 @@ Run the Laravel Go backend alongside the Vue client. The client proxies
    `APP_KEY` and `APP_ENV=local`. Run `go run . migrate` followed by `go run .`
    with the Go toolchain declared in `server/go.mod`.
 2. In `client`, run `npm ci` and `npm run dev -- --host 127.0.0.1`.
-3. Create or sign in to a Tanaka account. Switch the gallery to **Testbooru**,
-   open a Testbooru post, and select **Favorite** to connect with your Testbooru
-   username and API key. Use a key that can read the profile and favorites and
-   add and remove favorites.
+3. Create or sign in to a Tanaka account. Board accounts are connected in
+   **Preferences**.
 
-Tanaka stores sessions in Postgres and encrypts the Testbooru API key in the
-account's connection row. Keep the same `APP_KEY` across restarts. Reloading
-Tanaka reads the favorite from Testbooru. Signing out ends the current session.
-Disconnecting deletes the current account's board connection.
+Tanaka stores sessions in Postgres and encrypts board API keys and password
+hashes in the account's connection rows. Keep the same `APP_KEY` across
+restarts. Signing out ends the current session. Removing a board or
+disconnecting its account deletes the stored secret.
 
 Signed-in users can add posts to an album from either board's post detail.
 Albums are private until the owner creates a read-only link. Anyone with that
@@ -89,7 +93,7 @@ when the browser has no usable response.
 
 Set `TANAKA_TEST_DATABASE_URL` to a migrated test database to include the
 two-account and restart checks in `go test ./...`. These tests use a fixture
-for the Testbooru API.
+for a Danbooru2 board.
 
 See [Functional inventory](docs/feature-inventory.md) for what is implemented,
 what remains open, and the proposed sequence for board interoperability and offline browsing.

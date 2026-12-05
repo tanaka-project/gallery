@@ -24,11 +24,14 @@ func TestCanonicalRating(t *testing.T) {
 
 func TestActivityBoardName(t *testing.T) {
 	for board, want := range map[string]bool{
-		"safebooru": true, "danbooru": true, "all": true, "testbooru": true,
-		"profile-AAAAAAAAAAAAAAAAAAAAAAAAAA": true,
-		"profile-short":                      false,
-		"https://safebooru.donmai.us":        false,
-		"":                                   false,
+		"safebooru.donmai.us":         true,
+		"all":                         true,
+		"example.com:8080~booru":      true,
+		"safebooru":                   true,
+		"https://safebooru.donmai.us": false,
+		"Example.com":                 false,
+		"example.com/booru":           false,
+		"":                            false,
 	} {
 		if got := activityBoardName(board); got != want {
 			t.Errorf("activityBoardName(%q) = %v, want %v", board, got, want)

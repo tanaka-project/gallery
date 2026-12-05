@@ -25,5 +25,3 @@ export class DanbooruBoard extends Danbooru2 {
   }
 }
 
-export const safebooru = new DanbooruBoard('https://safebooru.donmai.us')
-export const testbooru = new DanbooruBoard('https://testbooru.donmai.us')

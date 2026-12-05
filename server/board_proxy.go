@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -17,12 +18,11 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/db"
 	"go.laravel.com/web"
 )
 
-// Profile boards are arbitrary user-supplied origins and usually omit CORS
-// headers, so the browser cannot read them directly. The owner reads them
+// Boards are arbitrary user-supplied origins and some omit CORS headers, so the
+// browser cannot always read them directly. The owner can then read them
 // through this proxy instead. It only forwards known read-only API paths and
 // only connects to public addresses, which keeps it from reaching the host
 // or its private network.
@@ -115,44 +115,83 @@ func newBoardProxyClient() *http.Client {
 var boardProxyClient = newBoardProxyClient()
 
 type boardFetchError struct {
-	status int
+	status    int
+	challenge bool
 }
 
 func (e boardFetchError) Error() string { return fmt.Sprintf("board responded with %d", e.status) }
 
-// fetchBoardJSON requests base+path and returns the JSON body. Non-JSON
-// responses, such as a challenge page, are reported as errors.
-func fetchBoardJSON(ctx context.Context, base, path string, query url.Values) (json.RawMessage, error) {
-	target, err := url.Parse(base + path)
+// boardCall describes one request to a board. Username and apiKey, when set,
+// are sent as HTTP basic auth.
+type boardCall struct {
+	method   string
+	path     string
+	query    url.Values
+	body     any
+	username string
+	apiKey   string
+}
+
+// callBoard sends a request to base+path and returns the JSON body, or nil for
+// an empty success. Non-JSON responses, such as a challenge page, are errors.
+func callBoard(ctx context.Context, base string, call boardCall) (json.RawMessage, error) {
+	target, err := url.Parse(base + call.path)
 	if err != nil {
 		return nil, err
 	}
-	target.RawQuery = query.Encode()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+	target.RawQuery = call.query.Encode()
+	var body io.Reader
+	if call.body != nil {
+		payload, err := json.Marshal(call.body)
+		if err != nil {
+			return nil, err
+		}
+		body = bytes.NewReader(payload)
+	}
+	method := call.method
+	if method == "" {
+		method = http.MethodGet
+	}
+	request, err := http.NewRequestWithContext(ctx, method, target.String(), body)
 	if err != nil {
 		return nil, err
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("User-Agent", "Tanaka/1.0 (image board browser)")
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	if call.apiKey != "" {
+		request.SetBasicAuth(call.username, call.apiKey)
+	}
 	response, err := boardProxyClient.Do(request)
 	if err != nil {
 		return nil, err
 	}
 	defer response.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(response.Body, boardProxyLimit+1))
+	payload, err := io.ReadAll(io.LimitReader(response.Body, boardProxyLimit+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(body) > boardProxyLimit {
+	if len(payload) > boardProxyLimit {
 		return nil, errors.New("board response is too large")
 	}
-	if response.StatusCode < 200 || response.StatusCode > 299 {
-		return nil, boardFetchError{status: response.StatusCode}
+	challenge := response.Header.Get("cf-mitigated") == "challenge"
+	if response.StatusCode < 200 || response.StatusCode > 299 || challenge {
+		return nil, boardFetchError{status: response.StatusCode, challenge: challenge}
 	}
-	if !strings.Contains(response.Header.Get("Content-Type"), "json") || !json.Valid(body) {
+	if len(bytes.TrimSpace(payload)) == 0 && method != http.MethodGet {
+		return nil, nil
+	}
+	if !strings.Contains(response.Header.Get("Content-Type"), "json") || !json.Valid(payload) {
 		return nil, errors.New("board did not return JSON")
 	}
-	return body, nil
+	return payload, nil
+}
+
+// fetchBoardJSON reads a public board API path.
+func fetchBoardJSON(ctx context.Context, base, path string, query url.Values) (json.RawMessage, error) {
+	return callBoard(ctx, base, boardCall{path: path, query: query})
 }
 
 func proxyProfileBoard(r *web.Request) *web.Response {
@@ -160,14 +199,30 @@ func proxyProfileBoard(r *web.Request) *web.Response {
 	if user == nil {
 		return loginRequired()
 	}
-	board, err := db.SelectOne[profileBoard](r.Context(),
-		"select id, base, family, archived from profile_boards where user_id = ? and id = ?", user.ID, r.PathValue("board"))
+	board, err := ownedBoard(r.Context(), user.ID, r.PathValue("board"))
 	if errors.Is(err, sql.ErrNoRows) {
 		return problem(http.StatusNotFound, "Board not found.")
 	}
 	if err != nil {
 		return profileBoardProblem()
 	}
+	return relayBoard(r, board)
+}
+
+// relayLinkedBoard reads a board that is not in the user's list, such as one
+// opened from a shared link. The key names an HTTPS board of the given family.
+func relayLinkedBoard(r *web.Request) *web.Response {
+	if auth.User[User](r.Context()) == nil {
+		return loginRequired()
+	}
+	key, family := r.PathValue("board"), r.PathValue("family")
+	if !validBoardKey(key) || (family != "danbooru2" && family != "moebooru") {
+		return problem(http.StatusNotFound, "Board not found.")
+	}
+	return relayBoard(r, profileBoard{Key: key, Base: "https://" + strings.ReplaceAll(key, "~", "/"), Family: family})
+}
+
+func relayBoard(r *web.Request, board profileBoard) *web.Response {
 	path := "/" + strings.TrimPrefix(r.PathValue("path"), "/")
 	if !allowedBoardPath(board.Family, path) || len(r.URL.RawQuery) > 2048 {
 		return problem(http.StatusNotFound, "This board request is not supported.")

@@ -33,7 +33,7 @@ const safeProbe = ref<HTMLElement>()
 async function backToGallery() {
   uiState.close()
   const handoff = galleryHandoff.value
-  const fromGallery = handoff?.post.id === Number(route.params.id) && handoff?.board === route.query.board
+  const fromGallery = handoff?.post.id === Number(route.params.id) && handoff?.board === route.params.board
   activePostTransition.value = fromGallery ? handoff?.post.id : undefined
   await nextTick()
   void transitionPost(() => galleryBack(router, { name: 'posts', query: route.query })).catch(() => {})

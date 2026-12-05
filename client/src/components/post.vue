@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { Fidelity, CensorCriteria } from '@/types/common'
 import type { Post } from '@/modules/safebooru'
+import { mediaReferrer } from '@/modules/preferences'
 
 defineOptions({ inheritAttrs: false })
 
@@ -78,6 +79,7 @@ const aspect = computed(() => {
         v-if="source && !error"
         :key="source"
         :src="source"
+        :referrerpolicy="mediaReferrer(source)"
         alt=""
         decoding="async"
         draggable="false"

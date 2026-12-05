@@ -1,0 +1,300 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"errors"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/middleware"
+	"go.laravel.com/routing"
+	"go.laravel.com/schema"
+	"go.laravel.com/web"
+)
+
+// A board is identified by its key: the host, with any path segments joined by
+// "~" (for example "danbooru.donmai.us" or "example.com~booru"). Keys appear in
+// post URLs and stored records, so a link to a post works for anyone.
+
+type boardDefinition struct {
+	Base   string
+	Family string
+}
+
+// New accounts start with these boards. They can be removed like any other.
+var defaultBoards = []boardDefinition{
+	{Base: "https://safebooru.donmai.us", Family: "danbooru2"},
+	{Base: "https://danbooru.donmai.us", Family: "danbooru2"},
+}
+
+var boardKeyPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?(~[A-Za-z0-9._-]+)*$`)
+
+func validBoardKey(key string) bool {
+	return len(key) <= 255 && boardKeyPattern.MatchString(key)
+}
+
+// boardKey derives the key from a validated board base URL.
+func boardKey(base string) string {
+	u, err := url.Parse(base)
+	if err != nil {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	if port := u.Port(); port != "" && !(u.Scheme == "https" && port == "443") && !(u.Scheme == "http" && port == "80") {
+		host += ":" + port
+	}
+	return host + strings.ReplaceAll(strings.TrimRight(u.EscapedPath(), "/"), "/", "~")
+}
+
+func validProfileBase(base string) bool {
+	u, err := url.Parse(base)
+	return err == nil && len(base) <= 255 && (u.Scheme == "http" || u.Scheme == "https") &&
+		u.Hostname() != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" &&
+		!strings.ContainsAny(base, "\\?#~") && !strings.HasSuffix(base, "/") && validBoardKey(boardKey(base))
+}
+
+type profileBoard struct {
+	Key    string `json:"key"`
+	Base   string `json:"base"`
+	Family string `json:"family"`
+}
+
+type boardAccountSummary struct {
+	Username      string `json:"username"`
+	SyncFavorites bool   `json:"syncFavorites"`
+}
+
+type boardListEntry struct {
+	profileBoard
+	Account *boardAccountSummary `json:"account,omitempty"`
+}
+
+type boardListRow struct {
+	Key           string
+	Base          string
+	Family        string
+	Username      *string
+	SyncFavorites *bool
+}
+
+func createProfileBoards(ctx context.Context) error {
+	if err := schema.Create(ctx, "profile_boards", func(table *schema.Blueprint) {
+		table.String("id").Primary()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.String("base")
+		table.String("family")
+		table.Boolean("archived").Default(false)
+		table.Unique("user_id", "base")
+	}); err != nil {
+		return err
+	}
+	return schema.Create(ctx, "profile_favorites", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.String("board")
+		table.BigInteger("post_id")
+		table.Unique("user_id", "board", "post_id")
+	})
+}
+
+func seedDefaultBoards(ctx context.Context, userID int64) error {
+	// Boards list by created_at, so each default gets its own second to keep the order.
+	for index, board := range defaultBoards {
+		if _, err := db.Exec(ctx, `
+			insert into profile_boards (id, user_id, key, base, family, created_at)
+			values (?, ?, ?, ?, ?, now() + ? * interval '1 second')
+			on conflict do nothing
+		`, "board-"+rand.Text(), userID, boardKey(board.Base), board.Base, board.Family, index-len(defaultBoards)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func registerProfileBoardRoutes(route *routing.Router) {
+	profile := route.Prefix("/tanaka-api/profile").JSON()
+	profile.Get("/boards", listProfileBoards)
+	profile.Post("/boards", saveProfileBoard)
+	profile.Delete("/boards/{board}", removeProfileBoard)
+	profile.Middleware(middleware.ThrottlePerMinute(20).WithBucket("board-detect")).Post("/boards/detect", detectProfileBoard)
+	profile.Middleware(middleware.ThrottlePerMinute(240).WithBucket("board-proxy")).Get("/boards/{board}/api/{path...}", proxyProfileBoard)
+	profile.Middleware(middleware.ThrottlePerMinute(120).WithBucket("board-relay")).Get("/relay/{family}/{board}/{path...}", relayLinkedBoard)
+	accounts := profile.Middleware(middleware.ThrottlePerMinute(20).WithBucket("board-account"))
+	accounts.Put("/boards/{board}/account", connectBoardAccount)
+	accounts.Delete("/boards/{board}/account", disconnectBoardAccount)
+	accounts.Put("/boards/{board}/account/sync", setFavoriteSync)
+	accounts.Post("/boards/{board}/account/sync", syncFavoritesNow)
+	profile.Get("/favorites", listProfileFavorites)
+	profile.Get("/favorites/{board}/{post}", readProfileFavorite)
+	profile.Middleware(middleware.ThrottlePerMinute(60).WithBucket("favorite")).Put("/favorites/{board}/{post}", writeProfileFavorite)
+}
+
+func userBoards(ctx context.Context, userID int64) ([]boardListEntry, error) {
+	rows, err := db.Select[boardListRow](ctx, `
+		select b.key, b.base, b.family, c.board_username as username, c.sync_favorites
+		from profile_boards b
+		left join board_connections c on c.user_id = b.user_id and c.board = b.key
+		where b.user_id = ? order by b.created_at, b.base
+	`, userID)
+	if err != nil {
+		return nil, err
+	}
+	boards := make([]boardListEntry, 0, len(rows))
+	for _, row := range rows {
+		entry := boardListEntry{profileBoard: profileBoard{Key: row.Key, Base: row.Base, Family: row.Family}}
+		if row.Username != nil {
+			entry.Account = &boardAccountSummary{Username: *row.Username, SyncFavorites: row.SyncFavorites != nil && *row.SyncFavorites}
+		}
+		boards = append(boards, entry)
+	}
+	return boards, nil
+}
+
+func listProfileBoards(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	boards, err := userBoards(r.Context(), user.ID)
+	if err != nil {
+		return profileBoardProblem()
+	}
+	return web.JSON(boards).WithHeader("Cache-Control", "no-store")
+}
+
+func ownedBoard(ctx context.Context, userID int64, key string) (profileBoard, error) {
+	if !validBoardKey(key) {
+		return profileBoard{}, sql.ErrNoRows
+	}
+	return db.SelectOne[profileBoard](ctx, "select key, base, family from profile_boards where user_id = ? and key = ?", userID, key)
+}
+
+func saveProfileBoard(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
+	var input profileBoard
+	if err := r.JSONInto(&input); err != nil || !validProfileBase(input.Base) ||
+		(input.Family != "danbooru2" && input.Family != "moebooru") {
+		return problem(http.StatusBadRequest, "Choose an HTTP(S) board URL and supported board type.")
+	}
+	row, err := db.SelectOne[profileBoard](r.Context(), `
+		insert into profile_boards (id, user_id, key, base, family) values (?, ?, ?, ?, ?)
+		on conflict (user_id, key) do update set base = excluded.base
+		where profile_boards.family = excluded.family
+		returning key, base, family
+	`, "board-"+rand.Text(), user.ID, boardKey(input.Base), input.Base, input.Family)
+	if errors.Is(err, sql.ErrNoRows) {
+		return problem(http.StatusConflict, "This board is already saved with a different board type.")
+	}
+	if err != nil {
+		return profileBoardProblem()
+	}
+	return web.JSON(boardListEntry{profileBoard: row})
+}
+
+// Removing a board also forgets its account. Favorites, albums and activity
+// keep their records, which still resolve through the board's public address.
+func removeProfileBoard(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	key := r.PathValue("board")
+	if !validBoardKey(key) {
+		return problem(http.StatusNotFound, "Board not found.")
+	}
+	if _, err := db.Exec(r.Context(), "delete from board_connections where user_id = ? and board = ?", user.ID, key); err != nil {
+		return profileBoardProblem()
+	}
+	if _, err := db.Exec(r.Context(), "delete from profile_boards where user_id = ? and key = ?", user.ID, key); err != nil {
+		return profileBoardProblem()
+	}
+	return web.JSON(map[string]bool{"removed": true})
+}
+
+func listProfileFavorites(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	items, err := db.Select[albumItem](r.Context(), "select board, post_id from profile_favorites where user_id = ? order by id desc", user.ID)
+	if err != nil {
+		return profileBoardProblem()
+	}
+	if items == nil {
+		items = []albumItem{}
+	}
+	return web.JSON(items).WithHeader("Cache-Control", "no-store")
+}
+
+func readProfileFavorite(r *web.Request) *web.Response {
+	return profileFavorite(r, nil)
+}
+
+func writeProfileFavorite(r *web.Request) *web.Response {
+	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
+	var input struct {
+		Favorite *bool `json:"favorite"`
+	}
+	if err := r.JSONInto(&input); err != nil || input.Favorite == nil {
+		return problem(http.StatusBadRequest, "Specify whether to favorite this post.")
+	}
+	return profileFavorite(r, input.Favorite)
+}
+
+// A favorite on a board with favorite sync is written to the board first, so a
+// rejected board write leaves both sides unchanged.
+func profileFavorite(r *web.Request, wanted *bool) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	board := r.PathValue("board")
+	postID, parseErr := strconv.ParseInt(r.PathValue("post"), 10, 64)
+	if parseErr != nil || postID < 1 || postID > 9007199254740991 || !validBoardKey(board) {
+		return problem(http.StatusBadRequest, "Choose a post supported by Tanaka favorites.")
+	}
+	_, err := db.SelectOne[albumItem](r.Context(), "select board, post_id from profile_favorites where user_id = ? and board = ? and post_id = ?", user.ID, board, postID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return profileBoardProblem()
+	}
+	current := err == nil
+	if wanted != nil && *wanted != current {
+		account, err := syncedAccount(r.Context(), user.ID, board)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return profileBoardProblem()
+		}
+		if err == nil {
+			if err := account.setFavorite(r.Context(), postID, *wanted); err != nil {
+				return boardAccountProblem(err, board)
+			}
+		}
+		if *wanted {
+			_, err = db.Exec(r.Context(), `
+				insert into profile_favorites (user_id, board, post_id) values (?, ?, ?)
+				on conflict (user_id, board, post_id) do nothing
+			`, user.ID, board, postID)
+		} else {
+			_, err = db.Exec(r.Context(), "delete from profile_favorites where user_id = ? and board = ? and post_id = ?", user.ID, board, postID)
+		}
+		if err != nil {
+			return profileBoardProblem()
+		}
+		current = *wanted
+	}
+	return web.JSON(map[string]bool{"favorite": current}).WithHeader("Cache-Control", "no-store")
+}
+
+func profileBoardProblem() *web.Response {
+	return problem(http.StatusInternalServerError, "Could not load or update your boards or favorites.")
+}

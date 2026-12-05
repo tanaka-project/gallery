@@ -53,6 +53,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_05_000004_create_albums", Run: createAlbums},
 	{Name: "2026_12_05_000005_create_gallery_activity", Run: createActivity},
 	{Name: "2026_12_05_000006_create_profile_boards", Run: createProfileBoards},
+	{Name: "2026_12_06_000007_board_keys", Run: migrateBoardKeys},
 }
 
 type accountInput struct {
@@ -96,6 +97,9 @@ func registerAccount(r *web.Request) *web.Response {
 			return problem(http.StatusConflict, "An account already uses this email.")
 		}
 		return problem(http.StatusInternalServerError, "Could not create the account.")
+	}
+	if err := seedDefaultBoards(r.Context(), user.ID); err != nil {
+		return problem(http.StatusInternalServerError, "The account was created, but its boards were not. Add them in Preferences.")
 	}
 	if err := auth.Login(r, &user, false); err != nil {
 		return problem(http.StatusInternalServerError, "The account was created. Sign in to continue.")

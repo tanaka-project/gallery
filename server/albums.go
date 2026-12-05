@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"crypto/rand"
 	"database/sql"
 	"errors"
@@ -16,8 +17,6 @@ import (
 	"go.laravel.com/schema"
 	"go.laravel.com/web"
 )
-
-const safebooruURL = "https://safebooru.donmai.us"
 
 type album struct {
 	ID         int64   `json:"id"`
@@ -35,10 +34,11 @@ type albumDetail struct {
 	Items []albumItem `json:"items"`
 }
 
+// albumSummary lists an album with up to three of its newest items as covers.
 type albumSummary struct {
 	album
-	CoverBoard  *string `json:"coverBoard"`
-	CoverPostID *int64  `json:"coverPostId"`
+	Covers     []albumItem `json:"covers"`
+	CoversJSON string      `json:"-"`
 }
 
 func createAlbums(ctx context.Context) error {
@@ -79,15 +79,20 @@ func ownerAlbums(r *web.Request) *web.Response {
 		return loginRequired()
 	}
 	albums, err := db.Select[albumSummary](r.Context(), `
-		select a.id, a.title, a.share_token, cover.board as cover_board, cover.post_id as cover_post_id
+		select a.id, a.title, a.share_token, coalesce((
+			select json_agg(json_build_object('board', board, 'postId', post_id) order by id desc)::text
+			from (select id, board, post_id from album_items where album_id = a.id order by id desc limit 3) cover
+		), '[]') as covers_json
 		from albums a
-		left join lateral (
-			select board, post_id from album_items where album_id = a.id order by id desc limit 1
-		) cover on true
 		where a.user_id = ? order by a.id desc
 	`, user.ID)
 	if err != nil {
 		return albumProblem(err)
+	}
+	for index := range albums {
+		if err := json.Unmarshal([]byte(albums[index].CoversJSON), &albums[index].Covers); err != nil {
+			return albumProblem(err)
+		}
 	}
 	if albums == nil {
 		albums = []albumSummary{}
@@ -165,18 +170,10 @@ func addAlbumItem(r *web.Request) *web.Response {
 	}
 	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
 	var item albumItem
-	if err := r.JSONInto(&item); err != nil || item.PostID < 1 {
+	if err := r.JSONInto(&item); err != nil || item.PostID < 1 || item.PostID > 9007199254740991 || !validBoardKey(item.Board) {
 		return problem(http.StatusBadRequest, "Choose a post from a supported board.")
 	}
-	user := auth.User[User](r.Context())
-	allowed, err := availableProfileBoard(r.Context(), user.ID, item.Board)
-	if err != nil {
-		return albumProblem(err)
-	}
-	if !allowed {
-		return problem(http.StatusBadRequest, "Choose a post from one of your boards.")
-	}
-	_, err = db.Exec(r.Context(), `
+	_, err := db.Exec(r.Context(), `
 		insert into album_items (album_id, board, post_id) values (?, ?, ?)
 		on conflict (album_id, board, post_id) do nothing
 	`, row.ID, item.Board, item.PostID)
@@ -245,13 +242,8 @@ func showSharedAlbum(r *web.Request) *web.Response {
 	if err != nil {
 		return albumProblem(err)
 	}
-	publicItems := items[:0]
-	for _, item := range items {
-		if builtinBoard(item.Board) {
-			publicItems = append(publicItems, item)
-		}
-	}
-	return web.JSON(map[string]any{"title": row.Title, "items": publicItems})
+	// Board keys are public addresses, so viewers read each post from its board.
+	return web.JSON(map[string]any{"title": row.Title, "items": items})
 }
 
 func albumProblem(err error) *web.Response {
