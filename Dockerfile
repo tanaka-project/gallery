@@ -1,0 +1,26 @@
+FROM node:24-bookworm-slim AS frontend
+WORKDIR /src
+COPY client/package.json client/package-lock.json ./
+RUN npm ci
+COPY client/ ./
+ENV VITE_APP_NAME=Tanaka
+RUN npm run build
+
+FROM golang:1.27.1-bookworm AS backend
+WORKDIR /src
+COPY server/go.mod server/go.sum ./
+RUN go mod download
+COPY server/*.go ./
+RUN CGO_ENABLED=0 go build -trimpath -o /tanaka .
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=backend /tanaka /app/tanaka
+COPY --from=frontend /src/dist /app/public
+COPY --chmod=755 deploy/start.sh /app/start.sh
+ENV PORT=8080 TANAKA_WEB_ROOT=/app/public APP_ENV=production SESSION_SECURE_COOKIE=true
+USER 65532:65532
+EXPOSE 8080
+CMD ["/app/start.sh"]

@@ -106,3 +106,13 @@ backend in the working tree. The PHP server, legacy Vite proxies, and PHP-only
 test pages were removed. The Go environment file moved with the module and
 stays ignored. The same Postgres database and application key are used, so
 the directory move requires no data migration or key change.
+
+## Docker and Render deployment
+
+The Docker image packages the Vue build and Go binary on one HTTP origin.
+GitHub Actions verifies changes to `neoslop` with an isolated Postgres instance
+and a container smoke test. Render follows the branch after CI passes. The
+Free service runs migrations in the runtime entrypoint before accepting traffic.
+The same image can run behind an HTTPS reverse proxy on a VPS. The first
+hosted deploy, public board requests, and custom domain remain deployment checks.
+See [Deployment](deployment.md).
