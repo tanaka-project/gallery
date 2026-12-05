@@ -65,7 +65,7 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
         <span class="pin-title">{{ searchLabel(pin.search) }}</span>
         <span class="pin-strip" aria-hidden="true">
           <template v-if="pin.previews.length">
-            <img v-for="preview in pin.previews" :key="preview.id" :src="preview.src" alt="" loading="lazy" referrerpolicy="no-referrer">
+            <img v-for="preview in pin.previews" :key="preview.id" :src="preview.src" alt="" loading="lazy" referrerpolicy="strict-origin">
           </template>
           <template v-else>
             <span v-for="n in 3" :key="n" class="pin-placeholder" :class="{ pulse: pin.state === 'loading' }" />

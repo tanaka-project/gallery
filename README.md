@@ -39,8 +39,10 @@ Safebooru, Testbooru and Danbooru are built in. Open **Preferences**, or
 **Manage boards** in the gallery layout menu, to add a Danbooru2 or Moebooru
 instance by base URL.
 Tanaka can try to detect the family, or you can select it yourself.
-Custom boards are saved to the signed-in Tanaka account. The board needs
-to allow public API requests from the Tanaka origin.
+Custom boards are saved to the signed-in Tanaka account. Their API is read
+through the Tanaka server for the owner, so boards without CORS headers, such
+as Konachan, work too; images still load directly from the board. Choose
+**All boards** in Search to query every visible board at once.
 
 A profile board retains its ID when hidden from the gallery. Saved posts
 from it are available through the owner's albums and Tanaka Favorites

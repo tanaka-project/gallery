@@ -5,6 +5,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { Fidelity } from '@/types/common'
 import { masonry, thumbnailRange, visibleTiles, type GalleryEntry, type GalleryPosition, type Tile } from '@/modules/galleryLayout'
 import { activePostTransition, galleryHandoff, plainClick, transitionPost } from '@/modules/galleryNavigation'
+import { boardQuery, postBoard } from '@/modules/boards'
+import type { Post } from '@/modules/safebooru'
 
 const props = defineProps<{ entries: GalleryEntry[]; gap: number; restore?: GalleryPosition }>()
 const size = defineModel<number>('size', { required: true })
@@ -17,12 +19,17 @@ const width = ref(0)
 const viewport = ref({ top: 0, height: window.innerHeight })
 const focused = ref<number>()
 const layout = computed(() => masonry(props.entries, width.value, size.value, props.gap, square.value))
-const tileById = computed(() => new Map(layout.value.tiles.map((tile) => [tile.post.id, tile])))
+// Posts from All boards carry their board, since IDs repeat across boards.
+function tileKey(post: Post) {
+  const source = postBoard(post)
+  return source ? `${source}:${post.id}` : String(post.id)
+}
+const tileByKey = computed(() => new Map(layout.value.tiles.map((tile) => [tileKey(tile.post), tile])))
 const tiles = computed(() => {
   if (!width.value) return []
   const { top, height } = viewport.value
   const screen = visibleTiles(layout.value.columns, top - 480, top + height + 600)
-  const anchor = activePostTransition.value === undefined ? undefined : tileById.value.get(activePostTransition.value)
+  const anchor = activePostTransition.value === undefined ? undefined : tileByKey.value.get(galleryHandoff.value?.tileKey ?? String(activePostTransition.value))
   const retained = focused.value === undefined ? undefined : layout.value.tiles[focused.value]
   for (const tile of [anchor, retained]) if (tile && !screen.includes(tile)) screen.push(tile)
   return screen.sort((a, b) => a.index - b.index)
@@ -68,7 +75,7 @@ onActivated(() => {
     requestAnimationFrame(() => {
       if (!enabled) return
       measure()
-      const tile = tileById.value.get(handoff.post.id)
+      const tile = tileByKey.value.get(handoff.tileKey)
       if (tile) {
         focused.value = tile.index
         void nextTick(() => grid.value?.querySelector<HTMLElement>(`[data-tile="${tile.index}"]`)?.focus({ preventScroll: true }))
@@ -87,15 +94,15 @@ onUnmounted(() => cancelAnimationFrame(frame))
 watch([layout, () => props.restore], ([next, restore], [previous]) => {
   const { top } = viewport.value
   if (restore && width.value && grid.value && next.tiles.length) {
-    const tile = tileById.value.get(restore.id)
+    const tile = tileByKey.value.get(String(restore.id))
     if (tile) window.scrollBy(0, grid.value.getBoundingClientRect().top + tile.top - restore.offset)
     viewport.value = { ...viewport.value, top: -grid.value.getBoundingClientRect().top }
     emit('restored')
   } else if (width.value && previous.tiles.length && next.tiles.length) {
-    const prepended = next.tiles[0].post.id !== previous.tiles[0].post.id && tileById.value.has(previous.tiles[0].post.id)
+    const prepended = tileKey(next.tiles[0].post) !== tileKey(previous.tiles[0].post) && tileByKey.value.has(tileKey(previous.tiles[0].post))
     const resized = top > 0 && (next.columns.length !== previous.columns.length || next.tiles[0].height !== previous.tiles[0].height)
     const anchor = (prepended || resized) && (visibleTiles(previous.columns, Math.max(0, top), Math.max(0, top) + 60)[0] ?? previous.tiles[0])
-    const after = anchor && tileById.value.get(anchor.post.id)
+    const after = anchor && tileByKey.value.get(tileKey(anchor.post))
     if (after) {
       const shift = after.top - anchor.top
       window.scrollBy(0, shift)
@@ -106,7 +113,8 @@ watch([layout, () => props.restore], ([next, restore], [previous]) => {
 }, { flush: 'post' })
 
 function postLocation(tile: Tile) {
-  return { name: 'post', params: { id: tile.post.id }, query: route.query }
+  const source = postBoard(tile.post)
+  return { name: 'post', params: { id: tile.post.id }, query: source ? { ...route.query, board: boardQuery(source) } : route.query }
 }
 
 let skipTap = 0
@@ -115,7 +123,7 @@ async function openPost(event: MouseEvent, tile: Tile) {
   event.preventDefault()
   if (event instanceof PointerEvent && event.pointerType === 'touch' && performance.now() < skipTap) return
   galleryHandoff.value = {
-    post: tile.post, board: route.query.board, returnTo: route.fullPath,
+    post: tile.post, board: postLocation(tile).query.board, tileKey: tileKey(tile.post), returnTo: route.fullPath,
     fromKeyboard: event.detail === 0, scrollTop: window.scrollY
   }
   activePostTransition.value = tile.post.id
@@ -165,7 +173,8 @@ function position(tile: Tile) {
     width: tile.width + 'px',
     height: tile.height + 'px',
     transform: `translate(${tile.left}px, ${tile.top}px)`,
-    viewTransitionName: activePostTransition.value === tile.post.id ? 'tanaka-post-image' : undefined
+    viewTransitionName: activePostTransition.value === tile.post.id &&
+      (!postBoard(tile.post) || galleryHandoff.value?.tileKey === tileKey(tile.post)) ? 'tanaka-post-image' : undefined
   }
 }
 
@@ -219,7 +228,7 @@ function endPinch() {
   >
     <Post
       v-for="tile in tiles"
-      :key="tile.post.id"
+      :key="tileKey(tile.post)"
       :data="tile.post"
       :crop="square"
       :to="postLocation(tile)"

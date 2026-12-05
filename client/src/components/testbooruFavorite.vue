@@ -118,7 +118,7 @@ onMounted(load)
       <button type="button" class="link-button" :disabled="pending" @click="disconnect">Disconnect</button>
     </p>
 
-    <Transition name="favorite-chooser">
+    <PopTransition>
       <form
         v-if="showConnectionForm && !connection?.connected && !compact"
         class="connect-form popover stack"
@@ -143,7 +143,7 @@ onMounted(load)
           <button type="submit" class="button button-primary" :disabled="pending">Connect</button>
         </div>
       </form>
-    </Transition>
+    </PopTransition>
     <div v-if="error && !compact && !showConnectionForm" class="favorite-error" role="alert">
       <p>{{ error }}</p>
       <button type="button" class="link-button" :disabled="pending" @click="load">Retry</button>
@@ -249,13 +249,6 @@ onMounted(load)
   justify-content: flex-end;
 }
 
-.favorite-chooser-enter-active, .favorite-chooser-leave-active {
-  transition: opacity 180ms var(--gallery-ease), transform 220ms var(--gallery-ease);
-}
 
-.favorite-chooser-enter-from, .favorite-chooser-leave-to { opacity: 0; transform: translateY(-0.4rem); }
 
-@media (prefers-reduced-motion: reduce) {
-  .favorite-chooser-enter-active, .favorite-chooser-leave-active { transition: none; }
-}
 </style>

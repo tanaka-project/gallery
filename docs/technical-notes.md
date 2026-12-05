@@ -66,8 +66,22 @@ name chip opens the account popout with email, Help, and Sign out. Popouts
 close on navigation, Escape, or a click outside. The separate `/profile`
 page was removed and sign-in now returns to the gallery unless a redirect is
 given. Sign-out goes through `client/src/modules/signOut.ts` on both layouts.
-After rebasing onto profile boards, the gallery layout menu lists boards as
-wrapping chips with a link to Preferences, which now holds board management.
+Board choice lives in the search card as chips, including All boards and a
+link to Preferences, which holds board management. On mobile the chips scroll
+sideways. The desktop search column is wider, and its pill shows Search as
+active whenever pins are closed.
+
+Every popout uses the spring from `client/src/modules/motion.ts`, through
+`PopTransition` or the desktop `Modal`. Lists share `.list` in `base.css`;
+dividers are straight inset lines rather than borders on rounded rows.
+
+**Observed: missing previews.** Pin and album previews from Safebooru and
+Danbooru failed while the same URL opened directly. `cdn.donmai.us` refuses
+image requests without a `Referer`, and these images used
+`referrerpolicy="no-referrer"` (Testbooru's CDN does not check). They now use
+`strict-origin`, which sends only the Tanaka origin, so a shared album's token
+in the path still does not leave the site. Verified in Yab by loading the same
+Safebooru preview with each policy.
 Tanaka favorites share the Testbooru heart, including the compact heart that
 docks beside the pill on mobile.
 
@@ -141,13 +155,25 @@ item or Tanaka favorite stores the ID and the external post ID. Existing
 album items still resolve by built-in board URL. Testbooru favorites stay
 upstream.
 
-The Go API stores and authorizes references. The browser continues to read the
-upstream board directly through zen-bridge, without requiring the Tanaka
-backend to contact custom origins. URL probes only happen after the user
-submits an address. Public share responses include only built-in board
-references and exclude profile URLs and IDs. A direct link for a profile
-board requires the owning account. CORS and browser mixed-content
-restrictions apply to the underlying board requests.
+The Go API stores and authorizes references. Public share responses include
+only built-in board references and exclude profile URLs and IDs. A direct link
+for a profile board requires the owning account.
+
+**Changed: profile board reads go through Go.** The original design read custom
+boards from the browser. Konachan and yande.re (Moebooru) answer without
+`Access-Control-Allow-Origin`, so the browser could neither detect nor browse
+them. Since 2026-12-05 the owner's profile boards use
+`GET /tanaka-api/profile/boards/{id}/api/{path}` as the zen-bridge base, and
+detection uses `POST /tanaka-api/profile/boards/detect`
+(`server/board_proxy.go`). The proxy requires the owning session and forwards
+only read paths (`/posts.json`, `/posts/{id}.json`, `/autocomplete.json` for
+Danbooru2 and `/post.json` for Moebooru). It drops cookies, accepts JSON only,
+caps responses at 4 MB and 12 s, and is throttled per user. The dialer refuses
+loopback, private, link-local, shared and documentation addresses after DNS
+resolution, so a board URL cannot reach the host or its network, and
+redirects must stay on the same origin. Media still loads directly from the
+board. Built-in boards keep reading from the browser, because Safebooru
+answers server requests with a Cloudflare challenge.
 
 **Verified.** Browser tests with simulated upstream APIs covered auto and
 manual family selection, browsing with the Tanaka API blocked, and mobile
@@ -158,6 +184,30 @@ Chromium against the same isolated database verified the profile board,
 album item and favorite from a fresh browser session, including resolution
 after hiding the board. The guest shared album made no requests to the
 custom board.
+
+The proxy has unit tests for the address guard, the path allowlist and a
+fixture upstream. A temporary live test fetched `/post.json` from Konachan and
+yande.re through `fetchBoardJSON` and got a 404 for Konachan's `/posts.json`,
+which is what detection relies on.
+
+**Open.** Run `migrate --force` for `create_profile_boards` where it is still
+pending, then verify adding Konachan and browsing it while signed in. Check
+the hosted server's egress to custom boards.
+
+## Searching all boards
+
+`?board=all` searches every visible board, including the owner's profile
+boards, with the same page number. Results go through zen-bridge's `dedupe`
+with an md5 comparer that keeps posts without an md5. "Newest" interleaves
+by creation date; other orders alternate between boards. Each post remembers
+its board, so gallery keys use `board:id` and a post opens on its own board.
+A failing board is retried once, then listed under the results instead of
+failing the search. Danbooru2 filters apply only to Danbooru2 boards.
+Position restore and cursors are off in this mode, and it is not recorded in
+activity or pins because those store a single built-in board. Danbooru
+carries explicit posts, so this mode mixes them in with Safebooru results.
+Verified in Yab on desktop against Safebooru, Testbooru and Danbooru, including
+opening a post and returning.
 
 ## Offline and LAN previews
 

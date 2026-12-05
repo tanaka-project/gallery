@@ -93,7 +93,7 @@ function coverKey(album: Album) {
                 :src="previews[coverKey(album)]"
                 alt=""
                 loading="lazy"
-                referrerpolicy="no-referrer"
+                referrerpolicy="strict-origin"
                 @error="delete previews[coverKey(album)]"
               >
             </Transition>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
-import { boardQuery, resolveBoard } from '@/modules/boards'
+import { boardQuery, boards, everywhereId, resolveBoard } from '@/modules/boards'
 import type { TagSuggestion } from '@/modules/safebooru'
 import {
   canonicalTag, displayTag, parseTagQuery, searchFilterParams, searchFilters,
@@ -44,8 +44,15 @@ const categories = [
   { id: 5, label: 'Meta' }
 ]
 
-const board = computed(() => resolveBoard(route.query.board))
+// The board is part of the search: it applies with the tags on submit.
+const selectedBoard = ref('safebooru')
+const board = computed(() => resolveBoard(selectedBoard.value))
 const hasFilters = computed(() => board.value?.family === 'danbooru2')
+const boardChoices = computed(() => [
+  { id: everywhereId, label: 'All boards' },
+  ...boards.value.map((item) => ({ id: item.id, label: item.label }))
+])
+watch(hasFilters, (available) => { if (!available) selectedSection.value = 'tags' })
 const suggestionQuery = computed(() => {
   const query = tagName(canonicalTag(input.value))
   return query.length >= 2 && !/^[a-z][a-z0-9_]*:/i.test(query) ? query : ''
@@ -61,6 +68,7 @@ const activeOption = computed(() => expanded.value ? options.value[activeIndex.v
 watch(
   () => [route.query.board, route.query.tags, route.query.sort, route.query.width, route.query.height],
   () => {
+    selectedBoard.value = typeof route.query.board === 'string' ? route.query.board : 'safebooru'
     terms.value = parseTagQuery(route.query.tags)
     const filters = searchFilters(route.query)
     selectedSection.value = 'tags'
@@ -202,6 +210,22 @@ async function search() {
   <form :id="formId" class="tag-search" :class="{ 'tag-search-panel': props.panel }" role="search" @submit.prevent="search">
     <h2 v-if="props.panel" class="search-title grad-type">Search</h2>
 
+    <div class="board-picker" :class="{ 'board-picker-scroll': props.inputTarget }" role="group" aria-label="Board">
+      <button
+        v-for="choice in boardChoices"
+        :key="choice.id"
+        type="button"
+        class="chip"
+        :aria-pressed="selectedBoard === choice.id"
+        @click="selectedBoard = choice.id"
+      >
+        {{ choice.label }}
+      </button>
+      <RouterLink class="chip add-board" :to="{ name: 'profile/preference' }" title="Manage boards" aria-label="Manage boards">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
+      </RouterLink>
+    </div>
+
     <ul v-if="terms.length" class="search-terms" aria-label="Search tags">
       <li v-for="term in terms" :key="term" class="search-term">
         <span class="term-value">
@@ -225,11 +249,13 @@ async function search() {
           >
             <img :src="removeIcon" alt="">
           </button>
-          <div v-if="openMenu === term" class="term-menu">
-            <button type="button" class="button button-quiet button-small" @click="changePolarity(term)">
-              {{ term.startsWith('-') ? 'Include tag' : 'Exclude tag' }}
-            </button>
-          </div>
+          <PopTransition origin="100% 0%">
+            <div v-if="openMenu === term" class="term-menu">
+              <button type="button" class="button button-quiet button-small" @click="changePolarity(term)">
+                {{ term.startsWith('-') ? 'Include tag' : 'Exclude tag' }}
+              </button>
+            </div>
+          </PopTransition>
         </div>
       </li>
     </ul>
@@ -353,6 +379,48 @@ async function search() {
   margin: 0 0 0.25rem;
   font-size: 1.85rem;
   font-weight: 800;
+}
+
+.board-picker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.board-picker-scroll {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  margin-inline: -1.25rem;
+  padding-inline: 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent);
+}
+
+.board-picker-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.board-picker .chip {
+  min-height: 2rem;
+  padding-block: 0.3rem;
+  font-size: 0.78rem;
+}
+
+.add-board {
+  width: 2rem;
+  padding: 0;
+}
+
+.add-board svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
 }
 
 .search-terms,

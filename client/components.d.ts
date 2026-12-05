@@ -23,6 +23,7 @@ declare module 'vue' {
     PillItem: typeof import('./src/components/pill/pillItem.vue')['default']
     Pins: typeof import('./src/components/pins.vue')['default']
     PinSearch: typeof import('./src/components/pinSearch.vue')['default']
+    PopTransition: typeof import('./src/components/popTransition.vue')['default']
     Post: typeof import('./src/components/post.vue')['default']
     PostList: typeof import('./src/components/postList.vue')['default']
     ProfileFavorite: typeof import('./src/components/profileFavorite.vue')['default']

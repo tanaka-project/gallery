@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import anime from 'animejs'
+import { springEnter, springLeave } from '@/modules/motion'
 
 const props = withDefaults(
   defineProps<{
@@ -35,25 +35,6 @@ onMounted(() => {
   mounted.value = true
 })
 
-function enterTransition(el: Element, done: () => void) {
-  anime({
-    targets: el,
-    opacity: { value: [0, 1], easing: 'easeOutExpo', duration: 400 },
-    scale: { value: [0.5, 1], easing: 'spring(1, 100, 60, 20)' },
-    complete: done
-  })
-}
-
-function leaveTransition(el: Element, done: () => void) {
-  anime({
-    targets: el,
-    opacity: [1, 0],
-    scale: [1, 0.5],
-    easing: 'easeInQuad',
-    duration: 200,
-    complete: done
-  })
-}
 </script>
 
 <template>
@@ -63,8 +44,8 @@ function leaveTransition(el: Element, done: () => void) {
   >
     <transition
       :css="false"
-      @enter="enterTransition"
-      @leave="leaveTransition"
+      @enter="springEnter"
+      @leave="springLeave"
     >
       <div
         v-show="active"

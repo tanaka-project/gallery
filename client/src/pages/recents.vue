@@ -74,11 +74,11 @@ async function unpin(search: SavedSearch) {
       <section>
         <h2 class="section-title">Pinned searches</h2>
         <p v-if="!activity.pinned.length" class="notice">Nothing pinned yet. Pin a search from the gallery layout menu.</p>
-        <ul v-else class="activity-list">
-          <li v-for="search in activity.pinned" :key="searchKey(search)" class="activity-row">
-            <RouterLink class="activity-main" :to="searchLink(search)">
-              <span class="activity-title">{{ searchLabel(search) }}</span>
-              <small>{{ [boardLabel(search.board), filtersLabel(search)].filter(Boolean).join(' · ') }}</small>
+        <ul v-else class="list">
+          <li v-for="search in activity.pinned" :key="searchKey(search)" class="list-row">
+            <RouterLink class="list-main" :to="searchLink(search)">
+              <span class="list-title">{{ searchLabel(search) }}</span>
+              <small class="list-meta">{{ [boardLabel(search.board), filtersLabel(search)].filter(Boolean).join(' · ') }}</small>
             </RouterLink>
             <button type="button" class="button button-small button-quiet" :disabled="busy" @click="unpin(search)">Unpin</button>
           </li>
@@ -87,11 +87,11 @@ async function unpin(search: SavedSearch) {
       <section>
         <h2 class="section-title">Recent searches</h2>
         <p v-if="!activity.searches.length" class="notice">No recent searches.</p>
-        <ul v-else class="activity-list">
-          <li v-for="search in activity.searches" :key="searchKey(search)" class="activity-row">
-            <RouterLink class="activity-main" :to="searchLink(search)">
-              <span class="activity-title">{{ searchLabel(search) }}</span>
-              <small>{{ [boardLabel(search.board), filtersLabel(search)].filter(Boolean).join(' · ') }}</small>
+        <ul v-else class="list">
+          <li v-for="search in activity.searches" :key="searchKey(search)" class="list-row">
+            <RouterLink class="list-main" :to="searchLink(search)">
+              <span class="list-title">{{ searchLabel(search) }}</span>
+              <small class="list-meta">{{ [boardLabel(search.board), filtersLabel(search)].filter(Boolean).join(' · ') }}</small>
             </RouterLink>
             <time v-if="search.seenAt" :datetime="search.seenAt">{{ formatter.format(new Date(search.seenAt)) }}</time>
           </li>
@@ -100,11 +100,11 @@ async function unpin(search: SavedSearch) {
       <section>
         <h2 class="section-title">Viewed posts</h2>
         <p v-if="!activity.posts.length" class="notice">No viewed posts.</p>
-        <ul v-else class="activity-list">
-          <li v-for="post in activity.posts" :key="`${post.board}:${post.postId}`" class="activity-row">
-            <RouterLink class="activity-main" :to="activityPostLink(post)">
-              <span class="activity-title">Post #{{ post.postId }}</span>
-              <small>{{ boardLabel(post.board) }}</small>
+        <ul v-else class="list">
+          <li v-for="post in activity.posts" :key="`${post.board}:${post.postId}`" class="list-row">
+            <RouterLink class="list-main" :to="activityPostLink(post)">
+              <span class="list-title">Post #{{ post.postId }}</span>
+              <small class="list-meta">{{ boardLabel(post.board) }}</small>
             </RouterLink>
             <time v-if="post.seenAt" :datetime="post.seenAt">{{ formatter.format(new Date(post.seenAt)) }}</time>
           </li>
@@ -115,56 +115,10 @@ async function unpin(search: SavedSearch) {
 </template>
 
 <style scoped>
-.activity-list {
-  display: grid;
-  margin: 0;
-  padding: 0.35rem;
-  list-style: none;
-  border-radius: var(--radius-m);
-  background: hsl(var(--surface));
-}
-
-.activity-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding-inline-end: 0.6rem;
-  border-radius: var(--radius-s);
-}
-
-.activity-row + .activity-row {
-  box-shadow: 0 -1px 0 hsl(var(--line));
-}
-
-.activity-row:hover {
-  background: hsl(var(--neutral-light) / 5%);
-}
-
-.activity-main {
-  display: grid;
-  flex: 1;
-  gap: 0.1rem;
-  min-width: 0;
-  padding: 0.7rem 0.75rem;
-  color: inherit;
-  text-decoration: none;
-}
-
-.activity-title {
-  overflow: hidden;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.activity-main small,
-.activity-row time {
+.list-row time {
+  flex: none;
   color: hsl(var(--text-muted));
   font-size: 0.78rem;
-}
-
-.activity-row time {
-  flex: none;
   text-align: end;
 }
 </style>

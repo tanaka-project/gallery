@@ -1,6 +1,6 @@
 import { computed, shallowRef, watch } from 'vue'
-import { Danbooru2, Moebooru } from 'zen-bridge'
-import { DanbooruBoard, safebooru, testbooru, type PostCursor } from '@/modules/safebooru'
+import ZenBridge, { Moebooru } from 'zen-bridge'
+import { DanbooruBoard, safebooru, testbooru, type Post, type PostCursor } from '@/modules/safebooru'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
 import type { SearchFilters } from '@/modules/searchQuery'
@@ -42,32 +42,122 @@ export function boardBase(input: string) {
   }
 }
 
+// Profile boards rarely send CORS headers, so their API is read through the
+// owner's Tanaka session. Media still loads straight from the board.
+function proxyBase(id: string) {
+  return `${location.origin}/tanaka-api/profile/boards/${encodeURIComponent(id)}/api`
+}
+
+function mediaFixer(apiBase: string, base: string) {
+  const fix = (url?: string) => {
+    if (!url) return url
+    if (url.startsWith(apiBase + '/')) return base + url.slice(apiBase.length)
+    if (url.startsWith(location.origin + '/')) return new URL(url.slice(location.origin.length), base).href
+    return url
+  }
+  return (post: Post): Post => ({
+    ...post,
+    files: { ...post.files, full: fix(post.files.full), preview: fix(post.files.preview), sample: fix(post.files.sample) }
+  })
+}
+
 function connectBoard(definition: BoardDefinition) {
   const { id, base, family } = definition
   const label = defaultNames[id] ?? base.replace(/^https?:\/\//, '')
   const danbooru = family === 'danbooru2'
-  const adapter = danbooru ? new DanbooruBoard(base) : new Moebooru(base)
+  const apiBase = id.startsWith('profile-') ? proxyBase(id) : base
+  const adapter = danbooru ? new DanbooruBoard(apiBase) : new Moebooru(apiBase)
+  const media = apiBase === base ? (post: Post) => post : mediaFixer(apiBase, base)
   const accountBoard: 'safebooru' | 'testbooru' | undefined = id === 'safebooru' || id === 'testbooru' ? id : undefined
 
   return {
     ...definition,
     label,
+    aggregate: false,
     accountBoard,
     libraryKey: id.startsWith('profile-') ? id : base,
-    post: (postId: number) => adapter.post(postId),
-    posts: (tags: string[], limit: number) => adapter.posts({ tags, limit }),
+    post: async (postId: number) => media(await adapter.post(postId)),
+    posts: async (tags: string[], limit: number) => (await adapter.posts({ tags, limit })).map(media),
     postUrl: (postId: number) => base + (danbooru ? '/posts/' : '/post/show/') + postId,
     suggestTags: adapter instanceof DanbooruBoard ? adapter.suggestTags.bind(adapter) : undefined,
-    searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {
-      if (adapter instanceof DanbooruBoard) return adapter.searchPosts(terms, filters, page, limit)
+    async searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {
+      if (adapter instanceof DanbooruBoard) return (await adapter.searchPosts(terms, filters, page, limit)).map(media)
       if (typeof page !== 'number') throw new TypeError('Moebooru uses numbered pages.')
-      return adapter.posts({ tags: terms, page, limit })
+      return (await adapter.posts({ tags: terms, page, limit })).map(media)
     }
   }
 }
 
 const allBoards = computed(() => [...defaults, ...profileBoards.value].map(connectBoard))
 export const boards = computed(() => allBoards.value.filter((board) => !board.archived))
+
+// "All boards" searches every visible board at once. Each result remembers the
+// board it came from, and posts shared between boards (same md5) appear once.
+export const everywhereId = 'all'
+const postBoards = new WeakMap<Post, string>()
+export const everywhereFailures = shallowRef<string[]>([])
+
+export function postBoard(post: Post) {
+  return postBoards.get(post)
+}
+
+function uniquePost(current: Post, seen: Post[]) {
+  return !current.md5 || ZenBridge.builtInComparers.posts(current, seen)
+}
+
+function interleave(lists: Post[][], byDate: boolean) {
+  if (byDate) {
+    const time = (post: Post) => Date.parse(String(post.createdAt ?? '')) || 0
+    return lists.flat().sort((a, b) => time(b) - time(a))
+  }
+  const merged: Post[] = []
+  for (let index = 0; lists.some((list) => index < list.length); index++) {
+    for (const list of lists) if (index < list.length) merged.push(list[index])
+  }
+  return merged
+}
+
+const everywhere = computed(() => {
+  const sources = boards.value
+  const suggester = sources.find((board) => board.suggestTags)
+  return {
+    id: everywhereId,
+    base: '',
+    family: 'danbooru2' as BoardFamily,
+    archived: false,
+    label: 'All boards',
+    aggregate: true,
+    accountBoard: undefined,
+    libraryKey: '',
+    post: (): Promise<Post> => Promise.reject(new Error('Open a post from its own board.')),
+    posts: async (): Promise<Post[]> => [],
+    postUrl: () => '',
+    suggestTags: suggester?.suggestTags,
+    async searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {
+      if (typeof page !== 'number') throw new TypeError('All boards use numbered pages.')
+      const search = (board: (typeof sources)[number]) =>
+        board.searchPosts(terms, board.family === 'danbooru2' ? filters : { sort: 'newest' }, page, limit)
+      // One board failing should not hide the rest, so each gets a second try on its own.
+      const settled = await Promise.allSettled(sources.map((board) =>
+        search(board).catch(() => new Promise<Post[]>((resolve) => setTimeout(resolve, 1200)).then(() => search(board)))))
+      const results = settled.map((result, index) => ({
+        base: sources[index].id,
+        status: result.status === 'fulfilled' ? 'ok' : 'error',
+        data: result.status === 'fulfilled' ? result.value : result.reason
+      }))
+      const failed = results.filter((result) => result.status === 'error')
+      everywhereFailures.value = failed.map((result) => sources.find((board) => board.id === result.base)?.label ?? result.base)
+      if (failed.length === results.length && failed[0]) throw failed[0].data
+      const unique = new ZenBridge([]).dedupe<Post>(results, uniquePost)
+      const lists = unique.filter((result) => result.status === 'ok').map((result) => {
+        const posts = result.data as Post[]
+        for (const post of posts) postBoards.set(post, result.base)
+        return posts
+      })
+      return interleave(lists, filters.sort === 'newest')
+    }
+  }
+})
 export const accountBoards = computed(() => allBoards.value.filter((board) => board.id.startsWith('profile-')))
 
 export function watchBoardProfile() {
@@ -121,6 +211,7 @@ export async function hideAccountBoard(id: string, archived: boolean) {
 }
 
 export function resolveBoard(value: unknown) {
+  if (value === everywhereId) return everywhere.value
   const id = value === undefined ? 'safebooru' : value
   return allBoards.value.find((board) => board.id === id)
 }
@@ -133,23 +224,9 @@ export function boardQuery(id: string) {
   return id === 'safebooru' ? undefined : id
 }
 
+// Detection runs on the server: most boards cannot be read from the browser.
 export async function detectBoard(base: string): Promise<BoardFamily> {
-  const adapters = [
-    { family: 'danbooru2' as const, adapter: new Danbooru2(base) },
-    { family: 'moebooru' as const, adapter: new Moebooru(base) }
-  ]
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    return await Promise.race([
-      Promise.any(adapters.map(async ({ family, adapter }) => {
-        await adapter.posts({ limit: 1 })
-        return family
-      })),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('Board detection timed out.')), 5000)
-      })
-    ])
-  } finally {
-    clearTimeout(timer)
-  }
+  const auth = useAuthStore()
+  const result = await tanakaRequest<{ family: BoardFamily }>('/profile/boards/detect', 'POST', { base }, auth.csrfToken)
+  return result.family
 }

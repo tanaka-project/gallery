@@ -66,7 +66,7 @@ async function add() {
       <img v-if="visual" :src="albumIcon" alt="">
       {{ saved ? 'Saved' : 'Add to Album' }}
     </button>
-    <Transition name="album-chooser">
+    <PopTransition>
       <form v-if="open" class="album-form popover stack" @submit.prevent="add">
         <h2 class="album-form-title">Add to album</h2>
         <label v-if="albums.length" class="field">
@@ -86,7 +86,7 @@ async function add() {
           <button type="submit" class="button button-primary" :disabled="pending">Add post</button>
         </div>
       </form>
-    </Transition>
+    </PopTransition>
     <p v-if="error && !open" class="album-status" role="alert">{{ error }}</p>
     <p v-if="saved" class="album-status" role="status">
       In <RouterLink :to="{ name: 'album', params: { id: saved.id } }">{{ saved.title }}</RouterLink>
@@ -161,16 +161,6 @@ async function add() {
   justify-content: flex-end;
 }
 
-.album-chooser-enter-active, .album-chooser-leave-active {
-  transition: opacity 180ms var(--gallery-ease), transform 220ms var(--gallery-ease);
-}
 
-.album-chooser-enter-from, .album-chooser-leave-to {
-  opacity: 0;
-  transform: translateY(-0.4rem);
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .album-chooser-enter-active, .album-chooser-leave-active { transition: none; }
-}
 </style>

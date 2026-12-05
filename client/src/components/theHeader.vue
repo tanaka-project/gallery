@@ -51,7 +51,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         </button>
         <button
           class="mode-toggle-activatable"
-          :class="{ 'mode-toggle-active': uiState.mode == Mode.Search }"
+          :class="{ 'mode-toggle-active': uiState.mode != Mode.Home }"
           aria-label="Open search"
           title="Search"
           @click="toggleUi(Mode.Search)"

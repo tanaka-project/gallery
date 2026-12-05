@@ -52,7 +52,7 @@ function previewFailed(item: AlbumItem) {
             :src="previews[albumItemKey(item)]"
             alt=""
             loading="lazy"
-            referrerpolicy="no-referrer"
+            referrerpolicy="strict-origin"
             @error="previewFailed(item)"
           >
           <span v-else class="album-placeholder" :class="{ pulse: loading }">

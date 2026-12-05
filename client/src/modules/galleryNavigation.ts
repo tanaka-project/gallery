@@ -2,7 +2,9 @@ import { nextTick, shallowRef } from 'vue'
 import type { RouteLocationRaw, Router } from 'vue-router'
 import type { Post } from '@/modules/safebooru'
 
-export const galleryHandoff = shallowRef<{ post: Post; board: unknown; returnTo: string; fromKeyboard: boolean; scrollTop: number }>()
+export const galleryHandoff = shallowRef<{
+  post: Post; board: unknown; tileKey: string; returnTo: string; fromKeyboard: boolean; scrollTop: number
+}>()
 export const activePostTransition = shallowRef<number>()
 let transitionNumber = 0
 

@@ -15,11 +15,11 @@ import axios from 'axios'
 import { computed, inject, ref, shallowRef, watch } from 'vue'
 import { useEventListener, useSessionStorage } from '@vueuse/core'
 import { useRoute } from 'vue-router'
-import { boardQuery, boards, resolveBoard, type BoardFamily } from '@/modules/boards'
-import type { PostCursor } from '@/modules/safebooru'
+import { boards, everywhereFailures, postBoard, resolveBoard } from '@/modules/boards'
+import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordActivity, savedSearch } from '@/modules/activity'
 import { readGalleryPosition, thumbnailRange, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
-import { parseTagQuery, searchFilterParams, searchFilters } from '@/modules/searchQuery'
+import { parseTagQuery, searchFilters } from '@/modules/searchQuery'
 import { useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
 import layoutIcon from '@/assets/gallery/layout.svg'
@@ -56,7 +56,12 @@ const requestedPage = computed(() => {
   const value = Number(route.query.page)
   return Number.isSafeInteger(value) && value > 0 ? value : 1
 })
-const signature = computed(() => JSON.stringify([board.value?.id ?? route.query.board ?? null, tags.value, filters.value]))
+const everywhere = computed(() => Boolean(board.value?.aggregate))
+// All boards reloads when the set of boards changes, such as after profile boards load.
+const signature = computed(() => JSON.stringify([
+  board.value?.id ?? route.query.board ?? null, tags.value, filters.value,
+  everywhere.value ? boards.value.map((item) => item.id) : null
+]))
 const boardReady = computed(() => Boolean(board.value))
 
 let generation = 0
@@ -72,30 +77,27 @@ let pendingPosition: { key: string; position: GalleryPosition } | undefined
 let positionTimer: ReturnType<typeof setTimeout> | undefined
 type Direction = 'initial' | 'earlier' | 'more'
 let retryTimer: ReturnType<typeof setTimeout> | undefined
-let seen = new Set<number>()
+let seen = new Set<string>()
 
-function boardLink(id: string, family: BoardFamily) {
-  return {
-    name: 'posts',
-    query: {
-      board: boardQuery(id),
-      tags: tags.value.join(' ') || undefined,
-      ...searchFilterParams(family === 'danbooru2' ? filters.value : { sort: 'newest' })
-    }
-  }
+// Across boards the same ID names different posts, and the same image can
+// appear on several boards. All boards therefore keys posts by md5 when known.
+function postKey(post: Post) {
+  const source = postBoard(post)
+  return source ? post.md5 ?? `${source}:${post.id}` : String(post.id)
 }
 
 function begin(page: number) {
   flushPosition()
   generation++
   clearTimeout(retryTimer)
-  saved = page === 1 ? readGalleryPosition(signature.value) : undefined
+  saved = page === 1 && !everywhere.value ? readGalleryPosition(signature.value) : undefined
   firstPage = nextPage = navigator.onLine ? saved?.page ?? page : page
   rankedAscending = filters.value.sort === 'oldest'
-  cursorMode = board.value?.family === 'danbooru2' && navigator.onLine && page === 1 && (filters.value.sort === 'newest' || rankedAscending) &&
+  cursorMode = !everywhere.value && board.value?.family === 'danbooru2' && navigator.onLine && page === 1 && (filters.value.sort === 'newest' || rankedAscending) &&
     !tags.value.some((tag) => /^(?:order|date|age|ordfav|ordfavgroup|ordvote|ordpool|random):/i.test(tag))
   entries.value = []
   seen = new Set()
+  everywhereFailures.value = []
   restore.value = undefined
   ended.value = false
   canLoadEarlier.value = false
@@ -163,8 +165,9 @@ async function load(direction: Direction, attempt = 0) {
     }
 
     const collect = (posts: typeof results, at: number) => posts.flatMap((post) => {
-      if (seen.has(post.id)) return []
-      seen.add(post.id)
+      const key = postKey(post)
+      if (seen.has(key)) return []
+      seen.add(key)
       return [{ post, page: at }]
     })
 
@@ -233,7 +236,7 @@ async function load(direction: Direction, attempt = 0) {
 }
 
 function savePosition(position: GalleryPosition) {
-  if (route.name !== 'posts' || restore.value || !navigator.onLine) return
+  if (route.name !== 'posts' || restore.value || !navigator.onLine || everywhere.value) return
   pendingPosition = { key: signature.value, position }
   positionTimer ??= setTimeout(flushPosition, 140)
 }
@@ -274,7 +277,7 @@ watch(() => uiState.isOpen, (open) => {
       @click="settings = !settings"
       @keydown.esc.stop="closeSettings(true)"
     ><img :src="layoutIcon" alt=""></button>
-    <Transition name="gallery-panel">
+    <PopTransition origin="0% 100%">
       <aside
         v-show="!mobile || settings"
         id="gallery-settings"
@@ -282,20 +285,6 @@ watch(() => uiState.isOpen, (open) => {
         aria-label="Gallery settings"
         @keydown.esc.stop="closeSettings(true)"
       >
-        <nav class="boards" aria-label="Image boards">
-          <div class="chips board-chips">
-            <RouterLink
-              v-for="instance in boards"
-              :key="instance.id"
-              class="chip"
-              :to="boardLink(instance.id, instance.family)"
-              :aria-current="board?.id === instance.id ? 'true' : undefined"
-            >
-              {{ instance.label }}
-            </RouterLink>
-          </div>
-          <RouterLink class="manage-boards" :to="{ name: 'profile/preference' }">Manage boards</RouterLink>
-        </nav>
         <TagSearch v-if="!mobile" panel />
         <div class="gallery-controls">
           <label class="field">
@@ -309,10 +298,13 @@ watch(() => uiState.isOpen, (open) => {
         </div>
         <PinSearch v-if="activitySearch" :search="activitySearch" />
       </aside>
-    </Transition>
+    </PopTransition>
     <div v-if="mobile && settings" class="layout-dismiss" aria-hidden="true" @click="closeSettings()" />
 
     <div class="gallery-results">
+      <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
+        Not searched: {{ everywhereFailures.join(', ') }}
+      </p>
       <button v-if="canLoadEarlier" type="button" class="earlier-button button button-small" :disabled="Boolean(loading)" @click="load('earlier')">Load earlier results</button>
       <PostList
         v-if="entries.length"
@@ -357,25 +349,13 @@ watch(() => uiState.isOpen, (open) => {
   gap: 1.1rem;
   color: hsl(var(--neutral-light));
 }
-.boards {
-  display: grid;
-  gap: 0.5rem;
-}
-.board-chips { justify-content: flex-start; }
-.manage-boards {
-  justify-self: start;
-  color: hsl(var(--text-muted));
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-.manage-boards:hover { color: hsl(var(--neutral-light)); }
 .gallery-controls {
   display: grid;
   gap: 0.9rem;
 }
 .gallery-controls .field input { margin-block: 0.35rem; }
 .gallery-results { position: relative; overflow-anchor: none; }
+.everywhere-notice { margin: 0.75rem; font-size: 0.8rem; }
 .earlier-button {
   position: absolute;
   z-index: 1;
@@ -429,11 +409,6 @@ p.gallery-feedback { display: flex; justify-content: center; align-items: center
 }
 .layout-toggle[aria-expanded='true'] { background: hsl(var(--compl)); }
 .layout-dismiss { position: fixed; inset: 0; z-index: 970; }
-.gallery-panel-enter-active, .gallery-panel-leave-active {
-  transition: opacity 220ms var(--gallery-ease), transform 310ms var(--gallery-ease);
-  transform-origin: bottom left;
-}
-.gallery-panel-enter-from, .gallery-panel-leave-to { opacity: 0; transform: translateY(1.1rem) scale(0.94); }
 @media (max-width: 1024px) {
   .gallery-settings {
     position: fixed;
@@ -453,7 +428,7 @@ p.gallery-feedback { display: flex; justify-content: center; align-items: center
 @media (min-width: 1025px) {
   .gallery {
     display: grid;
-    grid-template-columns: minmax(205px, 16rem) minmax(0, 1fr);
+    grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
     gap: 1.05rem;
     padding-inline: 1rem;
     --tile-radius: 0.5rem;
@@ -464,25 +439,13 @@ p.gallery-feedback { display: flex; justify-content: center; align-items: center
     top: calc(var(--header-height) + 0.5rem);
     max-height: calc(100dvh - var(--header-height) - 1rem);
     overflow: auto;
-    padding: 1.1rem;
+    padding: 1.25rem;
     border-radius: var(--radius-m);
     background: hsl(var(--compl-dark));
   }
   .gallery-settings :deep(.search-title) { justify-self: start; font-size: 1.55rem; }
-  .gallery-settings :deep(.search-sections) {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.15rem;
-  }
-  .gallery-settings :deep(.search-sections button) {
-    justify-content: center;
-    padding-inline: 0.15rem;
-    gap: 0.2rem;
-    white-space: nowrap;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gallery-panel-enter-active, .gallery-panel-leave-active { transition: none; }
   .spinner { animation-duration: 3s; }
 }
 </style>
