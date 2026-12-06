@@ -34,9 +34,11 @@ const layout = computed(() => {
 
 // While the column count moves, the grid scales its current layout around the
 // point under the fingers (or the middle of the screen for the slider), so no
-// tile changes place mid-gesture. Releasing lays the grid out once for the
-// new count: the tile under the fingers stays where it was and the others
-// glide from where they were drawn to their new places.
+// tile changes place mid-gesture. Stepping to the next count and releasing
+// lay the grid out again: the tile under the fingers stays where it is drawn
+// and the others glide from there to their new places. Script draws every
+// frame of the gesture and the glides, from one clock, so a glide always
+// starts exactly where the tiles are on screen.
 const focal = ref<{ x: number; y: number }>()
 function centre() {
   const { top, height } = viewport.value
@@ -49,8 +51,11 @@ const zoom = computed(() => {
   return { scale: (width.value - props.gap * (live - 1)) / live / current, ...(focal.value ?? centre()) }
 })
 interface Box { x: number; y: number; width: number; height: number }
-const overrides = ref<Map<string, Box>>()
-const settling = ref<Set<string>>()
+const glide = ref<{ from: Map<string, Box>; start: number; duration: number }>()
+const clock = ref(0)
+// The grid keeps its height while the count moves, so a shorter layout does
+// not cut the page under the reader and pull the scroll position with it.
+const held = ref(0)
 // Posts from All boards and from albums name their board, since IDs repeat
 // across boards.
 function entryBoard(entry: GalleryEntry) {
@@ -72,7 +77,7 @@ const tiles = computed(() => {
     to = scaled.y + (to - scaled.y) / scaled.scale
   }
   const screen = visibleTiles(layout.value.columns, from, to)
-  for (const key of settling.value ?? []) {
+  for (const key of glide.value?.from.keys() ?? []) {
     const tile = tileByKey.value.get(key)
     if (tile && !screen.includes(tile)) screen.push(tile)
   }
@@ -239,9 +244,13 @@ function scaledBox(tile: Tile, scaled: { scale: number; x: number; y: number }):
   }
 }
 function place(tile: Tile): Box {
-  const override = overrides.value?.get(tileKey(tile))
-  if (override) return override
-  return zoom.value ? scaledBox(tile, zoom.value) : { x: tile.left, y: tile.top, width: tile.width, height: tile.height }
+  const target = zoom.value ? scaledBox(tile, zoom.value) : { x: tile.left, y: tile.top, width: tile.width, height: tile.height }
+  const from = glide.value?.from.get(tileKey(tile))
+  if (!glide.value || !from) return target
+  const progress = Math.min(1, Math.max(0, (clock.value - glide.value.start) / glide.value.duration))
+  const eased = 1 - (1 - progress) ** 3
+  const mix = (a: number, b: number) => a + (b - a) * eased
+  return { x: mix(from.x, target.x), y: mix(from.y, target.y), width: mix(from.width, target.width), height: mix(from.height, target.height) }
 }
 
 function box(tile: Tile) {
@@ -324,9 +333,10 @@ function release(from: number) {
   settleTo(live < from ? Math.floor(live + 0.3) : live > from ? Math.ceil(live - 0.3) : from)
 }
 
-// Half a column past the current count, the grid lays itself out for the
-// next one while the gesture goes on, so a long pinch or slider drag never
-// leaves more than half a column empty and never jumps more than a step.
+// Two thirds of a column past the current count, the grid lays itself out
+// for the next one while the gesture goes on, so a long pinch or slider drag
+// leaves little empty and never jumps more than a step. Coming back takes as
+// far again the other way, so trembling fingers do not flip between counts.
 let rebasing = false
 function checkRebase() {
   const live = liveColumns.value
@@ -334,14 +344,54 @@ function checkRebase() {
   const base = layout.value.columns.length
   const { min, max } = columnLimits()
   const target = Math.max(min, Math.min(max, Math.round(live)))
-  if (target !== base && Math.abs(live - base) > 0.5) void settleTo(target, true)
+  if (target !== base && Math.abs(live - base) > 0.65) void settleTo(target, true)
 }
 watch(liveColumns, checkRebase)
 
-let unsettle = 0
-let settleId = 0
+let glideFrame = 0
+function startGlide(from: Map<string, Box>, duration: number) {
+  cancelAnimationFrame(glideFrame)
+  const start = performance.now()
+  glide.value = { from, start, duration }
+  clock.value = start
+  const step = (now: number) => {
+    clock.value = now
+    if (now - start < duration) glideFrame = requestAnimationFrame(step)
+    else {
+      glide.value = undefined
+      queueMeasure()
+      if (liveColumns.value === undefined) releaseHeight()
+    }
+  }
+  glideFrame = requestAnimationFrame(step)
+}
+
+// Once the count has settled the held height goes. If the reader is below
+// the end of the shorter page, it scrolls there first.
+let releaseTimer = 0
+function releaseHeight() {
+  clearTimeout(releaseTimer)
+  const excess = held.value - layout.value.height
+  if (excess <= 0) {
+    held.value = 0
+    return
+  }
+  const end = document.documentElement.scrollHeight - excess - window.innerHeight
+  if (window.scrollY <= end + 1) {
+    held.value = 0
+    return
+  }
+  window.scrollTo({ top: Math.max(0, end), behavior: 'smooth' })
+  releaseTimer = window.setTimeout(() => { held.value = 0 }, 450)
+}
+
+// The app keeps the grid's position itself while the count moves; the
+// browser's own scroll anchoring would correct the same change again.
+watch(() => Boolean(zoom.value || glide.value || held.value), (busy) => {
+  document.documentElement.style.overflowAnchor = busy ? 'none' : ''
+})
+
 async function settleTo(count: number, continuing = false) {
-  const id = ++settleId
   const { min, max } = columnLimits()
   const target = Math.max(min, Math.min(max, count))
   const scaled = zoom.value ?? { scale: 1, ...centre() }
@@ -364,38 +414,34 @@ async function settleTo(count: number, continuing = false) {
   const nextSize = sizeForColumns(width.value, props.gap, target)
   const nextLayout = masonry(props.entries, width.value, nextSize, props.gap, square.value, tileKey, placement, atStart.value)
   const next = nextLayout.tiles.find((tile) => tileKey(tile) === focalKey)
-  let shift = next ? next.top - focalBox.y : 0
-  const live = liveColumns.value
-  if (continuing && next && live !== undefined) {
-    // The new layout stays scaled for the gesture: move the focal point with
-    // the scroll so the focal tile comes out where it is drawn now.
-    const scale = (width.value - props.gap * (live - 1)) / live / next.width
-    shift = next.top - scaled.y - (focalBox.y - scaled.y) / scale
-    focal.value = { x: scaled.x, y: scaled.y + shift }
-  }
+  // The spot under the fingers keeps its place on screen: the same point of
+  // the focal tile, in the new layout, comes to rest under them. While the
+  // gesture goes on it becomes the point the new layout scales around.
+  const within = Math.max(0, Math.min(1, (scaled.y - focalBox.y) / focalBox.height || 0))
+  const spot = next ? next.top + within * next.height : scaled.y
+  const shift = spot - scaled.y
+  if (continuing) focal.value = { x: scaled.x, y: spot }
   for (const box of boxes.values()) box.y += shift
+  clearTimeout(releaseTimer)
+  held.value = Math.max(held.value, layout.value.height, nextLayout.height + Math.max(0, shift))
   anchored = nextSize !== size.value
   rebasing = true
   size.value = nextSize
   if (!continuing) liveColumns.value = undefined
-  overrides.value = boxes
-  settling.value = new Set(boxes.keys())
+  startGlide(boxes, continuing ? 200 : 280)
   await nextTick()
   anchored = false
+  rebasing = false
   window.scrollBy(0, shift)
   viewport.value = { ...viewport.value, top: viewport.value.top + shift }
-  // Two frames so the drawn positions reach the screen before the glide.
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (id !== settleId) return
-    overrides.value = undefined
-    rebasing = false
-    queueMeasure()
-    checkRebase()
-  }))
-  clearTimeout(unsettle)
-  unsettle = window.setTimeout(() => { settling.value = undefined }, 340)
+  queueMeasure()
+  checkRebase()
 }
-onUnmounted(() => clearTimeout(unsettle))
+onUnmounted(() => {
+  clearTimeout(releaseTimer)
+  cancelAnimationFrame(glideFrame)
+  document.documentElement.style.overflowAnchor = ''
+})
 
 // Trackpad pinches resize thumbnails too: ctrl+wheel in Chrome and Firefox,
 // gesture events in Safari. A trackpad reports no pinch direction, so Shift
@@ -477,10 +523,10 @@ onUnmounted(() => clearTimeout(trackpadTimer))
   <div
     ref="grid"
     class="post-masonry"
-    :class="{ 'is-live': overrides, 'is-zooming': zoom && !overrides, 'is-clipped': zoom || settling }"
+    :class="{ 'is-live': zoom || glide }"
     :aria-label="label ?? 'Posts'"
     :style="{
-      height: layout.height + 'px',
+      height: Math.max(layout.height, held) + 'px',
       '--origin': layout.origin + 'px'
     }"
     @touchstart.passive="startPinch"
@@ -501,7 +547,7 @@ onUnmounted(() => clearTimeout(trackpadTimer))
         :navigate="(event: MouseEvent) => openPost(event, tile)"
         :censor="{ ratings: blurredRatings }"
         class="post-tile"
-        :class="{ 'is-arriving': settling && !settling.has(tileKey(tile)) }"
+        :class="{ 'is-arriving': glide && !glide.from.has(tileKey(tile)) }"
         @focus="focused = tile.index"
         @keydown="moveFocus($event, tile)"
       />
@@ -543,17 +589,11 @@ onUnmounted(() => clearTimeout(trackpadTimer))
   }
 }
 
-.post-masonry.is-clipped {
+.post-masonry.is-live {
   overflow: clip;
 }
 
-/* While the count moves, tiles follow the gesture with a short ease, which
-   also carries them to their places when the grid steps to the next count.
-   The frame that redraws them where they were has no easing at all. */
-.post-masonry.is-zooming > :deep(.post-tile), .post-masonry.is-zooming > .tile-overlay {
-  transition-duration: 160ms;
-}
-
+/* Script draws every frame while the count moves and settles. */
 .post-masonry.is-live > :deep(.post-tile), .post-masonry.is-live > .tile-overlay {
   transition: none;
 }
