@@ -32,6 +32,10 @@
   --fill-glass: hsl(var(--compl-background) / 72%);
   --fill-tint: hsl(var(--primary-dark) / 20%);
   --ink-tint: hsl(var(--primary-text));
+  /* The light on a glass edge: the glass hue (compl-background), lighter
+     and more saturated */
+  --rim-core: 222deg 85% 90%;
+  --rim-blue: 224deg 72% 70%;
   --glass-edge: inset 0 1px 0 hsl(0deg 0% 100% / 14%), inset 0 0 0 1px hsl(0deg 0% 100% / 6%);
   /* The selected and primary gradient is lit from above and glows in its own
      colour. The colours feed the control core's shadow slots; --lit is the
