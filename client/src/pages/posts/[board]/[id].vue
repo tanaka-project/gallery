@@ -494,7 +494,7 @@ async function share() {
         <Transition name="dial">
           <div v-if="dial && dialVisible" class="zoom-dial-shade" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }" aria-hidden="true" />
         </Transition>
-        <Transition name="dial">
+        <Transition name="dial-anchor">
           <div v-if="dial && dialVisible" class="zoom-dial-anchor" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }">
             <ZoomDial :scale="zoom.scale.value" :native="dial.native" :max="dial.max" :from="dial.from" />
           </div>
@@ -731,9 +731,18 @@ async function share() {
   mix-blend-mode: screen;
   pointer-events: none;
 }
-.dial-enter-active { transition: opacity 160ms var(--gallery-ease), scale 220ms var(--gallery-ease); }
-.dial-leave-active { transition: opacity 320ms var(--gallery-ease), scale 320ms var(--gallery-ease); }
-.dial-enter-from, .dial-leave-to { opacity: 0; scale: 0.94; }
+/* The shade fades in slowly and out after the dial's strokes have gone; the
+   dial animates its own parts (zoomDial.vue), and its anchor only waits for
+   them on leaving. */
+.dial-enter-active { transition: opacity 360ms var(--gallery-ease); }
+.dial-leave-active { transition: opacity 380ms var(--gallery-ease) 200ms; }
+.dial-enter-from, .dial-leave-to { opacity: 0; }
+.dial-anchor-leave-active { transition: opacity 100ms linear 460ms; }
+.dial-anchor-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .dial-leave-active { transition-delay: 0ms; }
+  .dial-anchor-leave-active { transition: opacity 200ms; }
+}
 .fit-enter-active, .fit-leave-active { transition: opacity 260ms var(--gallery-ease); }
 .fit-enter-from, .fit-leave-to { opacity: 0; }
 .favorite-hidden {
