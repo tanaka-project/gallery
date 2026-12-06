@@ -9,7 +9,7 @@ import layoutIcon from '@/assets/gallery/layout.svg'
 
 // A compact state of the grid's appearance beside a page title. It opens the
 // gallery appearance controls in a popout.
-const { square } = useGalleryLayout()
+const { square, columns } = useGalleryLayout()
 const open = ref(false)
 const root = ref<HTMLElement>()
 const trigger = ref<HTMLButtonElement>()
@@ -17,7 +17,7 @@ const route = useRoute()
 const blurredLetters = computed(() => ratingOptions
   .filter((option) => blurredRatings.value.includes(option.value))
   .map((option) => option.danbooru.toUpperCase()))
-const label = computed(() => `Gallery appearance: ${square.value ? 'square' : 'original'} previews, ` +
+const label = computed(() => `Gallery appearance: ${columns.value} per row, ${square.value ? 'square' : 'original'} previews, ` +
   (blurredLetters.value.length ? `${blurredLetters.value.length} blurred ${blurredLetters.value.length === 1 ? 'rating' : 'ratings'}` : 'nothing blurred'))
 
 function close(restoreFocus = false) {
@@ -40,7 +40,7 @@ watch(() => route.fullPath, () => close())
       @click="open = !open"
     >
       <img :src="layoutIcon" alt="">
-      <span class="options-shape" :class="{ 'options-shape-square': square }" aria-hidden="true" />
+      <span class="options-shape" :class="{ 'options-shape-square': square }" aria-hidden="true">{{ columns }}</span>
       <span v-if="blurredLetters.length" class="options-blur">
         <RatingStateIcon state="blur" />
         {{ blurredLetters.join('') }}
@@ -66,17 +66,26 @@ watch(() => route.fullPath, () => close())
   height: 1.1rem;
 }
 
-/* Original previews draw as a tall tile, square ones as a square. */
+/* The tiles in a row: the count drawn inside a tall tile for original
+   previews, or inside a square. */
 .options-shape {
-  width: 0.6rem;
-  height: 0.85rem;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 0.95rem;
+  height: 1.25rem;
   border: 2px solid currentColor;
-  border-radius: 3px;
-  transition: height 200ms var(--gallery-ease);
+  border-radius: 4px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transition: width 200ms var(--gallery-ease), height 200ms var(--gallery-ease);
 }
 
 .options-shape-square {
-  height: 0.6rem;
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 .options-blur {

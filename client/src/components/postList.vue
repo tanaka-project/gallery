@@ -3,7 +3,7 @@ import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted,
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { Fidelity } from '@/types/common'
-import { masonry, thumbnailRange, visibleTiles, type GalleryEntry, type GalleryPosition, type Tile } from '@/modules/galleryLayout'
+import { columnRange, gridWidth, liveColumns, masonry, sizeForColumns, visibleTiles, type GalleryEntry, type GalleryPosition, type Tile } from '@/modules/galleryLayout'
 import { activePostTransition, galleryHandoff, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { postBoard } from '@/modules/boards'
 import { blurredRatings } from '@/modules/preferences'
@@ -19,7 +19,17 @@ const grid = ref<HTMLElement>()
 const width = ref(0)
 const viewport = ref({ top: 0, height: window.innerHeight })
 const focused = ref<number>()
-const layout = computed(() => masonry(props.entries, width.value, size.value, props.gap, square.value))
+const layout = computed(() => masonry(props.entries, width.value, size.value, props.gap, square.value, liveColumns.value))
+// While the count moves the tiles follow without easing, and the grid clips
+// the outer columns until the settling animation has brought them back in.
+const clipped = ref(false)
+let unclip = 0
+watch(liveColumns, (live) => {
+  clearTimeout(unclip)
+  if (live !== undefined) clipped.value = true
+  else unclip = window.setTimeout(() => { clipped.value = false }, 320)
+})
+onUnmounted(() => clearTimeout(unclip))
 // Posts from All boards and from albums name their board, since IDs repeat
 // across boards.
 function entryBoard(entry: GalleryEntry) {
@@ -49,6 +59,7 @@ function measure() {
   const top = -rect.top
   const previousTop = viewport.value.top
   width.value = rect.width
+  gridWidth.value = rect.width
   viewport.value = { top, height }
   if (props.restore || top + height <= 0 || !layout.value.tiles.length) return
   const scan = Math.max(0, top + (window.innerWidth > 1024 ? 84 : 1))
@@ -202,13 +213,13 @@ function fingerDistance(touches: TouchList) {
   return { distance: Math.hypot(x, y), vertical: Math.abs(x) <= Math.abs(y) * 0.4 }
 }
 
-let pinch: { distance: number; vertical: boolean; size: number } | undefined
+let pinch: { distance: number; vertical: boolean; columns: number } | undefined
 function startPinch(event: TouchEvent) {
   if (event.touches.length === 1 && !pinch) skipTap = 0
   if (event.touches.length !== 2) return
   const start = fingerDistance(event.touches)
   if (start.distance < 12) return
-  pinch = { ...start, size: size.value }
+  pinch = { ...start, columns: layout.value.columns.length }
   skipTap = Infinity
 }
 
@@ -217,31 +228,49 @@ function movePinch(event: TouchEvent) {
   if (event.cancelable) event.preventDefault()
   const { distance } = fingerDistance(event.touches)
   const scale = distance / pinch.distance
-  if (pinch.vertical) {
-    reshape(scale)
-  } else {
-    size.value = Math.max(thumbnailRange.min, Math.min(thumbnailRange.max, Math.round(pinch.size * scale)))
-  }
+  if (pinch.vertical) reshape(scale)
+  else follow(pinch.columns / scale)
 }
 
 function endPinch() {
   if (!pinch) return
+  if (!pinch.vertical) settle(pinch.columns)
   pinch = undefined
   skipTap = performance.now() + 350
+}
+
+// Spreading the fingers widens the tiles continuously: the grid shows a
+// fractional column count until the fingers lift, then settles on a whole
+// one. A third of a column toward the next count is enough to reach it.
+function columnLimits() {
+  const range = columnRange(width.value, props.gap)
+  return { min: range.min, max: Math.max(range.min, Math.min(range.max, props.entries.length)) }
+}
+function follow(columns: number) {
+  const { min, max } = columnLimits()
+  // Past the ends the grid gives a little and springs back.
+  const soft = columns < min ? min - (min - columns) * 0.25 : columns > max ? max + (columns - max) * 0.25 : columns
+  liveColumns.value = Math.max(min - 0.3, Math.min(max + 0.3, soft))
+}
+function settle(from: number) {
+  const live = liveColumns.value
+  if (live === undefined) return
+  const { min, max } = columnLimits()
+  const target = live < from ? Math.floor(live + 0.3) : live > from ? Math.ceil(live - 0.3) : from
+  size.value = sizeForColumns(width.value, props.gap, Math.max(min, Math.min(max, target)))
+  liveColumns.value = undefined
 }
 
 // Trackpad pinches resize thumbnails too: ctrl+wheel in Chrome and Firefox,
 // gesture events in Safari. A trackpad reports no pinch direction, so Shift
 // stands in for the vertical touch pinch: pinching in squares the tiles and
 // pinching out restores their shape.
-function resize(next: number) {
-  size.value = Math.max(thumbnailRange.min, Math.min(thumbnailRange.max, Math.round(next)))
-}
 function reshape(scale: number) {
   if (scale > 1.18) square.value = false
   if (scale < 0.85) square.value = true
 }
-let trackpadSize = 0
+let trackpadFrom: number | undefined
+let trackpadTimer = 0
 let trackpadShape = 1
 useEventListener(grid, 'wheel', (event: WheelEvent) => {
   if (!event.ctrlKey) return
@@ -254,31 +283,39 @@ useEventListener(grid, 'wheel', (event: WheelEvent) => {
     if (trackpadShape > 1.18 || trackpadShape < 0.85) trackpadShape = 1
     return
   }
-  trackpadSize = trackpadSize || size.value
-  trackpadSize = Math.max(thumbnailRange.min, Math.min(thumbnailRange.max, trackpadSize * Math.exp(-delta / 200)))
-  resize(trackpadSize)
+  const from = trackpadFrom ??= layout.value.columns.length
+  follow((liveColumns.value ?? from) * Math.exp(delta / 200))
+  // Wheel events have no end, so a short pause stands for lifting the fingers.
+  clearTimeout(trackpadTimer)
+  trackpadTimer = window.setTimeout(() => {
+    settle(from)
+    trackpadFrom = undefined
+  }, 160)
 }, { passive: false })
-useEventListener(grid, 'mousemove', () => {
-  trackpadSize = 0
-  trackpadShape = 1
-}, { passive: true })
-let gestureSize = 0
+useEventListener(grid, 'mousemove', () => { trackpadShape = 1 }, { passive: true })
+let gestureFrom = 0
 useEventListener(grid, 'gesturestart', (event: Event) => {
   event.preventDefault()
-  gestureSize = size.value
+  gestureFrom = layout.value.columns.length
 })
 useEventListener(grid, 'gesturechange', (event: Event) => {
   event.preventDefault()
   const gesture = event as Event & { scale: number; shiftKey?: boolean }
   if (gesture.shiftKey) reshape(gesture.scale)
-  else resize(gestureSize * gesture.scale)
+  else follow(gestureFrom / gesture.scale)
 })
+useEventListener(grid, 'gestureend', (event: Event) => {
+  event.preventDefault()
+  settle(gestureFrom)
+})
+onUnmounted(() => clearTimeout(trackpadTimer))
 </script>
 
 <template>
   <div
     ref="grid"
     class="post-masonry"
+    :class="{ 'is-live': liveColumns !== undefined, 'is-clipped': clipped }"
     :aria-label="label ?? 'Posts'"
     :style="{ height: layout.height + 'px' }"
     @touchstart.passive="startPinch"
@@ -338,6 +375,14 @@ useEventListener(grid, 'gesturechange', (event: Event) => {
     --tile-scale: var(--tile-lift-scale, 1);
     box-shadow: var(--tile-lift-shadow, none);
   }
+}
+
+.post-masonry.is-clipped {
+  overflow-x: clip;
+}
+
+.post-masonry.is-live > :deep(.post-tile), .post-masonry.is-live > .tile-overlay {
+  transition: none;
 }
 
 .tile-overlay {
