@@ -286,6 +286,25 @@ them, and the module-level refs stay as the single source. Returning from a post
 restores the scroll position; these pages are not kept alive, so the return
 has no tile morph. Pins and album covers keep their own strip and stack.
 
+**Changed (2026-12-06), grid density.** The stored thumbnail size is the
+widest a tile may be; the grid fits as many columns as that allows and
+stretches them. Sizes between two counts drew the same grid, so dragging the
+slider or pinching did nothing until a count changed and then jumped. The
+size slider (`GalleryAppearance`) now steps through the column counts that
+the 100–640 px range allows at the grid's width (larger tiles to the right,
+a mark per count) and stores a size in the middle of the chosen count's span,
+so it still adapts to the screen. While the slider, a touch pinch, ctrl+wheel
+or a Safari gesture moves, `liveColumns` holds a fractional count: the grid
+draws whole columns at that fraction of the width, centred, clips the outer
+ones and drops the tile easing, so tiles follow the fingers continuously.
+Releasing settles on a whole count with the usual 280 ms easing; a third of a
+column toward the next count reaches it, and the ends give a little. Ctrl+wheel
+settles after a 160 ms pause. The shape switch is a pair of small glyph radios
+beside the slider's title, and the `GalleryOptions` pill draws the column count
+inside the shape glyph. Verified in desktop WebKit (Yab) with synthetic slider
+input, ctrl+wheel and two-finger `TouchEvent`s; not yet tried on a phone or a
+real trackpad.
+
 ## Board requests, challenges, and authentication
 
 **Observed.** A fresh browser visiting Safebooru can get a response without

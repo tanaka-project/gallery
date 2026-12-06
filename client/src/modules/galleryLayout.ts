@@ -1,4 +1,4 @@
-import { computed, inject } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useSessionStorage } from '@vueuse/core'
 import type { Post } from '@/modules/safebooru'
 import { isMobileKey } from '@/types/symbols'
@@ -25,8 +25,26 @@ export function useGalleryLayout() {
     set: (value: number) => { (mobile?.value ? mobileSize : desktopSize).value = value }
   })
   const gap = computed(() => mobile?.value ? 12 : 14)
-  return { size, square, gap, mobile }
+  // The controls sit outside the grid, so they count columns on the width the
+  // grid last measured.
+  const width = computed(() => gridWidth.value || Math.max(0, document.documentElement.clientWidth - 32))
+  const columns = computed(() => columnCount(width.value, size.value, gap.value))
+  const range = computed(() => columnRange(width.value, gap.value))
+  function setColumns(count: number) {
+    size.value = sizeForColumns(width.value, gap.value, count)
+  }
+  return { size, square, gap, mobile, columns, range, setColumns }
 }
+
+/** The width of the grid on screen, measured by `PostList`. */
+export const gridWidth = ref(0)
+
+/**
+ * A column count between whole steps while a pinch or the size slider moves.
+ * The grid follows it and keeps its tiles at that width, clipping the column
+ * at each edge; releasing settles on a whole count.
+ */
+export const liveColumns = ref<number>()
 
 export interface GalleryPosition {
   id: number
@@ -64,9 +82,33 @@ export interface Tile extends GalleryEntry {
 
 export const thumbnailRange = { min: 100, max: 640 }
 
-export function masonry(entries: GalleryEntry[], width: number, size: number, gap: number, square: boolean) {
-  const count = Math.max(1, Math.min(entries.length, Math.floor((width + gap) / (size + gap))))
-  const columnWidth = Math.max(0, (width - gap * (count - 1)) / count)
+// The stored size is the widest a tile may be; the grid fits as many columns
+// as that allows and stretches them to the width. Sizes between two counts
+// draw the same grid, so the controls step through counts instead.
+export function columnCount(width: number, size: number, gap: number) {
+  return Math.max(1, Math.floor((width + gap) / (size + gap)))
+}
+
+/** The column counts the thumbnail size range allows at this width. */
+export function columnRange(width: number, gap: number) {
+  const max = columnCount(width, thumbnailRange.min, gap)
+  return { min: Math.min(max, columnCount(width, thumbnailRange.max, gap)), max }
+}
+
+/** A size in the middle of a column count's span, so small resizes keep it. */
+export function sizeForColumns(width: number, gap: number, count: number) {
+  const column = (n: number) => (width - gap * (n - 1)) / n
+  const size = (column(count) + column(count + 1)) / 2
+  return Math.round(Math.max(thumbnailRange.min, Math.min(thumbnailRange.max, size)))
+}
+
+export function masonry(entries: GalleryEntry[], width: number, size: number, gap: number, square: boolean, live?: number) {
+  // A live count draws whole columns as wide as that fraction of the width
+  // allows, centred, so the outer ones run past the edges.
+  const span = live ?? Math.max(1, Math.min(entries.length, columnCount(width, size, gap)))
+  const count = Math.max(1, Math.ceil(span - 0.001))
+  const columnWidth = Math.max(0, (width - gap * (span - 1)) / span)
+  const offset = live === undefined ? 0 : (width - count * columnWidth - gap * (count - 1)) / 2
   const columns = Array.from({ length: count }, () => [] as Tile[])
   const bottoms = columns.map(() => 0)
   const tiles = entries.map((entry, index): Tile => {
@@ -74,7 +116,7 @@ export function masonry(entries: GalleryEntry[], width: number, size: number, ga
     const { width, height } = entry.post.dimensions
     const ratio = !square && width > 0 && height > 0 ? height / width : 1
     const tile = {
-      ...entry, index, left: column * (columnWidth + gap), top: bottoms[column],
+      ...entry, index, left: offset + column * (columnWidth + gap), top: bottoms[column],
       width: columnWidth, height: columnWidth * ratio
     }
     columns[column].push(tile)
