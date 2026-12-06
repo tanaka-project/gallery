@@ -1043,3 +1043,41 @@ Verified in Yab at 1280 px with a mouse and the keyboard: the card opened
 followed a focused tile through a scroll, closed on Escape and on a mouse
 scroll, and stayed off with the switch off. Not checked yet: reduced motion,
 Safari's backdrop under the scale spring, and a physical pen or iPad pointer.
+
+## Tag tools and the wiki card
+
+On 2026-12-06 each tag on the post page gained three controls: `?` opens the
+tag's wiki, `+` adds the tag to the search and `−` excludes it. Post links
+carry the gallery's query (board, tags, filters), so `+` and `−` edit the
+search the post was opened from and keep its board and filters; a post opened
+on its own starts a new search on its board. Each control toggles: when the
+search already has the tag, or its exclusion, the control is tinted and a
+click removes it (`toggleSearchTerm` in `modules/searchQuery.ts`, links in
+`modules/tagSearchLinks.ts`). They are router links, so a middle click opens
+the search in a new tab.
+
+The wiki is a card, not a route (`components/tagWiki.vue`): a modal
+`<dialog>` centred under the header on desktop and a bottom sheet under
+640 px. A card keeps the post, its zoom and the gallery return path in place,
+and wiki pages are short. Links to other wiki pages open inside the card with
+a back button; a modifier click opens them on the board. Search and post
+links in the text leave the post, and the card closes on any route change.
+`closedby="any"` gives light dismiss, with a backdrop-click fallback for
+Safari. Shortcuts pause while it is open, and the post page ignores Escape
+from inside a dialog.
+
+Boards read the page by exact title: Danbooru `/wiki_pages.json?search[title]`,
+Moebooru `/wiki.json?query` filtered to the exact title. The board relay
+allows both paths (`allowedBoardPath`). Pages are cached for the session.
+`modules/dtext.ts` reads the DText subset tag wikis use (paragraphs, `h1.`–`h6.`,
+`*` lists, `[[title|label]]` with the `[[title (qualifier)|]]` shorthand,
+`{{tags}}`, `"label":url`, bare URLs, `post #id`, `[b] [i] [u] [s] [tn]
+[spoiler]`, `[quote]`, `[expand]`, `[code]`; table markup is dropped) into a
+tree that `components/dtext.vue` renders as Vue nodes. Board text never goes
+through `v-html`, and only http(s) and board-relative links become links.
+
+Verified: typecheck, build, Go tests, and the parser on the live Danbooru
+`hatsune_miku` and yande.re `bottle_miku` bodies. Not checked in a browser
+yet: the card on desktop and phone widths, Safari's backdrop fallback, the
+relay path for a board without CORS, and keyboard order through the tag tools
+(three extra tab stops per tag).

@@ -157,6 +157,11 @@ function mediaFixer(apiBase: string, base: string) {
 
 type Adapter = DanbooruBoard | Moebooru
 
+/** Wiki titles are tag names: lower case, with underscores for spaces. */
+export function wikiTitle(value: string) {
+  return value.trim().toLowerCase().replace(/\s+/g, '_')
+}
+
 // listed: the board is in the signed-in user's server list. Other boards relay
 // through the linked-board route, which also needs a Tanaka session.
 function connectBoard(definition: BoardDefinition, listed: boolean) {
@@ -195,6 +200,16 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
     },
     posts: (tags: string[], limit: number) => readPosts((adapter) => adapter.posts({ tags, limit })),
     postUrl: (postId: number) => base + (danbooru ? '/posts/' : '/post/show/') + postId,
+    wikiUrl: (title: string) => base + (danbooru ? '/wiki_pages/' : '/wiki/show?title=') + encodeURIComponent(title),
+    /** The wiki page titled exactly like the tag, or undefined when the board has none. */
+    async wiki(title: string) {
+      const wanted = wikiTitle(title)
+      const { value } = await read((adapter) => danbooru
+        ? adapter.wikis({ title: wanted })
+        // Moebooru only searches; the exact page is picked from the matches.
+        : adapter.wikis({ contentMatches: wanted }))
+      return value.find((page) => wikiTitle(page.title) === wanted && page.active !== false)
+    },
     suggestTags: danbooru
       ? async (query: string, signal: AbortSignal) => (await read((adapter) => (adapter as DanbooruBoard).suggestTags(query, signal), signal)).value
       : undefined,
@@ -254,6 +269,8 @@ const everywhere = computed(() => {
     post: (): Promise<Post> => Promise.reject(new Error('Open a post from its own board.')),
     posts: async (): Promise<Post[]> => [],
     postUrl: () => '',
+    wikiUrl: () => '',
+    wiki: async () => undefined,
     suggestTags: suggester?.suggestTags,
     async searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {
       if (typeof page !== 'number') throw new TypeError('All boards use numbered pages.')

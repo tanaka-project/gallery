@@ -44,6 +44,26 @@ export function canonicalTag(value: string, excluded = false) {
   return (excluded || value.trim().startsWith('-') ? '-' : '') + name
 }
 
+/**
+ * Toggles a tag in a search: included adds or drops "tag", excluded adds or
+ * drops "-tag". Adding one form replaces the other.
+ */
+export function toggleSearchTerm(terms: string[], tag: string, excluded: boolean) {
+  const name = tagName(tag)
+  const wanted = (excluded ? '-' : '') + name
+  const present = terms.includes(wanted)
+  const rest = terms.filter((term) => tagName(term) !== name)
+  return present ? rest : [...rest, wanted]
+}
+
+/** Whether a search includes the tag (1), excludes it (-1) or leaves it out (0). */
+export function searchTermState(terms: string[], tag: string) {
+  const name = tagName(tag)
+  if (terms.includes(name)) return 1
+  if (terms.includes('-' + name)) return -1
+  return 0
+}
+
 function positiveDimension(value: unknown) {
   if (typeof value !== 'string' && typeof value !== 'number') return
   const text = String(value).trim()

@@ -38,6 +38,8 @@ import sourceIcon from '@/assets/gallery/source.svg'
 import scoreIcon from '@/assets/gallery/score.svg'
 import heartIcon from '@/assets/favorite-heart.svg'
 import compactHeart from '@/assets/gallery/favorite-compact.svg'
+import TagWiki from '@/components/tagWiki.vue'
+import { useTagSearchLinks } from '@/modules/tagSearchLinks'
 
 const route = useRoute()
 const router = useRouter()
@@ -57,6 +59,15 @@ const board = computed(() => {
   const found = resolveBoard(boardKey.value)
   return found && !found.aggregate ? found : undefined
 })
+const tagSearch = useTagSearchLinks(boardKey)
+const tagWiki = ref<InstanceType<typeof TagWiki>>()
+
+function searchLabel(tag: string, excluded: boolean) {
+  const state = tagSearch.state(tag)
+  if (excluded) return state === -1 ? 'Stop excluding from search' : 'Exclude from search'
+  return state === 1 ? 'Remove from search' : 'Add to search'
+}
+
 const boardName = computed(() => board.value?.label ?? boardKey.value.replaceAll('~', '/'))
 const post = ref<Post>()
 const loading = ref(false)
@@ -409,7 +420,7 @@ function back() {
 
 function keyboard(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented ||
-      (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, .chrome-wrapper'))) return
+      (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, dialog, .chrome-wrapper'))) return
   if (zoomed.value) zoom.reset(true)
   else if (mobile?.value && inDetails.value) stage.value?.scrollIntoView({ behavior: 'smooth' })
   else void back()
@@ -785,11 +796,33 @@ useShortcuts({
           <h3 :id="`tags-${group.key}`" class="tag-category-title">{{ group.label }}</h3>
           <ul class="post-tags">
             <li v-for="tag in group.tags" :key="tag" :class="`tag-${group.key}`">
-              <RouterLink :to="galleryLink(boardKey, { tags: tag })">{{ displayTag(tag) }}</RouterLink>
+              <RouterLink class="tag-name" :to="galleryLink(boardKey, { tags: tag })">{{ displayTag(tag) }}</RouterLink>
+              <span class="tag-tools">
+                <button
+                  type="button"
+                  :aria-label="`Wiki: ${displayTag(tag)}`"
+                  title="Wiki"
+                  aria-haspopup="dialog"
+                  @click="tagWiki?.show(tag, group.key)"
+                >?</button>
+                <RouterLink
+                  :class="{ 'is-on': tagSearch.state(tag) === 1 }"
+                  :to="tagSearch.link(tag, false)"
+                  :aria-label="`${searchLabel(tag, false)}: ${displayTag(tag)}`"
+                  :title="searchLabel(tag, false)"
+                >+</RouterLink>
+                <RouterLink
+                  :class="{ 'is-on': tagSearch.state(tag) === -1 }"
+                  :to="tagSearch.link(tag, true)"
+                  :aria-label="`${searchLabel(tag, true)}: ${displayTag(tag)}`"
+                  :title="searchLabel(tag, true)"
+                >−</RouterLink>
+              </span>
             </li>
           </ul>
         </section>
       </section>
+      <TagWiki ref="tagWiki" :board="board" :board-key="boardKey" />
     </template>
   </article>
 </template>
@@ -1024,8 +1057,36 @@ useShortcuts({
 .tag-group + .tag-group { margin-block-start: 1rem; }
 .tag-group .tag-category-title { margin-block-end: 0.2rem; }
 .post-tags { margin: 0; }
-.post-tags li { margin-block: 0.15rem; }
-.post-tags a { display: inline-block; padding-block: 0.25rem; text-decoration: none; font-weight: 700; }
+.post-tags li { display: flex; align-items: center; gap: 0.5rem; margin-block: 0.15rem; }
+.post-tags .tag-name { flex: 1; min-width: 0; padding-block: 0.25rem; text-decoration: none; font-weight: 700; overflow-wrap: anywhere; }
+/* Wiki, add and exclude: quiet beside the tag, clear on its row's hover. */
+.tag-tools { display: flex; flex: none; gap: 0.15rem; }
+.tag-tools > * {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: hsl(var(--text-muted));
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1;
+  text-decoration: none;
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 150ms, background-color 150ms, color 150ms;
+}
+/* A finger-sized target without spacing the rows apart. */
+.tag-tools > *::before { content: ''; position: absolute; inset: -0.35rem -0.1rem; }
+.post-tags li:is(:hover, :focus-within) .tag-tools > * { opacity: 1; }
+.tag-tools > :is(:hover, :focus-visible) { background: var(--layer-hover, hsl(var(--neutral-light) / 8%)); color: hsl(var(--neutral-light)); }
+.tag-tools > .is-on { opacity: 1; background: var(--fill-tint); color: hsl(var(--primary-text)); }
+@media (hover: none) { .tag-tools > * { opacity: 0.85; } }
 a { color: inherit; }
 .detail-more, .favorite-compact {
   position: fixed;
