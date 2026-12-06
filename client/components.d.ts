@@ -39,5 +39,6 @@ declare module 'vue' {
     UiPanelHome: typeof import('./src/components/panels/uiPanelHome.vue')['default']
     UiPanelSearch: typeof import('./src/components/panels/uiPanelSearch.vue')['default']
     VaultUnlock: typeof import('./src/components/vaultUnlock.vue')['default']
+    ZoomDial: typeof import('./src/components/zoomDial.vue')['default']
   }
 }
