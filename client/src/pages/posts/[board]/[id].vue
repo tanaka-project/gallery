@@ -117,7 +117,9 @@ function stagePointerDown(event: PointerEvent) {
   tap = event.pointerType === 'mouse' ? undefined : { x: event.clientX, y: event.clientY, time: performance.now() }
 }
 function stagePointerMove(event: PointerEvent) {
-  if (event.pointerType === 'mouse') showFit()
+  if (event.pointerType !== 'mouse') return
+  showFit()
+  if (dialVisible.value) placeDial({ x: event.clientX, y: event.clientY })
 }
 function stagePointerUp(event: PointerEvent) {
   if (tap && performance.now() - tap.time < 350 && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 10) showFit()
@@ -147,8 +149,10 @@ function imageDoubleClick(event: MouseEvent) {
   step({ x: event.clientX, y: event.clientY })
 }
 
-// The zoom dial appears at the point a zoom goes to, follows it when it moves
-// away, and fades 0.9 s after the last zoom, or after a pinch ends.
+// The zoom dial appears at the point a zoom goes to and fades 0.9 s after the
+// last zoom, or after a pinch ends. While it shows it sticks to the mouse
+// pointer even between zooms; a pinch moves it only once the midpoint has
+// moved 48px, so it does not tremble between the fingers.
 const dial = ref<{ x: number; y: number; native?: number; max: number; from: number }>()
 const dialVisible = ref(false)
 let dialTimer: ReturnType<typeof setTimeout> | undefined
@@ -162,23 +166,26 @@ function hideDialSoon() {
     settledScale = zoom.scale.value
   }, 900)
 }
-watch(zoom.activity, () => {
+function placeDial(point: { x: number; y: number }) {
   const rect = stage.value?.getBoundingClientRect()
-  const point = zoom.focus.value
-  if (!rect || !point || video.value) return
-  const moved = !dialFocus || Math.hypot(point.x - dialFocus.x, point.y - dialFocus.y) > 48
-  if (!dialVisible.value || moved) {
-    const reach = 108
-    const within = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
-    dialFocus = point
-    dial.value = {
-      x: within(point.x - rect.left, reach, rect.width - reach),
-      y: within(point.y - rect.top, reach, rect.height - 24),
-      native: zoom.nativeScale(),
-      max: zoom.maxScale(),
-      from: dialVisible.value ? dial.value?.from ?? settledScale : settledScale
-    }
+  if (!rect) return
+  // The dial's arc reaches about 150px above and beside the point.
+  const reach = 150
+  const within = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
+  dialFocus = point
+  dial.value = {
+    x: within(point.x - rect.left, reach, rect.width - reach),
+    y: within(point.y - rect.top, reach, rect.height - 24),
+    native: zoom.nativeScale(),
+    max: zoom.maxScale(),
+    from: dialVisible.value ? dial.value?.from ?? settledScale : settledScale
   }
+}
+watch(zoom.activity, () => {
+  const point = zoom.focus.value
+  if (!point || video.value) return
+  const moved = !dialFocus || Math.hypot(point.x - dialFocus.x, point.y - dialFocus.y) > 48
+  if (!dialVisible.value || moved) placeDial(point)
   dialVisible.value = true
   hideDialSoon()
 })

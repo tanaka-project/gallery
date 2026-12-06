@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 // A zoom dial in the manner of a camera's zoom ring. An arc sits above the
 // point the zoom goes to, a fixed mark at its top, and a logarithmic scale
@@ -23,6 +23,8 @@ const degreesPerOctave = 38
 const visibleDegrees = 74
 const pad = 34
 const size = (radius + pad) * 2
+// Drawn larger than its viewBox, so strokes, type and glow grow together.
+const magnify = 1.4
 const center = size / 2
 
 // The shown value glides toward the zoom in log space.
@@ -100,8 +102,9 @@ const ticks = computed(() => marks.value.flatMap((mark) => {
   if (!opacity) return []
   const inner = polar(angle, radius)
   const outer = polar(angle, radius + (mark.kind ? 12 : mark.major ? 9 : 5))
-  const text = polar(angle, radius + 22)
-  return [{ ...mark, angle, opacity, inner, outer, text }]
+  const text = polar(angle, radius + (mark.kind === 'native' ? 28 : 22))
+  const gem = polar(angle, radius + 17)
+  return [{ ...mark, angle, opacity, inner, outer, text, gem }]
 }))
 
 // The track between fit and the maximum, cut to the visible part.
@@ -124,100 +127,118 @@ const readout = computed(() => {
   }
   return { text: `${scale.toFixed(1)}×`, native: false }
 })
-// A dark band behind the scale, like the rubber ring of a lens, keeps the
-// ticks readable on light pictures.
-const bandRadius = radius + 13
-const bandStart = polar(-visibleDegrees + 6, bandRadius)
-const bandEnd = polar(visibleDegrees - 6, bandRadius)
-const band = `M ${bandStart.x} ${bandStart.y} A ${bandRadius} ${bandRadius} 0 0 1 ${bandEnd.x} ${bandEnd.y}`
-const mark = polar(0, radius - 6)
-const markEnd = polar(0, radius + 8)
-const readoutAt = polar(0, radius - 22)
+// The mark at the top: a glowing chevron pointing down at the scale.
+const tip = polar(0, radius - 3)
+const chevron = `M ${tip.x - 5} ${tip.y - 13} L ${tip.x} ${tip.y - 4} L ${tip.x + 5} ${tip.y - 13}`
+const markStart = polar(0, radius - 4)
+const markEnd = polar(0, radius + 7)
+const readoutAt = polar(0, radius - 24)
+const id = useId().replace(/[^\w-]/g, '')
+const glow = `zoom-dial-glow-${id}`
+const sunset = `zoom-dial-sunset-${id}`
+const diamond = (point: { x: number; y: number }) => `M ${point.x} ${point.y - 3.5} L ${point.x + 3.5} ${point.y} L ${point.x} ${point.y + 3.5} L ${point.x - 3.5} ${point.y} Z`
 </script>
 
 <template>
-  <svg class="zoom-dial" :width="size" :height="size" :viewBox="`0 0 ${size} ${size}`" aria-hidden="true">
-    <defs>
-      <filter id="zoom-dial-shadow" x="-20%" y="-20%" width="140%" height="140%">
-        <feDropShadow dx="0" dy="0" stdDeviation="1" flood-color="#000" flood-opacity="0.85" />
-      </filter>
-    </defs>
-    <path class="dial-band" :d="band" />
-    <g filter="url(#zoom-dial-shadow)">
-      <path v-if="track" class="dial-track" :d="track" />
-      <g v-for="tick in ticks" :key="tick.scale" :opacity="tick.opacity" :class="tick.kind && `dial-${tick.kind}`">
-        <line class="dial-tick" :class="{ 'is-major': tick.major }" :x1="tick.inner.x" :y1="tick.inner.y" :x2="tick.outer.x" :y2="tick.outer.y" />
-        <text
-          v-if="tick.label"
-          class="dial-label"
-          :x="tick.text.x"
-          :y="tick.text.y"
-          :transform="`rotate(${tick.angle} ${tick.text.x} ${tick.text.y})`"
-        >{{ tick.label }}</text>
+  <div class="zoom-dial" :style="{ '--dial-size': `${size * magnify}px`, '--dial-radius': `${radius * magnify}px` }">
+    <svg :width="size * magnify" :height="size * magnify" :viewBox="`0 0 ${size} ${size}`" aria-hidden="true">
+      <defs>
+        <!-- Bloom: the strokes twice blurred under themselves, like a lit HUD. -->
+        <filter :id="glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="2.4" result="wide" />
+          <feGaussianBlur in="SourceGraphic" stdDeviation="0.8" result="near" />
+          <feMerge>
+            <feMergeNode in="wide" />
+            <feMergeNode in="near" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        <!-- Sunset down the dial: lux at the top, the primary pink toward the ends. -->
+        <linearGradient :id="sunset" gradientUnits="userSpaceOnUse" x1="0" :y1="center - radius - 26" x2="0" :y2="center - radius * 0.2">
+          <stop offset="0" class="sun-top" />
+          <stop offset="0.45" class="sun-mid" />
+          <stop offset="1" class="sun-low" />
+        </linearGradient>
+      </defs>
+      <g :filter="`url(#${glow})`" :stroke="`url(#${sunset})`" :fill="`url(#${sunset})`">
+        <path v-if="track" class="dial-track" :d="track" />
+        <g v-for="tick in ticks" :key="tick.scale" :opacity="tick.opacity" :class="tick.kind && `dial-${tick.kind}`">
+          <line class="dial-tick" :class="{ 'is-major': tick.major }" :x1="tick.inner.x" :y1="tick.inner.y" :x2="tick.outer.x" :y2="tick.outer.y" />
+          <path v-if="tick.kind === 'native'" class="dial-gem" :d="diamond(tick.gem)" />
+          <text
+            v-if="tick.label"
+            class="dial-label"
+            :x="tick.text.x"
+            :y="tick.text.y"
+            :transform="`rotate(${tick.angle} ${tick.text.x} ${tick.text.y})`"
+          >{{ tick.label }}</text>
+        </g>
+        <line class="dial-mark" :x1="markStart.x" :y1="markStart.y" :x2="markEnd.x" :y2="markEnd.y" />
+        <path class="dial-chevron" :d="chevron" />
+        <g class="dial-readout" :class="{ 'is-native': readout.native }">
+          <rect :x="readoutAt.x - 28" :y="readoutAt.y - 10" width="56" height="20" rx="10" />
+          <text :x="readoutAt.x" :y="readoutAt.y">{{ readout.text }}</text>
+        </g>
       </g>
-      <line class="dial-mark" :x1="mark.x" :y1="mark.y" :x2="markEnd.x" :y2="markEnd.y" />
-    </g>
-    <foreignObject :x="readoutAt.x - 40" :y="readoutAt.y - 11" width="80" height="22">
-      <div class="dial-readout" :class="{ 'is-native': readout.native }">{{ readout.text }}</div>
-    </foreignObject>
-  </svg>
+    </svg>
+  </div>
 </template>
 
 <style scoped>
 .zoom-dial {
+  position: relative;
+  width: var(--dial-size);
+  height: var(--dial-size);
+  pointer-events: none;
+}
+/* A shadow that fades to nothing behind the arc, so the lit strokes read on
+   light pictures without a visible shape of their own. */
+.zoom-dial::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(50% - var(--dial-radius) * 0.78);
+  width: calc(var(--dial-radius) * 2 + 120px);
+  height: calc(var(--dial-radius) + 120px);
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, hsl(var(--compl-background) / 92%), hsl(var(--compl-background) / 78%) 38%, hsl(var(--compl-background) / 45%) 62%, hsl(var(--compl-background) / 14%) 84%, transparent);
+}
+svg {
+  position: relative;
   display: block;
   overflow: visible;
-  pointer-events: none;
   font-family: inherit;
 }
-.dial-band {
-  fill: none;
-  stroke: hsl(var(--compl-background) / 42%);
-  stroke-width: 34;
-  stroke-linecap: round;
-}
-.dial-track {
-  fill: none;
-  stroke: hsl(var(--neutral-light) / 35%);
-  stroke-width: 1.5;
-}
-.dial-tick {
-  stroke: hsl(var(--neutral-light) / 80%);
-  stroke-width: 1.25;
-  stroke-linecap: round;
-}
-.dial-tick.is-major { stroke: hsl(var(--neutral-light)); stroke-width: 1.75; }
+.sun-top { stop-color: hsl(var(--lux)); }
+.sun-mid { stop-color: hsl(var(--primary-light)); }
+.sun-low { stop-color: hsl(var(--primary-dark)); }
+.dial-track { fill: none; stroke-width: 1.2; opacity: 0.6; }
+.dial-tick { fill: none; stroke-width: 1.4; stroke-linecap: round; opacity: 0.9; }
+.dial-tick.is-major { stroke-width: 2; opacity: 1; }
 .dial-label {
-  fill: hsl(var(--neutral-light));
-  font-size: 10px;
+  stroke: none;
+  font-size: 10.5px;
   font-weight: 700;
+  letter-spacing: 0.06em;
   text-anchor: middle;
   dominant-baseline: central;
-}
-.dial-fit .dial-label { fill: hsl(var(--text-muted)); }
-.dial-native .dial-tick { stroke: hsl(var(--lux)); stroke-width: 2.25; }
-.dial-native .dial-label { fill: hsl(var(--lux)); }
-.dial-mark {
-  stroke: hsl(var(--primary-light));
-  stroke-width: 2.5;
-  stroke-linecap: round;
-}
-.dial-readout {
-  display: grid;
-  place-items: center;
-  width: fit-content;
-  height: 100%;
-  margin-inline: auto;
-  padding-inline: 0.55rem;
-  border-radius: 999px;
-  background: var(--fill-glass, hsl(var(--compl-background) / 72%));
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  color: hsl(var(--neutral-light));
-  font-size: 0.72rem;
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
-.dial-readout.is-native { color: hsl(var(--lux)); }
+.dial-fit .dial-label { opacity: 0.7; }
+.dial-native .dial-tick { stroke: hsl(48deg 100% 88%); stroke-width: 2; }
+.dial-native .dial-label, .dial-native .dial-gem { fill: hsl(48deg 100% 88%); stroke: none; }
+.dial-mark { stroke-width: 1.6; stroke-linecap: round; }
+.dial-chevron { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dial-readout rect { fill: hsl(var(--compl-background) / 35%); stroke-width: 1; opacity: 0.9; }
+.dial-readout text {
+  stroke: none;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+}
+.dial-readout.is-native text { fill: hsl(48deg 100% 88%); }
+.dial-readout.is-native rect { stroke: hsl(48deg 100% 88%); }
 </style>
