@@ -19,10 +19,11 @@ without a key (*new key*), or belongs to a feature that is not built yet
   label on the key in any layout. Digits, brackets and `-`/`=` are matched by
   `event.code` (`Digit1`, `BracketLeft`, `Minus`, `Equal`), because the Czech
   layout puts `ěščřžýáíé` on the digit row and `ú )` on the brackets.
-- `g` starts a sequence. The next key within 1.5 s completes it; any other key
-  or the timeout cancels it. A small hint (“g …”) shows while it waits. `g`
-  has no action of its own, unlike Danbooru, where it also adds a post to a
-  favorite group.
+- `g` starts a sequence and waits for the next key. A fast `g p` completes
+  silently; after 400 ms the Go to hint opens (see Command palette) and waits
+  without a timeout until a key, Esc or a click. Any unbound key cancels it.
+  `g` has no action of its own, unlike Danbooru, where it also adds a post to
+  a favorite group.
 - An action that needs an account opens Sign in with a return path when a guest
   uses it, like the matching button.
 - Every key has a visible control that does the same thing. Controls carry
@@ -39,7 +40,8 @@ without a key (*new key*), or belongs to a feature that is not built yet
 | `a` / `←` | Previous: page in a grid, post in the viewer | same | new |
 | `d` / `→` | Next: page in a grid, post in the viewer | same | new |
 | `b` | Show blurred ratings until pressed again (does not change the saved Off/Blur/On choice) | toggle blacklist | new |
-| `?` | Keyboard shortcut sheet | same | new |
+| ctrl/⌘+`K` | Command palette | — | new |
+| `?` | Keyboard shortcuts (the palette's reference view) | same | new |
 | `Esc` | Close the open panel, popout or sheet; otherwise the context's back step | — | exists |
 | ctrl/⌘+`Enter` | Submit the form in focus | same | new |
 
@@ -259,12 +261,75 @@ them `inert` while open, as the pill already does.
   today's `fromKeyboard` handoff). The grid scrolls that tile into view before
   the tile morph runs.
 
-## Shortcut sheet (`?`)
+## Command palette, Go to hint and shortcut sheet
 
-A sheet generated from the registry lists the shortcuts of the current
-context first, then Global and Go to. Help links to it, and the account
-popout gets a **Keyboard shortcuts** entry. On a touch-only device the sheet
-is not offered; an iPad with a keyboard gets the same keys as desktop.
+One component, generated from the shortcut registry, has three entry points.
+Each shows the same rows with the same key labels, so every use of it teaches
+the keys.
+
+### ctrl/⌘+`K`: the palette
+
+A modal `<dialog>` with a search field over a grouped list. Typing filters
+every group at once (fuzzy match on the label and its aliases). With an empty
+field it shows the current context's actions and the recent items.
+
+Groups, in this order:
+
+1. **Actions here.** The current context's actions: on a post Favorite, Add to
+   album, Copy image, Open source…; in a grid Pin search, Random post…
+2. **Search.** When the text looks like tags, the first row is “Search
+   *blue sky* on Danbooru”, with the board's tag suggestions under it, so the
+   palette also serves as a quick search from any page. Recent searches follow.
+3. **Pinned searches,** with their `g 1`…`g 9` keys.
+4. **Go to.** The pages of `g …`.
+5. **Albums.** Open an album; on a post also “Add to *album*” and “Remove
+   from *album*”.
+6. **Boards.** Switch the gallery to a board, or All boards.
+7. **Appearance and settings.** Columns, square or original previews, rating
+   blur, Preferences sections (add a board, connect an account).
+
+Each row shows its key on the right (`f`, `g a`, ⌘C), using ⌘ on Apple
+platforms and Ctrl elsewhere. A row that needs an account goes to Sign in
+for a guest. Rows for missing features (pools, comments) appear only once the
+feature exists.
+
+Keys: `↑`/`↓` move, `Enter` runs, ctrl/⌘+`Enter` runs a search row and
+focuses the first result, `Esc` clears the text, then closes and returns focus
+to where it was. The field is a `combobox` controlling a `listbox` through
+`aria-activedescendant`, groups are labelled `group`s, and a live region says
+how many rows match. ctrl/⌘+`K` replaces the browser's own binding (web search
+in Firefox and Chrome on Windows and Linux) only while Tanaka has focus, as
+other web apps do.
+
+The palette is offered on desktop and on a tablet with a keyboard. Phones keep
+the pill and the search sheet; the palette adds no second set of controls
+there.
+
+### `g`: the Go to hint
+
+After a 400 ms pause, a small panel above the bottom edge lists the Go to keys
+in two columns (`p` Posts, `r` Recents, `f` Favorites, `a` Albums, `m`
+Account, `s` Preferences, `1`…`9` the pinned searches by name). It is the Go
+to group of the palette laid out as a key map, in the style of which-key: it
+takes no focus and has no field, because every letter is already a
+destination. Pressing a listed key goes there; `Esc` or a click closes it;
+`Space` or ctrl/⌘+`K` opens the full palette instead. The panel is
+`aria-live="polite"`, so a screen reader hears “Go to: press a key” once,
+without reading the whole list each time.
+
+### `?`: the shortcut sheet
+
+The palette in its reference view: every shortcut, grouped by context with
+the current one first, then Global and Go to. Typing filters it (“zoom”,
+“album”). `Enter` on a row runs it when it applies here. Help and the account
+popout link to it, and the account popout also lists **Commands ctrl/⌘K**.
+On a touch-only device neither is offered.
+
+### Look
+
+The palette and the hint use the popout surface of the agreed design system
+(glass, radius, type scale) and the existing icons; key labels are small
+outlined keycaps in the secondary text color.
 
 ## Verification to do when implemented
 
@@ -282,5 +347,9 @@ is not offered; an iPad with a keyboard gets the same keys as desktop.
 - VoiceOver on macOS and iPhone and NVDA on Windows: position in the grid,
   live announcements, focus surviving virtualization and page loads, and
   swiping past the rendered tiles on iPhone.
+- The palette with a screen reader (row count, active row, groups) and
+  ctrl/⌘+K in Chrome, Safari and Firefox on macOS and Windows.
+- The Go to hint: silent for a fast `g p`, open after a pause, Space
+  switching to the palette.
 - Keyboard, mouse and touch paths stay equivalent, and the mobile pill's
   search and gallery return paths still show one set of controls.
