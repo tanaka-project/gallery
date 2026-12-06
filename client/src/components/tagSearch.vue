@@ -107,6 +107,18 @@ const options = computed(() => groups.value.flatMap((group) => group.suggestions
 const expanded = computed(() => suggest.value && options.value.length > 0)
 const activeOption = computed(() => expanded.value ? options.value[activeIndex.value] : undefined)
 
+// Everything that only applies on submit. While it differs from the search
+// the route last applied, the field pulses to ask for another search. Blur
+// and on apply at once, so only a rating turned off or back on counts.
+const pendingKey = computed(() => JSON.stringify([
+  selectedBoard.value, terms.value, sort.value, String(width.value), String(height.value), ratings.value
+]))
+const appliedKey = ref('')
+const stale = computed(() => pendingKey.value !== appliedKey.value)
+// Each change restarts the pulse by swapping between two identical animations.
+const pulseFlip = ref(false)
+watch(pendingKey, () => { pulseFlip.value = !pulseFlip.value })
+
 watch(
   () => [route.query.board, route.query.tags, route.query.sort, route.query.width, route.query.height],
   () => {
@@ -122,6 +134,7 @@ watch(
     excludeNext.value = false
     openMenu.value = undefined
     error.value = ''
+    appliedKey.value = pendingKey.value
   },
   { immediate: true }
 )
@@ -427,7 +440,7 @@ async function search() {
 
     <div class="tag-entry">
     <Teleport defer :to="props.inputTarget ?? 'body'" :disabled="!props.inputTarget">
-    <div class="tag-input" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext }">
+    <div class="tag-input" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip }">
       <button
         class="icon-button exclude-toggle"
         type="button"
@@ -839,6 +852,38 @@ async function search() {
 
 .tag-input input::placeholder {
   color: inherit;
+}
+
+/* The search would change: a soft ring breathes outward from the field. */
+.tag-input {
+  position: relative;
+}
+.tag-input::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.tag-input.is-stale::after {
+  animation: stale-pulse-a 2.2s var(--gallery-ease, ease-out) infinite;
+}
+.tag-input.is-stale.pulse-flip::after {
+  animation-name: stale-pulse-b;
+}
+@keyframes stale-pulse-a {
+  0% { box-shadow: 0 0 0 0 hsl(var(--primary-light) / 55%); }
+  60%, 100% { box-shadow: 0 0 0 0.7rem hsl(var(--primary-light) / 0%); }
+}
+@keyframes stale-pulse-b {
+  0% { box-shadow: 0 0 0 0 hsl(var(--primary-light) / 55%); }
+  60%, 100% { box-shadow: 0 0 0 0.7rem hsl(var(--primary-light) / 0%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tag-input.is-stale::after {
+    animation: none;
+    box-shadow: 0 0 0 3px hsl(var(--primary-light) / 45%);
+  }
 }
 
 /* In the mobile pill the visible shape is the 60px pill around this 48px
