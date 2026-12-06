@@ -69,7 +69,8 @@ Run the Laravel Go backend alongside the Vue client. The client proxies
 2. From the repository root, run `./dev`. It installs client dependencies on
    first run, builds the server, and runs pending migrations. It then starts
    the server on `127.0.0.1:8081` and Vite on
-   [127.0.0.1:5173](http://127.0.0.1:5173). Ctrl+C stops both.
+   [127.0.0.1:5317](http://127.0.0.1:5317), a port of its own so it does not
+   collide with other Vite projects (`DEV_CLIENT_PORT` overrides it). Ctrl+C stops both.
    - `./dev start` runs both in the background and `./dev stop` ends them.
      `./dev status` and `./dev logs` show the state and follow `.dev/*.log`.
    - `./dev --lan` also opens the client to a phone on the same network and

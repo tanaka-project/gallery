@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the Go server (127.0.0.1:8081) and the Vite client (127.0.0.1:5173) together.
+# Runs the Go server (127.0.0.1:8081) and the Vite client (127.0.0.1:5317) together.
 #
 #   ./dev               run both in this terminal; Ctrl+C stops both
 #   ./dev start         run both in the background (logs in .dev/)
@@ -16,7 +16,8 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 state="$root/.dev"
 server_port=8081
-client_port=5173
+# 5317 rather than Vite's 5173, which other projects on this Mac often hold.
+client_port="${DEV_CLIENT_PORT:-5317}"
 mkdir -p "$state"
 
 say() { printf '\033[1m[dev]\033[0m %s\n' "$*"; }
