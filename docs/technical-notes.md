@@ -154,7 +154,10 @@ pill's rounded ends: 2px inside the 48px desktop field, and 8px inside the
 60px mobile pill, whose 48px field is now a border box (it used to overflow
 the pill by 10.8px and push the lens out to the right). Measured within
 0.01px in both. The field's left button toggles adding tags as excluded
-(it used to close search, which Escape and the pill already do).
+(it used to close search, which Escape and the pill already do). Since its
+minus marks exclusion, removing a chosen tag uses a circled cross
+(`assets/search/clear.svg`), and two or more chosen tags get a Clear all
+under the list, its icon in line with the remove buttons.
 Chosen search tags take their category colour;
 categories come from suggestions, and tags from the address are looked up
 once through the same autocomplete.

@@ -12,6 +12,7 @@ import {
 import { useUiStore } from '@/stores/ui'
 import moreIcon from '@/assets/search/more.svg'
 import removeIcon from '@/assets/search/remove.svg'
+import clearIcon from '@/assets/search/clear.svg'
 import tagIcon from '@/assets/search/tag.svg'
 import criteriaIcon from '@/assets/search/criteria.svg'
 import sortingIcon from '@/assets/search/sorting.svg'
@@ -223,6 +224,11 @@ function changePolarity(term: string) {
   openMenu.value = undefined
 }
 
+function clearTags() {
+  terms.value = []
+  openMenu.value = undefined
+}
+
 function removeTag(term: string) {
   terms.value = terms.value.filter((value) => value !== term)
   openMenu.value = undefined
@@ -314,7 +320,7 @@ async function search() {
             :aria-label="`Remove ${displayTag(term)}`"
             @click="removeTag(term)"
           >
-            <img :src="removeIcon" alt="">
+            <img :src="clearIcon" alt="">
           </button>
           <PopTransition origin="100% 0%">
             <div v-if="openMenu === term" class="term-menu">
@@ -326,6 +332,10 @@ async function search() {
         </div>
       </li>
     </ul>
+    <button v-if="terms.length > 1" type="button" class="button button-quiet button-small terms-clear" @click="clearTags">
+      Clear all
+      <img :src="clearIcon" alt="">
+    </button>
 
     <div v-if="!stacked" v-thumb class="segmented search-sections" role="tablist" aria-label="Search options">
       <button type="button" role="tab" :aria-selected="selectedSection === 'tags'" @click="selectedSection = 'tags'">
@@ -584,7 +594,8 @@ async function search() {
 .tag-search-panel > .board-select { order: 1; justify-content: stretch; }
 .tag-search-panel > .board-select select { flex: 1; }
 .tag-search-panel > .tag-entry { order: 2; position: relative; z-index: 3; }
-.tag-search-panel > .search-terms { order: 3; }
+.tag-search-panel > .search-terms,
+.tag-search-panel > .terms-clear { order: 3; }
 .tag-search-panel > .search-group { order: 4; padding-block-start: 0.85rem; border-block-start: 1px solid hsl(var(--line)); }
 .tag-search-panel > .search-status { order: 3; }
 
@@ -618,6 +629,18 @@ async function search() {
 .tag-input {
   display: flex;
   align-items: center;
+}
+
+/* Under the list, its icon in line with the remove buttons above */
+.terms-clear {
+  justify-self: end;
+  /* the remove icons sit 18px into their button and 16px into the row */
+  padding-inline-end: 1.625rem;
+}
+
+.terms-clear img {
+  width: 1rem;
+  height: 1rem;
 }
 
 .search-term {
