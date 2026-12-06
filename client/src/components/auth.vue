@@ -85,6 +85,13 @@ async function submit() {
   min-height: calc(100svh - var(--safe-top) - var(--safe-bottom));
   padding: 2rem 1.25rem 8rem;
 }
+/* Below the desktop header the page has the window less the header */
+@media (min-width: 1025px) {
+  .auth-page {
+    min-height: calc(100svh - var(--header-height) - var(--safe-top));
+    padding-block-end: 3rem;
+  }
+}
 
 .auth-card {
   width: min(100%, 24rem);

@@ -43,7 +43,7 @@ provide(isMobileKey, isMobile)
     class="status-bar-shade"
     aria-hidden="true"
   />
-  <svg class="visually-hidden" aria-hidden="true" focusable="false">
+  <svg class="gradient-defs" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="tanaka-sunset-fill" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="hsl(6 84% 75%)" />
@@ -99,7 +99,10 @@ main {
   padding-block-end: var(--safe-bottom);
 }
 
+/* The header's padding counts toward the full-height minimum, so short
+   pages fit the window without a scroll. */
 .safe-area-widescreen {
+  box-sizing: border-box;
   padding-block-start: var(--header-height);
   padding-block-start: calc(var(--header-height) + var(--safe-top));
 }
@@ -111,6 +114,14 @@ main {
   inset-block-start: var(--header-height);
   inset-block-start: var(--safe-top);
   inset-block-start: calc(var(--header-height) + var(--safe-top));
+}
+
+/* Only holds the favorite heart's gradient; fixed so it adds no height */
+.gradient-defs {
+  position: fixed;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }
 
 .status-bar-shade {

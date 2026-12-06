@@ -819,6 +819,13 @@ async function search() {
   min-height: 2.75rem;
 }
 
+/* The icon reserves room below for its drop shadow, which leaves the lens
+   13% of its height above centre. Move it down so the circle sits in the
+   middle of the pill. */
+.search-submit img {
+  translate: 0 13.2%;
+}
+
 .tag-suggestions {
   max-height: min(15rem, 40vh);
   overflow-y: auto;

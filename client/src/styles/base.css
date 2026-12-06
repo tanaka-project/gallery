@@ -675,6 +675,13 @@ button:disabled {
   width: min(100%, 80rem);
 }
 
+/* The 8rem clears the mobile pill; the desktop header has none to clear. */
+@media (min-width: 1025px) {
+  .page {
+    padding-block-end: 3rem;
+  }
+}
+
 .page-header {
   display: grid;
   gap: 0.35rem;
