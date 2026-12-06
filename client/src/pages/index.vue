@@ -422,13 +422,15 @@ p.gallery-feedback-initial { flex-direction: column; }
     grid-template-columns: minmax(16.5rem, 19.5rem) minmax(0, 1fr);
     gap: 1.05rem;
     padding-inline: 1rem;
+    padding-block-start: var(--header-overhang);
     --tile-radius: 0.5rem;
   }
   .gallery-settings {
     position: sticky;
     align-self: start;
-    top: calc(var(--header-height) + 0.5rem);
-    max-height: calc(100dvh - var(--header-height) - 1rem);
+    top: calc(var(--header-height) + var(--header-overhang));
+    box-sizing: border-box;
+    max-height: calc(100dvh - var(--header-height) - var(--header-overhang) - 0.5rem);
     overflow: auto;
     padding: 1.25rem;
     border-radius: var(--radius-m);

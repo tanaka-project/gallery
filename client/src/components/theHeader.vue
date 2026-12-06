@@ -142,7 +142,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   /* Run past the header so the weakest blur fades out over the content below.
      Pages that pin content right under the header set `flushHeader` in their
      route meta, and the blur then ends at the header's edge instead. */
-  height: calc(100% + 1.5rem);
+  height: calc(100% + var(--header-overhang));
   pointer-events: none;
 }
 

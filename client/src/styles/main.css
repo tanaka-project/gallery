@@ -27,6 +27,9 @@
 
   /* Dimensions */
   --header-height: 5em;
+  /* How far the desktop header blur runs over the content below it. Content
+     pinned under the header starts past it, so the blur never covers it. */
+  --header-overhang: 1.5rem;
 }
 
 body {
