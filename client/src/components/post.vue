@@ -142,6 +142,9 @@ const aspect = computed(() => {
 .post-container:hover .post-image-censored {
   filter: none;
   transform: none;
+  /* The reveal eases in slowly; blurring again stays quick. */
+  transition-duration: 200ms, 360ms, 640ms;
+  transition-timing-function: var(--gallery-ease), ease-out, cubic-bezier(0.4, 0, 0.2, 1);
   transition-delay: 0s, 520ms, 520ms;
 }
 
@@ -153,16 +156,27 @@ const aspect = computed(() => {
   display: flex;
   align-items: flex-end;
   padding: 0.4rem;
-  background-image: radial-gradient(hsl(var(--compl-background) / 55%) 1.1px, transparent 1.5px);
-  background-size: 5px 5px;
   pointer-events: none;
-  mix-blend-mode: overlay;
-  transition: opacity 200ms var(--gallery-ease);
 }
 
-.post-container:hover .censor-tone { opacity: 0; transition-delay: 520ms; }
+/* Only the dots blend with the picture; the badge sits above them as glass.
+   Each fades on its own, since a fading parent would isolate the blend. */
+.censor-tone::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(hsl(var(--compl-background) / 55%) 1.1px, transparent 1.5px);
+  background-size: 5px 5px;
+  mix-blend-mode: overlay;
+}
+
+.censor-tone::before, .censor-badge { transition: opacity 200ms var(--gallery-ease); }
+
+.post-container:hover .censor-tone::before,
+.post-container:hover .censor-badge { opacity: 0; transition-delay: 520ms; }
 
 .censor-badge {
+  position: relative;
   display: grid;
   place-items: center;
   width: 1.6rem;
@@ -197,7 +211,8 @@ const aspect = computed(() => {
 
 @media (prefers-reduced-motion: reduce) {
   /* No fade, but a blurred preview still waits before it clears. */
-  .post-image, .censor-tone { transition-duration: 0s; }
+  .post-image, .post-container:hover .post-image-censored,
+  .censor-tone::before, .censor-badge { transition-duration: 0s; }
   .post-frame { transition: none; }
 }
 </style>

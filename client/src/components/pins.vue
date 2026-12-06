@@ -219,6 +219,8 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
 .pin-strip a:focus-visible .blurred {
   filter: none;
   transform: scale(1.04);
+  transition-duration: 640ms, 360ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1), ease-out;
   transition-delay: 520ms;
 }
 
