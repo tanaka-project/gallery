@@ -23,6 +23,53 @@
   --radius-m: 1.25rem;
   --shadow-float: 0 0.75rem 2.5rem hsl(225deg 40% 4% / 55%);
 
+  /* Controls. Hover and press add a translucent layer over any fill; see
+     the control core in base.css. */
+  --layer-hover: hsl(var(--neutral-light) / 6%);
+  --layer-press: hsl(var(--neutral-light) / 14%);
+  --fill-tonal: hsl(var(--neutral-light) / 9%);
+  --fill-track: hsl(var(--surface-sunken) / 55%);
+  --fill-glass: hsl(var(--compl-background) / 72%);
+  --fill-tint: hsl(var(--primary-dark) / 20%);
+  --ink-tint: hsl(var(--primary-text));
+  --glass-edge: inset 0 1px 0 hsl(0deg 0% 100% / 14%), inset 0 0 0 1px hsl(0deg 0% 100% / 6%);
+  /* The selected and primary gradient is lit from above and glows in its own colour. */
+  --lit:
+    inset 0 1px 0 hsl(0deg 0% 100% / 38%),
+    inset 0 -1px 0 hsl(355deg 55% 38% / 30%),
+    0 0.45rem 1.1rem -0.35rem hsl(var(--primary-dark) / 70%);
+  --lit-inverted: inset 0 -1px 0 hsl(30deg 20% 70% / 60%), 0 0.3rem 0.8rem -0.2rem hsl(355deg 60% 30% / 45%);
+  --ring-gap: hsl(var(--compl-background));
+  --size-l: 2.75rem;
+  --size-m: 2.25rem;
+  --size-s: 1.85rem;
+  --size-tile: 4.65rem;
+  --light-r: 6rem;
+
+  /* Spacing rhythm: 4 to 12px inside a group, 24 to 48px between groups */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Motion */
+  --dur-snap: 150ms;
+  --dur-glide: 280ms;
+  --dur-spring: 520ms;
+  --ease-out-soft: cubic-bezier(0.2, 0.75, 0.22, 1);
+  --ease-spring: linear(0, 0.06 2%, 0.24 5%, 0.53 10%, 0.82 16%, 0.99 22%, 1.06 28%, 1.07 33%, 1.05 40%, 1.01 52%, 0.995 65%, 1);
+
+  /* App background: a cool indigo depth with a warm veil behind the header */
+  --sky:
+    radial-gradient(120% 50% at 50% -14%, hsl(348deg 45% 34% / 50%), transparent 62%),
+    radial-gradient(70% 34% at 88% -6%, hsl(22deg 85% 62% / 13%), transparent 60%),
+    linear-gradient(hsl(226deg 30% 16%), hsl(224deg 27% 12%) 55%);
+  /* Grain for large, slow gradients where banding shows */
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+
   /* Sunset Orange styles */
   --aqua: 173deg 38% 52%;
   --aer: 170deg 43% 72%;

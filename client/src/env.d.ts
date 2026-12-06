@@ -21,3 +21,10 @@ declare module 'vue-router' {
     requiresAuth: boolean
   }
 }
+
+import type { vThumb } from './directives/thumb'
+declare module 'vue' {
+  interface GlobalDirectives {
+    vThumb: typeof vThumb
+  }
+}

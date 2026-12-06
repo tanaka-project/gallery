@@ -45,9 +45,10 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
       <div v-for="i in 6" :key="i" :style="{ '--i': i - 1 }" />
     </div>
     <div class="tanaka-floating-pill tanaka-floating-pill-flex-layout">
-      <div class="tanaka-mode-toggles">
+      <div v-thumb="'.mode-toggle-active'" class="tanaka-mode-toggles on-gradient">
         <button
-          class="mode-toggle-activatable"
+          type="button"
+          class="button button-quiet button-small mode-toggle-activatable"
           :class="{ 'mode-toggle-active': uiState.mode == Mode.Home }"
           aria-label="Pinned searches"
           title="Pinned searches"
@@ -57,7 +58,8 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
           <Icon name="mode-pin" />
         </button>
         <button
-          class="mode-toggle-activatable"
+          type="button"
+          class="button button-quiet button-small mode-toggle-activatable"
           :class="{ 'mode-toggle-active': searchVisible }"
           :aria-expanded="route.name === 'posts' ? undefined : uiState.mode == Mode.Search"
           aria-label="Open search"
@@ -73,7 +75,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
       <button
         v-if="authStore.isLoggedIn"
         type="button"
-        class="account-chip"
+        class="trigger trigger-large glass account-chip"
         :aria-expanded="uiState.mode == Mode.Account"
         @click="toggleUi(Mode.Account)"
       >
@@ -173,30 +175,30 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 }
 
 .tanaka-mode-toggles {
-  margin: 0.5em;
+  gap: 0.15rem;
+  margin: 0.3rem;
   flex-wrap: nowrap;
   min-width: max-content;
 }
 
 .mode-toggle-activatable {
-  border-radius: 999em;
-  padding: 0.25em 0.75em;
-  margin-inline: 0;
-  height: auto;
-  transition: background-color 200ms;
+  padding-inline: 0.85rem;
 }
 
-.mode-toggle-activatable svg {
-  height: 1.25em;
-  margin-top: 0.15em;
-}
-
+/* The open mode inverts on the pill, like a selection */
 .mode-toggle-active {
-  background: hsl(var(--neutral-light));
+  --_fill: hsl(var(--neutral-light));
+  --_layer: transparent;
+  --_shadow: var(--lit-inverted);
   color: hsl(var(--primary-dark));
 }
 
-.mode-toggle-active svg {
+.has-thumb > .mode-toggle-active {
+  --_fill: transparent;
+  --_shadow: 0 0 #0000;
+}
+
+.mode-toggle-active :deep(svg) {
   filter: none;
 }
 
@@ -208,25 +210,8 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 }
 
 .account-chip {
-  border: 0;
-  display: inline-flex;
-  align-items: center;
   gap: 0.6rem;
   padding: 0.3rem 1rem 0.3rem 0.3rem;
-  border-radius: 999px;
-  background: hsl(var(--compl-dark) / 85%);
-  backdrop-filter: blur(8px);
-  color: hsl(var(--neutral-light));
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color 150ms;
-}
-
-.account-chip:hover,
-.account-chip[aria-expanded='true'] {
-  background: hsl(var(--surface-raised));
 }
 
 .account-avatar {

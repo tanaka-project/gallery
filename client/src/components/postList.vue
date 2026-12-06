@@ -314,7 +314,19 @@ useEventListener(grid, 'gesturechange', (event: Event) => {
   position: absolute;
   inset: 0 auto auto 0;
   border-radius: var(--tile-radius, 0);
-  transition: transform 280ms var(--gallery-ease), width 280ms var(--gallery-ease), height 280ms var(--gallery-ease);
+  transition:
+    transform 280ms var(--gallery-ease), width 280ms var(--gallery-ease), height 280ms var(--gallery-ease),
+    translate var(--dur-spring) var(--ease-spring), box-shadow 220ms var(--ease-out-soft);
+}
+
+/* Tiles with gaps lift a little under the pointer (--tile-lift is set where
+   the grid has gaps; the edge-to-edge gallery keeps it at zero). */
+@media (hover: hover) {
+  .post-masonry > :deep(.post-tile:hover) {
+    z-index: 1;
+    translate: 0 var(--tile-lift, 0);
+    box-shadow: var(--tile-lift-shadow, none);
+  }
 }
 
 .tile-overlay {
