@@ -776,9 +776,23 @@ server round trip.
 
 For physical iPhone testing, the frontend can run a preview bound to a Wi-Fi
 address and proxy `/tanaka-api` to the Go service on loopback. The preview
-proxy uses the backend's loopback host for the upstream request. A plain HTTP
-LAN address is intended for gesture and layout checks. Use localhost or
-HTTPS when verifying the service worker.
+proxy uses the backend's loopback host for the upstream request. Use
+localhost or HTTPS when verifying the service worker.
+
+**`./dev --lan` serves HTTPS** (2026-12-06). On plain `http://<lan-ip>`, Mobile
+Safari 27 failed to unlock keys with `undefined is not an object` on
+`crypto.subtle.importKey`. Browsers expose WebCrypto only in a secure context
+(HTTPS or localhost), so the vault (`vault.ts`) and the Moebooru password hash
+(`boardAccounts.ts`) cannot run on a plain HTTP LAN address. `./dev --lan`
+now makes a self-signed certificate for the LAN IP with openssl in `.dev/`,
+remaking it when the IP changes or it nears expiry. It passes the certificate
+to Vite through `TANAKA_DEV_CERT` and `TANAKA_DEV_KEY`
+(`client/vite.config.mts`), and prints an `https://` phone URL. Accept the
+certificate warning once on the phone. `vault.ts` now reports a missing
+`crypto.subtle` as a readable error in the unlock dialog. Verified on the Mac:
+the certificate matches the LAN IP, and the page and proxied
+`/tanaka-api/account` answer 200 over `https://<lan-ip>`. Remaining check:
+unlocking on the physical iPhone over the HTTPS LAN URL.
 
 ## Go backend consolidation
 

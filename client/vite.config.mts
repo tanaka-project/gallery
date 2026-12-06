@@ -44,6 +44,10 @@ function iconSprite(): Plugin {
 export default defineConfig(() => {
   return {
     server: {
+      // ./dev --lan sets these so a phone gets a secure context (WebCrypto).
+      https: process.env.TANAKA_DEV_CERT && process.env.TANAKA_DEV_KEY
+        ? { cert: readFileSync(process.env.TANAKA_DEV_CERT), key: readFileSync(process.env.TANAKA_DEV_KEY) }
+        : undefined,
       proxy: {
         '/tanaka-api': { target: 'http://127.0.0.1:8081' }
       }
