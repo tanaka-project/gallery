@@ -356,8 +356,12 @@ with no 120-multiple legacy delta. **Fixed:** a burst that opens with a step
 of 40px or more also counts as a mouse, since a trackpad gesture opens with a
 few pixels. **Verified** in Yab with synthetic 53px and 100px deltas (zoom in
 and back to fit, `scrollY` 0) and 2–9px deltas left to the page. **Open:**
-Helium on Linux on the real machine, and wheels that send high-resolution
-steps below 40px, which still count as a trackpad.
+Wheels that send high-resolution steps below 40px still count as a trackpad.
+**Observed** on the physical Linux machine in Helium: the wheel mostly zooms.
+A very slow spin is still sometimes taken for a trackpad and scrolls; the
+user accepted this as a compromise. If it needs work, keep a mouse decision
+for a second or so after the last mouse burst instead of re-deciding after
+every 200 ms rest.
 
 ## Masonry, pagination, and preserving position
 
