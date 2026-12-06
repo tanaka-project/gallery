@@ -53,6 +53,17 @@ export class DanbooruBoard extends Danbooru2 {
     return categoryOf(await this.fetch('/tags.json?' + query), name, 'category')
   }
 
+  /** Categories of several tags in one request; tags the board lacks are left out. */
+  async tagCategories(names: string[]) {
+    const query = new URLSearchParams({ 'search[name_comma]': names.join(','), only: 'name,category', limit: String(names.length) })
+    const rows = await this.fetch('/tags.json?' + query)
+    const found = new Map<string, number>()
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (typeof row?.name === 'string' && typeof row.category === 'number') found.set(row.name, row.category)
+    }
+    return found
+  }
+
   /** Media assets by id, the pictures behind "!asset" in wiki pages. */
   async mediaAssets(ids: number[]) {
     const query = new URLSearchParams({ 'search[id]': ids.join(','), limit: String(ids.length) })

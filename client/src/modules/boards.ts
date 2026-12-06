@@ -212,6 +212,23 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
     },
     /** The tag's category in Danbooru's numbering, or undefined when the board does not say. */
     tagCategory: async (name: string) => (await read((adapter) => adapter.tagCategory(wikiTitle(name)))).value,
+    /** Several tags' categories at once; Danbooru only, in batches that keep the address short. */
+    tagCategories: danbooru
+      ? async (names: string[]) => {
+        const found = new Map<string, number>()
+        const batches: string[][] = [[]]
+        for (const name of names) {
+          const batch = batches.at(-1)!
+          if (batch.length >= 100 || batch.join(',').length + name.length > 1200) batches.push([name])
+          else batch.push(name)
+        }
+        for (const batch of batches.filter((list) => list.length)) {
+          const { value } = await read((adapter) => (adapter as DanbooruBoard).tagCategories(batch))
+          value.forEach((category, name) => found.set(name, category))
+        }
+        return found
+      }
+      : undefined,
     mediaAssets: danbooru
       ? async (ids: number[]) => (await read((adapter) => (adapter as DanbooruBoard).mediaAssets(ids))).value
       : undefined,
@@ -277,6 +294,7 @@ const everywhere = computed(() => {
     wikiUrl: () => '',
     wiki: async () => undefined,
     mediaAssets: undefined,
+    tagCategories: undefined,
     tagCategory: async (): Promise<number | undefined> => undefined,
     suggestTags: suggester?.suggestTags,
     async searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {

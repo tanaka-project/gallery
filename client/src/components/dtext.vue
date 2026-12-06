@@ -4,6 +4,8 @@ import { RouterLink } from 'vue-router'
 import { leadingEmbed, type Block, type Inline } from '@/modules/dtext'
 import { galleryLink, postLink } from '@/modules/boards'
 import { plainClick } from '@/modules/galleryNavigation'
+import { wikiTitle } from '@/modules/boards'
+import { tagCategoryKey } from '@/modules/tagCategories'
 import { shownBlurredRatings } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
 import PostTile from '@/components/post.vue'
@@ -69,7 +71,7 @@ function inline(nodes: Inline[]): (VNode | string)[] {
       // A plain click reads the linked page in the card; a new tab opens it on the board.
       case 'wiki': return h('a', {
         href: props.wikiHref(node.title),
-        class: 'dtext-wiki',
+        class: ['dtext-wiki', tagCategoryKey(wikiTitle(node.title)) && `tag-${tagCategoryKey(wikiTitle(node.title))}`],
         onClick: (event: MouseEvent) => {
           if (!plainClick(event)) return
           event.preventDefault()
@@ -134,8 +136,14 @@ const DTextBody = () => blocks(props.blocks)
 .dtext :deep(.dtext-heading) { margin: 0.6rem 0 0; font-size: 0.95rem; font-weight: 800; }
 .dtext :deep(ul) { display: grid; gap: 0.15rem; margin: 0; padding-inline-start: 1.1rem; }
 .dtext :deep(li::marker) { color: hsl(var(--primary-light)); }
-.dtext :deep(a) { color: hsl(var(--primary-text)); text-underline-offset: 0.2em; }
-.dtext :deep(.dtext-wiki) { text-decoration-style: dotted; }
+.dtext :deep(a) { text-underline-offset: 0.2em; }
+/* Links without a known tag category keep the link colour; the others take
+   the global .tag-* colour, as on Danbooru. */
+.dtext :deep(a:not([class*='tag-'])) { color: hsl(var(--primary-text)); }
+.dtext :deep(.dtext-wiki) {
+  text-decoration-style: dotted;
+  transition: color 450ms var(--ease-out-soft);
+}
 .dtext :deep(blockquote) {
   display: grid;
   gap: 0.5rem;

@@ -225,6 +225,28 @@ export function embeddedPosts(blocks: Block[], assets = false): number[] {
   return [...ids]
 }
 
+/** The titles of the wiki pages a page links to, without repeats. */
+export function wikiLinks(blocks: Block[]): string[] {
+  const titles = new Set<string>()
+  const walk = (nodes: Inline[]) => {
+    for (const node of nodes) {
+      if (typeof node === 'string') continue
+      if (node.kind === 'wiki') titles.add(node.title)
+      else if ('children' in node) walk(node.children)
+      else if (node.kind === 'link') walk(node.label)
+    }
+  }
+  const visit = (list: Block[]) => {
+    for (const block of list) {
+      if (block.kind === 'p' || block.kind === 'h') walk(block.children)
+      else if (block.kind === 'list') block.items.forEach((item) => walk(item.children))
+      else if (block.kind === 'quote' || block.kind === 'expand') visit(block.children)
+    }
+  }
+  visit(blocks)
+  return [...titles]
+}
+
 /** A list item that opens with an example picture, as Danbooru's galleries of versions. */
 export function leadingEmbed(children: Inline[]) {
   const first = children.find((node) => typeof node !== 'string' || node.trim())

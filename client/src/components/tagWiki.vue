@@ -6,7 +6,7 @@ import DText from '@/components/dtext.vue'
 import Loader from '@/components/loader.vue'
 import TagGlyph from '@/components/tagGlyph.vue'
 import { galleryLink, wikiTitle, type AnyBoard } from '@/modules/boards'
-import { embeddedPosts, parseDText, type Block } from '@/modules/dtext'
+import { embeddedPosts, parseDText, wikiLinks, type Block } from '@/modules/dtext'
 import { easeInQuad, easeOutExpo, spring } from '@/modules/motion'
 import type { Post } from '@/modules/safebooru'
 import { displayTag } from '@/modules/searchQuery'
@@ -56,6 +56,7 @@ const boardName = computed(() => props.board?.label ?? props.boardKey)
 async function fetchPage(board: AnyBoard, title: string): Promise<Loaded> {
   const page = await board.wiki(title)
   const blocks = page ? parseDText(page.content, board.base) : []
+  learnLinkCategories(board, blocks)
   const posts = new Map<number, Post>()
   const assets = new Map<number, Post>()
   const ids = embeddedPosts(blocks).slice(0, exampleLimit)
@@ -79,6 +80,17 @@ function learnCategory(board: AnyBoard, title: string) {
   const name = wikiTitle(title)
   if (isTagCategoryKnown(name)) return
   board.tagCategory(name).then((category) => rememberTagCategory(name, category ?? -1), () => {})
+}
+
+// Links in the text take their tag's colour, as on Danbooru. One request
+// covers the page; the colours fade in when it answers.
+function learnLinkCategories(board: AnyBoard, blocks: Block[]) {
+  if (!board.tagCategories) return
+  const names = [...new Set(wikiLinks(blocks).map(wikiTitle))].filter((name) => name && !name.includes(',') && !isTagCategoryKnown(name))
+  if (!names.length) return
+  board.tagCategories(names).then((found) => {
+    for (const name of names) rememberTagCategory(name, found.get(name) ?? -1)
+  }, () => {})
 }
 
 watch([current, retry], async ([entry]) => {
@@ -493,6 +505,7 @@ defineExpose({ show })
 .wiki-head .button:first-child { margin-inline-start: -0.75rem; }
 .wiki-title {
   flex: 1;
+  transition: color 450ms var(--ease-out-soft);
   min-width: 0;
   margin: 0;
   font-size: 1.35rem;
