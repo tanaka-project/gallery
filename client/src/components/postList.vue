@@ -95,14 +95,14 @@ const tiles = computed(() => {
 let frame = 0
 // How far a hovered tile lifts, from 0 to 1. A tile a third of the screen
 // wide or wider is big enough to read without help and stays still; smaller
-// tiles lift more, up to full at a sixteenth of the screen, where the lift
-// is a look at the picture rather than a nudge. The curve keeps mid sizes
-// moderate and saves the strong lift for the smallest previews.
+// tiles lift more, up to full at a fourteenth of the screen, where the lift
+// is a look at the picture rather than a nudge. The fifth power keeps the
+// lift faint through the middle sizes and saves it for the smallest previews.
 const lift = computed(() => {
   const tile = layout.value.tiles[0]?.width
   if (!tile || !screenWidth.value) return 0
-  const reach = Math.min(1, Math.max(0, (1 / 3 - tile / screenWidth.value) / (1 / 3 - 1 / 16)))
-  return Math.round(reach * reach * 1000) / 1000
+  const reach = Math.min(1, Math.max(0, (1 / 3 - tile / screenWidth.value) / (1 / 3 - 1 / 14)))
+  return Math.round(reach ** 5 * 1000) / 1000
 })
 let enabled = true
 function measure() {
