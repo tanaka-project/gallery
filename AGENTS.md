@@ -16,11 +16,13 @@
   deploys it (`render.yaml`, `autoDeployTrigger: checksPass`), and
   `deploy/start.sh` runs `migrate --force` against the production database.
   A push or merge to `neoslop` is therefore a release.
-- Work in the main checkout. Create a branch from `neoslop` for each piece of
-  work, commit there, push the branch and open a pull request to `neoslop`,
-  so CI runs before anything ships. Do not push or merge to `neoslop` unless
-  the user asks for that release. Use a git worktree only when the user asks
-  for one.
+- Work in the main checkout. Create a local branch from `neoslop` for each
+  piece of work and commit there. Before merging, run the CI checks locally:
+  `npm run typecheck` and `npm run build` in `client/`, and `go test ./...` in
+  `server/`. Merge into `neoslop` locally. Push `neoslop` only when the user
+  wants that release, because the push builds and deploys it. Open a pull
+  request or push a work branch only when the user asks for one, so GitHub
+  runs no needless builds. Use a git worktree only when the user asks for one.
 - A migration ships with the merge. Keep it additive and safe to run on the
   production data, and run it first on the Neon `dev` branch (`./dev` does).
 - Run the app with `./dev` from the repository root. It builds the server,
