@@ -6,10 +6,11 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
 import { ensureBoard, galleryLink, needsSignInToRead, postLink, resolveBoard } from '@/modules/boards'
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
@@ -65,6 +66,62 @@ const image = computed(() => {
 })
 const zoom = usePinchZoom(stage, mediaImage)
 const zoomed = zoom.zoomed
+const uiState = useUiStore()
+
+// A zoomed image hides the app's controls. The fit button shows on zooming,
+// on mouse movement and on a tap, then fades after a moment.
+watch(zoomed, (value) => { uiState.immersive = value }, { immediate: true })
+onBeforeUnmount(() => { uiState.immersive = false })
+const fitVisible = ref(false)
+let fitTimer: ReturnType<typeof setTimeout> | undefined
+let fitHeld = false
+function showFit() {
+  if (!zoomed.value) return
+  fitVisible.value = true
+  clearTimeout(fitTimer)
+  if (!fitHeld) fitTimer = setTimeout(() => { fitVisible.value = false }, 1800)
+}
+function holdFit(held: boolean) {
+  fitHeld = held
+  showFit()
+}
+watch(zoomed, (value) => {
+  if (value) showFit()
+  else {
+    clearTimeout(fitTimer)
+    fitVisible.value = false
+  }
+})
+onBeforeUnmount(() => clearTimeout(fitTimer))
+
+let tap: { x: number; y: number; time: number } | undefined
+function stagePointerDown(event: PointerEvent) {
+  tap = event.pointerType === 'mouse' ? undefined : { x: event.clientX, y: event.clientY, time: performance.now() }
+}
+function stagePointerMove(event: PointerEvent) {
+  if (event.pointerType === 'mouse') showFit()
+}
+function stagePointerUp(event: PointerEvent) {
+  if (tap && performance.now() - tap.time < 350 && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 10) showFit()
+  tap = undefined
+}
+
+// With a mouse one click zooms in; a double click zooms out again. Touch
+// keeps double tap and pinch.
+let clickZoomedAt = 0
+function finePointer(event: MouseEvent) {
+  const type = (event as PointerEvent).pointerType
+  return type ? type === 'mouse' : matchMedia('(pointer: fine)').matches
+}
+function imageClick(event: MouseEvent) {
+  if (zoomed.value || event.button !== 0 || !finePointer(event)) return
+  clickZoomedAt = performance.now()
+  zoom.toggleAt({ x: event.clientX, y: event.clientY })
+}
+function imageDoubleClick(event: MouseEvent) {
+  if (performance.now() - clickZoomedAt < 500) return
+  zoom.toggleAt({ x: event.clientX, y: event.clientY })
+}
 
 // Zooming in swaps the sample for the original once it has decoded.
 watch([zoomed, full], async ([isZoomed, original]) => {
@@ -251,11 +308,14 @@ async function share() {
       @touchstart.passive="startSwipe"
       @touchend.passive="endSwipe"
       @touchcancel="swipeStart = undefined"
+      @pointerdown="stagePointerDown"
+      @pointermove="stagePointerMove"
+      @pointerup="stagePointerUp"
     >
       <RouterLink v-if="!mobile && !post" v-slot="{ href }" :to="backLink" custom>
         <a class="back-link" :href="href" @click="back">Back to posts</a>
       </RouterLink>
-      <p v-if="loading" class="stage-message" role="status">Loading post…</p>
+      <p v-if="loading" class="stage-message" role="status"><Loader size="3.5rem" /><span class="visually-hidden">Loading post…</span></p>
       <div v-else-if="error" class="stage-message" role="alert">
         <p>{{ error }}</p>
         <button v-if="error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
@@ -273,16 +333,31 @@ async function share() {
           :class="{ 'is-zoomed': zoomed }"
           draggable="false"
           @error="mediaFailed = true"
-          @dblclick="zoom.toggleAt({ x: $event.clientX, y: $event.clientY })"
+          @click="imageClick"
+          @dblclick="imageDoubleClick"
         >
-        <button v-if="image && !video && zoomed" class="zoom-reset" type="button" aria-label="Fit image" @click="zoom.reset()">
-          <img :src="zoomIcon" alt=""> Fit
-        </button>
+        <Transition name="fit">
+          <button
+            v-if="image && !video && zoomed"
+            v-show="fitVisible"
+            class="zoom-reset"
+            type="button"
+            aria-label="Fit image"
+            title="Fit image"
+            @click="zoom.reset()"
+            @pointerenter="holdFit(true)"
+            @pointerleave="holdFit(false)"
+            @focus="holdFit(true)"
+            @blur="holdFit(false)"
+          >
+            <img :src="zoomIcon" alt="">
+          </button>
+        </Transition>
       </template>
     </section>
     <template v-if="post">
       <Transition name="dock-action">
-        <button v-if="mobile && !inDetails" class="detail-more" type="button" aria-label="Post information" @click="showInfo">
+        <button v-if="mobile && !inDetails && !zoomed" class="detail-more" type="button" aria-label="Post information" @click="showInfo">
           <img :src="moreIcon" alt="">
         </button>
       </Transition>
@@ -309,7 +384,7 @@ async function share() {
             visual
           />
           <RouterLink v-else :to="signIn" class="visual-action"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
-          <div ref="favoriteDock" class="favorite-dock" :class="{ 'favorite-compact': compactFavorite }">
+          <div ref="favoriteDock" class="favorite-dock" :class="{ 'favorite-compact': compactFavorite, 'favorite-hidden': compactFavorite && zoomed }">
             <ProfileFavorite
               v-if="auth.user"
               :key="`favorite:${auth.user.id}:${boardKey}:${post.id}`"
@@ -381,12 +456,15 @@ async function share() {
   transition: transform 260ms cubic-bezier(0.2, 0.75, 0.22, 1);
   will-change: transform;
 }
+@media (pointer: coarse) {
+  .post-stage > img:not(.is-zoomed) { cursor: auto; }
+}
 .post-stage > img.is-zoomed {
   touch-action: none;
   cursor: grab;
 }
 .post-stage > img.is-zoomed:active { cursor: grabbing; }
-.zoom-reset, .post-stage .back-link {
+.post-stage .back-link {
   position: absolute;
   z-index: 1;
   top: 0.75rem;
@@ -403,6 +481,35 @@ async function share() {
   color: hsl(var(--neutral-light));
   font-size: 0.85rem;
   font-weight: 700;
+}
+.zoom-reset {
+  position: absolute;
+  z-index: 1;
+  top: max(0.75rem, calc(var(--safe-top) + 0.5rem));
+  right: max(0.75rem, env(safe-area-inset-right));
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: hsl(var(--compl-background) / 45%);
+  backdrop-filter: blur(6px);
+  opacity: 0.75;
+  transition: opacity 150ms, background-color 150ms;
+}
+.zoom-reset:hover, .zoom-reset:focus-visible {
+  opacity: 1;
+  background: hsl(var(--compl-background) / 75%);
+}
+.zoom-reset img { width: 1.1rem; height: 1.1rem; }
+.fit-enter-active, .fit-leave-active { transition: opacity 260ms var(--gallery-ease); }
+.fit-enter-from, .fit-leave-to { opacity: 0; }
+.favorite-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 .stage-message {
   display: grid;
@@ -535,9 +642,7 @@ a { color: inherit; }
 @media (min-width: 1025px) {
   .post-detail {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem);
-    max-width: 105rem;
-    margin-inline: auto;
+    grid-template-columns: minmax(0, 1fr) 24rem;
     gap: 1rem;
     padding-inline: 1rem;
   }

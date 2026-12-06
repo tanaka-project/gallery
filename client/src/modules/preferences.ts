@@ -1,11 +1,23 @@
 import { useLocalStorage } from '@vueuse/core'
 import type { Post } from '@/modules/safebooru'
+import type { SearchRating } from '@/modules/searchQuery'
 
-/** Explicit thumbnails are blurred until hovered, unless the viewer turns this off. */
-export const blurExplicit = useLocalStorage('tanaka-blur-explicit', true)
+function legacyBlur() {
+  try {
+    return localStorage.getItem('tanaka-blur-explicit') !== 'false'
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Ratings whose thumbnails stay blurred until hovered. The search form sets
+ * each rating to off, blurred, or on; off is part of the search itself.
+ */
+export const blurredRatings = useLocalStorage<SearchRating[]>('tanaka-blurred-ratings', legacyBlur() ? ['explicit'] : [])
 
 export function blurred(post: Pick<Post, 'rating'>) {
-  return blurExplicit.value && post.rating === 'explicit'
+  return blurredRatings.value.includes(post.rating)
 }
 
 // Danbooru serves square-bounded variants beside the 180px preview: 360px

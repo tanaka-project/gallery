@@ -262,7 +262,7 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'on-post': onPost, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast }"
+    :class="{ 'on-post': onPost, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
@@ -430,6 +430,18 @@ onBeforeUnmount(() => {
   box-shadow: 0 0.25em 2em hsl(var(--compl-background));
 }
 
+.nav-dock {
+  transition-property: opacity, translate;
+  transition-duration: 220ms;
+  transition-timing-function: var(--gallery-ease);
+}
+.is-immersive .nav-dock {
+  opacity: 0;
+  translate: 0 1.5rem;
+  pointer-events: none;
+  visibility: hidden;
+  transition-property: opacity, translate, visibility;
+}
 .on-post .nav-pill {
   --default-bg: hsl(var(--accent) / 42%);
   backdrop-filter: blur(6px);

@@ -52,6 +52,6 @@ watch(
       <button type="button" class="button button-small" @click="load">Try again</button>
     </p>
     <AlbumItems v-else-if="items" :items="items" empty="No favorites yet" />
-    <p v-else class="notice" role="status">Loading favorites…</p>
+    <p v-else class="loading-state loading-state-initial" role="status"><Loader /> Loading favorites…</p>
   </section>
 </template>

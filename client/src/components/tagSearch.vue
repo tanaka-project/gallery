@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
 import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
-import { blurExplicit } from '@/modules/preferences'
+import { blurredRatings } from '@/modules/preferences'
 import { tagCategories } from '@/modules/tagCategories'
 import type { TagSuggestion } from '@/modules/safebooru'
 import {
@@ -70,10 +70,26 @@ function chooseBoard(event: Event) {
 }
 watch(hasFilters, (available) => { if (!available && selectedSection.value === 'sorting') selectedSection.value = 'tags' })
 
-function toggleRating(rating: SearchRating) {
-  const on = ratings.value.includes(rating)
-  if (on && ratings.value.length === 1) return
-  ratings.value = allRatings.filter((value) => value === rating ? !on : ratings.value.includes(value))
+// Off leaves a rating out of the search and applies on submit. Blurred and
+// on are a display preference and apply at once.
+type RatingMode = 'off' | 'blur' | 'on'
+const ratingModes: { value: RatingMode; label: string }[] = [
+  { value: 'off', label: 'Off' },
+  { value: 'blur', label: 'Blur' },
+  { value: 'on', label: 'On' }
+]
+function ratingMode(rating: SearchRating): RatingMode {
+  if (!ratings.value.includes(rating)) return 'off'
+  return blurredRatings.value.includes(rating) ? 'blur' : 'on'
+}
+function setRatingMode(rating: SearchRating, mode: RatingMode) {
+  const included = ratings.value.includes(rating)
+  // At least one rating stays in the search.
+  if (mode === 'off' && included && ratings.value.length === 1) return
+  ratings.value = allRatings.filter((value) => value === rating ? mode !== 'off' : ratings.value.includes(value))
+  if (mode === 'off') return
+  const blurred = blurredRatings.value.filter((value) => value !== rating)
+  blurredRatings.value = mode === 'blur' ? allRatings.filter((value) => value === rating || blurred.includes(value)) : blurred
 }
 const suggestionQuery = computed(() => {
   const query = tagName(canonicalTag(input.value))
@@ -299,21 +315,23 @@ async function search() {
       <h3 v-if="stacked" :id="`${fieldId}-rating`" class="group-title"><img :src="criteriaIcon" alt=""> Rating</h3>
       <span v-else :id="`${fieldId}-rating`" class="visually-hidden">Rating</span>
       <div class="rating-options" role="group" :aria-labelledby="`${fieldId}-rating`">
-        <button
-          v-for="option in ratingOptions"
-          :key="option.value"
-          type="button"
-          class="chip"
-          :aria-pressed="ratings.includes(option.value)"
-          @click="toggleRating(option.value)"
-        >
-          {{ option.label }}
-        </button>
+        <div v-for="option in ratingOptions" :key="option.value" class="rating-row">
+          <span :id="`${fieldId}-rating-${option.value}`" class="rating-label">{{ option.label }}</span>
+          <div class="segmented rating-modes" role="radiogroup" :aria-labelledby="`${fieldId}-rating-${option.value}`">
+            <button
+              v-for="mode in ratingModes"
+              :key="mode.value"
+              type="button"
+              role="radio"
+              :aria-checked="ratingMode(option.value) === mode.value"
+              :disabled="mode.value === 'off' && ratings.length === 1 && ratings[0] === option.value"
+              @click="setRatingMode(option.value, mode.value)"
+            >
+              {{ mode.label }}
+            </button>
+          </div>
+        </div>
       </div>
-      <label class="check blur-toggle">
-        <input v-model="blurExplicit" type="checkbox">
-        Blur explicit previews
-      </label>
     </div>
 
     <div v-if="hasFilters && (stacked || selectedSection === 'sorting')" class="search-group">
@@ -496,12 +514,6 @@ async function search() {
   opacity: 0.8;
 }
 
-.blur-toggle {
-  min-height: 2rem;
-  justify-self: start;
-  font-size: 0.8rem;
-}
-
 .tag-entry {
   display: grid;
   gap: 0.5rem;
@@ -620,14 +632,41 @@ async function search() {
 
 .rating-options {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem;
+  gap: 0.3rem;
 }
 
-.rating-options .chip {
-  min-height: 2rem;
-  padding-inline: 0.25rem;
-  font-size: 0.72rem;
+.rating-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.rating-label {
+  min-width: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.rating-modes {
+  flex: none;
+  padding: 0.2rem;
+}
+
+.rating-modes > button {
+  min-height: 1.85rem;
+  min-width: 3.1rem;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.7rem;
+}
+
+.rating-modes > [aria-checked='true'] {
+  background: var(--primary-gradient);
+  color: #fff;
+}
+
+.rating-modes > button:disabled {
+  opacity: 0.4;
 }
 
 .search-filters {

@@ -97,7 +97,7 @@ function remove(item: AlbumItem) {
         {{ album.items.length }} {{ album.items.length === 1 ? 'post' : 'posts' }}{{ shareLink ? ' · shared' : '' }}
       </p>
     </header>
-    <p v-if="loading" class="notice" role="status">Loading album…</p>
+    <p v-if="loading" class="loading-state loading-state-initial" role="status"><Loader /> Loading album…</p>
     <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <template v-if="album">
       <section class="share card" aria-label="Sharing">

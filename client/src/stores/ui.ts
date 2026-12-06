@@ -13,7 +13,9 @@ export const useUiStore = defineStore({
   id: 'ui',
   state: () => ({
     mode: Mode.Closed,
-    postsRequestVersion: 0
+    postsRequestVersion: 0,
+    // A zoomed post hides the app's own controls.
+    immersive: false
   }),
   getters: {
     isOpen: (state) => state.mode !== Mode.Closed,

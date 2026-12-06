@@ -119,6 +119,18 @@ same trackpad pinches to resize thumbnails.
 
 **Open:** real trackpad and iPhone pinches are still untested.
 
+**Changed (2026-12-06).** With a mouse, one click on the image zooms to 2.5×
+at the pointer (the cursor already shows a magnifier); a double click zooms
+out, and the double click that follows a zooming click is ignored. Touch keeps
+double tap and pinch. While zoomed, `ui.immersive` hides the mobile dock, the
+information button and the compact favorite. **Fit** is an icon in the stage's
+top-right corner that shows on zooming, on mouse movement and on a tap, and
+fades after 1.8 s unless hovered or focused. On desktop the viewer spans the
+full width: a fixed 24rem information column, and the image takes the rest.
+**Verified** in Yab on desktop: one click zoomed, Fit hid after idling and
+returned on pointer movement; the stage measured 848px beside a 384px column
+at 1280px. **Open:** the hidden dock and tap-to-show Fit on a phone.
+
 ## Masonry, pagination, and preserving position
 
 **Observed.** Saving a page number in the URL restored an offset into a live
@@ -140,6 +152,15 @@ reload after 20 simulated new posts. Testbooru's public API returned results on
 both sides of a post ID. A post that has been removed or has moved beyond the
 checked pages in a ranked query can still yield an approximate restore.
 [Danbooru API pagination](https://safebooru.donmai.us/wiki_pages/help:api#queries)
+
+**Changed (2026-12-06).** Albums, shared albums, favorites and Recents use the
+same `PostList` masonry as the posts gallery, with its thumbnail size and
+shape (`useGalleryLayout`). An entry can name its board, since these grids mix
+boards. Albums read posts 60 at a time as the grid nears its end, report posts
+that could not be read with a retry, and put the remove button in the grid's
+overlay slot. Returning from a post opened there loads up to that post and
+restores the scroll position; these pages are not kept alive, so the return
+has no tile morph. Pins and album covers keep their own strip and stack.
 
 ## Board requests, challenges, and authentication
 
@@ -418,6 +439,13 @@ and sensitive, so it receives exclusions such as `-rating:q -rating:e`. A
 rating term typed by hand takes precedence. Size and sort remain
 Danbooru2-only. Verified in Yab: All boards sent `rating:g,s` to each
 Danbooru2 board, and Danbooru returned only g and s posts.
+
+**Changed (2026-12-06).** The search form sets each rating to Off, Blur or On.
+Off leaves it out of the search and applies on submit, like the other
+criteria; at least one rating stays in. Blur and On are a display preference
+(`tanaka-blurred-ratings` in local storage) that applies at once to every
+grid, pins included. It starts from the old `tanaka-blur-explicit` setting, so
+Explicit stays blurred by default. The Recents blur checkbox is gone.
 
 Activity and pins store the gallery board ID (built-in slug, `all`, or a
 profile board ID) and the rating. The server accepts profile IDs only for

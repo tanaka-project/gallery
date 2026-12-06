@@ -57,7 +57,7 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
 </script>
 
 <template>
-  <p v-if="status === 'loading'" class="pins-note" role="status">Loading pins…</p>
+  <p v-if="status === 'loading'" class="loading-state" role="status"><Loader /> Loading pins…</p>
   <p v-else-if="status === 'failed'" class="pins-note" role="alert">Pins could not be loaded.</p>
   <p v-else-if="!pins.length" class="pins-note">No pins yet.</p>
   <ul v-else class="pin-list">
@@ -82,9 +82,7 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
       </ul>
       <p v-else-if="pin.state === 'ready'" class="pin-empty">No posts match this search right now.</p>
       <p v-else-if="pin.state === 'failed'" class="pin-empty">Previews are unavailable.</p>
-      <span v-else class="pin-strip" aria-hidden="true">
-        <span v-for="n in 3" :key="n" class="pin-placeholder pulse" />
-      </span>
+      <span v-else class="pin-loading" role="status" aria-label="Loading previews"><Loader /></span>
     </li>
   </ul>
 </template>
@@ -176,8 +174,7 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
   border-radius: var(--radius-s);
 }
 
-.pin-strip img,
-.pin-placeholder {
+.pin-strip img {
   display: block;
   flex: none;
   width: 6.25rem;
@@ -191,8 +188,12 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
   transform: scale(1.04);
 }
 
-.pin-placeholder {
-  border-radius: var(--radius-s);
+.pin-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 6.25rem;
+  color: hsl(var(--primary-light));
 }
 
 .blurred {
@@ -211,15 +212,4 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
   font-size: 0.85rem;
 }
 
-.pulse {
-  animation: pin-pulse 1.2s ease-in-out infinite alternate;
-}
-
-@keyframes pin-pulse {
-  to { opacity: 0.45; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pulse { animation: none; }
-}
 </style>

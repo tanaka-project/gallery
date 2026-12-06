@@ -75,7 +75,7 @@ function covers(album: Album) {
     </form>
 
     <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
-    <p v-if="loading" class="notice" role="status">Loading albums…</p>
+    <p v-if="loading" class="loading-state loading-state-initial" role="status"><Loader /> Loading albums…</p>
     <div v-else-if="!albums.length && !error" class="empty-state">
       <Icon name="page-albums" thickness="1.5" />
       <h2>No albums yet</h2>

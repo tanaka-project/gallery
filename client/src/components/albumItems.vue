@@ -1,40 +1,83 @@
 <script setup lang="ts">
-import { mediaReferrer } from '@/modules/preferences'
-import { computed, ref, watch } from 'vue'
-import { albumBoardName, albumItemKey, albumPostLink, albumPreviews, type AlbumItem } from '@/modules/albums'
-import { blurred } from '@/modules/preferences'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { albumBoardName, albumItemKey, fetchPosts, type AlbumItem } from '@/modules/albums'
+import { useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
+import { galleryHandoff } from '@/modules/galleryNavigation'
 import type { Post } from '@/modules/safebooru'
 
 const props = defineProps<{ items: AlbumItem[]; editable?: boolean; busy?: boolean; empty?: string }>()
 const emit = defineEmits<{ (event: 'remove', item: AlbumItem): void }>()
-const pageSize = 30
-const page = ref(1)
-const pages = computed(() => Math.max(1, Math.ceil(props.items.length / pageSize)))
-const items = computed(() => props.items.slice((page.value - 1) * pageSize, page.value * pageSize))
-const previews = ref<Record<string, string>>({})
-const posts = ref<Record<string, Post>>({})
+const route = useRoute()
+const { size, square, gap } = useGalleryLayout()
+const batch = 60
+
+// Posts load a batch at a time as the grid nears its end. A post that could
+// not be read is null until the next retry.
+const posts = shallowRef<Record<string, Post | null>>({})
+const limit = ref(batch)
 const loading = ref(false)
-const failed = ref(false)
-const retry = ref(0)
+const generation = ref(0)
 
-watch(pages, (count) => { page.value = Math.min(page.value, count) })
+const shown = computed(() => props.items.slice(0, limit.value))
+const entries = computed<GalleryEntry[]>(() => shown.value.flatMap((item) => {
+  const post = posts.value[albumItemKey(item)]
+  return post ? [{ post, page: 1, board: item.board }] : []
+}))
+const unavailable = computed(() => shown.value.filter((item) => posts.value[albumItemKey(item)] === null))
+const settled = computed(() => shown.value.every((item) => posts.value[albumItemKey(item)] !== undefined))
 
-watch([items, retry], async ([visible], _, onCleanup) => {
+// Returning from a post opened here scrolls back to it once its batch loads.
+const handoff = galleryHandoff.value
+let returning = handoff?.returnTo === route.fullPath ? handoff : undefined
+if (returning) {
+  const index = props.items.findIndex((item) => item.board === returning?.board && item.postId === returning.post.id)
+  if (index >= 0) limit.value = Math.max(batch, Math.ceil((index + 1) / batch) * batch)
+  else returning = undefined
+}
+
+watch([shown, generation], async ([visible], _, onCleanup) => {
   let current = true
   onCleanup(() => { current = false })
-  previews.value = {}
-  loading.value = visible.length > 0
-  failed.value = false
-  const result = await albumPreviews(visible)
+  const missing = visible.filter((item) => posts.value[albumItemKey(item)] === undefined)
+  if (!missing.length) {
+    loading.value = false
+    return
+  }
+  loading.value = true
+  const before = entries.value.length
+  const result = await fetchPosts(missing).catch(() => ({ posts: {} as Record<string, Post> }))
   if (!current) return
-  previews.value = result.previews
-  posts.value = result.posts
+  const next = { ...posts.value }
+  for (const item of missing) next[albumItemKey(item)] = result.posts[albumItemKey(item)] ?? null
+  posts.value = next
   loading.value = false
-  failed.value = result.failed
+  // A batch that added nothing to the grid would not move it, so read on.
+  if (entries.value.length === before) more()
+  if (returning) {
+    const target = returning
+    returning = undefined
+    await nextTick()
+    requestAnimationFrame(() => {
+      window.scrollTo(0, target.scrollTop)
+      window.dispatchEvent(new Event('tanaka-gallery-restored'))
+    })
+  }
 }, { immediate: true })
 
-function previewFailed(item: AlbumItem) {
-  delete previews.value[albumItemKey(item)]
+function more() {
+  if (settled.value && limit.value < props.items.length) limit.value += batch
+}
+
+function retry() {
+  const next = { ...posts.value }
+  for (const item of unavailable.value) delete next[albumItemKey(item)]
+  posts.value = next
+  generation.value++
+}
+
+function itemOf(entry: GalleryEntry) {
+  return { board: entry.board ?? '', postId: entry.post.id }
 }
 </script>
 
@@ -44,44 +87,36 @@ function previewFailed(item: AlbumItem) {
       <Icon name="page-posts" thickness="1.5" />
       <h2>{{ empty ?? 'This album is empty' }}</h2>
     </div>
-    <p v-if="failed" class="notice" role="status">
-      Some previews could not be loaded.
-      <button type="button" class="button button-small" @click="retry++">Retry previews</button>
+    <p v-if="unavailable.length && !loading" class="notice" role="status">
+      {{ unavailable.length === 1 ? 'One post' : `${unavailable.length} posts` }} could not be loaded.
+      <button type="button" class="button button-small" @click="retry">Try again</button>
     </p>
-    <ul class="album-grid">
-      <li v-for="item in items" :key="albumItemKey(item)" class="album-entry">
-        <RouterLink class="album-item" :to="albumPostLink(item)" :aria-label="`${albumBoardName(item.board)} #${item.postId}`">
-          <img
-            v-if="previews[albumItemKey(item)]"
-            :src="previews[albumItemKey(item)]"
-            :class="{ blurred: posts[albumItemKey(item)] && blurred(posts[albumItemKey(item)]) }"
-            alt=""
-            loading="lazy"
-            :referrerpolicy="mediaReferrer(previews[albumItemKey(item)])"
-            @error="previewFailed(item)"
-          >
-          <span v-else class="album-placeholder" :class="{ pulse: loading }">
-            {{ loading ? '' : `#${item.postId}` }}
-          </span>
-        </RouterLink>
+    <PostList
+      v-if="entries.length"
+      v-model:size="size"
+      v-model:square="square"
+      :entries="entries"
+      :gap="gap"
+      label="Album posts"
+      @more="more"
+    >
+      <template v-if="editable" #overlay="{ entry }">
         <button
-          v-if="editable"
           type="button"
           class="remove-item"
           :disabled="busy"
-          :aria-label="`Remove ${albumBoardName(item.board)} #${item.postId} from album`"
+          :aria-label="`Remove ${albumBoardName(entry.board ?? '')} #${entry.post.id} from album`"
           title="Remove from album"
-          @click="emit('remove', item)"
+          @click="emit('remove', itemOf(entry))"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
-      </li>
-    </ul>
-    <nav v-if="pages > 1" class="album-pages" aria-label="Album pages">
-      <button type="button" class="button button-small" :disabled="page === 1" @click="page--">Previous</button>
-      <span>{{ page }} / {{ pages }}</span>
-      <button type="button" class="button button-small" :disabled="page === pages" @click="page++">Next</button>
-    </nav>
+      </template>
+    </PostList>
+    <p v-if="loading" class="loading-state" :class="{ 'loading-state-initial': !entries.length }" role="status">
+      <Loader />
+      {{ entries.length ? 'Loading more posts…' : 'Loading posts…' }}
+    </p>
   </div>
 </template>
 
@@ -89,56 +124,7 @@ function previewFailed(item: AlbumItem) {
 .album-items {
   display: grid;
   gap: 1rem;
-}
-
-.album-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-@media (min-width: 1025px) {
-  .album-grid {
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-    gap: 0.75rem;
-  }
-}
-
-.album-entry {
-  position: relative;
-}
-
-.album-item {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: var(--radius-s);
-  background: hsl(var(--surface));
-  color: hsl(var(--text-muted));
-  font-size: 0.8rem;
-  text-decoration: none;
-}
-
-.album-item img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 250ms var(--gallery-ease);
-}
-
-.album-item:hover img {
-  transform: scale(1.04);
-}
-
-.album-placeholder {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
+  --tile-radius: var(--radius-s);
 }
 
 .remove-item {
@@ -174,37 +160,5 @@ function previewFailed(item: AlbumItem) {
   stroke: currentColor;
   stroke-width: 2.5;
   stroke-linecap: round;
-}
-
-.album-pages {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 1rem;
-  color: hsl(var(--text-muted));
-  font-size: 0.9rem;
-}
-
-.pulse {
-  animation: album-pulse 1.2s ease-in-out infinite alternate;
-}
-
-@keyframes album-pulse {
-  to { opacity: 0.5; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pulse { animation: none; }
-  .album-item img { transition: none; }
-}
-
-.blurred {
-  filter: blur(12px);
-  transition: filter 200ms;
-}
-
-.album-item:hover .blurred,
-.album-item:focus-visible .blurred {
-  filter: none;
 }
 </style>

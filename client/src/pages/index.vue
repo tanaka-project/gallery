@@ -13,12 +13,12 @@ meta:
 <script setup lang="ts">
 import axios from 'axios'
 import { computed, inject, ref, shallowRef, watch } from 'vue'
-import { useEventListener, useSessionStorage } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 import { boards, ensureBoard, everywhereFailures, needsSignInToRead, postBoard, resolveBoard, validBoardKey } from '@/modules/boards'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordActivity, savedSearch } from '@/modules/activity'
-import { readGalleryPosition, thumbnailRange, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
+import { readGalleryPosition, thumbnailRange, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
 import { parseTagQuery, searchFilters } from '@/modules/searchQuery'
 import { useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
@@ -37,13 +37,7 @@ const ended = ref(false)
 const canLoadEarlier = ref(false)
 const restore = ref<GalleryPosition>()
 const error = ref('')
-const cropped = useSessionStorage('tanaka-gallery-square', false)
-const mobileSize = useSessionStorage('tanaka-gallery-mobile-size', 400)
-const desktopSize = useSessionStorage('tanaka-gallery-desktop-size', 300)
-const previewSize = computed({
-  get: () => mobile?.value ? mobileSize.value : desktopSize.value,
-  set: (size: number) => { (mobile?.value ? mobileSize : desktopSize).value = size }
-})
+const { size: previewSize, square: cropped, gap } = useGalleryLayout()
 const settings = ref(false)
 const layoutButton = ref<HTMLButtonElement>()
 
@@ -322,7 +316,7 @@ watch(() => uiState.isOpen, (open) => {
         v-model:square="cropped"
         :entries="entries"
         :board="board?.key ?? ''"
-        :gap="mobile ? 12 : 14"
+        :gap="gap"
         :restore="restore"
         @position="savePosition"
         @restored="restore = undefined"
@@ -330,7 +324,7 @@ watch(() => uiState.isOpen, (open) => {
         @earlier="load('earlier')"
       />
       <p v-if="loading" class="gallery-feedback" :class="{ 'gallery-feedback-initial': !entries.length }" role="status">
-        <span class="spinner" aria-hidden="true" />
+        <Loader />
         {{ loading === 'retrying' ? `Reconnecting to ${boardName}…` : loading === 'more' ? 'Loading more posts…' : 'Loading posts…' }}
       </p>
       <div v-else-if="error" class="gallery-feedback" :class="{ 'gallery-feedback-initial': !entries.length }" role="alert">
@@ -338,7 +332,7 @@ watch(() => uiState.isOpen, (open) => {
         <button v-if="board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
       </div>
       <p v-else-if="resolving" class="gallery-feedback gallery-feedback-initial" role="status">
-        <span class="spinner" aria-hidden="true" /> Connecting to the board…
+        <Loader /> Connecting to the board…
       </p>
       <div v-else-if="!board && !boards.length" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
         <Icon name="page-posts" thickness="1.5" />
@@ -400,15 +394,9 @@ watch(() => uiState.isOpen, (open) => {
 .gallery-feedback p { margin: 0; }
 p.gallery-feedback { display: flex; justify-content: center; align-items: center; gap: 0.6rem; }
 .gallery-feedback-initial { min-height: 50svh; align-content: center; }
-.spinner {
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid hsl(var(--neutral-light) / 20%);
-  border-top-color: hsl(var(--primary-light));
-  border-radius: 50%;
-  animation: gallery-spin 800ms linear infinite;
-}
-@keyframes gallery-spin { to { transform: rotate(1turn); } }
+.gallery-feedback .loader { --loader-size: 1.75rem; color: hsl(var(--primary-light)); }
+.gallery-feedback-initial .loader { --loader-size: 3.5rem; }
+p.gallery-feedback-initial { flex-direction: column; }
 .layout-toggle {
   position: fixed;
   z-index: 980;
@@ -462,8 +450,5 @@ p.gallery-feedback { display: flex; justify-content: center; align-items: center
     background: hsl(var(--compl-dark));
   }
   .gallery-settings :deep(.search-title) { justify-self: start; font-size: 1.55rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .spinner { animation-duration: 3s; }
 }
 </style>

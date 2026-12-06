@@ -39,6 +39,6 @@ watch(() => route.params.token, async (token, _, onCleanup) => {
       </header>
       <AlbumItems :items="album.items" />
     </template>
-    <p v-else class="notice" role="status">Loading album…</p>
+    <p v-else class="loading-state loading-state-initial" role="status"><Loader /> Loading album…</p>
   </article>
 </template>

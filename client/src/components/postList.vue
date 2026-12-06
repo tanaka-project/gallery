@@ -6,10 +6,10 @@ import { Fidelity } from '@/types/common'
 import { masonry, thumbnailRange, visibleTiles, type GalleryEntry, type GalleryPosition, type Tile } from '@/modules/galleryLayout'
 import { activePostTransition, galleryHandoff, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { postBoard } from '@/modules/boards'
-import { blurExplicit } from '@/modules/preferences'
-import type { Post } from '@/modules/safebooru'
+import { blurredRatings } from '@/modules/preferences'
 
-const props = defineProps<{ entries: GalleryEntry[]; gap: number; board: string; restore?: GalleryPosition }>()
+const props = defineProps<{ entries: GalleryEntry[]; gap: number; board?: string; restore?: GalleryPosition; label?: string }>()
+defineSlots<{ overlay?: (props: { entry: Tile }) => unknown }>()
 const size = defineModel<number>('size', { required: true })
 const square = defineModel<boolean>('square', { required: true })
 const emit = defineEmits<{ position: [GalleryPosition]; more: []; earlier: []; restored: [] }>()
@@ -20,12 +20,16 @@ const width = ref(0)
 const viewport = ref({ top: 0, height: window.innerHeight })
 const focused = ref<number>()
 const layout = computed(() => masonry(props.entries, width.value, size.value, props.gap, square.value))
-// Posts from All boards carry their board, since IDs repeat across boards.
-function tileKey(post: Post) {
-  const source = postBoard(post)
-  return source ? `${source}:${post.id}` : String(post.id)
+// Posts from All boards and from albums name their board, since IDs repeat
+// across boards.
+function entryBoard(entry: GalleryEntry) {
+  return entry.board ?? postBoard(entry.post)
 }
-const tileByKey = computed(() => new Map(layout.value.tiles.map((tile) => [tileKey(tile.post), tile])))
+function tileKey(entry: GalleryEntry) {
+  const source = entryBoard(entry)
+  return source ? `${source}:${entry.post.id}` : String(entry.post.id)
+}
+const tileByKey = computed(() => new Map(layout.value.tiles.map((tile) => [tileKey(tile), tile])))
 const tiles = computed(() => {
   if (!width.value) return []
   const { top, height } = viewport.value
@@ -100,10 +104,10 @@ watch([layout, () => props.restore], ([next, restore], [previous]) => {
     viewport.value = { ...viewport.value, top: -grid.value.getBoundingClientRect().top }
     emit('restored')
   } else if (width.value && previous.tiles.length && next.tiles.length) {
-    const prepended = tileKey(next.tiles[0].post) !== tileKey(previous.tiles[0].post) && tileByKey.value.has(tileKey(previous.tiles[0].post))
+    const prepended = tileKey(next.tiles[0]) !== tileKey(previous.tiles[0]) && tileByKey.value.has(tileKey(previous.tiles[0]))
     const resized = top > 0 && (next.columns.length !== previous.columns.length || next.tiles[0].height !== previous.tiles[0].height)
     const anchor = (prepended || resized) && (visibleTiles(previous.columns, Math.max(0, top), Math.max(0, top) + 60)[0] ?? previous.tiles[0])
-    const after = anchor && tileByKey.value.get(tileKey(anchor.post))
+    const after = anchor && tileByKey.value.get(tileKey(anchor))
     if (after) {
       const shift = after.top - anchor.top
       window.scrollBy(0, shift)
@@ -114,7 +118,9 @@ watch([layout, () => props.restore], ([next, restore], [previous]) => {
 }, { flush: 'post' })
 
 function postLocation(tile: Tile) {
-  return { name: 'post', params: { board: postBoard(tile.post) ?? props.board, id: tile.post.id }, query: route.query }
+  const board = entryBoard(tile) ?? props.board ?? ''
+  // Only the posts gallery passes its search on to the post.
+  return { name: 'post', params: { board, id: tile.post.id }, query: route.name === 'posts' ? route.query : undefined }
 }
 
 let skipTap = 0
@@ -123,7 +129,7 @@ async function openPost(event: MouseEvent, tile: Tile) {
   event.preventDefault()
   if (event instanceof PointerEvent && event.pointerType === 'touch' && performance.now() < skipTap) return
   galleryHandoff.value = {
-    post: tile.post, board: postLocation(tile).params.board, tileKey: tileKey(tile.post), returnTo: route.fullPath,
+    post: tile.post, board: postLocation(tile).params.board, tileKey: tileKey(tile), returnTo: route.fullPath,
     fromKeyboard: event.detail === 0, scrollTop: window.scrollY
   }
   activePostTransition.value = tile.post.id
@@ -168,13 +174,19 @@ function nearestTile(tile: Tile, [x, y]: number[]) {
   return best
 }
 
-function position(tile: Tile) {
+function box(tile: Tile) {
   return {
     width: tile.width + 'px',
     height: tile.height + 'px',
-    transform: `translate(${tile.left}px, ${tile.top}px)`,
+    transform: `translate(${tile.left}px, ${tile.top}px)`
+  }
+}
+
+function position(tile: Tile) {
+  return {
+    ...box(tile),
     viewTransitionName: activePostTransition.value === tile.post.id &&
-      (!postBoard(tile.post) || galleryHandoff.value?.tileKey === tileKey(tile.post)) ? 'tanaka-post-image' : undefined
+      (!entryBoard(tile) || galleryHandoff.value?.tileKey === tileKey(tile)) ? 'tanaka-post-image' : undefined
   }
 }
 
@@ -242,7 +254,7 @@ useEventListener(grid, 'gesturechange', (event: Event) => {
   <div
     ref="grid"
     class="post-masonry"
-    aria-label="Posts"
+    :aria-label="label ?? 'Posts'"
     :style="{ height: layout.height + 'px' }"
     @touchstart.passive="startPinch"
     @touchmove="movePinch"
@@ -250,23 +262,25 @@ useEventListener(grid, 'gesturechange', (event: Event) => {
     @touchcancel.passive="endPinch"
     @focusout="focused = undefined"
   >
-    <Post
-      v-for="tile in tiles"
-      :key="tileKey(tile.post)"
-      :data="tile.post"
-      :crop="square"
-      :to="postLocation(tile)"
-      :fidelity="Fidelity.Sample"
-      :style="position(tile)"
-      :data-tile="tile.index"
-      :data-page="tile.page"
-      :navigate="(event: MouseEvent) => openPost(event, tile)"
-      :revealed="!blurExplicit"
-      :censor="{ ratings: ['explicit'] }"
-      class="post-tile"
-      @focus="focused = tile.index"
-      @keydown="moveFocus($event, tile)"
-    />
+    <template v-for="tile in tiles" :key="tileKey(tile)">
+      <Post
+        :data="tile.post"
+        :crop="square"
+        :to="postLocation(tile)"
+        :fidelity="Fidelity.Sample"
+        :style="position(tile)"
+        :data-tile="tile.index"
+        :data-page="tile.page"
+        :navigate="(event: MouseEvent) => openPost(event, tile)"
+        :censor="{ ratings: blurredRatings }"
+        class="post-tile"
+        @focus="focused = tile.index"
+        @keydown="moveFocus($event, tile)"
+      />
+      <div v-if="$slots.overlay" class="tile-overlay" :style="box(tile)">
+        <slot name="overlay" :entry="tile" />
+      </div>
+    </template>
   </div>
 </template>
 
@@ -284,6 +298,17 @@ useEventListener(grid, 'gesturechange', (event: Event) => {
   transition: transform 280ms var(--gallery-ease), width 280ms var(--gallery-ease), height 280ms var(--gallery-ease);
 }
 
+.tile-overlay {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  transition: transform 280ms var(--gallery-ease), width 280ms var(--gallery-ease), height 280ms var(--gallery-ease);
+}
+
+.tile-overlay > :deep(*) {
+  pointer-events: auto;
+}
+
 .post-masonry > :deep(.post-tile:focus-visible) {
   z-index: 1;
   outline: 3px solid hsl(var(--accent));
@@ -291,6 +316,6 @@ useEventListener(grid, 'gesturechange', (event: Event) => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .post-masonry > :deep(.post-tile) { transition: none; }
+  .post-masonry > :deep(.post-tile), .tile-overlay { transition: none; }
 }
 </style>

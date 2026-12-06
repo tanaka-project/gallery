@@ -1,8 +1,27 @@
+import { computed, inject } from 'vue'
+import { useSessionStorage } from '@vueuse/core'
 import type { Post } from '@/modules/safebooru'
+import { isMobileKey } from '@/types/symbols'
 
 export interface GalleryEntry {
   post: Post
   page: number
+  /** The post's board, when the grid mixes boards and the post does not carry one. */
+  board?: string
+}
+
+/** Thumbnail size and shape, shared by every post grid in the session. */
+export function useGalleryLayout() {
+  const mobile = inject(isMobileKey)
+  const square = useSessionStorage('tanaka-gallery-square', false)
+  const mobileSize = useSessionStorage('tanaka-gallery-mobile-size', 400)
+  const desktopSize = useSessionStorage('tanaka-gallery-desktop-size', 300)
+  const size = computed({
+    get: () => mobile?.value ? mobileSize.value : desktopSize.value,
+    set: (value: number) => { (mobile?.value ? mobileSize : desktopSize).value = value }
+  })
+  const gap = computed(() => mobile?.value ? 12 : 14)
+  return { size, square, gap, mobile }
 }
 
 export interface GalleryPosition {
