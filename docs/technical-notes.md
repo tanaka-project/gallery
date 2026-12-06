@@ -379,6 +379,14 @@ last zoom or after a pinch ends. **Verified** in Yab on desktop: wheel and the
 resolution button showed it, it hid after idling, and a zoom at the stage's
 corner kept it 108px inside. **Open:** a pinch on a phone, where it should sit
 between the fingers.
+**Restyled (2026-12-06)** with the user, as a lit fighter HUD in the sunset
+palette: strokes, labels and the readout take a vertical gradient (lux at the
+top, primary pink toward the ends) with a two-radius bloom; 1:1 is a pale
+gold with a diamond; the mark is a chevron; the readout is a glowing outlined
+pill. The dark band became a strong radial shadow that fades to nothing behind
+the arc. The SVG draws at 1.4× its viewBox, so it stays 150px inside the
+stage. While it shows, it follows the mouse pointer between zooms; a pinch
+still moves it only after 48px.
 
 ## Masonry, pagination, and preserving position
 
