@@ -40,6 +40,9 @@
     0 0.45rem 1.1rem -0.35rem hsl(var(--primary-dark) / 70%);
   --lit-inverted: inset 0 -1px 0 hsl(30deg 20% 70% / 60%), 0 0.3rem 0.8rem -0.2rem hsl(355deg 60% 30% / 45%);
   --ring-gap: hsl(var(--compl-background));
+  /* Popouts: the same glass as controls over pictures, as a surface */
+  --popout-filter: blur(20px) saturate(1.6);
+  --popout-shadow: var(--glass-edge), var(--shadow-float);
   --size-l: 2.75rem;
   --size-m: 2.25rem;
   --size-s: 1.85rem;

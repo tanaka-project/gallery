@@ -298,7 +298,7 @@ onBeforeUnmount(() => {
     <!-- nav-pill -->
     <div ref="dock" class="nav-dock">
       <PillContainer class="nav-pill" :active="dockMode">
-        <PillItem :mode="Mode.Closed">
+        <PillItem :mode="Mode.Closed" class="pill-modes">
           <div class="tanaka-mode-toggles on-gradient">
             <button type="button" class="button button-quiet button-icon" aria-label="Home menu" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
               <Icon name="mode-home" />
@@ -475,12 +475,19 @@ onBeforeUnmount(() => {
   padding: 0;
 }
 
+/* Same gap on every side (60px pill, 44px buttons), so a button's highlight
+   is concentric with the pill */
+.pill-modes {
+  padding: 0.4em;
+}
+.tanaka-mode-toggles {
+  gap: 0.25rem;
+}
 .tanaka-mode-toggles > button {
   display: grid;
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  margin-inline: 0.15rem;
 }
 .tanaka-mode-toggles button :deep(svg) { height: 1.25rem; }
 

@@ -66,10 +66,11 @@ onMounted(() => {
   max-height: calc(100dvh - var(--header-height) - 2rem);
   overflow: auto;
   padding: 1.5rem;
-  border: 1px solid hsl(var(--line));
   border-radius: var(--radius-m);
-  background: hsl(var(--compl-dark));
-  box-shadow: var(--shadow-float);
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
+  box-shadow: var(--popout-shadow);
   text-align: center;
   pointer-events: all;
 }

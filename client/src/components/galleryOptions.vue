@@ -96,11 +96,11 @@ watch(() => route.fullPath, () => close())
   box-sizing: border-box;
   width: min(19rem, calc(100vw - 2rem));
   padding: 1.1rem;
-  border: 1px solid hsl(var(--line));
   border-radius: var(--radius-m);
-  background: hsl(var(--compl-dark) / 97%);
-  backdrop-filter: blur(12px);
-  box-shadow: var(--shadow-float);
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
+  box-shadow: var(--popout-shadow);
   color: hsl(var(--neutral-light));
 }
 </style>

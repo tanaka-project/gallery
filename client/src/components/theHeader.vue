@@ -48,7 +48,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
       <div v-thumb="'.mode-toggle-active'" class="tanaka-mode-toggles on-gradient">
         <button
           type="button"
-          class="button button-quiet button-small mode-toggle-activatable"
+          class="button button-quiet mode-toggle-activatable"
           :class="{ 'mode-toggle-active': uiState.mode == Mode.Home }"
           aria-label="Pinned searches"
           title="Pinned searches"
@@ -59,7 +59,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         </button>
         <button
           type="button"
-          class="button button-quiet button-small mode-toggle-activatable"
+          class="button button-quiet mode-toggle-activatable"
           :class="{ 'mode-toggle-active': searchVisible }"
           :aria-expanded="route.name === 'posts' ? undefined : uiState.mode == Mode.Search"
           aria-label="Open search"
@@ -174,6 +174,14 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   );
 }
 
+/* The pill hugs its buttons with the same gap on every side, so the
+   highlight and the pill stay concentric. */
+.tanaka-floating-pill {
+  height: auto;
+  align-self: center;
+  justify-self: start;
+}
+
 .tanaka-mode-toggles {
   gap: 0.15rem;
   margin: 0.3rem;
@@ -209,9 +217,10 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   justify-content: flex-end;
 }
 
+/* The 36px avatar sits 4px inside the 44px chip on every side */
 .account-chip {
   gap: 0.6rem;
-  padding: 0.3rem 1rem 0.3rem 0.3rem;
+  padding: 0.25rem 1rem 0.25rem 0.25rem;
 }
 
 .account-avatar {

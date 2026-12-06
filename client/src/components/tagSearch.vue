@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useId, watch } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
 import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
 import { blurredRatings, setRatingBlur } from '@/modules/preferences'
-import { tagCategories } from '@/modules/tagCategories'
+import { isTagCategoryKnown, rememberTagCategory, tagCategories, tagCategoryKey } from '@/modules/tagCategories'
 import type { TagSuggestion } from '@/modules/safebooru'
 import {
   canonicalTag, displayTag, parseTagQuery, ratingOptions, searchFilterParams, searchFilters,
@@ -142,12 +142,36 @@ watch([board, suggestionQuery, suggest], ([currentBoard, query, enabled], _, onC
       if (!controller.signal.aborted) {
         suggestions.value = results
         suggestionStatus.value = 'idle'
+        for (const result of results) rememberTagCategory(result.value, result.category)
       }
     } catch {
       if (!controller.signal.aborted) suggestionStatus.value = 'unavailable'
     }
   }, 220)
 })
+
+// Chosen tags are coloured by category like everywhere else. Tags that came
+// from the address rather than a suggestion are looked up once through the
+// same autocomplete.
+watch([board, terms], ([currentBoard, current], _, onCleanup) => {
+  const suggestTags = currentBoard?.suggestTags
+  if (!suggestTags) return
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  const unknown = current.map(tagName).filter((name) => !name.includes(':') && !isTagCategoryKnown(name))
+  void (async () => {
+    for (const name of unknown) {
+      try {
+        const results = await suggestTags(name.replaceAll('_', ' '), controller.signal)
+        if (controller.signal.aborted) return
+        for (const result of results) rememberTagCategory(result.value, result.category)
+        if (!isTagCategoryKnown(name)) rememberTagCategory(name, -1)
+      } catch {
+        return
+      }
+    }
+  })()
+}, { immediate: true })
 
 function updateInput(event: Event) {
   const element = event.target as HTMLInputElement
@@ -268,7 +292,7 @@ async function search() {
 
     <ul v-if="terms.length" class="search-terms" aria-label="Search tags">
       <li v-for="term in terms" :key="term" class="search-term">
-        <span class="term-value">
+        <span class="term-value" :class="tagCategoryKey(tagName(term)) && `tag-${tagCategoryKey(tagName(term))}`">
           <span v-if="term.startsWith('-')" class="excluded">not </span>{{ displayTag(term) }}
         </span>
         <div class="term-actions">
@@ -559,9 +583,10 @@ async function search() {
   inset-inline: 0;
   inset-block-start: calc(100% + 0.4rem);
   max-height: min(20rem, 55vh);
-  border: 1px solid hsl(var(--line));
-  background: hsl(var(--surface-raised));
-  box-shadow: var(--shadow-float);
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
+  box-shadow: var(--popout-shadow);
 }
 
 .tag-search-panel .tag-entry .search-status {
@@ -606,6 +631,12 @@ async function search() {
   position: relative;
 }
 
+/* Keep each icon's own proportions (the dots are 15 x 3) */
+.term-actions .button img {
+  width: 1rem;
+  height: auto;
+}
+
 .icon-button {
   background: transparent;
   border: 0;
@@ -625,10 +656,12 @@ async function search() {
   inset-block-start: calc(100% + 0.25rem);
   white-space: nowrap;
   padding: 0.3rem;
-  border: 1px solid hsl(var(--line));
-  border-radius: var(--radius-s);
-  background: hsl(var(--surface-raised));
-  box-shadow: var(--shadow-float);
+  /* A one-item pill menu, concentric with its pill button */
+  border-radius: 999px;
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
+  box-shadow: var(--popout-shadow);
 }
 
 .search-sections img {

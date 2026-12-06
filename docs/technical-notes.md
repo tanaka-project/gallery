@@ -121,15 +121,27 @@ spacing and motion are in `color.css`.
 The header spotlight is now `client/src/modules/spotlight.ts`: one delegated
 pointer listener gives every control in the hovered group (its parent, or a
 `[data-spotlight]` ancestor) the pointer position, so the light spills onto
-neighbours. The hovered control lights in 100 ms and the rest fade over
-500 ms. Touch gets a short ripple from the tap point instead. `v-thumb`
+neighbours. The hovered control fades to full light in 220 ms and the rest
+fade over 500 ms. Controls wrapped in their own components share a group
+through `data-spotlight` (the post page's Share, Album and Favorite). Touch gets a short ripple from the tap point instead. `v-thumb`
 (`client/src/directives/thumb.ts`) slides one lit thumb under the selected
 segment and draws the sun under the current header link. A favorite fills
 its heart with the gradient and sparks once the server confirms it
 (`modules/ignite.ts`); a pin settles. The background is a fixed sky with a
 warm veil behind the header and grain; the mobile sheet's long, faint
 gradient also has grain. Hidden previews get a screentone and an eye badge.
-Tiles with gaps have a hairline frame and lift on hover.
+Tiles with gaps (desktop gallery, albums, Recents) have a hairline frame and
+on hover rise 3px and scale to 1.03; `.post-masonry` isolates its stacking so
+a lifted tile never covers a popout. Popouts (`.popover`, the header modal,
+gallery options, the tag menu and suggestions, mobile gallery settings) use
+the same glass as controls over pictures.
+
+Nested rounded shapes stay concentric: a pill hugs its buttons with the same
+gap on every side (header pill 4.8px around 44px buttons, mobile pill 8px
+around 44px in 60px), list rows use the list radius less its padding, and the
+one-item tag menu is a pill. Chosen search tags take their category colour;
+categories come from suggestions, and tags from the address are looked up
+once through the same autocomplete.
 
 The post page glow samples the preview at 3 x 3 pixels through a canvas
 (`modules/ambient.ts`) when the browser is idle and draws radial gradients

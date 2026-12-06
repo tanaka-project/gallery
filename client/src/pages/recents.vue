@@ -111,7 +111,8 @@ function filtersLabel(search: SavedSearch) {
   --tile-radius: var(--radius-s);
   --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
   --tile-lift: -3px;
-  --tile-lift-shadow: 0 1rem 1.6rem -1rem hsl(226deg 40% 3% / 85%);
+  --tile-lift-scale: 1.03;
+  --tile-lift-shadow: 0 1.4rem 2.2rem -1rem hsl(226deg 40% 3% / 85%);
   display: grid;
   gap: 1.75rem;
 }
