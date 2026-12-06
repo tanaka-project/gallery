@@ -1111,6 +1111,20 @@ tags moved at most about 56 px per 8 ms frame with no single-frame jumps, the
 settled card kept its bottom at 788 px, and the action buttons were all
 36 px (`.button` is content-box, so the padded "View on" link was 47 px
 before the action bar switched to border-box). The enter spring overshoots
-the bottom edge by up to 20 px for a moment. Not checked yet: the sheet on
+the bottom edge by up to 20 px for a moment. Controls in `base.css`
+(`.button`, `.tile-action`, `.trigger`, `.chip`, segmented items) are now
+border-box, so a size token is the whole height: measured on the post page,
+gallery, preferences and albums, every control is 44, 36 or 30 px and tiles
+75 px (before, text buttons were taller than icon buttons by their padding,
+for example 62 px for a --size-l button). The backdrop fades in over 420 ms
+and out in 180 ms with the card (WAAPI on `::backdrop`), at 42 % on desktop
+and 58 % under the sheet.
+
+The sheen on this card and on the post details card stopped mid-card: at a
+260 % background, positions 100 % and 0 % leave the band over the card, so it
+vanished when the animation ended. It now runs from 120 % to -20 % (or the
+reverse), wholly outside at both ends, fades at both ends, and always travels
+away from its anchor; before, it ran toward the picture on post details cards
+above or left of their tile. Not checked yet: the sheet on
 phone widths, Safari's backdrop fallback and motion, and keyboard order
 through the tag tools (three extra tab stops per tag).

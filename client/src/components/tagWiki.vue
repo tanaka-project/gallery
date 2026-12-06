@@ -215,9 +215,20 @@ async function go(direction: 1 | -1, update: () => void) {
   }, direction)
 }
 
+// The backdrop dims slowly behind the card and clears quicker than it came.
+function fadeBackdrop(element: HTMLElement, show: boolean) {
+  return element.animate({ opacity: show ? [0, 1] : [1, 0] }, {
+    duration: show ? 420 : 180,
+    easing: show ? 'cubic-bezier(0.25, 0.1, 0.25, 1)' : easeInQuad,
+    fill: show ? 'none' : 'forwards',
+    pseudoElement: '::backdrop'
+  })
+}
+
 function enter() {
   const element = dialog.value
   if (!element) return
+  fadeBackdrop(element, true)
   place()
   settled = box(element)
   watchPage()
@@ -241,13 +252,15 @@ async function close() {
   const element = dialog.value
   if (!element?.open || closing) return
   closing = true
-  element.getAnimations().forEach((animation) => animation.cancel())
+  element.getAnimations({ subtree: true }).forEach((animation) => animation.cancel())
+  const motions = [fadeBackdrop(element, false)]
   if (!reduced()) {
     const keyframes: PropertyIndexedKeyframes = floating.value
       ? { opacity: [1, 0], translate: ['0px 0px', '18px 0px'], scale: [1, 0.8] }
       : { translate: ['0px 0px', '0px 100%'] }
-    await element.animate(keyframes, { duration: floating.value ? 170 : 220, easing: easeInQuad, fill: 'forwards' }).finished.catch(() => {})
+    motions.push(element.animate(keyframes, { duration: floating.value ? 170 : 220, easing: easeInQuad, fill: 'forwards' }))
   }
+  await Promise.all(motions.map((motion) => motion.finished.catch(() => {})))
   element.close()
 }
 
@@ -255,7 +268,7 @@ function closed() {
   closing = false
   resizing = undefined
   settled = undefined
-  dialog.value?.getAnimations().forEach((animation) => animation.cancel())
+  dialog.value?.getAnimations({ subtree: true }).forEach((animation) => animation.cancel())
   if (!open) return
   open = false
   suspended.value--
@@ -417,7 +430,7 @@ defineExpose({ show })
 }
 .tag-wiki[open] { display: flex; flex-direction: column; }
 .tag-wiki::backdrop {
-  background: hsl(var(--compl-background) / 45%);
+  background: hsl(var(--compl-background) / 58%);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -431,7 +444,7 @@ defineExpose({ show })
   border-radius: var(--radius-m);
   will-change: translate, scale, opacity;
 }
-.tag-wiki.is-floating::backdrop { background: hsl(var(--compl-background) / 25%); }
+.tag-wiki.is-floating::backdrop { background: hsl(var(--compl-background) / 42%); }
 
 /* Light runs once across the glass from the side facing the ?, as on the
    post details card. */
@@ -448,9 +461,13 @@ defineExpose({ show })
   pointer-events: none;
 }
 .tag-wiki.is-floating.is-lit::before { animation: wiki-sheen 900ms var(--ease-out-soft) 80ms; }
+/* From the ? side leftward, starting and ending wholly outside the card;
+   the fade at both ends hides any rest. */
 @keyframes wiki-sheen {
-  0% { opacity: 1; background-position: 100% 50%; }
-  100% { opacity: 1; background-position: 0% 50%; }
+  0% { opacity: 0; background-position: -20% 50%; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; background-position: 120% 50%; }
 }
 
 .wiki-head {
@@ -498,7 +515,6 @@ defineExpose({ show })
   padding: 0.75rem 1.25rem max(1rem, env(safe-area-inset-bottom));
   border-block-start: 1px solid hsl(var(--neutral-light) / 9%);
 }
-.wiki-actions > * { box-sizing: border-box; }
 .wiki-actions .button-icon { font-size: 1.15rem; }
 .wiki-actions .is-on { --_fill: var(--fill-tint); color: hsl(var(--primary-text)); }
 .wiki-external { min-width: 0; margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis; }

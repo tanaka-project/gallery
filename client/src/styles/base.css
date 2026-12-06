@@ -399,6 +399,13 @@ button:disabled {
   cursor: default;
 }
 
+/* Controls measure their size tokens with the padding inside, as the design
+   system draws them: a --size-m text button is as tall as a --size-m icon
+   button beside it. :where keeps it overridable. */
+:where(.button, .tile-action, .trigger, .chip, .segmented > :not(.seg-thumb)) {
+  box-sizing: border-box;
+}
+
 /* Buttons */
 
 .button {

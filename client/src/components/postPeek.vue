@@ -293,16 +293,20 @@ useEventListener(window, 'resize', follow, { passive: true })
 .post-peek.from-right { --sheen-angle: 90deg; }
 .post-peek.from-left { --sheen-angle: 270deg; }
 .post-peek.from-right::before, .post-peek.from-left::before { background-size: 260% 100%; background-position: 100% 50%; }
+/* The band travels away from the picture and starts and ends wholly outside
+   the card (at 260 %, 120 % and -20 % put it past either edge); the fade at
+   both ends hides any rest. */
+.post-peek { --sheen-from: 50% 120%; --sheen-to: 50% -20%; }
+.post-peek.from-above { --sheen-from: 50% -20%; --sheen-to: 50% 120%; }
+.post-peek.from-right { --sheen-from: 120% 50%; --sheen-to: -20% 50%; }
+.post-peek.from-left { --sheen-from: -20% 50%; --sheen-to: 120% 50%; }
 .post-peek.is-lit::before { animation: peek-sheen 900ms var(--ease-out-soft) 80ms; }
-.post-peek.from-right.is-lit::before, .post-peek.from-left.is-lit::before { animation-name: peek-sheen-across; }
 
 @keyframes peek-sheen {
-  0% { opacity: 1; background-position: 50% 100%; }
-  100% { opacity: 1; background-position: 50% 0%; }
-}
-@keyframes peek-sheen-across {
-  0% { opacity: 1; background-position: 100% 50%; }
-  100% { opacity: 1; background-position: 0% 50%; }
+  0% { opacity: 0; background-position: var(--sheen-from); }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; background-position: var(--sheen-to); }
 }
 
 .peek-body {
