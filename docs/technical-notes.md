@@ -407,9 +407,9 @@ zoom sweep on a 3957px and a 1112px original: no overlaps (before the switch
 to multiples); the look is left to the user's own check.
 Appearing and leaving are staged: the chevron drops in, ticks draw out of
 the arc (`pathLength="1"` and a dash offset) from the mark toward the ends at
-3.2ms per degree, labels follow, and the readout pops in. The delays come
+1.2ms per degree (sped up from 3.2ms so a quick click zoom still sees it), labels follow, and the readout pops in. The delays come
 from the angle at which the dial starts, so they do not drift while the scale
-glides. The `is-entering` class lasts 720ms, so ticks that turn into view
+glides. The `is-entering` class lasts 340ms, so ticks that turn into view
 later just appear. Leaving reverses it from the ends toward the mark, keyed on
 the page's `dial-anchor-leave-active`, whose 460ms delay waits for it; the
 shade fades last. Reduced motion keeps plain fades. Built and type-checked
