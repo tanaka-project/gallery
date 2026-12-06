@@ -107,6 +107,9 @@ for a Danbooru2 board.
 See [Functional inventory](docs/feature-inventory.md) for what is implemented,
 what remains open, and the proposed sequence for board interoperability and offline browsing.
 
+See [Keyboard shortcuts](docs/keyboard-shortcuts.md) for the proposed key set,
+based on Danbooru's.
+
 See [Technical notes](docs/technical-notes.md) for known issues, decisions, and
 verification status.
 
