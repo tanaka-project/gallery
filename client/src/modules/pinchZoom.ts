@@ -14,12 +14,26 @@ interface Box { left: number; top: number; width: number; height: number }
 
 const minScale = 8
 
-// A mouse wheel moves in whole notches: lines in Firefox, multiples of 120 in
-// the legacy delta elsewhere. Trackpads scroll in small pixel steps.
-function fromMouseWheel(event: WheelEvent) {
+// Telling a mouse wheel from a trackpad. A wheel scrolls in lines in Firefox
+// and in multiples of 120 in the legacy delta on most systems. Chromium on
+// macOS accelerates the wheel and reports fractional pixel deltas
+// (4.000244…, 12.000732…), while trackpads report whole pixels and often a
+// sideways component. Anything else counts as a trackpad.
+function looksLikeMouseWheel(event: WheelEvent) {
   if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return true
+  if (event.deltaX) return false
   const legacy = (event as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY
-  return !event.deltaX && Boolean(legacy) && Math.abs(legacy!) % 120 === 0
+  if (legacy && Math.abs(legacy) % 120 === 0) return true
+  return !Number.isInteger(event.deltaY)
+}
+
+// One wheel step zooms by a similar amount whatever the platform reports per
+// notch: about 1.4× for a 100px notch, at least 1.2× for a small accelerated
+// one, at most 1.7× for a fast spin.
+function wheelFactor(event: WheelEvent) {
+  const pixels = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * 33 : event.deltaY
+  const notches = Math.min(1.5, Math.max(0.5, Math.abs(pixels) / 100))
+  return Math.exp(-Math.sign(pixels) * notches * 0.35)
 }
 
 export function usePinchZoom(
@@ -112,6 +126,21 @@ export function usePinchZoom(
     offset.value = { x: 0, y: 0 }
   }
 
+  // The wheel pauses at 100 % on its way through, so it can stop there.
+  let detentUntil = 0
+  function wheelZoom(point: Point, factor: number) {
+    const now = performance.now()
+    if (now < detentUntil) return
+    const current = scale.value
+    let next = current * factor
+    const native = nativeScale()
+    if (native && native > 1.01 && (current - native) * (next - native) < 0) {
+      next = native
+      detentUntil = now + 250
+    }
+    zoomAt(point, next)
+  }
+
   /** Zoom at a point, or at the image's centre. */
   function zoomTo(nextScale: number, point?: Point) {
     const box = base()
@@ -160,14 +189,24 @@ export function usePinchZoom(
 
   // Trackpad: pinch is ctrl+wheel; two-finger scroll pans once zoomed.
   // A mouse wheel zooms; scrolling down an unzoomed image still scrolls the page.
+  //
+  // The device is decided on the first event of a burst and kept until the
+  // wheel rests for 200 ms, so one spin never mixes zooming and scrolling.
+  // Where the stage is sticky (desktop) the page beside it never scrolls from
+  // a mouse wheel over the stage; on the phone layout scrolling down an
+  // unzoomed image still scrolls the page to the information below it.
+  let burst: { mouse: boolean; at: number } | undefined
   useEventListener(stage, 'wheel', (event: WheelEvent) => {
+    const now = performance.now()
+    if (!burst || now - burst.at > 200) burst = { mouse: looksLikeMouseWheel(event), at: now }
+    burst.at = now
+    const sticky = Boolean(stage.value && getComputedStyle(stage.value).position === 'sticky')
     if (event.ctrlKey) {
       event.preventDefault()
       zoomAt({ x: event.clientX, y: event.clientY }, scale.value * Math.exp(-event.deltaY / 100))
-    } else if (fromMouseWheel(event) && (zoomed.value || event.deltaY < 0)) {
+    } else if (burst.mouse && (sticky || zoomed.value || event.deltaY < 0)) {
       event.preventDefault()
-      const notches = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY / 3 : event.deltaY / 100
-      zoomAt({ x: event.clientX, y: event.clientY }, scale.value * Math.exp(-notches * 0.35))
+      wheelZoom({ x: event.clientX, y: event.clientY }, wheelFactor(event))
     } else if (zoomed.value) {
       event.preventDefault()
       panBy(-event.deltaX, -event.deltaY)
