@@ -40,7 +40,7 @@ function skipToContent() {
 </script>
 
 <template>
-  <a class="skip-link" href="#content" @click.prevent="skipToContent">Skip to content</a>
+  <a class="skip-link glass-rim" href="#content" @click.prevent="skipToContent">Skip to content</a>
   <TheMobileInterface v-if="isMobile" />
   <TheHeader v-else />
   

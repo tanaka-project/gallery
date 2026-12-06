@@ -212,7 +212,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 <template>
   <Teleport to="body">
     <Transition :css="false" @enter="enter" @leave="leave">
-      <div v-if="post" ref="card" class="post-peek" :class="`from-${side}`" aria-hidden="true">
+      <div v-if="post" ref="card" class="post-peek glass-rim" :class="`from-${side}`" aria-hidden="true">
         <div class="peek-body">
           <header class="peek-head">
             <strong class="peek-id">#{{ post.id }}</strong>

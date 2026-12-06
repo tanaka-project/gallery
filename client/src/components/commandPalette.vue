@@ -253,7 +253,7 @@ function cancel(event: Event) {
 <template>
   <dialog
     ref="dialog"
-    class="command-palette"
+    class="command-palette glass-rim"
     :aria-label="mode === 'palette' ? 'Command palette' : 'Keyboard shortcuts'"
     @cancel="cancel"
     @click.self="close"

@@ -343,7 +343,7 @@ useShortcuts({
       <aside
         v-show="!mobile || settings"
         id="gallery-settings"
-        class="gallery-settings"
+        class="gallery-settings glass-rim"
         aria-label="Gallery settings"
         @keydown.esc.stop="closeSettings(true)"
       >
@@ -498,6 +498,8 @@ p.gallery-feedback-initial { flex-direction: column; }
     border-radius: var(--radius-m);
     background: hsl(var(--compl-dark));
   }
+  /* A surface in the column here, not glass: no glass rim */
+  .gallery-settings::after { content: none; }
   .gallery-settings :deep(.search-title) { justify-self: start; font-size: 1.55rem; }
 }
 </style>

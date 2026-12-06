@@ -304,6 +304,47 @@ button:disabled {
   backdrop-filter: blur(14px) saturate(1.6);
 }
 
+/* Glass rim: with a mouse, the light on the glass edge follows the pointer
+ * instead of sitting on top. modules/glassLight.ts gives every glass control
+ * and every .glass-rim surface the pointer position relative to itself
+ * (--rim-x, --rim-y), the direction to it from its centre (--rim-a) and how
+ * close it is (--rim-k, 1 near to 0.45 far). A one-pixel ring, masked out of
+ * a pseudo-element, carries a glint on the side that faces the pointer and a
+ * brighter hotspot where the pointer is close. The defaults light the top, as
+ * before, until the pointer first moves. Touch keeps the static top edge.
+ * Surfaces that scroll (the modal, tag suggestions) keep the static edge too,
+ * because the ring would scroll with their content. */
+@media (hover: hover) and (pointer: fine) {
+  .glass:not([aria-pressed='true']) {
+    --_hi: transparent;
+  }
+
+  .glass-rim {
+    --glass-edge: inset 0 0 0 1px hsl(0deg 0% 100% / 6%);
+    --popout-shadow: var(--glass-edge), var(--shadow-float);
+  }
+
+  .glass:not([aria-pressed='true'])::before,
+  .glass-rim::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      radial-gradient(circle 5.5rem at var(--rim-x, 50%) var(--rim-y, -100vmax), hsl(var(--neutral-light) / 55%), hsl(var(--neutral-light) / 0%)),
+      conic-gradient(from calc(var(--rim-a, 0deg) - 90deg),
+        hsl(0deg 0% 100% / 0%),
+        hsl(0deg 0% 100% / calc(var(--rim-k, 0.6) * 26%)) 90deg,
+        hsl(0deg 0% 100% / 0%) 180deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+}
+
 /* A tint is unreadable over a photo, so a toggle on glass lights up instead */
 :where(.glass)[aria-pressed='true'] {
   --_fill: var(--sunset);

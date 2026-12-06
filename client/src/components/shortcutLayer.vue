@@ -149,9 +149,9 @@ watch(paletteRequest, (mode) => {
 </script>
 
 <template>
-  <div class="shortcut-toast" :class="{ 'is-shown': announcement }" role="status" aria-live="polite">{{ announcement }}</div>
+  <div class="shortcut-toast glass-rim" :class="{ 'is-shown': announcement }" role="status" aria-live="polite">{{ announcement }}</div>
   <Transition name="goto">
-    <section v-if="sequenceHint" class="goto-hint" aria-label="Go to" @pointerdown.prevent="cancelSequence">
+    <section v-if="sequenceHint" class="goto-hint glass-rim" aria-label="Go to" @pointerdown.prevent="cancelSequence">
       <p class="goto-title">Go to <span class="goto-note">press a key · Space for all commands · Esc to cancel</span></p>
       <ul class="goto-list">
         <li v-for="entry in goTargets" :key="entry.id">

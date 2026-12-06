@@ -4,6 +4,7 @@ import { watchBoardProfile } from '@/modules/boards'
 import { router } from '@/router'
 import { installHistoryTransitions } from '@/modules/galleryNavigation'
 import { installSpotlight } from '@/modules/spotlight'
+import { installGlassLight } from '@/modules/glassLight'
 import { vThumb } from '@/directives/thumb'
 
 import App from './App.vue'
@@ -20,6 +21,7 @@ app.use(router)
 app.directive('thumb', vThumb)
 app.mount('#app')
 installSpotlight()
+installGlassLight()
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('/service-worker.js').catch(() => {

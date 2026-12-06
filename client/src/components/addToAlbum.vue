@@ -101,7 +101,7 @@ async function add() {
       {{ saved ? 'Saved' : 'Add to Album' }}
     </button>
     <PopTransition>
-      <form v-if="open" ref="form" class="album-form popover stack" @submit.prevent="add">
+      <form v-if="open" ref="form" class="album-form popover glass-rim stack" @submit.prevent="add">
         <h2 class="album-form-title">Add to album</h2>
         <label v-if="albums.length" class="field">
           Album
@@ -149,6 +149,7 @@ async function add() {
 }
 
 .album-form {
+  position: relative;
   width: min(100%, 22rem);
   text-align: start;
 }

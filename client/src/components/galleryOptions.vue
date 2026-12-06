@@ -47,7 +47,7 @@ watch(() => route.fullPath, () => close())
       </span>
     </button>
     <PopTransition origin="100% 0%">
-      <div v-if="open" class="options-popout" role="group" aria-label="Gallery appearance">
+      <div v-if="open" class="options-popout glass-rim" role="group" aria-label="Gallery appearance">
         <GalleryAppearance />
       </div>
     </PopTransition>

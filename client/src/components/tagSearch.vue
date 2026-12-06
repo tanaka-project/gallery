@@ -427,7 +427,7 @@ async function search() {
             <img :src="clearIcon" alt="">
           </button>
           <PopTransition origin="100% 0%">
-            <div v-if="openMenu === term" class="term-menu">
+            <div v-if="openMenu === term" class="term-menu glass-rim">
               <button type="button" class="button button-quiet button-small" @click="changePolarity(term)">
                 {{ term.startsWith('-') ? 'Include tag' : 'Exclude tag' }}
               </button>
