@@ -1107,7 +1107,15 @@ from the board's tag list, in parallel with the page: Danbooru
 circles and faults). The answer goes into the shared category map, so the
 title colours when it arrives and the tag keeps its colour elsewhere. The
 relay allows both paths. Checked in Yab: asuna (blue archive) → Blue Archive
-→ Kivotos coloured as character, copyright and general.
+→ Kivotos coloured as character, copyright and general. Wiki links in the
+text take their tag's colour too, as on Danbooru: one
+`/tags.json?search[name_comma]` request (in batches of up to 100 names and
+1200 characters) covers a page's links, started with the page and not
+awaited; links without a known category keep the link colour. Moebooru has no
+batch lookup, so its links stay in the link colour. Title and links fade to
+the new colour over 450 ms. Checked on `halo`: 54 general links and 1
+copyright link coloured; there the answer came before the page, so nothing
+had to fade.
 
 Boards read the page by exact title: Danbooru `/wiki_pages.json?search[title]`,
 Moebooru `/wiki.json?query` filtered to the exact title. The board relay
