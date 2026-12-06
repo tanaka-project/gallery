@@ -9,8 +9,11 @@
 #   ./dev logs          follow the background logs
 #
 # Add --lan to run, start or restart to open the client to a phone on the
-# same network. Pending migrations run first, so server/.env must point at
-# the Neon dev branch, never at main.
+# same network. It serves the client over HTTPS with a self-signed
+# certificate, because Safari offers WebCrypto (the key vault) only in a
+# secure context; accept the certificate warning once on the phone.
+# Pending migrations run first, so server/.env must point at the Neon dev
+# branch, never at main.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,18 +35,33 @@ for arg in "$@"; do
   case "$arg" in
     --lan) lan=true ;;
     run|start|stop|restart|status|logs) command="$arg" ;;
-    -h|--help|help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help|help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail "Unknown argument: $arg (see ./dev help)" ;;
   esac
 done
 
 client_host=127.0.0.1
+client_scheme=http
 lan_ip=""
 if $lan; then
   lan_ip="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)"
   [[ -n "$lan_ip" ]] || fail "No network address found for --lan."
   client_host=0.0.0.0
+  client_scheme=https
 fi
+
+# A self-signed certificate for the LAN address, remade when the address changes.
+lan_certificate() {
+  local cert="$state/lan-cert.pem" key="$state/lan-key.pem"
+  if [[ ! -f "$cert" || ! -f "$key" ]] || ! openssl x509 -in "$cert" -noout -checkip "$lan_ip" 2>/dev/null | grep -q 'does match' ||
+    ! openssl x509 -in "$cert" -noout -checkend 86400 >/dev/null 2>&1; then
+    say "Making a self-signed certificate for $lan_ip…"
+    openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=Tanaka dev" \
+      -addext "subjectAltName=IP:$lan_ip,IP:127.0.0.1,DNS:localhost" \
+      -keyout "$key" -out "$cert" >/dev/null 2>&1 || fail "openssl could not make the LAN certificate."
+  fi
+  export TANAKA_DEV_CERT="$cert" TANAKA_DEV_KEY="$key"
+}
 
 preflight() {
   [[ -f "$root/server/.env" ]] || fail "Create server/.env from server/.env.example first."
@@ -75,6 +93,7 @@ launch() {
   echo $! >"$state/server.pid"
   (
     cd "$root/client"
+    if $lan; then lan_certificate; fi
     exec ./node_modules/.bin/vite --host "$client_host" --port "$client_port" --strictPort
   ) </dev/null >"$state/client.log" 2>&1 &
   echo $! >"$state/client.pid"
@@ -102,7 +121,7 @@ stop_all() {
 wait_ready() {
   for _ in $(seq 150); do
     if curl -fs -o /dev/null "http://127.0.0.1:$server_port/healthz" &&
-      curl -fs -o /dev/null "http://127.0.0.1:$client_port/"; then
+      curl -fsk -o /dev/null "$client_scheme://127.0.0.1:$client_port/"; then
       return 0
     fi
     alive server || { tail -n 20 "$state/server.log" >&2; stop_all; fail "The server stopped (.dev/server.log)."; }
@@ -114,9 +133,9 @@ wait_ready() {
 }
 
 urls() {
-  say "Client  http://127.0.0.1:$client_port"
+  say "Client  $client_scheme://127.0.0.1:$client_port"
   say "Server  http://127.0.0.1:$server_port"
-  if $lan; then say "Phone   http://$lan_ip:$client_port"; fi
+  if $lan; then say "Phone   https://$lan_ip:$client_port (accept the certificate warning)"; fi
 }
 
 start() {

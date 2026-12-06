@@ -35,6 +35,8 @@ function decode(text: string) {
 }
 
 async function derive(password: string, salt: string, rounds: number) {
+  // Browsers expose WebCrypto only on HTTPS or localhost.
+  if (!globalThis.crypto?.subtle) throw new Error('This page is not served over HTTPS, so the browser cannot unlock keys here.')
   const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey'])
   return crypto.subtle.deriveKey(
     { name: 'PBKDF2', hash: 'SHA-256', salt: decode(salt), iterations: rounds },
