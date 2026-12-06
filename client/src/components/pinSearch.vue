@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { loadActivity, searchKey, setPinned, type SavedSearch } from '@/modules/activity'
 import { useAuthStore } from '@/stores/auth'
+import { settle } from '@/modules/ignite'
 
 const props = defineProps<{ search: SavedSearch }>()
 const auth = useAuthStore()
@@ -11,6 +12,7 @@ const busy = ref(false)
 const error = ref('')
 const key = computed(() => searchKey(props.search))
 const pinned = computed(() => pins.value.includes(key.value))
+const button = ref<HTMLButtonElement>()
 
 watch(() => auth.user?.id, async (id, _, onCleanup) => {
   let current = true
@@ -38,7 +40,10 @@ async function togglePin() {
     const result = await setPinned(props.search, !pinned.value, auth.csrfToken)
     if (auth.user?.id !== user) return
     pins.value = pins.value.filter((pin) => pin !== savedKey)
-    if (result.pinned) pins.value.push(savedKey)
+    if (result.pinned) {
+      pins.value.push(savedKey)
+      settle(button.value)
+    }
   } catch (reason) {
     if (auth.user?.id === user && key.value === savedKey) {
       error.value = reason instanceof Error ? reason.message : 'Could not update the pinned search.'
@@ -51,7 +56,7 @@ async function togglePin() {
 
 <template>
   <div v-if="auth.isLoggedIn && ready" class="pin-search">
-    <button type="button" class="button button-small button-block" :aria-pressed="pinned" :disabled="busy" @click="togglePin">
+    <button ref="button" type="button" class="button button-small button-block" :aria-pressed="pinned" :disabled="busy" @click="togglePin">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" /></svg>
       {{ pinned ? 'Pinned to Home' : 'Pin this search' }}
     </button>
@@ -67,9 +72,5 @@ async function togglePin() {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.pin-search [aria-pressed='true'] {
-  background: hsl(var(--primary-dark) / 22%);
-  color: hsl(var(--primary-text));
 }
 </style>

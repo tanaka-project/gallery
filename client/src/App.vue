@@ -43,6 +43,14 @@ provide(isMobileKey, isMobile)
     class="status-bar-shade"
     aria-hidden="true"
   />
+  <svg class="visually-hidden" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="tanaka-sunset-fill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="hsl(6 84% 75%)" />
+        <stop offset="1" stop-color="hsl(355 75% 66%)" />
+      </linearGradient>
+    </defs>
+  </svg>
 </template>
 
 <style>

@@ -14,6 +14,28 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* The sky: a fixed layer under everything, with grain against banding.
+   Pictures sit on its cool lower part; the warm veil stays behind the header. */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+body::before {
+  background: var(--sky);
+}
+
+body::after {
+  background-image: var(--noise);
+  background-size: 140px;
+  mix-blend-mode: soft-light;
+  opacity: 0.22;
+}
+
 h1, h2, h3 {
   line-height: 1.15;
   letter-spacing: -0.01em;
@@ -22,6 +44,15 @@ h1, h2, h3 {
 a {
   color: hsl(var(--primary-light));
   text-underline-offset: 0.2em;
+}
+
+/* Inline links underline on hover, the same everywhere */
+a:where(:not([class])) {
+  text-decoration: none;
+}
+
+a:where(:not([class])):hover {
+  text-decoration: underline;
 }
 
 :focus-visible {
@@ -111,6 +142,186 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+/*
+ * Controls
+ *
+ * Every interactive control shares one state machine. The fill comes from the
+ * variant and the selection state; hover, open and press only change a
+ * translucent layer painted over the fill (an inset shadow, so it lies over
+ * gradients too). Two rules can therefore never fight over the background.
+ *
+ * - An exclusive choice (radio, tab, current page) is filled with the lit
+ *   sunset gradient and does not react to hover, because clicking it again
+ *   changes nothing.
+ * - A single toggle (aria-pressed) gets the wine tint and stays hoverable.
+ * - Hover is the header's spotlight: every control in a group receives the
+ *   pointer position (modules/spotlight.ts), so light spills onto neighbours.
+ *
+ * Variant fills sit in :where() at zero specificity, so every state rule
+ * outranks them regardless of order.
+ */
+
+@property --g-top { syntax: '<color>'; inherits: true; initial-value: hsl(6deg 84% 75%); }
+@property --g-bot { syntax: '<color>'; inherits: true; initial-value: hsl(355deg 75% 66%); }
+@property --ripple { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@property --ripple-a { syntax: '<number>'; inherits: false; initial-value: 0; }
+
+:where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row) {
+  --_fill: transparent;
+  --_layer: transparent;
+  --_shadow: 0 0 #0000;
+  --_halo: 0 0 #0000;
+  --_ring: 0 0 #0000;
+  --_glow: linear-gradient(#0000, #0000);
+  --sunset: linear-gradient(to bottom, var(--g-top), var(--g-bot));
+  position: relative;
+  isolation: isolate;
+  background: var(--_glow), var(--_fill);
+  box-shadow: var(--_shadow), inset 0 0 0 100vmax var(--_layer), var(--_halo), var(--_ring);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    box-shadow var(--dur-snap), color var(--dur-snap), opacity var(--dur-snap),
+    --g-top 320ms, --g-bot 320ms, transform var(--dur-spring) var(--ease-spring);
+}
+
+/* The spotlight, under the label */
+:where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle var(--light-r) at var(--mx, -100vmax) var(--my, -100vmax), hsl(var(--neutral-light) / 22%), hsl(var(--neutral-light) / 0%));
+  opacity: 0;
+  transition: opacity 500ms;
+}
+
+@media (hover: hover) {
+  :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row):not(:disabled):hover {
+    --_layer: var(--layer-hover);
+    --_halo: inset 0 0 1em hsl(var(--neutral-light) / 12%);
+  }
+
+  :hover > :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row):not(:disabled, [aria-checked='true'], [role='tab'][aria-selected='true'], [aria-current]:not([aria-current='false']))::after,
+  :where([data-spotlight]:hover) :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row):not(:disabled, [aria-checked='true'], [role='tab'][aria-selected='true'], [aria-current]:not([aria-current='false']))::after {
+    opacity: 0.5;
+  }
+
+  :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row):not(:disabled, [aria-checked='true'], [role='tab'][aria-selected='true'], [aria-current]:not([aria-current='false'])):hover::after {
+    opacity: 1;
+    transition-duration: 100ms;
+  }
+}
+
+/* Held open, or the keyboard's active option in a listbox */
+:where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row):where([aria-expanded='true'], [role='option'][aria-selected='true']) {
+  --_layer: var(--layer-hover);
+}
+
+:where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link):not(:disabled):active {
+  --_layer: var(--layer-press);
+  transform: scale(0.95);
+  transition:
+    box-shadow var(--dur-snap), color var(--dur-snap), opacity var(--dur-snap),
+    --g-top 320ms, --g-bot 320ms, transform 90ms ease-out;
+}
+
+:where(.list-row):active {
+  --_layer: var(--layer-press);
+}
+
+/* Touch: a short wash from the tap point instead of the spotlight */
+:where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row).is-ripple {
+  --_glow: radial-gradient(circle at var(--mx, 50%) var(--my, 50%),
+    hsl(0deg 0% 100% / calc(var(--ripple-a) * 0.26)) 0,
+    hsl(0deg 0% 100% / calc(var(--ripple-a) * 0.18)) calc(var(--ripple) * 0.7),
+    #0000 var(--ripple));
+  animation: control-ripple 560ms var(--ease-out-soft);
+}
+
+@keyframes control-ripple {
+  from { --ripple: 0%; --ripple-a: 1; }
+  to { --ripple: 140%; --ripple-a: 0; }
+}
+
+:where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link):focus-visible {
+  outline: none;
+  --_ring: 0 0 0 2px var(--ring-gap), 0 0 0 4px hsl(var(--primary-light)), 0 0 1rem 0.3rem hsl(var(--primary-dark) / 45%);
+}
+
+:where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Exclusive choice */
+:where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger):is([aria-checked='true'], [role='tab'][aria-selected='true'], [aria-current]:not([aria-current='false'])) {
+  --_fill: var(--sunset);
+  --_layer: transparent;
+  --_halo: 0 0 #0000;
+  --_shadow: var(--lit);
+  color: #fff;
+  cursor: default;
+  transform: none;
+}
+
+/* A single toggle */
+:where(.button, .chip, .tile-action, .trigger)[aria-pressed='true'] {
+  --_fill: var(--fill-tint);
+  color: var(--ink-tint);
+}
+
+/* Glass: anything floating over pictures or content */
+.glass {
+  --_fill: var(--fill-glass);
+  --_shadow: var(--glass-edge);
+  color: hsl(var(--neutral-light));
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  backdrop-filter: blur(14px) saturate(1.6);
+}
+
+/* A tint is unreadable over a photo, so a toggle on glass lights up instead */
+:where(.glass)[aria-pressed='true'] {
+  --_fill: var(--sunset);
+  --_shadow: var(--lit);
+  color: #fff;
+}
+
+/* On the gradient pill a selection inverts */
+.on-gradient {
+  --layer-hover: hsl(var(--neutral-light) / 16%);
+  --layer-press: hsl(var(--neutral-light) / 24%);
+}
+
+.on-gradient > :where(.button, .segmented > :not(.seg-thumb), .chip):is([aria-checked='true'], [aria-current]:not([aria-current='false'])) {
+  --_fill: hsl(var(--neutral-light));
+  --_shadow: var(--lit-inverted);
+  color: hsl(var(--primary-dark));
+}
+
+.on-gradient > .seg-thumb {
+  background: hsl(var(--neutral-light));
+  box-shadow: var(--lit-inverted);
+}
+
+.on-gradient.has-thumb > :where(.button, .segmented > :not(.seg-thumb), .chip):is([aria-checked='true'], [aria-current]:not([aria-current='false'])) {
+  --_fill: transparent;
+  --_shadow: 0 0 #0000;
+}
+
+/* Navigation shows a place, not a choice: the current page only changes colour */
+.nav-link {
+  border: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(.nav-link):is([aria-current]:not([aria-current='false']), .router-link-active) {
+  color: hsl(var(--neutral-light));
+  cursor: default;
+}
+
 /* Buttons */
 
 .button {
@@ -118,60 +329,51 @@ button:disabled {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 2.75rem;
+  min-height: var(--size-l);
   padding: 0.55rem 1.15rem;
   border: 0;
   border-radius: 999px;
-  background: hsl(var(--neutral-light) / 10%);
-  color: hsl(var(--neutral-light));
   font-size: 0.9rem;
   font-weight: 700;
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color 150ms, opacity 150ms, transform 120ms var(--gallery-ease);
 }
 
-.button:hover {
-  background: hsl(var(--neutral-light) / 16%);
-}
+/* a:where() repeats each colour at (0,0,1) so it beats the global link colour
+   but still yields to every state rule. */
+:where(.button), a:where(.button) { --_fill: var(--fill-tonal); color: hsl(var(--neutral-light)); }
+:where(.button-quiet) { --_fill: transparent; }
+:where(.button-primary), a:where(.button-primary) { --_fill: var(--sunset); --_shadow: var(--lit); color: #fff; }
+:where(.button-danger), a:where(.button-danger) { color: hsl(var(--primary-text)); }
 
-.button:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.button:disabled {
-  opacity: 0.5;
-}
-
-.button-primary {
-  background: var(--primary-gradient);
-  color: #fff;
-  box-shadow: 0 0.35rem 1.1rem hsl(var(--primary-dark) / 28%);
-}
-
-.button-primary:hover {
-  background: var(--primary-gradient);
-  filter: brightness(1.06);
-}
-
-.button-quiet {
-  background: transparent;
-}
-
-.button-danger {
-  color: hsl(var(--primary-text));
+/* Hover warms the primary gradient toward lux */
+@media (hover: hover) {
+  .button-primary:not(:disabled):hover {
+    --g-top: hsl(var(--lux));
+    --g-bot: hsl(4deg 80% 64%);
+  }
 }
 
 .button-small {
-  min-height: 2.25rem;
+  min-height: var(--size-m);
   padding: 0.35rem 0.9rem;
   font-size: 0.8rem;
 }
 
 .button-block {
   width: 100%;
+}
+
+.button-icon {
+  flex: none;
+  width: var(--size-l);
+  padding: 0;
+  border-radius: 50%;
+}
+
+.button-icon.button-small {
+  width: var(--size-m);
 }
 
 .button img,
@@ -181,54 +383,238 @@ button:disabled {
   flex: none;
 }
 
+/* Tile actions: an icon over a short label, as on the post page */
+
+.tile-action {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-width: var(--size-tile);
+  min-height: var(--size-tile);
+  padding: 0.5rem;
+  border: 0;
+  border-radius: var(--radius-s);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+:where(.tile-action), a:where(.tile-action) { color: inherit; }
+
+.tile-action[aria-pressed='true'] :is(img, svg) {
+  filter: drop-shadow(0 0 0.4rem hsl(var(--primary-dark) / 70%));
+}
+
+/* Triggers open a popout or expand content in place */
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--size-m);
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+:where(.trigger), a:where(.trigger) { --_fill: var(--fill-tonal); color: hsl(var(--neutral-light)); }
+
+.trigger-large {
+  min-height: var(--size-l);
+  padding-inline: 1.1rem;
+  font-size: 0.9rem;
+}
+
+.trigger .chevron {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: rotate 200ms var(--gallery-ease);
+}
+
+.trigger[aria-expanded='true'] .chevron {
+  rotate: 180deg;
+}
+
 /* Segmented controls and chips */
 
 .segmented {
+  position: relative;
+  isolation: isolate;
   display: flex;
   gap: 0.25rem;
   padding: 0.25rem;
   border-radius: 999px;
-  background: hsl(var(--surface-sunken) / 55%);
+  background: var(--fill-track);
 }
 
-.segmented > *,
+.segmented > :not(.seg-thumb),
 .chip {
   display: inline-flex;
   flex: 1;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 2.25rem;
+  min-height: var(--size-m);
   padding: 0.4rem 0.9rem;
   border: 0;
   border-radius: 999px;
-  background: transparent;
-  color: inherit;
   font-size: 0.8rem;
   font-weight: 700;
   text-align: center;
   text-decoration: none;
   white-space: nowrap;
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color 150ms, color 150ms;
+}
+
+.segmented > :not(.seg-thumb) {
+  z-index: 1;
 }
 
 .chip {
   flex: none;
-  background: hsl(var(--neutral-light) / 8%);
 }
 
-.segmented > :hover:not([aria-current], [aria-pressed='true']),
-.chip:hover:not([aria-pressed='true'], [aria-current]) {
-  background: hsl(var(--neutral-light) / 10%);
+:where(.segmented > :not(.seg-thumb), .chip), a:where(.segmented > *, .chip) { color: inherit; }
+:where(.chip) { --_fill: var(--fill-tonal); }
+
+/* Compact rows, such as a rating's Off, Blur and On. The hit area still
+   reaches the 44px touch target. */
+.segmented-small {
+  flex: none;
+  padding: 0.2rem;
 }
 
-.segmented > [aria-current],
-.segmented > [aria-pressed='true'],
-.chip[aria-pressed='true'],
-.chip[aria-current] {
-  background: var(--primary-gradient);
-  color: #fff;
+.segmented-small > :not(.seg-thumb) {
+  gap: 0.25rem;
+  min-height: var(--size-s);
+  min-width: 3.1rem;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.7rem;
+}
+
+.segmented-small > :not(.seg-thumb)::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--size-l) - var(--size-s)) / -2) 0;
+}
+
+/* The sliding selection (directives/thumb.ts). While it is present the
+   selected item itself is transparent and the thumb carries the fill. */
+.seg-thumb {
+  --sunset: linear-gradient(to bottom, var(--g-top), var(--g-bot));
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: var(--sunset);
+  box-shadow: var(--lit);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--dur-spring) var(--ease-spring),
+    width var(--dur-spring) var(--ease-spring),
+    height var(--dur-glide) var(--ease-out-soft),
+    opacity var(--dur-snap);
+}
+
+.seg-thumb.is-placed {
+  opacity: 1;
+}
+
+.seg-thumb.no-motion {
+  transition: none !important;
+}
+
+.has-thumb > :where(.button, .segmented > :not(.seg-thumb), .chip):is([aria-checked='true'], [role='tab'][aria-selected='true'], [aria-current]:not([aria-current='false'])) {
+  --_fill: transparent;
+  --_shadow: 0 0 #0000;
+}
+
+/* The sun: the current page in a navigation row */
+.seg-thumb.is-sun {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, hsl(var(--lux)), hsl(var(--primary-dark)));
+  box-shadow: 0 0 0.5rem 0.1rem hsl(var(--primary-dark) / 65%), 0 0 1.4rem 0.3rem hsl(var(--lux) / 22%);
+  transition: transform var(--dur-spring) var(--ease-spring), opacity var(--dur-snap);
+}
+
+/* Favorite ignition (modules/ignite.ts) */
+.heart-fill {
+  fill: url(#tanaka-sunset-fill);
+  stroke: none;
+  clip-path: inset(100% 0 0 0);
+}
+
+.glass .heart-fill {
+  fill: currentColor;
+}
+
+[aria-pressed='true'] > svg > .heart-fill {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 460ms var(--ease-out-soft) 60ms;
+}
+
+.ignite-burst {
+  position: absolute;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.ignite-spark {
+  position: absolute;
+  left: -3.5px;
+  top: -3.5px;
+  width: 7px;
+  height: 7px;
+  background: var(--c);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  animation: ignite-spark 680ms var(--ease-out-soft) forwards;
+}
+
+@keyframes ignite-spark {
+  from { transform: rotate(var(--a)) translateY(-0.4rem) scale(0.3); opacity: 1; }
+  70% { opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(1) rotate(45deg); opacity: 0; }
+}
+
+.ignite-ring {
+  position: absolute;
+  left: -0.9rem;
+  top: -0.9rem;
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 1.5px solid hsl(var(--lux));
+  border-radius: 50%;
+  animation: ignite-ring 560ms var(--ease-out-soft) forwards;
+}
+
+@keyframes ignite-ring {
+  from { transform: scale(0.35); opacity: 0.9; }
+  to { transform: scale(1.7); opacity: 0; }
+}
+
+.is-settling svg {
+  animation: pin-settle 460ms var(--ease-spring);
+}
+
+@keyframes pin-settle {
+  from { transform: translateY(-6px) rotate(-14deg); }
+  to { transform: none; }
 }
 
 .chips {
@@ -318,6 +704,7 @@ button:disabled {
 }
 
 .card {
+  --ring-gap: hsl(var(--surface));
   box-sizing: border-box;
   padding: 1.25rem;
   border-radius: var(--radius-m);
@@ -325,6 +712,7 @@ button:disabled {
 }
 
 .popover {
+  --ring-gap: hsl(var(--surface));
   box-sizing: border-box;
   padding: 1rem;
   border: 1px solid hsl(var(--line));
@@ -348,6 +736,7 @@ button:disabled {
 /* Lists: a surface with rows divided by straight inset rules */
 
 .list {
+  --ring-gap: hsl(var(--surface));
   display: grid;
   margin: 0;
   padding: 0.35rem;
@@ -363,7 +752,6 @@ button:disabled {
   gap: 0.75rem;
   padding-inline-end: 0.6rem;
   border-radius: var(--radius-s);
-  transition: background-color 150ms;
 }
 
 .list-row + .list-row::before {
@@ -374,10 +762,6 @@ button:disabled {
   height: 1px;
   background: hsl(var(--line));
   transition: opacity 150ms;
-}
-
-.list-row:hover {
-  background: hsl(var(--neutral-light) / 5%);
 }
 
 .list-row:hover::before,
@@ -482,7 +866,13 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button { transition: none; }
+  :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row) {
+    transition: box-shadow var(--dur-snap), color var(--dur-snap), opacity var(--dur-snap) !important;
+    transform: none !important;
+  }
+
+  .is-ripple { animation: none !important; }
+  .seg-thumb { transition: opacity var(--dur-snap) !important; }
 }
 
 /* Tag categories, shared by post details and suggestions */

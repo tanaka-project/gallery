@@ -274,7 +274,7 @@ async function search() {
         <div class="term-actions">
           <button
             type="button"
-            class="icon-button"
+            class="button button-quiet button-small button-icon"
             :aria-label="`Options for ${displayTag(term)}`"
             :aria-expanded="openMenu === term"
             @click="openMenu = openMenu === term ? undefined : term"
@@ -283,7 +283,7 @@ async function search() {
           </button>
           <button
             type="button"
-            class="icon-button"
+            class="button button-quiet button-small button-icon"
             :aria-label="`Remove ${displayTag(term)}`"
             @click="removeTag(term)"
           >
@@ -300,14 +300,14 @@ async function search() {
       </li>
     </ul>
 
-    <div v-if="!stacked" class="search-sections" aria-label="Search options">
-      <button type="button" :aria-pressed="selectedSection === 'tags'" @click="selectedSection = 'tags'">
+    <div v-if="!stacked" v-thumb class="segmented search-sections" role="tablist" aria-label="Search options">
+      <button type="button" role="tab" :aria-selected="selectedSection === 'tags'" @click="selectedSection = 'tags'">
         <img :src="tagIcon" alt=""> Tags
       </button>
-      <button type="button" :aria-pressed="selectedSection === 'criteria'" @click="selectedSection = 'criteria'">
+      <button type="button" role="tab" :aria-selected="selectedSection === 'criteria'" @click="selectedSection = 'criteria'">
         <img :src="criteriaIcon" alt=""> Criteria
       </button>
-      <button v-if="hasFilters" type="button" :aria-pressed="selectedSection === 'sorting'" @click="selectedSection = 'sorting'">
+      <button v-if="hasFilters" type="button" role="tab" :aria-selected="selectedSection === 'sorting'" @click="selectedSection = 'sorting'">
         <img :src="sortingIcon" alt=""> Sorting
       </button>
     </div>
@@ -317,7 +317,7 @@ async function search() {
       <span v-else :id="`${fieldId}-rating`" class="visually-hidden">Rating</span>
       <button
         type="button"
-        class="rating-summary"
+        class="trigger rating-summary"
         :aria-expanded="ratingsOpen"
         :aria-controls="`${fieldId}-ratings`"
         :aria-label="ratingSummary"
@@ -333,7 +333,7 @@ async function search() {
       <div v-show="ratingsOpen" :id="`${fieldId}-ratings`" class="rating-options" role="group" :aria-labelledby="`${fieldId}-rating`">
         <div v-for="option in ratingOptions" :key="option.value" class="rating-row">
           <span :id="`${fieldId}-rating-${option.value}`" class="rating-label">{{ option.label }}</span>
-          <div class="segmented rating-modes" role="radiogroup" :aria-labelledby="`${fieldId}-rating-${option.value}`">
+          <div v-thumb class="segmented segmented-small" role="radiogroup" :aria-labelledby="`${fieldId}-rating-${option.value}`">
             <button
               v-for="mode in ratingModes"
               :key="mode.value"
@@ -353,13 +353,14 @@ async function search() {
 
     <div v-if="hasFilters && (stacked || selectedSection === 'sorting')" class="search-group">
       <h3 v-if="stacked" :id="`${fieldId}-sort`" class="group-title"><img :src="sortingIcon" alt=""> Sort by</h3>
-      <div class="sort-options" role="group" :aria-labelledby="stacked ? `${fieldId}-sort` : undefined" :aria-label="stacked ? undefined : 'Sort by'">
+      <div class="sort-options" role="radiogroup" :aria-labelledby="stacked ? `${fieldId}-sort` : undefined" :aria-label="stacked ? undefined : 'Sort by'">
         <button
           v-for="option in searchSortOptions"
           :key="option.value"
           type="button"
           class="chip"
-          :aria-pressed="sort === option.value"
+          role="radio"
+          :aria-checked="sort === option.value"
           @click="sort = option.value"
         >
           {{ option.label }}
@@ -480,28 +481,37 @@ async function search() {
   justify-content: center;
 }
 
+/* Styled as a large trigger; the native select keeps the platform picker. */
 .board-select select {
   appearance: none;
   min-width: 11rem;
   max-width: 100%;
-  min-height: 2.5rem;
-  padding: 0.45rem 2.4rem 0.45rem 1rem;
-  border: 1px solid hsl(var(--line));
-  border-radius: 30px;
+  min-height: var(--size-l);
+  padding: 0.45rem 2.6rem 0.45rem 1.1rem;
+  border: 0;
+  border-radius: 999px;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2e9e9' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 0.9rem center / 0.95rem,
-    hsl(var(--neutral-light) / 8%);
+    var(--fill-tonal);
   color: hsl(var(--neutral-light));
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   font-weight: 700;
   text-overflow: ellipsis;
   cursor: pointer;
+  transition: box-shadow var(--dur-snap);
 }
 
-.board-select select:hover {
-  background-color: hsl(var(--neutral-light) / 12%);
+@media (hover: hover) {
+  .board-select select:hover {
+    box-shadow: inset 0 0 0 100vmax var(--layer-hover), inset 0 0 1em hsl(var(--neutral-light) / 12%);
+  }
+}
+
+.board-select select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring-gap), 0 0 0 4px hsl(var(--primary-light)), 0 0 1rem 0.3rem hsl(var(--primary-dark) / 45%);
 }
 
 .board-select option {
@@ -621,42 +631,18 @@ async function search() {
   box-shadow: var(--shadow-float);
 }
 
-.search-sections {
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: clamp(0.2rem, 2vw, 0.9rem);
-}
-
-.search-sections button {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.35rem 0.75rem;
-  min-height: 2rem;
-  border: 0;
-  border-radius: 30px;
-  background: transparent;
-  color: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.search-sections button[aria-pressed='true'] {
-  background: var(--primary-gradient);
-  color: white;
+.search-sections img {
+  width: 1rem;
+  height: 1rem;
 }
 
 
 .rating-summary {
+  --_fill: var(--fill-track);
   display: flex;
-  align-items: center;
   gap: 0.3rem;
   width: 100%;
-  min-height: 2.25rem;
   padding: 0.25rem 0.5rem 0.25rem 0.25rem;
-  border: 0;
-  border-radius: 999px;
-  background: hsl(var(--surface-sunken) / 55%);
   color: inherit;
 }
 
@@ -669,11 +655,12 @@ async function search() {
   min-height: 1.75rem;
   border-radius: 999px;
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .rating-chip-on {
   background: var(--primary-gradient);
+  box-shadow: var(--lit);
   color: #fff;
 }
 
@@ -719,27 +706,6 @@ async function search() {
   font-weight: 700;
 }
 
-.rating-modes {
-  flex: none;
-  padding: 0.2rem;
-}
-
-.rating-modes > button {
-  gap: 0.25rem;
-  min-height: 1.85rem;
-  min-width: 3.1rem;
-  padding: 0.2rem 0.5rem;
-  font-size: 0.7rem;
-}
-
-.rating-modes > [aria-checked='true'] {
-  background: var(--primary-gradient);
-  color: #fff;
-}
-
-.rating-modes > button:disabled {
-  opacity: 0.4;
-}
 
 .search-filters {
   display: grid;
@@ -753,10 +719,6 @@ async function search() {
   gap: 0.35rem;
 }
 
-.sort-options .chip {
-  min-height: 2rem;
-  font-size: 0.75rem;
-}
 
 .unit-field {
   position: relative;
@@ -841,17 +803,23 @@ async function search() {
 .tag-suggestions button {
   width: 100%;
   padding: 0.45rem 0.6rem;
-  min-height: 2.25rem;
+  min-height: var(--size-m);
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-s);
   background: transparent;
   font-weight: 600;
   text-align: start;
+  transition: box-shadow var(--dur-snap);
 }
 
-.tag-suggestions button:hover,
 .tag-suggestions button[aria-selected='true'] {
-  background: hsl(var(--neutral-light) / 10%);
+  box-shadow: inset 0 0 0 100vmax var(--layer-hover);
+}
+
+@media (hover: hover) {
+  .tag-suggestions button:hover {
+    box-shadow: inset 0 0 0 100vmax var(--layer-hover);
+  }
 }
 
 .search-status {

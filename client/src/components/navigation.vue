@@ -33,25 +33,15 @@ const navigableRoutes = computed(() =>
     .sort((a, b) => getOrder(a) - getOrder(b))
 )
 
-function onPointerMove(e: MouseEvent) {
-  if (e.currentTarget instanceof HTMLElement) {
-    const targets = e.currentTarget.querySelectorAll('li')
-    for (const target of Array.from(targets)) {
-      const rect = target.getBoundingClientRect()
-      const x = e.clientX - rect.left
-      const y = e.clientY - rect.top
-      target.style.setProperty('--x', `${x}px`)
-      target.style.setProperty('--y', `${y}px`)
-    }
-  }
-}
 </script>
 
 <template>
-  <nav @mousemove="onPointerMove">
+  <nav>
     <ul
+      v-thumb:sun="'.navigation-item:has(> .router-link-active)'"
       class="navigation-list"
       :class="{ linear: !isMobile, stack: isMobile }"
+      data-spotlight
     >
       <li
         v-for="route in navigableRoutes"
@@ -59,6 +49,7 @@ function onPointerMove(e: MouseEvent) {
         class="navigation-item"
       >
         <router-link
+          class="nav-link"
           :to="route.path"
           @click="uiState.close"
         >
@@ -86,22 +77,11 @@ function onPointerMove(e: MouseEvent) {
 }
 
 .navigation-item {
-  --x: 50%;
-  --y: 50%;
-
-  position: relative;
-  overflow: hidden;
   -webkit-tap-highlight-color: transparent;
 }
 
-.navigation-item a {
+.nav-link {
   display: block;
-  color: inherit;
-  text-decoration: none;
-}
-
-.navigation-item a.router-link-active {
-  color: hsl(var(--primary-light));
 }
 
 .navigation-item-content {
@@ -110,7 +90,8 @@ function onPointerMove(e: MouseEvent) {
   justify-content: center;
 }
 
-/* stack: the icon grid in the Home panel */
+/* stack: the icon grid in the Home panel. No sun here; the current page is
+   the accent colour. */
 
 .navigation-list.stack {
   display: grid;
@@ -121,18 +102,16 @@ function onPointerMove(e: MouseEvent) {
   padding-block: 0.5rem;
 }
 
-.stack .navigation-item {
+.stack .nav-link {
   border-radius: var(--radius-m);
-  transition: background-color 150ms;
 }
 
-.stack .navigation-item:hover,
-.stack .navigation-item:has(:focus-visible) {
-  background: hsl(var(--neutral-light) / 7%);
+.stack .nav-link.router-link-active {
+  color: hsl(var(--primary-light));
 }
 
-.stack .navigation-item a:active {
-  transform: scale(0.95);
+.stack :deep(.seg-thumb) {
+  display: none;
 }
 
 .stack .navigation-item-content {
@@ -152,17 +131,17 @@ function onPointerMove(e: MouseEvent) {
   white-space: nowrap;
 }
 
-/* linear: the desktop header */
+/* linear: the desktop header, with the sun under the current page */
 
 .navigation-list.linear {
   display: flex;
   justify-content: center;
   gap: 0.25rem;
+  padding-block-end: 0.45rem;
 }
 
-.linear .navigation-item {
+.linear .nav-link {
   border-radius: 999px;
-  transition: box-shadow 500ms;
 }
 
 .linear .navigation-item-content {
@@ -181,35 +160,5 @@ function onPointerMove(e: MouseEvent) {
 .linear .label {
   font-size: 0.9rem;
   font-weight: 600;
-}
-
-/* pointer candy */
-
-.linear .navigation-item:hover {
-  box-shadow: inset 0 0 1em hsl(var(--neutral-light) / 20%);
-}
-
-.linear .navigation-item::before {
-  pointer-events: none;
-  position: absolute;
-  content: "";
-  display: block;
-  width: 300%;
-  aspect-ratio: 1;
-  top: 0;
-  left: 0;
-  background: radial-gradient(hsl(var(--neutral-light) / 25%), hsl(var(--neutral-light) / 0%) 50%);
-  opacity: 0;
-  transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y)));
-  transition: opacity 500ms;
-}
-
-nav:hover .linear .navigation-item::before {
-  opacity: 0.5;
-}
-
-nav .linear .navigation-item:hover::before {
-  transition: opacity 100ms;
-  opacity: 1;
 }
 </style>

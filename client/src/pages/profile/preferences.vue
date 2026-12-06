@@ -260,10 +260,10 @@ function importedText(count: number) {
           </label>
           <div class="field">
             <span id="board-software">Board software</span>
-            <div class="segmented" role="group" aria-labelledby="board-software">
-              <button type="button" :aria-pressed="mode === 'auto'" :disabled="checking" @click="mode = 'auto'">Detect</button>
-              <button type="button" :aria-pressed="mode === 'danbooru2'" :disabled="checking" @click="mode = 'danbooru2'">Danbooru2</button>
-              <button type="button" :aria-pressed="mode === 'moebooru'" :disabled="checking" @click="mode = 'moebooru'">Moebooru</button>
+            <div v-thumb class="segmented" role="radiogroup" aria-labelledby="board-software">
+              <button type="button" role="radio" :aria-checked="mode === 'auto'" :disabled="checking" @click="mode = 'auto'">Detect</button>
+              <button type="button" role="radio" :aria-checked="mode === 'danbooru2'" :disabled="checking" @click="mode = 'danbooru2'">Danbooru2</button>
+              <button type="button" role="radio" :aria-checked="mode === 'moebooru'" :disabled="checking" @click="mode = 'moebooru'">Moebooru</button>
             </div>
           </div>
           <button type="submit" class="button button-primary" :disabled="checking">{{ checking ? 'Checking board…' : 'Add board' }}</button>

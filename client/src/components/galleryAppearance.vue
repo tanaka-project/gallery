@@ -17,15 +17,15 @@ const id = useId()
       Thumbnail size
       <input v-model.number="size" type="range" :min="thumbnailRange.min" :max="thumbnailRange.max" step="1">
     </label>
-    <div class="segmented" role="group" aria-label="Preview shape">
-      <button type="button" :aria-pressed="!square" @click="square = false">Original</button>
-      <button type="button" :aria-pressed="square" @click="square = true">Square</button>
+    <div v-thumb class="segmented" role="radiogroup" aria-label="Preview shape">
+      <button type="button" role="radio" :aria-checked="!square" @click="square = false">Original</button>
+      <button type="button" role="radio" :aria-checked="square" @click="square = true">Square</button>
     </div>
     <div v-if="ratings" class="appearance-ratings" role="group" :aria-labelledby="`${id}-blur`">
       <span :id="`${id}-blur`" class="appearance-title">Blur previews</span>
       <div v-for="option in ratingOptions" :key="option.value" class="appearance-rating">
         <span :id="`${id}-${option.value}`">{{ option.label }}</span>
-        <div class="segmented appearance-modes" role="radiogroup" :aria-labelledby="`${id}-${option.value}`">
+        <div v-thumb class="segmented segmented-small" role="radiogroup" :aria-labelledby="`${id}-${option.value}`">
           <button
             type="button"
             role="radio"
@@ -78,23 +78,5 @@ const id = useId()
   gap: 0.75rem;
   font-size: 0.78rem;
   font-weight: 700;
-}
-
-.appearance-modes {
-  flex: none;
-  padding: 0.2rem;
-}
-
-.appearance-modes > button {
-  gap: 0.25rem;
-  min-height: 1.85rem;
-  min-width: 3.4rem;
-  padding: 0.2rem 0.55rem;
-  font-size: 0.7rem;
-}
-
-.appearance-modes > [aria-checked='true'] {
-  background: var(--primary-gradient);
-  color: #fff;
 }
 </style>

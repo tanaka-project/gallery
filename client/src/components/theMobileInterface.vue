@@ -299,12 +299,14 @@ onBeforeUnmount(() => {
     <div ref="dock" class="nav-dock">
       <PillContainer class="nav-pill" :active="dockMode">
         <PillItem :mode="Mode.Closed">
-          <div class="tanaka-mode-toggles">
-            <button aria-label="Home menu" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
+          <div class="tanaka-mode-toggles on-gradient">
+            <button type="button" class="button button-quiet button-icon" aria-label="Home menu" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
               <Icon name="mode-home" />
             </button>
             <button
               ref="searchTrigger"
+              type="button"
+              class="button button-quiet button-icon"
               :aria-label="onPost ? 'Back to posts' : 'Open search'"
               @click="onPost ? backToGallery() : openSearch()"
             >
@@ -360,6 +362,7 @@ onBeforeUnmount(() => {
 
 .panel {
   position: relative;
+  isolation: isolate;
   box-sizing: border-box;
   color: #fff;
   min-height: 100%;
@@ -377,6 +380,20 @@ onBeforeUnmount(() => {
   padding-block: 2rem calc(2rem + var(--safe-top) + 3.75rem);
   text-align: center;
   box-shadow: 0 -0.5rem 2.5rem hsl(var(--compl-background) / 35%);
+}
+
+/* Grain breaks up banding in the long, faint gradient while it animates */
+.panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: var(--noise);
+  background-size: 140px;
+  mix-blend-mode: soft-light;
+  opacity: 0.22;
+  pointer-events: none;
 }
 
 .panel > * {

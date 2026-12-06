@@ -272,7 +272,7 @@ watch(() => uiState.isOpen, (open) => {
       v-if="mobile"
       ref="layoutButton"
       type="button"
-      class="layout-toggle"
+      class="trigger glass button-icon layout-toggle"
       aria-label="Gallery layout"
       aria-controls="gallery-settings"
       :aria-expanded="settings"
@@ -387,18 +387,10 @@ p.gallery-feedback-initial { flex-direction: column; }
   z-index: 980;
   left: max(1.375rem, env(safe-area-inset-left));
   bottom: calc(var(--safe-bottom) + 2.625rem);
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 0;
-  border-radius: 50%;
-  background: hsl(var(--compl) / 88%);
-  backdrop-filter: blur(6px);
-  color: hsl(var(--neutral-light));
-  box-shadow: 0 0.25em 1.5em hsl(var(--compl-background) / 60%);
+  justify-content: center;
+  min-height: var(--size-l);
+  padding: 0;
 }
-.layout-toggle[aria-expanded='true'] { background: hsl(var(--compl)); }
 .layout-dismiss { position: fixed; inset: 0; z-index: 970; }
 @media (max-width: 1024px) {
   .gallery-settings {
@@ -424,6 +416,9 @@ p.gallery-feedback-initial { flex-direction: column; }
     padding-inline: 1rem;
     padding-block-start: var(--header-overhang);
     --tile-radius: 0.5rem;
+    --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
+    --tile-lift: -3px;
+    --tile-lift-shadow: 0 1rem 1.6rem -1rem hsl(226deg 40% 3% / 85%);
   }
   .gallery-settings {
     position: sticky;

@@ -17,6 +17,7 @@ import { ensureBoard, galleryLink, needsSignInToRead, postLink, resolveBoard } f
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
+import { ambientGlow, whenIdle } from '@/modules/ambient'
 import { usePinchZoom } from '@/modules/pinchZoom'
 import { activePostTransition, galleryBack, galleryHandoff, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { displayTag } from '@/modules/searchQuery'
@@ -61,6 +62,19 @@ const retry = ref(0)
 const mediaFailed = ref(false)
 
 const full = computed(() => post.value?.files.full)
+const ambient = ref('')
+watch(() => post.value?.files.preview, (src, _, onCleanup) => {
+  ambient.value = ''
+  if (!src) return
+  let current = true
+  onCleanup(() => { current = false })
+  whenIdle(() => {
+    if (!current) return
+    ambientGlow(src).then((glow) => { if (current) ambient.value = glow }, () => {
+      // No CORS on this board's CDN: the stage stays plain.
+    })
+  })
+}, { immediate: true })
 const video = computed(() => /\.(mp4|webm)(?:[?#]|$)/i.test(full.value ?? ''))
 const image = computed(() => {
   const files = post.value?.files
@@ -330,6 +344,7 @@ async function share() {
         <button v-if="error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
       </div>
       <template v-else-if="post">
+        <div class="post-ambient" :class="{ 'is-lit': ambient && !mediaFailed }" :style="ambient ? { background: ambient } : undefined" aria-hidden="true" />
         <p v-if="mediaFailed || (!video && !image)" class="stage-message" role="status">Media unavailable.</p>
         <video v-else-if="video" :src="full" :referrerpolicy="mediaReferrer(full)" :poster="post.files.preview" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
         <img
@@ -351,7 +366,7 @@ async function share() {
           <button
             v-if="image && !video && zoomed"
             v-show="fitVisible"
-            class="zoom-reset"
+            class="button glass button-icon button-small zoom-reset"
             type="button"
             aria-label="Fit image"
             title="Fit image"
@@ -368,7 +383,7 @@ async function share() {
     </section>
     <template v-if="post">
       <Transition name="dock-action">
-        <button v-if="mobile && !inDetails && !zoomed" class="detail-more" type="button" aria-label="Post information" @click="showInfo">
+        <button v-if="mobile && !inDetails && !zoomed" class="button glass button-icon detail-more" type="button" aria-label="Post information" @click="showInfo">
           <img :src="moreIcon" alt="">
         </button>
       </Transition>
@@ -386,7 +401,7 @@ async function share() {
         </div>
 
         <div class="post-actions">
-          <button type="button" class="visual-action" @click="share"><img :src="shareIcon" alt=""> Share</button>
+          <button type="button" class="tile-action" @click="share"><img :src="shareIcon" alt=""> Share</button>
           <AddToAlbum
             v-if="auth.user"
             :key="`${auth.user.id}:${boardKey}:${post.id}`"
@@ -394,7 +409,7 @@ async function share() {
             :post-id="post.id"
             visual
           />
-          <RouterLink v-else :to="signIn" class="visual-action"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
+          <RouterLink v-else :to="signIn" class="tile-action"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
           <div ref="favoriteDock" class="favorite-dock" :class="{ 'favorite-compact': compactFavorite, 'favorite-hidden': compactFavorite && zoomed }">
             <ProfileFavorite
               v-if="auth.user"
@@ -405,7 +420,7 @@ async function share() {
               :synced="Boolean(board?.account?.syncFavorites)"
               :board-name="boardName"
             />
-            <RouterLink v-else :to="signIn" class="visual-action" aria-label="Sign in to favorite">
+            <RouterLink v-else :to="signIn" :class="compactFavorite ? 'button glass button-icon' : 'tile-action'" aria-label="Sign in to favorite">
               <img :src="compactFavorite ? compactHeart : heartIcon" alt=""><span v-show="!compactFavorite">Favorite</span>
             </RouterLink>
           </div>
@@ -454,7 +469,16 @@ async function share() {
   background: #080808;
   color: hsl(var(--neutral-light));
 }
+.post-ambient {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 500ms var(--gallery-ease);
+}
+.post-ambient.is-lit { opacity: 0.55; }
 .post-stage > img, .post-stage > video {
+  position: relative;
   display: block;
   max-width: 100%;
   max-height: calc(100svh - 8rem);
@@ -498,21 +522,6 @@ async function share() {
   z-index: 1;
   top: max(0.75rem, calc(var(--safe-top) + 0.5rem));
   right: max(0.75rem, env(safe-area-inset-right));
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: hsl(var(--compl-background) / 45%);
-  backdrop-filter: blur(6px);
-  opacity: 0.75;
-  transition: opacity 150ms, background-color 150ms;
-}
-.zoom-reset:hover, .zoom-reset:focus-visible {
-  opacity: 1;
-  background: hsl(var(--compl-background) / 75%);
 }
 .zoom-reset img { width: 1.1rem; height: 1.1rem; }
 .fit-enter-active, .fit-leave-active { transition: opacity 260ms var(--gallery-ease); }
@@ -579,26 +588,7 @@ async function share() {
   gap: 0.5rem;
   margin-block-start: 1.25rem;
 }
-.visual-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 0.55rem;
-  min-width: 4.65rem;
-  min-height: 4.65rem;
-  font-size: 0.76rem;
-  font-weight: 700;
-  padding: 0.5rem;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: inherit;
-  text-align: center;
-  text-decoration: none;
-  transition: background-color 150ms;
-}
-.visual-action:hover { background: hsl(var(--neutral-light) / 7%); }
+.post-actions .tile-action { text-align: center; }
 .post-actions :deep(input), .post-actions :deep(select) { max-width: 100%; }
 .favorite-dock, .post-actions :deep(.add-to-album) { min-width: 0; }
 .post-metadata ul, .post-tags {
@@ -624,28 +614,9 @@ a { color: inherit; }
   position: fixed;
   z-index: 980;
   bottom: calc(var(--safe-bottom) + 2.625rem);
-  border: 0;
-  border-radius: 50%;
-  color: hsl(var(--neutral-light));
 }
-.detail-more {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  left: max(1.375rem, env(safe-area-inset-left));
-  background: hsl(var(--wine) / 90%);
-}
+.detail-more { left: max(1.375rem, env(safe-area-inset-left)); }
 .favorite-compact { right: max(1.375rem, env(safe-area-inset-right)); }
-.favorite-compact > .visual-action {
-  width: 2.75rem;
-  height: 2.75rem;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border-radius: 50%;
-  background: hsl(var(--wine) / 90%);
-}
 .dock-action-enter-active, .dock-action-leave-active {
   transition: opacity 210ms var(--gallery-ease), transform 260ms var(--gallery-ease);
 }

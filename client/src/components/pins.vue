@@ -62,7 +62,7 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
   <p v-else-if="!pins.length" class="pins-note">No pins yet.</p>
   <ul v-else class="pin-list">
     <li v-for="pin in pins" :key="searchKey(pin.search)" class="pin-card">
-      <RouterLink class="pin-header" :to="searchLink(pin.search)" @click="uiState.close">
+      <RouterLink class="nav-link pin-header" :to="searchLink(pin.search)" @click="uiState.close">
         <span class="pin-title">{{ searchLabel(pin.search) }}</span>
         <span class="pin-board">{{ pin.search.board === 'all' ? 'All boards' : boardLabel(pin.search.board) }}</span>
       </RouterLink>
@@ -124,13 +124,6 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
   margin-inline: 0.4rem;
   padding: 0.55rem 0.85rem;
   border-radius: var(--radius-s);
-  color: inherit;
-  text-decoration: none;
-  transition: background-color 150ms;
-}
-
-.pin-header:hover {
-  background: hsl(var(--neutral-light) / 6%);
 }
 
 .pin-title {

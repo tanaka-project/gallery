@@ -12,11 +12,11 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 <template>
   <div class="home-panel">
     <div v-if="authStore.isLoggedIn" class="home-topbar home-topbar-floating">
-      <RouterLink class="topbar-action" to="/help" @click="uiState.close">
+      <RouterLink class="button button-quiet topbar-action" to="/help" @click="uiState.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><circle cx="12" cy="12" r="4" /><path d="m5.3 5.3 3.9 3.9m5.6 0 3.9-3.9m0 13.4-3.9-3.9m-5.6 0-3.9 3.9" /></svg>
         Help
       </RouterLink>
-      <button class="topbar-action" type="button" :disabled="signingOut" @click="signOut">
+      <button class="button button-quiet topbar-action" type="button" :disabled="signingOut" @click="signOut">
         Sign Out
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 12h9m-3 3 3-3-3-3M19 5V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1" /></svg>
       </button>
@@ -60,17 +60,8 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 }
 
 .topbar-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  padding: 0 0.25rem;
-  border: 0;
-  background: none;
-  color: hsl(var(--neutral-light));
+  padding-inline: 0.75rem;
   font-size: 0.8rem;
-  font-weight: 700;
-  text-decoration: none;
 }
 
 .topbar-action svg {

@@ -88,6 +88,9 @@ const aspect = computed(() => {
         @error="failed"
       >
       <span v-else class="unavailable">Preview unavailable</span>
+      <span v-if="isCensored && source && !error" class="censor-tone" aria-hidden="true">
+        <span class="censor-badge"><RatingStateIcon state="blur" /></span>
+      </span>
     </a>
   </RouterLink>
 </template>
@@ -111,7 +114,47 @@ const aspect = computed(() => {
   transition: opacity 200ms var(--gallery-ease), filter 200ms;
 }
 .post-image.ready { opacity: 1; }
-.post-image-censored:not(:hover) { filter: blur(10px); }
+.post-image-censored:not(:hover) { filter: blur(10px) saturate(0.8); }
+
+/* A hidden preview reads as deliberately hidden, not as still loading:
+   a fine screentone over the blur and a glass eye badge. */
+.censor-tone {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 0.4rem;
+  background-image: radial-gradient(hsl(var(--compl-background) / 55%) 1.1px, transparent 1.5px);
+  background-size: 5px 5px;
+  pointer-events: none;
+  transition: opacity 200ms var(--gallery-ease);
+}
+
+.post-container:hover .censor-tone { opacity: 0; }
+
+.censor-badge {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: hsl(var(--compl-background) / 72%);
+  -webkit-backdrop-filter: blur(10px) saturate(1.6);
+  backdrop-filter: blur(10px) saturate(1.6);
+  box-shadow: var(--glass-edge);
+  color: hsl(var(--neutral-light));
+  font-size: 0.8rem;
+}
+
+/* Where tiles have gaps and corners, a hairline frame; never a tint. */
+.post-container::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--tile-frame, 0 0 #0000);
+  pointer-events: none;
+}
 
 .unavailable {
   display: grid;
@@ -123,6 +166,6 @@ const aspect = computed(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .post-image { transition: none; }
+  .post-image, .censor-tone { transition: none; }
 }
 </style>

@@ -58,7 +58,7 @@ async function add() {
   <section class="add-to-album" :class="{ 'visual-album': visual }" @keydown.esc.stop="open = false">
     <button
       type="button"
-      :class="visual ? 'album-action' : 'button'"
+      :class="visual ? 'tile-action' : 'button'"
       :disabled="pending && !open"
       :aria-expanded="open"
       @click="toggle"
@@ -100,29 +100,6 @@ async function add() {
   justify-items: center;
   gap: 0.25rem;
   margin: 0;
-}
-
-.album-action {
-  display: inline-flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 0.55rem;
-  min-width: 4.65rem;
-  min-height: 4.65rem;
-  padding: 0.5rem;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: inherit;
-  font-size: 0.76rem;
-  font-weight: 700;
-  transition: background-color 150ms;
-}
-
-.album-action:hover,
-.album-action[aria-expanded='true'] {
-  background: hsl(var(--neutral-light) / 7%);
 }
 
 .album-status {

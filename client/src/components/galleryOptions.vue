@@ -33,7 +33,7 @@ watch(() => route.fullPath, () => close())
     <button
       ref="trigger"
       type="button"
-      class="options-trigger"
+      class="trigger glass options-trigger"
       :aria-expanded="open"
       :aria-label="label"
       :title="label"
@@ -60,24 +60,6 @@ watch(() => route.fullPath, () => close())
   justify-self: end;
 }
 
-.options-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0 0.85rem;
-  border: 0;
-  border-radius: 999px;
-  background: hsl(var(--compl) / 88%);
-  color: hsl(var(--neutral-light));
-  font-size: 0.75rem;
-  font-weight: 800;
-}
-
-.options-trigger:hover,
-.options-trigger[aria-expanded='true'] {
-  background: hsl(var(--compl));
-}
 
 .options-trigger img {
   width: 1.1rem;

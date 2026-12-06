@@ -17,7 +17,14 @@ function legacyPost(to: RouteLocation) {
 
 export const router = createRouter({
   history: createWebHistory(),
-  routes: [...routes, { path: '/posts/:id(\\d+)', redirect: legacyPost }],
+  routes: [
+    ...routes,
+    { path: '/posts/:id(\\d+)', redirect: legacyPost },
+    // Every control in every state, for checking the design system while developing.
+    ...(import.meta.env.DEV
+      ? [{ path: '/dev/controls', component: () => import('@/devtools/ControlMatrix.vue'), meta: { title: 'Controls', requiresAuth: false } }]
+      : []),
+  ],
   scrollBehavior(to, from, savedPosition) {
     if (to.name === 'posts' && from.name === 'posts' &&
         ['board', 'tags', 'sort', 'width', 'height'].every((key) => to.query[key] === from.query[key])) {

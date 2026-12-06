@@ -103,7 +103,7 @@ function itemOf(entry: GalleryEntry) {
       <template v-if="editable" #overlay="{ entry }">
         <button
           type="button"
-          class="remove-item"
+          class="button glass button-icon button-small remove-item"
           :disabled="busy"
           :aria-label="`Remove ${albumBoardName(entry.board ?? '')} #${entry.post.id} from album`"
           title="Remove from album"
@@ -125,32 +125,22 @@ function itemOf(entry: GalleryEntry) {
   display: grid;
   gap: 1rem;
   --tile-radius: var(--radius-s);
+  --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
+  --tile-lift: -3px;
+  --tile-lift-shadow: 0 1rem 1.6rem -1rem hsl(226deg 40% 3% / 85%);
 }
 
 .remove-item {
   position: absolute;
   top: 0.35rem;
   right: 0.35rem;
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: hsl(var(--compl-background) / 75%);
-  backdrop-filter: blur(6px);
-  color: hsl(var(--neutral-light));
+  color: hsl(var(--primary-text));
 }
 
 .remove-item::before {
   content: '';
   position: absolute;
   inset: -0.4rem;
-}
-
-.remove-item:hover {
-  background: hsl(var(--primary-dark));
 }
 
 .remove-item svg {

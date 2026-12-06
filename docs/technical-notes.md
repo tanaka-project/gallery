@@ -47,7 +47,8 @@ status bar and over the username, and `.panel` was 40px wider than the
 viewport because its padding was added to `width: 100%`.
 
 **Implemented.** `client/src/styles/base.css` holds the shared pieces:
-zero-specificity field styles, `.button` variants, `.segmented` and `.chip`,
+zero-specificity field styles, the control state machine (see "Control system
+and app surfaces"), `.button` variants, `.segmented` and `.chip`,
 `.page` layout, `.card`, `.popover`, `.notice` and `.empty-state`. Tokens for
 surfaces, text and radii live in `color.css`. PrimeVue, PrimeFlex and
 PrimeIcons were removed. The hand-drawn navigation icons in `client/src/icons/`
@@ -91,6 +92,66 @@ fullscreen Home, Search, results and post detail. Desktop at 1440px.
 
 **Open.** Check the parked avatar and the Help and Sign Out row on a physical
 iPhone with the toolbar expanded and collapsed.
+
+## Control system and app surfaces
+
+**Observed.** The same state looked different from control to control. In the
+search form the Off/Blur/On radios lost their orange gradient on hover, while
+Original/Square kept it: the shared hover rule in `base.css` excluded
+`aria-pressed` and `aria-current` but not `aria-checked`, and the scoped
+selected rule had equal specificity, so bundle order decided. "On" had five
+looks (gradient, tint, coloured text, inverted white, solid red on hover),
+hover mixed 5 to 16% white, and the post page tile action existed in three
+copies.
+
+**Implemented.** One state machine in `client/src/styles/base.css` covers
+`.button`, `.segmented` items, `.chip`, `.tile-action`, `.trigger`,
+`.nav-link` and `.list-row`. Variant fills sit in `:where()` at zero
+specificity and every state outranks them. Hover, open and press only change
+a translucent layer drawn as an inset shadow, so it also lies over gradients.
+An exclusive choice (`role="radio"` with `aria-checked`, `role="tab"` with
+`aria-selected`) gets the lit sunset gradient and ignores hover. A single
+toggle (`aria-pressed`) gets the wine tint. `.glass` is the one surface for
+controls over pictures, where a toggle lights up instead of tinting.
+`.on-gradient` inverts selection on the mode pill. Navigation only changes
+colour. Original/Square, sort, board software and the search sections moved
+from `aria-pressed` to radio or tab roles. Tokens for layers, fills, sizes,
+spacing and motion are in `color.css`.
+
+The header spotlight is now `client/src/modules/spotlight.ts`: one delegated
+pointer listener gives every control in the hovered group (its parent, or a
+`[data-spotlight]` ancestor) the pointer position, so the light spills onto
+neighbours. The hovered control lights in 100 ms and the rest fade over
+500 ms. Touch gets a short ripple from the tap point instead. `v-thumb`
+(`client/src/directives/thumb.ts`) slides one lit thumb under the selected
+segment and draws the sun under the current header link. A favorite fills
+its heart with the gradient and sparks once the server confirms it
+(`modules/ignite.ts`); a pin settles. The background is a fixed sky with a
+warm veil behind the header and grain; the mobile sheet's long, faint
+gradient also has grain. Hidden previews get a screentone and an eye badge.
+Tiles with gaps have a hairline frame and lift on hover.
+
+The post page glow samples the preview at 3 x 3 pixels through a canvas
+(`modules/ambient.ts`) when the browser is idle and draws radial gradients
+around the picture. Reading pixels needs CORS, so the preview is loaded
+separately with `crossOrigin = 'anonymous'`; the visible image keeps loading
+without it. A CDN that sends no `Access-Control-Allow-Origin` gets no glow.
+`/dev/controls` renders every control in every state and exists only in
+development builds. The proposal and decisions are in the "Tanaka Controls"
+artifact.
+
+**Verified.** Desktop in Yab against the dev server: the control matrix,
+gallery, search panel and post page; the spotlight reported full light on the
+hovered link, half on its neighbours and none on the current page.
+`cdn.donmai.us` allowed the CORS read and the glow appeared. Simulated
+iPhone 13 in headless Chromium: gallery, Home sheet, search and post page
+with no console errors. `npm run typecheck`, `npm run build` (the matrix is
+absent from the bundle) and `go test ./...` pass.
+
+**Open.** On a physical iPhone, check the backdrop blur of glass controls over
+the gallery while scrolling, the grain and sky during the sheet gesture, and
+the cost of the glow sample. Check which other configured boards allow the
+CORS read.
 
 ## History transitions, zoom and trackpad gestures
 
