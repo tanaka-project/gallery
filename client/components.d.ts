@@ -37,6 +37,7 @@ declare module 'vue' {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     ShortcutLayer: typeof import('./src/components/shortcutLayer.vue')['default']
+    TagGlyph: typeof import('./src/components/tagGlyph.vue')['default']
     TagSearch: typeof import('./src/components/tagSearch.vue')['default']
     TagWiki: typeof import('./src/components/tagWiki.vue')['default']
     TheHeader: typeof import('./src/components/theHeader.vue')['default']

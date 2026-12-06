@@ -39,6 +39,7 @@ import scoreIcon from '@/assets/gallery/score.svg'
 import heartIcon from '@/assets/favorite-heart.svg'
 import compactHeart from '@/assets/gallery/favorite-compact.svg'
 import TagWiki from '@/components/tagWiki.vue'
+import TagGlyph from '@/components/tagGlyph.vue'
 import { useTagSearchLinks } from '@/modules/tagSearchLinks'
 
 const route = useRoute()
@@ -796,27 +797,30 @@ useShortcuts({
           <h3 :id="`tags-${group.key}`" class="tag-category-title">{{ group.label }}</h3>
           <ul class="post-tags">
             <li v-for="tag in group.tags" :key="tag" :class="`tag-${group.key}`">
+              <button
+                class="tag-tool tag-wiki-open"
+                type="button"
+                :aria-label="`Wiki: ${displayTag(tag)}`"
+                title="Wiki"
+                aria-haspopup="dialog"
+                @click="tagWiki?.show(tag, group.key, $event.currentTarget as HTMLElement)"
+              ><TagGlyph name="wiki" /></button>
               <RouterLink class="tag-name" :to="galleryLink(boardKey, { tags: tag })">{{ displayTag(tag) }}</RouterLink>
               <span class="tag-tools">
-                <button
-                  type="button"
-                  :aria-label="`Wiki: ${displayTag(tag)}`"
-                  title="Wiki"
-                  aria-haspopup="dialog"
-                  @click="tagWiki?.show(tag, group.key)"
-                >?</button>
                 <RouterLink
+                  class="tag-tool"
                   :class="{ 'is-on': tagSearch.state(tag) === 1 }"
                   :to="tagSearch.link(tag, false)"
                   :aria-label="`${searchLabel(tag, false)}: ${displayTag(tag)}`"
                   :title="searchLabel(tag, false)"
-                >+</RouterLink>
+                ><TagGlyph name="add" /></RouterLink>
                 <RouterLink
+                  class="tag-tool"
                   :class="{ 'is-on': tagSearch.state(tag) === -1 }"
                   :to="tagSearch.link(tag, true)"
                   :aria-label="`${searchLabel(tag, true)}: ${displayTag(tag)}`"
                   :title="searchLabel(tag, true)"
-                >−</RouterLink>
+                ><TagGlyph name="exclude" /></RouterLink>
               </span>
             </li>
           </ul>
@@ -1057,36 +1061,36 @@ useShortcuts({
 .tag-group + .tag-group { margin-block-start: 1rem; }
 .tag-group .tag-category-title { margin-block-end: 0.2rem; }
 .post-tags { margin: 0; }
-.post-tags li { display: flex; align-items: center; gap: 0.5rem; margin-block: 0.15rem; }
+.post-tags li { display: flex; align-items: center; gap: 0.35rem; margin-block: 0.15rem; }
 .post-tags .tag-name { flex: 1; min-width: 0; padding-block: 0.25rem; text-decoration: none; font-weight: 700; overflow-wrap: anywhere; }
-/* Wiki, add and exclude: quiet beside the tag, clear on its row's hover. */
-.tag-tools { display: flex; flex: none; gap: 0.15rem; }
-.tag-tools > * {
+/* Wiki before the name, add and exclude after it: quiet beside the tag,
+   clear on its row's hover. */
+.tag-tools { display: flex; flex: none; gap: 0.1rem; }
+.tag-tool {
   position: relative;
   display: grid;
+  flex: none;
   place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.7rem;
+  height: 1.7rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: hsl(var(--text-muted));
-  font: inherit;
-  font-size: 0.95rem;
-  font-weight: 800;
-  line-height: 1;
+  font-size: 1.05rem;
   text-decoration: none;
   opacity: 0.55;
   cursor: pointer;
   transition: opacity 150ms, background-color 150ms, color 150ms;
 }
+.tag-wiki-open { margin-inline-start: -0.35rem; }
 /* A finger-sized target without spacing the rows apart. */
-.tag-tools > *::before { content: ''; position: absolute; inset: -0.35rem -0.1rem; }
-.post-tags li:is(:hover, :focus-within) .tag-tools > * { opacity: 1; }
-.tag-tools > :is(:hover, :focus-visible) { background: var(--layer-hover, hsl(var(--neutral-light) / 8%)); color: hsl(var(--neutral-light)); }
-.tag-tools > .is-on { opacity: 1; background: var(--fill-tint); color: hsl(var(--primary-text)); }
-@media (hover: none) { .tag-tools > * { opacity: 0.85; } }
+.tag-tool::before { content: ''; position: absolute; inset: -0.3rem -0.05rem; }
+.post-tags li:is(:hover, :focus-within) .tag-tool { opacity: 1; }
+.tag-tool:is(:hover, :focus-visible) { background: var(--layer-hover); color: hsl(var(--neutral-light)); }
+.tag-tool.is-on { opacity: 1; background: var(--fill-tint); color: hsl(var(--primary-text)); }
+@media (hover: none) { .tag-tool { opacity: 0.85; } }
 a { color: inherit; }
 .detail-more, .favorite-compact {
   position: fixed;

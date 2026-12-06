@@ -1056,28 +1056,45 @@ click removes it (`toggleSearchTerm` in `modules/searchQuery.ts`, links in
 `modules/tagSearchLinks.ts`). They are router links, so a middle click opens
 the search in a new tab.
 
-The wiki is a card, not a route (`components/tagWiki.vue`): a modal
-`<dialog>` centred under the header on desktop and a bottom sheet under
-640 px. A card keeps the post, its zoom and the gallery return path in place,
-and wiki pages are short. Links to other wiki pages open inside the card with
-a back button; a modifier click opens them on the board. Search and post
+The wiki is a card, not a route (`components/tagWiki.vue`). A card keeps the
+post, its zoom and the gallery return path in place, and wiki pages are
+short. It is a modal `<dialog>` in both layouts. Above 1024 px it floats left
+of the tag column, level with the `?` that opened it, as tall as the window
+under the header allows, and springs out of the `?` with the post details
+card's motion and sheen (`translate` 28 px + `scale` 0.6 → 1, spring 170/20);
+it leaves back toward the `?`. At 1024 px and below it is a sheet from the
+bottom edge. Links to other wiki pages open inside the card: the old page
+slides out, the new one slides in from the side it was reached from, and the
+card's height and position follow with a FLIP (`reflow`). Back reverses the
+direction. A modifier click opens a wiki link on the board. Search and post
 links in the text leave the post, and the card closes on any route change.
 `closedby="any"` gives light dismiss, with a backdrop-click fallback for
-Safari. Shortcuts pause while it is open, and the post page ignores Escape
-from inside a dialog.
+Safari; Esc and light dismiss go through `cancel`, which plays the exit.
+Shortcuts pause while it is open, and the post page ignores Escape from
+inside a dialog.
+
+Danbooru's `!post #id` examples render as post tiles (`components/post.vue`,
+so they blur by the same rating preference as the grid): a list of them
+becomes a small gallery of square crops with captions, a single one sits
+inline. Their posts come in one `id:a,b,c` search before the page shows, at
+most 30; posts the board does not return stay as plain post links. The tag
+row has the wiki glyph before the name and add/exclude after it
+(`components/tagGlyph.vue`, inline SVG in the gallery icons' stroke style
+with the page icons' duotone fill).
 
 Boards read the page by exact title: Danbooru `/wiki_pages.json?search[title]`,
 Moebooru `/wiki.json?query` filtered to the exact title. The board relay
 allows both paths (`allowedBoardPath`). Pages are cached for the session.
 `modules/dtext.ts` reads the DText subset tag wikis use (paragraphs, `h1.`–`h6.`,
 `*` lists, `[[title|label]]` with the `[[title (qualifier)|]]` shorthand,
-`{{tags}}`, `"label":url`, bare URLs, `post #id`, `[b] [i] [u] [s] [tn]
+`{{tags}}`, `"label":url`, bare URLs, `post #id`, `!post #id`, `[b] [i] [u] [s] [tn]
 [spoiler]`, `[quote]`, `[expand]`, `[code]`; table markup is dropped) into a
 tree that `components/dtext.vue` renders as Vue nodes. Board text never goes
 through `v-html`, and only http(s) and board-relative links become links.
 
 Verified: typecheck, build, Go tests, and the parser on the live Danbooru
-`hatsune_miku` and yande.re `bottle_miku` bodies. Not checked in a browser
-yet: the card on desktop and phone widths, Safari's backdrop fallback, the
-relay path for a board without CORS, and keyboard order through the tag tools
-(three extra tab stops per tag).
+`hatsune_miku` and yande.re `bottle_miku` bodies. The first version's 404 from the relay
+came from a dev server started before the allowlist change; `./dev stop` and
+`./dev start` rebuild it. Not checked in a browser yet: placement and motion
+on desktop, the sheet on phone widths, Safari's backdrop fallback, and
+keyboard order through the tag tools (three extra tab stops per tag).

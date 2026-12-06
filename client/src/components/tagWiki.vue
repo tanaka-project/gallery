@@ -1,42 +1,74 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, shallowRef, toRef, useId, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, shallowRef, toRef, useId, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import DText from '@/components/dtext.vue'
 import Loader from '@/components/loader.vue'
+import TagGlyph from '@/components/tagGlyph.vue'
 import { galleryLink, wikiTitle, type AnyBoard } from '@/modules/boards'
-import { parseDText } from '@/modules/dtext'
+import { embeddedPosts, parseDText, type Block } from '@/modules/dtext'
+import { easeInQuad, easeOutExpo, spring } from '@/modules/motion'
+import type { Post } from '@/modules/safebooru'
 import { displayTag } from '@/modules/searchQuery'
 import { suspended } from '@/modules/shortcuts'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { useTagSearchLinks } from '@/modules/tagSearchLinks'
 import backIcon from '@/assets/gallery/back.svg'
+import boardIcon from '@/assets/gallery/board.svg'
 import closeIcon from '@/assets/search/clear.svg'
 
+// A tag's wiki page. On desktop it floats beside the tag column, grown out
+// of the ? that opened it like the post details card; narrower screens get
+// a sheet from the bottom edge. It is a modal dialog either way, so focus,
+// Escape and a click outside behave as everywhere else.
 const props = defineProps<{ board: AnyBoard | undefined; boardKey: string }>()
 
-type WikiPage = Awaited<ReturnType<AnyBoard['wiki']>>
+type WikiPage = NonNullable<Awaited<ReturnType<AnyBoard['wiki']>>>
+interface Loaded { page?: WikiPage; blocks: Block[]; posts: Map<number, Post> }
 
 // Pages read in this session, so going back or reopening a tag is instant.
-const pages = new Map<string, Promise<WikiPage>>()
+const pages = new Map<string, Promise<Loaded>>()
+const exampleLimit = 30
 
 const dialog = ref<HTMLDialogElement>()
 const titleId = useId()
 const route = useRoute()
 const links = useTagSearchLinks(toRef(props, 'boardKey'))
+const floating = useMediaQuery('(min-width: 1025px)')
 
 /** The tags read in this card, the shown one last; back steps down the list. */
-const trail = ref<{ title: string; category?: string }[]>([])
+const trail = ref<{ title: string; category?: string; key: number }[]>([])
 const current = computed(() => trail.value.at(-1))
 const previous = computed(() => trail.value.at(-2))
 const status = ref<'loading' | 'ready' | 'missing' | 'error'>('loading')
-const page = shallowRef<WikiPage>()
+const loaded = shallowRef<Loaded>()
 const retry = ref(0)
 let open = false
+let closing = false
+let anchor: HTMLElement | undefined
+let entries = 0
 
-const blocks = computed(() => page.value ? parseDText(page.value.content, props.board?.base ?? '') : [])
-const aliases = computed(() => page.value?.aliases?.filter(Boolean).map((name) => name.replaceAll('_', ' ')) ?? [])
+const aliases = computed(() => loaded.value?.page?.aliases?.filter(Boolean).map((name) => name.replaceAll('_', ' ')) ?? [])
 const category = computed(() => current.value && (current.value.category ?? tagCategoryKey(current.value.title)))
 const state = computed(() => current.value ? links.state(current.value.title) : 0)
+const boardName = computed(() => props.board?.label ?? props.boardKey)
+
+async function fetchPage(board: AnyBoard, title: string): Promise<Loaded> {
+  const page = await board.wiki(title)
+  const blocks = page ? parseDText(page.content, board.base) : []
+  const posts = new Map<number, Post>()
+  const ids = embeddedPosts(blocks).slice(0, exampleLimit)
+  // Danbooru finds several posts by id in one search; the examples are a
+  // nicety, so a failure leaves them as plain post links.
+  if (ids.length && board.family === 'danbooru2') {
+    try {
+      for (const post of await board.posts([`id:${ids.join(',')}`], ids.length)) posts.set(post.id, post)
+    } catch {
+      // Plain links instead.
+    }
+  }
+  return { page, blocks, posts }
+}
 
 watch([current, retry], async ([entry]) => {
   const board = props.board
@@ -44,48 +76,176 @@ watch([current, retry], async ([entry]) => {
   const key = `${board.key} ${wikiTitle(entry.title)}`
   let request = pages.get(key)
   if (!request) {
-    request = board.wiki(entry.title)
+    request = fetchPage(board, entry.title)
     pages.set(key, request)
     request.catch(() => pages.delete(key))
   }
   status.value = 'loading'
-  page.value = undefined
+  loaded.value = undefined
   try {
     const result = await request
     if (current.value !== entry) return
-    page.value = result
-    status.value = result ? 'ready' : 'missing'
+    await reflow(() => {
+      loaded.value = result
+      status.value = result.page ? 'ready' : 'missing'
+    })
   } catch {
-    if (current.value === entry) status.value = 'error'
+    if (current.value === entry) await reflow(() => { status.value = 'error' })
   }
 })
 
-function show(tag: string, tagCategory?: string) {
-  trail.value = [{ title: tag, category: tagCategory }]
-  if (!open) {
-    open = true
-    suspended.value++
-  }
-  if (!dialog.value?.open) dialog.value?.showModal()
+// --- Placement --------------------------------------------------------------
+
+const margin = 12
+const gap = 14
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function area() {
+  const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 72
+  return { top: header + margin, bottom: window.innerHeight - margin, left: margin, right: window.innerWidth - margin }
 }
 
-function close() {
-  dialog.value?.close()
+/** Beside the tag column, level with the ?, kept inside the window. */
+function place() {
+  const element = dialog.value
+  if (!element) return
+  if (!floating.value || !anchor?.isConnected) {
+    element.style.removeProperty('left')
+    element.style.removeProperty('top')
+    element.style.removeProperty('max-height')
+    element.style.removeProperty('transform-origin')
+    return
+  }
+  const bounds = area()
+  element.style.maxHeight = `${bounds.bottom - bounds.top}px`
+  const mark = anchor.getBoundingClientRect()
+  const column = (anchor.closest('.post-info') ?? anchor).getBoundingClientRect()
+  const width = element.offsetWidth
+  const height = element.offsetHeight
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(Math.max(min, max), value))
+  const x = clamp(column.left - gap - width, bounds.left, bounds.right - width)
+  const markY = mark.top + mark.height / 2
+  // The title sits level with the tag; a tall page moves up to stay in view.
+  const y = clamp(markY - 36, bounds.top, bounds.bottom - height)
+  element.style.left = `${Math.round(x)}px`
+  element.style.top = `${Math.round(y)}px`
+  element.style.transformOrigin = `${Math.round(Math.min(width, mark.left - x))}px ${Math.round(clamp(markY - y, 16, height - 16))}px`
+}
+
+// --- Motion -----------------------------------------------------------------
+
+const arrive = spring(1, 170, 20, 0)
+const glide = spring(1, 220, 26, 0)
+let resizing: Animation | undefined
+
+/** Applies a change and lets the card grow or shrink to it instead of jumping. */
+async function reflow(change: () => void, direction = 0) {
+  const element = dialog.value
+  if (!element?.open || closing) {
+    change()
+    return
+  }
+  const before = element.getBoundingClientRect()
+  resizing?.cancel()
+  change()
+  await nextTick()
+  place()
+  const after = element.getBoundingClientRect()
+  if (direction && !reduced()) {
+    for (const part of element.querySelectorAll('.wiki-title, .wiki-page')) {
+      part.animate({ opacity: [0, 1], translate: [`${direction * 28}px 0px`, '0px 0px'] }, { ...glide, fill: 'backwards' })
+    }
+  }
+  if (reduced() || (Math.abs(before.height - after.height) < 1 && Math.abs(before.top - after.top) < 1)) return
+  resizing = element.animate({
+    height: [`${before.height}px`, `${after.height}px`],
+    translate: [`0px ${before.top - after.top}px`, '0px 0px']
+  }, glide)
+}
+
+/** From one wiki page to the next: the old one slides away, the new one follows. */
+async function go(direction: 1 | -1, update: () => void) {
+  const element = dialog.value
+  const parts = element ? [...element.querySelectorAll('.wiki-title, .wiki-page')] : []
+  if (element && !reduced()) {
+    await Promise.all(parts.map((part) => part.animate(
+      { opacity: [1, 0], translate: ['0px 0px', `${-direction * 20}px 0px`] },
+      { duration: 110, easing: easeInQuad, fill: 'forwards' }
+    ).finished.catch(() => {})))
+  }
+  await reflow(() => {
+    update()
+    element?.querySelector('.wiki-scroll')?.scrollTo({ top: 0 })
+  }, direction)
+}
+
+function enter() {
+  const element = dialog.value
+  if (!element) return
+  place()
+  if (reduced()) {
+    element.animate({ opacity: [0, 1] }, { duration: 140, easing: 'linear' })
+    return
+  }
+  if (floating.value) {
+    // Out of the ?, as the post details card comes out of its picture.
+    element.animate({ opacity: [0, 1] }, { duration: 260, easing: easeOutExpo })
+    element.animate({ translate: ['28px 0px', '0px 0px'], scale: [0.6, 1] }, arrive)
+    element.classList.remove('is-lit')
+    void element.offsetWidth
+    element.classList.add('is-lit')
+  } else {
+    element.animate({ translate: ['0px 100%', '0px 0px'] }, glide)
+  }
+}
+
+async function close() {
+  const element = dialog.value
+  if (!element?.open || closing) return
+  closing = true
+  element.getAnimations().forEach((animation) => animation.cancel())
+  if (!reduced()) {
+    const keyframes: PropertyIndexedKeyframes = floating.value
+      ? { opacity: [1, 0], translate: ['0px 0px', '18px 0px'], scale: [1, 0.8] }
+      : { translate: ['0px 0px', '0px 100%'] }
+    await element.animate(keyframes, { duration: floating.value ? 170 : 220, easing: easeInQuad, fill: 'forwards' }).finished.catch(() => {})
+  }
+  element.close()
 }
 
 function closed() {
+  closing = false
+  dialog.value?.getAnimations().forEach((animation) => animation.cancel())
   if (!open) return
   open = false
   suspended.value--
 }
 
+// --- Opening and moving between pages ---------------------------------------
+
+function show(tag: string, tagCategory: string | undefined, from: HTMLElement) {
+  anchor = from
+  trail.value = [{ title: tag, category: tagCategory, key: ++entries }]
+  const element = dialog.value
+  if (!element || element.open) return
+  open = true
+  suspended.value++
+  element.showModal()
+  enter()
+}
+
 function readLinked(title: string) {
-  trail.value = [...trail.value, { title: wikiTitle(title) }]
-  dialog.value?.querySelector('.wiki-scroll')?.scrollTo({ top: 0 })
+  void go(1, () => { trail.value = [...trail.value, { title: wikiTitle(title), key: ++entries }] })
 }
 
 function back() {
-  trail.value = trail.value.slice(0, -1)
+  void go(-1, () => { trail.value = trail.value.slice(0, -1) })
+}
+
+// Esc and a click outside ask the dialog to close; it leaves with its motion.
+function cancel(event: Event) {
+  event.preventDefault()
+  void close()
 }
 
 // Safari has no closedby yet: a click on the backdrop lands on the dialog itself.
@@ -95,11 +255,14 @@ function backdropClick(event: MouseEvent) {
   const rect = element.getBoundingClientRect()
   const inside = rect.top <= event.clientY && event.clientY <= rect.bottom &&
     rect.left <= event.clientX && event.clientX <= rect.right
-  if (!inside) close()
+  if (!inside) void close()
 }
 
+useEventListener(window, 'resize', () => { if (dialog.value?.open) place() }, { passive: true })
+watch(floating, () => { if (dialog.value?.open) place() })
+
 // Following a search or post link leaves the post, so the card goes with it.
-watch(() => route.fullPath, close)
+watch(() => route.fullPath, () => dialog.value?.close())
 onUnmounted(() => {
   if (open) suspended.value--
   open = false
@@ -112,8 +275,10 @@ defineExpose({ show })
   <dialog
     ref="dialog"
     class="tag-wiki glass-rim"
+    :class="{ 'is-floating': floating }"
     closedby="any"
     :aria-labelledby="titleId"
+    @cancel="cancel"
     @close="closed"
     @click="backdropClick"
   >
@@ -129,45 +294,59 @@ defineExpose({ show })
         >
           <img :src="backIcon" alt="">
         </button>
-        <h2 :id="titleId" class="wiki-title" :class="category && `tag-${category}`">{{ displayTag(current.title) }}</h2>
+        <h2 :id="titleId" :key="current.key" class="wiki-title" :class="category && `tag-${category}`">{{ displayTag(current.title) }}</h2>
         <button class="button button-quiet button-icon button-small" type="button" aria-label="Close" title="Close" @click="close">
           <img :src="closeIcon" alt="">
         </button>
       </header>
       <div class="wiki-scroll">
-        <p v-if="aliases.length" class="wiki-aliases">{{ aliases.join(' · ') }}</p>
-        <p v-if="status === 'loading'" class="wiki-status" role="status"><Loader size="1.6rem" /><span class="visually-hidden">Loading the wiki page…</span></p>
-        <p v-else-if="status === 'error'" class="wiki-status" role="alert">
-          Could not load the wiki from {{ board?.label ?? boardKey }}.
-          <button class="button button-small" type="button" @click="retry++">Try again</button>
-        </p>
-        <p v-else-if="status === 'missing'" class="wiki-status" role="status">{{ board?.label ?? boardKey }} has no wiki page for this tag.</p>
-        <p v-else-if="!blocks.length" class="wiki-status" role="status">This wiki page is empty.</p>
-        <DText v-else :blocks="blocks" :board="boardKey" :wiki-href="(title) => board?.wikiUrl(wikiTitle(title)) ?? '#'" @wiki="readLinked" />
+        <div :key="current.key" class="wiki-page">
+          <p v-if="aliases.length" class="wiki-aliases">{{ aliases.join(' · ') }}</p>
+          <p v-if="status === 'loading'" class="wiki-status" role="status"><Loader size="1.6rem" /><span class="visually-hidden">Loading the wiki page…</span></p>
+          <p v-else-if="status === 'error'" class="wiki-status" role="alert">
+            Could not load the wiki from {{ boardName }}.
+            <button class="button button-small" type="button" @click="retry++">Try again</button>
+          </p>
+          <p v-else-if="status === 'missing'" class="wiki-status" role="status">{{ boardName }} has no wiki page for this tag.</p>
+          <p v-else-if="!loaded?.blocks.length" class="wiki-status" role="status">This wiki page is empty.</p>
+          <DText
+            v-else
+            :blocks="loaded.blocks"
+            :posts="loaded.posts"
+            :board="boardKey"
+            :wiki-href="(title) => board?.wikiUrl(wikiTitle(title)) ?? '#'"
+            @wiki="readLinked"
+          />
+        </div>
       </div>
       <footer class="wiki-actions">
-        <RouterLink class="button button-primary button-small" :to="galleryLink(boardKey, { tags: current.title })">Search tag</RouterLink>
         <RouterLink
-          class="button button-icon button-small search-toggle"
+          class="button button-icon button-small"
+          :to="galleryLink(boardKey, { tags: current.title })"
+          aria-label="Search this tag"
+          title="Search this tag"
+        ><TagGlyph name="search" /></RouterLink>
+        <RouterLink
+          class="button button-icon button-small"
           :class="{ 'is-on': state === 1 }"
           :to="links.link(current.title, false)"
           :aria-label="state === 1 ? 'Remove from search' : 'Add to search'"
           :title="state === 1 ? 'Remove from search' : 'Add to search'"
-        >+</RouterLink>
+        ><TagGlyph name="add" /></RouterLink>
         <RouterLink
-          class="button button-icon button-small search-toggle"
+          class="button button-icon button-small"
           :class="{ 'is-on': state === -1 }"
           :to="links.link(current.title, true)"
           :aria-label="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
           :title="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
-        >−</RouterLink>
+        ><TagGlyph name="exclude" /></RouterLink>
         <a
           v-if="board?.wikiUrl"
-          class="button button-quiet button-small wiki-external"
+          class="button button-small wiki-external"
           :href="board.wikiUrl(wikiTitle(current.title))"
           target="_blank"
           rel="noopener noreferrer"
-        >On {{ board.label }}</a>
+        ><img :src="boardIcon" alt="">View on {{ boardName }}</a>
       </footer>
     </template>
   </dialog>
@@ -175,12 +354,14 @@ defineExpose({ show })
 
 <style scoped>
 .tag-wiki {
-  width: min(34rem, calc(100vw - 2rem));
-  max-height: min(40rem, calc(100svh - 6rem));
-  margin: 12svh auto auto;
+  box-sizing: border-box;
+  width: min(40rem, 100vw);
+  max-width: none;
+  max-height: 88svh;
+  margin: auto auto 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
   background: var(--fill-glass);
   -webkit-backdrop-filter: var(--popout-filter);
   backdrop-filter: var(--popout-filter);
@@ -188,20 +369,46 @@ defineExpose({ show })
   color: hsl(var(--neutral-light));
   overflow: hidden;
   overscroll-behavior: contain;
+  isolation: isolate;
 }
-.tag-wiki[open] {
-  display: flex;
-  flex-direction: column;
-  animation: wiki-in 260ms var(--gallery-ease);
-}
+.tag-wiki[open] { display: flex; flex-direction: column; }
 .tag-wiki::backdrop {
   background: hsl(var(--compl-background) / 45%);
   overflow: hidden;
   overscroll-behavior: contain;
 }
-@keyframes wiki-in {
-  from { opacity: 0; transform: translateY(0.75rem) scale(0.98); }
+
+/* Desktop: a card beside the tag column, placed by script. */
+.tag-wiki.is-floating {
+  position: fixed;
+  inset: auto;
+  width: 30rem;
+  margin: 0;
+  border-radius: var(--radius-m);
+  will-change: translate, scale, opacity;
 }
+.tag-wiki.is-floating::backdrop { background: hsl(var(--compl-background) / 25%); }
+
+/* Light runs once across the glass from the side facing the ?, as on the
+   post details card. */
+.tag-wiki.is-floating::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(270deg, hsl(var(--lux) / 0%) 30%, hsl(var(--lux) / 16%) 48%, hsl(var(--primary-light) / 10%) 54%, hsl(var(--lux) / 0%) 70%) no-repeat;
+  background-size: 260% 100%;
+  background-position: 100% 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.tag-wiki.is-floating.is-lit::before { animation: wiki-sheen 900ms var(--ease-out-soft) 80ms; }
+@keyframes wiki-sheen {
+  0% { opacity: 1; background-position: 100% 50%; }
+  100% { opacity: 1; background-position: 0% 50%; }
+}
+
 .wiki-head {
   display: flex;
   align-items: center;
@@ -242,32 +449,17 @@ defineExpose({ show })
 }
 .wiki-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.75rem 1.25rem 1rem;
+  padding: 0.75rem 1.25rem max(1rem, env(safe-area-inset-bottom));
   border-block-start: 1px solid hsl(var(--neutral-light) / 9%);
 }
-.wiki-external { margin-inline-start: auto; }
-.search-toggle { font-size: 1.1rem; font-weight: 800; }
-.search-toggle.is-on { --_fill: var(--fill-tint); color: hsl(var(--primary-text)); }
+.wiki-actions .button-icon { font-size: 1.15rem; }
+.wiki-actions .is-on { --_fill: var(--fill-tint); color: hsl(var(--primary-text)); }
+.wiki-external { min-width: 0; margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis; }
+.tag-wiki.is-floating .wiki-actions { padding-block-end: 1rem; }
 
-/* Phones: a sheet from the bottom edge, in reach of the thumb. */
-@media (max-width: 640px) {
-  .tag-wiki {
-    width: 100%;
-    max-width: none;
-    max-height: 85svh;
-    margin: auto 0 0;
-    border-radius: var(--radius-m) var(--radius-m) 0 0;
-  }
-  .tag-wiki[open] { animation-name: wiki-up; }
-  .wiki-actions { padding-block-end: max(1rem, env(safe-area-inset-bottom)); }
-}
-@keyframes wiki-up {
-  from { transform: translateY(100%); }
-}
 @media (prefers-reduced-motion: reduce) {
-  .tag-wiki[open] { animation: none; }
+  .tag-wiki.is-floating.is-lit::before { animation: none; }
 }
 </style>

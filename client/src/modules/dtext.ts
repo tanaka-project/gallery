@@ -10,6 +10,8 @@ export type Inline =
   | { kind: 'search'; tags: string; label: string }
   | { kind: 'link'; href: string; label: Inline[] }
   | { kind: 'post'; id: number }
+  /** "!post #id": an example picture. */
+  | { kind: 'embed'; id: number }
   | { kind: 'br' }
 
 export type Block =
@@ -43,10 +45,10 @@ const inlinePattern = new RegExp([
   /\[url\]([^[\s]+)\[\/url\]/.source, // 11
   /<(https?:\/\/[^>\s]+)>/.source, // 12
   /(https?:\/\/[^\s<>"[\]]*[^\s<>"[\].,;:!?)])/.source, // 13
-  /!?post #(\d+)/.source, // 14
-  /\[(\/?)(b|i|u|s|spoiler|tn)\]/.source, // 15,16
+  /(!?)post #(\d+)/.source, // 14,15
+  /\[(\/?)(b|i|u|s|spoiler|tn)\]/.source, // 16,17
   /\[br\]/.source,
-  /\[nodtext\]([\s\S]*?)\[\/nodtext\]/.source // 17
+  /\[nodtext\]([\s\S]*?)\[\/nodtext\]/.source // 18
 ].join('|'), 'gi')
 
 /** "kei (keigarou)" → "kei": Danbooru's [[title|]] shorthand drops the qualifier. */
@@ -90,11 +92,11 @@ export function parseInline(text: string, base: string): Inline[] {
       const raw = m[11] ?? m[12] ?? m[13] ?? ''
       const href = safeHref(raw, base)
       push(href ? { kind: 'link', href, label: [raw] } : raw)
-    } else if (m[14] !== undefined) {
-      push({ kind: 'post', id: Number(m[14]) })
-    } else if (m[16] !== undefined) {
-      const format = m[16].toLowerCase() as Format
-      if (!m[15]) {
+    } else if (m[15] !== undefined) {
+      push({ kind: m[14] ? 'embed' : 'post', id: Number(m[15]) })
+    } else if (m[17] !== undefined) {
+      const format = m[17].toLowerCase() as Format
+      if (!m[16]) {
         stack.push({ format, children: [], open: m[0] })
       } else {
         const index = stack.map((frame) => frame.format).lastIndexOf(format)
@@ -108,8 +110,8 @@ export function parseInline(text: string, base: string): Inline[] {
           }
         }
       }
-    } else if (m[17] !== undefined) {
-      pushText(m[17])
+    } else if (m[18] !== undefined) {
+      pushText(m[18])
     } else {
       push({ kind: 'br' })
     }
@@ -194,4 +196,32 @@ function parseLines(lines: string[], base: string): Block[] {
   }
   flush()
   return blocks
+}
+
+/** The example pictures a page shows, in order, without repeats. */
+export function embeddedPosts(blocks: Block[]): number[] {
+  const ids = new Set<number>()
+  const walk = (nodes: Inline[]) => {
+    for (const node of nodes) {
+      if (typeof node === 'string') continue
+      if (node.kind === 'embed') ids.add(node.id)
+      else if ('children' in node) walk(node.children)
+      else if (node.kind === 'link') walk(node.label)
+    }
+  }
+  const visit = (list: Block[]) => {
+    for (const block of list) {
+      if (block.kind === 'p' || block.kind === 'h') walk(block.children)
+      else if (block.kind === 'list') block.items.forEach((item) => walk(item.children))
+      else if (block.kind === 'quote' || block.kind === 'expand') visit(block.children)
+    }
+  }
+  visit(blocks)
+  return [...ids]
+}
+
+/** A list item that opens with an example picture, as Danbooru's galleries of versions. */
+export function leadingEmbed(children: Inline[]) {
+  const first = children.find((node) => typeof node !== 'string' || node.trim())
+  return typeof first === 'object' && first.kind === 'embed' ? first : undefined
 }
