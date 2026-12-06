@@ -1,12 +1,15 @@
 # Keyboard shortcuts
 
-Proposal, 2026-12-06. Tanaka follows Danbooru's keys
+Implemented 2026-12-06 (`client/src/modules/shortcuts.ts`), apart from the
+rows marked *planned*, which wait for their features. Tanaka follows Danbooru's keys
 ([danbooru.donmai.us/static/keyboard_shortcuts](https://danbooru.donmai.us/static/keyboard_shortcuts))
 wherever Tanaka has the same action, so board users can rely on the habits
 they already have. Tanaka-only actions take keys Danbooru leaves free. The
-**Status** column says whether the action exists today (*exists*), exists
-without a key (*new key*), or belongs to a feature that is not built yet
-(*planned*, see [Functional inventory](feature-inventory.md)).
+**Status** column records how each row started: an action that already had a
+key (*exists*), an action that got its first key (*new key*), a new action
+(*new*), or one for a feature that is not built yet (*planned*, see
+[Functional inventory](feature-inventory.md)). Implementation notes and
+verification are in the [technical notes](technical-notes.md#keyboard-shortcuts-and-focus).
 
 ## Rules
 
@@ -18,7 +21,8 @@ without a key (*new key*), or belongs to a feature that is not built yet
 - Letters are matched by `event.key`, case-insensitively, so they follow the
   label on the key in any layout. Digits, brackets and `-`/`=` are matched by
   `event.code` (`Digit1`, `BracketLeft`, `Minus`, `Equal`), because the Czech
-  layout puts `ěščřžýáíé` on the digit row and `ú )` on the brackets.
+  layout puts `ěščřžýáíé` on the digit row and `ú )` on the brackets. When a
+  virtual keyboard or automation sends no `code`, the key stands in.
 - `g` starts a sequence and waits for the next key. A fast `g p` completes
   silently; after 400 ms the Go to hint opens (see Command palette) and waits
   without a timeout until a key, Esc or a click. Any unbound key cancels it.
@@ -65,7 +69,8 @@ post's tags. Favorites take `g f` because Tanaka has no forum.
 
 The gallery scrolls continuously in pages of 30. `a`/`d` jump to the first
 post of the previous or next page, loading it (or the earlier pages) when
-needed, and update `?page=` as scrolling already does.
+needed. Grids without pages (Favorites, albums, Recents) move a screen at a
+time.
 
 | Key | Action | Danbooru | Status |
 | --- | --- | --- | --- |
@@ -129,9 +134,11 @@ board.
 Copying the image writes a PNG `ClipboardItem` (the only image type every
 browser accepts): the sample or the loaded original is drawn to a canvas and
 encoded. Drawing a cross-origin image needs the media host's CORS headers;
-when the host lacks them, the image goes through the Tanaka server, and a guest
-gets the link copied instead, with a note saying so. A short toast confirms
-the copy. Videos copy their link.
+the post view already learns whether the board sends them when it samples
+the preview for the stage's glow. Without them, or for a video, the post's
+link is copied instead, with a note saying so. A short toast confirms the
+copy. (A Tanaka server image proxy would lift this limit; it is not built,
+because it would relay arbitrary board media.)
 
 ## Search field
 
@@ -162,7 +169,7 @@ arrow keys do not fire there:
 | Key | Action | Status |
 | --- | --- | --- |
 | alt+`↑` / alt+`↓` | Move the focused board up / down | planned (board reordering) |
-| shift+`d` | Pins popout: unpin the focused pin | new key |
+| shift+`d` | Pins popout: unpin the focused pin | new (the gallery's Pin button is its visible counterpart) |
 
 ## Focus and Tab order
 
@@ -222,8 +229,8 @@ error or Try again → end of page.
 
 Gallery settings panel, opened: board → exclude toggle → tag field → **added
 tags** (one stop) → criteria (sort, size, ratings) → appearance → Pin search.
-The panel is a non-modal popout: Tab past its last control closes it and
-continues after the layout button.
+On a phone the panel is a popout: Esc closes it and returns focus to the
+layout button. *Open:* Tab past its last control should close it too.
 
 Post viewer: skip link → header → **stage** (`tabindex="0"`; when zoomed, the
 arrows pan it) → Fit (while shown) → information: zoom, Share, Add to Album,
@@ -231,23 +238,24 @@ Favorite, source → tags (ordinary links, grouped by category; `t` jumps to
 them).
 
 Popouts and pickers (pins, account, album picker): opening focuses the first
-item, arrows move through the items, Esc closes and returns focus to the
-trigger, and Tab out closes them. The mobile sheets keep everything behind
+item and Esc closes and returns focus to the trigger (done for the album
+picker). *Open:* arrows through the items and Tab out closing them. The mobile sheets keep everything behind
 them `inert` while open, as the pill already does.
 
 ### Grid semantics
 
 - The grid is a `role="list"` of `listitem`s, each holding the tile's link,
   with `aria-setsize` (the loaded count, or `-1` while more can load) and
-  `aria-posinset`, so a screen reader says “post 12 of 30”. `aria-busy` is set
-  while a page loads.
+  `aria-posinset`, so a screen reader says “post 12 of 30”. The page's own
+  status line announces loading. *Open:* `aria-busy` on the grid.
 - The tile link's name stays short (“Open post #123”); the rating, size and the
   first tags of the artist and character categories follow in
   `aria-describedby`, read after a pause.
 - The focused tile stays rendered when it scrolls out of the virtualized
   window (the existing `retained` tile), so focus is never lost to recycling.
-  Moving past the last loaded tile loads the next page and focus continues
-  when it arrives; the live region says “Loading more posts”.
+  `d` past the last loaded page loads it and moves there when it arrives.
+  When Load more had focus while posts loaded, focus goes on to the first new
+  post.
 
 ### Viewer and the return
 

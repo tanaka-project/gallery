@@ -223,6 +223,62 @@ fixed. Mobile keeps the pill clearance.
 gallery are exactly the window height. Preferences and long posts scroll
 only by their content.
 
+## Keyboard shortcuts and focus
+
+**Implemented (2026-12-06).** The key set of
+[Keyboard shortcuts](keyboard-shortcuts.md), Danbooru's keys where Tanaka has
+the same action. `modules/shortcuts.ts` holds the catalog (keys, label,
+group) and one window `keydown` listener. Pages and components bind handlers
+to catalog ids with `useShortcuts`, which binds on mount and activation and
+unbinds on deactivation, so kept-alive grids stop answering while a post is
+open; later bindings win. Letters match `event.key`, digits, brackets and
+`-`/`=` match `event.code`, with the key as a fallback when `code` is empty
+(Yab's synthetic keys send none for symbols). Keys never fire in fields,
+during composition or with an unlisted modifier; a handler returns `false` to
+leave the key to the browser (arrows while unzoomed, ⌘C with a selection,
+arrows on a focused video).
+
+- **Global layer** (`shortcutLayer.vue`): q, w/s, b (`revealBlurred`, which
+  leaves the saved blur choice alone), ⌘K, ?, ⌘Enter, the `g` sequences and
+  the Go to hint after 400 ms, a polite live region shown as a toast, and
+  focus to the page's `h1` after a keyboard navigation to another page.
+- **Palette and sheet** (`commandPalette.vue`): one modal `<dialog>` with a
+  combobox over a grouped listbox. Rows run catalog handlers through
+  `runShortcut`, so the palette offers exactly what the keys do here.
+- **Grid** (`postList.vue`): one Tab stop with a roving `tabindex`. Tab used
+  to be taken by every tile, so the grid could not be left by keyboard. Tiles
+  sit in `display: contents` list items with `aria-posinset`/`aria-setsize`
+  and a description. Arrows with nothing focused enter the grid; a/d jump by
+  the entries' pages (`paged`), loading the next page with the gallery's
+  `load('more', 0, true)`, which may now run while a post is open.
+- **Post view**: a/d step through `gallerySequence`, published by the grid
+  when it opens a post. The step replaces the route and rewrites
+  `galleryHandoff` (post, tile, and a `scrollTop` that shows the new tile), so
+  back and the morph land on the last post viewed. ⌘C copies a PNG only when
+  the ambient glow proved the board sends CORS headers, otherwise the link.
+- **Search tags** (`tagSearch.vue`): one Tab stop; the arrow toward the list
+  (down on desktop, up in the phone dock) enters it from an empty field.
+
+**Verified** in Yab on desktop with synthetic keys (Safebooru, signed in):
+arrows entered the grid and moved between tiles, Home and End reached the
+first and the 30th post, Tab left the grid; d went to the first post of page
+2 and a back to page 1, then to the top. Enter opened a post with the stage
+focused; d and a stepped to the neighbours with “Post #…, 32 of 60”; z zoomed
+to 1:1 and loaded `/original/`, v switched to the sample and back, 0 fitted,
+t focused the first tag, Esc returned to the grid with the last viewed post
+focused. `=` and `-` changed the columns, b toggled the blur, ? and ⌘K opened
+the sheet and the palette, `g` showed the hint with the pinned search, `g r`
+and `g p` navigated and focused the `h1`. The skip link appeared on Tab and
+focused the current tile. In the tag list: ↓ from the empty field, e, Enter
+to edit, Esc to restore, Delete, and ↑ back to the field. `]` from a board
+outside the list went to the first listed board and `[` from there wrapped to
+All boards; r on All boards opened a random yande.re post.
+
+**Not yet checked:** f, shift+f, p, 1–9 and shift+p (left out to avoid writes
+to a real account and board), ⌘C image copy, a physical Czech
+keyboard, Safari and Firefox, the phone dock's ↑, iPad with a keyboard, and
+screen readers (VoiceOver, NVDA).
+
 ## History transitions, zoom and trackpad gestures
 
 **Implemented (2026-12-06).** The browser's back and forward buttons now run

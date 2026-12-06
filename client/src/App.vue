@@ -26,13 +26,26 @@ const isMobile = computed(() => {
 })
 
 provide(isMobileKey, isMobile)
+
+// The skip link goes to the grid's current post where there is a grid,
+// otherwise to the page's heading.
+function skipToContent() {
+  const tile = document.querySelector<HTMLElement>('main .post-masonry [data-tile][tabindex="0"]')
+  const target = tile ?? document.querySelector<HTMLElement>('main h1') ?? document.querySelector<HTMLElement>('main')
+  if (!target) return
+  if (!tile && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
+  target.focus({ preventScroll: Boolean(tile) })
+  if (tile) tile.scrollIntoView({ block: 'nearest' })
+}
 </script>
 
 <template>
+  <a class="skip-link" href="#content" @click.prevent="skipToContent">Skip to content</a>
   <TheMobileInterface v-if="isMobile" />
   <TheHeader v-else />
   
   <main
+    id="content"
     class="safe-area"
     :class="{ 'safe-area-widescreen': !isMobile }"
   >
@@ -47,6 +60,7 @@ provide(isMobileKey, isMobile)
   </main>
   <div class="modal-mount" />
   <VaultUnlock v-if="auth.user" />
+  <ShortcutLayer />
   <div
     class="status-bar-shade"
     aria-hidden="true"

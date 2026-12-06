@@ -1,3 +1,4 @@
+import { computed, ref } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import type { Post } from '@/modules/safebooru'
 import type { SearchRating } from '@/modules/searchQuery'
@@ -16,8 +17,16 @@ function legacyBlur() {
  */
 export const blurredRatings = useLocalStorage<SearchRating[]>('tanaka-blurred-ratings', legacyBlur() ? ['explicit'] : [])
 
+/**
+ * `b` shows the blurred ratings until pressed again, like Danbooru's
+ * blacklist toggle. It leaves the saved Off/Blur/On choice alone.
+ */
+export const revealBlurred = ref(false)
+/** The ratings blurred on screen right now. */
+export const shownBlurredRatings = computed(() => revealBlurred.value ? [] : blurredRatings.value)
+
 export function blurred(post: Pick<Post, 'rating'>) {
-  return blurredRatings.value.includes(post.rating)
+  return shownBlurredRatings.value.includes(post.rating)
 }
 
 export function setRatingBlur(rating: SearchRating, blur: boolean) {

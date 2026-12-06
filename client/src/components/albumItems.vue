@@ -98,6 +98,7 @@ function itemOf(entry: GalleryEntry) {
       :entries="entries"
       :gap="gap"
       label="Album posts"
+      :complete="settled && limit >= items.length"
       @more="more"
     >
       <template v-if="editable" #overlay="{ entry }">

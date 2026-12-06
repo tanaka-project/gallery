@@ -1,4 +1,4 @@
-import { nextTick, shallowRef } from 'vue'
+import { nextTick, ref, shallowRef } from 'vue'
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw, Router } from 'vue-router'
 import type { Post } from '@/modules/safebooru'
 
@@ -6,6 +6,23 @@ export const galleryHandoff = shallowRef<{
   post: Post; board: string; tileKey: string; returnTo: string; fromKeyboard: boolean; scrollTop: number
 }>()
 export const activePostTransition = shallowRef<number>()
+
+/** Set by a search sent with ctrl/⌘+Enter: the grid focuses its first post when it arrives. */
+export const focusResults = ref(false)
+
+/**
+ * The posts of the grid a post was opened from, in reading order, so the
+ * post view can step to its neighbours. The grid stays alive while the post
+ * is open and keeps this current; `more` asks it to load the next page.
+ */
+export interface GallerySequence {
+  returnTo: string
+  posts: () => { post: Post; board: string; key: string; location: RouteLocationRaw }[]
+  more: () => boolean
+  /** Where the grid should scroll to show a tile when the post view returns. */
+  scrollTopFor: (key: string) => number | undefined
+}
+export const gallerySequence = shallowRef<GallerySequence>()
 let transitionNumber = 0
 let transitionRunning = 0
 

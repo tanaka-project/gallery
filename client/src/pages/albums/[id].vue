@@ -11,6 +11,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumItemKey, albumsApi, type Album, type AlbumDetail, type AlbumItem } from '@/modules/albums'
+import { announce, useShortcuts } from '@/modules/shortcuts'
 
 defineOptions({ name: 'AlbumGallery' })
 
@@ -102,6 +103,17 @@ async function copyLink() {
     error.value = 'Could not copy the link. You can open or copy it directly.'
   }
 }
+
+// l copies the share link, creating it first when the album has none.
+useShortcuts({
+  'album-link': async () => {
+    if (!album.value) return
+    if (!shareLink.value) await share(true)
+    if (!shareLink.value) return announce(error.value || 'Could not create the share link.')
+    await copyLink()
+    announce(copied.value ? 'Share link copied' : error.value)
+  }
+}, { when: () => route.name === 'album' })
 
 function remove(item: AlbumItem) {
   return change(async (active, address) => {

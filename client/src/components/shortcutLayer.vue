@@ -1,0 +1,242 @@
+<script setup lang="ts">
+import { computed, inject, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { Mode, useUiStore } from '@/stores/ui'
+import { isMobileKey } from '@/types/symbols'
+import { loadActivity, searchLabel, searchLink, type SavedSearch } from '@/modules/activity'
+import { galleryHandoff } from '@/modules/galleryNavigation'
+import { revealBlurred } from '@/modules/preferences'
+import {
+  announce, announcement, cancelSequence, catalog, installShortcuts, keyCaps, lastInput, paletteRequest,
+  reducedMotion, sequenceHint, useShortcuts
+} from '@/modules/shortcuts'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const uiState = useUiStore()
+const mobile = inject(isMobileKey)
+installShortcuts()
+
+// --- Search ---------------------------------------------------------------
+
+// Where focus was before `q`, so Esc from an untouched field goes back there.
+let beforeSearch: HTMLElement | undefined
+function visibleField() {
+  return [...document.querySelectorAll<HTMLInputElement>('input[aria-label="Add tag"]')]
+    .find((field) => field.offsetParent !== null || field.getClientRects().length > 0)
+}
+async function focusSearch() {
+  const active = document.activeElement
+  beforeSearch = active instanceof HTMLElement && active !== document.body ? active : undefined
+  if (!mobile?.value && route.name === 'posts') {
+    uiState.close()
+  } else {
+    uiState.mode = Mode.Search
+    await nextTick()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  }
+  const field = visibleField()
+  field?.focus({ preventScroll: Boolean(mobile?.value) })
+  field?.select()
+}
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !beforeSearch) return
+  const field = event.target
+  if (!(field instanceof HTMLInputElement) || field.getAttribute('aria-label') !== 'Add tag') return
+  if (field.getAttribute('aria-expanded') === 'true' || field.value) return
+  const target = beforeSearch
+  beforeSearch = undefined
+  // After the panel's own Esc handling, which may move focus.
+  setTimeout(() => { if (target.isConnected) target.focus({ preventScroll: true }) }, 30)
+}, { capture: true })
+
+// --- Go to ----------------------------------------------------------------
+
+const lastGallery = ref<string>()
+router.afterEach((to) => { if (to.name === 'posts') lastGallery.value = to.fullPath })
+
+const pins = ref<SavedSearch[]>()
+async function loadPins() {
+  if (!auth.user) return (pins.value = [])
+  try {
+    pins.value = (await loadActivity()).pinned
+  } catch {
+    pins.value ??= []
+  }
+  return pins.value
+}
+async function runPin(number?: number) {
+  if (!number) return
+  if (!auth.user) {
+    announce('Sign in to use pinned searches.')
+    return
+  }
+  const list = await loadPins()
+  const pin = list[number - 1]
+  if (!pin) announce(list.length ? `There is no pin ${number}. You have ${list.length}.` : 'No pinned searches yet.')
+  else void router.push(searchLink(pin))
+}
+
+function goAccount() {
+  if (!auth.user) return router.push({ name: 'signin', query: { redirect: route.fullPath } })
+  uiState.mode = mobile?.value ? Mode.Home : Mode.Account
+}
+
+function scroll(direction: 1 | -1, event: KeyboardEvent) {
+  window.scrollBy({ top: direction * Math.round(window.innerHeight * 0.2), behavior: event.repeat || reducedMotion() ? 'instant' : 'smooth' })
+}
+
+useShortcuts({
+  search: () => { void focusSearch() },
+  'scroll-up': (event) => scroll(-1, event),
+  'scroll-down': (event) => scroll(1, event),
+  reveal: () => {
+    revealBlurred.value = !revealBlurred.value
+    announce(revealBlurred.value ? 'Blurred ratings shown' : 'Ratings blurred again')
+  },
+  palette: () => { paletteRequest.value = 'palette' },
+  sheet: () => { paletteRequest.value = 'sheet' },
+  submit: {
+    inFields: true,
+    run: () => {
+      const form = document.activeElement instanceof HTMLElement ? document.activeElement.closest('form') : null
+      if (!form) return false
+      form.requestSubmit()
+    }
+  },
+  'go-posts': () => router.push(lastGallery.value ?? { name: 'posts' }),
+  'go-recents': () => router.push({ name: 'recents' }),
+  'go-favorites': () => router.push({ name: 'favorites' }),
+  'go-albums': () => router.push({ name: 'albums' }),
+  'go-account': goAccount,
+  'go-preferences': () => router.push({ name: 'profile/preference' }),
+  'go-pin': (_, digit) => runPin(digit)
+})
+
+// --- The Go to hint ---------------------------------------------------------
+
+const goTargets = computed(() => catalog.filter((entry) => entry.group === 'Go to' && !entry.keyOnly))
+watch(sequenceHint, (shown) => { if (shown) void loadPins() })
+
+// --- Route focus ----------------------------------------------------------
+
+// A keyboard navigation to another page focuses its heading and reads the
+// title. The post view focuses its stage, and a return to the grid its tile.
+router.afterEach((to, from) => {
+  if (lastInput.value !== 'keyboard' || !from.name || to.name === from.name || to.name === 'post') return
+  if (from.name === 'post' && to.fullPath === galleryHandoff.value?.returnTo) return
+  void nextTick(() => setTimeout(() => {
+    const active = document.activeElement
+    // Something on the new page already took focus (a field, a tile).
+    if (active && active !== document.body && document.querySelector('main')?.contains(active)) return
+    const heading = document.querySelector<HTMLElement>('main h1')
+    if (!heading) return
+    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
+    heading.focus({ preventScroll: true })
+    announce(document.title)
+  }, 30))
+})
+
+const paletteMode = ref<'palette' | 'sheet'>()
+watch(paletteRequest, (mode) => {
+  if (!mode) return
+  paletteRequest.value = undefined
+  cancelSequence()
+  paletteMode.value = mode
+})
+</script>
+
+<template>
+  <div class="shortcut-toast" :class="{ 'is-shown': announcement }" role="status" aria-live="polite">{{ announcement }}</div>
+  <Transition name="goto">
+    <section v-if="sequenceHint" class="goto-hint" aria-label="Go to" @pointerdown.prevent="cancelSequence">
+      <p class="goto-title">Go to <span class="goto-note">press a key · Space for all commands · Esc to cancel</span></p>
+      <ul class="goto-list">
+        <li v-for="entry in goTargets" :key="entry.id">
+          <kbd v-for="cap in keyCaps(entry.keys[0]).slice(1)" :key="cap">{{ cap }}</kbd>
+          {{ entry.label }}
+        </li>
+        <li v-for="(pin, index) in (pins ?? []).slice(0, 9)" :key="index">
+          <kbd>{{ index + 1 }}</kbd>
+          <span class="goto-pin">{{ searchLabel(pin) }}</span>
+        </li>
+      </ul>
+    </section>
+  </Transition>
+  <CommandPalette v-if="paletteMode" :mode="paletteMode" @close="paletteMode = undefined" />
+</template>
+
+<style scoped>
+.shortcut-toast {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: calc(var(--safe-bottom, 0px) + 1.5rem);
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
+  box-shadow: var(--popout-shadow);
+  color: hsl(var(--neutral-light));
+  font-size: 0.9rem;
+  transform: translate(-50%, 0.75rem);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease, transform 200ms var(--gallery-ease);
+}
+.shortcut-toast.is-shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.goto-hint {
+  position: fixed;
+  z-index: 61;
+  left: 50%;
+  bottom: calc(var(--safe-bottom, 0px) + 1.25rem);
+  width: min(30rem, calc(100vw - 2rem));
+  padding: 0.85rem 1rem 1rem;
+  border-radius: var(--radius-m);
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
+  box-shadow: var(--popout-shadow);
+  color: hsl(var(--neutral-light));
+  transform: translateX(-50%);
+}
+.goto-title {
+  margin: 0 0 0.6rem;
+  font-weight: 800;
+}
+.goto-note {
+  margin-inline-start: 0.4rem;
+  font-weight: 400;
+  font-size: 0.8rem;
+  color: hsl(var(--text-muted));
+}
+.goto-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.goto-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.goto-pin {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goto-enter-active, .goto-leave-active { transition: opacity 140ms ease, transform 180ms var(--gallery-ease); }
+.goto-enter-from, .goto-leave-to { opacity: 0; transform: translate(-50%, 0.5rem); }
+</style>
