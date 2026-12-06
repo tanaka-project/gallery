@@ -231,6 +231,38 @@ when the post is the one last opened from the gallery, and restores the
 gallery scroll position inside the update. Navigations started by Tanaka's
 own back button are skipped, because they already run a transition.
 
+**Changed (2026-12-06), every grid morphs to its posts.** Recents,
+Favorites, albums and shared albums opened their posts with the tile morph
+but came back with a crossfade. Only the posts gallery was kept alive. The
+others remounted and fetched again, so no tile existed when the transition
+took its new snapshot, and browser back and forward only applied between
+`posts` and `post`. Now all five grids are kept alive (`App.vue`) and the
+history guard applies between a post and the grid whose `fullPath` opened
+it (`handoff.returnTo`). The cache is keyed by the account; signing out or
+switching accounts drops it, while the account arriving at startup keeps the
+open page. Watchers in a kept page keep running while a post is open, so
+the album pages follow their `id`/`token` only while the route is their own:
+the album page had reloaded album "12698141" from the post's id and come
+back empty. Kept pages refresh in place when shown again: Favorites and the
+albums on every visit, Recents on every visit except the return from one of
+its own posts (`returnedFromPost`), so the returning post does not jump to
+the front after the morph. The `popstate` flag ran after the router's own
+listener and lost a race with its guards, so some back and forward steps had
+no morph; it is now set from `router.options.history.listen`, which runs
+before any guard. The picture frame inside the tile (`.post-frame`) carries
+the transition name, so a tile lifted on hover morphs from its lifted size
+as one element; with the name on the link, the morph started from the link's
+unlifted box and the larger snapshot rippled into place.
+
+Verified in desktop Chrome by reading the `::view-transition-group` keyframes:
+the posts gallery, Recents, Favorites and an album morph tile to post and
+back by the back link, and the gallery, Recents and the album by browser back
+and forward (history calls run in the page). The returning group ends on the
+tile's box. A lifted 102px tile starts at 1.63× (168px), its drawn size.
+Recents shown again through the navigation picked up a post opened
+elsewhere. Not yet checked: shared albums (same code path as albums), the
+mobile pill's return and a physical iPhone.
+
 Post zoom (`pinchZoom.ts`) scales the fitted image with a transform, so the
 view transition still sees the fitted box. Two touch pointers pinch, one
 pans. Trackpad pinches arrive as ctrl+wheel in Chrome and Firefox, or as
@@ -301,9 +333,9 @@ sidebar and mobile layout popout. The size and shape refs live once at module
 level in `galleryLayout.ts`: VueUse 8.9 did not sync two `useSessionStorage`
 refs of the same key within a page, so per-component refs left the grid
 deaf to its popout. VueUse 15 (since the 2026-12-06 dependency update) syncs
-them, and the module-level refs stay as the single source. Returning from a post opened there loads up to that post and
-restores the scroll position; these pages are not kept alive, so the return
-has no tile morph. Pins and album covers keep their own strip and stack.
+them, and the module-level refs stay as the single source. Returning from a post opened there morphs the post back into its
+tile; see "Every grid morphs to its posts". Pins and album covers keep their
+own strip and stack.
 
 **Changed (2026-12-06), grid density.** The stored thumbnail size is the
 widest a tile may be; the grid fits as many columns as that allows and

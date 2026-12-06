@@ -288,9 +288,15 @@ function position(tile: Tile) {
     '--tile-x': x + 'px',
     '--tile-y': y - layout.value.origin + 'px',
     '--tile-lift-origin': liftOrigin(tile),
-    viewTransitionName: activePostTransition.value === tile.post.id &&
-      (!entryBoard(tile) || galleryHandoff.value?.tileKey === tileKey(tile)) ? 'tanaka-post-image' : undefined
+    // The picture frame takes the transition name, not the link, so the
+    // post view grows from the lifted size the tile is drawn at.
+    '--tile-transition-name': handsOver(tile) ? 'tanaka-post-image' : undefined
   }
+}
+
+function handsOver(tile: Tile) {
+  return activePostTransition.value === tile.post.id &&
+    (!entryBoard(tile) || galleryHandoff.value?.tileKey === tileKey(tile))
 }
 
 // Tiles at the sides of the grid grow inward from their outer edge, so a
@@ -585,7 +591,7 @@ onUnmounted(() => clearTimeout(trackpadTimer))
         :navigate="(event: MouseEvent) => openPost(event, tile)"
         :censor="{ ratings: blurredRatings }"
         class="post-tile"
-        :class="{ 'is-arriving': glide && !glide.from.has(tileKey(tile)) }"
+        :class="{ 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
         @focus="focused = tile.index"
         @keydown="moveFocus($event, tile)"
       />
@@ -631,6 +637,13 @@ onUnmounted(() => clearTimeout(trackpadTimer))
 
 .post-masonry.is-live {
   overflow: clip;
+}
+
+/* The tile handing over to the post view keeps its lift but drops the
+   shadow, which the snapshot would otherwise carry into the box. */
+.post-masonry > :deep(.post-tile.is-handing-over),
+.post-masonry > :deep(.post-tile.is-handing-over:hover) {
+  --tile-shadow: 0 0 #0000;
 }
 
 /* Script draws every frame while the count moves and settles. */

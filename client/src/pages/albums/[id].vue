@@ -6,11 +6,13 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onActivated, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumItemKey, albumsApi, type Album, type AlbumDetail, type AlbumItem } from '@/modules/albums'
+
+defineOptions({ name: 'AlbumGallery' })
 
 const route = useRoute()
 const router = useRouter()
@@ -20,7 +22,11 @@ const loading = ref(false)
 const pending = ref(false)
 const error = ref('')
 const copied = ref(false)
-const path = computed(() => `${albumsApi}/${encodeURIComponent(String(route.params.id))}`)
+// The page stays alive while a post from it is open, so it follows the
+// route's id only while the route is its own.
+const albumId = ref(String(route.params.id))
+watch(() => route.name === 'album' ? String(route.params.id) : undefined, (id) => { if (id !== undefined) albumId.value = id })
+const path = computed(() => `${albumsApi}/${encodeURIComponent(albumId.value)}`)
 const shareLink = computed(() => {
   if (!album.value?.shareToken) return undefined
   return new URL(router.resolve({
@@ -44,6 +50,24 @@ watch(path, async (address, _, onCleanup) => {
     if (current) loading.value = false
   }
 }, { immediate: true })
+
+// The page stays alive between visits; each return reads the album again in
+// place, as a post may have left or joined it meanwhile.
+let visited = false
+onActivated(async () => {
+  if (!visited) {
+    visited = true
+    return
+  }
+  const address = path.value
+  if (!album.value || loading.value) return
+  try {
+    const result = await tanakaRequest<AlbumDetail>(address)
+    if (address === path.value && !pending.value) album.value = result
+  } catch {
+    // Keep what is shown.
+  }
+})
 
 async function change(action: (active: AlbumDetail, address: string) => Promise<void>) {
   const active = album.value

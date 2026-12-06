@@ -39,22 +39,32 @@ function reducedMotion() {
   return matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+/** Whether the page was reached by going back from a post. */
+export function returnedFromPost(router: Router) {
+  const forward: unknown = window.history.state?.forward
+  return typeof forward === 'string' && router.resolve(forward).name === 'post'
+}
+
 /**
  * The browser's back and forward buttons morph between a gallery tile and its
  * post like Tanaka's own back button does. It applies when the post is the
- * one last opened from the gallery, so the tile it morphs to is known.
+ * one last opened from a grid and the other page is that grid, so the tile it
+ * morphs to is known.
  */
 export function installHistoryTransitions(router: Router) {
   let fromHistory = false
-  window.addEventListener('popstate', () => { fromHistory = true })
+  // The router's history reports each back or forward step synchronously,
+  // before the navigation's guards run. A popstate listener of our own ran
+  // after the router's and lost the race when its guards resolved first.
+  router.options.history.listen(() => { fromHistory = true })
   router.beforeResolve(async (to, from) => {
     const popped = fromHistory
     fromHistory = false
-    const toPost = to.name === 'post' && from.name === 'posts'
-    const toGallery = to.name === 'posts' && from.name === 'post'
+    const handoff = galleryHandoff.value
+    const toPost = to.name === 'post' && from.fullPath === handoff?.returnTo
+    const toGallery = from.name === 'post' && to.fullPath === handoff?.returnTo
     if (!popped || transitionRunning || (!toPost && !toGallery) || !document.startViewTransition || reducedMotion()) return
     const target = toPost ? to : from
-    const handoff = galleryHandoff.value
     const postId = Number(target.params.id)
     if (!handoff || handoff.post.id !== postId || handoff.board !== target.params.board) return
 
