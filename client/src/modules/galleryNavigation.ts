@@ -1,5 +1,5 @@
 import { nextTick, shallowRef } from 'vue'
-import type { RouteLocationRaw, Router } from 'vue-router'
+import type { RouteLocationNormalizedLoaded, RouteLocationRaw, Router } from 'vue-router'
 import type { Post } from '@/modules/safebooru'
 
 export const galleryHandoff = shallowRef<{
@@ -113,4 +113,14 @@ export async function galleryBack(router: Router, fallback: RouteLocationRaw) {
     return
   }
   return router.push(fallback)
+}
+
+/** Leaves a post for its gallery, morphing back into the tile it opened from. */
+export async function returnToGallery(router: Router, route: RouteLocationNormalizedLoaded) {
+  const handoff = galleryHandoff.value
+  const fallback = { name: 'posts', query: route.query }
+  activePostTransition.value = handoff?.post.id === Number(route.params.id) && handoff?.board === route.params.board
+    ? handoff.post.id : undefined
+  await nextTick()
+  void transitionPost(() => galleryBack(router, fallback)).catch(() => {})
 }

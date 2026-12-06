@@ -19,7 +19,7 @@ import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
 import { ambientGlow, whenIdle } from '@/modules/ambient'
 import { usePinchZoom } from '@/modules/pinchZoom'
-import { activePostTransition, galleryBack, galleryHandoff, plainClick, transitionPost } from '@/modules/galleryNavigation'
+import { activePostTransition, galleryHandoff, returnToGallery } from '@/modules/galleryNavigation'
 import { displayTag } from '@/modules/searchQuery'
 import { tagCategories } from '@/modules/tagCategories'
 import { isMobileKey } from '@/types/symbols'
@@ -47,7 +47,6 @@ const mediaImage = ref<HTMLImageElement>()
 const sharp = ref<string>()
 const shareResult = ref('')
 const compactFavorite = computed(() => Boolean(mobile?.value && !inDetails.value))
-const backLink = computed(() => ({ name: 'posts', query: route.query }))
 const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPath } }))
 const auth = useAuthStore()
 const boardKey = computed(() => String(route.params.board ?? ''))
@@ -396,13 +395,8 @@ watch(compactFavorite, async () => {
   )
 }, { flush: 'pre' })
 
-async function back(event?: MouseEvent) {
-  if (event && !plainClick(event)) return
-  event?.preventDefault()
-  const handoff = galleryHandoff.value
-  activePostTransition.value = handoff?.post.id === post.value?.id && handoff?.board === boardKey.value ? post.value?.id : undefined
-  await nextTick()
-  void transitionPost(() => galleryBack(router, backLink.value)).catch(() => {})
+function back() {
+  void returnToGallery(router, route)
 }
 
 function keyboard(event: KeyboardEvent) {
@@ -459,9 +453,6 @@ async function share() {
       @pointermove="stagePointerMove"
       @pointerup="stagePointerUp"
     >
-      <RouterLink v-if="!mobile && !post" v-slot="{ href }" :to="backLink" custom>
-        <a class="back-link" :href="href" @click="back">Back to posts</a>
-      </RouterLink>
       <p v-if="loading" class="stage-message" role="status"><Loader size="3.5rem" /><span class="visually-hidden">Loading post…</span></p>
       <div v-else-if="error" class="stage-message" role="alert">
         <p>{{ error }}</p>
@@ -525,9 +516,6 @@ async function share() {
         </button>
       </Transition>
       <section ref="info" class="post-info" aria-label="Post information">
-        <RouterLink v-if="!mobile" v-slot="{ href }" :to="backLink" custom>
-          <a class="back-link info-back" :href="href" @click="back">Back to posts</a>
-        </RouterLink>
         <h1 class="visually-hidden">Post #{{ post.id }}</h1>
         <div class="post-tools">
           <div class="post-size">
@@ -683,24 +671,6 @@ async function share() {
 @media (pointer: coarse) {
   .post-stage > img:not(.is-zoomed) { cursor: auto; }
 }
-.post-stage .back-link {
-  position: absolute;
-  z-index: 1;
-  top: 0.75rem;
-  left: 0.75rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 2.5rem;
-  padding: 0 1rem;
-  border: 0;
-  border-radius: 999px;
-  background: hsl(var(--compl-background) / 82%);
-  backdrop-filter: blur(8px);
-  color: hsl(var(--neutral-light));
-  font-size: 0.85rem;
-  font-weight: 700;
-}
 .zoom-reset {
   position: absolute;
   z-index: 1;
@@ -765,9 +735,6 @@ async function share() {
   color: hsl(var(--text-muted));
   font-size: 0.85rem;
   text-align: center;
-}
-.info-back {
-  margin-block-end: 0.9rem;
 }
 .post-info {
   padding: 0.75rem 1.25rem 1rem;
