@@ -12,23 +12,38 @@ const props = defineProps<{
   blocks: Block[]
   board: string
   wikiHref: (title: string) => string
-  /** Example pictures by id; missing ones show as plain post links. */
+  /** Example pictures by id; missing ones show as plain links. */
   posts?: Map<number, Post>
+  assets?: Map<number, Post>
+  /** The board's address, for media assets, which have no page here. */
+  boardBase?: string
 }>()
 
-function example(id: number, inGallery = false) {
-  const post = props.posts?.get(id)
-  if (!post) return h(RouterLink, { to: postLink(props.board, id) }, () => `post #${id}`)
+const assetHref = (id: number) => props.boardBase ? `${props.boardBase}/media_assets/${id}` : undefined
+
+function example(id: number, asset: boolean, inGallery = false) {
+  const post = (asset ? props.assets : props.posts)?.get(id)
+  if (!post) return reference(id, asset)
   const { width, height } = post.dimensions
   const ratio = width > 0 && height > 0 ? width / height : 1
   return h(PostTile, {
     class: inGallery ? 'dtext-example' : 'dtext-example is-inline',
     style: { '--ratio': ratio },
     data: post,
-    to: postLink(props.board, id),
+    to: asset ? '/' : postLink(props.board, id),
+    href: asset ? assetHref(id) : undefined,
+    label: asset ? 'Open the example picture on the board' : undefined,
     crop: inGallery,
-    censor: { ratings: shownBlurredRatings.value }
+    // Assets have no rating; on tag wikis they are logos and official art.
+    censor: asset ? undefined : { ratings: shownBlurredRatings.value }
   })
+}
+
+/** A post or asset mentioned by number. */
+function reference(id: number, asset: boolean) {
+  if (!asset) return h(RouterLink, { to: postLink(props.board, id) }, () => `post #${id}`)
+  const href = assetHref(id)
+  return href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, `asset #${id}`) : `asset #${id}`
 }
 
 /** A caption after an example drops Danbooru's ": " separator. */
@@ -62,27 +77,43 @@ function inline(nodes: Inline[]): (VNode | string)[] {
         }
       }, node.label)
       case 'search': return h(RouterLink, { to: galleryLink(props.board, { tags: node.tags }) }, () => node.label)
-      case 'post': return h(RouterLink, { to: postLink(props.board, node.id) }, () => `post #${node.id}`)
-      case 'embed': return example(node.id)
+      case 'post': return reference(node.id, false)
+      case 'asset': return reference(node.id, true)
+      case 'embed': return example(node.id, node.asset)
       case 'link': return h('a', { href: node.href, target: '_blank', rel: 'noopener noreferrer nofollow' }, inline(node.label))
     }
   })
 }
 
-function blocks(list: Block[]): VNode[] {
-  return list.map((block) => {
+type Item = Extract<Block, { kind: 'list' }>['items'][number]
+
+// Runs of items that open with an example read as a small gallery with
+// captions under the pictures; the other items stay a list around them.
+function list(items: Item[]): VNode {
+  const runs: { gallery: boolean; items: Item[] }[] = []
+  for (const item of items) {
+    const gallery = Boolean(leadingEmbed(item.children))
+    const last = runs.at(-1)
+    if (last && last.gallery === gallery) last.items.push(item)
+    else runs.push({ gallery, items: [item] })
+  }
+  const rendered = runs.map((run) => run.gallery
+    ? h('ul', { class: 'dtext-gallery' }, run.items.map((item) => {
+      const embed = leadingEmbed(item.children)!
+      return h('li', [example(embed.id, embed.asset, true), h('span', { class: 'dtext-caption' }, inline(caption(item.children)))])
+    }))
+    : h('ul', run.items.map((item) =>
+      h('li', { style: item.depth > 1 ? { marginInlineStart: `${(item.depth - 1) * 1.1}rem` } : undefined }, inline(item.children)))))
+  return rendered.length === 1 ? rendered[0] : h('div', { class: 'dtext-runs' }, rendered)
+}
+
+function blocks(content: Block[]): VNode[] {
+  return content.map((block) => {
     switch (block.kind) {
       case 'p': return h('p', inline(block.children))
       // The card's title is the h2, so the page's own headings start below it.
       case 'h': return h(`h${Math.min(6, Math.max(3, block.level - 1))}`, { class: 'dtext-heading' }, inline(block.children))
-      // A list of examples reads as a small gallery with captions.
-      case 'list': return block.items.every((item) => leadingEmbed(item.children))
-        ? h('ul', { class: 'dtext-gallery' }, block.items.map((item) => h('li', [
-          example(leadingEmbed(item.children)!.id, true),
-          h('span', { class: 'dtext-caption' }, inline(caption(item.children)))
-        ])))
-        : h('ul', block.items.map((item) =>
-        h('li', { style: item.depth > 1 ? { marginInlineStart: `${(item.depth - 1) * 1.1}rem` } : undefined }, inline(item.children))))
+      case 'list': return list(block.items)
       case 'quote': return h('blockquote', blocks(block.children))
       case 'expand': return h('details', [h('summary', block.title), ...blocks(block.children)])
       case 'code': return h('pre', [h('code', block.text)])
@@ -123,6 +154,7 @@ const DTextBody = () => blocks(props.blocks)
   background: hsl(var(--surface-sunken) / 55%);
   font-size: 0.8rem;
 }
+.dtext :deep(.dtext-runs) { display: grid; gap: 0.6rem; }
 .dtext :deep(.dtext-gallery) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));

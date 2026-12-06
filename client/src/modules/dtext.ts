@@ -10,8 +10,10 @@ export type Inline =
   | { kind: 'search'; tags: string; label: string }
   | { kind: 'link'; href: string; label: Inline[] }
   | { kind: 'post'; id: number }
-  /** "!post #id": an example picture. */
-  | { kind: 'embed'; id: number }
+  /** "!post #id" or "!asset #id": an example picture. Assets are files
+      uploaded without a post, so they have no rating. */
+  | { kind: 'embed'; id: number; asset: boolean }
+  | { kind: 'asset'; id: number }
   | { kind: 'br' }
 
 export type Block =
@@ -45,10 +47,10 @@ const inlinePattern = new RegExp([
   /\[url\]([^[\s]+)\[\/url\]/.source, // 11
   /<(https?:\/\/[^>\s]+)>/.source, // 12
   /(https?:\/\/[^\s<>"[\]]*[^\s<>"[\].,;:!?)])/.source, // 13
-  /(!?)post #(\d+)/.source, // 14,15
-  /\[(\/?)(b|i|u|s|spoiler|tn)\]/.source, // 16,17
+  /(!?)(post|asset) #(\d+)/.source, // 14,15,16
+  /\[(\/?)(b|i|u|s|spoiler|tn)\]/.source, // 17,18
   /\[br\]/.source,
-  /\[nodtext\]([\s\S]*?)\[\/nodtext\]/.source // 18
+  /\[nodtext\]([\s\S]*?)\[\/nodtext\]/.source // 19
 ].join('|'), 'gi')
 
 /** "kei (keigarou)" → "kei": Danbooru's [[title|]] shorthand drops the qualifier. */
@@ -92,11 +94,14 @@ export function parseInline(text: string, base: string): Inline[] {
       const raw = m[11] ?? m[12] ?? m[13] ?? ''
       const href = safeHref(raw, base)
       push(href ? { kind: 'link', href, label: [raw] } : raw)
-    } else if (m[15] !== undefined) {
-      push({ kind: m[14] ? 'embed' : 'post', id: Number(m[15]) })
-    } else if (m[17] !== undefined) {
-      const format = m[17].toLowerCase() as Format
-      if (!m[16]) {
+    } else if (m[16] !== undefined) {
+      const id = Number(m[16])
+      const asset = m[15].toLowerCase() === 'asset'
+      if (m[14]) push({ kind: 'embed', id, asset })
+      else push(asset ? { kind: 'asset', id } : { kind: 'post', id })
+    } else if (m[18] !== undefined) {
+      const format = m[18].toLowerCase() as Format
+      if (!m[17]) {
         stack.push({ format, children: [], open: m[0] })
       } else {
         const index = stack.map((frame) => frame.format).lastIndexOf(format)
@@ -110,8 +115,8 @@ export function parseInline(text: string, base: string): Inline[] {
           }
         }
       }
-    } else if (m[18] !== undefined) {
-      pushText(m[18])
+    } else if (m[19] !== undefined) {
+      pushText(m[19])
     } else {
       push({ kind: 'br' })
     }
@@ -198,13 +203,13 @@ function parseLines(lines: string[], base: string): Block[] {
   return blocks
 }
 
-/** The example pictures a page shows, in order, without repeats. */
-export function embeddedPosts(blocks: Block[]): number[] {
+/** The example posts, or with assets the example assets, a page shows, in order, without repeats. */
+export function embeddedPosts(blocks: Block[], assets = false): number[] {
   const ids = new Set<number>()
   const walk = (nodes: Inline[]) => {
     for (const node of nodes) {
       if (typeof node === 'string') continue
-      if (node.kind === 'embed') ids.add(node.id)
+      if (node.kind === 'embed' && node.asset === assets) ids.add(node.id)
       else if ('children' in node) walk(node.children)
       else if (node.kind === 'link') walk(node.label)
     }

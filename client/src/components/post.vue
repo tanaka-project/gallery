@@ -16,6 +16,9 @@ const props = withDefaults(
     crop?: boolean
     to: RouteLocationRaw
     navigate?: (event: MouseEvent) => void
+    /** Opens this address in a new tab instead of the route. */
+    href?: string
+    label?: string
   }>(),
   {
     fidelity: Fidelity.Preview,
@@ -69,11 +72,13 @@ const aspect = computed(() => {
   <RouterLink v-slot="{ href, navigate }" :to="props.to" custom>
     <a
       v-bind="$attrs"
-      :href="href"
-      :aria-label="`Open post #${props.data.id}`"
+      :href="props.href ?? href"
+      :target="props.href ? '_blank' : undefined"
+      :rel="props.href ? 'noopener noreferrer' : undefined"
+      :aria-label="props.label ?? `Open post #${props.data.id}`"
       class="post-container"
       :style="{ aspectRatio: aspect }"
-      @click="props.navigate ? props.navigate($event) : navigate($event)"
+      @click="props.href ? undefined : props.navigate ? props.navigate($event) : navigate($event)"
     >
       <span class="post-frame">
       <img

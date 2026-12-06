@@ -210,6 +210,9 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
         : adapter.wikis({ contentMatches: wanted }))
       return value.find((page) => wikiTitle(page.title) === wanted && page.active !== false)
     },
+    mediaAssets: danbooru
+      ? async (ids: number[]) => (await read((adapter) => (adapter as DanbooruBoard).mediaAssets(ids))).value
+      : undefined,
     suggestTags: danbooru
       ? async (query: string, signal: AbortSignal) => (await read((adapter) => (adapter as DanbooruBoard).suggestTags(query, signal), signal)).value
       : undefined,
@@ -271,6 +274,7 @@ const everywhere = computed(() => {
     postUrl: () => '',
     wikiUrl: () => '',
     wiki: async () => undefined,
+    mediaAssets: undefined,
     suggestTags: suggester?.suggestTags,
     async searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {
       if (typeof page !== 'number') throw new TypeError('All boards use numbered pages.')

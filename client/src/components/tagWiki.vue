@@ -24,7 +24,7 @@ import closeIcon from '@/assets/search/clear.svg'
 const props = defineProps<{ board: AnyBoard | undefined; boardKey: string }>()
 
 type WikiPage = NonNullable<Awaited<ReturnType<AnyBoard['wiki']>>>
-interface Loaded { page?: WikiPage; blocks: Block[]; posts: Map<number, Post> }
+interface Loaded { page?: WikiPage; blocks: Block[]; posts: Map<number, Post>; assets: Map<number, Post> }
 
 // Pages read in this session, so going back or reopening a tag is instant.
 const pages = new Map<string, Promise<Loaded>>()
@@ -57,17 +57,20 @@ async function fetchPage(board: AnyBoard, title: string): Promise<Loaded> {
   const page = await board.wiki(title)
   const blocks = page ? parseDText(page.content, board.base) : []
   const posts = new Map<number, Post>()
+  const assets = new Map<number, Post>()
   const ids = embeddedPosts(blocks).slice(0, exampleLimit)
-  // Danbooru finds several posts by id in one search; the examples are a
-  // nicety, so a failure leaves them as plain post links.
-  if (ids.length && board.family === 'danbooru2') {
-    try {
-      for (const post of await board.posts([`id:${ids.join(',')}`], ids.length)) posts.set(post.id, post)
-    } catch {
-      // Plain links instead.
-    }
-  }
-  return { page, blocks, posts }
+  const assetIds = embeddedPosts(blocks, true).slice(0, exampleLimit)
+  // Danbooru finds several posts, or media assets, by id in one request; the
+  // examples are a nicety, so a failure leaves them as plain links.
+  await Promise.all([
+    ids.length && board.family === 'danbooru2'
+      ? board.posts([`id:${ids.join(',')}`], ids.length).then((found) => found.forEach((post) => posts.set(post.id, post)), () => {})
+      : undefined,
+    assetIds.length && board.mediaAssets
+      ? board.mediaAssets(assetIds).then((found) => found.forEach((asset) => assets.set(asset.id, asset)), () => {})
+      : undefined
+  ])
+  return { page, blocks, posts, assets }
 }
 
 watch([current, retry], async ([entry]) => {
@@ -370,6 +373,8 @@ defineExpose({ show })
             v-else
             :blocks="loaded.blocks"
             :posts="loaded.posts"
+            :assets="loaded.assets"
+            :board-base="board?.base"
             :board="boardKey"
             :wiki-href="(title) => board?.wikiUrl(wikiTitle(title)) ?? '#'"
             @wiki="readLinked"

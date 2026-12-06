@@ -1087,7 +1087,15 @@ Danbooru's `!post #id` examples render as post tiles (`components/post.vue`,
 so they blur by the same rating preference as the grid): a list of them
 becomes a small gallery of square crops with captions, a single one sits
 inline. Their posts come in one `id:a,b,c` search before the page shows, at
-most 30; posts the board does not return stay as plain post links. The tag
+most 30; posts the board does not return stay as plain post links.
+`!asset #id` embeds a Danbooru media asset, a file uploaded without a post
+(on tag wikis usually a logo or official character art). Assets come in one
+`/media_assets.json?search[id]=a,b` request (allowed by the relay), show as
+tiles that open the asset on the board in a new tab, and are not blurred,
+since they carry no rating. Every run of list items that open with an
+example becomes a gallery, so a list mixing examples and text (or a
+`!post`/`!asset` mix, as on `asuna_(blue_archive)`) no longer falls back to
+pictures with the caption beside them; checked in Yab against `halo`. The tag
 row has the wiki glyph before the name and add/exclude after it
 (`components/tagGlyph.vue`, inline SVG in the gallery icons' stroke style
 with the page icons' duotone fill).
@@ -1097,7 +1105,7 @@ Moebooru `/wiki.json?query` filtered to the exact title. The board relay
 allows both paths (`allowedBoardPath`). Pages are cached for the session.
 `modules/dtext.ts` reads the DText subset tag wikis use (paragraphs, `h1.`–`h6.`,
 `*` lists, `[[title|label]]` with the `[[title (qualifier)|]]` shorthand,
-`{{tags}}`, `"label":url`, bare URLs, `post #id`, `!post #id`, `[b] [i] [u] [s] [tn]
+`{{tags}}`, `"label":url`, bare URLs, `post #id`, `!post #id`, `asset #id`, `!asset #id`, `[b] [i] [u] [s] [tn]
 [spoiler]`, `[quote]`, `[expand]`, `[code]`; table markup is dropped) into a
 tree that `components/dtext.vue` renders as Vue nodes. Board text never goes
 through `v-html`, and only http(s) and board-relative links become links.
