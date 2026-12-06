@@ -3,6 +3,7 @@ import { createHead } from '@vueuse/head'
 import { createPinia } from 'pinia'
 import { watchBoardProfile } from '@/modules/boards'
 import { router } from '@/router'
+import { installHistoryTransitions } from '@/modules/galleryNavigation'
 
 import App from './App.vue'
 
@@ -17,6 +18,7 @@ const head = createHead()
 app.use(head)
 app.use(pinia)
 watchBoardProfile()
+installHistoryTransitions(router)
 app.use(router)
 app.mount('#app')
 

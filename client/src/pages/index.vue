@@ -341,13 +341,11 @@ watch(() => uiState.isOpen, (open) => {
       <div v-else-if="!board && !boards.length" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
         <Icon name="page-posts" thickness="1.5" />
         <h2>No boards yet</h2>
-        <p>Add a board to start browsing.</p>
         <RouterLink class="button button-primary" :to="{ name: 'profile/preference', hash: '#boards' }">Add a board</RouterLink>
       </div>
       <div v-else-if="!entries.length" class="gallery-feedback empty-state" role="status">
         <Icon name="page-posts" thickness="1.5" />
         <h2>No matching posts</h2>
-        <p>Try fewer tags or loosen the search criteria.</p>
       </div>
       <div v-else-if="!ended" class="gallery-feedback">
         <button type="button" class="button" @click="load('more')">Load more</button>

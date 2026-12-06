@@ -439,3 +439,27 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   .button { transition: none; }
 }
+
+/* Tag categories, shared by post details and suggestions */
+:root {
+  --tag-artist: #f36688;
+  --tag-copyright: #78b2f3;
+  --tag-character: #5cdea0;
+  --tag-general: hsl(var(--neutral-light));
+  --tag-meta: #efb978;
+}
+
+.tag-artist { color: var(--tag-artist); }
+.tag-copyright { color: var(--tag-copyright); }
+.tag-character { color: var(--tag-character); }
+.tag-general { color: var(--tag-general); }
+.tag-meta { color: var(--tag-meta); }
+
+.tag-category-title {
+  margin: 0;
+  color: hsl(var(--text-muted));
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}

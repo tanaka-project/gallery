@@ -212,6 +212,30 @@ function endPinch() {
   pinch = undefined
   skipTap = performance.now() + 350
 }
+
+// Trackpad pinches resize thumbnails too: ctrl+wheel in Chrome and Firefox,
+// gesture events in Safari.
+function resize(next: number) {
+  size.value = Math.max(thumbnailRange.min, Math.min(thumbnailRange.max, Math.round(next)))
+}
+let trackpadSize = 0
+useEventListener(grid, 'wheel', (event: WheelEvent) => {
+  if (!event.ctrlKey) return
+  event.preventDefault()
+  trackpadSize = trackpadSize || size.value
+  trackpadSize = Math.max(thumbnailRange.min, Math.min(thumbnailRange.max, trackpadSize * Math.exp(-event.deltaY / 200)))
+  resize(trackpadSize)
+}, { passive: false })
+useEventListener(grid, 'mousemove', () => { trackpadSize = 0 }, { passive: true })
+let gestureSize = 0
+useEventListener(grid, 'gesturestart', (event: Event) => {
+  event.preventDefault()
+  gestureSize = size.value
+})
+useEventListener(grid, 'gesturechange', (event: Event) => {
+  event.preventDefault()
+  resize(gestureSize * (event as Event & { scale: number }).scale)
+})
 </script>
 
 <template>

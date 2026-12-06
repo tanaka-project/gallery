@@ -14,8 +14,10 @@ import { ensureBoard, galleryLink, postLink, resolveBoard } from '@/modules/boar
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
+import { usePinchZoom } from '@/modules/pinchZoom'
 import { activePostTransition, galleryBack, galleryHandoff, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { displayTag } from '@/modules/searchQuery'
+import { tagCategories } from '@/modules/tagCategories'
 import { isMobileKey } from '@/types/symbols'
 import moreIcon from '@/assets/search/more.svg'
 import zoomIcon from '@/assets/gallery/zoom.svg'
@@ -35,7 +37,8 @@ const stage = ref<HTMLElement>()
 const info = ref<HTMLElement>()
 const favoriteDock = ref<HTMLElement>()
 const inDetails = ref(false)
-const zoomed = ref(false)
+const mediaImage = ref<HTMLImageElement>()
+const sharp = ref<string>()
 const shareResult = ref('')
 const compactFavorite = computed(() => Boolean(mobile?.value && !inDetails.value))
 const backLink = computed(() => ({ name: 'posts', query: route.query }))
@@ -60,6 +63,23 @@ const image = computed(() => {
   if (!files) return undefined
   return files.sample || (video.value ? undefined : files.full) || files.preview
 })
+const zoom = usePinchZoom(stage, mediaImage)
+const zoomed = zoom.zoomed
+
+// Zooming in swaps the sample for the original once it has decoded.
+watch([zoomed, full], async ([isZoomed, original]) => {
+  if (!isZoomed || !original || video.value || sharp.value === original || original === image.value) return
+  const loader = new Image()
+  loader.referrerPolicy = mediaReferrer(original)
+  loader.src = original
+  try {
+    await loader.decode()
+    if (full.value === original) sharp.value = original
+  } catch {
+    // Keep showing the sample.
+  }
+})
+
 const transitionName = computed(() => post.value && activePostTransition.value === post.value.id ? 'tanaka-post-image' : undefined)
 
 watch([() => route.params.id, board, retry], async ([param, selected], _, onCleanup) => {
@@ -67,7 +87,8 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
   onCleanup(() => { current = false })
   const handoff = galleryHandoff.value
   post.value = handoff?.post.id === Number(param) && handoff?.board === boardKey.value ? handoff?.post : undefined
-  zoomed.value = false
+  zoom.reset()
+  sharp.value = undefined
   shareResult.value = ''
   error.value = ''
   mediaFailed.value = false
@@ -112,16 +133,19 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
   }
 }, { immediate: true })
 
-const visibleTags = computed(() => {
+// Tags grouped by category; tags the board did not categorise count as general.
+const tagGroups = computed(() => {
   const tags = post.value?.tags
   if (!tags) return []
-  const groups = [['artist', 'artist'], ['copyright', 'copyright'], ['character', 'character'], ['general', 'general'], ['meta', 'meta']]
   const seen = new Set<string>()
-  const ordered = groups.flatMap(([key, category]) => (tags[key] ?? []).filter(Boolean).map((tag) => {
-    seen.add(tag)
-    return { tag, category }
-  }))
-  return [...ordered, ...tags.all.filter((tag) => tag && !seen.has(tag)).map((tag) => ({ tag, category: 'general' }))]
+  const groups = tagCategories.map((category) => {
+    const list = (tags[category.key] ?? []).filter((tag) => tag && !seen.has(tag))
+    list.forEach((tag) => seen.add(tag))
+    return { ...category, tags: list }
+  })
+  const general = groups.find((group) => group.key === 'general')
+  general?.tags.push(...tags.all.filter((tag) => tag && !seen.has(tag)))
+  return groups.filter((group) => group.tags.length)
 })
 
 const source = computed(() => {
@@ -178,7 +202,7 @@ async function back(event?: MouseEvent) {
 function keyboard(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented ||
       (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, .chrome-wrapper'))) return
-  if (zoomed.value) zoomed.value = false
+  if (zoomed.value) zoom.reset()
   else if (mobile?.value && inDetails.value) stage.value?.scrollIntoView({ behavior: 'smooth' })
   else void back()
 }
@@ -226,7 +250,7 @@ async function share() {
       @touchend.passive="endSwipe"
       @touchcancel="swipeStart = undefined"
     >
-      <RouterLink v-if="!mobile" v-slot="{ href }" :to="backLink" custom>
+      <RouterLink v-if="!mobile && !post" v-slot="{ href }" :to="backLink" custom>
         <a class="back-link" :href="href" @click="back">Back to posts</a>
       </RouterLink>
       <p v-if="loading" class="stage-message" role="status">Loading post…</p>
@@ -239,15 +263,17 @@ async function share() {
         <video v-else-if="video" :src="full" :referrerpolicy="mediaReferrer(full)" :poster="post.files.preview" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
         <img
           v-else
-          :src="image"
-          :referrerpolicy="mediaReferrer(image)"
+          ref="mediaImage"
+          :src="sharp ?? image"
+          :referrerpolicy="mediaReferrer(sharp ?? image)"
           :alt="`${boardName} post #${post.id}`"
-          :style="{ viewTransitionName: transitionName }"
+          :style="{ viewTransitionName: transitionName, ...zoom.style.value }"
+          :class="{ 'is-zoomed': zoomed }"
           draggable="false"
           @error="mediaFailed = true"
-          @dblclick="zoomed = !zoomed"
+          @dblclick="zoom.toggleAt({ x: $event.clientX, y: $event.clientY })"
         >
-        <button v-if="image && !video && zoomed" class="zoom-reset" type="button" aria-label="Fit image" @click="zoomed = false">
+        <button v-if="image && !video && zoomed" class="zoom-reset" type="button" aria-label="Fit image" @click="zoom.reset()">
           <img :src="zoomIcon" alt=""> Fit
         </button>
       </template>
@@ -259,9 +285,12 @@ async function share() {
         </button>
       </Transition>
       <section ref="info" class="post-info" aria-label="Post information">
+        <RouterLink v-if="!mobile" v-slot="{ href }" :to="backLink" custom>
+          <a class="back-link info-back" :href="href" @click="back">Back to posts</a>
+        </RouterLink>
         <h1 class="visually-hidden">Post #{{ post.id }}</h1>
         <div class="post-tools">
-          <button v-if="image && !video" type="button" :aria-pressed="zoomed" aria-label="Zoom image" @click="zoomed = !zoomed; stage?.scrollIntoView()">
+          <button v-if="image && !video" type="button" :aria-pressed="zoomed" aria-label="Zoom image" @click="stage?.scrollIntoView(); zoom.toggleAt()">
             <img :src="zoomIcon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
           </button>
           <span v-else>{{ post.dimensions.width }} × {{ post.dimensions.height }}</span>
@@ -310,12 +339,15 @@ async function share() {
           <a v-if="source" :href="source.href" target="_blank" rel="noopener noreferrer">{{ source.hostname.replace(/^www\./, '') }} <img :src="sourceIcon" alt=""></a>
         </div>
 
-        <h2 v-if="visibleTags.length" class="grad-type">Tags</h2>
-        <ul class="post-tags">
-          <li v-for="{ tag, category } in visibleTags" :key="category + tag" :class="category">
-            <RouterLink :to="galleryLink(boardKey, { tags: tag })">{{ displayTag(tag) }}</RouterLink>
-          </li>
-        </ul>
+        <h2 v-if="tagGroups.length" class="grad-type">Tags</h2>
+        <section v-for="group in tagGroups" :key="group.key" class="tag-group" :aria-labelledby="`tags-${group.key}`">
+          <h3 :id="`tags-${group.key}`" class="tag-category-title">{{ group.label }}</h3>
+          <ul class="post-tags">
+            <li v-for="tag in group.tags" :key="tag" :class="`tag-${group.key}`">
+              <RouterLink :to="galleryLink(boardKey, { tags: tag })">{{ displayTag(tag) }}</RouterLink>
+            </li>
+          </ul>
+        </section>
       </section>
     </template>
   </article>
@@ -340,16 +372,18 @@ async function share() {
   max-height: calc(100svh - 8rem);
   object-fit: contain;
 }
-.post-stage.zoomed {
-  display: block;
-  overflow: auto;
-  max-height: 100svh;
+.post-stage { overflow: hidden; }
+.post-stage > img {
+  touch-action: pan-y;
+  cursor: zoom-in;
+  transition: transform 260ms cubic-bezier(0.2, 0.75, 0.22, 1);
+  will-change: transform;
 }
-.post-stage.zoomed > img {
-  width: max(150%, 50rem);
-  max-width: none;
-  max-height: none;
+.post-stage > img.is-zoomed {
+  touch-action: none;
+  cursor: grab;
 }
+.post-stage > img.is-zoomed:active { cursor: grabbing; }
 .zoom-reset, .post-stage .back-link {
   position: absolute;
   z-index: 1;
@@ -383,6 +417,9 @@ async function share() {
   color: hsl(var(--text-muted));
   font-size: 0.85rem;
   text-align: center;
+}
+.info-back {
+  margin-block-end: 0.9rem;
 }
 .post-info {
   padding: 0.75rem 1.25rem 1rem;
@@ -455,10 +492,10 @@ async function share() {
   color: hsl(var(--text-muted));
   font-size: 0.8rem;
 }
-.post-score, .post-tags .character { color: #5cdea0; }
-.post-rating, .post-tags .copyright { color: #78b2f3; }
-.post-tags .artist { color: #f36688; }
-.post-tags .meta { color: #efb978; }
+.post-score { color: var(--tag-character); }
+.post-rating { color: var(--tag-copyright); }
+.tag-group + .tag-group { margin-block-start: 1rem; }
+.tag-group .tag-category-title { margin-block-end: 0.2rem; }
 .post-tags { margin: 0; }
 .post-tags li { margin-block: 0.15rem; }
 .post-tags a { display: inline-block; padding-block: 0.25rem; text-decoration: none; font-weight: 700; }

@@ -66,7 +66,6 @@ function covers(album: Album) {
   <section class="page page-wide">
     <header class="page-header">
       <h1 class="page-title grad-type">Albums</h1>
-      <p class="page-subtitle">Collect posts from any board and share them with a read-only link.</p>
     </header>
 
     <form class="create-album" @submit.prevent="create">
@@ -80,7 +79,6 @@ function covers(album: Album) {
     <div v-else-if="!albums.length && !error" class="empty-state">
       <Icon name="page-albums" thickness="1.5" />
       <h2>No albums yet</h2>
-      <p>Name your first album above, or use “Add to Album” on any post.</p>
     </div>
     <ul v-else class="album-cards">
       <li v-for="album in albums" :key="album.id">

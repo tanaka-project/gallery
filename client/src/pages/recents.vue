@@ -64,10 +64,7 @@ function viewed(board: string, postId: number) {
 <template>
   <section class="page page-wide">
     <header class="page-header recents-header">
-      <div>
-        <h1 class="page-title grad-type">Recents</h1>
-        <p class="page-subtitle">Searches and posts you opened while signed in.</p>
-      </div>
+      <h1 class="page-title grad-type">Recents</h1>
       <label class="check">
         <input v-model="blurExplicit" type="checkbox">
         Blur explicit previews
@@ -125,7 +122,7 @@ function viewed(board: string, postId: number) {
 .recents-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1.5rem;
 }

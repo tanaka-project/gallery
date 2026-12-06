@@ -87,7 +87,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <h2 class="popout-title">Pins</h2>
         <Pins v-if="authStore.isLoggedIn" />
         <div v-else class="pins-signin">
-          <p class="page-subtitle">Sign in to pin searches and find them here.</p>
+          <p class="page-subtitle">Sign in to pin searches.</p>
           <RouterLink class="button button-primary" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
         </div>
       </section>

@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useId, watch } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
 import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
 import { blurExplicit } from '@/modules/preferences'
+import { tagCategories } from '@/modules/tagCategories'
 import type { TagSuggestion } from '@/modules/safebooru'
 import {
   canonicalTag, displayTag, parseTagQuery, ratingOptions, searchFilterParams, searchFilters,
@@ -39,13 +40,6 @@ const suggestions = ref<TagSuggestion[]>([])
 const suggestionStatus = ref<'idle' | 'loading' | 'unavailable'>('idle')
 const activeIndex = ref(-1)
 const error = ref('')
-const categories = [
-  { id: 0, label: 'Tags' },
-  { id: 1, label: 'Artists' },
-  { id: 3, label: 'Copyrights' },
-  { id: 4, label: 'Characters' },
-  { id: 5, label: 'Meta' }
-]
 
 // The board is part of the search: it applies with the tags on submit.
 const selectedBoard = ref('')
@@ -85,7 +79,7 @@ const suggestionQuery = computed(() => {
   const query = tagName(canonicalTag(input.value))
   return query.length >= 2 && !/^[a-z][a-z0-9_]*:/i.test(query) ? query : ''
 })
-const groups = computed(() => categories.map((category) => ({
+const groups = computed(() => tagCategories.map((category) => ({
   ...category,
   suggestions: suggestions.value.filter((suggestion) => suggestion.category === category.id)
 })).filter((group) => group.suggestions.length > 0))
@@ -393,7 +387,7 @@ async function search() {
 
     <ul v-if="expanded" :id="listId" class="tag-suggestions" role="listbox" aria-label="Tag suggestions">
       <li v-for="group in groups" :key="group.id" role="group" :aria-label="group.label">
-        <span class="suggestion-category" aria-hidden="true">{{ group.label }}</span>
+        <span class="suggestion-category tag-category-title" aria-hidden="true">{{ group.label }}</span>
         <button
           v-for="suggestion in group.suggestions"
           :id="optionId(suggestion)"
@@ -402,6 +396,7 @@ async function search() {
           role="option"
           tabindex="-1"
           :aria-selected="suggestion === activeOption"
+          :class="`tag-${group.key}`"
           @mousedown.prevent
           @click="chooseSuggestion(suggestion)"
         >
@@ -730,11 +725,6 @@ async function search() {
 .suggestion-category {
   display: block;
   padding: 0.5rem 0.6rem 0.2rem;
-  color: hsl(var(--text-muted));
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .tag-suggestions button {
@@ -744,7 +734,6 @@ async function search() {
   border: 0;
   border-radius: 0.6rem;
   background: transparent;
-  color: inherit;
   font-weight: 600;
   text-align: start;
 }

@@ -59,9 +59,7 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
 <template>
   <p v-if="status === 'loading'" class="pins-note" role="status">Loading pins…</p>
   <p v-else-if="status === 'failed'" class="pins-note" role="alert">Pins could not be loaded.</p>
-  <p v-else-if="!pins.length" class="pins-note">
-    Pin a search from the gallery layout menu and it will wait for you here.
-  </p>
+  <p v-else-if="!pins.length" class="pins-note">No pins yet.</p>
   <ul v-else class="pin-list">
     <li v-for="pin in pins" :key="searchKey(pin.search)" class="pin-card">
       <RouterLink class="pin-header" :to="searchLink(pin.search)" @click="uiState.close">

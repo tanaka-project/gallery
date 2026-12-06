@@ -92,6 +92,33 @@ fullscreen Home, Search, results and post detail. Desktop at 1440px.
 **Open.** Check the parked avatar and the Help and Sign Out row on a physical
 iPhone with the toolbar expanded and collapsed.
 
+## History transitions, zoom and trackpad gestures
+
+**Implemented (2026-12-06).** The browser's back and forward buttons now run
+the same tile-to-post view transition as Tanaka's back button
+(`installHistoryTransitions` in `galleryNavigation.ts`). A `popstate` flag
+marks history navigations. A `beforeResolve` guard then starts the transition
+when the post is the one last opened from the gallery, and restores the
+gallery scroll position inside the update. Navigations started by Tanaka's
+own back button are skipped, because they already run a transition.
+
+Post zoom (`pinchZoom.ts`) scales the fitted image with a transform, so the
+view transition still sees the fitted box. Two touch pointers pinch, one
+pans. Trackpad pinches arrive as ctrl+wheel in Chrome and Firefox, or as
+gesture events in Safari, and two-finger scrolling pans once zoomed.
+Double-click toggles 2.5×, and Escape or **Fit** resets. Zooming in loads the
+original file and swaps it in after `decode()`. The gallery grid accepts the
+same trackpad pinches to resize thumbnails.
+
+**Verified** in Yab on desktop with synthetic events:
+- History back and forward both produced `::view-transition` animations.
+- Double-click zoomed to 2.5× and loaded `/original/`.
+- Wheel panning and ctrl+wheel zoom both worked.
+- Escape reset the zoom.
+- ctrl+wheel resized grid columns.
+
+**Open:** real trackpad and iPhone pinches are still untested.
+
 ## Masonry, pagination, and preserving position
 
 **Observed.** Saving a page number in the URL restored an offset into a live

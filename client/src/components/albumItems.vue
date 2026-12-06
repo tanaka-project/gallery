@@ -43,7 +43,6 @@ function previewFailed(item: AlbumItem) {
     <div v-if="!items.length" class="empty-state">
       <Icon name="page-posts" thickness="1.5" />
       <h2>{{ empty ?? 'This album is empty' }}</h2>
-      <p v-if="!empty">Use “Add to Album” on a post to collect it here.</p>
     </div>
     <p v-if="failed" class="notice" role="status">
       Some previews could not be loaded.

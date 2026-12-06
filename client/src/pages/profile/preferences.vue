@@ -166,9 +166,6 @@ function importedText(count: number) {
 
     <section id="boards" aria-labelledby="boards-title">
       <h2 id="boards-title" class="section-title">Image boards</h2>
-      <p class="page-subtitle boards-intro">
-        {{ auth.user ? 'Your boards follow your Tanaka account.' : 'Boards are kept in this browser. Sign in to keep them with your account.' }}
-      </p>
       <ul v-if="boards.length" class="list board-list">
         <li v-for="board in boards" :key="board.key" class="board-entry">
           <div class="list-row">
@@ -193,9 +190,8 @@ function importedText(count: number) {
               <p class="page-subtitle">Tanaka cannot sign in to this Moebooru board yet.</p>
             </template>
             <form v-else-if="vaultState === 'locked'" class="stack" @submit.prevent="unlock">
-              <p>Board accounts are encrypted with your Tanaka password. Enter it to unlock them on this device.</p>
               <label class="field">
-                Tanaka password
+                Tanaka password to unlock accounts
                 <input v-model="vaultPassword" type="password" autocomplete="current-password" required :disabled="unlocking">
               </label>
               <button type="submit" class="button button-primary button-small" :disabled="unlocking">{{ unlocking ? 'Unlocking…' : 'Unlock' }}</button>
@@ -210,10 +206,7 @@ function importedText(count: number) {
                   :disabled="busy === board.key"
                   @change="sync(board, ($event.target as HTMLInputElement).checked)"
                 >
-                <span>
-                  Sync favorites
-                  <small>Imports your {{ board.family === 'moebooru' ? 'favorite votes' : 'favorites' }} and saves new ones to the board too.</small>
-                </span>
+                Sync favorites
               </label>
               <div class="row">
                 <button v-if="board.account.syncFavorites" type="button" class="button button-small" :disabled="busy === board.key" @click="syncNow(board)">Sync now</button>
@@ -229,11 +222,7 @@ function importedText(count: number) {
                 {{ board.family === 'danbooru2' ? 'API key' : 'Password' }}
                 <input v-model="secret" type="password" autocomplete="off" required :disabled="busy === board.key">
               </label>
-              <p class="page-subtitle">
-                {{ board.family === 'danbooru2'
-                  ? 'Create an API key on the board’s profile page, limited to reading your profile and favorites and adding and removing favorites. It is encrypted with your Tanaka password before it leaves this browser.'
-                  : 'Tanaka keeps only the board’s password hash, encrypted with your Tanaka password before it leaves this browser.' }}
-              </p>
+              <p v-if="board.family === 'danbooru2'" class="page-subtitle">Limit the key to profile and favorites.</p>
               <button type="submit" class="button button-primary button-small" :disabled="busy === board.key">
                 {{ busy === board.key ? 'Checking…' : 'Connect account' }}
               </button>
@@ -243,7 +232,7 @@ function importedText(count: number) {
           </div>
         </li>
       </ul>
-      <p v-else class="notice">No boards. Add one below to start browsing.</p>
+      <p v-else class="notice">No boards.</p>
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
 
       <div class="board-form card stack">
@@ -281,7 +270,7 @@ function importedText(count: number) {
         </p>
       </div>
       <div v-if="!auth.user" class="notice signin-note">
-        <p>Sign in to connect board accounts and sync favorites.</p>
+        <p>Sign in to connect board accounts.</p>
         <RouterLink class="button button-primary button-small" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
       </div>
     </section>
@@ -289,10 +278,6 @@ function importedText(count: number) {
 </template>
 
 <style scoped>
-.boards-intro {
-  margin-block: -0.4rem 0.9rem;
-}
-
 .board-list {
   margin-block-end: 1.25rem;
 }

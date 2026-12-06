@@ -33,7 +33,6 @@ onMounted(load)
   <section class="page page-wide">
     <header class="page-header">
       <h1 class="page-title grad-type">Favorites</h1>
-      <p class="page-subtitle">Posts you favorited in Tanaka, from any board.</p>
     </header>
     <p v-if="error" class="notice notice-error" role="alert">
       {{ error }}

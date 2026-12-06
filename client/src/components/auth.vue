@@ -38,9 +38,6 @@ async function submit() {
       <header class="auth-header">
         <img v-if="!embedded" class="auth-mark" src="@/assets/logo.svg" alt="">
         <h1 class="auth-title grad-type">{{ register ? 'Create account' : 'Sign in' }}</h1>
-        <p class="page-subtitle">
-          {{ register ? 'Albums, pins and favorites follow you across devices.' : 'Your albums, pins and favorites are waiting.' }}
-        </p>
       </header>
 
       <label v-if="register" class="field">
