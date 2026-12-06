@@ -335,10 +335,16 @@ estimated times, precision upgrades, the since-last-sync rule and favorites
 without a time. In Yab, public Danbooru reads confirmed the nested
 `only=…,post[created_at]`, the `b<id>` cursor, and that the newest favorites
 and upvotes name the same posts. The Postgres integration test was updated
-for the new flow, but was not run (no test database), so the migration has
-not run yet. The full import and the automatic check have not been tried
-with a real account. It is also unknown whether Konachan or yande.re limit
-deep `post.json` pages. Production responses now carry a Content-Security-Policy with
+for the new flow, but was not run (no test database). Migration
+`2026_12_06_000009_favorite_times` ran on the Neon dev branch on 2026-12-06
+(batch 7). A query check found the two `profile_favorites` columns,
+`board_connections.favorites_synced_at` and the `profile_favorites_user_time`
+index. The one existing favorite got a time with precision 0, and the time
+order matches the earlier ID order. The full import and the automatic check
+have not been tried with a real account. It is also unknown whether Konachan
+or yande.re limit deep `post.json` pages.
+
+Production responses now carry a Content-Security-Policy with
 `script-src 'self'`, which limits what an XSS could do with an unlocked key.
 
 **Danbooru API key permissions.** A restricted Danbooru key applies its
