@@ -854,35 +854,52 @@ async function search() {
   color: inherit;
 }
 
-/* The search would change: a soft ring breathes outward from the field. */
+/* The search would change: a soft glow swells from under the search icon
+   and fades, inside the field. It is a background layer, so it stays under
+   the icon and text and inside the pill's shape. */
+@property --stale-radius {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --stale-alpha {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
 .tag-input {
-  position: relative;
+  /* the centre of the 44px search button */
+  --stale-x: calc(100% - 24px);
 }
-.tag-input::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
+.tag-input.is-stale {
+  background:
+    radial-gradient(
+      circle at var(--stale-x) 50%,
+      hsl(var(--primary-light) / calc(var(--stale-alpha) * 0.6)) 0,
+      hsl(var(--primary-light) / calc(var(--stale-alpha) * 0.25)) calc(var(--stale-radius) * 0.55),
+      transparent var(--stale-radius)
+    ),
+    hsl(var(--neutral-light));
+  animation: stale-pulse-a 2.4s ease-out infinite;
 }
-.tag-input.is-stale::after {
-  animation: stale-pulse-a 2.2s var(--gallery-ease, ease-out) infinite;
-}
-.tag-input.is-stale.pulse-flip::after {
+.tag-input.is-stale.pulse-flip {
   animation-name: stale-pulse-b;
 }
 @keyframes stale-pulse-a {
-  0% { box-shadow: 0 0 0 0 hsl(var(--primary-light) / 55%); }
-  60%, 100% { box-shadow: 0 0 0 0.7rem hsl(var(--primary-light) / 0%); }
+  0% { --stale-radius: 0.5rem; --stale-alpha: 0; }
+  35% { --stale-alpha: 1; }
+  100% { --stale-radius: 9rem; --stale-alpha: 0; }
 }
 @keyframes stale-pulse-b {
-  0% { box-shadow: 0 0 0 0 hsl(var(--primary-light) / 55%); }
-  60%, 100% { box-shadow: 0 0 0 0.7rem hsl(var(--primary-light) / 0%); }
+  0% { --stale-radius: 0.5rem; --stale-alpha: 0; }
+  35% { --stale-alpha: 1; }
+  100% { --stale-radius: 9rem; --stale-alpha: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tag-input.is-stale::after {
+  .tag-input.is-stale {
     animation: none;
-    box-shadow: 0 0 0 3px hsl(var(--primary-light) / 45%);
+    --stale-radius: 5rem;
+    --stale-alpha: 0.6;
   }
 }
 
@@ -894,6 +911,7 @@ async function search() {
   min-height: 3rem;
   width: 100%;
   padding-inline: 8px;
+  --stale-x: calc(100% - 30px);
 }
 .exclude-toggle {
   flex: none;
