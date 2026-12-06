@@ -905,6 +905,15 @@ Explicit stays blurred by default. The Recents blur checkbox is gone. The
 switch collapses to a row of rating letters with a state icon (open eye on,
 dashed eye blurred, crossed eye off), which expands to the full rows.
 
+**Changed (2026-12-06).** A blurred preview revealed itself the instant the
+pointer crossed it, so sweeping across a grid uncovered every tile on the way.
+Hovering now clears the blur only after the pointer rests for 520 ms, the
+same wait as the post details card, and leaving blurs it again at once. It is
+a `transition-delay` on the hover state in `post.vue` and `pins.vue` (pins
+also on keyboard focus); reduced motion drops the fade but keeps the wait.
+`b` still shows everything at once. Not yet checked by hand: a sweep, a rest,
+a scroll under a still pointer, and Safari.
+
 Activity and pins store the gallery board ID (built-in slug, `all`, or a
 profile board ID) and the rating. The server accepts profile IDs only for
 boards the account owns. The payload is JSON text, so no migration was

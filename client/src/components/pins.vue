@@ -216,6 +216,7 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
 .pin-strip a:hover .blurred,
 .pin-strip a:focus-visible .blurred {
   filter: none;
+  transition-delay: 0s, 520ms;
 }
 
 .pin-empty {

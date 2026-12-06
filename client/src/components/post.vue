@@ -132,7 +132,14 @@ const aspect = computed(() => {
   transition: opacity 200ms var(--gallery-ease), filter 200ms;
 }
 .post-image.ready { opacity: 1; }
-.post-container:not(:hover) .post-image-censored { filter: blur(10px) saturate(0.8); }
+.post-image-censored { filter: blur(10px) saturate(0.8); }
+/* A blurred preview clears only once the pointer rests on it, with the same
+   wait as the post details card, so sweeping across the grid reveals
+   nothing. Leaving blurs it again at once. */
+.post-container:hover .post-image-censored {
+  filter: none;
+  transition-delay: 0s, 520ms;
+}
 
 /* A hidden preview reads as deliberately hidden, not as still loading:
    a fine screentone over the blur and a glass eye badge. */
@@ -149,7 +156,7 @@ const aspect = computed(() => {
   transition: opacity 200ms var(--gallery-ease);
 }
 
-.post-container:hover .censor-tone { opacity: 0; }
+.post-container:hover .censor-tone { opacity: 0; transition-delay: 520ms; }
 
 .censor-badge {
   display: grid;
@@ -185,6 +192,8 @@ const aspect = computed(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .post-image, .censor-tone, .post-frame { transition: none; }
+  /* No fade, but a blurred preview still waits before it clears. */
+  .post-image, .censor-tone { transition-duration: 0s; }
+  .post-frame { transition: none; }
 }
 </style>
