@@ -34,7 +34,10 @@ watch(() => route.params.token, async (token, _, onCleanup) => {
     <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <template v-else-if="album">
       <header class="page-header">
-        <h1 class="page-title grad-type">{{ album.title }}</h1>
+        <div class="page-title-row">
+          <h1 class="page-title grad-type">{{ album.title }}</h1>
+          <GalleryOptions />
+        </div>
         <p class="page-subtitle">Shared album · {{ album.items.length }} {{ album.items.length === 1 ? 'post' : 'posts' }}</p>
       </header>
       <AlbumItems :items="album.items" />

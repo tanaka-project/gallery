@@ -92,7 +92,10 @@ function remove(item: AlbumItem) {
   <article class="page page-wide">
     <header class="page-header">
       <RouterLink class="back-link" :to="{ name: 'albums' }">Albums</RouterLink>
-      <h1 v-if="album" class="page-title grad-type">{{ album.title }}</h1>
+      <div v-if="album" class="page-title-row">
+        <h1 class="page-title grad-type">{{ album.title }}</h1>
+        <GalleryOptions />
+      </div>
       <p v-if="album" class="page-subtitle">
         {{ album.items.length }} {{ album.items.length === 1 ? 'post' : 'posts' }}{{ shareLink ? ' · shared' : '' }}
       </p>

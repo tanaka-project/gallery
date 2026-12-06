@@ -18,7 +18,7 @@ import { useRoute } from 'vue-router'
 import { boards, ensureBoard, everywhereFailures, needsSignInToRead, postBoard, resolveBoard, validBoardKey } from '@/modules/boards'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordActivity, savedSearch } from '@/modules/activity'
-import { readGalleryPosition, thumbnailRange, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
+import { readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
 import { parseTagQuery, searchFilters } from '@/modules/searchQuery'
 import { useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
@@ -290,16 +290,8 @@ watch(() => uiState.isOpen, (open) => {
         @keydown.esc.stop="closeSettings(true)"
       >
         <TagSearch v-if="!mobile" panel />
-        <div class="gallery-controls">
-          <label class="field">
-            Thumbnail size
-            <input v-model.number="previewSize" type="range" :min="thumbnailRange.min" :max="thumbnailRange.max" step="1">
-          </label>
-          <div class="segmented" role="group" aria-label="Preview shape">
-            <button type="button" :aria-pressed="!cropped" @click="cropped = false">Original</button>
-            <button type="button" :aria-pressed="cropped" @click="cropped = true">Square</button>
-          </div>
-        </div>
+        <!-- The desktop search above already sets blur for each rating. -->
+        <GalleryAppearance :ratings="Boolean(mobile)" />
         <PinSearch v-if="activitySearch" :search="activitySearch" />
       </aside>
     </PopTransition>
@@ -361,11 +353,6 @@ watch(() => uiState.isOpen, (open) => {
   gap: 1.1rem;
   color: hsl(var(--neutral-light));
 }
-.gallery-controls {
-  display: grid;
-  gap: 0.9rem;
-}
-.gallery-controls .field input { margin-block: 0.35rem; }
 .gallery-results { position: relative; overflow-anchor: none; }
 .everywhere-notice { margin: 0.75rem; font-size: 0.8rem; }
 .earlier-button {

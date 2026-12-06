@@ -22,6 +22,7 @@ import { tagCategories } from '@/modules/tagCategories'
 import { isMobileKey } from '@/types/symbols'
 import moreIcon from '@/assets/search/more.svg'
 import zoomIcon from '@/assets/gallery/zoom.svg'
+import zoomOutIcon from '@/assets/gallery/zoom-out.svg'
 import downloadIcon from '@/assets/gallery/download.svg'
 import shareIcon from '@/assets/gallery/share.svg'
 import albumIcon from '@/assets/gallery/album.svg'
@@ -106,20 +107,26 @@ function stagePointerUp(event: PointerEvent) {
   tap = undefined
 }
 
-// With a mouse one click zooms in; a double click zooms out again. Touch
-// keeps double tap and pinch.
-let clickZoomedAt = 0
-function finePointer(event: MouseEvent) {
-  const type = (event as PointerEvent).pointerType
-  return type ? type === 'mouse' : matchMedia('(pointer: fine)').matches
+// With a mouse one click zooms in or back out, unless the press dragged the
+// zoomed image. Touch keeps double tap and pinch.
+let press: { x: number; y: number; type: string } | undefined
+const dragging = ref(false)
+function imagePointerDown(event: PointerEvent) {
+  press = { x: event.clientX, y: event.clientY, type: event.pointerType }
+  dragging.value = false
+}
+function imagePointerMove(event: PointerEvent) {
+  if (press?.type === 'mouse' && event.buttons === 1 && zoomed.value &&
+      Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5) dragging.value = true
 }
 function imageClick(event: MouseEvent) {
-  if (zoomed.value || event.button !== 0 || !finePointer(event)) return
-  clickZoomedAt = performance.now()
+  const wasDrag = dragging.value
+  dragging.value = false
+  if (event.button !== 0 || press?.type !== 'mouse' || wasDrag) return
   zoom.toggleAt({ x: event.clientX, y: event.clientY })
 }
 function imageDoubleClick(event: MouseEvent) {
-  if (performance.now() - clickZoomedAt < 500) return
+  if (press?.type === 'mouse') return
   zoom.toggleAt({ x: event.clientX, y: event.clientY })
 }
 
@@ -330,9 +337,11 @@ async function share() {
           :referrerpolicy="mediaReferrer(sharp ?? image)"
           :alt="`${boardName} post #${post.id}`"
           :style="{ viewTransitionName: transitionName, ...zoom.style.value }"
-          :class="{ 'is-zoomed': zoomed }"
+          :class="{ 'is-zoomed': zoomed, 'is-dragging': dragging }"
           draggable="false"
           @error="mediaFailed = true"
+          @pointerdown="imagePointerDown"
+          @pointermove="imagePointerMove"
           @click="imageClick"
           @dblclick="imageDoubleClick"
         >
@@ -350,7 +359,7 @@ async function share() {
             @focus="holdFit(true)"
             @blur="holdFit(false)"
           >
-            <img :src="zoomIcon" alt="">
+            <img :src="zoomOutIcon" alt="">
           </button>
         </Transition>
       </template>
@@ -461,9 +470,9 @@ async function share() {
 }
 .post-stage > img.is-zoomed {
   touch-action: none;
-  cursor: grab;
+  cursor: zoom-out;
 }
-.post-stage > img.is-zoomed:active { cursor: grabbing; }
+.post-stage > img.is-dragging { cursor: grabbing; }
 .post-stage .back-link {
   position: absolute;
   z-index: 1;

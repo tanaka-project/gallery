@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
 import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
-import { blurredRatings } from '@/modules/preferences'
+import { blurredRatings, setRatingBlur } from '@/modules/preferences'
 import { tagCategories } from '@/modules/tagCategories'
 import type { TagSuggestion } from '@/modules/safebooru'
 import {
@@ -87,10 +87,11 @@ function setRatingMode(rating: SearchRating, mode: RatingMode) {
   // At least one rating stays in the search.
   if (mode === 'off' && included && ratings.value.length === 1) return
   ratings.value = allRatings.filter((value) => value === rating ? mode !== 'off' : ratings.value.includes(value))
-  if (mode === 'off') return
-  const blurred = blurredRatings.value.filter((value) => value !== rating)
-  blurredRatings.value = mode === 'blur' ? allRatings.filter((value) => value === rating || blurred.includes(value)) : blurred
+  if (mode !== 'off') setRatingBlur(rating, mode === 'blur')
 }
+const ratingsOpen = ref(false)
+const modeNames: Record<RatingMode, string> = { off: 'off', blur: 'blurred', on: 'shown' }
+const ratingSummary = computed(() => 'Ratings: ' + ratingOptions.map((option) => `${option.label} ${modeNames[ratingMode(option.value)]}`).join(', '))
 const suggestionQuery = computed(() => {
   const query = tagName(canonicalTag(input.value))
   return query.length >= 2 && !/^[a-z][a-z0-9_]*:/i.test(query) ? query : ''
@@ -314,7 +315,22 @@ async function search() {
     <div v-if="stacked || selectedSection === 'criteria'" class="search-group">
       <h3 v-if="stacked" :id="`${fieldId}-rating`" class="group-title"><img :src="criteriaIcon" alt=""> Rating</h3>
       <span v-else :id="`${fieldId}-rating`" class="visually-hidden">Rating</span>
-      <div class="rating-options" role="group" :aria-labelledby="`${fieldId}-rating`">
+      <button
+        type="button"
+        class="rating-summary"
+        :aria-expanded="ratingsOpen"
+        :aria-controls="`${fieldId}-ratings`"
+        :aria-label="ratingSummary"
+        :title="ratingSummary"
+        @click="ratingsOpen = !ratingsOpen"
+      >
+        <span v-for="option in ratingOptions" :key="option.value" class="rating-chip" :class="`rating-chip-${ratingMode(option.value)}`">
+          {{ option.danbooru.toUpperCase() }}
+          <RatingStateIcon :state="ratingMode(option.value)" />
+        </span>
+        <svg class="rating-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      <div v-show="ratingsOpen" :id="`${fieldId}-ratings`" class="rating-options" role="group" :aria-labelledby="`${fieldId}-rating`">
         <div v-for="option in ratingOptions" :key="option.value" class="rating-row">
           <span :id="`${fieldId}-rating-${option.value}`" class="rating-label">{{ option.label }}</span>
           <div class="segmented rating-modes" role="radiogroup" :aria-labelledby="`${fieldId}-rating-${option.value}`">
@@ -327,6 +343,7 @@ async function search() {
               :disabled="mode.value === 'off' && ratings.length === 1 && ratings[0] === option.value"
               @click="setRatingMode(option.value, mode.value)"
             >
+              <RatingStateIcon :state="mode.value" />
               {{ mode.label }}
             </button>
           </div>
@@ -630,6 +647,60 @@ async function search() {
 }
 
 
+.rating-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: hsl(var(--surface-sunken) / 55%);
+  color: inherit;
+}
+
+.rating-chip {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 1.75rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.rating-chip-on {
+  background: var(--primary-gradient);
+  color: #fff;
+}
+
+.rating-chip-blur {
+  background: hsl(var(--neutral-light) / 14%);
+}
+
+.rating-chip-off {
+  color: hsl(var(--text-muted));
+}
+
+.rating-chevron {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: rotate 200ms var(--gallery-ease);
+}
+
+.rating-summary[aria-expanded='true'] .rating-chevron {
+  rotate: 180deg;
+}
+
 .rating-options {
   display: grid;
   gap: 0.3rem;
@@ -654,9 +725,10 @@ async function search() {
 }
 
 .rating-modes > button {
+  gap: 0.25rem;
   min-height: 1.85rem;
   min-width: 3.1rem;
-  padding: 0.2rem 0.55rem;
+  padding: 0.2rem 0.5rem;
   font-size: 0.7rem;
 }
 

@@ -12,6 +12,14 @@ interface Box { left: number; top: number; width: number; height: number }
 const maxScale = 8
 const toggleScale = 2.5
 
+// A mouse wheel moves in whole notches: lines in Firefox, multiples of 120 in
+// the legacy delta elsewhere. Trackpads scroll in small pixel steps.
+function fromMouseWheel(event: WheelEvent) {
+  if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return true
+  const legacy = (event as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY
+  return !event.deltaX && Boolean(legacy) && Math.abs(legacy!) % 120 === 0
+}
+
 export function usePinchZoom(stage: Ref<HTMLElement | undefined>, image: Ref<HTMLElement | undefined>) {
   const scale = ref(1)
   const offset = ref<Point>({ x: 0, y: 0 })
@@ -127,10 +135,15 @@ export function usePinchZoom(stage: Ref<HTMLElement | undefined>, image: Ref<HTM
   useEventListener(image, 'pointercancel', release)
 
   // Trackpad: pinch is ctrl+wheel; two-finger scroll pans once zoomed.
+  // A mouse wheel zooms; scrolling down an unzoomed image still scrolls the page.
   useEventListener(stage, 'wheel', (event: WheelEvent) => {
     if (event.ctrlKey) {
       event.preventDefault()
       zoomAt({ x: event.clientX, y: event.clientY }, scale.value * Math.exp(-event.deltaY / 100))
+    } else if (fromMouseWheel(event) && (zoomed.value || event.deltaY < 0)) {
+      event.preventDefault()
+      const notches = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY / 3 : event.deltaY / 100
+      zoomAt({ x: event.clientX, y: event.clientY }, scale.value * Math.exp(-notches * 0.35))
     } else if (zoomed.value) {
       event.preventDefault()
       panBy(-event.deltaX, -event.deltaY)

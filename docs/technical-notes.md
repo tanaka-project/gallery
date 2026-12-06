@@ -120,15 +120,19 @@ same trackpad pinches to resize thumbnails.
 **Open:** real trackpad and iPhone pinches are still untested.
 
 **Changed (2026-12-06).** With a mouse, one click on the image zooms to 2.5×
-at the pointer (the cursor already shows a magnifier); a double click zooms
-out, and the double click that follows a zooming click is ignored. Touch keeps
-double tap and pinch. While zoomed, `ui.immersive` hides the mobile dock, the
-information button and the compact favorite. **Fit** is an icon in the stage's
+at the pointer and the next click fits it again, unless the press dragged the
+zoomed image. The cursor shows zoom-in or zoom-out, and grabbing while
+dragging. A mouse wheel zooms at the pointer; scrolling down an unzoomed image
+still scrolls the page. The wheel is told from a trackpad by whole notches
+(`deltaMode` lines in Firefox, `wheelDeltaY` in multiples of 120 elsewhere),
+so two-finger trackpad scrolling still pans. Touch keeps double tap and pinch. While zoomed, `ui.immersive` hides the mobile dock, the
+information button and the compact favorite. **Fit** is a zoom-out icon in the stage's
 top-right corner that shows on zooming, on mouse movement and on a tap, and
 fades after 1.8 s unless hovered or focused. On desktop the viewer spans the
 full width: a fixed 24rem information column, and the image takes the rest.
-**Verified** in Yab on desktop: one click zoomed, Fit hid after idling and
-returned on pointer movement; the stage measured 848px beside a 384px column
+**Verified** in Yab on desktop: one click zoomed and the next fitted, a
+synthetic line-mode wheel zoomed in and back out with the matching cursor, Fit
+hid after idling and returned on pointer movement; the stage measured 848px beside a 384px column
 at 1280px. **Open:** the hidden dock and tap-to-show Fit on a phone.
 
 ## Masonry, pagination, and preserving position
@@ -158,7 +162,13 @@ same `PostList` masonry as the posts gallery, with its thumbnail size and
 shape (`useGalleryLayout`). An entry can name its board, since these grids mix
 boards. Albums read posts 60 at a time as the grid nears its end, report posts
 that could not be read with a retry, and put the remove button in the grid's
-overlay slot. Returning from a post opened there loads up to that post and
+overlay slot. A trackpad reports no pinch direction, so Shift+pinch stands in
+for the vertical touch pinch and switches square and original tiles
+(ctrl+shift+wheel, or a Safari gesture with Shift; not yet tried on a real
+trackpad). Each of these pages has a compact appearance indicator opposite its
+title (`GalleryOptions`) that opens the size, shape and blur controls
+(`GalleryAppearance`); the posts gallery shows the same controls in its
+sidebar and mobile layout popout. Returning from a post opened there loads up to that post and
 restores the scroll position; these pages are not kept alive, so the return
 has no tile morph. Pins and album covers keep their own strip and stack.
 
@@ -445,7 +455,9 @@ Off leaves it out of the search and applies on submit, like the other
 criteria; at least one rating stays in. Blur and On are a display preference
 (`tanaka-blurred-ratings` in local storage) that applies at once to every
 grid, pins included. It starts from the old `tanaka-blur-explicit` setting, so
-Explicit stays blurred by default. The Recents blur checkbox is gone.
+Explicit stays blurred by default. The Recents blur checkbox is gone. The
+switch collapses to a row of rating letters with a state icon (open eye on,
+dashed eye blurred, crossed eye off), which expands to the full rows.
 
 Activity and pins store the gallery board ID (built-in slug, `all`, or a
 profile board ID) and the rating. The server accepts profile IDs only for

@@ -86,7 +86,10 @@ function filtersLabel(search: SavedSearch) {
         </ul>
       </section>
       <section class="recent-posts" aria-labelledby="recent-posts">
-        <h2 id="recent-posts" class="section-title">Viewed posts</h2>
+        <div class="page-title-row">
+          <h2 id="recent-posts" class="section-title">Viewed posts</h2>
+          <GalleryOptions />
+        </div>
         <p v-if="!activity.posts.length" class="notice">No viewed posts.</p>
         <p v-else-if="postsLoading" class="loading-state" role="status"><Loader /> Loading posts…</p>
         <PostList

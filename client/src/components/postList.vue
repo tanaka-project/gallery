@@ -212,8 +212,7 @@ function movePinch(event: TouchEvent) {
   const { distance } = fingerDistance(event.touches)
   const scale = distance / pinch.distance
   if (pinch.vertical) {
-    if (scale > 1.18) square.value = false
-    if (scale < 0.85) square.value = true
+    reshape(scale)
   } else {
     size.value = Math.max(thumbnailRange.min, Math.min(thumbnailRange.max, Math.round(pinch.size * scale)))
   }
@@ -226,19 +225,37 @@ function endPinch() {
 }
 
 // Trackpad pinches resize thumbnails too: ctrl+wheel in Chrome and Firefox,
-// gesture events in Safari.
+// gesture events in Safari. A trackpad reports no pinch direction, so Shift
+// stands in for the vertical touch pinch: pinching in squares the tiles and
+// pinching out restores their shape.
 function resize(next: number) {
   size.value = Math.max(thumbnailRange.min, Math.min(thumbnailRange.max, Math.round(next)))
 }
+function reshape(scale: number) {
+  if (scale > 1.18) square.value = false
+  if (scale < 0.85) square.value = true
+}
 let trackpadSize = 0
+let trackpadShape = 1
 useEventListener(grid, 'wheel', (event: WheelEvent) => {
   if (!event.ctrlKey) return
   event.preventDefault()
+  // Some browsers move the delta to the x axis while Shift is held.
+  const delta = event.deltaY || event.deltaX
+  if (event.shiftKey) {
+    trackpadShape *= Math.exp(-delta / 100)
+    reshape(trackpadShape)
+    if (trackpadShape > 1.18 || trackpadShape < 0.85) trackpadShape = 1
+    return
+  }
   trackpadSize = trackpadSize || size.value
-  trackpadSize = Math.max(thumbnailRange.min, Math.min(thumbnailRange.max, trackpadSize * Math.exp(-event.deltaY / 200)))
+  trackpadSize = Math.max(thumbnailRange.min, Math.min(thumbnailRange.max, trackpadSize * Math.exp(-delta / 200)))
   resize(trackpadSize)
 }, { passive: false })
-useEventListener(grid, 'mousemove', () => { trackpadSize = 0 }, { passive: true })
+useEventListener(grid, 'mousemove', () => {
+  trackpadSize = 0
+  trackpadShape = 1
+}, { passive: true })
 let gestureSize = 0
 useEventListener(grid, 'gesturestart', (event: Event) => {
   event.preventDefault()
@@ -246,7 +263,9 @@ useEventListener(grid, 'gesturestart', (event: Event) => {
 })
 useEventListener(grid, 'gesturechange', (event: Event) => {
   event.preventDefault()
-  resize(gestureSize * (event as Event & { scale: number }).scale)
+  const gesture = event as Event & { scale: number; shiftKey?: boolean }
+  if (gesture.shiftKey) reshape(gesture.scale)
+  else resize(gestureSize * gesture.scale)
 })
 </script>
 

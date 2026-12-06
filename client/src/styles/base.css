@@ -257,6 +257,25 @@ button:disabled {
   margin-block-end: 1.5rem;
 }
 
+.page-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.page-title-row > :first-child {
+  min-width: 0;
+}
+
+.page-title-row:has(> .section-title) {
+  margin: 2.25rem 0 0.85rem;
+}
+
+.page-title-row > .section-title {
+  margin: 0;
+}
+
 .page-title {
   width: fit-content;
   margin: 0;

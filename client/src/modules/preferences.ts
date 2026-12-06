@@ -20,6 +20,11 @@ export function blurred(post: Pick<Post, 'rating'>) {
   return blurredRatings.value.includes(post.rating)
 }
 
+export function setRatingBlur(rating: SearchRating, blur: boolean) {
+  const others = blurredRatings.value.filter((value) => value !== rating)
+  blurredRatings.value = blur ? [...others, rating] : others
+}
+
 // Danbooru serves square-bounded variants beside the 180px preview: 360px
 // JPEG and 720px WebP. Other boards keep their own preview.
 const donmaiPreview = /^(https:\/\/cdn\.donmai\.us\/)180x180\/(.+)\.jpg$/

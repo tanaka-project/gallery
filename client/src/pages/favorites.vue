@@ -45,7 +45,10 @@ watch(
 <template>
   <section class="page page-wide">
     <header class="page-header">
-      <h1 class="page-title grad-type">Favorites</h1>
+      <div class="page-title-row">
+        <h1 class="page-title grad-type">Favorites</h1>
+        <GalleryOptions />
+      </div>
     </header>
     <p v-if="error" class="notice notice-error" role="alert">
       {{ error }}

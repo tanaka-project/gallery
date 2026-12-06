@@ -3,9 +3,8 @@ import { useId } from 'vue'
 
 // The loader mark from assets/loader.svg. It draws in currentColor, so a
 // parent's color or the color prop sets it, and --loader-size or the size
-// prop sets its size. The mask fades part of the
-// strokes, and the strokes fade out one by one from the bottom, then return
-// faster.
+// prop sets its size. The mask fades part of the strokes, and the strokes
+// pulse in a wave from the bottom up.
 defineProps<{ size?: string; color?: string }>()
 
 const id = useId().replace(/[^\w-]/g, '')
@@ -61,22 +60,20 @@ const segments = [
   overflow: visible;
 }
 
-/* Each row fades out over 30% of the cycle and returns in 12%, a row later
-   than the one below it. */
+/* A wave: every row fades out and back in over the same time without a pause,
+   each a step behind the row below it. The negative delay starts the wave
+   already in motion. */
 .loader-segment {
-  animation: loader-segment 1.9s cubic-bezier(0.45, 0, 0.3, 1) infinite;
-  animation-delay: calc(var(--row) * 110ms);
+  animation: loader-segment 1.4s ease-in-out infinite;
+  animation-delay: calc(var(--row) * 140ms - 1.4s);
 }
 
 @keyframes loader-segment {
-  0% { opacity: 1; }
-  30% { opacity: 0.08; }
-  58% { opacity: 0.08; }
-  70% { opacity: 1; }
-  100% { opacity: 1; }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loader-segment { animation-duration: 3.8s; }
+  .loader-segment { animation-duration: 2.8s; animation-delay: calc(var(--row) * 280ms - 2.8s); }
 }
 </style>
