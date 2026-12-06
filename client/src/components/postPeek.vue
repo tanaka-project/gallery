@@ -125,7 +125,11 @@ let placed: Placement | undefined
 function apply(element: HTMLElement, next: Placement) {
   placed = next
   side.value = next.side
-  element.style.transform = `translate(${Math.round(next.x)}px, ${Math.round(next.y)}px)`
+  // Placed with left and top, not transform: the motion's scale and
+  // translate compose before transform, so a positioning transform would move
+  // the origin away from the card and the card would fly in from elsewhere.
+  element.style.left = `${Math.round(next.x)}px`
+  element.style.top = `${Math.round(next.y)}px`
   element.style.transformOrigin = `${Math.round(next.originX)}px ${Math.round(next.originY)}px`
 }
 
@@ -156,7 +160,7 @@ function enter(el: Element, done: () => void) {
   // Out of the picture's edge: a short travel and a spring in scale, with a
   // pass of light across the glass once it lands.
   element.animate({ opacity: [0, 1] }, { duration: 260, easing: easeOutExpo })
-  element.animate({ translate: [towardTile(14), '0px 0px'], scale: [0.9, 1] }, arrive).finished.then(done, done)
+  element.animate({ translate: [towardTile(28), '0px 0px'], scale: [0.6, 1] }, arrive).finished.then(done, done)
   element.classList.remove('is-lit')
   void element.offsetWidth
   element.classList.add('is-lit')
@@ -168,7 +172,7 @@ function leave(el: Element, done: () => void) {
   // Back into the picture it came from, quicker than it came.
   const keyframes: PropertyIndexedKeyframes = reduced()
     ? { opacity: [1, 0] }
-    : { opacity: [1, 0], translate: ['0px 0px', towardTile(8)], scale: [1, 0.96] }
+    : { opacity: [1, 0], translate: ['0px 0px', towardTile(18)], scale: [1, 0.8] }
   element.animate(keyframes, { duration: reduced() ? 110 : 170, easing: easeInQuad, fill: 'forwards' }).finished.then(done, done)
 }
 
@@ -268,7 +272,7 @@ useEventListener(window, 'resize', follow, { passive: true })
   pointer-events: none;
   isolation: isolate;
   overflow: hidden;
-  will-change: transform, opacity;
+  will-change: translate, scale, opacity;
 }
 
 /* Light runs once along the glass as the card lands, from the side facing
