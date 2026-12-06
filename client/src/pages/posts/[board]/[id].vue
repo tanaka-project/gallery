@@ -10,7 +10,7 @@ import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { ensureBoard, galleryLink, postLink, resolveBoard } from '@/modules/boards'
+import { ensureBoard, galleryLink, needsSignInToRead, postLink, resolveBoard } from '@/modules/boards'
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
@@ -126,7 +126,9 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
       const status = (reason as { response?: { status?: number } } | undefined)?.response?.status
       error.value = status === 404
         ? `Post not found on ${boardName.value}.`
-        : `Could not load this post from ${boardName.value}.`
+        : needsSignInToRead(reason)
+          ? `${boardName.value} does not allow reading from this site. Sign in to read it through Tanaka.`
+          : `Could not load this post from ${boardName.value}.`
     }
   } finally {
     if (current) loading.value = false

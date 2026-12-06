@@ -143,6 +143,11 @@ function unreachable(reason: unknown) {
   return axios.isAxiosError(reason) && !reason.response && reason.code === 'ERR_NETWORK'
 }
 
+/** A board that refuses reads from this site can still be read through Tanaka after signing in. */
+export function needsSignInToRead(reason: unknown) {
+  return unreachable(reason) && !useAuthStore().user
+}
+
 function mediaFixer(apiBase: string, base: string) {
   const fix = (url?: string) => {
     if (!url) return url

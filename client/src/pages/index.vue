@@ -15,7 +15,7 @@ import axios from 'axios'
 import { computed, inject, ref, shallowRef, watch } from 'vue'
 import { useEventListener, useSessionStorage } from '@vueuse/core'
 import { useRoute } from 'vue-router'
-import { boards, ensureBoard, everywhereFailures, postBoard, resolveBoard, validBoardKey } from '@/modules/boards'
+import { boards, ensureBoard, everywhereFailures, needsSignInToRead, postBoard, resolveBoard, validBoardKey } from '@/modules/boards'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordActivity, savedSearch } from '@/modules/activity'
 import { readGalleryPosition, thumbnailRange, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
@@ -238,7 +238,9 @@ async function load(direction: Direction, attempt = 0) {
     const message = data && typeof data === 'object' && 'message' in data ? data.message : undefined
     error.value = response && response.status >= 400 && response.status < 500 && typeof message === 'string'
       ? message
-      : `Could not load ${entries.value.length ? 'more posts' : 'posts'} from ${boardName.value}.`
+      : needsSignInToRead(reason)
+        ? `${boardName.value} does not allow reading from this site. Sign in to read it through Tanaka.`
+        : `Could not load ${entries.value.length ? 'more posts' : 'posts'} from ${boardName.value}.`
   }
   loading.value = false
 }
