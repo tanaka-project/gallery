@@ -6,16 +6,23 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onActivated, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumsApi, type SharedAlbum } from '@/modules/albums'
+
+defineOptions({ name: 'SharedAlbumGallery' })
 
 const route = useRoute()
 const album = ref<SharedAlbum>()
 const error = ref('')
 
-watch(() => route.params.token, async (token, _, onCleanup) => {
+// The page stays alive while a post from it is open, so it follows the
+// route's token only while the route is its own.
+const token = ref(String(route.params.token))
+watch(() => route.name === 'shared-album' ? String(route.params.token) : undefined, (next) => { if (next !== undefined) token.value = next })
+
+watch(token, async (token, _, onCleanup) => {
   let current = true
   onCleanup(() => { current = false })
   album.value = undefined
@@ -27,6 +34,24 @@ watch(() => route.params.token, async (token, _, onCleanup) => {
     if (current) error.value = (reason as Error).message
   }
 }, { immediate: true })
+
+// The page stays alive between visits; each return reads the album again in
+// place.
+let visited = false
+onActivated(async () => {
+  if (!visited) {
+    visited = true
+    return
+  }
+  const current = token.value
+  if (!album.value) return
+  try {
+    const result = await tanakaRequest<SharedAlbum>(`${albumsApi}/shared/${encodeURIComponent(current)}`)
+    if (current === token.value) album.value = result
+  } catch {
+    // Keep what is shown.
+  }
+})
 </script>
 
 <template>

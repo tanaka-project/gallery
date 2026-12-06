@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { computed, provide } from 'vue'
+import { computed, provide, ref, watch } from 'vue'
 import { isMobileKey } from './types/symbols'
 import { useMediaQuery, useOnline } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 const auth = useAuthStore()
+const galleries = ['PostsGallery', 'RecentsGallery', 'FavoritesGallery', 'AlbumGallery', 'SharedAlbumGallery']
+// Kept grids hold one account's posts. Signing out or into another account
+// drops them; the account arriving at startup or a guest signing in keeps
+// the page that is open.
+const account = ref(0)
+watch(() => auth.user?.id, (next, previous) => { if (previous !== undefined && next !== previous) account.value++ })
 const uiState = useUiStore()
 const isMobileScreen = useMediaQuery('(max-width: 1024px)')
 const online = useOnline()
@@ -32,7 +38,9 @@ provide(isMobileKey, isMobile)
   >
     <p v-if="!online" class="offline-notice" role="status">Offline. Some content and account features need a connection.</p>
     <RouterView v-slot="{ Component }">
-      <KeepAlive include="PostsGallery">
+      <!-- Grids stay alive so a post returns into its tile, drawn where it
+           was. The cache belongs to one account and goes with it. -->
+      <KeepAlive :key="account" :include="galleries">
         <component :is="Component" />
       </KeepAlive>
     </RouterView>

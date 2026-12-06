@@ -10,12 +10,14 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { onActivated, ref, watch } from 'vue'
 import type { AlbumItem } from '@/modules/albums'
 import { syncRecentFavorites } from '@/modules/boardAccounts'
 import { boards } from '@/modules/boards'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { vaultState } from '@/modules/vault'
+
+defineOptions({ name: 'FavoritesGallery' })
 
 const items = ref<AlbumItem[]>()
 const error = ref('')
@@ -29,7 +31,9 @@ async function load() {
   }
 }
 
-onMounted(load)
+// Loads on the first visit and again on every return, as a favorite may
+// have changed on the post. The grid keeps its tiles until the list arrives.
+onActivated(load)
 
 // Picks up favorites added on a board's own site. The board list and the
 // vault load in the background, so this waits for both.
