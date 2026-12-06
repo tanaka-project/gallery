@@ -136,9 +136,12 @@ func registerProfileBoardRoutes(route *routing.Router) {
 	accounts.Put("/boards/{board}/account", connectBoardAccount)
 	accounts.Delete("/boards/{board}/account", disconnectBoardAccount)
 	accounts.Put("/boards/{board}/account/sync", setFavoriteSync)
-	// Each imported post ID is a JSON field, so the default 1000-field limit
-	// would reject a full import with 413.
-	accounts.Post("/boards/{board}/account/sync", importBoardFavorites).Limits(web.Limits{Fields: favoriteImportLimit + 16})
+	// A long import is many requests, so it has its own bucket. Each favorite
+	// is an object of up to three members, and the framework counts every
+	// member and array element against its default limit of 1000 fields.
+	imports := profile.Middleware(middleware.ThrottlePerMinute(120).WithBucket("favorite-import"))
+	imports.Post("/boards/{board}/account/sync", importBoardFavorites).Limits(web.Limits{Fields: 4*favoriteImportChunk + 16})
+	imports.Post("/boards/{board}/account/favorites", readMoebooruFavorites)
 	profile.Get("/vault", readVault)
 	profile.Put("/vault", createVault)
 	profile.Get("/favorites", listProfileFavorites)
@@ -239,7 +242,7 @@ func listProfileFavorites(r *web.Request) *web.Response {
 	if user == nil {
 		return loginRequired()
 	}
-	items, err := db.Select[albumItem](r.Context(), "select board, post_id from profile_favorites where user_id = ? order by id desc", user.ID)
+	items, err := db.Select[albumItem](r.Context(), "select board, post_id from profile_favorites where user_id = ? order by favorited_at desc nulls last, id desc", user.ID)
 	if err != nil {
 		return profileBoardProblem()
 	}
@@ -297,9 +300,9 @@ func profileFavorite(r *web.Request, wanted *bool, secret string) *web.Response 
 		}
 		if *wanted {
 			_, err = db.Exec(r.Context(), `
-				insert into profile_favorites (user_id, board, post_id) values (?, ?, ?)
-				on conflict (user_id, board, post_id) do nothing
-			`, user.ID, board, postID)
+				insert into profile_favorites (user_id, board, post_id, favorited_at, favorited_precision)
+				values (?, ?, ?, now(), ?) on conflict (user_id, board, post_id) do nothing
+			`, user.ID, board, postID, precisionExact)
 		} else {
 			_, err = db.Exec(r.Context(), "delete from profile_favorites where user_id = ? and board = ? and post_id = ?", user.ID, board, postID)
 		}

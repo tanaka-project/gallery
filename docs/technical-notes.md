@@ -285,24 +285,60 @@ Moebooru uses `vote:3:{user}` read by the server. A Tanaka favorite change is
 written to the board first, and a rejected board write leaves both sides
 unchanged.
 
-**Import never removes.** Sync only adds board favorites to Tanaka (`insert …
-on conflict do nothing`). A board favorite that Tanaka does not have yet is
-read and copied, and nothing removes it from the board. The board is written
-only when the user changes a favorite in Tanaka. Opening **Favorites** also
-imports the newest page (200 on Danbooru2, 100 on Moebooru with `recent`) for
-each board with sync on, at most every 5 minutes per board. It runs only while
-the vault is unlocked, never asks for the password, and reloads the list when
-something was new. Favorites past the 1000 newest are not imported.
+**Import never removes.** Sync only adds board favorites to Tanaka. A board
+favorite that Tanaka does not have yet is read and copied, and nothing removes
+it from the board. The board is written only when the user changes a favorite
+in Tanaka. Opening **Favorites** also imports the newest page (200 on
+Danbooru2, 100 on Moebooru) for each board with sync on, at most every 5
+minutes per board. It runs only while the vault is unlocked, never asks for
+the password, and reloads the list when something was new.
+
+**Full import and one timeline.** There is no cap on the number of favorites.
+The browser reads the whole list newest first and sends it to
+`POST …/account/sync` oldest first in parts of 1000, carrying `floor` (the
+last assigned time) from one part to the next. `final` marks the newest part.
+Favorites from all boards share one list ordered by
+`profile_favorites.favorited_at` (migration `2026_12_06_000009_favorite_times`).
+- Danbooru2 `favorites` rows have no time (only `id`, `user_id`, `post_id`).
+  However, `Favorite#upvote_post_on_create` casts an upvote, and
+  `post_votes.created_at` is the exact time. The browser reads
+  `/favorites.json?only=id,post_id,post[created_at]` and
+  `/post_votes.json?search[score]=1&search[is_deleted]=false&only=id,post_id,created_at`,
+  1000 rows a page, following `page=b<last id>`. Vote reading stops at about
+  twice as many votes as favorites. A key without `post_votes:index` still
+  imports with estimates. A full import of N favorites takes about 2N/1000
+  requests (before: N/200). The automatic check takes 2.
+- Moebooru returns only scores with votes (`batch_api_data`) and no vote
+  time. `order:vote` sorts by `post_votes.updated_at`, so the order is right.
+  `POST …/account/favorites` reads 5 pages of 100 per call through the
+  server, with each post's `created_at`.
+- Where no exact time is known (`server/favorite_import.go`,
+  `planFavoriteTimes`), walking oldest first, a favorite gets the later of
+  its post's upload time and 1 ms after the previous favorite, because it is
+  never older than its post and the board order holds. In the final part,
+  favorites newer than the newest one Tanaka already had get at least
+  `board_connections.favorites_synced_at`, because they arrived since the
+  last sync. `favorited_precision` (0 = rows from before this change, 1 =
+  estimated, 2 = exact) lets a later import replace a time only with a more
+  precise one. A favorite made in Tanaka is exact (`now()`).
 
 **413 on a full import (resolved).** The first Danbooru key test answered
 **Sync now** with `413 The POST data is too large.` Laravel Go limits a JSON
 body to 1000 fields by default and counts array elements, so 1000 post IDs
 plus the `postIds` key went over it. The sync route now sets
 `Limits{Fields: favoriteImportLimit + 16}`.
-`TestFavoriteImportAcceptsFullList` posts 1000 IDs through the real router
-(it failed with 413 before the change) and expects 413 for 1100. The
-automatic import on Favorites was checked by typecheck and build only, not
-yet against a real board account. Production responses now carry a Content-Security-Policy with
+With items of three fields, the limit is now `4*favoriteImportChunk + 16`.
+`TestFavoriteImportAcceptsFullList` posts a 1000-item part through the real
+router (the earlier 1000-ID version failed with 413 before the fix) and
+expects 413 for 1100. `TestPlanFavoriteTimes` covers order, exact and
+estimated times, precision upgrades, the since-last-sync rule and favorites
+without a time. In Yab, public Danbooru reads confirmed the nested
+`only=…,post[created_at]`, the `b<id>` cursor, and that the newest favorites
+and upvotes name the same posts. The Postgres integration test was updated
+for the new flow, but was not run (no test database), so the migration has
+not run yet. The full import and the automatic check have not been tried
+with a real account. It is also unknown whether Konachan or yande.re limit
+deep `post.json` pages. Production responses now carry a Content-Security-Policy with
 `script-src 'self'`, which limits what an XSS could do with an unlocked key.
 
 **Danbooru API key permissions.** A restricted Danbooru key applies its

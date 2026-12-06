@@ -27,10 +27,7 @@ import (
 // no CORS headers, so the browser decrypts the password hash and passes it
 // with each request; the server uses it for that request only.
 
-const (
-	favoriteImportLimit  = 1000
-	moebooruFavoritePage = 100
-)
+const moebooruFavoritePage = 100
 
 type accountVault struct {
 	Salt       string `json:"salt"`
@@ -149,38 +146,6 @@ func (a boardAccount) setFavorite(ctx context.Context, postID int64, wanted bool
 	return nil
 }
 
-// favorites lists up to limit of the account's favorite (score 3) posts,
-// newest vote first.
-func (a boardAccount) favorites(ctx context.Context, limit int) ([]int64, error) {
-	var ids []int64
-	for page := 1; len(ids) < limit; page++ {
-		body, err := a.call(ctx, boardCall{path: "/post.json", query: url.Values{
-			"tags": {"vote:3:" + a.username + " order:vote"}, "limit": {strconv.Itoa(moebooruFavoritePage)}, "page": {strconv.Itoa(page)},
-		}})
-		if err != nil {
-			return nil, err
-		}
-		var rows []struct {
-			ID int64 `json:"id"`
-		}
-		if json.Unmarshal(body, &rows) != nil {
-			return nil, errors.New("the board did not return favorites")
-		}
-		for _, row := range rows {
-			if row.ID > 0 {
-				ids = append(ids, row.ID)
-			}
-		}
-		if len(rows) < moebooruFavoritePage {
-			break
-		}
-	}
-	if len(ids) > limit {
-		ids = ids[:limit]
-	}
-	return ids, nil
-}
-
 type boardConnectionRow struct {
 	BoardUserID   int64
 	BoardUsername string
@@ -287,83 +252,6 @@ func setFavoriteSync(r *web.Request) *web.Response {
 		return problem(http.StatusNotFound, "Connect an account on this board first.")
 	}
 	return web.JSON(map[string]bool{"syncFavorites": *input.Enabled})
-}
-
-// importBoardFavorites copies the board's favorites into Tanaka. Danbooru2
-// lists come from the browser as post IDs; Moebooru lists are read here with
-// the password hash the browser sends. Recent reads only the newest page, for
-// the automatic check on the favorites page. Import only adds: a board
-// favorite missing from Tanaka is never removed from the board.
-func importBoardFavorites(r *web.Request) *web.Response {
-	user := auth.User[User](r.Context())
-	if user == nil {
-		return loginRequired()
-	}
-	key := r.PathValue("board")
-	r.Body = http.MaxBytesReader(nil, r.Body, 64<<10)
-	var input struct {
-		PostIDs []int64 `json:"postIds"`
-		Secret  string  `json:"secret"`
-		Recent  bool    `json:"recent"`
-	}
-	if err := r.JSONInto(&input); err != nil || len(input.PostIDs) > favoriteImportLimit {
-		return problem(http.StatusBadRequest, "Send at most 1000 favorites.")
-	}
-	board, err := ownedBoard(r.Context(), user.ID, key)
-	if errors.Is(err, sql.ErrNoRows) {
-		return problem(http.StatusNotFound, "Board not found.")
-	}
-	if err != nil {
-		return profileBoardProblem()
-	}
-	ids := input.PostIDs
-	if board.Family == "moebooru" {
-		if !validSecret(input.Secret) {
-			return problem(http.StatusBadRequest, "Unlock your board accounts first.")
-		}
-		account, _, err := moebooruAccount(r.Context(), user.ID, key, input.Secret)
-		if errors.Is(err, sql.ErrNoRows) {
-			return problem(http.StatusNotFound, "Connect an account on this board first.")
-		}
-		if err != nil {
-			return profileBoardProblem()
-		}
-		limit := favoriteImportLimit
-		if input.Recent {
-			limit = moebooruFavoritePage
-		}
-		if ids, err = account.favorites(r.Context(), limit); err != nil {
-			return boardAccountProblem(err, key)
-		}
-	}
-	imported, err := insertFavorites(r.Context(), user.ID, key, ids)
-	if err != nil {
-		return profileBoardProblem()
-	}
-	return web.JSON(map[string]int{"imported": imported})
-}
-
-// insertFavorites adds post IDs listed newest first, inserting the oldest
-// first so Tanaka lists them in the board's order.
-func insertFavorites(ctx context.Context, userID int64, board string, ids []int64) (int, error) {
-	imported := 0
-	err := db.Transaction(ctx, func(ctx context.Context) error {
-		for index := len(ids) - 1; index >= 0; index-- {
-			if ids[index] < 1 || ids[index] > 9007199254740991 {
-				continue
-			}
-			result, err := db.Exec(ctx, `insert into profile_favorites (user_id, board, post_id) values (?, ?, ?)
-				on conflict (user_id, board, post_id) do nothing`, userID, board, ids[index])
-			if err != nil {
-				return err
-			}
-			if count, _ := result.RowsAffected(); count > 0 {
-				imported++
-			}
-		}
-		return nil
-	})
-	return imported, err
 }
 
 func boardAccountProblem(err error, board string) *web.Response {

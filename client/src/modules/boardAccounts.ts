@@ -12,7 +12,15 @@ import { useAuthStore } from '@/stores/auth'
 // Import only ever adds to Tanaka. A board favorite that Tanaka does not have
 // yet is read and copied, never removed. Only a favorite the user changes in
 // Tanaka is written back to the board.
-const importLimit = 1000
+//
+// A full import reads the whole list, newest first, and sends it to Tanaka
+// oldest first in parts, so the server can place every favorite in time
+// (see server/favorite_import.go). Danbooru2 pages hold 1000 rows and follow
+// the last row's ID; favoriting casts an upvote, whose created_at gives the
+// exact time. Moebooru pages hold 100 posts and the server reads five a call.
+const danbooruPage = 1000
+const moebooruPages = 5
+const importChunk = 1000
 // The automatic check reads one page of the newest favorites, which covers
 // favorites added on the board's own site since the last visit.
 const recentLimit = 200
@@ -67,19 +75,80 @@ async function danbooruSetFavorite(board: BoardDefinition, account: BoardAccount
   throw new Error(`${host} did not save the favorite (HTTP ${response.status}).`)
 }
 
-async function danbooruFavoriteIds(board: BoardDefinition, account: BoardAccount, apiKey: string, limit: number) {
-  const ids: number[] = []
-  for (let page = 1; ids.length < limit; page++) {
-    const url = danbooruUrl(board.base, '/favorites.json', account.username, apiKey, {
-      'search[user_id]': String(account.userId), limit: '200', page: String(page)
+/** A board favorite. Times are Unix milliseconds: at is exact, posted the post's upload. */
+interface FavoriteItem { id: number; at?: number; posted?: number }
+
+function milliseconds(value: unknown) {
+  const time = typeof value === 'string' ? Date.parse(value) : NaN
+  return Number.isFinite(time) && time > 0 ? time : undefined
+}
+
+/** Reads a Danbooru list newest first, a page at a time, until visit returns false. */
+async function danbooruPages(board: BoardDefinition, account: BoardAccount, apiKey: string, path: string,
+  query: Record<string, string>, limit: number, visit: (rows: any[]) => boolean) {
+  let before: number | undefined
+  for (;;) {
+    const url = danbooruUrl(board.base, path, account.username, apiKey, {
+      ...query, limit: String(limit), ...(before === undefined ? {} : { page: 'b' + before })
     })
     const response = await danbooruRequest(url, {}, board.key)
     const rows = await response.json().catch(() => undefined)
-    if (!response.ok || !Array.isArray(rows)) throw new Error(`${board.key} did not return your favorites.`)
-    for (const row of rows) if (Number.isSafeInteger(row?.post_id)) ids.push(row.post_id)
-    if (rows.length < 200) break
+    if (!response.ok || !Array.isArray(rows)) throw new Error(`${board.key} did not return your favorites (HTTP ${response.status}).`)
+    const last = rows.at(-1)?.id
+    if (!visit(rows) || rows.length < limit || !Number.isSafeInteger(last)) return
+    before = last
   }
-  return ids.slice(0, limit)
+}
+
+async function danbooruFavorites(board: BoardDefinition, account: BoardAccount, apiKey: string, recent: boolean, progress: (count: number) => void) {
+  const limit = recent ? recentLimit : danbooruPage
+  const items: FavoriteItem[] = []
+  await danbooruPages(board, account, apiKey, '/favorites.json', {
+    'search[user_id]': String(account.userId), only: 'id,post_id,post[created_at]'
+  }, limit, (rows) => {
+    for (const row of rows) {
+      if (Number.isSafeInteger(row?.post_id)) items.push({ id: row.post_id, posted: milliseconds(row.post?.created_at) })
+    }
+    progress(items.length)
+    return !recent
+  })
+  // Upvotes give exact times. Votes for posts that are not favorites share
+  // the list, so reading stops after about twice as many votes as favorites.
+  const pending = new Map(items.map((item) => [item.id, item]))
+  let budget = recent ? 1 : Math.ceil(items.length * 2 / limit) + 1
+  try {
+    if (pending.size) {
+      await danbooruPages(board, account, apiKey, '/post_votes.json', {
+        'search[user_id]': String(account.userId), 'search[score]': '1', 'search[is_deleted]': 'false', only: 'id,post_id,created_at'
+      }, limit, (rows) => {
+        for (const row of rows) {
+          const item = pending.get(row?.post_id)
+          const at = milliseconds(row?.created_at)
+          if (item && at) {
+            item.at = at
+            pending.delete(row.post_id)
+          }
+        }
+        return pending.size > 0 && --budget > 0
+      })
+    }
+  } catch {
+    // A key without post_votes:index still imports, with estimated times.
+  }
+  return items
+}
+
+async function moebooruFavorites(key: string, secret: string, recent: boolean, progress: (count: number) => void) {
+  const { auth } = signedIn()
+  const items: FavoriteItem[] = []
+  for (let page = 1; page;) {
+    const read = await tanakaRequest<{ items: FavoriteItem[]; next: number }>(accountPath(key) + '/favorites', 'POST',
+      { secret, page, pages: recent ? 1 : moebooruPages }, auth.csrfToken)
+    items.push(...read.items)
+    progress(items.length)
+    page = recent ? 0 : read.next
+  }
+  return items
 }
 
 async function moebooruHash(key: string, password: string) {
@@ -117,20 +186,34 @@ export async function disconnectBoardAccount(key: string) {
   updateAccount(key, undefined)
 }
 
+export type SyncProgress = (stage: 'reading' | 'importing', count: number, total?: number) => void
+
 /**
  * Imports the board's favorites into Tanaka and returns how many were new.
  * Recent reads only the newest page. Nothing is removed on either side.
  */
-export async function syncFavoritesNow(key: string, recent = false) {
+export async function syncFavoritesNow(key: string, recent = false, progress: SyncProgress = () => {}) {
   const { auth, user } = signedIn()
   const board = listedBoard(key)
   const account = board.account
   if (!account) throw new Error('Connect an account on this board first.')
   const secret = await openSecret(user, key, account.secret)
-  const body = board.family === 'danbooru2'
-    ? { postIds: await danbooruFavoriteIds(board, account, secret, recent ? recentLimit : importLimit) }
-    : { secret, recent }
-  const imported = (await tanakaRequest<{ imported: number }>(accountPath(key) + '/sync', 'POST', body, auth.csrfToken)).imported
+  const reading = (count: number) => progress('reading', count)
+  const items = board.family === 'danbooru2'
+    ? await danbooruFavorites(board, account, secret, recent, reading)
+    : await moebooruFavorites(key, secret, recent, reading)
+  const oldestFirst = items.reverse()
+  let imported = 0
+  let floor: number | undefined
+  for (let start = 0; ; start += importChunk) {
+    const final = start + importChunk >= oldestFirst.length
+    progress('importing', Math.min(start, oldestFirst.length), oldestFirst.length)
+    const part = await tanakaRequest<{ imported: number; floor?: number }>(accountPath(key) + '/sync', 'POST',
+      { items: oldestFirst.slice(start, start + importChunk), floor, final }, auth.csrfToken)
+    imported += part.imported
+    floor = part.floor ?? floor
+    if (final) break
+  }
   recentChecks.set(`${user}:${key}`, Date.now())
   return imported
 }
@@ -153,13 +236,13 @@ export async function syncRecentFavorites() {
   return results.reduce((total, result) => total + (result.status === 'fulfilled' ? result.value : 0), 0)
 }
 
-export async function setFavoriteSync(key: string, enabled: boolean) {
+export async function setFavoriteSync(key: string, enabled: boolean, progress?: SyncProgress) {
   const { auth } = signedIn()
   const account = listedBoard(key).account
   if (!account) throw new Error('Connect an account on this board first.')
   await tanakaRequest(accountPath(key) + '/sync', 'PUT', { enabled }, auth.csrfToken)
   updateAccount(key, { ...account, syncFavorites: enabled })
-  return enabled ? syncFavoritesNow(key) : 0
+  return enabled ? syncFavoritesNow(key, false, progress) : 0
 }
 
 /**

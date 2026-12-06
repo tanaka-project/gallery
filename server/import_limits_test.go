@@ -10,8 +10,8 @@ import (
 	"go.laravel.com/config"
 )
 
-// A full favorite import sends one JSON field per post ID. The framework's
-// default limit of 1000 fields answered such a request with 413.
+// An import part sends up to 1000 favorites of three fields each. The
+// framework's default limit of 1000 fields answered such a request with 413.
 func TestFavoriteImportAcceptsFullList(t *testing.T) {
 	env := config.NewEnv(map[string]string{
 		"APP_KEY": "base64:" + strings.Repeat("A", 43) + "=",
@@ -26,14 +26,14 @@ func TestFavoriteImportAcceptsFullList(t *testing.T) {
 	body := func(count int) string {
 		ids := make([]string, count)
 		for index := range ids {
-			ids[index] = strconv.Itoa(index + 1)
+			ids[index] = `{"id":` + strconv.Itoa(index+1) + `,"at":1700000000000,"posted":1690000000000}`
 		}
-		return `{"postIds":[` + strings.Join(ids, ",") + `]}`
+		return `{"items":[` + strings.Join(ids, ",") + `],"floor":1,"final":true}`
 	}
 	for _, tc := range []struct {
 		count    int
 		tooLarge bool
-	}{{favoriteImportLimit, false}, {favoriteImportLimit + 100, true}} {
+	}{{favoriteImportChunk, false}, {favoriteImportChunk + 100, true}} {
 		req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8081/tanaka-api/profile/boards/danbooru.donmai.us/account/sync", strings.NewReader(body(tc.count)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Accept", "application/json")

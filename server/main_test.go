@@ -140,9 +140,16 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	}
 	call(first, "PUT", favoritePath, `{"favorite":false}`, http.StatusOK)
 	call(first, "PUT", boardPath+"/account/sync", `{"enabled":true}`, http.StatusOK)
-	call(first, "POST", boardPath+"/account/sync", `{"secret":"wrong"}`, http.StatusUnauthorized)
-	if data := call(first, "POST", boardPath+"/account/sync", `{"secret":"test-hash"}`, http.StatusOK); data["imported"] != float64(1) {
+	call(first, "POST", boardPath+"/account/favorites", `{"secret":"wrong","page":1,"pages":5}`, http.StatusUnauthorized)
+	read := call(first, "POST", boardPath+"/account/favorites", `{"secret":"test-hash","page":1,"pages":5}`, http.StatusOK)
+	if items := read["items"].([]any); len(items) != 1 || items[0].(map[string]any)["id"] != float64(41) || read["next"] != float64(0) {
+		t.Fatalf("board favorites were not read: %v", read)
+	}
+	if data := call(first, "POST", boardPath+"/account/sync", `{"items":[{"id":41,"posted":1700000000000}],"final":true}`, http.StatusOK); data["imported"] != float64(1) || data["floor"] != float64(1700000000000) {
 		t.Fatalf("board favorites were not imported: %v", data)
+	}
+	if data := call(first, "POST", boardPath+"/account/sync", `{"items":[{"id":41,"posted":1700000000000}],"final":true}`, http.StatusOK); data["imported"] != float64(0) {
+		t.Fatalf("a second import added the favorite again: %v", data)
 	}
 	call(first, "PUT", favoritePath, `{"favorite":true,"secret":"test-hash"}`, http.StatusOK)
 	call(first, "PUT", favoritePath, `{"favorite":true,"secret":"test-hash"}`, http.StatusOK)
@@ -241,7 +248,8 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	}
 	call(first, "DELETE", boardPath, "", http.StatusOK)
 	call(first, "PUT", boardPath+"/account/sync", `{"enabled":true}`, http.StatusNotFound)
-	call(first, "POST", boardPath+"/account/sync", `{"secret":"test-hash"}`, http.StatusNotFound)
+	call(first, "POST", boardPath+"/account/sync", `{"items":[{"id":41}],"final":true}`, http.StatusNotFound)
+	call(first, "POST", boardPath+"/account/favorites", `{"secret":"test-hash","page":1,"pages":1}`, http.StatusNotFound)
 	if data := call(first, "GET", favoritePath, "", http.StatusOK); data["favorite"] != false {
 		t.Fatalf("favorite state changed after removing the board: %v", data)
 	}

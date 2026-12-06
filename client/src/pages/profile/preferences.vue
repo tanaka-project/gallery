@@ -15,7 +15,7 @@ import {
   addBoard, boardBase, boardCatalog, boardKey, boards, canConnectAccount, detectBoard,
   galleryLink, removeBoard, type Board, type BoardFamily
 } from '@/modules/boards'
-import { connectBoardAccount, disconnectBoardAccount, setFavoriteSync, syncFavoritesNow } from '@/modules/boardAccounts'
+import { connectBoardAccount, disconnectBoardAccount, setFavoriteSync, syncFavoritesNow, type SyncProgress } from '@/modules/boardAccounts'
 import { requestUnlock, vaultState, withVault } from '@/modules/vault'
 import { danbooruPermissions } from '@/modules/danbooruPermissions'
 import { useAuthStore } from '@/stores/auth'
@@ -126,7 +126,7 @@ function connect(board: Board) {
 function sync(board: Board, enabled: boolean) {
   accountNote.value = ''
   void run(board.key, async () => {
-    const imported = await withVault(() => setFavoriteSync(board.key, enabled))
+    const imported = await withVault(() => setFavoriteSync(board.key, enabled, showProgress))
     accountNote.value = enabled ? importedText(imported) : 'Favorites stay in Tanaka only.'
   })
 }
@@ -134,8 +134,14 @@ function sync(board: Board, enabled: boolean) {
 function syncNow(board: Board) {
   accountNote.value = ''
   void run(board.key, async () => {
-    accountNote.value = importedText(await withVault(() => syncFavoritesNow(board.key)))
+    accountNote.value = importedText(await withVault(() => syncFavoritesNow(board.key, false, showProgress)))
   })
+}
+
+const showProgress: SyncProgress = (stage, count, total) => {
+  accountNote.value = stage === 'reading'
+    ? `Reading favorites from the board… ${count}`
+    : `Adding favorites to Tanaka… ${count} of ${total}`
 }
 
 const copied = ref(false)

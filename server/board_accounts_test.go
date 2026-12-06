@@ -62,7 +62,7 @@ func TestMoebooruAccount(t *testing.T) {
 				http.Error(w, "unscoped", http.StatusBadRequest)
 				return
 			}
-			_, _ = w.Write([]byte(`[{"id":30},{"id":20}]`))
+			_, _ = w.Write([]byte(`[{"id":30,"created_at":1700000300},{"id":20,"created_at":1700000200}]`))
 		case "POST /post/vote.json":
 			if query.Get("login") != "example" || query.Get("password_hash") != "hash" {
 				w.WriteHeader(http.StatusForbidden)
@@ -85,8 +85,8 @@ func TestMoebooruAccount(t *testing.T) {
 		t.Fatalf("a name missing from the search was not kept as typed: %d %q %v", id, name, err)
 	}
 	account := boardAccount{board: profileBoard{Key: boardKey(upstream.URL), Base: upstream.URL, Family: "moebooru"}, username: "example", secret: "hash"}
-	if ids, err := account.favorites(ctx, favoriteImportLimit); err != nil || len(ids) != 2 || ids[1] != 20 {
-		t.Fatalf("favorites = %v, %v", ids, err)
+	if items, more, err := account.favorites(ctx, 1, moebooruReadPages); err != nil || more || len(items) != 2 || items[1] != (favoriteItem{ID: 20, Posted: 1700000200000}) {
+		t.Fatalf("favorites = %v, %v, %v", items, more, err)
 	}
 	if err := account.setFavorite(ctx, 7, true); err != nil {
 		t.Fatal(err)
