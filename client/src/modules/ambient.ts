@@ -14,7 +14,15 @@ const cache = new Map<string, Promise<string>>()
 function average(data: Uint8ClampedArray, cells: number[]) {
   const sum = [0, 0, 0]
   for (const cell of cells) for (let c = 0; c < 3; c++) sum[c] += data[cell * 4 + c]
-  return `rgb(${sum.map((value) => Math.round(value / cells.length)).join(' ')})`
+  return sum.map((value) => Math.round(value / cells.length)).join(' ')
+}
+
+// An eased falloff instead of a straight fade to transparent: the straight
+// fade leaves a visible edge where it stops. The stage adds grain on top.
+const falloff = [[1, 0], [0.72, 22], [0.4, 46], [0.14, 72], [0, 100]]
+function glow(rgb: string, at: string, size: string) {
+  const stops = falloff.map(([alpha, position]) => `rgb(${rgb} / ${alpha}) ${position}%`)
+  return `radial-gradient(${size} at ${at}, ${stops.join(', ')})`
 }
 
 function sample(src: string) {
@@ -34,7 +42,6 @@ function sample(src: string) {
         context.drawImage(image, 0, 0, 3, 3)
         // Throws a SecurityError when the CDN did not allow the read.
         const { data } = context.getImageData(0, 0, 3, 3)
-        const glow = (color: string, at: string, size: string) => `radial-gradient(${size} at ${at}, ${color}, transparent)`
         resolve([
           glow(average(data, [0, 3, 6]), '22% 50%', '40% 60%'),
           glow(average(data, [2, 5, 8]), '78% 50%', '40% 60%'),

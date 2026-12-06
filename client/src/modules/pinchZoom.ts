@@ -5,6 +5,9 @@ import { useEventListener } from '@vueuse/core'
 // pinches as ctrl+wheel (Chrome, Firefox) or gesture events (Safari).
 // The image keeps its fitted layout and is scaled with a transform from its
 // top-left corner, so the gallery view transition still sees the fitted box.
+// The element's stylesheet sets transform-origin: 0 0. It must not live in
+// the inline style, which is dropped on reset: the origin would jump to the
+// centre on the first frame and the zoom-out would start from a wrong place.
 
 interface Point { x: number; y: number }
 interface Box { left: number; top: number; width: number; height: number }
@@ -27,7 +30,6 @@ export function usePinchZoom(stage: Ref<HTMLElement | undefined>, image: Ref<HTM
   const zoomed = computed(() => scale.value > 1.01)
   const style = computed(() => scale.value === 1 && !offset.value.x && !offset.value.y ? undefined : {
     transform: `translate(${offset.value.x}px, ${offset.value.y}px) scale(${scale.value})`,
-    transformOrigin: '0 0',
     transition: gesturing.value ? 'none' : undefined
   })
 

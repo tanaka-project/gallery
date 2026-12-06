@@ -147,18 +147,53 @@ function imageDoubleClick(event: MouseEvent) {
 }
 
 // Zooming in swaps the sample for the original once it has decoded.
+const originalLoading = ref(false)
 watch([zoomed, full], async ([isZoomed, original]) => {
-  if (!isZoomed || !original || video.value || sharp.value === original || original === image.value) return
+  if (!isZoomed || !original || video.value || sharp.value === original || original === image.value || originalLoading.value) return
   const loader = new Image()
   loader.referrerPolicy = mediaReferrer(original)
   loader.src = original
+  originalLoading.value = true
   try {
     await loader.decode()
     if (full.value === original) sharp.value = original
   } catch {
     // Keep showing the sample.
+  } finally {
+    if (full.value === original) originalLoading.value = false
   }
 })
+
+// Which version the stage shows, for the progress line over the stage and
+// the note under the resolution.
+const displayed = computed(() => sharp.value ?? image.value)
+const loadedSrc = ref<string>()
+function imageLoaded(event: Event) {
+  loadedSrc.value = (event.currentTarget as HTMLImageElement).getAttribute('src') ?? undefined
+}
+const displayedLoading = computed(() => Boolean(displayed.value) && loadedSrc.value !== displayed.value)
+const fetching = computed(() => Boolean(post.value && !video.value && !mediaFailed.value && (displayedLoading.value || originalLoading.value)))
+const quality = computed(() => {
+  const files = post.value?.files
+  if (!files || video.value || !displayed.value || mediaFailed.value) return
+  if (originalLoading.value) return { state: 'loading', label: 'Loading original' }
+  if (displayedLoading.value) return { state: 'loading', label: 'Loading' }
+  if (displayed.value === files.full) return { state: 'original', label: 'Original' }
+  const { sampleWidth, sampleHeight } = post.value!.dimensions
+  if (displayed.value === files.sample) {
+    return { state: 'sample', label: sampleWidth && sampleHeight ? `Sample ${sampleWidth} × ${sampleHeight}` : 'Sample' }
+  }
+  return { state: 'sample', label: 'Preview' }
+})
+
+// The resolution button zooms the stage. Scroll to it only when the picture
+// is out of view: on desktop the stage is sticky and always in view, and
+// scrolling it into view would push the information column up.
+function zoomFromInfo() {
+  const rect = mediaImage.value?.getBoundingClientRect()
+  if (rect && (rect.top < 0 || rect.bottom > window.innerHeight)) stage.value?.scrollIntoView({ block: 'start' })
+  zoom.toggleAt()
+}
 
 const transitionName = computed(() => post.value && activePostTransition.value === post.value.id ? 'tanaka-post-image' : undefined)
 
@@ -169,6 +204,7 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
   post.value = handoff?.post.id === Number(param) && handoff?.board === boardKey.value ? handoff?.post : undefined
   zoom.reset()
   sharp.value = undefined
+  originalLoading.value = false
   shareResult.value = ''
   error.value = ''
   mediaFailed.value = false
@@ -345,6 +381,10 @@ async function share() {
       </div>
       <template v-else-if="post">
         <div class="post-ambient" :class="{ 'is-lit': ambient && !mediaFailed }" :style="ambient ? { background: ambient } : undefined" aria-hidden="true" />
+        <div class="post-grain" :class="{ 'is-lit': ambient && !mediaFailed }" aria-hidden="true" />
+        <Transition name="progress">
+          <div v-if="fetching" class="stage-progress" aria-hidden="true" />
+        </Transition>
         <p v-if="mediaFailed || (!video && !image)" class="stage-message" role="status">Media unavailable.</p>
         <video v-else-if="video" :src="full" :referrerpolicy="mediaReferrer(full)" :poster="post.files.preview" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
         <img
@@ -356,6 +396,7 @@ async function share() {
           :style="{ viewTransitionName: transitionName, ...zoom.style.value }"
           :class="{ 'is-zoomed': zoomed, 'is-dragging': dragging }"
           draggable="false"
+          @load="imageLoaded"
           @error="mediaFailed = true"
           @pointerdown="imagePointerDown"
           @pointermove="imagePointerMove"
@@ -393,10 +434,17 @@ async function share() {
         </RouterLink>
         <h1 class="visually-hidden">Post #{{ post.id }}</h1>
         <div class="post-tools">
-          <button v-if="image && !video" type="button" :aria-pressed="zoomed" aria-label="Zoom image" @click="stage?.scrollIntoView(); zoom.toggleAt()">
-            <img :src="zoomIcon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
-          </button>
-          <span v-else>{{ post.dimensions.width }} × {{ post.dimensions.height }}</span>
+          <div class="post-size">
+            <button v-if="image && !video" type="button" :aria-pressed="zoomed" aria-label="Zoom image" @click="zoomFromInfo">
+              <img :src="zoomIcon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
+            </button>
+            <span v-else>{{ post.dimensions.width }} × {{ post.dimensions.height }}</span>
+            <p v-if="quality" class="post-quality" :class="`is-${quality.state}`" role="status">
+              <Loader v-if="quality.state === 'loading'" size="0.95rem" />
+              <span v-else class="quality-mark" aria-hidden="true" />
+              {{ quality.label }}
+            </p>
+          </div>
           <a v-if="full" :href="full" target="_blank" rel="noopener noreferrer">Original file <img :src="downloadIcon" alt=""></a>
         </div>
 
@@ -477,6 +525,45 @@ async function share() {
   transition: opacity 500ms var(--gallery-ease);
 }
 .post-ambient.is-lit { opacity: 0.55; }
+/* Grain over the glow breaks up its banding. A sibling layer, so it blends
+   with the stage under it and not only inside the glow's opacity group. */
+.post-grain {
+  position: absolute;
+  inset: 0;
+  background-image: var(--noise);
+  background-size: 140px;
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 500ms var(--gallery-ease);
+}
+.post-grain.is-lit { opacity: 0.3; }
+/* An indeterminate line over the stage while the shown picture or the
+   original loads. It appears after a moment so cached pictures do not flash it. */
+.stage-progress {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.stage-progress::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, hsl(var(--primary-light)), hsl(var(--primary-dark)), transparent);
+  box-shadow: 0 0 0.5rem hsl(var(--primary-dark) / 60%);
+  animation: stage-progress 1.15s var(--gallery-ease) infinite;
+}
+@keyframes stage-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(230%); }
+}
+.progress-enter-active { transition: opacity 200ms 160ms; }
+.progress-leave-active { transition: opacity 260ms var(--gallery-ease); }
+.progress-enter-from, .progress-leave-to { opacity: 0; }
 .post-stage > img, .post-stage > video {
   position: relative;
   display: block;
@@ -488,6 +575,7 @@ async function share() {
 .post-stage > img {
   touch-action: pan-y;
   cursor: zoom-in;
+  transform-origin: 0 0;
   transition: transform 260ms cubic-bezier(0.2, 0.75, 0.22, 1);
   will-change: transform;
 }
@@ -567,6 +655,31 @@ async function share() {
   gap: 1rem;
 }
 .post-tools { color: hsl(var(--primary-light)); }
+.post-size { display: grid; gap: 0.3rem; }
+.post-quality {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 1rem;
+  margin: 0;
+  color: hsl(var(--text-muted));
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.post-quality.is-original { color: hsl(var(--primary-text)); }
+/* A hollow ring for a reduced version, a lit dot for the original. */
+.quality-mark {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline: 0.225rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  flex: none;
+}
+.is-original .quality-mark {
+  background: radial-gradient(circle at 50% 35%, hsl(var(--lux)), hsl(var(--primary-dark)));
+  box-shadow: 0 0 0.45rem 0.05rem hsl(var(--primary-dark) / 65%);
+}
 .post-tools button, .post-tools a, .post-metadata a {
   display: inline-flex;
   align-items: center;
@@ -648,5 +761,10 @@ a { color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dock-action-enter-active, .dock-action-leave-active { transition: none; }
+  .stage-progress::before { width: 100%; animation: stage-progress-pulse 1.4s ease-in-out infinite alternate; }
+}
+@keyframes stage-progress-pulse {
+  from { opacity: 0.35; transform: none; }
+  to { opacity: 1; transform: none; }
 }
 </style>

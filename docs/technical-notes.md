@@ -186,6 +186,8 @@ The post page glow samples the preview at 3 x 3 pixels through a canvas
 around the picture. Reading pixels needs CORS, so the preview is loaded
 separately with `crossOrigin = 'anonymous'`; the visible image keeps loading
 without it. A CDN that sends no `Access-Control-Allow-Origin` gets no glow.
+The gradients fade out on an eased falloff, and a separate grain layer
+(`--noise`, soft-light, like the sky) sits over the glow against banding.
 `/dev/controls` renders every control in every state and exists only in
 development builds. The proposal and decisions are in the "Tanaka Controls"
 artifact.
@@ -295,6 +297,23 @@ full width: a fixed 24rem information column, and the image takes the rest.
 synthetic line-mode wheel zoomed in and back out with the matching cursor, Fit
 hid after idling and returned on pointer movement; the stage measured 848px beside a 384px column
 at 1280px. **Open:** the hidden dock and tap-to-show Fit on a phone.
+
+**Fixed (2026-12-06).** Zooming back out to fit started its animation from a
+different place than the zoomed picture. The inline style carried
+`transform-origin: 0 0` and was dropped whole on reset, so the origin jumped to
+the centre on the transition's first frame. The origin now lives in the
+stylesheet. The resolution button in the information column called
+`scrollIntoView()` on the sticky stage, which scrolled the page and pushed the
+column up on desktop; it now scrolls only when the picture is out of view
+(the phone layout). A 2px indeterminate line over the stage shows while the
+shown picture or the original loads (after 160 ms, so cached files do not
+flash it), and a note under the resolution reads Sample (with the sample size
+when the board reports it), Loading original, or Original with a lit dot.
+**Verified** in Yab on desktop at 1280px: the first frame of the zoom-out sat
+next to the zoomed box (-176, -384, 1232px wide against -223, -448, 1327), the
+column stayed at its offset after the resolution click, and the note went from
+Sample to Original. **Open:** the scroll-to-stage path on a phone, and the
+line during a slow original download (the test original was cached).
 
 ## Masonry, pagination, and preserving position
 
