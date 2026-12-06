@@ -54,6 +54,9 @@ function play(el: Element, animations: Animation[], done: () => void) {
   void Promise.all(animations.map((animation) => animation.finished)).then(() => {
     if (running.get(el) === animations) running.delete(el)
     done()
+    // done() has removed or hidden (v-show) the element, so a held end state
+    // can go now. Kept, it would override the element when it next shows.
+    animations.forEach((animation) => animation.cancel())
   }, () => {
     // Cancelled by a newer motion on the same element.
   })
