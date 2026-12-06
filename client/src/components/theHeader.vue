@@ -197,13 +197,15 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 .mode-toggle-active {
   --_fill: hsl(var(--neutral-light));
   --_layer: transparent;
-  --_shadow: var(--lit-inverted);
+  --_lip: var(--lit-inverted-lip);
+  --_drop: var(--lit-inverted-drop);
   color: hsl(var(--primary-dark));
 }
 
 .has-thumb > .mode-toggle-active {
   --_fill: transparent;
-  --_shadow: 0 0 #0000;
+  --_lip: transparent;
+  --_drop: transparent;
 }
 
 .mode-toggle-active :deep(svg) {

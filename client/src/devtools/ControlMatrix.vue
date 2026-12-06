@@ -162,7 +162,7 @@ const pinned = ref(true)
 /* Mirrors of the hover, press and focus rules in base.css */
 .force-hover {
   --_layer: var(--layer-hover);
-  --_halo: inset 0 0 1em hsl(var(--neutral-light) / 12%);
+  --_halo: hsl(var(--neutral-light) / 12%);
   --mx: 50%;
   --my: 35%;
 }
@@ -177,13 +177,15 @@ const pinned = ref(true)
 }
 
 .force-focus {
-  --_ring: 0 0 0 2px var(--ring-gap), 0 0 0 4px hsl(var(--primary-light)), 0 0 1rem 0.3rem hsl(var(--primary-dark) / 45%);
+  --_gap: var(--ring-gap);
+  --_ring: hsl(var(--primary-light));
+  --_ring-glow: hsl(var(--primary-dark) / 45%);
 }
 
 [aria-checked='true'].force-hover,
 [aria-checked='true'].force-press {
   --_layer: transparent;
-  --_halo: 0 0 #0000;
+  --_halo: transparent;
   transform: none;
 }
 </style>

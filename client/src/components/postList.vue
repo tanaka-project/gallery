@@ -182,9 +182,15 @@ function box(tile: Tile) {
   }
 }
 
+// Tiles take their place through variables so CSS can compose the hover
+// lift into the same transform: translate first, then scale in the tile's own
+// space, around its own centre.
 function position(tile: Tile) {
   return {
-    ...box(tile),
+    width: tile.width + 'px',
+    height: tile.height + 'px',
+    '--tile-x': tile.left + 'px',
+    '--tile-y': tile.top + 'px',
     viewTransitionName: activePostTransition.value === tile.post.id &&
       (!entryBoard(tile) || galleryHandoff.value?.tileKey === tileKey(tile)) ? 'tanaka-post-image' : undefined
   }
@@ -316,9 +322,9 @@ useEventListener(grid, 'gesturechange', (event: Event) => {
   position: absolute;
   inset: 0 auto auto 0;
   border-radius: var(--tile-radius, 0);
+  transform: translate(var(--tile-x), calc(var(--tile-y) + var(--tile-rise, 0px))) scale(var(--tile-scale, 1));
   transition:
     transform 280ms var(--gallery-ease), width 280ms var(--gallery-ease), height 280ms var(--gallery-ease),
-    translate var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring),
     box-shadow 220ms var(--ease-out-soft);
 }
 
@@ -328,8 +334,8 @@ useEventListener(grid, 'gesturechange', (event: Event) => {
 @media (hover: hover) {
   .post-masonry > :deep(.post-tile:hover) {
     z-index: 1;
-    translate: 0 var(--tile-lift, 0);
-    scale: var(--tile-lift-scale, 1);
+    --tile-rise: var(--tile-lift, 0px);
+    --tile-scale: var(--tile-lift-scale, 1);
     box-shadow: var(--tile-lift-shadow, none);
   }
 }
