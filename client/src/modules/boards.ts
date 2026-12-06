@@ -1,6 +1,5 @@
 import { computed, shallowRef, watch } from 'vue'
-import axios from 'axios'
-import ZenBridge, { Danbooru2, Moebooru } from 'zen-bridge'
+import ZenBridge, { BoardNetworkError, Danbooru2, Moebooru, type BooruResult } from 'zen-bridge'
 import { DanbooruBoard, type Post, type PostCursor } from '@/modules/safebooru'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
@@ -138,14 +137,9 @@ function rememberRelay(key: string) {
   }
 }
 
-// A blocked cross-origin read surfaces as a network error without a response.
-function unreachable(reason: unknown) {
-  return axios.isAxiosError(reason) && !reason.response && reason.code === 'ERR_NETWORK'
-}
-
 /** A board that refuses reads from this site can still be read through Tanaka after signing in. */
 export function needsSignInToRead(reason: unknown) {
-  return unreachable(reason) && !useAuthStore().user
+  return reason instanceof BoardNetworkError && !useAuthStore().user
 }
 
 function mediaFixer(apiBase: string, base: string) {
@@ -174,12 +168,14 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
   const relay = listed || useAuthStore().user ? adapterFor(relayBase) : undefined
   const fromRelay = mediaFixer(relayBase, base)
 
-  async function read<T>(work: (adapter: Adapter) => Promise<T>) {
+  async function read<T>(work: (adapter: Adapter) => Promise<T>, signal?: AbortSignal) {
+    signal?.throwIfAborted()
     if (relay && relayed(key)) return { value: await work(relay), relayed: true }
     try {
       return { value: await work(direct), relayed: false }
     } catch (reason) {
-      if (!relay || !unreachable(reason)) throw reason
+      signal?.throwIfAborted()
+      if (!relay || !(reason instanceof BoardNetworkError)) throw reason
       rememberRelay(key)
       return { value: await work(relay), relayed: true }
     }
@@ -200,7 +196,7 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
     posts: (tags: string[], limit: number) => readPosts((adapter) => adapter.posts({ tags, limit })),
     postUrl: (postId: number) => base + (danbooru ? '/posts/' : '/post/show/') + postId,
     suggestTags: danbooru
-      ? async (query: string, signal: AbortSignal) => (await read((adapter) => (adapter as DanbooruBoard).suggestTags(query, signal))).value
+      ? async (query: string, signal: AbortSignal) => (await read((adapter) => (adapter as DanbooruBoard).suggestTags(query, signal), signal)).value
       : undefined,
     searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {
       return readPosts((adapter) => {
@@ -267,17 +263,18 @@ const everywhere = computed(() => {
       // One board failing should not hide the rest, so each gets a second try on its own.
       const settled = await Promise.allSettled(sources.map((board) =>
         search(board).catch(() => new Promise<Post[]>((resolve) => setTimeout(resolve, 1200)).then(() => search(board)))))
-      const results = settled.map((result, index) => ({
-        base: sources[index].key,
-        status: result.status === 'fulfilled' ? 'ok' : 'error',
-        data: result.status === 'fulfilled' ? result.value : result.reason
-      }))
+      const results = settled.map((result, index): BooruResult<Post> => {
+        const base = sources[index].key
+        return result.status === 'fulfilled'
+          ? { base, status: 'ok', data: result.value }
+          : { base, status: 'error', data: result.reason }
+      })
       const failed = results.filter((result) => result.status === 'error')
       everywhereFailures.value = failed.map((result) => boardLabel(result.base))
       if (failed.length === results.length && failed[0]) throw failed[0].data
       const unique = new ZenBridge([]).dedupe<Post>(results, uniquePost)
       const lists = unique.filter((result) => result.status === 'ok').map((result) => {
-        const posts = result.data as Post[]
+        const posts = result.data
         for (const post of posts) postBoards.set(post, result.base)
         return posts
       })

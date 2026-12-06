@@ -6,6 +6,7 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { BoardHttpError } from 'zen-bridge'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
@@ -187,7 +188,7 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
     }
   } catch (reason) {
     if (current && !post.value) {
-      const status = (reason as { response?: { status?: number } } | undefined)?.response?.status
+      const status = reason instanceof BoardHttpError ? reason.status : undefined
       error.value = status === 404
         ? `Post not found on ${boardName.value}.`
         : needsSignInToRead(reason)
