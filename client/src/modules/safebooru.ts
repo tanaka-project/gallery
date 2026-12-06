@@ -1,4 +1,4 @@
-import { Danbooru2, type Post, type PostCursor } from 'zen-bridge'
+import { Danbooru2, Moebooru, type Post, type PostCursor } from 'zen-bridge'
 import { ratingTerms, type SearchFilters, type SearchSort } from '@/modules/searchQuery'
 
 export type { Post, PostCursor, TagSuggestion } from 'zen-bridge'
@@ -31,7 +31,28 @@ function assetPost(value: unknown): Post | undefined {
   }
 }
 
+/** The category of the exactly named tag among a board's rows. */
+function categoryOf(rows: unknown, name: string, field: 'category' | 'type') {
+  const row = (Array.isArray(rows) ? rows : []).find((item) => item?.name === name)
+  const value = row?.[field]
+  return typeof value === 'number' ? value : undefined
+}
+
+export class MoebooruBoard extends Moebooru {
+  /** Moebooru numbers artist, copyright and character as Danbooru does; its 5 and 6 are circles and faults. */
+  async tagCategory(name: string) {
+    const query = new URLSearchParams({ name, limit: '20' })
+    const category = categoryOf(await this.fetch('/tag.json?' + query), name, 'type')
+    return category !== undefined && [0, 1, 3, 4].includes(category) ? category : undefined
+  }
+}
+
 export class DanbooruBoard extends Danbooru2 {
+  async tagCategory(name: string) {
+    const query = new URLSearchParams({ 'search[name]': name, only: 'name,category', limit: '1' })
+    return categoryOf(await this.fetch('/tags.json?' + query), name, 'category')
+  }
+
   /** Media assets by id, the pictures behind "!asset" in wiki pages. */
   async mediaAssets(ids: number[]) {
     const query = new URLSearchParams({ 'search[id]': ids.join(','), limit: String(ids.length) })

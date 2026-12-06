@@ -34,9 +34,9 @@ var danbooruPostPath = regexp.MustCompile(`^/posts/[1-9][0-9]{0,11}\.json$`)
 func allowedBoardPath(family, path string) bool {
 	switch family {
 	case "danbooru2":
-		return path == "/posts.json" || path == "/autocomplete.json" || path == "/wiki_pages.json" || path == "/media_assets.json" || danbooruPostPath.MatchString(path)
+		return path == "/posts.json" || path == "/autocomplete.json" || path == "/wiki_pages.json" || path == "/media_assets.json" || path == "/tags.json" || danbooruPostPath.MatchString(path)
 	case "moebooru":
-		return path == "/post.json" || path == "/wiki.json"
+		return path == "/post.json" || path == "/wiki.json" || path == "/tag.json"
 	}
 	return false
 }

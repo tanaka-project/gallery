@@ -1,6 +1,6 @@
 import { computed, shallowRef, watch } from 'vue'
 import ZenBridge, { BoardNetworkError, Danbooru2, Moebooru, type BooruResult } from 'zen-bridge'
-import { DanbooruBoard, type Post, type PostCursor } from '@/modules/safebooru'
+import { DanbooruBoard, MoebooruBoard, type Post, type PostCursor } from '@/modules/safebooru'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
 import { loadVault, lockVault } from '@/modules/vault'
@@ -155,7 +155,7 @@ function mediaFixer(apiBase: string, base: string) {
   })
 }
 
-type Adapter = DanbooruBoard | Moebooru
+type Adapter = DanbooruBoard | MoebooruBoard
 
 /** Wiki titles are tag names: lower case, with underscores for spaces. */
 export function wikiTitle(value: string) {
@@ -167,7 +167,7 @@ export function wikiTitle(value: string) {
 function connectBoard(definition: BoardDefinition, listed: boolean) {
   const { key, base, family } = definition
   const danbooru = family === 'danbooru2'
-  const adapterFor = (url: string) => danbooru ? new DanbooruBoard(url) : new Moebooru(url)
+  const adapterFor = (url: string) => danbooru ? new DanbooruBoard(url) : new MoebooruBoard(url)
   const direct = adapterFor(base)
   const relayBase = proxyBase(definition, listed)
   const relay = listed || useAuthStore().user ? adapterFor(relayBase) : undefined
@@ -210,6 +210,8 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
         : adapter.wikis({ contentMatches: wanted }))
       return value.find((page) => wikiTitle(page.title) === wanted && page.active !== false)
     },
+    /** The tag's category in Danbooru's numbering, or undefined when the board does not say. */
+    tagCategory: async (name: string) => (await read((adapter) => adapter.tagCategory(wikiTitle(name)))).value,
     mediaAssets: danbooru
       ? async (ids: number[]) => (await read((adapter) => (adapter as DanbooruBoard).mediaAssets(ids))).value
       : undefined,
@@ -275,6 +277,7 @@ const everywhere = computed(() => {
     wikiUrl: () => '',
     wiki: async () => undefined,
     mediaAssets: undefined,
+    tagCategory: async (): Promise<number | undefined> => undefined,
     suggestTags: suggester?.suggestTags,
     async searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {
       if (typeof page !== 'number') throw new TypeError('All boards use numbered pages.')

@@ -1100,6 +1100,15 @@ row has the wiki glyph before the name and add/exclude after it
 (`components/tagGlyph.vue`, inline SVG in the gallery icons' stroke style
 with the page icons' duotone fill).
 
+Wiki pages carry no tag category, so a page reached from a link learns it
+from the board's tag list, in parallel with the page: Danbooru
+`/tags.json?search[name]` (`category`, the numbering Tanaka uses) and Moebooru
+`/tag.json?name` (`type`; only 0, 1, 3 and 4 match, since its 5 and 6 are
+circles and faults). The answer goes into the shared category map, so the
+title colours when it arrives and the tag keeps its colour elsewhere. The
+relay allows both paths. Checked in Yab: asuna (blue archive) → Blue Archive
+→ Kivotos coloured as character, copyright and general.
+
 Boards read the page by exact title: Danbooru `/wiki_pages.json?search[title]`,
 Moebooru `/wiki.json?query` filtered to the exact title. The board relay
 allows both paths (`allowedBoardPath`). Pages are cached for the session.

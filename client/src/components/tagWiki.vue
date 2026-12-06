@@ -11,7 +11,7 @@ import { easeInQuad, easeOutExpo, spring } from '@/modules/motion'
 import type { Post } from '@/modules/safebooru'
 import { displayTag } from '@/modules/searchQuery'
 import { suspended } from '@/modules/shortcuts'
-import { tagCategoryKey } from '@/modules/tagCategories'
+import { isTagCategoryKnown, rememberTagCategory, tagCategoryKey } from '@/modules/tagCategories'
 import { useTagSearchLinks } from '@/modules/tagSearchLinks'
 import backIcon from '@/assets/gallery/back.svg'
 import boardIcon from '@/assets/gallery/board.svg'
@@ -73,9 +73,18 @@ async function fetchPage(board: AnyBoard, title: string): Promise<Loaded> {
   return { page, blocks, posts, assets }
 }
 
+// Linked pages come without a category; the board's tag list has it. It
+// colours the title when it arrives, without holding up the page.
+function learnCategory(board: AnyBoard, title: string) {
+  const name = wikiTitle(title)
+  if (isTagCategoryKnown(name)) return
+  board.tagCategory(name).then((category) => rememberTagCategory(name, category ?? -1), () => {})
+}
+
 watch([current, retry], async ([entry]) => {
   const board = props.board
   if (!entry || !board) return
+  if (!entry.category) learnCategory(board, entry.title)
   const key = `${board.key} ${wikiTitle(entry.title)}`
   let request = pages.get(key)
   if (!request) {
