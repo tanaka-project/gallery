@@ -31,7 +31,9 @@ export function useGalleryLayout() {
   const columns = computed(() => columnCount(width.value, size.value, gap.value))
   const range = computed(() => columnRange(width.value, gap.value))
   function setColumns(count: number) {
-    size.value = sizeForColumns(width.value, gap.value, count)
+    if (settler) settler(count)
+    else size.value = sizeForColumns(width.value, gap.value, count)
+    liveColumns.value = undefined
   }
   return { size, square, gap, mobile, columns, range, setColumns }
 }
@@ -41,10 +43,17 @@ export const gridWidth = ref(0)
 
 /**
  * A column count between whole steps while a pinch or the size slider moves.
- * The grid follows it and keeps its tiles at that width, clipping the column
- * at each edge; releasing settles on a whole count.
+ * The grid scales its current layout to match without moving any tile, and
+ * settles on a whole count when released.
  */
 export const liveColumns = ref<number>()
+
+// The grid on screen settles a new count itself, so it can keep the tile
+// under the fingers in place.
+let settler: ((count: number) => void) | undefined
+export function setColumnSettler(next: typeof settler, previous?: typeof settler) {
+  if (previous === undefined || settler === previous) settler = next
+}
 
 export interface GalleryPosition {
   id: number
@@ -75,9 +84,19 @@ export function writeGalleryPosition(query: string, position: GalleryPosition) {
 export interface Tile extends GalleryEntry {
   index: number
   left: number
+  /** Distance from the top of the grid. */
   top: number
+  /** Position in the placement's own coordinates, which stay put when posts arrive above. */
+  y: number
   width: number
   height: number
+}
+
+/** Where a layout put each post, so the next layout can keep them there. */
+export interface Placement {
+  signature: string
+  keys: Set<string>
+  tiles: Map<string, { column: number; y: number }>
 }
 
 export const thumbnailRange = { min: 100, max: 640 }
@@ -102,28 +121,148 @@ export function sizeForColumns(width: number, gap: number, count: number) {
   return Math.round(Math.max(thumbnailRange.min, Math.min(thumbnailRange.max, size)))
 }
 
-export function masonry(entries: GalleryEntry[], width: number, size: number, gap: number, square: boolean, live?: number) {
-  // A live count draws whole columns as wide as that fraction of the width
-  // allows, centred, so the outer ones run past the edges.
-  const span = live ?? Math.max(1, Math.min(entries.length, columnCount(width, size, gap)))
-  const count = Math.max(1, Math.ceil(span - 0.001))
-  const columnWidth = Math.max(0, (width - gap * (span - 1)) / span)
-  const offset = live === undefined ? 0 : (width - count * columnWidth - gap * (count - 1)) / 2
-  const columns = Array.from({ length: count }, () => [] as Tile[])
-  const bottoms = columns.map(() => 0)
-  const tiles = entries.map((entry, index): Tile => {
-    const column = bottoms.indexOf(Math.min(...bottoms))
+/**
+ * Masonry columns, each post on the shortest one. Given the previous
+ * placement at the same column width, posts already placed keep their spot,
+ * new posts after them go to the shortest column as usual, and new posts
+ * before them stack upward, so loading earlier pages moves nothing on screen.
+ * The upper edge is then as ragged as the lower one until the layout is next
+ * built afresh.
+ */
+export function masonry(
+  entries: GalleryEntry[], width: number, size: number, gap: number, square: boolean,
+  keyOf: (entry: GalleryEntry) => string, previous?: Placement, atStart = true
+) {
+  const count = Math.max(1, Math.min(entries.length, columnCount(width, size, gap)))
+  const columnWidth = Math.max(0, (width - gap * (count - 1)) / count)
+  const signature = `${count}:${columnWidth}:${gap}:${square}`
+  const keys = entries.map(keyOf)
+  const present = new Set(keys)
+  const reuse = previous?.signature === signature && [...previous.keys].every((key) => present.has(key))
+  const first = reuse ? keys.findIndex((key) => previous.tiles.has(key)) : -1
+  const heightOf = (entry: GalleryEntry) => {
     const { width, height } = entry.post.dimensions
-    const ratio = !square && width > 0 && height > 0 ? height / width : 1
-    const tile = {
-      ...entry, index, left: offset + column * (columnWidth + gap), top: bottoms[column],
-      width: columnWidth, height: columnWidth * ratio
+    return columnWidth * (!square && width > 0 && height > 0 ? height / width : 1)
+  }
+
+  const bottoms = Array.from({ length: count }, () => 0)
+  const tops = Array.from({ length: count }, () => 0)
+  const placed: { column: number; y: number; height: number }[] = new Array(entries.length)
+  const shortest = () => bottoms.indexOf(Math.min(...bottoms))
+  if (first >= 0) {
+    for (let index = first; index < entries.length; index++) {
+      const kept = previous!.tiles.get(keys[index])
+      if (!kept) continue
+      const height = heightOf(entries[index])
+      placed[index] = { ...kept, height }
+      bottoms[kept.column] = Math.max(bottoms[kept.column], kept.y + height + gap)
+      tops[kept.column] = Math.min(tops[kept.column], kept.y)
     }
+  }
+  for (let index = Math.max(0, first); index < entries.length; index++) {
+    if (placed[index]) continue
+    const column = shortest()
+    const height = heightOf(entries[index])
+    placed[index] = { column, y: bottoms[column], height }
+    bottoms[column] += height + gap
+  }
+  if (first > 0 && atStart) stackFlush(entries.slice(0, first).map(heightOf), tops, gap, placed)
+  else {
+    for (let index = first - 1; index >= 0; index--) {
+      const column = tops.indexOf(Math.max(...tops))
+      const height = heightOf(entries[index])
+      tops[column] -= height + gap
+      placed[index] = { column, y: tops[column], height }
+    }
+  }
+
+  const origin = -Math.min(0, ...tops)
+  const columns = Array.from({ length: count }, () => [] as Tile[])
+  const tiles = entries.map((entry, index): Tile => {
+    const { column, y, height } = placed[index]
+    const tile = { ...entry, index, left: column * (columnWidth + gap), top: y + origin, y, width: columnWidth, height }
     columns[column].push(tile)
-    bottoms[column] += tile.height + gap
     return tile
   })
-  return { columns, tiles, height: Math.max(0, ...bottoms) - (tiles.length ? gap : 0) }
+  for (const column of columns) column.sort((a, b) => a.top - b.top)
+  const placement: Placement = {
+    signature, keys: present,
+    tiles: new Map(tiles.map((tile, index) => [keys[index], { column: placed[index].column, y: tile.y }]))
+  }
+  const height = tiles.length ? origin + Math.max(...bottoms) - gap : 0
+  return { columns, tiles, height, origin, placement }
+}
+
+/**
+ * Stacks the first posts of the results above the rest so the columns end
+ * level: each column takes the height it lacks below a common line, posts
+ * move between columns while that brings the columns closer to it, and what
+ * still differs is spread over the gaps in this block. The block arrives above
+ * the screen, so nothing visible moves. `tops` holds each column's upper edge
+ * and is updated.
+ */
+function stackFlush(heights: number[], tops: number[], gap: number, placed: { column: number; y: number; height: number }[]) {
+  const total = heights.reduce((sum, height) => sum + height + gap, 0)
+  let open = tops.map((_, column) => column)
+  let level = 0
+  for (;;) {
+    level = (open.reduce((sum, column) => sum + tops[column], 0) - total) / open.length
+    const next = open.filter((column) => tops[column] > level)
+    if (next.length === open.length || !next.length) break
+    open = next
+  }
+  const need = tops.map((top, column) => open.includes(column) ? top - level : 0)
+  const filled = tops.map(() => 0)
+  const columnOf: number[] = []
+  for (let index = heights.length - 1; index >= 0; index--) {
+    const left = need.map((value, column) => value - filled[column])
+    const column = left.indexOf(Math.max(...left))
+    filled[column] += heights[index] + gap
+    columnOf[index] = column
+  }
+  // Moves and swaps between columns, kept while they lower the squared
+  // difference from the line. A page is small enough for this to be quick.
+  const cost = (column: number, change: number) => (need[column] - filled[column] - change) ** 2
+  for (let pass = 0, better = true; better && pass < 12; pass++) {
+    better = false
+    for (let a = 0; a < heights.length; a++) {
+      const from = columnOf[a]
+      const size = heights[a] + gap
+      for (const to of open) {
+        if (to === from) continue
+        if (cost(from, -size) + cost(to, size) < cost(from, 0) + cost(to, 0) - 0.5) {
+          filled[from] -= size
+          filled[to] += size
+          columnOf[a] = to
+          better = true
+          break
+        }
+      }
+      for (let b = a + 1; b < heights.length; b++) {
+        const x = columnOf[a]
+        const y = columnOf[b]
+        if (x === y) continue
+        const change = heights[b] - heights[a]
+        if (cost(x, change) + cost(y, -change) < cost(x, 0) + cost(y, 0) - 0.5) {
+          filled[x] += change
+          filled[y] -= change
+          columnOf[a] = y
+          columnOf[b] = x
+          better = true
+        }
+      }
+    }
+  }
+  const stacks: number[][] = tops.map(() => [])
+  for (let index = heights.length - 1; index >= 0; index--) stacks[columnOf[index]].push(index)
+  stacks.forEach((stack, column) => {
+    if (!stack.length) return
+    const extra = Math.max(-gap / 2, Math.min(gap * 2, (need[column] - filled[column]) / stack.length))
+    for (const index of stack) {
+      tops[column] -= heights[index] + gap + extra
+      placed[index] = { column, y: tops[column], height: heights[index] }
+    }
+  })
 }
 
 export function visibleTiles(columns: Tile[][], top: number, bottom: number) {

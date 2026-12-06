@@ -3,12 +3,16 @@ import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted,
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { Fidelity } from '@/types/common'
-import { columnRange, gridWidth, liveColumns, masonry, sizeForColumns, visibleTiles, type GalleryEntry, type GalleryPosition, type Tile } from '@/modules/galleryLayout'
+import { columnRange, gridWidth, liveColumns, masonry, setColumnSettler, sizeForColumns, visibleTiles, type GalleryEntry, type GalleryPosition, type Placement, type Tile } from '@/modules/galleryLayout'
 import { activePostTransition, galleryHandoff, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { postBoard } from '@/modules/boards'
 import { blurredRatings } from '@/modules/preferences'
 
-const props = defineProps<{ entries: GalleryEntry[]; gap: number; board?: string; restore?: GalleryPosition; label?: string }>()
+const props = withDefaults(defineProps<{
+  entries: GalleryEntry[]; gap: number; board?: string; restore?: GalleryPosition; label?: string
+  /** Whether the entries begin at the start of the results, with nothing earlier to load. */
+  start?: boolean
+}>(), { start: true })
 defineSlots<{ overlay?: (props: { entry: Tile }) => unknown }>()
 const size = defineModel<number>('size', { required: true })
 const square = defineModel<boolean>('square', { required: true })
@@ -19,17 +23,34 @@ const grid = ref<HTMLElement>()
 const width = ref(0)
 const viewport = ref({ top: 0, height: window.innerHeight })
 const focused = ref<number>()
-const layout = computed(() => masonry(props.entries, width.value, size.value, props.gap, square.value, liveColumns.value))
-// While the count moves the tiles follow without easing, and the grid clips
-// the outer columns until the settling animation has brought them back in.
-const clipped = ref(false)
-let unclip = 0
-watch(liveColumns, (live) => {
-  clearTimeout(unclip)
-  if (live !== undefined) clipped.value = true
-  else unclip = window.setTimeout(() => { clipped.value = false }, 320)
+let placement: Placement | undefined
+// Page 1 is the start even when a cursor query cannot yet rule out newer posts.
+const atStart = computed(() => props.start || (props.entries[0]?.page ?? 1) <= 1)
+const layout = computed(() => {
+  const next = masonry(props.entries, width.value, size.value, props.gap, square.value, tileKey, placement, atStart.value)
+  placement = next.placement
+  return next
 })
-onUnmounted(() => clearTimeout(unclip))
+
+// While the column count moves, the grid scales its current layout around the
+// point under the fingers (or the middle of the screen for the slider), so no
+// tile changes place mid-gesture. Releasing lays the grid out once for the
+// new count: the tile under the fingers stays where it was and the others
+// glide from where they were drawn to their new places.
+const focal = ref<{ x: number; y: number }>()
+function centre() {
+  const { top, height } = viewport.value
+  return { x: width.value / 2, y: Math.max(0, Math.min(layout.value.height, top + height / 2)) }
+}
+const zoom = computed(() => {
+  const live = liveColumns.value
+  const current = layout.value.tiles[0]?.width
+  if (live === undefined || !width.value || !current) return undefined
+  return { scale: (width.value - props.gap * (live - 1)) / live / current, ...(focal.value ?? centre()) }
+})
+interface Box { x: number; y: number; width: number; height: number }
+const overrides = ref<Map<string, Box>>()
+const settling = ref<Set<string>>()
 // Posts from All boards and from albums name their board, since IDs repeat
 // across boards.
 function entryBoard(entry: GalleryEntry) {
@@ -43,7 +64,18 @@ const tileByKey = computed(() => new Map(layout.value.tiles.map((tile) => [tileK
 const tiles = computed(() => {
   if (!width.value) return []
   const { top, height } = viewport.value
-  const screen = visibleTiles(layout.value.columns, top - 480, top + height + 600)
+  let from = top - 480
+  let to = top + height + 600
+  const scaled = zoom.value
+  if (scaled) {
+    from = scaled.y + (from - scaled.y) / scaled.scale
+    to = scaled.y + (to - scaled.y) / scaled.scale
+  }
+  const screen = visibleTiles(layout.value.columns, from, to)
+  for (const key of settling.value ?? []) {
+    const tile = tileByKey.value.get(key)
+    if (tile && !screen.includes(tile)) screen.push(tile)
+  }
   const anchor = activePostTransition.value === undefined ? undefined : tileByKey.value.get(galleryHandoff.value?.tileKey ?? String(activePostTransition.value))
   const retained = focused.value === undefined ? undefined : layout.value.tiles[focused.value]
   for (const tile of [anchor, retained]) if (tile && !screen.includes(tile)) screen.push(tile)
@@ -83,7 +115,9 @@ useEventListener(window, 'resize', queueMeasure, { passive: true })
 useEventListener(window, 'tanaka-gallery-restored', measure)
 useResizeObserver(grid, queueMeasure)
 onMounted(queueMeasure)
+onMounted(() => setColumnSettler(settleTo))
 onActivated(() => {
+  setColumnSettler(settleTo)
   enabled = true
   queueMeasure()
   const handoff = galleryHandoff.value
@@ -100,16 +134,24 @@ onActivated(() => {
   }
 })
 onDeactivated(() => {
+  setColumnSettler(undefined, settleTo)
   enabled = false
   focused.value = undefined
   cancelAnimationFrame(frame)
   frame = 0
 })
-onUnmounted(() => cancelAnimationFrame(frame))
+onUnmounted(() => {
+  setColumnSettler(undefined, settleTo)
+  cancelAnimationFrame(frame)
+})
 
+let anchored = false
 watch([layout, () => props.restore], ([next, restore], [previous]) => {
   const { top } = viewport.value
-  if (restore && width.value && grid.value && next.tiles.length) {
+  if (anchored) {
+    // A settling count keeps its own anchor.
+    anchored = false
+  } else if (restore && width.value && grid.value && next.tiles.length) {
     const tile = tileByKey.value.get(String(restore.id))
     if (tile) window.scrollBy(0, grid.value.getBoundingClientRect().top + tile.top - restore.offset)
     viewport.value = { ...viewport.value, top: -grid.value.getBoundingClientRect().top }
@@ -185,23 +227,40 @@ function nearestTile(tile: Tile, [x, y]: number[]) {
   return best
 }
 
-function box(tile: Tile) {
+// Where a tile is drawn: its place in the layout scaled around the focal
+// point while the count moves, or where it was drawn before the grid settled
+// on a new count.
+function scaledBox(tile: Tile, scaled: { scale: number; x: number; y: number }): Box {
   return {
-    width: tile.width + 'px',
-    height: tile.height + 'px',
-    transform: `translate(${tile.left}px, ${tile.top}px)`
+    x: scaled.x + (tile.left - scaled.x) * scaled.scale,
+    y: scaled.y + (tile.top - scaled.y) * scaled.scale,
+    width: tile.width * scaled.scale,
+    height: tile.height * scaled.scale
   }
+}
+function place(tile: Tile): Box {
+  const override = overrides.value?.get(tileKey(tile))
+  if (override) return override
+  return zoom.value ? scaledBox(tile, zoom.value) : { x: tile.left, y: tile.top, width: tile.width, height: tile.height }
+}
+
+function box(tile: Tile) {
+  const { x, y, width, height } = place(tile)
+  return { width: width + 'px', height: height + 'px', transform: `translate(${x}px, ${y - layout.value.origin}px)` }
 }
 
 // Tiles take their place through variables so CSS can compose the hover
 // lift into the same transform: translate first, then scale in the tile's own
-// space, around its own centre.
+// space, around its own centre. Their offset is measured from the layout's
+// origin, which moves down when posts arrive above, so the tiles already
+// there keep their transform and do not animate.
 function position(tile: Tile) {
+  const { x, y, width, height } = place(tile)
   return {
-    width: tile.width + 'px',
-    height: tile.height + 'px',
-    '--tile-x': tile.left + 'px',
-    '--tile-y': tile.top + 'px',
+    width: width + 'px',
+    height: height + 'px',
+    '--tile-x': x + 'px',
+    '--tile-y': y - layout.value.origin + 'px',
     viewTransitionName: activePostTransition.value === tile.post.id &&
       (!entryBoard(tile) || galleryHandoff.value?.tileKey === tileKey(tile)) ? 'tanaka-post-image' : undefined
   }
@@ -216,9 +275,14 @@ function fingerDistance(touches: TouchList) {
 let pinch: { distance: number; vertical: boolean; columns: number } | undefined
 function startPinch(event: TouchEvent) {
   if (event.touches.length === 1 && !pinch) skipTap = 0
-  if (event.touches.length !== 2) return
+  if (event.touches.length !== 2 || !grid.value) return
   const start = fingerDistance(event.touches)
   if (start.distance < 12) return
+  const rect = grid.value.getBoundingClientRect()
+  focal.value = {
+    x: (event.touches[0].clientX + event.touches[1].clientX) / 2 - rect.left,
+    y: (event.touches[0].clientY + event.touches[1].clientY) / 2 - rect.top
+  }
   pinch = { ...start, columns: layout.value.columns.length }
   skipTap = Infinity
 }
@@ -234,14 +298,12 @@ function movePinch(event: TouchEvent) {
 
 function endPinch() {
   if (!pinch) return
-  if (!pinch.vertical) settle(pinch.columns)
+  if (!pinch.vertical) release(pinch.columns)
+  else focal.value = undefined
   pinch = undefined
   skipTap = performance.now() + 350
 }
 
-// Spreading the fingers widens the tiles continuously: the grid shows a
-// fractional column count until the fingers lift, then settles on a whole
-// one. A third of a column toward the next count is enough to reach it.
 function columnLimits() {
   const range = columnRange(width.value, props.gap)
   return { min: range.min, max: Math.max(range.min, Math.min(range.max, props.entries.length)) }
@@ -252,61 +314,161 @@ function follow(columns: number) {
   const soft = columns < min ? min - (min - columns) * 0.25 : columns > max ? max + (columns - max) * 0.25 : columns
   liveColumns.value = Math.max(min - 0.3, Math.min(max + 0.3, soft))
 }
-function settle(from: number) {
+// A third of a column toward the next count is enough to reach it.
+function release(from: number) {
   const live = liveColumns.value
-  if (live === undefined) return
-  const { min, max } = columnLimits()
-  const target = live < from ? Math.floor(live + 0.3) : live > from ? Math.ceil(live - 0.3) : from
-  size.value = sizeForColumns(width.value, props.gap, Math.max(min, Math.min(max, target)))
-  liveColumns.value = undefined
+  if (live === undefined) {
+    focal.value = undefined
+    return
+  }
+  settleTo(live < from ? Math.floor(live + 0.3) : live > from ? Math.ceil(live - 0.3) : from)
 }
+
+// Half a column past the current count, the grid lays itself out for the
+// next one while the gesture goes on, so a long pinch or slider drag never
+// leaves more than half a column empty and never jumps more than a step.
+let rebasing = false
+function checkRebase() {
+  const live = liveColumns.value
+  if (live === undefined || rebasing || !layout.value.tiles.length) return
+  const base = layout.value.columns.length
+  const { min, max } = columnLimits()
+  const target = Math.max(min, Math.min(max, Math.round(live)))
+  if (target !== base && Math.abs(live - base) > 0.5) void settleTo(target, true)
+}
+watch(liveColumns, checkRebase)
+
+let unsettle = 0
+let settleId = 0
+async function settleTo(count: number, continuing = false) {
+  const id = ++settleId
+  const { min, max } = columnLimits()
+  const target = Math.max(min, Math.min(max, count))
+  const scaled = zoom.value ?? { scale: 1, ...centre() }
+  const drawn = tiles.value
+  if (!continuing) focal.value = undefined
+  if (!drawn.length || !width.value) {
+    size.value = sizeForColumns(width.value || gridWidth.value, props.gap, target)
+    if (!continuing) liveColumns.value = undefined
+    return
+  }
+  // Where each tile is on screen now, in the grid's own coordinates.
+  const boxes = new Map(drawn.map((tile) => [tileKey(tile), { ...place(tile) }]))
+  const distance = ([, b]: [string, Box]) =>
+    Math.hypot(b.x + b.width / 2 - scaled.x, b.y + b.height / 2 - scaled.y) -
+    (scaled.x >= b.x && scaled.x <= b.x + b.width && scaled.y >= b.y && scaled.y <= b.y + b.height ? 1e6 : 0)
+  const [focalKey, focalBox] = [...boxes].reduce((best, entry) => distance(entry) < distance(best) ? entry : best)
+
+  // The size model reaches this grid only after the parent renders, so the
+  // anchor comes from the layout the new size will produce.
+  const nextSize = sizeForColumns(width.value, props.gap, target)
+  const nextLayout = masonry(props.entries, width.value, nextSize, props.gap, square.value, tileKey, placement, atStart.value)
+  const next = nextLayout.tiles.find((tile) => tileKey(tile) === focalKey)
+  let shift = next ? next.top - focalBox.y : 0
+  const live = liveColumns.value
+  if (continuing && next && live !== undefined) {
+    // The new layout stays scaled for the gesture: move the focal point with
+    // the scroll so the focal tile comes out where it is drawn now.
+    const scale = (width.value - props.gap * (live - 1)) / live / next.width
+    shift = next.top - scaled.y - (focalBox.y - scaled.y) / scale
+    focal.value = { x: scaled.x, y: scaled.y + shift }
+  }
+  for (const box of boxes.values()) box.y += shift
+  anchored = nextSize !== size.value
+  rebasing = true
+  size.value = nextSize
+  if (!continuing) liveColumns.value = undefined
+  overrides.value = boxes
+  settling.value = new Set(boxes.keys())
+  await nextTick()
+  anchored = false
+  window.scrollBy(0, shift)
+  viewport.value = { ...viewport.value, top: viewport.value.top + shift }
+  // Two frames so the drawn positions reach the screen before the glide.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (id !== settleId) return
+    overrides.value = undefined
+    rebasing = false
+    queueMeasure()
+    checkRebase()
+  }))
+  clearTimeout(unsettle)
+  unsettle = window.setTimeout(() => { settling.value = undefined }, 340)
+}
+onUnmounted(() => clearTimeout(unsettle))
 
 // Trackpad pinches resize thumbnails too: ctrl+wheel in Chrome and Firefox,
 // gesture events in Safari. A trackpad reports no pinch direction, so Shift
 // stands in for the vertical touch pinch: pinching in squares the tiles and
-// pinching out restores their shape.
+// pinching out restores their shape. A pinch that starts over the grid owns
+// the whole gesture, wherever the pointer drifts, so the browser never takes
+// it over and zooms the page halfway.
 function reshape(scale: number) {
   if (scale > 1.18) square.value = false
   if (scale < 0.85) square.value = true
 }
-let trackpadFrom: number | undefined
+function gridPoint(x: number, y: number) {
+  const rect = grid.value?.getBoundingClientRect()
+  if (!rect || x < rect.left || x > rect.right || y < Math.max(0, rect.top) || y > Math.min(window.innerHeight, rect.bottom)) return
+  return { x: x - rect.left, y: y - rect.top }
+}
+let pointer = { x: -1, y: -1 }
+useEventListener(window, 'pointermove', (event: PointerEvent) => {
+  pointer = { x: event.clientX, y: event.clientY }
+}, { passive: true })
+
+let trackpad: { from: number; shape: number } | undefined
 let trackpadTimer = 0
-let trackpadShape = 1
-useEventListener(grid, 'wheel', (event: WheelEvent) => {
-  if (!event.ctrlKey) return
+useEventListener(window, 'wheel', (event: WheelEvent) => {
+  if (!event.ctrlKey || !enabled) return
+  if (!trackpad) {
+    const point = gridPoint(event.clientX, event.clientY)
+    if (!point) return
+    trackpad = { from: layout.value.columns.length, shape: 1 }
+    focal.value = point
+  }
   event.preventDefault()
   // Some browsers move the delta to the x axis while Shift is held.
   const delta = event.deltaY || event.deltaX
   if (event.shiftKey) {
-    trackpadShape *= Math.exp(-delta / 100)
-    reshape(trackpadShape)
-    if (trackpadShape > 1.18 || trackpadShape < 0.85) trackpadShape = 1
-    return
+    trackpad.shape *= Math.exp(-delta / 100)
+    reshape(trackpad.shape)
+    if (trackpad.shape > 1.18 || trackpad.shape < 0.85) trackpad.shape = 1
+  } else {
+    follow((liveColumns.value ?? trackpad.from) * Math.exp(delta / 200))
   }
-  const from = trackpadFrom ??= layout.value.columns.length
-  follow((liveColumns.value ?? from) * Math.exp(delta / 200))
   // Wheel events have no end, so a short pause stands for lifting the fingers.
   clearTimeout(trackpadTimer)
   trackpadTimer = window.setTimeout(() => {
-    settle(from)
-    trackpadFrom = undefined
+    const from = trackpad?.from ?? layout.value.columns.length
+    trackpad = undefined
+    release(from)
   }, 160)
 }, { passive: false })
-useEventListener(grid, 'mousemove', () => { trackpadShape = 1 }, { passive: true })
-let gestureFrom = 0
-useEventListener(grid, 'gesturestart', (event: Event) => {
+
+type Gesture = Event & { scale: number; shiftKey?: boolean; clientX?: number; clientY?: number }
+let gesture: { from: number } | undefined
+useEventListener(window, 'gesturestart', (event: Event) => {
+  if (!enabled) return
+  const { clientX = pointer.x, clientY = pointer.y } = event as Gesture
+  const point = gridPoint(clientX, clientY)
+  if (!point) return
   event.preventDefault()
-  gestureFrom = layout.value.columns.length
+  gesture = { from: layout.value.columns.length }
+  focal.value = point
 })
-useEventListener(grid, 'gesturechange', (event: Event) => {
+useEventListener(window, 'gesturechange', (event: Event) => {
+  if (!gesture) return
   event.preventDefault()
-  const gesture = event as Event & { scale: number; shiftKey?: boolean }
-  if (gesture.shiftKey) reshape(gesture.scale)
-  else follow(gestureFrom / gesture.scale)
+  const { scale, shiftKey } = event as Gesture
+  if (shiftKey) reshape(scale)
+  else follow(gesture.from / scale)
 })
-useEventListener(grid, 'gestureend', (event: Event) => {
+useEventListener(window, 'gestureend', (event: Event) => {
+  if (!gesture) return
   event.preventDefault()
-  settle(gestureFrom)
+  release(gesture.from)
+  gesture = undefined
 })
 onUnmounted(() => clearTimeout(trackpadTimer))
 </script>
@@ -315,9 +477,12 @@ onUnmounted(() => clearTimeout(trackpadTimer))
   <div
     ref="grid"
     class="post-masonry"
-    :class="{ 'is-live': liveColumns !== undefined, 'is-clipped': clipped }"
+    :class="{ 'is-live': overrides, 'is-zooming': zoom && !overrides, 'is-clipped': zoom || settling }"
     :aria-label="label ?? 'Posts'"
-    :style="{ height: layout.height + 'px' }"
+    :style="{
+      height: layout.height + 'px',
+      '--origin': layout.origin + 'px'
+    }"
     @touchstart.passive="startPinch"
     @touchmove="movePinch"
     @touchend.passive="endPinch"
@@ -336,6 +501,7 @@ onUnmounted(() => clearTimeout(trackpadTimer))
         :navigate="(event: MouseEvent) => openPost(event, tile)"
         :censor="{ ratings: blurredRatings }"
         class="post-tile"
+        :class="{ 'is-arriving': settling && !settling.has(tileKey(tile)) }"
         @focus="focused = tile.index"
         @keydown="moveFocus($event, tile)"
       />
@@ -357,7 +523,7 @@ onUnmounted(() => clearTimeout(trackpadTimer))
 
 .post-masonry > :deep(.post-tile) {
   position: absolute;
-  inset: 0 auto auto 0;
+  inset: var(--origin, 0px) auto auto 0;
   border-radius: var(--tile-radius, 0);
   transform: translate(var(--tile-x), calc(var(--tile-y) + var(--tile-rise, 0px))) scale(var(--tile-scale, 1));
   transition:
@@ -378,7 +544,14 @@ onUnmounted(() => clearTimeout(trackpadTimer))
 }
 
 .post-masonry.is-clipped {
-  overflow-x: clip;
+  overflow: clip;
+}
+
+/* While the count moves, tiles follow the gesture with a short ease, which
+   also carries them to their places when the grid steps to the next count.
+   The frame that redraws them where they were has no easing at all. */
+.post-masonry.is-zooming > :deep(.post-tile), .post-masonry.is-zooming > .tile-overlay {
+  transition-duration: 160ms;
 }
 
 .post-masonry.is-live > :deep(.post-tile), .post-masonry.is-live > .tile-overlay {
@@ -387,9 +560,18 @@ onUnmounted(() => clearTimeout(trackpadTimer))
 
 .tile-overlay {
   position: absolute;
-  inset: 0 auto auto 0;
+  inset: var(--origin, 0px) auto auto 0;
   pointer-events: none;
   transition: transform 280ms var(--gallery-ease), width 280ms var(--gallery-ease), height 280ms var(--gallery-ease);
+}
+
+/* Tiles that were off screen before a new count fade in at their place. */
+.post-masonry > :deep(.post-tile.is-arriving) {
+  animation: tile-arrive 280ms var(--gallery-ease) both;
+}
+
+@keyframes tile-arrive {
+  from { opacity: 0; }
 }
 
 .tile-overlay > :deep(*) {
@@ -404,5 +586,6 @@ onUnmounted(() => clearTimeout(trackpadTimer))
 
 @media (prefers-reduced-motion: reduce) {
   .post-masonry > :deep(.post-tile), .tile-overlay { transition: none; }
+  .post-masonry > :deep(.post-tile.is-arriving) { animation: none; }
 }
 </style>

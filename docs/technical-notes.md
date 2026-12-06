@@ -305,6 +305,40 @@ inside the shape glyph. Verified in desktop WebKit (Yab) with synthetic slider
 input, ctrl+wheel and two-finger `TouchEvent`s; not yet tried on a phone or a
 real trackpad.
 
+**Changed (2026-12-06), zoom and restore without reshuffling.** Drawing a
+fractional count reflowed the masonry at every whole step, so tiles jumped
+between columns mid-pinch. A trackpad pinch was also handled only while the
+pointer stayed over the grid, so the browser could take over halfway and zoom
+the page, and the per-frame reflow scrolled the page through the resize
+anchor (worst beside the Recents sidebar). Now the grid scales its current
+layout around the pinch point (or the middle of the screen for the slider)
+with a 160 ms ease, and lays itself out for the next count only half a column
+past the current one, so at most half a column stays empty. Each step and the
+release use `settleTo`: the tile under the fingers stays where it is drawn,
+the other tiles are drawn where they were for two frames and then glide to
+their new places (280 ms on release), and tiles that were off screen fade in.
+A ctrl+wheel or Safari gesture that starts over the grid is caught on
+`window` until it ends, wherever the pointer drifts. The size model reaches
+`PostList` only after the parent renders, so `settleTo` computes the target
+layout itself to find the anchor.
+
+Loading earlier pages after a restore rebuilt the masonry from the top, so
+every tile on screen changed column and slid. `masonry` now takes the previous
+`Placement`: at the same column width, placed posts keep their spot, later
+posts go to the shortest column, and earlier posts stack upward. Tiles are
+drawn relative to the layout's origin (`--origin` as their `top`), so when
+posts arrive above only `top` and the scroll position change and nothing
+animates. When the block that begins the results arrives (`start`, or an
+entry on page 1, since a cursor query cannot rule out newer posts), it is
+stacked so the columns end level: a common top line, posts moved and swapped
+between columns to fit it, and the remainder spread over that block's gaps.
+That block is above the screen when it arrives. Verified in Yab on Danbooru:
+restoring on page 6 and scrolling to the top moved no tile relative to the
+others (0 of 641 samples) and ended with level column tops and 12–15 px gaps;
+a 1-to-4-column trackpad pinch stepped through each count and kept the focal
+tile within its scaled position; a pinch drifting onto the sidebar stayed with
+the grid. Not yet tried on a phone or a real trackpad.
+
 ## Board requests, challenges, and authentication
 
 **Observed.** A fresh browser visiting Safebooru can get a response without
