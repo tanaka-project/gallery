@@ -397,6 +397,14 @@ under it, the image included. The anchor itself blends with `screen`, so the
 strokes land on the picture like light. **Verified** in Yab: the shaded area
 keeps the picture's texture under a blue-dark cast, and the strokes read
 lighter over it.
+Later the same day the dial spread out (radius 86, 50° per octave, ±78°
+visible) with smaller labels (9 units), and the shade grew to 500×340 with a
+gentler falloff. Major labels are multiples of the original (0.25×, 0.5×, 2×)
+and the readout shows tenths (0.8×); 1:1 keeps its name. A label is dropped,
+its tick kept, when it would sit within 0.4 octaves of one already placed
+(1:1 first, then Fit). **Verified** in Yab by measuring label boxes over a
+zoom sweep on a 3957px and a 1112px original: no overlaps (before the switch
+to multiples); the look is left to the user's own check.
 
 ## Masonry, pagination, and preserving position
 

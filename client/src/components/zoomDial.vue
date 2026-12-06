@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 // point the zoom goes to, a fixed mark at its top, and a logarithmic scale
 // turns under the mark. Fit (the fully zoomed-out picture) and 1:1 (one image
 // pixel per device pixel) are marked; when the native size is known the other
-// steps are percentages of the original, otherwise multiples of the fit.
+// steps are multiples of the original (0.5×, 2×), otherwise of the fit.
 // The scale follows the zoom with a short glide, like the image's transform.
 const props = defineProps<{
   /** The zoom relative to the fitted picture. */
@@ -18,9 +18,12 @@ const props = defineProps<{
   from?: number
 }>()
 
-const radius = 74
-const degreesPerOctave = 38
-const visibleDegrees = 74
+const radius = 86
+const degreesPerOctave = 50
+const visibleDegrees = 78
+// A label is left off when it would sit within this many octaves of a label
+// already placed (1:1 first, then Fit), so texts never overlap.
+const labelGap = 0.4
 const pad = 34
 const size = (radius + pad) * 2
 // Drawn larger than its viewBox, so strokes, type and glow grow together.
@@ -68,7 +71,10 @@ function fade(angle: number) {
   return Math.max(0, 1 - (Math.abs(angle) / visibleDegrees) ** 3)
 }
 
-const percent = (scale: number) => Math.round(scale / props.native! * 100)
+/** The zoom as a multiple of the original's native size. */
+const ofOriginal = (scale: number) => scale / props.native!
+/** A tick label: as short as it can be exact, 0.25×, 0.5×, 2×. */
+const tickLabel = (value: number) => `${Number(value.toFixed(2))}×`
 const closeTo = (a: number, b: number) => Math.abs(Math.log2(a / b)) < 0.06
 
 // Every tick on the scale, from fit to the maximum. Major ticks carry a label.
@@ -77,22 +83,23 @@ const marks = computed(() => {
   const add = (scale: number, major: boolean, label?: string, kind?: 'fit' | 'native') => {
     if (scale < 1 - 1e-6 || scale > props.max + 1e-6) return
     if (list.some((mark) => closeTo(mark.scale, scale))) return
-    list.push({ scale, major, label, kind })
+    const crowded = list.some((mark) => mark.label && Math.abs(Math.log2(mark.scale / scale)) < labelGap)
+    list.push({ scale, major, label: crowded ? undefined : label, kind })
   }
   const native = props.native
+  if (native && native > 1.01) add(native, true, '1:1', 'native')
   add(1, true, 'Fit', 'fit')
   if (native && native > 1.01) {
-    add(native, true, '1:1', 'native')
     for (let k = -24; k <= 24; k++) {
       const scale = native * 2 ** (k / 4)
       const major = k % 4 === 0
-      add(scale, major, major ? `${percent(scale)}%` : undefined)
+      add(scale, major, major ? tickLabel(ofOriginal(scale)) : undefined)
     }
   } else {
     for (let k = 1; k <= 24; k++) {
       const scale = 2 ** (k / 4)
       const major = k % 4 === 0
-      add(scale, major, major ? `${Math.round(scale)}×` : undefined)
+      add(scale, major, major ? tickLabel(scale) : undefined)
     }
   }
   return list
@@ -125,7 +132,7 @@ const readout = computed(() => {
   if (closeTo(scale, 1) && (!native || !closeTo(scale, native))) return { text: 'Fit', native: false }
   if (native && native > 1.01) {
     if (Math.abs(scale / native - 1) < 0.015) return { text: '1:1', native: true }
-    return { text: `${percent(scale)} %`, native: false }
+    return { text: `${ofOriginal(scale).toFixed(1)}×`, native: false }
   }
   return { text: `${scale.toFixed(1)}×`, native: false }
 })
@@ -207,7 +214,7 @@ svg {
 .dial-tick.is-major { stroke-width: 2; opacity: 1; }
 .dial-label {
   stroke: none;
-  font-size: 10.5px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-anchor: middle;
