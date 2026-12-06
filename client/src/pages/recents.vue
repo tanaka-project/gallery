@@ -110,9 +110,9 @@ function filtersLabel(search: SavedSearch) {
 .recents {
   --tile-radius: var(--radius-s);
   --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
-  --tile-lift: -3px;
-  --tile-lift-scale: 1.03;
-  --tile-lift-shadow: 0 1.4rem 2.2rem -1rem hsl(226deg 40% 3% / 85%);
+  --tile-lift: -4px;
+  --tile-lift-scale: 1.12;
+  --tile-lift-shadow: hsl(226deg 40% 3% / 85%);
   display: grid;
   gap: 1.75rem;
 }

@@ -136,10 +136,21 @@ its heart with the gradient and sparks once the server confirms it
 warm veil behind the header and grain; the mobile sheet's long, faint
 gradient also has grain. Hidden previews get a screentone and an eye badge.
 Tiles with gaps (desktop gallery, albums, Recents) have a hairline frame and
-on hover rise 3px and scale to 1.03. Tiles are placed through `--tile-x`
-and `--tile-y` and CSS composes one transform, translate then scale, so the
-scale stays around the tile's own centre; the separate `scale` property ran
-after the placing translate and pushed far tiles off. `.post-masonry`
+lift on hover by how small they are. A lift of 1.03 on every tile was too
+much on large tiles and too faint on small ones. `postList.vue` sets
+`--tile-lift-amount` from the tile width over the window width: 0 from a
+third of the screen up (no rise, scale or shadow), then rising on a square
+curve to 1 at a sixteenth. The pages set the full values (4px rise, 1.12
+scale, shadow colour). Measured at 1280px: 453px tiles stay at 1, 173px
+tiles scale to 1.064 and 102px tiles to 1.105 with a 3.5px rise. Only the
+picture frame inside the link (`.post-frame`, `pointer-events: none`) is
+transformed; the link keeps its own box. A scaled link took the pointer
+from any neighbour it covered, while a grown frame drawn over a neighbour
+lets the pointer reach that neighbour. Verified in desktop Chrome with
+`elementFromPoint` across the overhang at a forced 1.4 scale: the gap up to
+14px, then the neighbour. At the real scales the overhang (5.4px) stays
+inside the 14px gap. Tiles are placed through `--tile-x` and `--tile-y`
+as one translate; the frame scales around its own centre. `.post-masonry`
 isolates its stacking so
 a lifted tile never covers a popout. Popouts (`.popover`, the header modal,
 gallery options, the tag menu and suggestions, mobile gallery settings) use
