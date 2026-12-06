@@ -136,31 +136,67 @@ function place() {
 
 const arrive = spring(1, 170, 20, 0)
 const glide = spring(1, 220, 26, 0)
+
+// Size and position changes animate `top` and `height`, read from layout:
+// the computed top and offsetHeight ignore the enter motion's scale and
+// translate, and an animated top or height reads as its current frame. The card keeps
+// the box it last settled on, so a resize that starts mid-way continues from
+// where the card is drawn instead of jumping.
 let resizing: Animation | undefined
+let settled: { top: number; height: number } | undefined
+
+/** The card's box as drawn: an animated top or height reads as its current frame. */
+function box(element: HTMLElement) {
+  return { top: parseFloat(getComputedStyle(element).top) || 0, height: element.offsetHeight }
+}
+
+function settle() {
+  const element = dialog.value
+  if (!element?.open || closing) return
+  const moving = resizing && (resizing.playState === 'running' || resizing.playState === 'paused')
+  const from = moving || !settled ? box(element) : settled
+  resizing?.cancel()
+  resizing = undefined
+  place()
+  const to = box(element)
+  settled = to
+  const moved = floating.value && Math.abs(from.top - to.top) >= 1
+  if (reduced() || (!moved && Math.abs(from.height - to.height) < 1)) return
+  const motion = element.animate({
+    ...(moved ? { top: [`${from.top}px`, `${to.top}px`] } : {}),
+    height: [`${from.height}px`, `${to.height}px`]
+  }, glide)
+  // A new animation starts from the current frame's timestamp, which can lie
+  // well behind after rendering a long page, so it would open mid-way. It is
+  // held on its first frame and runs from the next one.
+  motion.pause()
+  requestAnimationFrame(() => { if (resizing === motion) motion.play() })
+  resizing = motion
+}
+
+// Anything that changes the page's size (loading, an opened [expand], the
+// examples) settles the card again, so it never runs past the window.
+const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => settle())
+let watched: Element | undefined
+function watchPage() {
+  const page = dialog.value?.querySelector('.wiki-page') ?? undefined
+  if (page === watched) return
+  if (watched) observer?.unobserve(watched)
+  watched = page
+  if (page) observer?.observe(page)
+}
 
 /** Applies a change and lets the card grow or shrink to it instead of jumping. */
 async function reflow(change: () => void, direction = 0) {
-  const element = dialog.value
-  if (!element?.open || closing) {
-    change()
-    return
-  }
-  const before = element.getBoundingClientRect()
-  resizing?.cancel()
   change()
   await nextTick()
-  place()
-  const after = element.getBoundingClientRect()
-  if (direction && !reduced()) {
-    for (const part of element.querySelectorAll('.wiki-title, .wiki-page')) {
-      part.animate({ opacity: [0, 1], translate: [`${direction * 28}px 0px`, '0px 0px'] }, { ...glide, fill: 'backwards' })
-    }
+  watchPage()
+  settle()
+  const element = dialog.value
+  if (!element?.open || !direction || reduced()) return
+  for (const part of element.querySelectorAll('.wiki-title, .wiki-page')) {
+    part.animate({ opacity: [0, 1], translate: [`${direction * 28}px 0px`, '0px 0px'] }, { ...glide, fill: 'backwards' })
   }
-  if (reduced() || (Math.abs(before.height - after.height) < 1 && Math.abs(before.top - after.top) < 1)) return
-  resizing = element.animate({
-    height: [`${before.height}px`, `${after.height}px`],
-    translate: [`0px ${before.top - after.top}px`, '0px 0px']
-  }, glide)
 }
 
 /** From one wiki page to the next: the old one slides away, the new one follows. */
@@ -183,6 +219,8 @@ function enter() {
   const element = dialog.value
   if (!element) return
   place()
+  settled = box(element)
+  watchPage()
   if (reduced()) {
     element.animate({ opacity: [0, 1] }, { duration: 140, easing: 'linear' })
     return
@@ -215,6 +253,8 @@ async function close() {
 
 function closed() {
   closing = false
+  resizing = undefined
+  settled = undefined
   dialog.value?.getAnimations().forEach((animation) => animation.cancel())
   if (!open) return
   open = false
@@ -223,13 +263,16 @@ function closed() {
 
 // --- Opening and moving between pages ---------------------------------------
 
-function show(tag: string, tagCategory: string | undefined, from: HTMLElement) {
+async function show(tag: string, tagCategory: string | undefined, from: HTMLElement) {
   anchor = from
   trail.value = [{ title: tag, category: tagCategory, key: ++entries }]
   const element = dialog.value
-  if (!element || element.open) return
+  if (!element || element.open || open) return
   open = true
   suspended.value++
+  // Placed once its content is drawn, so the first size is the real one.
+  await nextTick()
+  if (!open) return
   element.showModal()
   enter()
 }
@@ -258,12 +301,13 @@ function backdropClick(event: MouseEvent) {
   if (!inside) void close()
 }
 
-useEventListener(window, 'resize', () => { if (dialog.value?.open) place() }, { passive: true })
-watch(floating, () => { if (dialog.value?.open) place() })
+useEventListener(window, 'resize', () => settle(), { passive: true })
+watch(floating, () => { settled = undefined; settle() })
 
 // Following a search or post link leaves the post, so the card goes with it.
 watch(() => route.fullPath, () => dialog.value?.close())
 onUnmounted(() => {
+  observer?.disconnect()
   if (open) suspended.value--
   open = false
 })
@@ -454,6 +498,7 @@ defineExpose({ show })
   padding: 0.75rem 1.25rem max(1rem, env(safe-area-inset-bottom));
   border-block-start: 1px solid hsl(var(--neutral-light) / 9%);
 }
+.wiki-actions > * { box-sizing: border-box; }
 .wiki-actions .button-icon { font-size: 1.15rem; }
 .wiki-actions .is-on { --_fill: var(--fill-tint); color: hsl(var(--primary-text)); }
 .wiki-external { min-width: 0; margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis; }

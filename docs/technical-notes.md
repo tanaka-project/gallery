@@ -1065,7 +1065,17 @@ card's motion and sheen (`translate` 28 px + `scale` 0.6 → 1, spring 170/20);
 it leaves back toward the `?`. At 1024 px and below it is a sheet from the
 bottom edge. Links to other wiki pages open inside the card: the old page
 slides out, the new one slides in from the side it was reached from, and the
-card's height and position follow with a FLIP (`reflow`). Back reverses the
+card's `top` and `height` animate to the new size (`settle`). Sizes come from
+layout, never `getBoundingClientRect()`: while the enter spring still scaled
+the card, a measured box was too small and the card snapped at the end of
+the motion. Moving it with `translate` also overrode the enter motion's own
+`translate`. A ResizeObserver on the page settles the card after any change
+(loading, examples, an opened `[expand]`), and a resize that starts mid-way
+continues from the frame drawn. A new resize animation is held on its first
+frame and plays from the next one, since Chrome starts it from the frame's
+timestamp, which lags after rendering a long page, and it opened about 9 %
+in. The card is placed only after Vue has drawn its content; placed before,
+its height read 0 and it ran past the window's bottom edge. Back reverses the
 direction. A modifier click opens a wiki link on the board. Search and post
 links in the text leave the post, and the card closes on any route change.
 `closedby="any"` gives light dismiss, with a backdrop-click fallback for
@@ -1095,6 +1105,12 @@ through `v-html`, and only http(s) and board-relative links become links.
 Verified: typecheck, build, Go tests, and the parser on the live Danbooru
 `hatsune_miku` and yande.re `bottle_miku` bodies. The first version's 404 from the relay
 came from a dev server started before the allowlist change; `./dev stop` and
-`./dev start` rebuild it. Not checked in a browser yet: placement and motion
-on desktop, the sheet on phone widths, Safari's backdrop fallback, and
-keyboard order through the tag tools (three extra tab stops per tag).
+`./dev start` rebuild it. Measured in Yab at 1280 × 800 by frame
+(simulated, Chrome): opening, following a wiki link and going back for three
+tags moved at most about 56 px per 8 ms frame with no single-frame jumps, the
+settled card kept its bottom at 788 px, and the action buttons were all
+36 px (`.button` is content-box, so the padded "View on" link was 47 px
+before the action bar switched to border-box). The enter spring overshoots
+the bottom edge by up to 20 px for a moment. Not checked yet: the sheet on
+phone widths, Safari's backdrop fallback and motion, and keyboard order
+through the tag tools (three extra tab stops per tag).

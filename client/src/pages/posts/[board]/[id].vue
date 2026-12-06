@@ -1077,10 +1077,10 @@ useShortcuts({
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: hsl(var(--text-muted));
+  color: hsl(var(--neutral-light) / 72%);
   font-size: 1.05rem;
   text-decoration: none;
-  opacity: 0.55;
+  opacity: 0.8;
   cursor: pointer;
   transition: opacity 150ms, background-color 150ms, color 150ms;
 }
@@ -1090,7 +1090,7 @@ useShortcuts({
 .post-tags li:is(:hover, :focus-within) .tag-tool { opacity: 1; }
 .tag-tool:is(:hover, :focus-visible) { background: var(--layer-hover); color: hsl(var(--neutral-light)); }
 .tag-tool.is-on { opacity: 1; background: var(--fill-tint); color: hsl(var(--primary-text)); }
-@media (hover: none) { .tag-tool { opacity: 0.85; } }
+@media (hover: none) { .tag-tool { opacity: 1; } }
 a { color: inherit; }
 .detail-more, .favorite-compact {
   position: fixed;
