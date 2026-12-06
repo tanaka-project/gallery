@@ -400,7 +400,7 @@ async function share() {
           <a v-if="full" :href="full" target="_blank" rel="noopener noreferrer">Original file <img :src="downloadIcon" alt=""></a>
         </div>
 
-        <div class="post-actions">
+        <div class="post-actions" data-spotlight>
           <button type="button" class="tile-action" @click="share"><img :src="shareIcon" alt=""> Share</button>
           <AddToAlbum
             v-if="auth.user"

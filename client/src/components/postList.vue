@@ -306,6 +306,8 @@ useEventListener(grid, 'gesturechange', (event: Event) => {
 <style scoped>
 .post-masonry {
   position: relative;
+  /* A lifted tile rises above its neighbours but never above popouts */
+  isolation: isolate;
   overflow-anchor: none;
   touch-action: pan-y;
 }
@@ -316,15 +318,18 @@ useEventListener(grid, 'gesturechange', (event: Event) => {
   border-radius: var(--tile-radius, 0);
   transition:
     transform 280ms var(--gallery-ease), width 280ms var(--gallery-ease), height 280ms var(--gallery-ease),
-    translate var(--dur-spring) var(--ease-spring), box-shadow 220ms var(--ease-out-soft);
+    translate var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring),
+    box-shadow 220ms var(--ease-out-soft);
 }
 
-/* Tiles with gaps lift a little under the pointer (--tile-lift is set where
-   the grid has gaps; the edge-to-edge gallery keeps it at zero). */
+/* Tiles with gaps lift toward the viewer under the pointer: a small rise
+   and scale over their neighbours (--tile-lift is set where the grid has
+   gaps; the edge-to-edge mobile gallery keeps it at zero). */
 @media (hover: hover) {
   .post-masonry > :deep(.post-tile:hover) {
     z-index: 1;
     translate: 0 var(--tile-lift, 0);
+    scale: var(--tile-lift-scale, 1);
     box-shadow: var(--tile-lift-shadow, none);
   }
 }
