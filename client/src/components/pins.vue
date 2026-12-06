@@ -209,14 +209,17 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
   color: hsl(var(--primary-light));
 }
 
+/* Drawn larger so the blur's transparent edge falls outside the rounded crop. */
 .blurred {
   filter: blur(10px);
+  transform: scale(1.2);
 }
 
 .pin-strip a:hover .blurred,
 .pin-strip a:focus-visible .blurred {
   filter: none;
-  transition-delay: 0s, 520ms;
+  transform: scale(1.04);
+  transition-delay: 520ms;
 }
 
 .pin-empty {

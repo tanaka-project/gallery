@@ -911,8 +911,13 @@ Hovering now clears the blur only after the pointer rests for 520 ms, the
 same wait as the post details card, and leaving blurs it again at once. It is
 a `transition-delay` on the hover state in `post.vue` and `pins.vue` (pins
 also on keyboard focus); reduced motion drops the fade but keeps the wait.
-`b` still shows everything at once. Not yet checked by hand: a sweep, a rest,
-a scroll under a still pointer, and Safari.
+`b` still shows everything at once. The blur also faded toward transparency
+at the picture's edges and let the dark frame bleed in, so a blurred picture
+is drawn at `scale(1.2)` inside its cropping frame and settles to its own size
+as it clears. An SVG `feGaussianBlur` with `edgeMode="duplicate"` would clamp
+the edges without the crop, but browser support for it is uneven and SVG
+filters on HTML are slow in Safari. Not yet checked by hand: a sweep, a rest,
+a scroll under a still pointer, the edges of tiny tiles, and Safari.
 
 Activity and pins store the gallery board ID (built-in slug, `all`, or a
 profile board ID) and the rating. The server accepts profile IDs only for

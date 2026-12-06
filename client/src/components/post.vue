@@ -129,16 +129,20 @@ const aspect = computed(() => {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 200ms var(--gallery-ease), filter 200ms;
+  transition: opacity 200ms var(--gallery-ease), filter 200ms, transform 200ms var(--gallery-ease);
 }
 .post-image.ready { opacity: 1; }
-.post-image-censored { filter: blur(10px) saturate(0.8); }
+/* The blur fades toward transparency at the picture's edges and lets the dark
+   frame bleed in, so a blurred picture is drawn larger and cropped by the
+   frame. It settles back to its own size as it clears. */
+.post-image-censored { filter: blur(10px) saturate(0.8); transform: scale(1.2); }
 /* A blurred preview clears only once the pointer rests on it, with the same
    wait as the post details card, so sweeping across the grid reveals
    nothing. Leaving blurs it again at once. */
 .post-container:hover .post-image-censored {
   filter: none;
-  transition-delay: 0s, 520ms;
+  transform: none;
+  transition-delay: 0s, 520ms, 520ms;
 }
 
 /* A hidden preview reads as deliberately hidden, not as still loading:
