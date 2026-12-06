@@ -414,6 +414,12 @@ later just appear. Leaving reverses it from the ends toward the mark, keyed on
 the page's `dial-anchor-leave-active`, whose 460ms delay waits for it; the
 shade fades last. Reduced motion keeps plain fades. Built and type-checked
 only; the user checks the motion themselves.
+**Fixed:** the exit still looked like a plain fade. In scoped styles Vue
+replaces a whole selector with the inside of `:global(...)`, so
+`:global(.dial-anchor-leave-active) .dial-tick` compiled to
+`.dial-anchor-leave-active` and faded the anchor itself. The rules now name the
+ancestor class without `:global`; the scope attribute lands on the last part
+(`.dial-anchor-leave-active .dial-tick[data-v-…]`). Checked in the built CSS.
 
 ## Masonry, pagination, and preserving position
 
