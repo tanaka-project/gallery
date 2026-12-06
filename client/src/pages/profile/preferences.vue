@@ -17,6 +17,7 @@ import {
 } from '@/modules/boards'
 import { connectBoardAccount, disconnectBoardAccount, setFavoriteSync, syncFavoritesNow } from '@/modules/boardAccounts'
 import { requestUnlock, vaultState, withVault } from '@/modules/vault'
+import { danbooruPermissions } from '@/modules/danbooruPermissions'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
@@ -137,6 +138,13 @@ function syncNow(board: Board) {
   })
 }
 
+const copied = ref(false)
+async function copyPermissions() {
+  await navigator.clipboard.writeText(danbooruPermissions.flatMap((group) => group.permissions).join('\n')).catch(() => {})
+  copied.value = true
+  setTimeout(() => { copied.value = false }, 1500)
+}
+
 function importedText(count: number) {
   return count ? `Imported ${count} favorite${count === 1 ? '' : 's'} from the board.` : 'Favorites are up to date.'
 }
@@ -202,7 +210,16 @@ function importedText(count: number) {
                 {{ board.family === 'danbooru2' ? 'API key' : 'Password' }}
                 <input v-model="secret" type="password" autocomplete="off" required :disabled="busy === board.key">
               </label>
-              <p v-if="board.family === 'danbooru2'" class="page-subtitle">Limit the key to profile and favorites.</p>
+              <details v-if="board.family === 'danbooru2'" class="key-permissions">
+                <summary>Permissions for the API key</summary>
+                <dl>
+                  <template v-for="group in danbooruPermissions" :key="group.purpose">
+                    <dt>{{ group.purpose }}</dt>
+                    <dd><code v-for="permission in group.permissions" :key="permission">{{ permission }}</code></dd>
+                  </template>
+                </dl>
+                <button type="button" class="button button-small button-quiet" @click="copyPermissions">{{ copied ? 'Copied' : 'Copy list' }}</button>
+              </details>
               <button type="submit" class="button button-primary button-small" :disabled="busy === board.key">
                 {{ busy === board.key ? 'Checking…' : 'Connect account' }}
               </button>
@@ -295,6 +312,41 @@ function importedText(count: number) {
 .account-panel form > .button,
 .board-form form > .button {
   justify-self: start;
+}
+
+.key-permissions {
+  font-size: 0.82rem;
+}
+
+.key-permissions summary {
+  cursor: pointer;
+  color: hsl(var(--text-muted));
+  font-weight: 700;
+}
+
+.key-permissions dl {
+  display: grid;
+  gap: 0.15rem 0;
+  margin: 0.6rem 0;
+}
+
+.key-permissions dt {
+  margin-block-start: 0.45rem;
+  font-weight: 700;
+}
+
+.key-permissions dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+.key-permissions code {
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.35rem;
+  background: hsl(var(--neutral-light) / 8%);
+  font-size: 0.75rem;
 }
 
 .locked-accounts {

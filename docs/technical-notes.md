@@ -286,6 +286,30 @@ written to the board first, and a rejected board write leaves both sides
 unchanged. Production responses now carry a Content-Security-Policy with
 `script-src 'self'`, which limits what an XSS could do with an unlocked key.
 
+**Danbooru API key permissions.** A restricted Danbooru key applies its
+permissions to every request that carries it, reads included. Tanaka will send
+the key with reads too, so Member and Gold accounts keep their benefits: a
+higher rate limit, 3 search tags instead of 2, posts hidden from guests, 250
+saved searches and 10 favorite groups. That covers today's features and the
+planned ones: votes, comments, pins as saved searches, and albums as favorite
+groups. Preferences shows this list and can copy it
+(`client/src/modules/danbooruPermissions.ts`). Do not restrict the key to IP
+addresses, because the requests come from the user's own browsers.
+
+| Purpose | Permissions |
+|---|---|
+| Check the account | `users:profile` |
+| Browse and search | `posts:index`, `posts:show`, `posts:random`, `counts:posts`, `autocomplete:index`, `tags:index`, `related_tags:show`, `explore/posts:popular` |
+| Post details | `notes:index`, `comments:index`, `artist_commentaries:index`, `pools:index`, `pools:show`, `wiki_pages:index`, `wiki_pages:show`, `artists:index`, `artists:show` |
+| Favorites | `favorites:index`, `favorites:create`, `favorites:destroy` |
+| Votes | `post_votes:index`, `post_votes:create`, `post_votes:destroy` |
+| Comments | `comments:create`, `comments:update`, `comments:destroy`, `comment_votes:create`, `comment_votes:destroy` |
+| Pins (saved searches) | `saved_searches:index`, `saved_searches:create`, `saved_searches:update`, `saved_searches:destroy` |
+| Albums (favorite groups) | `favorite_groups:index`, `favorite_groups:show`, `favorite_groups:create`, `favorite_groups:update`, `favorite_groups:destroy`, `favorite_groups:add_post`, `favorite_groups:remove_post` |
+
+Only the profile check and favorites use the key so far. Authenticated reads,
+votes, comments, pin sync and album sync are next.
+
 **Media referrer.** Danbooru's CDN requires a Referer. yande.re's file host
 redirects requests that carry a foreign one. `mediaReferrer()` sends
 `strict-origin` to `donmai.us` and `no-referrer` elsewhere.
