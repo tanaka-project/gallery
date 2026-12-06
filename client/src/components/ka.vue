@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import anime from 'animejs'
+import { easeInOutExpo, easeInQuad, easeOutElastic } from '@/modules/motion'
 
 const self = ref<SVGElement>()
 
@@ -18,6 +18,16 @@ const props = withDefaults(
   }
 )
 
+const skirtSwing = easeOutElastic(5, 0.7)
+let running: Animation[] = []
+
+// Each stroke keeps its end state as an inline style, so the next motion
+// starts from wherever the previous one stopped.
+function settle(animation: Animation) {
+  animation.commitStyles()
+  animation.cancel()
+}
+
 function animate(options?: {
   erase?: boolean
   reverse?: boolean
@@ -28,21 +38,20 @@ function animate(options?: {
     reverse = false,
     duration = props.duration
   } = options || {}
-  const l = self.value?.querySelectorAll('path, .skirt').length || 0
+  running.forEach(settle)
+  running = []
+  const paths = Array.from(self.value?.querySelectorAll<SVGPathElement>('path') ?? [])
+  const l = paths.length
 
-  const o = (mult: number) => {
-    return (el: SVGPathElement) => anime.setDashoffset(el) * mult
-  }
-
-  const stagger = (el: SVGElement | HTMLElement, i: number) => {
+  const delay = (el: SVGElement, i: number) => {
     const orderedIndex = el.dataset.order ? parseInt(el.dataset.order) : i
     const animationIndex = reverse ? l - orderedIndex : orderedIndex
     return animationIndex * props.stagger
   }
 
-  let fromTo = reverse ? [o(1), o(2)] : [o(1), o(0)]
+  let fromTo = reverse ? [1, 2] : [1, 0]
   if (erase) {
-    fromTo = reverse ? [o(0), o(1)] : [o(2), o(1)]
+    fromTo = reverse ? [0, 1] : [2, 1]
   }
 
   const rotationAmount = 30
@@ -51,24 +60,27 @@ function animate(options?: {
     rotation = reverse ? [0, rotationAmount] : [0, -rotationAmount]
   }
 
-  anime({
-    targets: self.value?.querySelectorAll('path'),
-    strokeDashoffset: fromTo,
-    duration,
-    delay: stagger,
-    easing: 'easeInOutExpo'
+  const timing = (el: SVGElement, i: number, easing: string): KeyframeAnimationOptions =>
+    ({ duration, delay: delay(el, i), easing, fill: 'both' })
+
+  paths.forEach((path, i) => {
+    const length = path.getTotalLength()
+    path.style.strokeDasharray = `${length}`
+    running.push(path.animate({ strokeDashoffset: fromTo.map((mult) => `${length * mult}`) }, timing(path, i, easeInOutExpo)))
   })
 
-  anime({
-    targets: self.value?.querySelectorAll('.skirt'),
-    rotate: {
-      value: rotation,
-      easing: erase ? 'easeInQuad' : 'easeOutElastic(5, 0.7)'
-    },
-    opacity: erase ? 0 : 1,
-    duration,
-    delay: stagger,
-    easing: 'easeInOutExpo'
+  paths.filter((path) => path.classList.contains('skirt')).forEach((skirt, i) => {
+    running.push(
+      skirt.animate({ transform: rotation.map((deg) => `rotate(${deg}deg)`) }, timing(skirt, i, erase ? easeInQuad : skirtSwing)),
+      skirt.animate({ opacity: erase ? 0 : 1 }, timing(skirt, i, easeInOutExpo))
+    )
+  })
+
+  running.forEach((animation) => {
+    animation.onfinish = () => {
+      settle(animation)
+      running = running.filter((item) => item !== animation)
+    }
   })
 }
 

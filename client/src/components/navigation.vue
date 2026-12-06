@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import routes from '~pages'
-import { RouteRecordRaw } from 'vue-router'
+import { useRouter, type RouteRecordNormalized } from 'vue-router'
 import { inject, computed } from 'vue'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
@@ -9,8 +8,9 @@ const isMobile = inject(isMobileKey)
 
 const uiState = useUiStore()
 const authStore = useAuthStore()
+const router = useRouter()
 
-function getOrder(route: RouteRecordRaw): number {
+function getOrder(route: RouteRecordNormalized): number {
   const { meta } = route
   if (meta?.nav?.order) {
     return meta.nav.order
@@ -18,7 +18,7 @@ function getOrder(route: RouteRecordRaw): number {
   return Infinity
 }
 
-function hasAccessPermission(route: RouteRecordRaw): boolean {
+function hasAccessPermission(route: RouteRecordNormalized): boolean {
   const { meta } = route
   if (meta?.nav?.authOnly) {
     return authStore.isLoggedIn
@@ -27,8 +27,8 @@ function hasAccessPermission(route: RouteRecordRaw): boolean {
 }
 
 const navigableRoutes = computed(() =>
-  routes
-    .filter((route) => route.meta?.nav)
+  router.getRoutes()
+    .filter((route) => route.meta?.nav && !route.aliasOf)
     .filter(hasAccessPermission)
     .sort((a, b) => getOrder(a) - getOrder(b))
 )

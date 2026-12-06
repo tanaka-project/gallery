@@ -77,7 +77,7 @@ provide(isMobileKey, isMobile)
 
 main {
   position: relative;
-  min-height: 100vh;
+  min-height: 100svh;
 }
 
 .offline-notice {

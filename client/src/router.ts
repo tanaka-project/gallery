@@ -1,7 +1,7 @@
 import { loadBoardProfile } from '@/modules/boards'
 import { useAuthStore } from '@/stores/auth'
-import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
-import routes from '~pages'
+import { createRouter, createWebHistory, type RouteLocation } from 'vue-router'
+import { routes } from 'vue-router/auto-routes'
 
 // Post links used to be /posts/123?board=danbooru, with Safebooru as default.
 const legacyBoards: Record<string, string> = {
@@ -9,7 +9,7 @@ const legacyBoards: Record<string, string> = {
   danbooru: 'danbooru.donmai.us',
   testbooru: 'testbooru.donmai.us'
 }
-function legacyPost(to: RouteLocationNormalized) {
+function legacyPost(to: RouteLocation) {
   const { board, ...query } = to.query
   const key = legacyBoards[typeof board === 'string' ? board : 'safebooru'] ?? 'safebooru.donmai.us'
   return { name: 'post', params: { board: key, id: to.params.id }, query }

@@ -1,13 +1,45 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Vue from '@vitejs/plugin-vue'
-import Pages from 'vite-plugin-pages'
+import VueRouter from 'vue-router/vite'
 import Components from 'unplugin-vue-components/vite'
-import { createSvgIconsPlugin } from 'vite-plugin-svg-icons'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 
 const src = fileURLToPath(new URL('./src', import.meta.url))
+const iconDir = join(src, 'icons')
+
+// src/icons/<dir>/<name>.svg becomes <symbol id="icon-<dir>-<name>"> in an
+// inline sprite at the top of index.html, which the Icon component <use>s.
+function iconSprite(): Plugin {
+  const sprite = () => readdirSync(iconDir, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.svg'))
+    .sort()
+    .map((file) => {
+      const id = 'icon-' + file.slice(0, -4).split(sep).join('-')
+      const svg = readFileSync(join(iconDir, file), 'utf8')
+      const [, attributes = '', body = ''] = svg.match(/<svg([^>]*)>([\s\S]*)<\/svg>/) ?? []
+      const kept = attributes.replace(/\s(width|height|xmlns(:\w+)?)="[^"]*"/g, '')
+      return `<symbol id="${id}"${kept}>${body.trim()}</symbol>`
+    })
+    .join('')
+  return {
+    name: 'tanaka-icon-sprite',
+    transformIndexHtml: () => [{
+      tag: 'svg',
+      attrs: { xmlns: 'http://www.w3.org/2000/svg', 'aria-hidden': 'true', style: 'position:absolute;width:0;height:0' },
+      children: sprite(),
+      injectTo: 'body-prepend'
+    }],
+    configureServer(server) {
+      server.watcher.add(iconDir)
+      server.watcher.on('all', (_, file) => {
+        if (file.startsWith(iconDir) && file.endsWith('.svg')) server.ws.send({ type: 'full-reload' })
+      })
+    }
+  }
+}
 
 export default defineConfig(() => {
   return {
@@ -17,12 +49,18 @@ export default defineConfig(() => {
       }
     },
     optimizeDeps: {
-      include: ['animejs', 'zen-bridge']
+      include: ['zen-bridge']
     },
     resolve: {
       alias: { '@': src }
     },
     plugins: [
+      VueRouter({
+        routeBlockLang: 'yaml',
+        dts: false,
+        // The home gallery ships in the entry chunk; other pages load on demand.
+        importMode: (file) => file === join(src, 'pages', 'index.vue') ? 'sync' : 'async'
+      }),
       Vue(),
       {
         name: 'tanaka-favicon',
@@ -33,12 +71,8 @@ export default defineConfig(() => {
           }
         }
       },
-      Pages({ routeBlockLang: 'yaml' }),
       Components({ dirs: ['src/components'], dts: 'components.d.ts' }),
-      createSvgIconsPlugin({
-        iconDirs: [fileURLToPath(new URL('./src/icons', import.meta.url))],
-        symbolId: 'icon-[dir]-[name]'
-      }),
+      iconSprite(),
       {
         name: 'tanaka-offline-shell',
         apply: 'build',

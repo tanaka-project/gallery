@@ -10,9 +10,9 @@ export interface GalleryEntry {
   board?: string
 }
 
-// One instance of each setting: this version of useSessionStorage does not
-// sync separate refs to the same key within a page, so the grid and its
-// controls must share these.
+// One instance of each setting, shared by every grid and its controls.
+// VueUse 8.9 did not sync separate refs to the same key within a page; 15 does,
+// but one ref per key keeps a single source of truth.
 const square = useSessionStorage('tanaka-gallery-square', false)
 const mobileSize = useSessionStorage('tanaka-gallery-mobile-size', 400)
 const desktopSize = useSessionStorage('tanaka-gallery-desktop-size', 300)

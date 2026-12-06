@@ -169,9 +169,10 @@ trackpad). Each of these pages has a compact appearance indicator opposite its
 title (`GalleryOptions`) that opens the size, shape and blur controls
 (`GalleryAppearance`); the posts gallery shows the same controls in its
 sidebar and mobile layout popout. The size and shape refs live once at module
-level in `galleryLayout.ts`: VueUse 8.9 does not sync two `useSessionStorage`
+level in `galleryLayout.ts`: VueUse 8.9 did not sync two `useSessionStorage`
 refs of the same key within a page, so per-component refs left the grid
-deaf to its popout. Returning from a post opened there loads up to that post and
+deaf to its popout. VueUse 15 (since the 2026-12-06 dependency update) syncs
+them, and the module-level refs stay as the single source. Returning from a post opened there loads up to that post and
 restores the scroll position; these pages are not kept alive, so the return
 has no tile morph. Pins and album covers keep their own strip and stack.
 
