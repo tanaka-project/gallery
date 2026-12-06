@@ -137,20 +137,26 @@ warm veil behind the header and grain; the mobile sheet's long, faint
 gradient also has grain. Hidden previews get a screentone and an eye badge.
 Tiles with gaps (desktop gallery, albums, Recents) have a hairline frame and
 lift on hover by how small they are. A lift of 1.03 on every tile was too
-much on large tiles and too faint on small ones. `postList.vue` sets
-`--tile-lift-amount` from the tile width over the window width: 0 from a
-third of the screen up (no rise, scale or shadow), then rising on a square
-curve to 1 at a sixteenth. The pages set the full values (4px rise, 1.12
-scale, shadow colour). Measured at 1280px: 453px tiles stay at 1, 173px
-tiles scale to 1.064 and 102px tiles to 1.105 with a 3.5px rise. Only the
-picture frame inside the link (`.post-frame`, `pointer-events: none`) is
-transformed; the link keeps its own box. A scaled link took the pointer
-from any neighbour it covered, while a grown frame drawn over a neighbour
-lets the pointer reach that neighbour. Verified in desktop Chrome with
-`elementFromPoint` across the overhang at a forced 1.4 scale: the gap up to
-14px, then the neighbour. At the real scales the overhang (5.4px) stays
-inside the 14px gap. Tiles are placed through `--tile-x` and `--tile-y`
-as one translate; the frame scales around its own centre. `.post-masonry`
+much on large tiles and too faint on small ones, and the small ones are the
+ones worth a closer look. `postList.vue` sets `--tile-lift-amount` from the
+tile width over the window width: 0 from a third of the screen up (no rise,
+scale or shadow), then rising on a square curve to 1 at a sixteenth. The
+pages set the full values (4px rise, 1.6 scale, shadow colour). At 1280px
+453px tiles stay at 1 and 112px tiles (Recents, 8 per row) grow to 1.49.
+Only the picture frame inside the link (`.post-frame`, `pointer-events:
+none`) is transformed; the link keeps its own box. A scaled link took the
+pointer from any neighbour it covered, while a grown frame drawn over a
+neighbour lets the pointer reach that neighbour. Tiles in the first and last
+column grow from their outer edge (`--tile-lift-origin`), so they stay
+inside the grid instead of covering the search panel or leaving the window.
+Verified in desktop Chrome at 1.49 with `elementFromPoint` across the
+overhang on both sides: the gap, then the neighbour, never the lifted tile;
+the frames of first, middle and last column tiles stayed inside the grid.
+The appearance indicator (`galleryOptions.vue`) widens both shapes for a
+two-digit count: "10" was 13.4px against 11.2px inside the tall shape.
+Tiles are placed through `--tile-x` and `--tile-y`
+as one translate; the frame scales around its own centre, or its outer
+edge in the side columns. `.post-masonry`
 isolates its stacking so
 a lifted tile never covers a popout. Popouts (`.popover`, the header modal,
 gallery options, the tag menu and suggestions, mobile gallery settings) use
