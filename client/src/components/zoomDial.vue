@@ -269,12 +269,12 @@ svg {
 .is-entering .dial-track { animation: fade-in 420ms var(--gallery-ease) 40ms both; }
 .is-entering .dial-pointer { animation: pointer-in 260ms var(--gallery-ease) both; }
 .is-entering .dial-readout { animation: readout-in 320ms var(--gallery-ease) 160ms both; }
-:global(.dial-anchor-leave-active) .dial-tick { animation: tick-draw 220ms ease-in var(--out) reverse both; }
-:global(.dial-anchor-leave-active) .dial-label,
-:global(.dial-anchor-leave-active) .dial-gem { animation: fade-in 160ms ease-in var(--out) reverse both; }
-:global(.dial-anchor-leave-active) .dial-track { animation: fade-in 300ms ease-in 120ms reverse both; }
-:global(.dial-anchor-leave-active) .dial-readout { animation: readout-in 220ms ease-in 250ms reverse both; }
-:global(.dial-anchor-leave-active) .dial-pointer { animation: pointer-in 200ms ease-in 320ms reverse both; }
+.dial-anchor-leave-active .dial-tick { animation: tick-draw 220ms ease-in var(--out) reverse both; }
+.dial-anchor-leave-active .dial-label,
+.dial-anchor-leave-active .dial-gem { animation: fade-in 160ms ease-in var(--out) reverse both; }
+.dial-anchor-leave-active .dial-track { animation: fade-in 300ms ease-in 120ms reverse both; }
+.dial-anchor-leave-active .dial-readout { animation: readout-in 220ms ease-in 250ms reverse both; }
+.dial-anchor-leave-active .dial-pointer { animation: pointer-in 200ms ease-in 320ms reverse both; }
 @keyframes tick-draw {
   from { stroke-dashoffset: 1; opacity: 0; }
   35% { opacity: 1; }
@@ -284,7 +284,7 @@ svg {
 @keyframes pointer-in { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: none; } }
 @keyframes readout-in { from { opacity: 0; transform: scale(0.7); } 70% { opacity: 1; transform: scale(1.06); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .is-entering *, :global(.dial-anchor-leave-active) * { animation: none !important; }
+  .is-entering *, .dial-anchor-leave-active .zoom-dial * { animation: none !important; }
 }
 .dial-readout.is-native rect { stroke: hsl(48deg 100% 88%); }
 </style>
