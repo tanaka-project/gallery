@@ -11,7 +11,7 @@ meta:
 </route>
 
 <script setup lang="ts">
-import axios from 'axios'
+import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, inject, ref, shallowRef, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute } from 'vue-router'
@@ -216,9 +216,7 @@ async function load(direction: Direction, attempt = 0) {
   } catch (reason) {
     if (ticket !== generation) return
     const delay = retryDelays[attempt]
-    const boardError = axios.isAxiosError(reason) ? reason : undefined
-    const transient = boardError?.code === 'ERR_NETWORK'
-    if (delay !== undefined && transient && route.name === 'posts') {
+    if (delay !== undefined && reason instanceof BoardNetworkError && route.name === 'posts') {
       loading.value = 'retrying'
       retryTimer = setTimeout(() => {
         if (route.name === 'posts') void load(direction, attempt + 1)
@@ -227,7 +225,7 @@ async function load(direction: Direction, attempt = 0) {
       return
     }
     failedDirection = direction
-    const response = boardError?.response
+    const response = reason instanceof BoardHttpError ? reason : undefined
     const data = response?.data
     const message = data && typeof data === 'object' && 'message' in data ? data.message : undefined
     error.value = response && response.status >= 400 && response.status < 500 && typeof message === 'string'

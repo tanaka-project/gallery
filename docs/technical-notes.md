@@ -192,17 +192,25 @@ terms intact and the board enforces its own query limits. A Tanaka session
 does not authenticate the browser to the upstream board. Testbooru account
 connections and favorites still use the server session and CSRF flow.
 
-Tanaka pins an npm archive built from the sibling zen-bridge repository for
-this prerelease. This lets a clean install and the Docker build use the
-same dependency before a registry release. The archive is generated with
-both TypeScript builds and `npm pack` in zen-bridge.
+Tanaka pins the ESM archive `zen-bridge-2.0.0-next.1.tgz` built with
+`npm pack` in the sibling zen-bridge repository. The archive builds its
+JavaScript and declarations before packing. Both repositories use native
+`fetch` for board reads. zen-bridge reports HTTP status and upstream payload
+on `BoardHttpError`. A failed transfer raises `BoardNetworkError`, which
+selects Tanaka's signed-in relay or allows the existing gallery retry.
+Autocomplete cancellation propagates its abort reason and leaves the relay
+preference alone. The relay uses the same-origin Tanaka session cookie.
 
-**Verified.** Package fixtures cover Danbooru2 and Moebooru list/detail
-normalization, Danbooru2 cursor queries and tag suggestions. The packaged adapter read the list, detail, cursor page and tag suggestions
-from live Testbooru. A guest search with three ordinary tags returned HTTP
-422 with an upstream message. Safebooru previously
-returned a Cloudflare challenge to a direct HTTP client. A live check of
-Konachan's Moebooru API returned HTTP 403.
+**Verified with fixtures.** zen-bridge tests cover both adapters, cursor
+queries, autocomplete cancellation, Danbooru Basic authentication and
+Moebooru password-hash authentication. With the new tarball installed,
+production Chromium preview recovered a guest search after a network failure,
+displayed an upstream 422 and a detail 404, and aborted a stale autocomplete
+without trying the relay. The signed-in fixture verified that the relay
+received the session cookie, kept upstream media URLs and remembered the
+relay for the browser session. Chromium mobile emulation covered returning
+from the detail to the gallery by touch. Go tests passed against an isolated
+local Postgres database after migration.
 
 **Open.** Verify Safebooru and Konachan from a real browser, including CORS,
 when selecting public presets. Konachan is available as a manually configured
@@ -490,9 +498,11 @@ opening a post and returning.
 
 The production service worker precaches the app shell and can reuse public
 post metadata and unfiltered gallery pages from the built-in board hosts. Account responses, tag searches and cursor pages stay outside that
-cache. Earlier production preview checks on localhost covered offline
-opening of the gallery and a previously loaded detail. Repeat those checks
-with the updated zen-bridge build.
+cache. A production Chromium preview with the native-fetch tarball
+reopened the gallery and a detail offline using pre-seeded public metadata
+fixtures. The service worker served the shell and both metadata responses
+from cache. Earlier localhost checks covered warming the cache by visiting
+the gallery and detail online.
 
 When the Tanaka API is unavailable and the board is reachable, zen-bridge
 can still read public metadata and the browser can still load board media.
