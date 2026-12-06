@@ -3,12 +3,15 @@ import { computed, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore, Mode } from '@/stores/ui'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useSignOut } from '@/modules/signOut'
+import { plainClick, returnToGallery } from '@/modules/galleryNavigation'
+import backIcon from '@/assets/gallery/back.svg'
 
 const authStore = useAuthStore()
 const uiState = useUiStore()
 const route = useRoute()
+const router = useRouter()
 const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
 function toggleUi(mode: Mode) {
@@ -29,6 +32,15 @@ function toggleUi(mode: Mode) {
 // unless the pins popout covers it. Elsewhere it is active only while open.
 const searchVisible = computed(() => route.name === 'posts' ? uiState.mode !== Mode.Home : uiState.mode === Mode.Search)
 
+const onPost = computed(() => route.name === 'post')
+const galleryLink = computed(() => ({ name: 'posts', query: route.query }))
+
+function backToGallery(event: MouseEvent) {
+  if (!plainClick(event)) return
+  event.preventDefault()
+  void returnToGallery(router, route)
+}
+
 watch(() => route.fullPath, () => { if (uiState.isOpen) uiState.close() })
 useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   if (event.key === 'Escape' && !event.defaultPrevented && uiState.isOpen) uiState.close()
@@ -44,6 +56,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
     <div class="header-blur" aria-hidden="true">
       <div v-for="i in 6" :key="i" :style="{ '--i': i - 1 }" />
     </div>
+    <div class="header-start">
     <div class="tanaka-floating-pill tanaka-floating-pill-flex-layout">
       <div v-thumb="'.mode-toggle-active'" class="tanaka-mode-toggles on-gradient">
         <button
@@ -69,6 +82,18 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
           <Icon name="mode-search" />
         </button>
       </div>
+    </div>
+    <Transition name="header-back">
+      <div v-if="onPost" class="tanaka-floating-pill header-back">
+        <div class="tanaka-mode-toggles on-gradient">
+          <RouterLink v-slot="{ href }" :to="galleryLink" custom>
+            <a class="button button-quiet button-icon" :href="href" aria-label="Back to posts" title="Back to posts" @click="backToGallery">
+              <img :src="backIcon" alt="">
+            </a>
+          </RouterLink>
+        </div>
+      </div>
+    </Transition>
     </div>
     <Navigation />
     <div class="auth">
@@ -174,12 +199,47 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   );
 }
 
+.header-start {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-self: start;
+}
+
 /* The pill hugs its buttons with the same gap on every side, so the
    highlight and the pill stay concentric. */
 .tanaka-floating-pill {
   height: auto;
-  align-self: center;
-  justify-self: start;
+}
+
+/* A one-button pill: the same gradient and inset as the mode pill, round. */
+.header-back img {
+  width: 1.25rem;
+  height: 1.25rem;
+  filter: drop-shadow(0 0 0.5em hsl(var(--accent)));
+}
+
+.header-back-enter-active,
+.header-back-leave-active {
+  transition: opacity 160ms var(--gallery-ease), transform 220ms var(--gallery-ease);
+}
+
+.header-back-enter-from,
+.header-back-leave-to {
+  opacity: 0;
+  transform: translateX(-0.75rem) scale(0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-back-enter-active,
+  .header-back-leave-active {
+    transition: opacity 120ms linear;
+  }
+
+  .header-back-enter-from,
+  .header-back-leave-to {
+    transform: none;
+  }
 }
 
 .tanaka-mode-toggles {

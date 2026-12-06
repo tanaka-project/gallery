@@ -4,7 +4,7 @@ import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { useUiStore, Mode } from '@/stores/ui'
 import { useRoute, useRouter } from 'vue-router'
-import { activePostTransition, galleryBack, galleryHandoff, transitionPost } from '@/modules/galleryNavigation'
+import { returnToGallery } from '@/modules/galleryNavigation'
 import backIcon from '@/assets/gallery/back.svg'
 
 import { Home, Search } from '@/components/panels'
@@ -30,13 +30,9 @@ const dock = ref<HTMLElement>()
 const searchTrigger = ref<HTMLButtonElement>()
 const safeProbe = ref<HTMLElement>()
 
-async function backToGallery() {
+function backToGallery() {
   uiState.close()
-  const handoff = galleryHandoff.value
-  const fromGallery = handoff?.post.id === Number(route.params.id) && handoff?.board === route.params.board
-  activePostTransition.value = fromGallery ? handoff?.post.id : undefined
-  await nextTick()
-  void transitionPost(() => galleryBack(router, { name: 'posts', query: route.query })).catch(() => {})
+  void returnToGallery(router, route)
 }
 
 watch(() => route.name, () => { if (uiState.isOpen) uiState.close() })
