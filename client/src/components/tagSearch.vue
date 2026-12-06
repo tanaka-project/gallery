@@ -176,7 +176,7 @@ const groups = computed(() => tagCategories.map((category) => ({
   suggestions: suggestions.value.filter((suggestion) => suggestion.category === category.id)
 })).filter((group) => group.suggestions.length > 0))
 const options = computed(() => groups.value.flatMap((group) => group.suggestions))
-const historyOptions = computed(() => historyLoading.value ? [] : history.value)
+const historyOptions = computed(() => historyLoading.value ? [] : history.value.filter((item) => item.tags))
 const optionCount = computed(() => historyOpen.value ? historyOptions.value.length : suggest.value ? options.value.length : 0)
 const expanded = computed(() => optionCount.value > 0)
 const activeOption = computed(() => !historyOpen.value && expanded.value ? options.value[activeIndex.value] : undefined)
@@ -309,6 +309,12 @@ function addTag(value = input.value) {
   clearInput()
   error.value = ''
   return true
+}
+
+function addHistoryTags(item: SavedSearch) {
+  closeHistory()
+  for (const tag of parseTagQuery(item.tags)) addTag(tag)
+  field.value?.focus()
 }
 
 function chooseSuggestion(suggestion: TagSuggestion) {
@@ -446,7 +452,8 @@ function keydown(event: KeyboardEvent) {
   if (event.key === 'Enter') {
     event.preventDefault()
     if (historyOpen.value) {
-      if (historyOptions.value[activeIndex.value]) recallSearch(activeIndex.value)
+      const item = historyOptions.value[activeIndex.value]
+      if (item) addHistoryTags(item)
     } else if (recalled.value || !input.value.trim()) void search()
     else if (activeOption.value) chooseSuggestion(activeOption.value)
     else addTag()
@@ -700,7 +707,7 @@ async function search() {
         @mousedown.prevent
         @click="toggleHistory"
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 4v5h5m-5 0a9 9 0 1 1 .5 7m8.5-9v5l3 2" />
         </svg>
       </button>
@@ -720,7 +727,7 @@ async function search() {
             tabindex="-1"
             :aria-selected="index === activeIndex"
             @mousedown.prevent
-            @click="recallSearch(index); field?.focus()"
+            @click="addHistoryTags(item)"
           >
             {{ searchLabel(item) }}
             <small>{{ [boardLabel(item.board), searchFiltersLabel(item)].filter(Boolean).join(' · ') }}</small>
@@ -1223,10 +1230,11 @@ async function search() {
   height: 2.75rem;
   border-radius: 50%;
   outline-offset: -2px;
+  color: #777;
 }
 
 .search-history[aria-expanded='true'] {
-  background: hsl(var(--primary-dark) / 20%);
+  background: rgb(0 0 0 / 8%);
 }
 
 .search-history svg {

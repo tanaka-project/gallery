@@ -285,12 +285,14 @@ the arrow toward the added tags available as soon as the field gets focus.
 On desktop, ↑ recalls queries newest first, ↓ steps back toward the empty
 field, and Escape clears the recalled query. On the mobile dock, ↑ still
 focuses the added tags. The history list uses the tag autocomplete's layout
-and keyboard selection. Selecting an entry fills the field with editable tag
-syntax. Enter submits it with the saved board and criteria.
+and keyboard selection. Selecting an entry adds its tags to the current
+search through the same path as confirming each tag individually. The current
+board and criteria stay in place. Desktop arrow recall fills the field with
+editable tag syntax and Enter submits it with the saved board and criteria.
 
 **Verified.** Chromium with simulated activity and board responses covered
-desktop history traversal, selection with the keyboard and mouse, edited tags
-with the saved board and criteria, and guest tag suggestions. The simulated
+desktop history traversal, adding tags with the keyboard and mouse, keeping
+the current board when adding tags, and guest tag suggestions. The simulated
 phone viewport covered ↑ into added tags, touch selection from history, and
 return to the gallery. Physical iPhone Safari remains open.
 
