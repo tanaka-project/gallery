@@ -81,7 +81,7 @@ const image = computed(() => {
   if (!files) return undefined
   return files.sample || (video.value ? undefined : files.full) || files.preview
 })
-const zoom = usePinchZoom(stage, mediaImage)
+const zoom = usePinchZoom(stage, mediaImage, () => post.value?.dimensions.width)
 const zoomed = zoom.zoomed
 const uiState = useUiStore()
 

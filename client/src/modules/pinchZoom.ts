@@ -12,8 +12,13 @@ import { useEventListener } from '@vueuse/core'
 interface Point { x: number; y: number }
 interface Box { left: number; top: number; width: number; height: number }
 
-const maxScale = 8
-const toggleScale = 2.5
+const minScale = 8
+// A click or double tap zooms to the original's native size: one image pixel
+// per device pixel, so the original shows at full quality. Never less than
+// 2×, which still helps when the fitted image is already close to native
+// (small originals, a phone at 3× density). Without a known size, 2.5×.
+const fallbackScale = 2.5
+const minToggleScale = 2
 
 // A mouse wheel moves in whole notches: lines in Firefox, multiples of 120 in
 // the legacy delta elsewhere. Trackpads scroll in small pixel steps.
@@ -23,7 +28,11 @@ function fromMouseWheel(event: WheelEvent) {
   return !event.deltaX && Boolean(legacy) && Math.abs(legacy!) % 120 === 0
 }
 
-export function usePinchZoom(stage: Ref<HTMLElement | undefined>, image: Ref<HTMLElement | undefined>) {
+export function usePinchZoom(
+  stage: Ref<HTMLElement | undefined>,
+  image: Ref<HTMLElement | undefined>,
+  nativeWidth: () => number | undefined = () => undefined
+) {
   const scale = ref(1)
   const offset = ref<Point>({ x: 0, y: 0 })
   const gesturing = ref(false)
@@ -69,10 +78,21 @@ export function usePinchZoom(stage: Ref<HTMLElement | undefined>, image: Ref<HTM
     }
   }
 
+  /** The scale that shows the original one image pixel per device pixel. */
+  function nativeScale(box: Box) {
+    const width = nativeWidth()
+    return width && box.width ? width / (box.width * window.devicePixelRatio) : undefined
+  }
+
+  // Pinch and wheel reach 8×, or native size when that is further.
+  function maxScale(box: Box) {
+    return Math.max(minScale, nativeScale(box) ?? 0)
+  }
+
   function zoomAt(point: Point, nextScale: number) {
     const box = base()
     if (!box) return
-    const target = Math.min(maxScale, Math.max(1, nextScale))
+    const target = Math.min(maxScale(box), Math.max(1, nextScale))
     const localX = (point.x - box.left - offset.value.x) / scale.value
     const localY = (point.y - box.top - offset.value.y) / scale.value
     offset.value = clamp({ x: point.x - box.left - localX * target, y: point.y - box.top - localY * target }, target, box)
@@ -94,7 +114,8 @@ export function usePinchZoom(stage: Ref<HTMLElement | undefined>, image: Ref<HTM
     if (zoomed.value) return reset()
     const box = base()
     if (!box) return
-    zoomAt(point ?? { x: box.left + box.width / 2, y: box.top + box.height / 2 }, toggleScale)
+    const native = nativeScale(box)
+    zoomAt(point ?? { x: box.left + box.width / 2, y: box.top + box.height / 2 }, native ? Math.max(minToggleScale, native) : fallbackScale)
   }
 
   // Touch and pen: two pointers pinch, one pointer pans a zoomed image.

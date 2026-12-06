@@ -315,6 +315,15 @@ column stayed at its offset after the resolution click, and the note went from
 Sample to Original. **Open:** the scroll-to-stage path on a phone, and the
 line during a slow original download (the test original was cached).
 
+**Changed (2026-12-06).** Click, double tap and the resolution button no
+longer zoom to a fixed 2.5×. They zoom to the original's native size, one
+image pixel per device pixel (`width / (fitted width × devicePixelRatio)`),
+so the original shows at full quality; at least 2×, for originals already
+near native when fitted, and 2.5× when the board reports no size. Pinch and
+wheel reach 8×, or native size when that is further. **Verified** in Yab at
+DPR 2: a 3957px original zoomed to 3.81× and measured 3956 device pixels
+wide; a 1112px original (native 1.05×) took the 2× floor.
+
 ## Masonry, pagination, and preserving position
 
 **Observed.** Saving a page number in the URL restored an offset into a live
