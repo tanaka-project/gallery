@@ -107,6 +107,18 @@ const options = computed(() => groups.value.flatMap((group) => group.suggestions
 const expanded = computed(() => suggest.value && options.value.length > 0)
 const activeOption = computed(() => expanded.value ? options.value[activeIndex.value] : undefined)
 
+// Everything that only applies on submit. While it differs from the search
+// the route last applied, the field pulses to ask for another search. Blur
+// and on apply at once, so only a rating turned off or back on counts.
+const pendingKey = computed(() => JSON.stringify([
+  selectedBoard.value, terms.value, sort.value, String(width.value), String(height.value), ratings.value
+]))
+const appliedKey = ref('')
+const stale = computed(() => pendingKey.value !== appliedKey.value)
+// Each change restarts the pulse by swapping between two identical animations.
+const pulseFlip = ref(false)
+watch(pendingKey, () => { pulseFlip.value = !pulseFlip.value })
+
 watch(
   () => [route.query.board, route.query.tags, route.query.sort, route.query.width, route.query.height],
   () => {
@@ -122,6 +134,7 @@ watch(
     excludeNext.value = false
     openMenu.value = undefined
     error.value = ''
+    appliedKey.value = pendingKey.value
   },
   { immediate: true }
 )
@@ -427,7 +440,7 @@ async function search() {
 
     <div class="tag-entry">
     <Teleport defer :to="props.inputTarget ?? 'body'" :disabled="!props.inputTarget">
-    <div class="tag-input" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext }">
+    <div class="tag-input" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip }">
       <button
         class="icon-button exclude-toggle"
         type="button"
@@ -841,6 +854,55 @@ async function search() {
   color: inherit;
 }
 
+/* The search would change: a soft glow swells from under the search icon
+   and fades, inside the field. It is a background layer, so it stays under
+   the icon and text and inside the pill's shape. */
+@property --stale-radius {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --stale-alpha {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+.tag-input {
+  /* the centre of the 44px search button */
+  --stale-x: calc(100% - 24px);
+}
+.tag-input.is-stale {
+  background:
+    radial-gradient(
+      circle at var(--stale-x) 50%,
+      hsl(var(--primary-light) / calc(var(--stale-alpha) * 0.6)) 0,
+      hsl(var(--primary-light) / calc(var(--stale-alpha) * 0.25)) calc(var(--stale-radius) * 0.55),
+      transparent var(--stale-radius)
+    ),
+    hsl(var(--neutral-light));
+  animation: stale-pulse-a 2.4s ease-out infinite;
+}
+.tag-input.is-stale.pulse-flip {
+  animation-name: stale-pulse-b;
+}
+@keyframes stale-pulse-a {
+  0% { --stale-radius: 0.5rem; --stale-alpha: 0; }
+  35% { --stale-alpha: 1; }
+  100% { --stale-radius: 9rem; --stale-alpha: 0; }
+}
+@keyframes stale-pulse-b {
+  0% { --stale-radius: 0.5rem; --stale-alpha: 0; }
+  35% { --stale-alpha: 1; }
+  100% { --stale-radius: 9rem; --stale-alpha: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tag-input.is-stale {
+    animation: none;
+    --stale-radius: 5rem;
+    --stale-alpha: 0.6;
+  }
+}
+
 /* In the mobile pill the visible shape is the 60px pill around this 48px
    field, so the 44px buttons sit 8px from its ends, as from its top and
    bottom. */
@@ -849,6 +911,7 @@ async function search() {
   min-height: 3rem;
   width: 100%;
   padding-inline: 8px;
+  --stale-x: calc(100% - 30px);
 }
 .exclude-toggle {
   flex: none;
