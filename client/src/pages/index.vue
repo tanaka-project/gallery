@@ -308,6 +308,7 @@ watch(() => uiState.isOpen, (open) => {
         :board="board?.key ?? ''"
         :gap="gap"
         :restore="restore"
+        :start="!canLoadEarlier"
         @position="savePosition"
         @restored="restore = undefined"
         @more="load('more')"
