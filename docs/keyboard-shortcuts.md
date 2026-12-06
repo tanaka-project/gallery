@@ -136,7 +136,7 @@ In the field:
 | Key | Action | Status |
 | --- | --- | --- |
 | `↑` / `↓` | Move through suggestions | exists |
-| `↓` | With the field empty and no suggestions open: focus the first added tag | new |
+| `↓` (desktop) / `↑` (phone dock) | With the field empty and no suggestions open: focus the added tag nearest the field. The arrow points toward the list: below the field on desktop, above it in the phone's search dock | new |
 | `Enter` | Add the highlighted suggestion, or run the search | exists |
 | `Esc` | Close suggestions; then leave the field; then close Search | exists (first step) |
 | ctrl/⌘+`Enter` | Run the search with the current criteria | new |
@@ -147,7 +147,7 @@ arrow keys do not fire there:
 
 | Key | Action | Status |
 | --- | --- | --- |
-| `↓` / `↑` | Next / previous tag; past either end, back to the field | new |
+| `↓` / `↑` | Move through the tags as they appear on screen; the arrow back toward the field from the tag next to it returns to the field | new |
 | `Delete` / `Backspace` | Remove the tag; focus moves to the next tag, or to the field when none is left | new key (remove button) |
 | `e` | Toggle exclusion (`tag` ↔ `-tag`) | new key (Exclude / Include in the tag's menu) |
 | `Enter` | Edit: the tag returns to the field as text (with its `-` when excluded), and on Enter it goes back to the same place in the list | new |
