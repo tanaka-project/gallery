@@ -51,11 +51,11 @@ once.
 
 Signed-in users can connect a board account under **Account** in
 Preferences: a Danbooru2 username and API key, or a Konachan or yande.re
-username and password. Tanaka stores only the encrypted key or the board's
-password hash. **Sync favorites** imports the board's favorites and saves new
-Tanaka favorites to the board too. Danbooru currently answers the Tanaka
-server with a Cloudflare challenge, so account features there do not work yet
-(see the technical notes).
+username and password. The browser encrypts the key, or the board's password
+hash, with a key derived from the Tanaka password before saving it. The
+server cannot decrypt it. **Sync favorites** imports the board's favorites
+and saves new Tanaka favorites to the board too. Danbooru2 requests go from
+the browser, and Moebooru requests go through the server.
 
 ## Local development
 
@@ -70,9 +70,8 @@ Run the Laravel Go backend alongside the Vue client. The client proxies
 3. Create or sign in to a Tanaka account. Board accounts are connected in
    **Preferences**.
 
-Tanaka stores sessions in Postgres and encrypts board API keys and password
-hashes in the account's connection rows. Keep the same `APP_KEY` across
-restarts. Signing out ends the current session. Removing a board or
+Tanaka stores sessions in Postgres. Board secrets arrive already encrypted by
+the browser. Keep the same `APP_KEY` across restarts. Signing out ends the current session. Removing a board or
 disconnecting its account deletes the stored secret.
 
 Signed-in users can add posts to an album from either board's post detail.

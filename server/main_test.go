@@ -29,29 +29,26 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	var mu sync.Mutex
 	writes := 0
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		name, key, _ := r.BasicAuth()
-		if name != "example" || key != "test-key" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
 		w.Header().Set("Content-Type", "application/json")
+		query := r.URL.Query()
 		mu.Lock()
 		defer mu.Unlock()
 		switch r.Method + " " + r.URL.Path {
-		case "GET /profile.json":
-			_, _ = w.Write([]byte(`{"id":73,"name":"example"}`))
-		case "GET /favorites.json":
-			if r.URL.Query().Get("search[user_id]") != "73" {
-				t.Errorf("favorites weren't scoped to the connected user: %s", r.URL)
+		case "GET /user.json":
+			_, _ = w.Write([]byte(`[{"id":73,"name":"example"}]`))
+		case "GET /post.json":
+			if query.Get("password_hash") != "test-hash" {
+				w.WriteHeader(http.StatusForbidden)
+				return
 			}
-			_, _ = w.Write([]byte(`[{"post_id":41}]`))
-		case "POST /favorites.json":
+			_, _ = w.Write([]byte(`[{"id":41}]`))
+		case "POST /post/vote.json":
+			if query.Get("password_hash") != "test-hash" || query.Get("id") != "123" {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
 			writes++
-			w.WriteHeader(http.StatusCreated)
-			_, _ = w.Write([]byte(`{"post_id":123}`))
-		case "DELETE /favorites/123.json":
-			writes++
-			w.WriteHeader(http.StatusNoContent)
+			_, _ = w.Write([]byte(`{"success":true}`))
 		default:
 			t.Errorf("unexpected board endpoint: %s %s", r.Method, r.URL)
 			http.NotFound(w, r)
@@ -119,14 +116,22 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 		t.Fatalf("a new account did not start with the default boards: %+v", boards)
 	}
 
-	boardInput := fmt.Sprintf(`{"base":%q,"family":"danbooru2"}`, upstream.URL)
+	boardInput := fmt.Sprintf(`{"base":%q,"family":"moebooru"}`, upstream.URL)
 	if board := call(first, "POST", profile+"/boards", boardInput, http.StatusOK); board["key"] != key {
 		t.Fatalf("the board was saved under another key: %v", board)
 	}
-	call(first, "POST", profile+"/boards", fmt.Sprintf(`{"base":%q,"family":"moebooru"}`, upstream.URL), http.StatusConflict)
-	call(first, "PUT", boardPath+"/account", `{"username":"example","key":"wrong"}`, http.StatusUnauthorized)
-	call(second, "PUT", boardPath+"/account", `{"username":"example","key":"test-key"}`, http.StatusNotFound)
-	if data := call(first, "PUT", boardPath+"/account", `{"username":"example","key":"test-key"}`, http.StatusOK); data["username"] != "example" {
+	call(first, "POST", profile+"/boards", fmt.Sprintf(`{"base":%q,"family":"danbooru2"}`, upstream.URL), http.StatusConflict)
+	call(first, "POST", accountPrefix+"/confirm-password", `{"password":"wrong"}`, http.StatusUnauthorized)
+	call(first, "POST", accountPrefix+"/confirm-password", fmt.Sprintf(`{"password":%q}`, password), http.StatusOK)
+	call(first, "PUT", profile+"/vault", `{"salt":"c2FsdHNhbHRzYWx0c2FsdA","iterations":600000,"check":"sealed"}`, http.StatusOK)
+	if data := call(first, "PUT", profile+"/vault", `{"salt":"b3RoZXJvdGhlcm90aGVy","iterations":600000,"check":"other"}`, http.StatusOK); data["vault"].(map[string]any)["check"] != "sealed" {
+		t.Fatalf("a second vault replaced the first: %v", data)
+	}
+	if data := call(second, "GET", profile+"/vault", "", http.StatusOK); data["vault"] != nil {
+		t.Fatalf("second user sees the first user's vault: %v", data)
+	}
+	call(second, "PUT", boardPath+"/account", `{"username":"example","secret":"sealed-hash"}`, http.StatusNotFound)
+	if data := call(first, "PUT", boardPath+"/account", `{"username":"example","secret":"sealed-hash"}`, http.StatusOK); data["username"] != "example" || data["secret"] != "sealed-hash" {
 		t.Fatalf("wrong connected user: %v", data)
 	}
 	call(first, "PUT", favoritePath, `{"favorite":true}`, http.StatusOK)
@@ -134,11 +139,13 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 		t.Fatal("a favorite was written to a board without sync")
 	}
 	call(first, "PUT", favoritePath, `{"favorite":false}`, http.StatusOK)
-	if data := call(first, "PUT", boardPath+"/account/sync", `{"enabled":true}`, http.StatusOK); data["imported"] != float64(1) {
+	call(first, "PUT", boardPath+"/account/sync", `{"enabled":true}`, http.StatusOK)
+	call(first, "POST", boardPath+"/account/sync", `{"secret":"wrong"}`, http.StatusUnauthorized)
+	if data := call(first, "POST", boardPath+"/account/sync", `{"secret":"test-hash"}`, http.StatusOK); data["imported"] != float64(1) {
 		t.Fatalf("board favorites were not imported: %v", data)
 	}
-	call(first, "PUT", favoritePath, `{"favorite":true}`, http.StatusOK)
-	call(first, "PUT", favoritePath, `{"favorite":true}`, http.StatusOK)
+	call(first, "PUT", favoritePath, `{"favorite":true,"secret":"test-hash"}`, http.StatusOK)
+	call(first, "PUT", favoritePath, `{"favorite":true,"secret":"test-hash"}`, http.StatusOK)
 	if data := call(second, "GET", favoritePath, "", http.StatusOK); data["favorite"] != false {
 		t.Fatalf("second user sees the first user's favorite: %v", data)
 	}
@@ -198,7 +205,8 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	call(fresh, "POST", accountPrefix+"/login", string(login), http.StatusOK)
 	boards := listBoards(fresh)
 	last := boards[len(boards)-1]
-	if len(boards) != len(defaultBoards)+1 || last.Key != key || last.Account == nil || last.Account.Username != "example" || !last.Account.SyncFavorites {
+	if len(boards) != len(defaultBoards)+1 || last.Key != key || last.Account == nil || last.Account.Username != "example" ||
+		!last.Account.SyncFavorites || last.Account.Secret != "sealed-hash" || last.Account.UserID != 73 {
 		t.Fatalf("the board account did not survive a fresh session: %+v", boards)
 	}
 	if data := call(fresh, "GET", favoritePath, "", http.StatusOK); data["favorite"] != true {
@@ -214,12 +222,12 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 		t.Fatalf("activity after restart was incorrect: %v", data)
 	}
 	call(first, "PUT", activityPath+"/pin", unpin, http.StatusOK)
-	call(first, "PUT", favoritePath, `{"favorite":false}`, http.StatusOK)
+	call(first, "PUT", favoritePath, `{"favorite":false,"secret":"test-hash"}`, http.StatusOK)
 	mu.Lock()
 	count := writes
 	mu.Unlock()
 	if count != 2 {
-		t.Fatalf("expected one board add and one removal, got %d writes", count)
+		t.Fatalf("expected one board vote and one removal, got %d writes", count)
 	}
 	publicView := call(anonymous, "GET", sharedPath, "", http.StatusOK)
 	if items := publicView["items"].([]any); len(items) != 2 || publicView["shareToken"] != nil || publicView["id"] != nil {
@@ -233,6 +241,7 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	}
 	call(first, "DELETE", boardPath, "", http.StatusOK)
 	call(first, "PUT", boardPath+"/account/sync", `{"enabled":true}`, http.StatusNotFound)
+	call(first, "POST", boardPath+"/account/sync", `{"secret":"test-hash"}`, http.StatusNotFound)
 	if data := call(first, "GET", favoritePath, "", http.StatusOK); data["favorite"] != false {
 		t.Fatalf("favorite state changed after removing the board: %v", data)
 	}
@@ -276,8 +285,8 @@ func (c *browserClient) call(t *testing.T, origin, method, path, body string, st
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Contains(raw, []byte("test-key")) {
-		t.Fatal("API key escaped the server")
+	if bytes.Contains(raw, []byte("test-hash")) {
+		t.Fatal("a board password hash escaped the server")
 	}
 	var payload map[string]any
 	if err := json.Unmarshal(raw, &payload); err != nil {

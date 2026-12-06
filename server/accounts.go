@@ -54,6 +54,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_05_000005_create_gallery_activity", Run: createActivity},
 	{Name: "2026_12_05_000006_create_profile_boards", Run: createProfileBoards},
 	{Name: "2026_12_06_000007_board_keys", Run: migrateBoardKeys},
+	{Name: "2026_12_06_000008_account_vaults", Run: createAccountVaults},
 }
 
 type accountInput struct {
@@ -127,4 +128,24 @@ func logoutAccount(r *web.Request) *web.Response {
 		return problem(http.StatusInternalServerError, "Could not sign out.")
 	}
 	return currentAccount(r)
+}
+
+// confirmPassword lets a signed-in browser re-derive its vault key after the
+// session was restored without a password.
+func confirmPassword(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
+	var input struct {
+		Password string `json:"password"`
+	}
+	if err := r.JSONInto(&input); err != nil || input.Password == "" || len(input.Password) > 72 {
+		return problem(http.StatusBadRequest, "Enter your password.")
+	}
+	if !hash.Check(input.Password, user.Password) {
+		return problem(http.StatusUnauthorized, "The password is incorrect.")
+	}
+	return web.JSON(map[string]bool{"confirmed": true})
 }

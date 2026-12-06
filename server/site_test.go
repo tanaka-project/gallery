@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -39,6 +40,9 @@ func TestSiteHandler(t *testing.T) {
 		handler.ServeHTTP(rec, req)
 		if rec.Code != tc.status || rec.Header().Get("Cache-Control") != tc.cache {
 			t.Errorf("%s %s: got status %d, cache %q", tc.method, tc.url, rec.Code, rec.Header().Get("Cache-Control"))
+		}
+		if strings.HasSuffix(tc.url, "/posts/357") && !strings.Contains(rec.Header().Get("Content-Security-Policy"), "script-src 'self'") {
+			t.Errorf("the app page was served without a script policy")
 		}
 	}
 }

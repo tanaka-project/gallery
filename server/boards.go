@@ -66,9 +66,13 @@ type profileBoard struct {
 	Family string `json:"family"`
 }
 
+// boardAccountSummary is returned only to the owner. Secret is the
+// browser-encrypted credential, which the server cannot read.
 type boardAccountSummary struct {
 	Username      string `json:"username"`
+	UserID        int64  `json:"userId"`
 	SyncFavorites bool   `json:"syncFavorites"`
+	Secret        string `json:"secret"`
 }
 
 type boardListEntry struct {
@@ -81,7 +85,9 @@ type boardListRow struct {
 	Base          string
 	Family        string
 	Username      *string
+	UserID        *int64
 	SyncFavorites *bool
+	Secret        *string
 }
 
 func createProfileBoards(ctx context.Context) error {
@@ -130,7 +136,9 @@ func registerProfileBoardRoutes(route *routing.Router) {
 	accounts.Put("/boards/{board}/account", connectBoardAccount)
 	accounts.Delete("/boards/{board}/account", disconnectBoardAccount)
 	accounts.Put("/boards/{board}/account/sync", setFavoriteSync)
-	accounts.Post("/boards/{board}/account/sync", syncFavoritesNow)
+	accounts.Post("/boards/{board}/account/sync", importBoardFavorites)
+	profile.Get("/vault", readVault)
+	profile.Put("/vault", createVault)
 	profile.Get("/favorites", listProfileFavorites)
 	profile.Get("/favorites/{board}/{post}", readProfileFavorite)
 	profile.Middleware(middleware.ThrottlePerMinute(60).WithBucket("favorite")).Put("/favorites/{board}/{post}", writeProfileFavorite)
@@ -138,7 +146,8 @@ func registerProfileBoardRoutes(route *routing.Router) {
 
 func userBoards(ctx context.Context, userID int64) ([]boardListEntry, error) {
 	rows, err := db.Select[boardListRow](ctx, `
-		select b.key, b.base, b.family, c.board_username as username, c.sync_favorites
+		select b.key, b.base, b.family, c.board_username as username, c.board_user_id as user_id,
+			c.sync_favorites, c.encrypted_key as secret
 		from profile_boards b
 		left join board_connections c on c.user_id = b.user_id and c.board = b.key
 		where b.user_id = ? order by b.created_at, b.base
@@ -150,7 +159,8 @@ func userBoards(ctx context.Context, userID int64) ([]boardListEntry, error) {
 	for _, row := range rows {
 		entry := boardListEntry{profileBoard: profileBoard{Key: row.Key, Base: row.Base, Family: row.Family}}
 		if row.Username != nil {
-			entry.Account = &boardAccountSummary{Username: *row.Username, SyncFavorites: row.SyncFavorites != nil && *row.SyncFavorites}
+			entry.Account = &boardAccountSummary{Username: *row.Username, UserID: *row.UserID,
+				SyncFavorites: row.SyncFavorites != nil && *row.SyncFavorites, Secret: *row.Secret}
 		}
 		boards = append(boards, entry)
 	}
@@ -238,23 +248,25 @@ func listProfileFavorites(r *web.Request) *web.Response {
 }
 
 func readProfileFavorite(r *web.Request) *web.Response {
-	return profileFavorite(r, nil)
+	return profileFavorite(r, nil, "")
 }
 
 func writeProfileFavorite(r *web.Request) *web.Response {
 	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
 	var input struct {
-		Favorite *bool `json:"favorite"`
+		Favorite *bool  `json:"favorite"`
+		Secret   string `json:"secret"`
 	}
 	if err := r.JSONInto(&input); err != nil || input.Favorite == nil {
 		return problem(http.StatusBadRequest, "Specify whether to favorite this post.")
 	}
-	return profileFavorite(r, input.Favorite)
+	return profileFavorite(r, input.Favorite, input.Secret)
 }
 
-// A favorite on a board with favorite sync is written to the board first, so a
-// rejected board write leaves both sides unchanged.
-func profileFavorite(r *web.Request, wanted *bool) *web.Response {
+// With favorite sync on a Moebooru board, the vote is cast here first with the
+// password hash the browser sent, so a rejected vote leaves both sides
+// unchanged. Danbooru2 boards are written by the browser before this call.
+func profileFavorite(r *web.Request, wanted *bool, secret string) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
 		return loginRequired()
@@ -270,13 +282,15 @@ func profileFavorite(r *web.Request, wanted *bool) *web.Response {
 	}
 	current := err == nil
 	if wanted != nil && *wanted != current {
-		account, err := syncedAccount(r.Context(), user.ID, board)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return profileBoardProblem()
-		}
-		if err == nil {
-			if err := account.setFavorite(r.Context(), postID, *wanted); err != nil {
-				return boardAccountProblem(err, board)
+		if validSecret(secret) {
+			account, synced, err := moebooruAccount(r.Context(), user.ID, board, secret)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return profileBoardProblem()
+			}
+			if err == nil && synced && account.board.Family == "moebooru" {
+				if err := account.setFavorite(r.Context(), postID, *wanted); err != nil {
+					return boardAccountProblem(err, board)
+				}
 			}
 		}
 		if *wanted {

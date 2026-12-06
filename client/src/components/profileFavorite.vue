@@ -3,10 +3,9 @@ import { onMounted, ref } from 'vue'
 import heart from '@/assets/favorite-heart.svg'
 import compactHeart from '@/assets/gallery/favorite-compact.svg'
 import { tanakaRequest } from '@/modules/tanakaApi'
-import { useAuthStore } from '@/stores/auth'
+import { writeFavorite } from '@/modules/boardAccounts'
 
 const props = defineProps<{ board: string; postId: number; compact?: boolean; synced?: boolean; boardName?: string }>()
-const auth = useAuthStore()
 const favorite = ref<boolean>()
 const pending = ref(false)
 const error = ref('')
@@ -18,7 +17,7 @@ async function update() {
   try {
     const state = favorite.value === undefined
       ? await tanakaRequest<{ favorite: boolean }>(path)
-      : await tanakaRequest<{ favorite: boolean }>(path, 'PUT', { favorite: !favorite.value }, auth.csrfToken)
+      : { favorite: await writeFavorite(props.board, props.postId, !favorite.value) }
     favorite.value = state.favorite
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Could not load or update this favorite.'

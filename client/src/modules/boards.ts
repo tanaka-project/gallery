@@ -4,13 +4,17 @@ import ZenBridge, { Danbooru2, Moebooru } from 'zen-bridge'
 import { DanbooruBoard, type Post, type PostCursor } from '@/modules/safebooru'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
+import { loadVault, lockVault } from '@/modules/vault'
 import { ratingTerms, type SearchFilters } from '@/modules/searchQuery'
 
 export type BoardFamily = 'danbooru2' | 'moebooru'
 
 export interface BoardAccount {
   username: string
+  userId: number
   syncFavorites: boolean
+  /** Encrypted in the browser with the vault key; see vault.ts. */
+  secret: string
 }
 
 // A board is named by its key: the host, plus any path with "/" written as
@@ -62,10 +66,14 @@ export const boardCatalog = [
 
 const defaultKeys = ['safebooru.donmai.us', 'danbooru.donmai.us']
 
-// Moebooru boards that Tanaka can sign in to (it must know the password salt).
-const moebooruSignIn = new Set(['konachan.net', 'konachan.com', 'yande.re'])
+// Moebooru boards hash the password with a site-specific salt before sending it.
+export const moebooruSalts: Record<string, string> = {
+  'konachan.com': 'So-I-Heard-You-Like-Mupkids-?--{}--',
+  'konachan.net': 'So-I-Heard-You-Like-Mupkids-?--{}--',
+  'yande.re': 'choujin-steiner--{}--'
+}
 export function canConnectAccount(board: BoardDefinition) {
-  return board.family === 'danbooru2' || moebooruSignIn.has(board.key.split('~')[0])
+  return board.family === 'danbooru2' || board.key.split('~')[0] in moebooruSalts
 }
 
 export function boardLabel(key: string) {
@@ -331,7 +339,9 @@ export function watchBoardProfile() {
     if (id === undefined) {
       accountList.value = false
       savedBoards.value = readGuestBoards()
+      void lockVault()
     } else {
+      void loadVault(id)
       void loadBoardProfile()
     }
   }, { immediate: true, flush: 'sync' })
@@ -392,43 +402,9 @@ export async function removeBoard(key: string) {
   if (!auth) writeGuestBoards(savedBoards.value)
 }
 
-function accountPath(key: string) {
-  return '/profile/boards/' + encodeURIComponent(key) + '/account'
-}
-
-function updateAccount(key: string, account: BoardAccount | undefined) {
+export function updateAccount(key: string, account: BoardAccount | undefined) {
   const board = savedBoards.value.find((item) => item.key === key)
   if (board) replaceBoard({ ...board, account })
-}
-
-export async function connectBoardAccount(key: string, username: string, secret: string) {
-  const auth = signedIn()
-  if (!auth) throw new Error('Sign in to Tanaka to connect a board account.')
-  const account = await tanakaRequest<BoardAccount>(accountPath(key), 'PUT', { username, key: secret }, auth.csrfToken)
-  updateAccount(key, account)
-  return account
-}
-
-export async function disconnectBoardAccount(key: string) {
-  const auth = signedIn()
-  if (!auth) return
-  await tanakaRequest(accountPath(key), 'DELETE', undefined, auth.csrfToken)
-  updateAccount(key, undefined)
-}
-
-export async function setFavoriteSync(key: string, enabled: boolean) {
-  const auth = signedIn()
-  if (!auth) throw new Error('Sign in to Tanaka to sync favorites.')
-  const result = await tanakaRequest<{ syncFavorites: boolean; imported: number }>(accountPath(key) + '/sync', 'PUT', { enabled }, auth.csrfToken)
-  const board = savedBoards.value.find((item) => item.key === key)
-  if (board?.account) updateAccount(key, { ...board.account, syncFavorites: result.syncFavorites })
-  return result.imported
-}
-
-export async function syncFavoritesNow(key: string) {
-  const auth = signedIn()
-  if (!auth) throw new Error('Sign in to Tanaka to sync favorites.')
-  return (await tanakaRequest<{ imported: number }>(accountPath(key) + '/sync', 'POST', undefined, auth.csrfToken)).imported
 }
 
 async function detectDirect(base: string): Promise<BoardFamily> {

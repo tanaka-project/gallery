@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -46,64 +45,6 @@ func allowLoopbackBoards(t *testing.T) {
 	})
 }
 
-func TestDanbooruAccount(t *testing.T) {
-	writes := []string{}
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if name, key, _ := r.BasicAuth(); name != "example" || key != "test-key" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		switch r.Method + " " + r.URL.Path {
-		case "GET /profile.json":
-			_, _ = w.Write([]byte(`{"id":73,"name":"example"}`))
-		case "GET /favorites.json":
-			if r.URL.Query().Get("search[user_id]") != "73" {
-				http.Error(w, "unscoped", http.StatusBadRequest)
-				return
-			}
-			_, _ = w.Write([]byte(`[{"post_id":9},{"post_id":4}]`))
-		case "POST /favorites.json":
-			var body map[string]int64
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			writes = append(writes, "add", string(rune('0'+body["post_id"])))
-			w.WriteHeader(http.StatusUnprocessableEntity)
-			_, _ = w.Write([]byte(`{"message":"You have already favorited this post"}`))
-		case "DELETE /favorites/5.json":
-			writes = append(writes, "remove")
-			w.WriteHeader(http.StatusNoContent)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer upstream.Close()
-	allowLoopbackBoards(t)
-
-	ctx := context.Background()
-	account := boardAccount{board: profileBoard{Key: boardKey(upstream.URL), Base: upstream.URL, Family: "danbooru2"}, username: "example", secret: "wrong"}
-	if _, _, err := account.verify(ctx); err == nil {
-		t.Fatal("a wrong API key was accepted")
-	}
-	account.secret = "test-key"
-	id, name, err := account.verify(ctx)
-	if err != nil || id != 73 || name != "example" {
-		t.Fatalf("verify = %d %q %v", id, name, err)
-	}
-	account.userID = id
-	if ids, err := account.favorites(ctx); err != nil || len(ids) != 2 || ids[0] != 9 {
-		t.Fatalf("favorites = %v, %v", ids, err)
-	}
-	if err := account.setFavorite(ctx, 5, true); err != nil {
-		t.Fatalf("an existing favorite was reported as a failure: %v", err)
-	}
-	if err := account.setFavorite(ctx, 5, false); err != nil {
-		t.Fatal(err)
-	}
-	if len(writes) != 3 || writes[0] != "add" || writes[2] != "remove" {
-		t.Fatalf("unexpected board writes: %v", writes)
-	}
-}
-
 func TestMoebooruAccount(t *testing.T) {
 	votes := []string{}
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -111,6 +52,10 @@ func TestMoebooruAccount(t *testing.T) {
 		query := r.URL.Query()
 		switch r.Method + " " + r.URL.Path {
 		case "GET /user.json":
+			if query.Get("name") != "example" {
+				_, _ = w.Write([]byte(`[]`))
+				return
+			}
 			_, _ = w.Write([]byte(`[{"id":11,"name":"Example"}]`))
 		case "GET /post.json":
 			if query.Get("tags") != "vote:3:example order:vote" || query.Get("password_hash") != "hash" {
@@ -133,10 +78,13 @@ func TestMoebooruAccount(t *testing.T) {
 	allowLoopbackBoards(t)
 
 	ctx := context.Background()
-	account := boardAccount{board: profileBoard{Key: boardKey(upstream.URL), Base: upstream.URL, Family: "moebooru"}, username: "example", secret: "hash"}
-	if id, name, err := account.verify(ctx); err != nil || id != 11 || name != "Example" {
-		t.Fatalf("verify = %d %q %v", id, name, err)
+	if id, name, err := moebooruUser(ctx, upstream.URL, "example"); err != nil || id != 11 || name != "Example" {
+		t.Fatalf("moebooruUser = %d %q %v", id, name, err)
 	}
+	if id, name, err := moebooruUser(ctx, upstream.URL, "someone"); err != nil || id != 0 || name != "someone" {
+		t.Fatalf("a name missing from the search was not kept as typed: %d %q %v", id, name, err)
+	}
+	account := boardAccount{board: profileBoard{Key: boardKey(upstream.URL), Base: upstream.URL, Family: "moebooru"}, username: "example", secret: "hash"}
 	if ids, err := account.favorites(ctx); err != nil || len(ids) != 2 || ids[1] != 20 {
 		t.Fatalf("favorites = %v, %v", ids, err)
 	}

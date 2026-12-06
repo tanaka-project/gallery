@@ -21,6 +21,14 @@ func trustedHosts(env *config.Env) []string {
 	return hosts
 }
 
+// contentSecurityPolicy allows scripts only from Tanaka itself. Board media
+// and API reads come from arbitrary, user-chosen origins, so images, media and
+// connections stay open to any HTTP(S) origin.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; " +
+	"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; " +
+	"img-src 'self' data: blob: https: http:; media-src 'self' blob: https: http:; connect-src 'self' https: http:; " +
+	"worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
 func siteHandler(api http.Handler, hosts []string, assets http.FileSystem) http.Handler {
 	api = http.NewCrossOriginProtection().Handler(api)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -39,6 +47,7 @@ func siteHandler(api http.Handler, hosts []string, assets http.FileSystem) http.
 			api.ServeHTTP(w, r)
 			return
 		}
+		w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
 			http.Error(w, "Method not allowed.", http.StatusMethodNotAllowed)

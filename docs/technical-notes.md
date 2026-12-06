@@ -220,27 +220,42 @@ read such boards through `GET /tanaka-api/profile/relay/{family}/{key}/{path}`,
 which has the same guards as the profile board relay. Shared albums now
 include every item, because each key is a public address.
 
-**Board accounts.** `board_connections` holds one account per Tanaka user and
-board key. Danbooru2 takes a username and API key, which `/profile.json`
-verifies. Moebooru takes the password and stores only the salted SHA-1 that
-the board expects. The salt is known for Konachan and yande.re. Moebooru has
-no read that proves the password, so connecting only checks that the user
-exists. A wrong password fails on the first favorite. Secrets are encrypted
-with `APP_KEY` and never returned. With **Sync favorites** on, enabling (or
-**Sync now**) imports up to 1000 board favorites. These are Danbooru2
-`/favorites.json` or Moebooru `vote:3:{user}`. A Tanaka favorite change is
-then written to the board first: Danbooru2 favorites or a Moebooru vote of 3
-or 0. A rejected board write leaves both sides unchanged.
+**Board accounts (changed the same day).** `board_connections` holds one
+account per Tanaka user and board key. Its secret is encrypted in the
+browser (`client/src/modules/vault.ts`). The key comes from PBKDF2-SHA-256
+over the Tanaka password, with 600,000 iterations and a per-account salt, and
+feeds AES-GCM, with `board:{user}:{key}` as associated data. The server
+stores only the salt, the iteration count, a verifier (`account_vaults`) and
+the ciphertext. Neither a leaked database nor a leaked `APP_KEY` reveals a
+board credential. Login and registration derive the key from the password the
+server has just accepted. The key is kept non-extractable in IndexedDB for
+that account and deleted on sign-out. A session restored on a device without
+the key shows an unlock form, which calls `POST
+/tanaka-api/account/confirm-password` before deriving. Migration
+`2026_12_06_000008_account_vaults` drops older connections that were
+encrypted with `APP_KEY`, so those accounts must be connected again.
 
-**Constraint: Danbooru blocks the server.** Every server request to
-`*.donmai.us` from this development machine gets `403 cf-mitigated:
-challenge`, including public `/posts.json`. This affects `curl` and the Go
-client alike. Account verification and favorite sync therefore fail for
-Danbooru and Safebooru from the server, with the message "returned a
-Cloudflare challenge". The browser passes the challenge. Danbooru answers a
-browser `GET /profile.json` without CORS headers when the credentials are
-wrong, and with them when they are right. Konachan and yande.re accept server
-requests.
+Where each request runs depends on the board family:
+- **Danbooru2** requests go from the browser, because `donmai.us` answers the
+  server with a Cloudflare challenge. The username and API key travel as
+  `login` and `api_key` parameters. Writes are form `POST`s, and removal uses
+  `_method=delete`, so no request needs a CORS preflight. Connecting checks
+  `/profile.json` in the browser. Danbooru omits CORS headers on errors, so a
+  wrong key surfaces as a network failure, which Tanaka reports as a
+  rejection. Users should create a key limited to profile and favorites.
+- **Moebooru** boards send no CORS headers. The browser computes the salted
+  SHA-1 that the board expects (salts are known for Konachan and yande.re),
+  encrypts it, and later decrypts it to send with each favorite or sync
+  request. The server uses it for that request and does not store it.
+  Moebooru's user search is a capped substring match, so a name missing from
+  it is kept as typed. A wrong name or password fails on the first vote.
+
+With **Sync favorites** on, enabling it or **Sync now** imports up to 1000
+board favorites. Danbooru2 sends post IDs collected in the browser, and
+Moebooru uses `vote:3:{user}` read by the server. A Tanaka favorite change is
+written to the board first, and a rejected board write leaves both sides
+unchanged. Production responses now carry a Content-Security-Policy with
+`script-src 'self'`, which limits what an XSS could do with an unlocked key.
 
 **Media referrer.** Danbooru's CDN requires a Referer. yande.re's file host
 redirects requests that carry a foreign one. `mediaReferrer()` sends
@@ -256,10 +271,28 @@ Konachan.net. yande.re post 1200000 opened from a link outside the list via
 the relay, with the image. Adding and removing yande.re from the catalog
 worked. A Danbooru account check showed the challenge message.
 
-**Open.** Choose how Danbooru account actions run, given the challenge.
-Options are browser-side requests holding the key, or a server egress that
-Danbooru accepts. Board reordering has no UI. The default board is the first
-in the list.
+**Vault verification.** A Node script bundled `vault.ts` with a stubbed API
+and checked the following: creating the vault once, sealing and opening a
+secret, binding to the board, refusing while locked, rejecting a wrong
+password, and re-deriving after a lock. Against the dev database, a throwaway
+account checked these:
+- `confirm-password` accepted the right password and rejected a wrong one.
+- A Konachan connection was stored as an opaque blob.
+- Sync could be enabled and run.
+- A favorite with a wrong hash was rejected by Konachan and not stored.
+- Disconnecting removed the connection.
+
+The production build ran behind the CSP with fonts and relayed Konachan
+previews. The account was then deleted. A password manager's frame kept the
+browser agent out of the form-based unlock, so the unlock form itself is
+untested.
+
+**Open.** Danbooru2 browser writes are unverified with a real key. It is not
+yet known whether Danbooru sends CORS headers on a successful `POST
+/favorites.json` and on the `_method=delete` form. Password change and reset
+do not exist yet. A change must re-encrypt the secrets, and a reset loses
+them. Board reordering has no UI. The default board is the first in the
+list.
 
 ## Rating filter and universal activity
 

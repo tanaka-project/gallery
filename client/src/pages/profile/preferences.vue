@@ -12,10 +12,11 @@ meta:
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  addBoard, boardBase, boardCatalog, boardKey, boards, canConnectAccount, connectBoardAccount, detectBoard,
-  disconnectBoardAccount, galleryLink, removeBoard, setFavoriteSync, syncFavoritesNow,
-  type Board, type BoardFamily
+  addBoard, boardBase, boardCatalog, boardKey, boards, canConnectAccount, detectBoard,
+  galleryLink, removeBoard, type Board, type BoardFamily
 } from '@/modules/boards'
+import { connectBoardAccount, disconnectBoardAccount, setFavoriteSync, syncFavoritesNow } from '@/modules/boardAccounts'
+import { vaultState } from '@/modules/vault'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
@@ -31,6 +32,9 @@ const username = ref('')
 const secret = ref('')
 const accountError = ref('')
 const accountNote = ref('')
+const vaultPassword = ref('')
+const unlocking = ref(false)
+const unlockError = ref('')
 let active = true
 onBeforeUnmount(() => { active = false })
 
@@ -136,6 +140,19 @@ function syncNow(board: Board) {
   })
 }
 
+async function unlock() {
+  unlocking.value = true
+  unlockError.value = ''
+  try {
+    await auth.unlockBoardAccounts(vaultPassword.value)
+    vaultPassword.value = ''
+  } catch (reason) {
+    unlockError.value = reason instanceof Error ? reason.message : 'Could not unlock board accounts.'
+  } finally {
+    unlocking.value = false
+  }
+}
+
 function importedText(count: number) {
   return count ? `Imported ${count} favorite${count === 1 ? '' : 's'} from the board.` : 'Favorites are up to date.'
 }
@@ -175,6 +192,15 @@ function importedText(count: number) {
             <template v-if="!canConnectAccount(board)">
               <p class="page-subtitle">Tanaka cannot sign in to this Moebooru board yet.</p>
             </template>
+            <form v-else-if="vaultState === 'locked'" class="stack" @submit.prevent="unlock">
+              <p>Board accounts are encrypted with your Tanaka password. Enter it to unlock them on this device.</p>
+              <label class="field">
+                Tanaka password
+                <input v-model="vaultPassword" type="password" autocomplete="current-password" required :disabled="unlocking">
+              </label>
+              <button type="submit" class="button button-primary button-small" :disabled="unlocking">{{ unlocking ? 'Unlocking…' : 'Unlock' }}</button>
+              <p v-if="unlockError" class="notice notice-error" role="alert">{{ unlockError }}</p>
+            </form>
             <template v-else-if="board.account">
               <p>Signed in as <strong>{{ board.account.username }}</strong>.</p>
               <label class="check">
@@ -205,8 +231,8 @@ function importedText(count: number) {
               </label>
               <p class="page-subtitle">
                 {{ board.family === 'danbooru2'
-                  ? 'Create an API key on the board’s profile page. Tanaka stores it encrypted and never shows it again.'
-                  : 'Tanaka keeps only the board’s password hash, encrypted.' }}
+                  ? 'Create an API key on the board’s profile page, limited to reading your profile and favorites and adding and removing favorites. It is encrypted with your Tanaka password before it leaves this browser.'
+                  : 'Tanaka keeps only the board’s password hash, encrypted with your Tanaka password before it leaves this browser.' }}
               </p>
               <button type="submit" class="button button-primary button-small" :disabled="busy === board.key">
                 {{ busy === board.key ? 'Checking…' : 'Connect account' }}
