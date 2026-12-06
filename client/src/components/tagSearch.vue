@@ -782,7 +782,9 @@ async function search() {
 
 .tag-input {
   min-height: 3rem;
-  padding-inline: 1.25rem 0.7rem;
+  /* 2px at the end: the 44px submit circle then shares its centre with the
+     48px pill's rounded end */
+  padding-inline: 1.25rem 2px;
   border-radius: 30px;
   background: hsl(var(--neutral-light));
   color: #893637;
@@ -809,21 +811,24 @@ async function search() {
   box-shadow: none;
   min-height: 3rem;
   width: 100%;
-  padding-inline: 0.55rem 0.4rem;
+  padding-inline: 0.55rem 2px;
 }
 .close-search { margin-inline-end: 0.35rem; min-width: 2.75rem; min-height: 2.75rem; }
 .close-search img { filter: brightness(0) saturate(100%) invert(27%) sepia(24%) saturate(1800%) hue-rotate(320deg); }
 
 .search-submit {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
 }
 
-/* The icon reserves room below for its drop shadow, which leaves the lens
-   13% of its height above centre. Move it down so the circle sits in the
-   middle of the pill. */
+/* Mirrored so the handle points into the field. The lens circle is then
+   0.85 units right of and 4.85 units above the 36.7-unit icon's centre (the
+   icon keeps room below for its drop shadow), so shift it by 2.3% and 13.2%
+   of its size to put the circle on the centre of the pill's rounded end. */
 .search-submit img {
-  translate: 0 13.2%;
+  scale: -1 1;
+  translate: -2.3% 13.2%;
 }
 
 .tag-suggestions {
