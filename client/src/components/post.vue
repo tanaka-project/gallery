@@ -90,7 +90,7 @@ const aspect = computed(() => {
       >
       <span v-else class="unavailable">Preview unavailable</span>
       <span v-if="isCensored && source && !error" class="censor-tone" aria-hidden="true">
-        <span class="censor-badge glass-rim"><RatingStateIcon state="blur" /></span>
+        <span class="censor-badge"><RatingStateIcon state="blur" /></span>
       </span>
       </span>
     </a>
@@ -151,7 +151,6 @@ const aspect = computed(() => {
 .post-container:hover .censor-tone { opacity: 0; }
 
 .censor-badge {
-  position: relative;
   display: grid;
   place-items: center;
   width: 1.6rem;

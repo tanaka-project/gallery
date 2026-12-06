@@ -50,22 +50,26 @@ onMounted(() => {
       <div
         v-show="active"
         :style="{ ...position, '--modal-width': props.width }"
-        class="modal"
+        class="modal glass-rim"
       >
-        <slot />
+        <div class="modal-scroll">
+          <slot />
+        </div>
       </div>
     </transition>
   </teleport>
 </template>
 
 <style scoped>
+/* The panel itself never scrolls, so the glass rim stays on its edge; the
+   inner box scrolls instead. */
 .modal {
   position: absolute;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   width: min(var(--modal-width, 26rem), calc(100vw - 2rem));
   max-height: calc(100dvh - var(--header-height) - 2rem);
-  overflow: auto;
-  padding: 1.5rem;
   border-radius: var(--radius-m);
   background: var(--fill-glass);
   -webkit-backdrop-filter: var(--popout-filter);
@@ -73,5 +77,13 @@ onMounted(() => {
   box-shadow: var(--popout-shadow);
   text-align: center;
   pointer-events: all;
+}
+
+.modal-scroll {
+  box-sizing: border-box;
+  min-height: 0;
+  overflow: auto;
+  padding: 1.5rem;
+  border-radius: inherit;
 }
 </style>

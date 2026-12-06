@@ -312,8 +312,9 @@ button:disabled {
  * a pseudo-element, carries a glint on the side that faces the pointer and a
  * brighter hotspot where the pointer is close. The defaults light the top, as
  * before, until the pointer first moves. Touch keeps the static top edge.
- * Surfaces that scroll (the modal, tag suggestions) keep the static edge too,
- * because the ring would scroll with their content. */
+ * Tag suggestions keep the static edge too, because the ring would scroll
+ * with their content (the modal scrolls an inner box for this reason), and
+ * so do small badges that repeat across the grid. */
 @media (hover: hover) and (pointer: fine) {
   .glass:not([aria-pressed='true']) {
     --_hi: transparent;
