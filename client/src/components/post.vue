@@ -75,6 +75,7 @@ const aspect = computed(() => {
       :style="{ aspectRatio: aspect }"
       @click="props.navigate ? props.navigate($event) : navigate($event)"
     >
+      <span class="post-frame">
       <img
         v-if="source && !error"
         :key="source"
@@ -91,6 +92,7 @@ const aspect = computed(() => {
       <span v-if="isCensored && source && !error" class="censor-tone" aria-hidden="true">
         <span class="censor-badge"><RatingStateIcon state="blur" /></span>
       </span>
+      </span>
     </a>
   </RouterLink>
 </template>
@@ -101,8 +103,22 @@ const aspect = computed(() => {
   color: inherit;
   text-decoration: none;
   position: relative;
+}
+
+/* The picture lives in a frame that can lift and grow past the link while
+   the link keeps its own box as the hover and click target, so a grown tile
+   drawn over a neighbour never takes the pointer from it. */
+.post-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
   overflow: hidden;
+  border-radius: inherit;
   background-color: hsl(var(--compl-dark));
+  pointer-events: none;
+  transform: translateY(var(--tile-rise, 0px)) scale(var(--tile-scale, 1));
+  box-shadow: var(--tile-shadow, 0 0 #0000);
+  transition: transform 280ms var(--gallery-ease), box-shadow 220ms var(--ease-out-soft);
 }
 
 .post-image {
@@ -114,7 +130,7 @@ const aspect = computed(() => {
   transition: opacity 200ms var(--gallery-ease), filter 200ms;
 }
 .post-image.ready { opacity: 1; }
-.post-image-censored:not(:hover) { filter: blur(10px) saturate(0.8); }
+.post-container:not(:hover) .post-image-censored { filter: blur(10px) saturate(0.8); }
 
 /* A hidden preview reads as deliberately hidden, not as still loading:
    a fine screentone over the blur and a glass eye badge. */
@@ -147,7 +163,7 @@ const aspect = computed(() => {
 }
 
 /* Where tiles have gaps and corners, a hairline frame; never a tint. */
-.post-container::after {
+.post-frame::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -166,6 +182,6 @@ const aspect = computed(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .post-image, .censor-tone { transition: none; }
+  .post-image, .censor-tone, .post-frame { transition: none; }
 }
 </style>

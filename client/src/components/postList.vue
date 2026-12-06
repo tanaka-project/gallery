@@ -22,6 +22,7 @@ const router = useRouter()
 const grid = ref<HTMLElement>()
 const width = ref(0)
 const viewport = ref({ top: 0, height: window.innerHeight })
+const screenWidth = ref(window.innerWidth)
 const focused = ref<number>()
 let placement: Placement | undefined
 // Page 1 is the start even when a cursor query cannot yet rule out newer posts.
@@ -92,6 +93,16 @@ const tiles = computed(() => {
 })
 
 let frame = 0
+// How far a hovered tile lifts, from 0 to 1. A tile a third of the screen
+// wide or wider is big enough to read without help and stays still; smaller
+// tiles lift more, up to full at a sixteenth of the screen. The curve keeps
+// mid sizes subtle and saves the strong lift for the smallest previews.
+const lift = computed(() => {
+  const tile = layout.value.tiles[0]?.width
+  if (!tile || !screenWidth.value) return 0
+  const reach = Math.min(1, Math.max(0, (1 / 3 - tile / screenWidth.value) / (1 / 3 - 1 / 16)))
+  return Math.round(reach * reach * 1000) / 1000
+})
 let enabled = true
 function measure() {
   if (!grid.value || !enabled) return
@@ -101,6 +112,7 @@ function measure() {
   const previousTop = viewport.value.top
   width.value = rect.width
   gridWidth.value = rect.width
+  screenWidth.value = window.innerWidth
   viewport.value = { top, height }
   if (props.restore || top + height <= 0 || !layout.value.tiles.length) return
   const scan = Math.max(0, top + (window.innerWidth > 1024 ? 84 : 1))
@@ -541,7 +553,8 @@ onUnmounted(() => clearTimeout(trackpadTimer))
     :aria-label="label ?? 'Posts'"
     :style="{
       height: Math.max(layout.height, held) + 'px',
-      '--origin': layout.origin + 'px'
+      '--origin': layout.origin + 'px',
+      '--tile-lift-amount': lift
     }"
     @touchstart.passive="startPinch"
     @touchmove="movePinch"
@@ -585,21 +598,23 @@ onUnmounted(() => clearTimeout(trackpadTimer))
   position: absolute;
   inset: var(--origin, 0px) auto auto 0;
   border-radius: var(--tile-radius, 0);
-  transform: translate(var(--tile-x), calc(var(--tile-y) + var(--tile-rise, 0px))) scale(var(--tile-scale, 1));
-  transition:
-    transform 280ms var(--gallery-ease), width 280ms var(--gallery-ease), height 280ms var(--gallery-ease),
-    box-shadow 220ms var(--ease-out-soft);
+  transform: translate(var(--tile-x), var(--tile-y));
+  transition: transform 280ms var(--gallery-ease), width 280ms var(--gallery-ease), height 280ms var(--gallery-ease);
 }
 
-/* Tiles with gaps lift toward the viewer under the pointer: a small rise
-   and scale over their neighbours (--tile-lift is set where the grid has
-   gaps; the edge-to-edge mobile gallery keeps it at zero). */
+/* Tiles with gaps lift toward the viewer under the pointer: a rise, a scale
+   over their neighbours and a shadow, each at its full value (--tile-lift,
+   --tile-lift-scale, --tile-lift-shadow, set where the grid has gaps; the
+   edge-to-edge mobile gallery leaves them unset) times --tile-lift-amount,
+   which the script derives from how small the tiles are. Only the tile's
+   picture frame moves; the link keeps its box for the pointer. */
 @media (hover: hover) {
   .post-masonry > :deep(.post-tile:hover) {
     z-index: 1;
-    --tile-rise: var(--tile-lift, 0px);
-    --tile-scale: var(--tile-lift-scale, 1);
-    box-shadow: var(--tile-lift-shadow, none);
+    --tile-rise: calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0));
+    --tile-scale: calc(1 + (var(--tile-lift-scale, 1) - 1) * var(--tile-lift-amount, 0));
+    --tile-shadow: 0 calc(1.4rem * var(--tile-lift-amount, 0)) calc(2.2rem * var(--tile-lift-amount, 0))
+      calc(-1rem * var(--tile-lift-amount, 0)) var(--tile-lift-shadow, #0000);
   }
 }
 
@@ -608,7 +623,8 @@ onUnmounted(() => clearTimeout(trackpadTimer))
 }
 
 /* Script draws every frame while the count moves and settles. */
-.post-masonry.is-live > :deep(.post-tile), .post-masonry.is-live > .tile-overlay {
+.post-masonry.is-live > :deep(.post-tile), .post-masonry.is-live > :deep(.post-tile .post-frame),
+.post-masonry.is-live > .tile-overlay {
   transition: none;
 }
 
