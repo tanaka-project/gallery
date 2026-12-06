@@ -24,6 +24,8 @@ const visibleDegrees = 74
 const pad = 34
 const size = (radius + pad) * 2
 // Drawn larger than its viewBox, so strokes, type and glow grow together.
+// The shade behind it lives in the page, next to the image, so it can blend
+// with the picture (see .zoom-dial-shade there).
 const magnify = 1.4
 const center = size / 2
 
@@ -190,18 +192,6 @@ const diamond = (point: { x: number; y: number }) => `M ${point.x} ${point.y - 3
   width: var(--dial-size);
   height: var(--dial-size);
   pointer-events: none;
-}
-/* A shadow that fades to nothing behind the arc, so the lit strokes read on
-   light pictures without a visible shape of their own. */
-.zoom-dial::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: calc(50% - var(--dial-radius) * 0.78);
-  width: calc(var(--dial-radius) * 2 + 120px);
-  height: calc(var(--dial-radius) + 120px);
-  translate: -50% -50%;
-  background: radial-gradient(closest-side, hsl(var(--compl-background) / 92%), hsl(var(--compl-background) / 78%) 38%, hsl(var(--compl-background) / 45%) 62%, hsl(var(--compl-background) / 14%) 84%, transparent);
 }
 svg {
   position: relative;

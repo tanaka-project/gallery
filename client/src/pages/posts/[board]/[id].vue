@@ -492,6 +492,9 @@ async function share() {
           @dblclick="imageDoubleClick"
         >
         <Transition name="dial">
+          <div v-if="dial && dialVisible" class="zoom-dial-shade" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }" aria-hidden="true" />
+        </Transition>
+        <Transition name="dial">
           <div v-if="dial && dialVisible" class="zoom-dial-anchor" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }">
             <ZoomDial :scale="zoom.scale.value" :native="dial.native" :max="dial.max" :from="dial.from" />
           </div>
@@ -705,10 +708,27 @@ async function share() {
   right: max(0.75rem, env(safe-area-inset-right));
 }
 .zoom-reset img { width: 1.1rem; height: 1.1rem; }
+/* The dial's shade is a sibling of the image, not part of the dial: blend
+   modes only mix within the nearest stacking context, and the dial's anchor
+   makes its own (translate, and scale and opacity while it fades). Here the
+   shade multiplies the picture darker, keeping its texture and hue, and the
+   lit strokes screen onto it like light. Its ellipse sits behind the arc,
+   which rises about 104px above the point. */
+.zoom-dial-shade {
+  position: absolute;
+  z-index: 2;
+  width: 328px;
+  height: 224px;
+  margin: calc(-112px - 81px) 0 0 -164px;
+  background: radial-gradient(closest-side, hsl(var(--compl-background) / 92%), hsl(var(--compl-background) / 78%) 38%, hsl(var(--compl-background) / 45%) 62%, hsl(var(--compl-background) / 14%) 84%, transparent);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
 .zoom-dial-anchor {
   position: absolute;
   z-index: 2;
   translate: -50% -50%;
+  mix-blend-mode: screen;
   pointer-events: none;
 }
 .dial-enter-active { transition: opacity 160ms var(--gallery-ease), scale 220ms var(--gallery-ease); }
