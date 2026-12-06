@@ -95,8 +95,9 @@ const tiles = computed(() => {
 let frame = 0
 // How far a hovered tile lifts, from 0 to 1. A tile a third of the screen
 // wide or wider is big enough to read without help and stays still; smaller
-// tiles lift more, up to full at a sixteenth of the screen. The curve keeps
-// mid sizes subtle and saves the strong lift for the smallest previews.
+// tiles lift more, up to full at a sixteenth of the screen, where the lift
+// is a look at the picture rather than a nudge. The curve keeps mid sizes
+// moderate and saves the strong lift for the smallest previews.
 const lift = computed(() => {
   const tile = layout.value.tiles[0]?.width
   if (!tile || !screenWidth.value) return 0
@@ -286,9 +287,19 @@ function position(tile: Tile) {
     height: height + 'px',
     '--tile-x': x + 'px',
     '--tile-y': y - layout.value.origin + 'px',
+    '--tile-lift-origin': liftOrigin(tile),
     viewTransitionName: activePostTransition.value === tile.post.id &&
       (!entryBoard(tile) || galleryHandoff.value?.tileKey === tileKey(tile)) ? 'tanaka-post-image' : undefined
   }
+}
+
+// Tiles at the sides of the grid grow inward from their outer edge, so a
+// lifted tile in the first column does not spill over the search panel or
+// one in the last column past the window.
+function liftOrigin(tile: Tile) {
+  const first = tile.left < 1
+  const last = tile.left + tile.width > width.value - 1
+  return first === last ? '50%' : first ? '0%' : '100%'
 }
 
 function fingerDistance(touches: TouchList) {

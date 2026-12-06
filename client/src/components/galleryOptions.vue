@@ -40,7 +40,7 @@ watch(() => route.fullPath, () => close())
       @click="open = !open"
     >
       <img :src="layoutIcon" alt="">
-      <span class="options-shape" :class="{ 'options-shape-square': square }" aria-hidden="true">{{ columns }}</span>
+      <span class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': columns > 9 }" aria-hidden="true">{{ columns }}</span>
       <span v-if="blurredLetters.length" class="options-blur">
         <RatingStateIcon state="blur" />
         {{ blurredLetters.join('') }}
@@ -86,6 +86,20 @@ watch(() => route.fullPath, () => close())
 .options-shape-square {
   width: 1.1rem;
   height: 1.1rem;
+}
+
+/* Two digits widen both shapes just enough to sit inside the border; the
+   tall one keeps its height over width so the shapes still read apart. */
+.options-shape-wide {
+  width: 1.15rem;
+  height: 1.4rem;
+  font-size: 0.6rem;
+  letter-spacing: -0.04em;
+}
+
+.options-shape-wide.options-shape-square {
+  width: 1.3rem;
+  height: 1.3rem;
 }
 
 .options-blur {
