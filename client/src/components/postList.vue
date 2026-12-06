@@ -40,9 +40,13 @@ const layout = computed(() => {
 // frame of the gesture and the glides, from one clock, so a glide always
 // starts exactly where the tiles are on screen.
 const focal = ref<{ x: number; y: number }>()
+// Without fingers to follow (the slider, the keyboard) the grid grows from
+// the top left of its visible part, below the fixed desktop header, and keeps
+// the first post on that line in place: a grid whose start is on screen stays
+// put, and further down the reader keeps the post they reached.
 function centre() {
-  const { top, height } = viewport.value
-  return { x: width.value / 2, y: Math.max(0, Math.min(layout.value.height, top + height / 2)) }
+  const header = window.innerWidth > 1024 ? 84 : 0
+  return { x: 0, y: Math.max(0, Math.min(layout.value.height, viewport.value.top + header)) }
 }
 const zoom = computed(() => {
   const live = liveColumns.value
@@ -395,6 +399,7 @@ async function settleTo(count: number, continuing = false) {
   const { min, max } = columnLimits()
   const target = Math.max(min, Math.min(max, count))
   const scaled = zoom.value ?? { scale: 1, ...centre() }
+  const fingers = focal.value !== undefined
   const drawn = tiles.value
   if (!continuing) focal.value = undefined
   if (!drawn.length || !width.value) {
@@ -407,7 +412,16 @@ async function settleTo(count: number, continuing = false) {
   const distance = ([, b]: [string, Box]) =>
     Math.hypot(b.x + b.width / 2 - scaled.x, b.y + b.height / 2 - scaled.y) -
     (scaled.x >= b.x && scaled.x <= b.x + b.width && scaled.y >= b.y && scaled.y <= b.y + b.height ? 1e6 : 0)
-  const [focalKey, focalBox] = [...boxes].reduce((best, entry) => distance(entry) < distance(best) ? entry : best)
+  const nearest = () => [...boxes].reduce((best, entry) => distance(entry) < distance(best) ? entry : best)
+  // In reading order: the first post that the line crosses, or else the
+  // first one below it.
+  const reading = () => {
+    const below = drawn.filter((tile) => boxes.get(tileKey(tile))!.y + boxes.get(tileKey(tile))!.height > scaled.y)
+    const crossing = below.filter((tile) => boxes.get(tileKey(tile))!.y <= scaled.y)
+    const tile = (crossing.length ? crossing : below).reduce<Tile | undefined>((best, tile) => !best || tile.index < best.index ? tile : best, undefined)
+    return tile ? [tileKey(tile), boxes.get(tileKey(tile))!] as [string, Box] : nearest()
+  }
+  const [focalKey, focalBox] = fingers ? nearest() : reading()
 
   // The size model reaches this grid only after the parent renders, so the
   // anchor comes from the layout the new size will produce.
