@@ -9,8 +9,7 @@ export enum Mode {
 }
 
 let lastPanel = Mode.Home
-export const useUiStore = defineStore({
-  id: 'ui',
+export const useUiStore = defineStore('ui', {
   state: () => ({
     mode: Mode.Closed,
     postsRequestVersion: 0,

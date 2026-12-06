@@ -1,5 +1,4 @@
 <route>
-name:
 meta:
   title: Pools
   nav:

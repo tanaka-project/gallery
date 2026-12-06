@@ -1,36 +1,84 @@
-import anime from 'animejs'
-
 // One motion for everything that pops out: a spring in, a quick ease out.
-// Reduced motion keeps only the fade.
+// Reduced motion keeps only the fade. The curves are the ones Tanaka used with
+// anime.js, sampled into CSS linear() easings for the Web Animations API.
 
+type Curve = (t: number) => number
+
+function sampled(curve: Curve, steps = 48) {
+  const points = Array.from({ length: steps + 1 }, (_, i) => +curve(i / steps).toFixed(4))
+  return `linear(${points.join(', ')})`
+}
+
+const outOf = (curveIn: Curve): Curve => (t) => 1 - curveIn(1 - t)
+const inOutOf = (curveIn: Curve): Curve => (t) => t < 0.5 ? curveIn(t * 2) / 2 : 1 - curveIn(t * -2 + 2) / 2
+
+const expoIn: Curve = (t) => t ? Math.pow(2, 10 * t - 10) : 0
+export const easeOutExpo = sampled(outOf(expoIn))
+export const easeInOutExpo = sampled(inOutOf(expoIn))
+export const easeInQuad = 'cubic-bezier(0.11, 0, 0.5, 0)'
+
+export function easeOutElastic(amplitude = 1, period = 0.5) {
+  const a = Math.min(Math.max(amplitude, 1), 10)
+  const p = Math.min(Math.max(period, 0.1), 2)
+  const elasticIn: Curve = (t) => t === 0 || t === 1 ? t
+    : -a * Math.pow(2, 10 * (t - 1)) * Math.sin(((t - 1 - (p / (Math.PI * 2)) * Math.asin(1 / a)) * Math.PI * 2) / p)
+  return sampled(outOf(elasticIn), 96)
+}
+
+// anime.js spring(mass, stiffness, damping, velocity): the duration is the time
+// the spring needs to come to rest, measured the same way anime.js measured it.
+export function spring(mass = 1, stiffness = 100, damping = 10, velocity = 0) {
+  const w0 = Math.sqrt(stiffness / mass)
+  const zeta = damping / (2 * Math.sqrt(stiffness * mass))
+  const wd = zeta < 1 ? w0 * Math.sqrt(1 - zeta * zeta) : 0
+  const b = zeta < 1 ? (zeta * w0 - velocity) / wd : w0 - velocity
+  const position = (seconds: number) => 1 - (zeta < 1
+    ? Math.exp(-seconds * zeta * w0) * (Math.cos(wd * seconds) + b * Math.sin(wd * seconds))
+    : (1 + b * seconds) * Math.exp(-seconds * w0))
+  const frame = 1 / 6
+  let elapsed = 0
+  for (let rest = 0; rest < 16;) {
+    elapsed += frame
+    rest = position(elapsed) === 1 ? rest + 1 : 0
+  }
+  const duration = elapsed * frame * 1000
+  return { duration, easing: sampled((t) => t === 0 || t === 1 ? t : position((duration * t) / 1000), 64) }
+}
+
+const popSpring = spring(1, 100, 60, 20)
+const running = new WeakMap<Element, Animation[]>()
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+function play(el: Element, animations: Animation[], done: () => void) {
+  running.set(el, animations)
+  void Promise.all(animations.map((animation) => animation.finished)).then(() => {
+    if (running.get(el) === animations) running.delete(el)
+    done()
+  }, () => {
+    // Cancelled by a newer motion on the same element.
+  })
+}
+
 export function springEnter(el: Element, done: () => void) {
-  anime.remove(el)
+  stopMotion(el)
   if (reduced()) {
-    anime({ targets: el, opacity: [0, 1], duration: 150, easing: 'linear', complete: done })
+    play(el, [el.animate({ opacity: [0, 1] }, { duration: 150, easing: 'linear' })], done)
     return
   }
-  anime({
-    targets: el,
-    opacity: { value: [0, 1], easing: 'easeOutExpo', duration: 400 },
-    scale: { value: [0.5, 1], easing: 'spring(1, 100, 60, 20)' },
-    complete: done
-  })
+  play(el, [
+    el.animate({ opacity: [0, 1] }, { duration: 400, easing: easeOutExpo }),
+    el.animate({ scale: [0.5, 1] }, popSpring)
+  ], done)
 }
 
 export function springLeave(el: Element, done: () => void) {
-  anime.remove(el)
-  anime({
-    targets: el,
-    opacity: [1, 0],
-    scale: reduced() ? 1 : [1, 0.5],
-    easing: 'easeInQuad',
-    duration: reduced() ? 120 : 200,
-    complete: done
-  })
+  stopMotion(el)
+  const keyframes: PropertyIndexedKeyframes = { opacity: [1, 0] }
+  if (!reduced()) keyframes.scale = [1, 0.5]
+  play(el, [el.animate(keyframes, { duration: reduced() ? 120 : 200, easing: easeInQuad, fill: 'forwards' })], done)
 }
 
 export function stopMotion(el: Element) {
-  anime.remove(el)
+  running.get(el)?.forEach((animation) => animation.cancel())
+  running.delete(el)
 }
