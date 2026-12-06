@@ -1,18 +1,26 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { Fidelity } from '@/types/common'
 import { columnRange, gridWidth, liveColumns, masonry, setColumnSettler, sizeForColumns, visibleTiles, type GalleryEntry, type GalleryPosition, type Placement, type Tile } from '@/modules/galleryLayout'
-import { activePostTransition, galleryHandoff, plainClick, transitionPost } from '@/modules/galleryNavigation'
+import { activePostTransition, focusResults, galleryHandoff, gallerySequence, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { postBoard } from '@/modules/boards'
-import { blurredRatings } from '@/modules/preferences'
+import { useGalleryLayout } from '@/modules/galleryLayout'
+import { writeFavorite } from '@/modules/boardAccounts'
+import { announce, nothingFocused, useShortcuts } from '@/modules/shortcuts'
+import { useAuthStore } from '@/stores/auth'
+import { shownBlurredRatings } from '@/modules/preferences'
 
 const props = withDefaults(defineProps<{
   entries: GalleryEntry[]; gap: number; board?: string; restore?: GalleryPosition; label?: string
   /** Whether the entries begin at the start of the results, with nothing earlier to load. */
   start?: boolean
-}>(), { start: true })
+  /** Whether every result is loaded, so nothing more can come. */
+  complete?: boolean
+  /** Whether the entries come in numbered pages, which `a` and `d` step through. */
+  paged?: boolean
+}>(), { start: true, complete: false, paged: false })
 defineSlots<{ overlay?: (props: { entry: Tile }) => unknown }>()
 const size = defineModel<number>('size', { required: true })
 const square = defineModel<boolean>('square', { required: true })
@@ -24,6 +32,13 @@ const width = ref(0)
 const viewport = ref({ top: 0, height: window.innerHeight })
 const screenWidth = ref(window.innerWidth)
 const focused = ref<number>()
+// The tile the grid's one Tab stop goes to: the last one focused or opened
+// while it is on screen, otherwise the first post at the top of the visible
+// grid. Kept by key, as posts arriving above shift the indexes.
+const rememberedKey = ref<string>()
+const uid = useId()
+const auth = useAuthStore()
+const { columns: columnCount, range: columnRangeNow, setColumns } = useGalleryLayout()
 let placement: Placement | undefined
 // Page 1 is the start even when a cursor query cannot yet rule out newer posts.
 const atStart = computed(() => props.start || (props.entries[0]?.page ?? 1) <= 1)
@@ -71,6 +86,26 @@ function tileKey(entry: GalleryEntry) {
   return source ? `${source}:${entry.post.id}` : String(entry.post.id)
 }
 const tileByKey = computed(() => new Map(layout.value.tiles.map((tile) => [tileKey(tile), tile])))
+function headerHeight() {
+  return window.innerWidth > 1024 ? 84 : 0
+}
+const roving = computed(() => {
+  const all = layout.value.tiles
+  if (!all.length) return undefined
+  if (focused.value !== undefined && all[focused.value]) return focused.value
+  const { top, height } = viewport.value
+  const line = Math.max(0, top + headerHeight())
+  const remembered = rememberedKey.value === undefined ? undefined : tileByKey.value.get(rememberedKey.value)
+  if (remembered && remembered.top + remembered.height > line && remembered.top < top + height) return remembered.index
+  return readingTileAt(line)?.index ?? all[0].index
+})
+/** The first post in reading order that a line across the grid crosses, or else the first below it. */
+function readingTileAt(line: number) {
+  const near = visibleTiles(layout.value.columns, line, line + Math.max(200, viewport.value.height))
+  const below = near.filter((tile) => tile.top + tile.height > line)
+  const crossing = below.filter((tile) => tile.top <= line)
+  return (crossing.length ? crossing : below).reduce<Tile | undefined>((best, tile) => !best || tile.index < best.index ? tile : best, undefined)
+}
 const tiles = computed(() => {
   if (!width.value) return []
   const { top, height } = viewport.value
@@ -143,6 +178,7 @@ onActivated(() => {
   enabled = true
   queueMeasure()
   const handoff = galleryHandoff.value
+  if (handoff?.returnTo === route.fullPath) rememberedKey.value = handoff.tileKey
   if (handoff?.fromKeyboard && handoff.returnTo === route.fullPath) {
     requestAnimationFrame(() => {
       if (!enabled) return
@@ -203,28 +239,60 @@ async function openPost(event: MouseEvent, tile: Tile) {
   if (!plainClick(event)) return
   event.preventDefault()
   if (event instanceof PointerEvent && event.pointerType === 'touch' && performance.now() < skipTap) return
+  rememberedKey.value = tileKey(tile)
   galleryHandoff.value = {
     post: tile.post, board: postLocation(tile).params.board, tileKey: tileKey(tile), returnTo: route.fullPath,
     fromKeyboard: event.detail === 0, scrollTop: window.scrollY
   }
+  publishSequence()
   activePostTransition.value = tile.post.id
   await nextTick()
   void transitionPost(() => router.push(postLocation(tile))).catch(() => {})
 }
 
+// Arrows move to the nearest tile in their direction, Home and End to the
+// first and last loaded post, Page Up and Down a screen away. Tab leaves the
+// grid: it is one stop in the Tab order.
 function moveFocus(event: KeyboardEvent, tile: Tile) {
+  if (event.altKey || event.ctrlKey || event.metaKey) return
   const axis = {
     ArrowDown: [0, 1], ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowLeft: [-1, 0]
   }[event.key]
-  const target = event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey
-    ? layout.value.tiles[tile.index + (event.shiftKey ? -1 : 1)]
-    : axis && nearestTile(tile, axis)
-  if (!target) return
+  const all = layout.value.tiles
+  let target: Tile | undefined
+  if (axis) target = nearestTile(tile, axis)
+  else if (event.key === 'Home') target = all[0]
+  else if (event.key === 'End') target = all[all.length - 1]
+  else if (event.key === 'PageDown' || event.key === 'PageUp') {
+    const reach = (viewport.value.height - headerHeight()) * (event.key === 'PageDown' ? 1 : -1)
+    target = closestTo(tile.left + tile.width / 2, tile.top + tile.height / 2 + reach)
+  } else return
   event.preventDefault()
+  if (!target || target === tile) return
+  focusTile(target)
+}
+
+function closestTo(x: number, y: number) {
+  let best: Tile | undefined
+  let distance = Infinity
+  for (const other of layout.value.tiles) {
+    const d = Math.hypot(other.left + other.width / 2 - x, other.top + other.height / 2 - y)
+    if (d < distance) {
+      distance = d
+      best = other
+    }
+  }
+  return best
+}
+
+/** Moves focus to a tile, scrolling it clear of the header and the bottom bar. */
+function focusTile(target: Tile) {
   focused.value = target.index
+  rememberedKey.value = tileKey(target)
   const box = grid.value?.getBoundingClientRect()
-  if (box && (box.top + target.top < 70 || box.top + target.top + Math.min(target.height, 120) > window.innerHeight - 80)) {
-    window.scrollBy(0, box.top + target.top - 80)
+  const header = headerHeight()
+  if (box && (box.top + target.top < header + 8 || box.top + target.top + Math.min(target.height, 120) > window.innerHeight - 80)) {
+    window.scrollBy(0, box.top + target.top - header - 12)
     measure()
   }
   void nextTick(() => grid.value?.querySelector<HTMLElement>(`[data-tile="${target.index}"]`)?.focus({ preventScroll: true }))
@@ -560,6 +628,167 @@ useEventListener(window, 'gestureend', (event: Event) => {
   gesture = undefined
 })
 onUnmounted(() => clearTimeout(trackpadTimer))
+
+// --- The post view's neighbours ---------------------------------------------
+
+// Published when a post opens from this grid: the post view steps through
+// these posts with a and d, and asks for the next page at the end.
+function publishSequence() {
+  const query = route.name === 'posts' ? { ...route.query } : undefined
+  const returnTo = route.fullPath
+  const gridTop = (grid.value?.getBoundingClientRect().top ?? 0) + window.scrollY
+  const startTop = window.scrollY
+  gallerySequence.value = {
+    returnTo,
+    posts: () => layout.value.tiles.map((tile) => {
+      const board = entryBoard(tile) ?? props.board ?? ''
+      return { post: tile.post, board, key: tileKey(tile), location: { name: 'post', params: { board, id: tile.post.id }, query } }
+    }),
+    more: () => {
+      if (props.complete) return false
+      emit('more')
+      return true
+    },
+    scrollTopFor: (key) => {
+      const tile = tileByKey.value.get(key)
+      if (!tile) return undefined
+      const top = gridTop + tile.top
+      if (top >= startTop + headerHeight() && top + Math.min(tile.height, 160) <= startTop + window.innerHeight) return startTop
+      return Math.max(0, Math.round(top - (window.innerHeight - Math.min(tile.height, window.innerHeight)) / 2))
+    }
+  }
+}
+
+// --- Pages ------------------------------------------------------------------
+
+// a and d jump to the first post of the previous or next page, loading it
+// when needed. Grids without pages move a screen at a time.
+let pendingPage: { page: number } | undefined
+function pageTop(page: number) {
+  const tiles = layout.value.tiles.filter((tile) => tile.page === page)
+  return tiles.length ? Math.min(...tiles.map((tile) => tile.top)) : undefined
+}
+function showPage(page: number) {
+  const top = pageTop(page)
+  const box = grid.value?.getBoundingClientRect()
+  if (top === undefined || !box) return false
+  window.scrollTo({ top: Math.max(0, box.top + window.scrollY + top - headerHeight() - 12), behavior: 'instant' })
+  measure()
+  const first = layout.value.tiles.filter((tile) => tile.page === page).reduce<Tile | undefined>((best, tile) => !best || tile.top < best.top || (tile.top === best.top && tile.index < best.index) ? tile : best, undefined)
+  if (first) {
+    rememberedKey.value = tileKey(first)
+    if (focused.value !== undefined) focusTile(first)
+  }
+  announce(`Page ${page}`)
+  return true
+}
+function stepPage(direction: 1 | -1) {
+  const box = grid.value?.getBoundingClientRect()
+  if (!box || !layout.value.tiles.length) return
+  if (!props.paged) {
+    window.scrollBy({ top: direction * (window.innerHeight - headerHeight() - 60), behavior: 'instant' })
+    return
+  }
+  const line = Math.max(0, -box.top + headerHeight() + 16)
+  const current = readingTileAt(line)?.page ?? layout.value.tiles[0].page
+  const pages = [...new Set(layout.value.tiles.map((tile) => tile.page))].sort((a, b) => a - b)
+  if (direction > 0) {
+    const next = pages.find((page) => page > current)
+    if (next !== undefined) showPage(next)
+    else if (!props.complete) {
+      pendingPage = { page: current + 1 }
+      announce(`Loading page ${current + 1}…`)
+      emit('more')
+    } else announce('This is the last page')
+    return
+  }
+  const start = pageTop(current)
+  if (start !== undefined && start < line - 24) {
+    showPage(current)
+    return
+  }
+  const previous = [...pages].reverse().find((page) => page < current)
+  if (previous !== undefined) showPage(previous)
+  else if (!atStart.value) {
+    pendingPage = { page: current - 1 }
+    announce(`Loading page ${current - 1}…`)
+    emit('earlier')
+  } else {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    announce('This is the first page')
+  }
+}
+watch(layout, async () => {
+  if (!pendingPage || pageTop(pendingPage.page) === undefined) return
+  const { page } = pendingPage
+  pendingPage = undefined
+  // After the grid keeps its anchor for posts arriving above.
+  await nextTick()
+  requestAnimationFrame(() => showPage(page))
+}, { flush: 'post' })
+
+// --- Shortcuts --------------------------------------------------------------
+
+function focusedTile() {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement) || !grid.value?.contains(active)) return undefined
+  const index = Number(active.dataset.tile)
+  return Number.isInteger(index) ? layout.value.tiles[index] : undefined
+}
+
+async function favoriteFocused(wanted: boolean) {
+  const tile = focusedTile()
+  if (!tile) return false
+  if (!auth.user) {
+    announce('Sign in to favorite posts.')
+    return
+  }
+  const board = entryBoard(tile) ?? props.board ?? ''
+  try {
+    await writeFavorite(board, tile.post.id, wanted)
+    announce(`${wanted ? 'Favorited' : 'Unfavorited'} post #${tile.post.id}`)
+  } catch (reason) {
+    announce(reason instanceof Error ? reason.message : 'Could not update the favorite.')
+  }
+}
+
+function changeColumns(step: number) {
+  const { min, max } = columnRangeNow.value
+  const next = Math.max(min, Math.min(Math.min(max, Math.max(min, props.entries.length)), columnCount.value + step))
+  if (next === columnCount.value) return
+  setColumns(next)
+  announce(`${next} per row`)
+}
+
+function enterGrid() {
+  const index = roving.value
+  const tile = index === undefined ? undefined : layout.value.tiles[index]
+  if (tile) focusTile(tile)
+}
+
+useShortcuts({
+  'grid-enter': { run: enterGrid, when: () => enabled && nothingFocused() },
+  'grid-previous': () => stepPage(-1),
+  'grid-next': () => stepPage(1),
+  'grid-more-columns': () => changeColumns(1),
+  'grid-fewer-columns': () => changeColumns(-1),
+  'grid-favorite': { run: () => favoriteFocused(true), when: () => Boolean(focusedTile()) },
+  'grid-unfavorite': { run: () => favoriteFocused(false), when: () => Boolean(focusedTile()) }
+}, { when: () => enabled })
+
+// A search sent with ctrl/⌘+Enter lands on its first result.
+watch([focusResults, () => layout.value.tiles.length], ([wanted, count]) => {
+  if (!wanted || !count || !enabled) return
+  focusResults.value = false
+  void nextTick(() => focusTile(layout.value.tiles[0]))
+}, { immediate: true })
+
+// Read after the tile's name: rating, size, and the first artist and character tags.
+function describe(tile: Tile) {
+  const { post } = tile
+  const people = [...(post.tags.artist ?? []).slice(0, 1), ...(post.tags.character ?? []).slice(0, 2)].map((tag) => tag.replaceAll('_', ' '))
+  return [post.rating && `${post.rating} rating`, post.dimensions.width && `${post.dimensions.width} × ${post.dimensions.height}`, ...people].filter(Boolean).join(', ')
+}
 </script>
 
 <template>
@@ -567,6 +796,7 @@ onUnmounted(() => clearTimeout(trackpadTimer))
     ref="grid"
     class="post-masonry"
     :class="{ 'is-live': zoom || glide }"
+    role="list"
     :aria-label="label ?? 'Posts'"
     :style="{
       height: Math.max(layout.height, held) + 'px',
@@ -579,7 +809,14 @@ onUnmounted(() => clearTimeout(trackpadTimer))
     @touchcancel.passive="endPinch"
     @focusout="focused = undefined"
   >
-    <template v-for="tile in tiles" :key="tileKey(tile)">
+    <div
+      v-for="tile in tiles"
+      :key="tileKey(tile)"
+      class="tile-item"
+      role="listitem"
+      :aria-posinset="tile.index + 1"
+      :aria-setsize="complete ? layout.tiles.length : -1"
+    >
       <Post
         :data="tile.post"
         :crop="square"
@@ -587,22 +824,29 @@ onUnmounted(() => clearTimeout(trackpadTimer))
         :fidelity="Fidelity.Sample"
         :style="position(tile)"
         :data-tile="tile.index"
+        :tabindex="tile.index === roving ? 0 : -1"
+        :aria-describedby="`${uid}-${tile.index}`"
         :data-page="tile.page"
         :navigate="(event: MouseEvent) => openPost(event, tile)"
-        :censor="{ ratings: blurredRatings }"
+        :censor="{ ratings: shownBlurredRatings }"
         class="post-tile"
         :class="{ 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
         @focus="focused = tile.index"
         @keydown="moveFocus($event, tile)"
       />
+      <span :id="`${uid}-${tile.index}`" class="visually-hidden">{{ describe(tile) }}</span>
       <div v-if="$slots.overlay" class="tile-overlay" :style="box(tile)">
         <slot name="overlay" :entry="tile" />
       </div>
-    </template>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.tile-item {
+  display: contents;
+}
+
 .post-masonry {
   position: relative;
   /* A lifted tile rises above its neighbours but never above popouts */
@@ -611,7 +855,7 @@ onUnmounted(() => clearTimeout(trackpadTimer))
   touch-action: pan-y;
 }
 
-.post-masonry > :deep(.post-tile) {
+.post-masonry > .tile-item > :deep(.post-tile) {
   position: absolute;
   inset: var(--origin, 0px) auto auto 0;
   border-radius: var(--tile-radius, 0);
@@ -625,8 +869,13 @@ onUnmounted(() => clearTimeout(trackpadTimer))
    edge-to-edge mobile gallery leaves them unset) times --tile-lift-amount,
    which the script derives from how small the tiles are. Only the tile's
    picture frame moves; the link keeps its box for the pointer. */
+/* A tile focused from the keyboard lifts the same way. */
+.post-masonry > .tile-item > :deep(.post-tile:focus-visible) {
+  --tile-rise: calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0));
+  --tile-scale: calc(1 + (var(--tile-lift-scale, 1) - 1) * var(--tile-lift-amount, 0));
+}
 @media (hover: hover) {
-  .post-masonry > :deep(.post-tile:hover) {
+  .post-masonry > .tile-item > :deep(.post-tile:hover) {
     z-index: 1;
     --tile-rise: calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0));
     --tile-scale: calc(1 + (var(--tile-lift-scale, 1) - 1) * var(--tile-lift-amount, 0));
@@ -641,14 +890,14 @@ onUnmounted(() => clearTimeout(trackpadTimer))
 
 /* The tile handing over to the post view keeps its lift but drops the
    shadow, which the snapshot would otherwise carry into the box. */
-.post-masonry > :deep(.post-tile.is-handing-over),
-.post-masonry > :deep(.post-tile.is-handing-over:hover) {
+.post-masonry > .tile-item > :deep(.post-tile.is-handing-over),
+.post-masonry > .tile-item > :deep(.post-tile.is-handing-over:hover) {
   --tile-shadow: 0 0 #0000;
 }
 
 /* Script draws every frame while the count moves and settles. */
-.post-masonry.is-live > :deep(.post-tile), .post-masonry.is-live > :deep(.post-tile .post-frame),
-.post-masonry.is-live > .tile-overlay {
+.post-masonry.is-live > .tile-item > :deep(.post-tile), .post-masonry.is-live > .tile-item > :deep(.post-tile .post-frame),
+.post-masonry.is-live > .tile-item > .tile-overlay {
   transition: none;
 }
 
@@ -660,7 +909,7 @@ onUnmounted(() => clearTimeout(trackpadTimer))
 }
 
 /* Tiles that were off screen before a new count fade in at their place. */
-.post-masonry > :deep(.post-tile.is-arriving) {
+.post-masonry > .tile-item > :deep(.post-tile.is-arriving) {
   animation: tile-arrive 280ms var(--gallery-ease) both;
 }
 
@@ -672,14 +921,14 @@ onUnmounted(() => clearTimeout(trackpadTimer))
   pointer-events: auto;
 }
 
-.post-masonry > :deep(.post-tile:focus-visible) {
+.post-masonry > .tile-item > :deep(.post-tile:focus-visible) {
   z-index: 1;
   outline: 3px solid hsl(var(--accent));
   outline-offset: -3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .post-masonry > :deep(.post-tile), .tile-overlay { transition: none; }
-  .post-masonry > :deep(.post-tile.is-arriving) { animation: none; }
+  .post-masonry > .tile-item > :deep(.post-tile), .tile-overlay { transition: none; }
+  .post-masonry > .tile-item > :deep(.post-tile.is-arriving) { animation: none; }
 }
 </style>

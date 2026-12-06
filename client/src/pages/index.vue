@@ -14,8 +14,9 @@ meta:
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, inject, ref, shallowRef, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
-import { useRoute } from 'vue-router'
-import { boards, ensureBoard, everywhereFailures, needsSignInToRead, postBoard, resolveBoard, validBoardKey } from '@/modules/boards'
+import { useRoute, useRouter } from 'vue-router'
+import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
+import { boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordActivity, savedSearch } from '@/modules/activity'
 import { readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
@@ -27,6 +28,7 @@ import layoutIcon from '@/assets/gallery/layout.svg'
 defineOptions({ name: 'PostsGallery' })
 
 const route = useRoute()
+const router = useRouter()
 const uiState = useUiStore()
 const mobile = inject(isMobileKey)
 const pageSize = 30
@@ -128,8 +130,10 @@ function cursor(postId: number, newerInResults: boolean): PostCursor {
   return `${newerInResults === rankedAscending ? 'b' : 'a'}${postId}`
 }
 
-async function load(direction: Direction, attempt = 0) {
-  if (route.name !== 'posts' || error.value || (loading.value && attempt === 0) ||
+// `background` loads the next page while a post from this gallery is open,
+// for the post view's next post.
+async function load(direction: Direction, attempt = 0, background = false) {
+  if ((route.name !== 'posts' && !background) || error.value || (loading.value && attempt === 0) ||
       (direction === 'earlier' && !canLoadEarlier.value) || (direction === 'more' && ended.value)) return
   const ticket = generation
   const selected = board.value
@@ -263,6 +267,48 @@ function closeSettings(restoreFocus = false) {
 watch(() => uiState.isOpen, (open) => {
   if (open) closeSettings()
 })
+
+// --- Shortcuts --------------------------------------------------------------
+
+const pinSearch = ref<{ toggle: () => Promise<void> }>()
+
+async function randomPost() {
+  const selected = board.value
+  if (!selected) return
+  const source = selected.aggregate
+    ? resolveBoard(boards.value[Math.floor(Math.random() * boards.value.length)]?.key)
+    : selected
+  if (!source || source.aggregate) return
+  announce('Finding a random post…')
+  try {
+    const query = [...tags.value.filter((tag) => !/^(?:order|random):/i.test(tag)), 'order:random']
+    const [post] = await source.searchPosts(query, { ...filters.value, sort: 'newest' }, 1, 1)
+    if (!post) announce('No posts match this search.')
+    else void router.push(postLink(postBoard(post) ?? source.key, post.id))
+  } catch {
+    announce(`Could not get a random post from ${source.label}.`)
+  }
+}
+
+function switchBoard(step: number) {
+  const keys = [...boards.value.map((item) => item.key), everywhereId]
+  const current = keys.indexOf(board.value?.key ?? '')
+  const next = keys[(current + step + keys.length) % keys.length]
+  if (!next) return
+  announce(next === everywhereId ? 'All boards' : resolveBoard(next)?.label ?? next)
+  void router.push({ name: 'posts', query: { ...route.query, board: next, page: undefined } })
+}
+
+useShortcuts({
+  'grid-random': randomPost,
+  'grid-board-previous': () => switchBoard(-1),
+  'grid-board-next': () => switchBoard(1),
+  'grid-pin-run': (_, digit) => { runShortcut('go-pin', digit) },
+  'grid-pin': () => {
+    if (pinSearch.value) void pinSearch.value.toggle()
+    else announce('Sign in to pin searches.')
+  }
+}, { when: () => route.name === 'posts' })
 </script>
 
 <template>
@@ -290,7 +336,7 @@ watch(() => uiState.isOpen, (open) => {
         <TagSearch v-if="!mobile" panel />
         <!-- The desktop search above already sets blur for each rating. -->
         <GalleryAppearance :ratings="Boolean(mobile)" />
-        <PinSearch v-if="activitySearch" :search="activitySearch" />
+        <PinSearch v-if="activitySearch" ref="pinSearch" :search="activitySearch" />
       </aside>
     </PopTransition>
     <div v-if="mobile && settings" class="layout-dismiss" aria-hidden="true" @click="closeSettings()" />
@@ -309,9 +355,11 @@ watch(() => uiState.isOpen, (open) => {
         :gap="gap"
         :restore="restore"
         :start="!canLoadEarlier"
+        :complete="ended"
+        paged
         @position="savePosition"
         @restored="restore = undefined"
-        @more="load('more')"
+        @more="load('more', 0, true)"
         @earlier="load('earlier')"
       />
       <p v-if="loading" class="gallery-feedback" :class="{ 'gallery-feedback-initial': !entries.length }" role="status">

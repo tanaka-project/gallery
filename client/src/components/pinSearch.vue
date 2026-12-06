@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { loadActivity, searchKey, setPinned, type SavedSearch } from '@/modules/activity'
 import { useAuthStore } from '@/stores/auth'
 import { settle } from '@/modules/ignite'
+import { announce, ariaKeys, keyLabel, shortcut } from '@/modules/shortcuts'
 
 const props = defineProps<{ search: SavedSearch }>()
 const auth = useAuthStore()
@@ -52,11 +53,22 @@ async function togglePin() {
     busy.value = false
   }
 }
+
+// The p key in the gallery.
+defineExpose({
+  async toggle() {
+    if (busy.value) return
+    await togglePin()
+    if (!error.value) announce(pinned.value ? 'Search pinned to Home' : 'Search unpinned')
+    else announce(error.value)
+  }
+})
+const pinKey = keyLabel(shortcut('grid-pin').keys[0])
 </script>
 
 <template>
   <div v-if="auth.isLoggedIn && ready" class="pin-search">
-    <button ref="button" type="button" class="button button-small button-block" :aria-pressed="pinned" :disabled="busy" @click="togglePin">
+    <button ref="button" type="button" class="button button-small button-block" :aria-pressed="pinned" :disabled="busy" :aria-keyshortcuts="ariaKeys('grid-pin')" :title="`${pinned ? 'Unpin' : 'Pin'} this search (${pinKey})`" @click="togglePin">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" /></svg>
       {{ pinned ? 'Pinned to Home' : 'Pin this search' }}
     </button>
