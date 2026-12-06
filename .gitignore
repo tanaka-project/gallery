@@ -1,1 +1,4 @@
 server/server
+
+# ./dev state and logs
+.dev/

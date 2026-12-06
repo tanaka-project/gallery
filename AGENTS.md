@@ -11,6 +11,15 @@
 
 ## Working in this repo
 
+- Work in the main checkout on the branch that is checked out. Do not create
+  git worktrees or separate branches unless the user explicitly asks for a
+  worktree. Commit to the current branch.
+- Run the app with `./dev` from the repository root. It builds the server,
+  runs pending migrations, and starts the Go server on `127.0.0.1:8081` and
+  Vite on `127.0.0.1:5173` (strict port, proxying `/tanaka-api`). Ctrl+C stops
+  both. Agents use `./dev start`, `./dev status`, `./dev logs` and
+  `./dev stop`, which run both in the background with logs in `.dev/`. Add
+  `--lan` to open the client to a phone on the same network.
 - Open the technical notes before changing board networking, pagination,
   offline behavior, or mobile navigation. Update the relevant entry when work
   changes an existing decision, resolves a regression, or uncovers a new

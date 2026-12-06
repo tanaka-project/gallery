@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# Runs the Go server (127.0.0.1:8081) and the Vite client (127.0.0.1:5173) together.
+#
+#   ./dev               run both in this terminal; Ctrl+C stops both
+#   ./dev start         run both in the background (logs in .dev/)
+#   ./dev stop          stop the background run
+#   ./dev restart       stop, then start in the background
+#   ./dev status        show what is running
+#   ./dev logs          follow the background logs
+#
+# Add --lan to run, start or restart to open the client to a phone on the
+# same network. Pending migrations run first, so server/.env must point at
+# the Neon dev branch, never at main.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+state="$root/.dev"
+server_port=8081
+client_port=5173
+mkdir -p "$state"
+
+say() { printf '\033[1m[dev]\033[0m %s\n' "$*"; }
+fail() { say "$*" >&2; exit 1; }
+
+listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN -t >/dev/null 2>&1; }
+alive() { [[ -f "$state/$1.pid" ]] && kill -0 "$(cat "$state/$1.pid")" 2>/dev/null; }
+
+lan=false
+command=run
+for arg in "$@"; do
+  case "$arg" in
+    --lan) lan=true ;;
+    run|start|stop|restart|status|logs) command="$arg" ;;
+    -h|--help|help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) fail "Unknown argument: $arg (see ./dev help)" ;;
+  esac
+done
+
+client_host=127.0.0.1
+lan_ip=""
+if $lan; then
+  lan_ip="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)"
+  [[ -n "$lan_ip" ]] || fail "No network address found for --lan."
+  client_host=0.0.0.0
+fi
+
+preflight() {
+  [[ -f "$root/server/.env" ]] || fail "Create server/.env from server/.env.example first."
+  if alive server || alive client; then fail "Already running. Use ./dev stop or ./dev restart."; fi
+  for port in "$server_port" "$client_port"; do
+    if listening "$port"; then
+      fail "Port $port is taken by $(lsof -nP -iTCP:"$port" -sTCP:LISTEN | awk 'NR==2 {print $1" (pid "$2")"}')."
+    fi
+  done
+  if [[ ! -x "$root/client/node_modules/.bin/vite" ]]; then
+    say "Installing client dependencies (npm ci)…"
+    (cd "$root/client" && npm ci)
+  fi
+  say "Building the server and running pending migrations…"
+  (cd "$root/server" && go build -o "$state/tanaka" . && "$state/tanaka" migrate)
+}
+
+# Each process gets its own process group, so stopping it stops its children too.
+launch() {
+  : >"$state/server.log"
+  : >"$state/client.log"
+  set -m
+  (
+    cd "$root/server"
+    unset PORT
+    if $lan; then export TANAKA_HOSTS="${TANAKA_HOSTS:+$TANAKA_HOSTS,}$lan_ip"; fi
+    exec "$state/tanaka"
+  ) </dev/null >"$state/server.log" 2>&1 &
+  echo $! >"$state/server.pid"
+  (
+    cd "$root/client"
+    exec ./node_modules/.bin/vite --host "$client_host" --port "$client_port" --strictPort
+  ) </dev/null >"$state/client.log" 2>&1 &
+  echo $! >"$state/client.pid"
+  set +m
+}
+
+stop_all() {
+  local name pid
+  for name in client server; do
+    if alive "$name"; then
+      pid="$(cat "$state/$name.pid")"
+      kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+    fi
+  done
+  for _ in $(seq 50); do
+    alive server || alive client || break
+    sleep 0.1
+  done
+  for name in client server; do
+    if alive "$name"; then kill -KILL -- "-$(cat "$state/$name.pid")" 2>/dev/null || true; fi
+    rm -f "$state/$name.pid"
+  done
+}
+
+wait_ready() {
+  for _ in $(seq 150); do
+    if curl -fs -o /dev/null "http://127.0.0.1:$server_port/healthz" &&
+      curl -fs -o /dev/null "http://127.0.0.1:$client_port/"; then
+      return 0
+    fi
+    alive server || { tail -n 20 "$state/server.log" >&2; stop_all; fail "The server stopped (.dev/server.log)."; }
+    alive client || { tail -n 20 "$state/client.log" >&2; stop_all; fail "Vite stopped (.dev/client.log)."; }
+    sleep 0.2
+  done
+  stop_all
+  fail "Timed out waiting for both to answer. See .dev/server.log and .dev/client.log."
+}
+
+urls() {
+  say "Client  http://127.0.0.1:$client_port"
+  say "Server  http://127.0.0.1:$server_port"
+  if $lan; then say "Phone   http://$lan_ip:$client_port"; fi
+}
+
+start() {
+  preflight
+  launch
+  wait_ready
+  urls
+}
+
+case "$command" in
+  run)
+    trap 'stop_all' EXIT
+    trap 'echo; say "Stopping…"; exit 0' INT TERM
+    start
+    say "Ctrl+C stops both."
+    tail -n +1 -F "$state/server.log" "$state/client.log" &
+    tail_pid=$!
+    while alive server && alive client; do sleep 1; done
+    kill "$tail_pid" 2>/dev/null || true
+    say "One of them stopped, so the other is stopping too."
+    ;;
+  start)
+    start
+    say "Running in the background. ./dev stop ends it, ./dev logs follows the logs."
+    ;;
+  restart)
+    stop_all
+    start
+    say "Running in the background. ./dev stop ends it, ./dev logs follows the logs."
+    ;;
+  stop)
+    if alive server || alive client; then stop_all; say "Stopped."; else rm -f "$state"/*.pid; say "Nothing was running."; fi
+    ;;
+  status)
+    for name in server client; do
+      if alive "$name"; then say "$name running (pid $(cat "$state/$name.pid"))"; else say "$name stopped"; fi
+    done
+    ;;
+  logs)
+    exec tail -n 50 -F "$state/server.log" "$state/client.log"
+    ;;
+esac
