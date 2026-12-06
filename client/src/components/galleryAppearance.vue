@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue'
 import { liveColumns, useGalleryLayout } from '@/modules/galleryLayout'
 import { blurredRatings, setRatingBlur } from '@/modules/preferences'
+import { postPeekEnabled } from '@/modules/postPeek'
 import { ratingOptions } from '@/modules/searchQuery'
 
 // Thumbnail size, shape and blurred ratings for every post grid. The search
@@ -80,6 +81,13 @@ function step(event: KeyboardEvent) {
             :style="{ '--stop': stop - 1 }"
           />
         </span>
+      </div>
+    </div>
+    <div class="appearance-rating appearance-peek">
+      <span :id="`${id}-peek`" class="appearance-title">Details on hover</span>
+      <div v-thumb class="segmented segmented-small" role="radiogroup" :aria-labelledby="`${id}-peek`">
+        <button type="button" role="radio" :aria-checked="!postPeekEnabled" @click="postPeekEnabled = false">Off</button>
+        <button type="button" role="radio" :aria-checked="postPeekEnabled" @click="postPeekEnabled = true">On</button>
       </div>
     </div>
     <div v-if="ratings" class="appearance-ratings" role="group" :aria-labelledby="`${id}-blur`">

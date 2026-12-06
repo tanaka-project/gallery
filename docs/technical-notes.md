@@ -1004,3 +1004,28 @@ Free service runs migrations in the runtime entrypoint before accepting traffic.
 The same image can run behind an HTTPS reverse proxy on a VPS. The first
 hosted deploy, public board requests, and custom domain remain deployment checks.
 See [Deployment](deployment.md).
+
+## Post details card in grids
+
+On 2026-12-06 grids gained Danbooru-style post details: a glass card beside
+the tile the mouse rests on or the keyboard focuses (`components/postPeek.vue`,
+timing in `modules/postPeek.ts`). It reads only the post data the grid already
+holds (tags by category, score, size, file type, age, source, uploader,
+parent and children), so it makes no request. The card opens 520 ms after the
+pointer or focus arrives, so a sweep across the grid shows nothing. While one
+is open, or within 450 ms of it closing, the next tile's card follows after
+110 ms and the card glides over instead of reopening. It closes 130 ms after
+leaving, at once on a press, Enter, Space, Escape or window blur, and when the
+column count changes. A scroll closes a pointer card and the next one waits
+for the pointer to move; a keyboard card stays and follows its tile, because
+arrow keys scroll the grid. Touch never opens it. The card takes no pointer
+events and is `aria-hidden`: the tile's own description already reads the
+rating, size and first names. Placement tries below, above, right and left of
+the lifted picture inside the area under the desktop header. Preferences hold
+an On/Off switch (`tanaka-post-peek`, on by default).
+
+Verified in Yab at 1280 px with a mouse and the keyboard: the card opened
+532 ms after an arrow key, switched between neighbours without closing,
+followed a focused tile through a scroll, closed on Escape and on a mouse
+scroll, and stayed off with the switch off. Not checked yet: reduced motion,
+Safari's backdrop under the scale spring, and a physical pen or iPad pointer.

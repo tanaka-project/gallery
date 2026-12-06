@@ -11,6 +11,7 @@ import { writeFavorite } from '@/modules/boardAccounts'
 import { announce, nothingFocused, useShortcuts } from '@/modules/shortcuts'
 import { useAuthStore } from '@/stores/auth'
 import { shownBlurredRatings } from '@/modules/preferences'
+import { usePostPeek } from '@/modules/postPeek'
 
 const props = withDefaults(defineProps<{
   entries: GalleryEntry[]; gap: number; board?: string; restore?: GalleryPosition; label?: string
@@ -192,6 +193,7 @@ onActivated(() => {
   }
 })
 onDeactivated(() => {
+  peek.dismiss()
   setColumnSettler(undefined, settleTo)
   enabled = false
   focused.value = undefined
@@ -791,6 +793,29 @@ watch([focusResults, () => layout.value.tiles.length], ([wanted, count]) => {
   void nextTick(() => focusTile(layout.value.tiles[0]))
 }, { immediate: true })
 
+// --- Details card -------------------------------------------------------------
+
+// A post's details open beside it when the pointer rests on it or the
+// keyboard focuses it; see modules/postPeek.ts for the timing.
+const peek = usePostPeek()
+const hoverable = window.matchMedia('(hover: hover)')
+function peekTarget(event: Event, tile: Tile, source: 'pointer' | 'focus') {
+  // The card names the board only where it differs from the grid's own.
+  const board = entryBoard(tile)
+  return { key: tileKey(tile), post: tile.post, board: board !== props.board ? board : undefined, element: event.currentTarget as HTMLElement, source }
+}
+function pointerPeek(event: PointerEvent, tile: Tile) {
+  if (event.pointerType === 'touch' || !hoverable.matches || zoom.value || glide.value) return
+  peek.want(peekTarget(event, tile, 'pointer'))
+}
+function focusPeek(event: FocusEvent, tile: Tile) {
+  // Only keyboard focus: a click focuses the tile too, on its way to the post.
+  if (!(event.currentTarget as HTMLElement).matches(':focus-visible')) return
+  peek.want(peekTarget(event, tile, 'focus'))
+}
+// Resizing the grid moves every tile out from under its card.
+watch(() => Boolean(zoom.value || glide.value), (busy) => { if (busy) peek.dismiss() })
+
 // Read after the tile's name: rating, size, and the first artist and character tags.
 function describe(tile: Tile) {
   const { post } = tile
@@ -839,7 +864,10 @@ function describe(tile: Tile) {
         :censor="{ ratings: shownBlurredRatings }"
         class="post-tile"
         :class="{ 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
-        @focus="focused = tile.index"
+        @focus="focused = tile.index; focusPeek($event, tile)"
+        @blur="peek.release(tileKey(tile), 'focus')"
+        @pointerenter="pointerPeek($event, tile)"
+        @pointerleave="peek.release(tileKey(tile), 'pointer')"
         @keydown="moveFocus($event, tile)"
       />
       <span :id="`${uid}-${tile.index}`" class="visually-hidden">{{ describe(tile) }}</span>
@@ -847,6 +875,7 @@ function describe(tile: Tile) {
         <slot name="overlay" :entry="tile" />
       </div>
     </div>
+    <PostPeek :target="peek.target.value" />
   </div>
 </template>
 
