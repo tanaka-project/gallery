@@ -13,7 +13,8 @@ without a key (*new key*), or belongs to a feature that is not built yet
 - Shortcuts never fire while focus is in an `input`, `select`, `textarea` or
   contenteditable element, during IME composition, or with ctrl, ⌘ or alt
   held, except for the combinations listed below. Esc and ctrl/⌘+Enter are
-  the only keys handled inside fields.
+  the only global keys handled inside fields. The search field and its tag
+  list have their own keys (see Search field).
 - Letters are matched by `event.key`, case-insensitively, so they follow the
   label on the key in any layout. Digits, brackets and `-`/`=` are matched by
   `event.code` (`Digit1`, `BracketLeft`, `Minus`, `Equal`), because the Czech
@@ -80,7 +81,7 @@ needed, and update `?page=` as scrolling already does.
 | alt+`←` / alt+`→` | Album: move the focused post earlier / later | — | planned (manual ordering) |
 | `e` | Album: rename | Edit pool / favorite group | planned |
 | shift+`d` | Album: delete, after confirmation | Delete pool / favorite group | planned |
-| `c` | Album: copy the share link, creating it when there is none | — | new key |
+| `l` | Album: copy the share link, creating it when there is none | — | new key |
 
 ## Post viewer
 
@@ -106,23 +107,51 @@ opened from a link has no neighbours, so these keys do nothing there.
 | `0` | Fit | — | new key (Fit button) |
 | `i` | Phone: scroll to the information; desktop: focus the information column | — | new key |
 | `t` | Focus the first tag (Tab moves on, Enter searches it) | — | new |
-| `c` | Share / copy the post link | Add commentary | new key |
-| `o` | Open the post on its board in a new tab | — | new |
+| `l` | Share / copy the post link | — | new key |
+| ctrl/⌘+`C` | With no text selected: copy the image to the clipboard. With a selection, the browser copies the text as usual | — | new |
+| `o` | Open the image's original source (the post's `source` URL) in a new tab | — | new key (source link) |
+| shift+`o` | Open the post on its board in a new tab | Approve post | new |
+| `c` | Comments: jump to the post's comments, and with an account to a new comment | Add commentary | planned (comments) |
 | shift+`a` / shift+`d` | Previous / next post in the post's pool | Pool navigation bar | planned (pools) |
 | `Esc` | Fit when zoomed → (phone) back to the image → back to the grid | — | exists |
 
-Danbooru's `e` (edit tags), `n` (note), `shift+o` (approve) and `c`
-(commentary) have no Tanaka counterpart; `e` and `n` stay unassigned so they
-can take those meanings if board editing ever arrives.
+`c` is kept for comments, whether Tanaka only reads them or lets users write
+them too, so the link moves to `l`. Danbooru's `e` (edit tags) and `n` (note)
+have no Tanaka counterpart and stay unassigned, so they can take those
+meanings if board editing ever arrives. Danbooru's shift+`o` approves a post,
+a moderator action Tanaka will not have, so here it opens the post on its
+board.
+
+Copying the image writes a PNG `ClipboardItem` (the only image type every
+browser accepts): the sample or the loaded original is drawn to a canvas and
+encoded. Drawing a cross-origin image needs the media host's CORS headers;
+when the host lacks them, the image goes through the Tanaka server, and a guest
+gets the link copied instead, with a note saying so. A short toast confirms
+the copy. Videos copy their link.
 
 ## Search field
+
+In the field:
 
 | Key | Action | Status |
 | --- | --- | --- |
 | `↑` / `↓` | Move through suggestions | exists |
+| `↓` | With the field empty and no suggestions open: focus the first added tag | new |
 | `Enter` | Add the highlighted suggestion, or run the search | exists |
 | `Esc` | Close suggestions; then leave the field; then close Search | exists (first step) |
 | ctrl/⌘+`Enter` | Run the search with the current criteria | new |
+
+In the list of added tags (`.search-terms`), each tag is one focusable row
+with a roving tabindex. These keys belong to the list, so the global `e` and
+arrow keys do not fire there:
+
+| Key | Action | Status |
+| --- | --- | --- |
+| `↓` / `↑` | Next / previous tag; past either end, back to the field | new |
+| `Delete` / `Backspace` | Remove the tag; focus moves to the next tag, or to the field when none is left | new key (remove button) |
+| `e` | Toggle exclusion (`tag` ↔ `-tag`) | new key (Exclude / Include in the tag's menu) |
+| `Enter` | Edit: the tag returns to the field as text (with its `-` when excluded), and on Enter it goes back to the same place in the list | new |
+| `Esc` | Back to the field | new |
 
 ## Preferences and pins
 
@@ -145,5 +174,9 @@ is not offered; an iPad with a keyboard gets the same keys as desktop.
   ctrl/⌘+Enter still work there.
 - `a`/`d` across a page boundary in the gallery, at the end of loaded results
   in the viewer, and back to the grid afterwards with the tile morph.
+- ctrl/⌘+C copies the image in Chrome, Safari and Firefox, for a board with
+  and without CORS on its media, and still copies selected text.
+- The tag list: ↓ from the empty field, removing the last tag, toggling
+  exclusion and editing a tag in place, with a screen reader announcing each.
 - Keyboard, mouse and touch paths stay equivalent, and the mobile pill's
   search and gallery return paths still show one set of controls.
