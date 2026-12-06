@@ -339,6 +339,32 @@ a 1-to-4-column trackpad pinch stepped through each count and kept the focal
 tile within its scaled position; a pinch drifting onto the sidebar stayed with
 the grid. Not yet tried on a phone or a real trackpad.
 
+**Changed (2026-12-06), zoom drawn by script.** The first version of that
+zoom still stuttered: tiles followed the gesture with a 160 ms CSS ease, but
+each step and release started from the computed position, not from where the
+lagging tile was drawn. On a phone, half a column with no hysteresis let
+trembling fingers flip between two counts, so tiles showed in two places.
+Grids other than the posts gallery are short and had browser scroll anchoring
+on (`.gallery-results` disables it only on the posts page), so a shorter
+layout cut the page under the scroll position and each step pulled the page
+away. Now `place()` draws every frame of the gesture and of each glide from
+one `requestAnimationFrame` clock (ease-out cubic, 200 ms per step, 280 ms on
+release) and tiles have no CSS transition meanwhile. Each step takes the
+tile boxes as drawn. A step needs two thirds of a column, so coming back
+takes a third more. The point under the fingers, as a fraction of the focal
+tile's height, stays at the same screen position across steps and release.
+The grid holds the tallest height of the gesture and `overflowAnchor` is
+`none` on the document until the glide ends; then the height goes, after a
+smooth scroll if the reader is past the end of the shorter page. Near the top
+of the results the scroll stops at 0, so the focal point can drift there.
+Verified in Yab with ctrl+wheel and two-finger `TouchEvent`s: the pointer's
+fraction of the focal tile stayed constant through 2–3 steps away from the top;
+a touch pinch from 8 to 2 columns stepped through every count with no tile
+moving back and forth on three consecutive frames; 40 alternating wheel
+steps right after a step changed the count once; zooming out at the bottom of
+Recents ended at the end of the shorter page with one smooth scroll. Not yet
+tried on a phone.
+
 ## Board requests, challenges, and authentication
 
 **Observed.** A fresh browser visiting Safebooru can get a response without
