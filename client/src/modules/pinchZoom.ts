@@ -14,17 +14,21 @@ interface Box { left: number; top: number; width: number; height: number }
 
 const minScale = 8
 
-// Telling a mouse wheel from a trackpad. A wheel scrolls in lines in Firefox
-// and in multiples of 120 in the legacy delta on most systems. Chromium on
-// macOS accelerates the wheel and reports fractional pixel deltas
-// (4.000244…, 12.000732…), while trackpads report whole pixels and often a
-// sideways component. Anything else counts as a trackpad.
+// Telling a mouse wheel from a trackpad, on the first event of a burst. A
+// wheel scrolls in lines in Firefox and in multiples of 120 in the legacy
+// delta on most systems. Chromium on macOS accelerates the wheel and reports
+// fractional pixel deltas (4.000244…). Chromium on Linux reports whole pixels
+// that depend on the display scale and the wheel (53, 96, 100…), but a wheel
+// burst opens with one large step, while a trackpad gesture opens with a few
+// pixels. Trackpads also often carry a sideways component.
+const wheelOpening = 40
 function looksLikeMouseWheel(event: WheelEvent) {
   if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return true
   if (event.deltaX) return false
   const legacy = (event as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY
   if (legacy && Math.abs(legacy) % 120 === 0) return true
-  return !Number.isInteger(event.deltaY)
+  if (!Number.isInteger(event.deltaY)) return true
+  return Math.abs(event.deltaY) >= wheelOpening
 }
 
 // One wheel step zooms by a similar amount whatever the platform reports per

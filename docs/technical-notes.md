@@ -349,6 +349,15 @@ consumed; whole-pixel deltas at fit were left to the page; a 120px delta
 zoomed 1.52×; a trackpad delta while zoomed panned. **Open:** a real macOS
 mouse in Safari and Firefox, and a real trackpad, since synthetic events
 cannot carry the browsers' own legacy deltas.
+**Observed** on physical devices: a mouse and a trackpad on macOS behaved;
+Helium (Chromium) on Linux still only scrolled. Chromium on Linux reports
+whole-pixel deltas sized by the display scale and the wheel (53, 96, 100…),
+with no 120-multiple legacy delta. **Fixed:** a burst that opens with a step
+of 40px or more also counts as a mouse, since a trackpad gesture opens with a
+few pixels. **Verified** in Yab with synthetic 53px and 100px deltas (zoom in
+and back to fit, `scrollY` 0) and 2–9px deltas left to the page. **Open:**
+Helium on Linux on the real machine, and wheels that send high-resolution
+steps below 40px, which still count as a trackpad.
 
 ## Masonry, pagination, and preserving position
 
