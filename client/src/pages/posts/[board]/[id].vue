@@ -623,6 +623,7 @@ a { color: inherit; }
 .dock-action-enter-from, .dock-action-leave-to { opacity: 0; transform: translateY(0.65rem) scale(0.9); }
 @media (min-width: 1025px) {
   .post-detail {
+    padding-block-end: 1rem;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 24rem;
     gap: 1rem;

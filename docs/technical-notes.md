@@ -174,6 +174,24 @@ the gallery while scrolling, the grain and sky during the sheet gesture, and
 the cost of the glow sample. Check which other configured boards allow the
 CORS read.
 
+## Desktop page height
+
+**Observed.** On desktop, short pages and the post page scrolled by 80 to
+120px with nothing below. `main` had `min-height: 100svh` as a content box
+plus the header's 80px padding, and pages kept the 7 to 8rem bottom padding
+that clears the mobile pill. The sign-in page added its own full-height
+minimum inside that padding, and the hidden SVG holding the heart gradient
+added 1px below `main`.
+
+**Implemented.** From 1025px `main` is a border box, `.page` and sign-in end
+with 3rem, the post page with 1rem, and the gallery with the sticky panel's
+0.5rem. Sign-in subtracts the header from its minimum. The gradient SVG is
+fixed. Mobile keeps the pill clearance.
+
+**Verified.** In Yab at 800px high: Help, Pools, Albums, sign-in and an empty
+gallery are exactly the window height. Preferences and long posts scroll
+only by their content.
+
 ## History transitions, zoom and trackpad gestures
 
 **Implemented (2026-12-06).** The browser's back and forward buttons now run
