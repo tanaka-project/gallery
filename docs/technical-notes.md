@@ -365,6 +365,19 @@ steps right after a step changed the count once; zooming out at the bottom of
 Recents ended at the end of the shorter page with one smooth scroll. Not yet
 tried on a phone.
 
+**Changed (2026-12-06), slider anchor.** On Favorites a single slider step
+at the top of the page scrolled far down. With no fingers to follow, the
+slider anchored the tile nearest the middle of the screen, so a grid whose
+start was on screen followed that tile down. When it anchored at the grid's
+top edge instead, it picked the tile nearest the middle of that edge, often
+the second post, which drops below the first in fewer columns. The slider and
+keyboard now scale around the top left of the grid's visible part (below the
+fixed desktop header) and anchor on the first post in reading order that this
+line crosses. Pinches keep the point under the fingers. Verified in Yab on
+Favorites: from 8 columns to 1 and back at the top of the page the scroll
+stayed at 0 and the first post at the same place; scrolled in, the post at
+the header line kept the same point at that line.
+
 ## Board requests, challenges, and authentication
 
 **Observed.** A fresh browser visiting Safebooru can get a response without
