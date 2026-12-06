@@ -48,6 +48,10 @@ export function usePinchZoom(
   const scale = ref(1)
   const offset = ref<Point>({ x: 0, y: 0 })
   const gesturing = ref(false)
+  // The point the last zoom went to, and a counter that ticks on every zoom
+  // the user made, for the zoom dial.
+  const focus = ref<Point>()
+  const activity = ref(0)
   const zoomed = computed(() => scale.value > 1.01)
   const style = computed(() => scale.value === 1 && !offset.value.x && !offset.value.y ? undefined : {
     transform: `translate(${offset.value.x}px, ${offset.value.y}px) scale(${scale.value})`,
@@ -117,6 +121,8 @@ export function usePinchZoom(
     const localY = (point.y - box.top - offset.value.y) / scale.value
     offset.value = clamp({ x: point.x - box.left - localX * target, y: point.y - box.top - localY * target }, target, box)
     scale.value = target
+    focus.value = point
+    activity.value++
   }
 
   function panBy(dx: number, dy: number) {
@@ -125,9 +131,11 @@ export function usePinchZoom(
     offset.value = clamp({ x: offset.value.x + dx, y: offset.value.y + dy }, scale.value, box)
   }
 
-  function reset() {
+  /** Back to the fitted image. `announce` shows the dial, for a fit the user asked for. */
+  function reset(announce = false) {
     scale.value = 1
     offset.value = { x: 0, y: 0 }
+    if (announce) activity.value++
   }
 
   // The wheel pauses at 100 % on its way through, so it can stop there.
@@ -231,7 +239,7 @@ export function usePinchZoom(
   })
   useEventListener(stage, 'gestureend', () => { gesturing.value = false })
 
-  watch(image, reset)
+  watch(image, () => reset())
 
-  return { scale, zoomed, style, gesturing, reset, zoomTo, zoomAt, nativeScale }
+  return { scale, zoomed, style, gesturing, reset, zoomTo, zoomAt, nativeScale, maxScale, focus, activity }
 }

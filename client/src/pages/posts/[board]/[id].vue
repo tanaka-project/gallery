@@ -147,6 +147,44 @@ function imageDoubleClick(event: MouseEvent) {
   step({ x: event.clientX, y: event.clientY })
 }
 
+// The zoom dial appears at the point a zoom goes to, follows it when it moves
+// away, and fades 0.9 s after the last zoom, or after a pinch ends.
+const dial = ref<{ x: number; y: number; native?: number; max: number; from: number }>()
+const dialVisible = ref(false)
+let dialTimer: ReturnType<typeof setTimeout> | undefined
+let settledScale = 1
+let dialFocus: { x: number; y: number } | undefined
+function hideDialSoon() {
+  clearTimeout(dialTimer)
+  if (zoom.gesturing.value) return
+  dialTimer = setTimeout(() => {
+    dialVisible.value = false
+    settledScale = zoom.scale.value
+  }, 900)
+}
+watch(zoom.activity, () => {
+  const rect = stage.value?.getBoundingClientRect()
+  const point = zoom.focus.value
+  if (!rect || !point || video.value) return
+  const moved = !dialFocus || Math.hypot(point.x - dialFocus.x, point.y - dialFocus.y) > 48
+  if (!dialVisible.value || moved) {
+    const reach = 108
+    const within = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
+    dialFocus = point
+    dial.value = {
+      x: within(point.x - rect.left, reach, rect.width - reach),
+      y: within(point.y - rect.top, reach, rect.height - 24),
+      native: zoom.nativeScale(),
+      max: zoom.maxScale(),
+      from: dialVisible.value ? dial.value?.from ?? settledScale : settledScale
+    }
+  }
+  dialVisible.value = true
+  hideDialSoon()
+})
+watch(zoom.gesturing, (value) => { if (!value && dialVisible.value) hideDialSoon() })
+onBeforeUnmount(() => clearTimeout(dialTimer))
+
 // A click, double tap or the resolution button steps through:
 //   native  load the original and show it at 100 %, one image pixel per device
 //           pixel. When the fitted picture already reaches that, it only
@@ -173,7 +211,7 @@ const nextStep = computed<Step>(() => {
 })
 function step(point?: { x: number; y: number }) {
   const next = nextStep.value
-  if (next === 'fit') return zoom.reset()
+  if (next === 'fit') return zoom.reset(true)
   if (next === 'magnify') return zoom.zoomTo(zoom.nativeScale() ? magnifyScale : 2.5, point)
   originalRequested.value = true
   const native = zoom.nativeScale() ?? 1
@@ -246,6 +284,8 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
   sharp.value = undefined
   originalLoading.value = false
   originalRequested.value = false
+  dialVisible.value = false
+  settledScale = 1
   shareResult.value = ''
   error.value = ''
   mediaFailed.value = false
@@ -361,7 +401,7 @@ async function back(event?: MouseEvent) {
 function keyboard(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented ||
       (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, .chrome-wrapper'))) return
-  if (zoomed.value) zoom.reset()
+  if (zoomed.value) zoom.reset(true)
   else if (mobile?.value && inDetails.value) stage.value?.scrollIntoView({ behavior: 'smooth' })
   else void back()
 }
@@ -444,6 +484,11 @@ async function share() {
           @click="imageClick"
           @dblclick="imageDoubleClick"
         >
+        <Transition name="dial">
+          <div v-if="dial && dialVisible" class="zoom-dial-anchor" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }">
+            <ZoomDial :scale="zoom.scale.value" :native="dial.native" :max="dial.max" :from="dial.from" />
+          </div>
+        </Transition>
         <Transition name="fit">
           <button
             v-if="image && !video && zoomed"
@@ -452,7 +497,7 @@ async function share() {
             type="button"
             aria-label="Fit image"
             title="Fit image"
-            @click="zoom.reset()"
+            @click="zoom.reset(true)"
             @pointerenter="holdFit(true)"
             @pointerleave="holdFit(false)"
             @focus="holdFit(true)"
@@ -653,6 +698,15 @@ async function share() {
   right: max(0.75rem, env(safe-area-inset-right));
 }
 .zoom-reset img { width: 1.1rem; height: 1.1rem; }
+.zoom-dial-anchor {
+  position: absolute;
+  z-index: 2;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.dial-enter-active { transition: opacity 160ms var(--gallery-ease), scale 220ms var(--gallery-ease); }
+.dial-leave-active { transition: opacity 320ms var(--gallery-ease), scale 320ms var(--gallery-ease); }
+.dial-enter-from, .dial-leave-to { opacity: 0; scale: 0.94; }
 .fit-enter-active, .fit-leave-active { transition: opacity 260ms var(--gallery-ease); }
 .fit-enter-from, .fit-leave-to { opacity: 0; }
 .favorite-hidden {

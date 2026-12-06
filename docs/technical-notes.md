@@ -363,6 +363,23 @@ user accepted this as a compromise. If it needs work, keep a mouse decision
 for a second or so after the last mouse burst instead of re-deciding after
 every 200 ms rest.
 
+**Added (2026-12-06).** A zoom dial (`components/zoomDial.vue`) in the manner
+of a camera's zoom ring appears at the point a zoom goes to: the pointer, the
+pinch midpoint or the click. A logarithmic scale (38° per octave, ±74°
+visible) turns under a fixed mark on a dark band. Fit and 1:1 are marked (1:1
+in lux); with a known size the other major ticks are percentages of the
+original, quarter octaves between, otherwise multiples of the fit. The track
+ends at fit and at the maximum. The readout under the mark shows Fit, a
+percentage of the original, 1:1, or a multiple. The scale glides toward the
+zoom in log space (70 ms time constant) and starts from the last settled zoom.
+Every zoom the user makes shows it (`activity` in `pinchZoom.ts`; resets pass
+`announce`), but not the reset on changing posts. It follows the point only
+after it moves over 48px, stays inside the stage, and fades 0.9 s after the
+last zoom or after a pinch ends. **Verified** in Yab on desktop: wheel and the
+resolution button showed it, it hid after idling, and a zoom at the stage's
+corner kept it 108px inside. **Open:** a pinch on a phone, where it should sit
+between the fingers.
+
 ## Masonry, pagination, and preserving position
 
 **Observed.** Saving a page number in the URL restored an offset into a live
