@@ -169,8 +169,8 @@ function hideDialSoon() {
 function placeDial(point: { x: number; y: number }) {
   const rect = stage.value?.getBoundingClientRect()
   if (!rect) return
-  // The dial's arc reaches about 150px above and beside the point.
-  const reach = 150
+  // The dial's arc reaches about 170px above and beside the point.
+  const reach = 170
   const within = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
   dialFocus = point
   dial.value = {
@@ -713,14 +713,14 @@ async function share() {
    makes its own (translate, and scale and opacity while it fades). Here the
    shade multiplies the picture darker, keeping its texture and hue, and the
    lit strokes screen onto it like light. Its ellipse sits behind the arc,
-   which rises about 104px above the point. */
+   which rises about 120px above the point. Large, so it fades out gently. */
 .zoom-dial-shade {
   position: absolute;
   z-index: 2;
-  width: 328px;
-  height: 224px;
-  margin: calc(-112px - 81px) 0 0 -164px;
-  background: radial-gradient(closest-side, hsl(var(--compl-background) / 92%), hsl(var(--compl-background) / 78%) 38%, hsl(var(--compl-background) / 45%) 62%, hsl(var(--compl-background) / 14%) 84%, transparent);
+  width: 500px;
+  height: 340px;
+  margin: calc(-170px - 90px) 0 0 -250px;
+  background: radial-gradient(closest-side, hsl(var(--compl-background) / 92%), hsl(var(--compl-background) / 82%) 24%, hsl(var(--compl-background) / 58%) 46%, hsl(var(--compl-background) / 30%) 66%, hsl(var(--compl-background) / 10%) 84%, transparent);
   mix-blend-mode: multiply;
   pointer-events: none;
 }
