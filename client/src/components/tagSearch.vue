@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
+import { onClickOutside } from '@vueuse/core'
+import { boardLabel, loadActivity, searchFiltersLabel, searchKey, searchLabel, searchLink, type SavedSearch } from '@/modules/activity'
+import { useAuthStore } from '@/stores/auth'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
 import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
 import { blurredRatings, setRatingBlur } from '@/modules/preferences'
@@ -25,6 +28,7 @@ const emit = defineEmits<{ (event: 'search'): void }>()
 const route = useRoute()
 const router = useRouter()
 const uiState = useUiStore()
+const auth = useAuthStore()
 const fieldId = useId()
 const formId = fieldId + '-form'
 const listId = fieldId + '-suggestions'
@@ -45,6 +49,72 @@ const suggestions = ref<TagSuggestion[]>([])
 const suggestionStatus = ref<'idle' | 'loading' | 'unavailable'>('idle')
 const activeIndex = ref(-1)
 const error = ref('')
+const inputControls = ref<HTMLElement>()
+const historyList = ref<HTMLElement>()
+const historyOpen = ref(false)
+const historyLoading = ref(false)
+const historyError = ref(false)
+const history = ref<SavedSearch[]>([])
+const recalledIndex = ref(-1)
+const recalled = computed(() => history.value[recalledIndex.value])
+let historyRequest: Promise<void> | undefined
+let historyGeneration = 0
+
+function refreshHistory() {
+  if (!auth.user) return
+  if (historyRequest) return historyRequest
+  const generation = historyGeneration
+  historyLoading.value = true
+  historyError.value = false
+  historyRequest = loadActivity().then(({ searches }) => {
+    if (generation === historyGeneration) history.value = searches
+  }).catch(() => {
+    if (generation === historyGeneration) historyError.value = true
+  }).finally(() => {
+    if (generation !== historyGeneration) return
+    historyLoading.value = false
+    historyRequest = undefined
+  })
+  return historyRequest
+}
+
+function closeHistory() {
+  if (!historyOpen.value) return
+  historyOpen.value = false
+  activeIndex.value = -1
+}
+
+function toggleHistory() {
+  field.value?.focus()
+  if (historyOpen.value) {
+    closeHistory()
+    return
+  }
+  suggest.value = false
+  historyOpen.value = true
+  activeIndex.value = -1
+  void refreshHistory()
+}
+
+function recallSearch(index: number) {
+  closeHistory()
+  recalledIndex.value = index
+  input.value = recalled.value?.tags ?? ''
+  suggest.value = false
+  error.value = ''
+}
+
+onClickOutside(inputControls, closeHistory, { ignore: [historyList] })
+
+watch(() => auth.user?.id, () => {
+  historyGeneration++
+  historyRequest = undefined
+  historyLoading.value = false
+  historyError.value = false
+  if (recalled.value) clearInput()
+  closeHistory()
+  history.value = []
+})
 
 // The board is part of the search: it applies with the tags on submit.
 const selectedBoard = ref('')
@@ -106,8 +176,11 @@ const groups = computed(() => tagCategories.map((category) => ({
   suggestions: suggestions.value.filter((suggestion) => suggestion.category === category.id)
 })).filter((group) => group.suggestions.length > 0))
 const options = computed(() => groups.value.flatMap((group) => group.suggestions))
-const expanded = computed(() => suggest.value && options.value.length > 0)
-const activeOption = computed(() => expanded.value ? options.value[activeIndex.value] : undefined)
+const historyOptions = computed(() => historyLoading.value ? [] : history.value)
+const optionCount = computed(() => historyOpen.value ? historyOptions.value.length : suggest.value ? options.value.length : 0)
+const expanded = computed(() => optionCount.value > 0)
+const activeOption = computed(() => !historyOpen.value && expanded.value ? options.value[activeIndex.value] : undefined)
+const combobox = computed(() => Boolean(board.value?.suggestTags || auth.user))
 
 // Everything that only applies on submit. While it differs from the search
 // the route last applied, the field pulses to ask for another search. Blur
@@ -122,7 +195,7 @@ const pulseFlip = ref(false)
 watch(pendingKey, () => { pulseFlip.value = !pulseFlip.value })
 
 watch(
-  () => [route.query.board, route.query.tags, route.query.sort, route.query.width, route.query.height],
+  () => [route.query.board, route.query.tags, route.query.sort, route.query.width, route.query.height, route.query.rating],
   () => {
     selectedBoard.value = typeof route.query.board === 'string' ? route.query.board : defaultBoard.value?.key ?? ''
     terms.value = parseTagQuery(route.query.tags)
@@ -136,6 +209,7 @@ watch(
     excludeNext.value = false
     openMenu.value = undefined
     error.value = ''
+    history.value = []
     appliedKey.value = pendingKey.value
   },
   { immediate: true }
@@ -194,6 +268,11 @@ watch([board, terms], ([currentBoard, current], _, onCleanup) => {
 
 function updateInput(event: Event) {
   const element = event.target as HTMLInputElement
+  if (recalled.value) {
+    input.value = element.value
+    return
+  }
+  closeHistory()
   const next = element.value.replaceAll('_', ' ')
   if (next !== element.value) {
     const caret = element.selectionStart
@@ -207,6 +286,8 @@ function updateInput(event: Event) {
 }
 
 function clearInput() {
+  closeHistory()
+  recalledIndex.value = -1
   input.value = ''
   suggest.value = false
   activeIndex.value = -1
@@ -289,6 +370,7 @@ function termKeydown(event: KeyboardEvent, term: string, index: number) {
     focusTerm(index)
   } else if (event.key === 'Enter') {
     event.preventDefault()
+    clearInput()
     editing.value = { index, original: term }
     terms.value = terms.value.filter((value) => value !== term)
     input.value = (term.startsWith('-') ? '-' : '') + displayTag(term)
@@ -301,6 +383,18 @@ function termKeydown(event: KeyboardEvent, term: string, index: number) {
   }
 }
 
+async function browseHistory() {
+  const request = historyRequest ?? (!history.value.length ? refreshHistory() : undefined)
+  if (request) {
+    const generation = historyGeneration
+    const location = route.fullPath
+    await request
+    if (generation !== historyGeneration || location !== route.fullPath || document.activeElement !== field.value) return
+    if (historyOpen.value || editing.value || (!recalled.value && input.value)) return
+  }
+  if (history.value.length) recallSearch(Math.min(recalledIndex.value + 1, history.value.length - 1))
+}
+
 function keydown(event: KeyboardEvent) {
   if (event.isComposing) return
   if (event.key === 'Enter' && (apple ? event.metaKey : event.ctrlKey)) {
@@ -309,8 +403,29 @@ function keydown(event: KeyboardEvent) {
     void search()
     return
   }
+  if (historyOpen.value && (event.key === 'Escape' || event.key === 'Tab')) {
+    closeHistory()
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    return
+  }
+  if (!historyOpen.value && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    if (!listAbove.value && event.key === 'ArrowUp' && auth.user && (recalled.value || (!input.value && !editing.value))) {
+      event.preventDefault()
+      void browseHistory()
+      return
+    }
+    if (recalled.value && (event.key === 'Escape' || (!listAbove.value && event.key === 'ArrowDown'))) {
+      event.preventDefault()
+      event.stopPropagation()
+      recallSearch(event.key === 'Escape' ? -1 : recalledIndex.value - 1)
+      return
+    }
+  }
   const toward = listAbove.value ? 'ArrowUp' : 'ArrowDown'
-  if (event.key === toward && !input.value && !expanded.value && terms.value.length) {
+  if (event.key === toward && !input.value && !historyOpen.value && !expanded.value && terms.value.length) {
     event.preventDefault()
     focusTerm(listAbove.value ? terms.value.length - 1 : 0)
     return
@@ -330,14 +445,16 @@ function keydown(event: KeyboardEvent) {
   }
   if (event.key === 'Enter') {
     event.preventDefault()
-    if (!input.value.trim()) void search()
+    if (historyOpen.value) {
+      if (historyOptions.value[activeIndex.value]) recallSearch(activeIndex.value)
+    } else if (recalled.value || !input.value.trim()) void search()
     else if (activeOption.value) chooseSuggestion(activeOption.value)
     else addTag()
   } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     if (!expanded.value) return
     event.preventDefault()
     const step = event.key === 'ArrowDown' ? 1 : -1
-    const count = options.value.length
+    const count = optionCount.value
     const start = activeIndex.value < 0 && step < 0 ? 0 : activeIndex.value
     activeIndex.value = (start + step + count) % count
   } else if (event.key === 'Escape' && suggest.value) {
@@ -357,19 +474,27 @@ function optionId(suggestion: TagSuggestion) {
 }
 
 async function search() {
-  const selected = board.value
-  if (!selected || (input.value.trim() && !addTag())) return
-  error.value = ''
-  suggest.value = false
-  const filters = searchFilters({ sort: sort.value, width: width.value, height: height.value, rating: ratings.value })
-  const failure = await router.push({
-    name: 'posts',
-    query: {
-      board: selected.key,
-      tags: terms.value.join(' ') || undefined,
-      ...searchFilterParams(hasFilters.value ? filters : { sort: 'newest', ratings: filters.ratings })
+  let destination
+  if (recalled.value) {
+    destination = searchLink({ ...recalled.value, tags: parseTagQuery(input.value).join(' ') })
+    clearInput()
+  } else {
+    const selected = board.value
+    if (!selected || (input.value.trim() && !addTag())) return
+    const filters = searchFilters({ sort: sort.value, width: width.value, height: height.value, rating: ratings.value })
+    destination = {
+      name: 'posts',
+      query: {
+        board: selected.key,
+        tags: terms.value.join(' ') || undefined,
+        ...searchFilterParams(hasFilters.value ? filters : { sort: 'newest', ratings: filters.ratings })
+      }
     }
-  })
+  }
+  error.value = ''
+  closeHistory()
+  suggest.value = false
+  const failure = await router.push(destination)
   const sameSearch = isNavigationFailure(failure, NavigationFailureType.duplicated)
   if (sameSearch) uiState.retryPosts()
   if (!failure || sameSearch) emit('search')
@@ -531,7 +656,7 @@ async function search() {
 
     <div class="tag-entry">
     <Teleport defer :to="props.inputTarget ?? 'body'" :disabled="!props.inputTarget">
-    <div class="tag-input" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip }">
+    <div ref="inputControls" class="tag-input" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip }">
       <button
         class="icon-button exclude-toggle"
         type="button"
@@ -548,28 +673,65 @@ async function search() {
         :value="input"
         type="text"
         :form="formId"
-        :role="board?.suggestTags ? 'combobox' : undefined"
+        :role="combobox ? 'combobox' : undefined"
         aria-label="Add tag"
-        :aria-autocomplete="board?.suggestTags ? 'list' : undefined"
-        :aria-expanded="board?.suggestTags ? expanded : undefined"
+        :aria-autocomplete="combobox ? 'list' : undefined"
+        :aria-expanded="combobox ? expanded : undefined"
         :aria-controls="expanded ? listId : undefined"
-        :aria-activedescendant="activeOption ? optionId(activeOption) : undefined"
+        :aria-activedescendant="expanded && activeIndex >= 0 ? listId + '-' + activeIndex : undefined"
         :aria-invalid="Boolean(error)"
-        :enterkeyhint="input.trim() ? 'done' : 'search'"
-        :placeholder="excludeNext ? 'Exclude tag...' : 'Add tag...'"
+        :enterkeyhint="input.trim() && !recalled ? 'done' : 'search'"
+        :placeholder="recalled ? searchLabel(recalled) : excludeNext ? 'Exclude tag...' : 'Add tag...'"
         autocomplete="off"
         autocapitalize="off"
         :spellcheck="false"
+        @focus="!listAbove && !recalled && refreshHistory()"
         @input="updateInput"
         @keydown="keydown"
       >
+      <button
+        v-if="auth.user && !input && !recalled"
+        type="button"
+        class="search-history icon-button"
+        aria-label="Recent searches"
+        title="Recent searches"
+        :aria-expanded="historyOpen"
+        :aria-controls="historyOpen ? listId : undefined"
+        @mousedown.prevent
+        @click="toggleHistory"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 4v5h5m-5 0a9 9 0 1 1 .5 7m8.5-9v5l3 2" />
+        </svg>
+      </button>
       <button type="submit" :form="formId" class="search-submit icon-button" aria-label="Search" title="Search">
         <img :src="submitIcon" alt="">
       </button>
     </div>
     </Teleport>
 
-    <ul v-if="expanded" :id="listId" class="tag-suggestions" role="listbox" aria-label="Tag suggestions">
+    <div v-if="historyOpen" ref="historyList" class="tag-suggestions">
+      <ul :id="listId" role="listbox" aria-label="Recent searches">
+        <li v-for="(item, index) in historyOptions" :key="searchKey(item)" role="presentation">
+          <button
+            :id="listId + '-' + index"
+            type="button"
+            role="option"
+            tabindex="-1"
+            :aria-selected="index === activeIndex"
+            @mousedown.prevent
+            @click="recallSearch(index); field?.focus()"
+          >
+            {{ searchLabel(item) }}
+            <small>{{ [boardLabel(item.board), searchFiltersLabel(item)].filter(Boolean).join(' · ') }}</small>
+          </button>
+        </li>
+      </ul>
+      <p v-if="!historyOptions.length" class="search-status" role="status">
+        {{ historyLoading ? 'Loading recent searches…' : historyError ? 'Recent searches unavailable.' : 'No recent searches.' }}
+      </p>
+    </div>
+    <ul v-else-if="expanded" :id="listId" class="tag-suggestions" role="listbox" aria-label="Tag suggestions">
       <li v-for="group in groups" :key="group.id" role="group" :aria-label="group.label">
         <span class="suggestion-category tag-category-title" aria-hidden="true">{{ group.label }}</span>
         <button
@@ -1053,6 +1215,34 @@ async function search() {
   padding: 0.4rem;
   background: hsl(var(--compl-background) / 70%);
   text-align: start;
+}
+
+.search-history {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  outline-offset: -2px;
+}
+
+.search-history[aria-expanded='true'] {
+  background: hsl(var(--primary-dark) / 20%);
+}
+
+.search-history svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.tag-suggestions ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-suggestions small {
+  display: block;
+  color: hsl(var(--text-muted));
 }
 
 .suggestion-category {

@@ -14,13 +14,12 @@ import { computed, onActivated, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import {
-  boardLabel, loadActivity, searchKey, searchLabel, searchLink, type Activity, type SavedSearch
+  boardLabel, loadActivity, searchFiltersLabel, searchKey, searchLabel, searchLink, type Activity, type SavedSearch
 } from '@/modules/activity'
 import { albumItemKey, fetchPosts } from '@/modules/albums'
 import { useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
 import { returnedFromPost } from '@/modules/galleryNavigation'
 import type { Post } from '@/modules/safebooru'
-import { parseRatings, ratingOptions, searchSortOptions } from '@/modules/searchQuery'
 
 defineOptions({ name: 'RecentsGallery' })
 
@@ -78,12 +77,6 @@ onActivated(async () => {
     // Keep what is shown; the next visit tries again.
   }
 })
-
-function filtersLabel(search: SavedSearch) {
-  const sort = searchSortOptions.find((option) => option.value === search.sort)?.label
-  const ratings = parseRatings(search.rating)?.map((rating) => ratingOptions.find((option) => option.value === rating)?.label).join(' or ')
-  return [sort, ratings, search.width && `width ≥ ${search.width}px`, search.height && `height ≥ ${search.height}px`].filter(Boolean).join(', ')
-}
 </script>
 
 <template>
@@ -104,7 +97,7 @@ function filtersLabel(search: SavedSearch) {
           <li v-for="search in activity.searches" :key="searchKey(search)" class="list-row">
             <RouterLink class="list-main" :to="searchLink(search)">
               <span class="list-title">{{ searchLabel(search) }}</span>
-              <small class="list-meta">{{ [boardLabel(search.board), filtersLabel(search)].filter(Boolean).join(' · ') }}</small>
+              <small class="list-meta">{{ [boardLabel(search.board), searchFiltersLabel(search)].filter(Boolean).join(' · ') }}</small>
               <time v-if="search.seenAt" class="list-meta" :datetime="search.seenAt">{{ formatter.format(new Date(search.seenAt)) }}</time>
             </RouterLink>
           </li>

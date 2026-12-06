@@ -148,7 +148,8 @@ In the field:
 | --- | --- | --- |
 | `↑` / `↓` | Move through suggestions | exists |
 | `↓` (desktop) / `↑` (phone dock) | With the field empty and no suggestions open: focus the added tag nearest the field. The arrow points toward the list: below the field on desktop, above it in the phone's search dock | new |
-| `Enter` | Add the highlighted suggestion, or run the search | exists |
+| `↑` (desktop) | From an empty field, recall recent searches newest first. After recall, ↓ steps toward the empty field and Escape clears the recall. Available when signed in | new |
+| `Enter` | Add the highlighted tag suggestion, recall the highlighted recent search, or run the search | exists |
 | `Esc` | Close suggestions; then leave the field; then close Search | exists (first step) |
 | ctrl/⌘+`Enter` | Run the search with the current criteria | new |
 

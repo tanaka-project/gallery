@@ -1,6 +1,6 @@
 import { boardLabel as labelFor, defaultBoard, everywhereId, galleryLink, postLink, validBoardKey } from '@/modules/boards'
 import { useAuthStore } from '@/stores/auth'
-import { displayTag, parseTagQuery, searchFilterParams, searchFilters } from '@/modules/searchQuery'
+import { displayTag, parseRatings, parseTagQuery, ratingOptions, searchFilterParams, searchFilters, searchSortOptions } from '@/modules/searchQuery'
 import { tanakaRequest } from '@/modules/tanakaApi'
 
 // A board key, or "all" for a search across the user's boards.
@@ -68,6 +68,12 @@ export function boardLabel(board: Board) {
 
 export function searchLabel(search: SavedSearch) {
   return parseTagQuery(search.tags).map((tag) => (tag.startsWith('-') ? 'not ' : '') + displayTag(tag)).join(', ') || 'All posts'
+}
+
+export function searchFiltersLabel(search: SavedSearch) {
+  const sort = searchSortOptions.find((option) => option.value === search.sort)?.label
+  const ratings = parseRatings(search.rating)?.map((rating) => ratingOptions.find((option) => option.value === rating)?.label).join(' or ')
+  return [sort, ratings, search.width && `width ≥ ${search.width}px`, search.height && `height ≥ ${search.height}px`].filter(Boolean).join(', ')
 }
 
 export function searchKey(search: SavedSearch) {

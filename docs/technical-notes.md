@@ -279,6 +279,21 @@ to a real account and board), ⌘C image copy, a physical Czech
 keyboard, Safari and Firefox, the phone dock's ↑, iPad with a keyboard, and
 screen readers (VoiceOver, NVDA).
 
+**Recent searches (2026-12-06).** The empty field opens the signed-in user's
+recent searches only through the history button beside the lens. This leaves
+the arrow toward the added tags available as soon as the field gets focus.
+On desktop, ↑ recalls queries newest first, ↓ steps back toward the empty
+field, and Escape clears the recalled query. On the mobile dock, ↑ still
+focuses the added tags. The history list uses the tag autocomplete's layout
+and keyboard selection. Selecting an entry fills the field with editable tag
+syntax. Enter submits it with the saved board and criteria.
+
+**Verified.** Chromium with simulated activity and board responses covered
+desktop history traversal, selection with the keyboard and mouse, edited tags
+with the saved board and criteria, and guest tag suggestions. The simulated
+phone viewport covered ↑ into added tags, touch selection from history, and
+return to the gallery. Physical iPhone Safari remains open.
+
 ## History transitions, zoom and trackpad gestures
 
 **Implemented (2026-12-06).** The browser's back and forward buttons now run
