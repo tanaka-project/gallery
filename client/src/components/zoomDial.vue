@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 // A zoom dial in the manner of a camera's zoom ring. An arc sits above the
 // point the zoom goes to, a fixed mark at its top, and a logarithmic scale
@@ -59,6 +59,27 @@ watch(() => props.scale, (value) => {
 if (!reducedMotion.matches && props.from !== undefined && props.from !== props.scale) frame = requestAnimationFrame(glide)
 else shown.value = Math.log2(props.scale)
 onBeforeUnmount(() => cancelAnimationFrame(frame))
+
+// Appearing, the chevron drops in, the ticks draw out of the arc from the mark
+// toward the ends, their labels follow, and the readout pops in last. The
+// class lasts as long as that takes, so ticks that turn into view later just
+// appear. Leaving runs it backwards: the ticks sink into the arc from the ends
+// toward the mark, then the readout and chevron go. The page's transition on
+// the anchor (dial-anchor-leave-active) starts it and waits for it.
+const entering = ref(true)
+let enterTimer: ReturnType<typeof setTimeout> | undefined
+onMounted(() => { enterTimer = setTimeout(() => { entering.value = false }, 720) })
+onBeforeUnmount(() => clearTimeout(enterTimer))
+const startShown = Math.log2(props.from ?? props.scale)
+const inStep = 3.2
+const outStep = 3
+function tickTiming(scale: number, angle: number) {
+  const entry = Math.abs((Math.log2(scale) - startShown) * degreesPerOctave)
+  return {
+    '--in': `${Math.min(entry, visibleDegrees) * inStep}ms`,
+    '--out': `${Math.max(0, visibleDegrees - Math.abs(angle)) * outStep}ms`
+  }
+}
 
 function angleOf(scale: number) {
   return (Math.log2(scale) - shown.value) * degreesPerOctave
@@ -149,7 +170,7 @@ const diamond = (point: { x: number; y: number }) => `M ${point.x} ${point.y - 3
 </script>
 
 <template>
-  <div class="zoom-dial" :style="{ '--dial-size': `${size * magnify}px`, '--dial-radius': `${radius * magnify}px` }">
+  <div class="zoom-dial" :class="{ 'is-entering': entering }" :style="{ '--dial-size': `${size * magnify}px`, '--dial-radius': `${radius * magnify}px` }">
     <svg :width="size * magnify" :height="size * magnify" :viewBox="`0 0 ${size} ${size}`" aria-hidden="true">
       <defs>
         <!-- Bloom: the strokes twice blurred under themselves, like a lit HUD. -->
@@ -171,8 +192,8 @@ const diamond = (point: { x: number; y: number }) => `M ${point.x} ${point.y - 3
       </defs>
       <g :filter="`url(#${glow})`" :stroke="`url(#${sunset})`" :fill="`url(#${sunset})`">
         <path v-if="track" class="dial-track" :d="track" />
-        <g v-for="tick in ticks" :key="tick.scale" :opacity="tick.opacity" :class="tick.kind && `dial-${tick.kind}`">
-          <line class="dial-tick" :class="{ 'is-major': tick.major }" :x1="tick.inner.x" :y1="tick.inner.y" :x2="tick.outer.x" :y2="tick.outer.y" />
+        <g v-for="tick in ticks" :key="tick.scale" class="dial-step" :opacity="tick.opacity" :class="tick.kind && `dial-${tick.kind}`" :style="tickTiming(tick.scale, tick.angle)">
+          <line class="dial-tick" :class="{ 'is-major': tick.major }" pathLength="1" :x1="tick.inner.x" :y1="tick.inner.y" :x2="tick.outer.x" :y2="tick.outer.y" />
           <path v-if="tick.kind === 'native'" class="dial-gem" :d="diamond(tick.gem)" />
           <text
             v-if="tick.label"
@@ -182,8 +203,10 @@ const diamond = (point: { x: number; y: number }) => `M ${point.x} ${point.y - 3
             :transform="`rotate(${tick.angle} ${tick.text.x} ${tick.text.y})`"
           >{{ tick.label }}</text>
         </g>
+        <g class="dial-pointer">
         <line class="dial-mark" :x1="markStart.x" :y1="markStart.y" :x2="markEnd.x" :y2="markEnd.y" />
         <path class="dial-chevron" :d="chevron" />
+        </g>
         <g class="dial-readout" :class="{ 'is-native': readout.native }">
           <rect :x="readoutAt.x - 28" :y="readoutAt.y - 10" width="56" height="20" rx="10" />
           <text :x="readoutAt.x" :y="readoutAt.y">{{ readout.text }}</text>
@@ -237,5 +260,31 @@ svg {
   font-variant-numeric: tabular-nums;
 }
 .dial-readout.is-native text { fill: hsl(48deg 100% 88%); }
+
+/* Appearing and leaving; see the script. */
+.dial-tick { stroke-dasharray: 1 1; }
+.dial-readout, .dial-pointer { transform-box: fill-box; transform-origin: center; }
+.is-entering .dial-tick { animation: tick-draw 300ms var(--gallery-ease) var(--in) both; }
+.is-entering .dial-label, .is-entering .dial-gem { animation: fade-in 260ms var(--gallery-ease) calc(var(--in) + 90ms) both; }
+.is-entering .dial-track { animation: fade-in 420ms var(--gallery-ease) 40ms both; }
+.is-entering .dial-pointer { animation: pointer-in 260ms var(--gallery-ease) both; }
+.is-entering .dial-readout { animation: readout-in 320ms var(--gallery-ease) 160ms both; }
+:global(.dial-anchor-leave-active) .dial-tick { animation: tick-draw 220ms ease-in var(--out) reverse both; }
+:global(.dial-anchor-leave-active) .dial-label,
+:global(.dial-anchor-leave-active) .dial-gem { animation: fade-in 160ms ease-in var(--out) reverse both; }
+:global(.dial-anchor-leave-active) .dial-track { animation: fade-in 300ms ease-in 120ms reverse both; }
+:global(.dial-anchor-leave-active) .dial-readout { animation: readout-in 220ms ease-in 250ms reverse both; }
+:global(.dial-anchor-leave-active) .dial-pointer { animation: pointer-in 200ms ease-in 320ms reverse both; }
+@keyframes tick-draw {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  35% { opacity: 1; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pointer-in { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: none; } }
+@keyframes readout-in { from { opacity: 0; transform: scale(0.7); } 70% { opacity: 1; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .is-entering *, :global(.dial-anchor-leave-active) * { animation: none !important; }
+}
 .dial-readout.is-native rect { stroke: hsl(48deg 100% 88%); }
 </style>
