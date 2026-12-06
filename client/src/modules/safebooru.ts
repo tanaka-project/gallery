@@ -1,5 +1,6 @@
 import { Danbooru2, Moebooru, type Post, type PostCursor } from 'zen-bridge'
 import { ratingTerms, type SearchFilters, type SearchSort } from '@/modules/searchQuery'
+import { artistLinks, type Artist } from '@/modules/artistLinks'
 
 export type { Post, PostCursor, TagSuggestion } from 'zen-bridge'
 
@@ -38,7 +39,17 @@ function categoryOf(rows: unknown, name: string, field: 'category' | 'type') {
   return typeof value === 'number' ? value : undefined
 }
 
+const texts = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && Boolean(item.trim())) : []
+
 export class MoebooruBoard extends Moebooru {
+  /** The artist named exactly so; Moebooru lists only the links, all current. */
+  async artistEntry(name: string): Promise<Artist | undefined> {
+    const rows = await this.fetch('/artist.json?' + new URLSearchParams({ name }))
+    const row = (Array.isArray(rows) ? rows : []).find((item) => item?.name === name)
+    if (!row) return
+    return { name, otherNames: [], banned: false, links: artistLinks(texts(row.urls).map((url) => ({ url, active: true }))) }
+  }
+
   /** Moebooru numbers artist, copyright and character as Danbooru does; its 5 and 6 are circles and faults. */
   async tagCategory(name: string) {
     const query = new URLSearchParams({ name, limit: '20' })
@@ -48,6 +59,23 @@ export class MoebooruBoard extends Moebooru {
 }
 
 export class DanbooruBoard extends Danbooru2 {
+  async artistEntry(name: string): Promise<Artist | undefined> {
+    const query = new URLSearchParams({ 'search[name]': name, only: 'name,other_names,group_name,is_banned,is_deleted,urls' })
+    const rows = await this.fetch('/artists.json?' + query)
+    const row = (Array.isArray(rows) ? rows : []).find((item) => item?.name === name && !item.is_deleted)
+    if (!row) return
+    const urls = (Array.isArray(row.urls) ? row.urls : [])
+      .filter((item: { url?: unknown }) => typeof item?.url === 'string')
+      .map((item: { url: string; is_active?: unknown }) => ({ url: item.url, active: item.is_active !== false }))
+    return {
+      name,
+      otherNames: texts(row.other_names),
+      group: typeof row.group_name === 'string' && row.group_name.trim() ? row.group_name.trim() : undefined,
+      banned: row.is_banned === true,
+      links: artistLinks(urls)
+    }
+  }
+
   async tagCategory(name: string) {
     const query = new URLSearchParams({ 'search[name]': name, only: 'name,category', limit: '1' })
     return categoryOf(await this.fetch('/tags.json?' + query), name, 'category')

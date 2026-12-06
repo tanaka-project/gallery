@@ -13,7 +13,9 @@ import { displayTag } from '@/modules/searchQuery'
 import { suspended } from '@/modules/shortcuts'
 import { isTagCategoryKnown, rememberTagCategory, tagCategoryKey } from '@/modules/tagCategories'
 import { useTagSearchLinks } from '@/modules/tagSearchLinks'
+import type { Artist } from '@/modules/artistLinks'
 import backIcon from '@/assets/gallery/back.svg'
+import sourceIcon from '@/assets/gallery/source.svg'
 import boardIcon from '@/assets/gallery/board.svg'
 import closeIcon from '@/assets/search/clear.svg'
 
@@ -24,7 +26,7 @@ import closeIcon from '@/assets/search/clear.svg'
 const props = defineProps<{ board: AnyBoard | undefined; boardKey: string }>()
 
 type WikiPage = NonNullable<Awaited<ReturnType<AnyBoard['wiki']>>>
-interface Loaded { page?: WikiPage; blocks: Block[]; posts: Map<number, Post>; assets: Map<number, Post> }
+interface Loaded { page?: WikiPage; blocks: Block[]; posts: Map<number, Post>; assets: Map<number, Post>; artist?: Artist }
 
 // Pages read in this session, so going back or reopening a tag is instant.
 const pages = new Map<string, Promise<Loaded>>()
@@ -48,13 +50,37 @@ let closing = false
 let anchor: HTMLElement | undefined
 let entries = 0
 
-const aliases = computed(() => loaded.value?.page?.aliases?.filter(Boolean).map((name) => name.replaceAll('_', ' ')) ?? [])
+const aliases = computed(() => {
+  const names = [...(loaded.value?.artist?.otherNames ?? []), ...(loaded.value?.page?.aliases ?? [])]
+    .filter(Boolean).map((name) => name.replaceAll('_', ' '))
+  const seen = new Set<string>()
+  return names.filter((name) => !seen.has(name.toLowerCase()) && Boolean(seen.add(name.toLowerCase())))
+})
+const artist = computed(() => loaded.value?.artist)
+const activeLinks = computed(() => artist.value?.links.filter((link) => link.active) ?? [])
+const oldLinks = computed(() => artist.value?.links.filter((link) => !link.active) ?? [])
+const viewUrl = computed(() => {
+  const title = current.value?.title
+  if (!title || !props.board?.wikiUrl) return undefined
+  return artist.value ? props.board.artistUrl(title) : props.board.wikiUrl(wikiTitle(title))
+})
 const category = computed(() => current.value && (current.value.category ?? tagCategoryKey(current.value.title)))
 const state = computed(() => current.value ? links.state(current.value.title) : 0)
 const boardName = computed(() => props.board?.label ?? props.boardKey)
 
-async function fetchPage(board: AnyBoard, title: string): Promise<Loaded> {
-  const page = await board.wiki(title)
+// Artist tags often have no wiki page but always an artist entry with the
+// artist's other names and links. Pages reached by a link learn their
+// category first, which also colours the title.
+async function artistOf(board: AnyBoard, name: string, category?: string) {
+  if (!category && !isTagCategoryKnown(name)) {
+    rememberTagCategory(name, (await board.tagCategory(name).catch(() => undefined)) ?? -1)
+  }
+  if ((category ?? tagCategoryKey(name)) !== 'artist') return undefined
+  return board.artist(name).catch(() => undefined)
+}
+
+async function fetchPage(board: AnyBoard, title: string, category?: string): Promise<Loaded> {
+  const [page, artist] = await Promise.all([board.wiki(title), artistOf(board, wikiTitle(title), category)])
   const blocks = page ? parseDText(page.content, board.base) : []
   learnLinkCategories(board, blocks)
   const posts = new Map<number, Post>()
@@ -71,15 +97,7 @@ async function fetchPage(board: AnyBoard, title: string): Promise<Loaded> {
       ? board.mediaAssets(assetIds).then((found) => found.forEach((asset) => assets.set(asset.id, asset)), () => {})
       : undefined
   ])
-  return { page, blocks, posts, assets }
-}
-
-// Linked pages come without a category; the board's tag list has it. It
-// colours the title when it arrives, without holding up the page.
-function learnCategory(board: AnyBoard, title: string) {
-  const name = wikiTitle(title)
-  if (isTagCategoryKnown(name)) return
-  board.tagCategory(name).then((category) => rememberTagCategory(name, category ?? -1), () => {})
+  return { page, blocks, posts, assets, artist }
 }
 
 // Links in the text take their tag's colour, as on Danbooru. One request
@@ -96,11 +114,10 @@ function learnLinkCategories(board: AnyBoard, blocks: Block[]) {
 watch([current, retry], async ([entry]) => {
   const board = props.board
   if (!entry || !board) return
-  if (!entry.category) learnCategory(board, entry.title)
   const key = `${board.key} ${wikiTitle(entry.title)}`
   let request = pages.get(key)
   if (!request) {
-    request = fetchPage(board, entry.title)
+    request = fetchPage(board, entry.title, entry.category)
     pages.set(key, request)
     request.catch(() => pages.delete(key))
   }
@@ -111,7 +128,7 @@ watch([current, retry], async ([entry]) => {
     if (current.value !== entry) return
     await reflow(() => {
       loaded.value = result
-      status.value = result.page ? 'ready' : 'missing'
+      status.value = result.page || result.artist ? 'ready' : 'missing'
     })
   } catch {
     if (current.value === entry) await reflow(() => { status.value = 'error' })
@@ -389,17 +406,45 @@ defineExpose({ show })
             <button class="button button-small" type="button" @click="retry++">Try again</button>
           </p>
           <p v-else-if="status === 'missing'" class="wiki-status" role="status">{{ boardName }} has no wiki page for this tag.</p>
-          <p v-else-if="!loaded?.blocks.length" class="wiki-status" role="status">This wiki page is empty.</p>
-          <DText
-            v-else
-            :blocks="loaded.blocks"
-            :posts="loaded.posts"
-            :assets="loaded.assets"
-            :board-base="board?.base"
-            :board="boardKey"
-            :wiki-href="(title) => board?.wikiUrl(wikiTitle(title)) ?? '#'"
-            @wiki="readLinked"
-          />
+          <template v-else>
+            <section v-if="artist" class="artist" aria-label="Artist">
+              <p v-if="artist.banned" class="artist-note">Banned on {{ boardName }}, so its posts are hidden there.</p>
+              <p v-if="artist.group" class="artist-group">Group <strong>{{ artist.group }}</strong></p>
+              <ul v-if="activeLinks.length" class="artist-links">
+                <li v-for="link in activeLinks" :key="link.href">
+                  <a :href="link.href" target="_blank" rel="noopener noreferrer nofollow">
+                    <span class="artist-site">{{ link.site }}</span>
+                    <span class="artist-handle">{{ link.handle }}</span>
+                    <img :src="sourceIcon" alt="">
+                  </a>
+                </li>
+              </ul>
+              <p v-else-if="!oldLinks.length" class="artist-note">{{ boardName }} lists no links for this artist.</p>
+              <details v-if="oldLinks.length" class="artist-old">
+                <summary>Old links ({{ oldLinks.length }})</summary>
+                <ul class="artist-links">
+                  <li v-for="link in oldLinks" :key="link.href">
+                    <a :href="link.href" target="_blank" rel="noopener noreferrer nofollow">
+                      <span class="artist-site">{{ link.site }}</span>
+                      <span class="artist-handle">{{ link.handle }}</span>
+                      <img :src="sourceIcon" alt="">
+                    </a>
+                  </li>
+                </ul>
+              </details>
+            </section>
+            <p v-if="!loaded?.blocks.length && !artist" class="wiki-status" role="status">This wiki page is empty.</p>
+            <DText
+              v-else-if="loaded?.blocks.length"
+              :blocks="loaded.blocks"
+              :posts="loaded.posts"
+              :assets="loaded.assets"
+              :board-base="board?.base"
+              :board="boardKey"
+              :wiki-href="(title) => board?.wikiUrl(wikiTitle(title)) ?? '#'"
+              @wiki="readLinked"
+            />
+          </template>
         </div>
       </div>
       <footer class="wiki-actions">
@@ -424,9 +469,9 @@ defineExpose({ show })
           :title="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
         ><TagGlyph name="exclude" /></RouterLink>
         <a
-          v-if="board?.wikiUrl"
+          v-if="viewUrl"
           class="button button-small wiki-external"
-          :href="board.wikiUrl(wikiTitle(current.title))"
+          :href="viewUrl"
           target="_blank"
           rel="noopener noreferrer"
         ><img :src="boardIcon" alt="">View on {{ boardName }}</a>
@@ -526,6 +571,29 @@ defineExpose({ show })
   color: hsl(var(--text-muted));
   font-size: 0.8rem;
 }
+.artist { display: grid; gap: 0.6rem; margin-block-end: 1rem; }
+.artist-note, .artist-group { margin: 0; color: hsl(var(--text-muted)); font-size: 0.82rem; }
+.artist-group strong { color: hsl(var(--neutral-light)); }
+.artist-links { display: grid; gap: 0.15rem; margin: 0; padding: 0; list-style: none; }
+.artist-links a {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--size-m);
+  padding-inline: 0.75rem;
+  border-radius: var(--radius-s);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 150ms;
+}
+.artist-links a:is(:hover, :focus-visible) { background: var(--layer-hover); }
+.artist-site { font-weight: 700; }
+.artist-handle { overflow: hidden; color: hsl(var(--text-muted)); text-overflow: ellipsis; white-space: nowrap; }
+.artist-links img { width: 0.9rem; height: 0.9rem; opacity: 0.6; }
+.artist-old { display: grid; gap: 0.4rem; }
+.artist-old summary { cursor: pointer; color: hsl(var(--text-muted)); font-size: 0.82rem; font-weight: 700; }
+.artist-old .artist-links a { opacity: 0.7; }
 .wiki-status {
   display: grid;
   justify-items: center;

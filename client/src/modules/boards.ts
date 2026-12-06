@@ -5,6 +5,7 @@ import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
 import { loadVault, lockVault } from '@/modules/vault'
 import { ratingTerms, type SearchFilters } from '@/modules/searchQuery'
+import type { Artist } from '@/modules/artistLinks'
 
 export type BoardFamily = 'danbooru2' | 'moebooru'
 
@@ -210,6 +211,9 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
         : adapter.wikis({ contentMatches: wanted }))
       return value.find((page) => wikiTitle(page.title) === wanted && page.active !== false)
     },
+    /** The board's artist entry for an artist tag: other names and links. */
+    artist: async (name: string) => (await read((adapter) => adapter.artistEntry(wikiTitle(name)))).value,
+    artistUrl: (name: string) => base + (danbooru ? '/artists/show_or_new?name=' : '/artist?name=') + encodeURIComponent(wikiTitle(name)),
     /** The tag's category in Danbooru's numbering, or undefined when the board does not say. */
     tagCategory: async (name: string) => (await read((adapter) => adapter.tagCategory(wikiTitle(name)))).value,
     /** Several tags' categories at once; Danbooru only, in batches that keep the address short. */
@@ -295,6 +299,8 @@ const everywhere = computed(() => {
     wiki: async () => undefined,
     mediaAssets: undefined,
     tagCategories: undefined,
+    artist: async (): Promise<Artist | undefined> => undefined,
+    artistUrl: () => '',
     tagCategory: async (): Promise<number | undefined> => undefined,
     suggestTags: suggester?.suggestTags,
     async searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {

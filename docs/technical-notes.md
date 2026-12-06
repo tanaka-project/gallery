@@ -1117,6 +1117,19 @@ the new colour over 450 ms. Checked on `halo`: 54 general links and 1
 copyright link coloured; there the answer came before the page, so nothing
 had to fade.
 
+Artist tags often have no wiki page, so for an artist the card also reads
+the board's artist entry, in parallel with the page: Danbooru
+`/artists.json?search[name]` (other names, group, banned, links with an
+active flag) and Moebooru `/artist.json?name` (links only). A page reached by
+a link learns its category first, the same request that colours its title.
+The card shows the other names merged with the wiki's, the group, a note for
+a banned artist, the active links as rows of site and profile
+(`modules/artistLinks.ts`: known sites by host, `@name` or `#id` for the
+profile, twitter.com and x.com copies merged) and older links folded under
+"Old links"; the wiki text follows when there is one. "View on" opens the
+artist page. The relay allows both paths. Checked in Yab on limeindatrap
+(no wiki page): other names, six links and the Danbooru artist link.
+
 Boards read the page by exact title: Danbooru `/wiki_pages.json?search[title]`,
 Moebooru `/wiki.json?query` filtered to the exact title. The board relay
 allows both paths (`allowedBoardPath`). Pages are cached for the session.
