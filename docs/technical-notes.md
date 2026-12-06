@@ -387,6 +387,16 @@ pill. The dark band became a strong radial shadow that fades to nothing behind
 the arc. The SVG draws at 1.4× its viewBox, so it stays 150px inside the
 stage. While it shows, it follows the mouse pointer between zooms; a pinch
 still moves it only after 48px.
+The shade then moved out of the dial into its own element beside the image
+(`.zoom-dial-shade`) so it can `multiply` with the picture: blend modes only
+mix within the nearest stacking context, and the dial's anchor makes its own
+(translate, plus scale and opacity while it fades), where the shade had only
+transparency to blend with. The desktop stage is sticky and so the context
+that holds the image; on the phone layout the shade blends with whatever lies
+under it, the image included. The anchor itself blends with `screen`, so the
+strokes land on the picture like light. **Verified** in Yab: the shaded area
+keeps the picture's texture under a blue-dark cast, and the strokes read
+lighter over it.
 
 ## Masonry, pagination, and preserving position
 
