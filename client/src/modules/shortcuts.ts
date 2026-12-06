@@ -152,10 +152,10 @@ export function announce(message: string) {
   announcement.value = ''
   clearTimeout(announceTimer)
   // A changed text is read again even when it repeats.
-  requestAnimationFrame(() => {
+  announceTimer = setTimeout(() => {
     announcement.value = message
     announceTimer = setTimeout(() => { announcement.value = '' }, 2600)
-  })
+  }, 40)
 }
 
 // --- Bindings -------------------------------------------------------------
@@ -225,6 +225,11 @@ const codeKeys: Record<string, string[]> = {
   BracketRight: ['BracketRight']
 }
 
+// Some virtual keyboards and automation send no code; their key stands in.
+const codeFallback: Record<string, string[]> = {
+  Digit0: ['0'], Minus: ['-'], Equal: ['=', '+'], BracketLeft: ['['], BracketRight: [']']
+}
+
 function modifierPressed(event: KeyboardEvent) {
   return apple ? event.metaKey : event.ctrlKey
 }
@@ -240,10 +245,13 @@ function strokeMatches(stroke: string, event: KeyboardEvent): number | boolean {
   // The other platform modifier never belongs to a shortcut.
   if (apple ? event.ctrlKey : event.metaKey) return false
   if (key === 'digit') {
-    const match = /^Digit([1-9])$/.exec(event.code)
+    const match = /^Digit([1-9])$/.exec(event.code) ?? (!event.code ? /^([1-9])$/.exec(event.key) : null)
     return match ? Number(match[1]) : false
   }
-  if (codeKeys[key]) return codeKeys[key].includes(event.code) && (wantsShift || !event.shiftKey || key === 'Equal')
+  if (codeKeys[key]) {
+    const physical = event.code ? codeKeys[key].includes(event.code) : codeFallback[key].includes(event.key)
+    return physical && (wantsShift || !event.shiftKey || key === 'Equal')
+  }
   if (/^[a-z]$/.test(key)) return event.key.toLowerCase() === key && event.shiftKey === wantsShift
   if (key.length === 1) return event.key === key
   return event.key === key && event.shiftKey === wantsShift

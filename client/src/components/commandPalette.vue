@@ -164,20 +164,24 @@ const sheetRows = computed<Row[]>(() => {
   }))
 })
 
-// Letters of the query in order, scored by how early and how compactly they
-// match, with a bonus at word starts.
+// The label counts most: a word in it starting with the query, then the query
+// anywhere in it, then its letters in order. The detail, group and aliases
+// match with less weight, so "album" still finds the album rows.
 function score(row: Row, query: string) {
   if (!query) return 1
-  const haystack = `${row.label} ${row.detail ?? ''} ${row.group} ${row.aliases ?? ''}`.toLowerCase()
-  const direct = haystack.indexOf(query)
-  if (direct >= 0) return 1000 - direct + (direct === 0 || haystack[direct - 1] === ' ' ? 200 : 0)
+  const label = row.label.toLowerCase()
+  const direct = label.indexOf(query)
+  if (direct >= 0) return 1000 - direct + (direct === 0 || /[\s“(]/.test(label[direct - 1]) ? 200 : 0)
+  const extra = `${row.detail ?? ''} ${row.group} ${row.aliases ?? ''}`.toLowerCase()
+  const side = extra.indexOf(query)
+  if (side >= 0) return 300 - Math.min(side, 100)
   let at = -1
   let total = 0
   for (const letter of query) {
     if (letter === ' ') continue
-    const next = haystack.indexOf(letter, at + 1)
+    const next = label.indexOf(letter, at + 1)
     if (next < 0) return 0
-    total += next - at === 1 ? 6 : next === 0 || haystack[next - 1] === ' ' ? 4 : 1
+    total += next - at === 1 ? 6 : next === 0 || label[next - 1] === ' ' ? 4 : 1
     at = next
   }
   return total
@@ -187,11 +191,18 @@ const rows = computed(() => {
   const query = text.value.trim().toLowerCase()
   const source = props.mode === 'palette' ? paletteRows.value : sheetRows.value
   if (!query) return source
-  const scored = source.map((row) => ({ row, value: row.id === 'search-text' ? 10000 : score(row, query) })).filter((item) => item.value > 0)
-  // Groups keep their order; rows sort within them, and the best group leads.
+  // Searching the typed tags wins over loose matches, not over a command
+  // whose name contains the text.
+  const scored = source.map((row) => ({ row, value: row.id === 'search-text' ? 500 : score(row, query) })).filter((item) => item.value > 0)
+  // Rows sort within their groups, and the group with the best row leads.
   const best = new Map<string, number>()
-  for (const item of scored) best.set(item.row.group, Math.max(best.get(item.row.group) ?? 0, item.value))
-  return scored.sort((a, b) => (best.get(b.row.group)! - best.get(a.row.group)!) || (b.value - a.value)).map((item) => item.row)
+  const first = new Map<string, number>()
+  scored.forEach((item, index) => {
+    best.set(item.row.group, Math.max(best.get(item.row.group) ?? 0, item.value))
+    if (!first.has(item.row.group)) first.set(item.row.group, index)
+  })
+  return scored.sort((a, b) => (best.get(b.row.group)! - best.get(a.row.group)!) ||
+    (first.get(a.row.group)! - first.get(b.row.group)!) || (b.value - a.value)).map((item) => item.row)
 })
 const grouped = computed(() => {
   const groups: { name: string; rows: { row: Row; index: number }[] }[] = []

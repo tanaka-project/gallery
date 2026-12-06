@@ -35,7 +35,7 @@ async function focusSearch() {
   } else {
     uiState.mode = Mode.Search
     await nextTick()
-    await new Promise((resolve) => requestAnimationFrame(resolve))
+    await new Promise((resolve) => setTimeout(resolve, 30))
   }
   const field = visibleField()
   field?.focus({ preventScroll: Boolean(mobile?.value) })
@@ -49,7 +49,7 @@ window.addEventListener('keydown', (event) => {
   const target = beforeSearch
   beforeSearch = undefined
   // After the panel's own Esc handling, which may move focus.
-  requestAnimationFrame(() => { if (target.isConnected) target.focus({ preventScroll: true }) })
+  setTimeout(() => { if (target.isConnected) target.focus({ preventScroll: true }) }, 30)
 }, { capture: true })
 
 // --- Go to ----------------------------------------------------------------
@@ -127,7 +127,7 @@ watch(sequenceHint, (shown) => { if (shown) void loadPins() })
 router.afterEach((to, from) => {
   if (lastInput.value !== 'keyboard' || !from.name || to.name === from.name || to.name === 'post') return
   if (from.name === 'post' && to.fullPath === galleryHandoff.value?.returnTo) return
-  void nextTick(() => requestAnimationFrame(() => {
+  void nextTick(() => setTimeout(() => {
     const active = document.activeElement
     // Something on the new page already took focus (a field, a tile).
     if (active && active !== document.body && document.querySelector('main')?.contains(active)) return
@@ -136,7 +136,7 @@ router.afterEach((to, from) => {
     if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
     heading.focus({ preventScroll: true })
     announce(document.title)
-  }))
+  }, 30))
 })
 
 const paletteMode = ref<'palette' | 'sheet'>()

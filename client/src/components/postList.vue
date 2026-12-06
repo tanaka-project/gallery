@@ -724,7 +724,7 @@ watch(layout, async () => {
   pendingPage = undefined
   // After the grid keeps its anchor for posts arriving above.
   await nextTick()
-  requestAnimationFrame(() => showPage(page))
+  setTimeout(() => showPage(page), 16)
 }, { flush: 'post' })
 
 // --- Shortcuts --------------------------------------------------------------
@@ -759,6 +759,14 @@ function changeColumns(step: number) {
   setColumns(next)
   announce(`${next} per row`)
 }
+
+defineExpose({
+  /** Focuses a post by its place in the entries, as after Load more. */
+  focusIndex(index: number) {
+    const tile = layout.value.tiles[index]
+    if (tile) focusTile(tile)
+  }
+})
 
 function enterGrid() {
   const index = roving.value

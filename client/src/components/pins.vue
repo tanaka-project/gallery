@@ -66,10 +66,10 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
     await setPinned(pin.search, false, auth.csrfToken)
     pins.value = pins.value.filter((item) => item !== pin)
     announce(`Unpinned ${searchLabel(pin.search)}`)
-    requestAnimationFrame(() => {
+    setTimeout(() => {
       const rest = document.querySelectorAll<HTMLElement>('.pin-header')
       rest[Math.min(position, rest.length - 1)]?.focus()
-    })
+    }, 30)
   } catch (reason) {
     announce(reason instanceof Error ? reason.message : 'Could not unpin the search.')
   }

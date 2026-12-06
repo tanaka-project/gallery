@@ -12,7 +12,7 @@ meta:
 
 <script setup lang="ts">
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
-import { computed, inject, ref, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, ref, shallowRef, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
@@ -272,6 +272,20 @@ watch(() => uiState.isOpen, (open) => {
 
 const pinSearch = ref<{ toggle: () => Promise<void> }>()
 
+// Load more leaves the page while posts load. If it had focus, focus goes on
+// to the first new post instead of falling back to the page.
+const loadMoreButton = ref<HTMLButtonElement>()
+const postList = ref<{ focusIndex: (index: number) => void }>()
+let resumeAt: number | undefined
+watch(loading, (now, before) => {
+  if (now === 'more' && loadMoreButton.value && document.activeElement === loadMoreButton.value) resumeAt = entries.value.length
+  if (!now && before === 'more' && resumeAt !== undefined) {
+    const index = resumeAt
+    resumeAt = undefined
+    void nextTick(() => postList.value?.focusIndex(index))
+  }
+}, { flush: 'pre' })
+
 async function randomPost() {
   const selected = board.value
   if (!selected) return
@@ -348,6 +362,7 @@ useShortcuts({
       <button v-if="canLoadEarlier" type="button" class="earlier-button button button-small" :disabled="Boolean(loading)" @click="load('earlier')">Load earlier results</button>
       <PostList
         v-if="entries.length"
+        ref="postList"
         v-model:size="previewSize"
         v-model:square="cropped"
         :entries="entries"
@@ -383,7 +398,7 @@ useShortcuts({
         <h2>No matching posts</h2>
       </div>
       <div v-else-if="!ended" class="gallery-feedback">
-        <button type="button" class="button" @click="load('more')">Load more</button>
+        <button ref="loadMoreButton" type="button" class="button" @click="load('more')">Load more</button>
       </div>
     </div>
   </section>
