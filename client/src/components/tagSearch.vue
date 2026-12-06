@@ -12,6 +12,8 @@ import {
 import { useUiStore } from '@/stores/ui'
 import moreIcon from '@/assets/search/more.svg'
 import removeIcon from '@/assets/search/remove.svg'
+import { focusResults } from '@/modules/galleryNavigation'
+import { apple } from '@/modules/shortcuts'
 import clearIcon from '@/assets/search/clear.svg'
 import tagIcon from '@/assets/search/tag.svg'
 import criteriaIcon from '@/assets/search/criteria.svg'
@@ -218,8 +220,10 @@ function addTag(value = input.value) {
   }
   const position = terms.value.findIndex((previous) => tagName(previous) === tagName(term))
   const next = [...terms.value]
-  if (position === -1) next.push(term)
-  else next[position] = term
+  if (position !== -1) next[position] = term
+  else if (editing.value) next.splice(Math.min(editing.value.index, next.length), 0, term)
+  else next.push(term)
+  editing.value = undefined
   terms.value = next
   clearInput()
   error.value = ''
@@ -248,8 +252,82 @@ function removeTag(term: string) {
   error.value = ''
 }
 
+// The added tags take one Tab stop; arrows move between them. The arrow
+// pointing at the list enters it from an empty field: down on desktop, where
+// the list sits under the field, up in the phone's dock, where it sits above.
+const tagFocus = ref(0)
+const termList = ref<HTMLElement>()
+const editing = ref<{ index: number; original: string }>()
+const listAbove = computed(() => Boolean(props.inputTarget))
+
+function focusTerm(index: number) {
+  if (!terms.value.length) {
+    field.value?.focus()
+    return
+  }
+  tagFocus.value = Math.max(0, Math.min(terms.value.length - 1, index))
+  void nextTick(() => termList.value?.querySelectorAll<HTMLElement>('.search-term')[tagFocus.value]?.focus())
+}
+
+function termKeydown(event: KeyboardEvent, term: string, index: number) {
+  if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.target !== event.currentTarget) return
+  const last = terms.value.length - 1
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    const next = index + step
+    // The arrow back toward the field from the tag next to it returns there.
+    if ((!listAbove.value && next < 0) || (listAbove.value && next > last)) field.value?.focus()
+    else focusTerm(next)
+  } else if (event.key === 'Delete' || event.key === 'Backspace') {
+    event.preventDefault()
+    removeTag(term)
+    focusTerm(Math.min(index, terms.value.length - 1))
+  } else if (event.key.toLowerCase() === 'e' && !event.shiftKey) {
+    event.preventDefault()
+    changePolarity(term)
+    focusTerm(index)
+  } else if (event.key === 'Enter') {
+    event.preventDefault()
+    editing.value = { index, original: term }
+    terms.value = terms.value.filter((value) => value !== term)
+    input.value = (term.startsWith('-') ? '-' : '') + displayTag(term)
+    suggest.value = false
+    void nextTick(() => field.value?.focus())
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    field.value?.focus()
+  }
+}
+
 function keydown(event: KeyboardEvent) {
   if (event.isComposing) return
+  if (event.key === 'Enter' && (apple ? event.metaKey : event.ctrlKey)) {
+    event.preventDefault()
+    focusResults.value = true
+    void search()
+    return
+  }
+  const toward = listAbove.value ? 'ArrowUp' : 'ArrowDown'
+  if (event.key === toward && !input.value && !expanded.value && terms.value.length) {
+    event.preventDefault()
+    focusTerm(listAbove.value ? terms.value.length - 1 : 0)
+    return
+  }
+  if (event.key === 'Escape' && editing.value && !expanded.value) {
+    // Leaving an edit puts the tag back as it was.
+    event.preventDefault()
+    event.stopPropagation()
+    const { index, original } = editing.value
+    editing.value = undefined
+    const next = [...terms.value]
+    next.splice(Math.min(index, next.length), 0, original)
+    terms.value = next
+    clearInput()
+    focusTerm(index)
+    return
+  }
   if (event.key === 'Enter') {
     event.preventDefault()
     if (!input.value.trim()) void search()
@@ -312,8 +390,19 @@ async function search() {
       </select>
     </div>
 
-    <ul v-if="terms.length" class="search-terms" aria-label="Search tags">
-      <li v-for="term in terms" :key="term" class="search-term">
+    <p :id="`${fieldId}-term-keys`" class="visually-hidden">Delete removes the tag, E excludes or includes it, Enter edits it.</p>
+    <ul v-if="terms.length" ref="termList" class="search-terms" aria-label="Search tags">
+      <li
+        v-for="(term, index) in terms"
+        :key="term"
+        class="search-term"
+        :tabindex="index === Math.min(tagFocus, terms.length - 1) ? 0 : -1"
+        :aria-label="(term.startsWith('-') ? 'not ' : '') + displayTag(term)"
+        :aria-describedby="`${fieldId}-term-keys`"
+        aria-keyshortcuts="Delete Backspace E Enter"
+        @focus="tagFocus = index"
+        @keydown="termKeydown($event, term, index)"
+      >
         <span class="term-value" :class="tagCategoryKey(tagName(term)) && `tag-${tagCategoryKey(tagName(term))}`">
           <span v-if="term.startsWith('-')" class="excluded">not </span>{{ displayTag(term) }}
         </span>
@@ -321,6 +410,7 @@ async function search() {
           <button
             type="button"
             class="button button-quiet button-small button-icon"
+            tabindex="-1"
             :aria-label="`Options for ${displayTag(term)}`"
             :aria-expanded="openMenu === term"
             @click="openMenu = openMenu === term ? undefined : term"
@@ -330,6 +420,7 @@ async function search() {
           <button
             type="button"
             class="button button-quiet button-small button-icon"
+            tabindex="-1"
             :aria-label="`Remove ${displayTag(term)}`"
             @click="removeTag(term)"
           >
@@ -661,6 +752,11 @@ async function search() {
   padding-inline: 1rem;
   gap: 0.5rem;
   font-weight: 600;
+}
+
+.search-term:focus-visible {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: -2px;
 }
 
 .term-value {

@@ -19,7 +19,10 @@ import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
 import { ambientGlow, whenIdle } from '@/modules/ambient'
 import { usePinchZoom } from '@/modules/pinchZoom'
-import { activePostTransition, galleryHandoff, returnToGallery } from '@/modules/galleryNavigation'
+import { activePostTransition, galleryHandoff, gallerySequence, returnToGallery } from '@/modules/galleryNavigation'
+import { announce, ariaKeys, lastInput, titled, useShortcuts } from '@/modules/shortcuts'
+import { tanakaRequest } from '@/modules/tanakaApi'
+import { albumsApi } from '@/modules/albums'
 import { displayTag } from '@/modules/searchQuery'
 import { tagCategories } from '@/modules/tagCategories'
 import { isMobileKey } from '@/types/symbols'
@@ -81,6 +84,10 @@ const image = computed(() => {
   if (!files) return undefined
   return files.sample || (video.value ? undefined : files.full) || files.preview
 })
+const favoriteControl = ref<{ set: (wanted: boolean) => Promise<void> }>()
+const albumControl = ref<{ openPicker: () => Promise<void>; addToIndex: (number: number) => Promise<void> }>()
+// v shows the sample again over a loaded original, until pressed again.
+const preferSample = ref(false)
 const zoom = usePinchZoom(stage, mediaImage, () => post.value?.dimensions.width)
 const zoomed = zoom.zoomed
 const uiState = useUiStore()
@@ -232,8 +239,8 @@ const stepAction = computed(() => ({
 // Zooming in, or asking for full size, swaps the sample for the original once
 // it has decoded.
 const originalLoading = ref(false)
-watch([() => zoomed.value || originalRequested.value, full], async ([wanted, original]) => {
-  if (!wanted || !original || video.value || sharp.value === original || original === image.value || originalLoading.value) return
+watch([() => zoomed.value || originalRequested.value, full, preferSample], async ([wanted, original]) => {
+  if (!wanted || !original || video.value || preferSample.value || sharp.value === original || original === image.value || originalLoading.value) return
   const loader = new Image()
   loader.referrerPolicy = mediaReferrer(original)
   loader.src = original
@@ -250,7 +257,7 @@ watch([() => zoomed.value || originalRequested.value, full], async ([wanted, ori
 
 // Which version the stage shows, for the progress line over the stage and
 // the note under the resolution.
-const displayed = computed(() => sharp.value ?? image.value)
+const displayed = computed(() => preferSample.value ? image.value : sharp.value ?? image.value)
 const loadedSrc = ref<string>()
 function imageLoaded(event: Event) {
   loadedSrc.value = (event.currentTarget as HTMLImageElement).getAttribute('src') ?? undefined
@@ -290,6 +297,7 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
   sharp.value = undefined
   originalLoading.value = false
   originalRequested.value = false
+  preferSample.value = false
   dialVisible.value = false
   settledScale = 1
   shareResult.value = ''
@@ -436,6 +444,201 @@ async function share() {
     if (!(reason instanceof DOMException && reason.name === 'AbortError')) shareResult.value = 'Could not share the link.'
   }
 }
+// --- Shortcuts --------------------------------------------------------------
+
+const postUrl = () => post.value ? new URL(router.resolve(postLink(boardKey.value, post.value.id)).href, location.origin).href : location.href
+
+// a and d step through the grid the post was opened from. The grid stays
+// alive behind the post and loads its next page when the end is reached.
+let stepping = false
+async function neighbour(step: 1 | -1) {
+  const sequence = gallerySequence.value
+  const handoff = galleryHandoff.value
+  if (!sequence || !handoff || handoff.returnTo !== sequence.returnTo || stepping) {
+    if (!stepping) announce('This post was not opened from a list.')
+    return
+  }
+  const id = Number(route.params.id)
+  const find = () => {
+    const list = sequence.posts()
+    return { list, index: list.findIndex((item) => item.post.id === id && item.board === boardKey.value) }
+  }
+  let { list, index } = find()
+  if (index < 0) return announce('This post is no longer in its list.')
+  if (!list[index + step] && step > 0) {
+    if (!sequence.more()) return announce('This is the last post')
+    stepping = true
+    announce('Loading more posts…')
+    const before = list.length
+    await new Promise<void>((done) => {
+      const stop = watch(() => sequence.posts().length, (length) => {
+        if (length > before) finish()
+      })
+      const timer = setTimeout(finish, 15000)
+      function finish() {
+        stop()
+        clearTimeout(timer)
+        done()
+      }
+    })
+    stepping = false
+    ;({ list, index } = find())
+  }
+  const target = list[index + step]
+  if (!target) return announce(step > 0 ? 'This is the last post' : 'This is the first post')
+  galleryHandoff.value = {
+    ...handoff,
+    post: target.post,
+    board: target.board,
+    tileKey: target.key,
+    fromKeyboard: handoff.fromKeyboard || lastInput.value === 'keyboard',
+    scrollTop: sequence.scrollTopFor(target.key) ?? handoff.scrollTop
+  }
+  await router.replace(target.location)
+  announce(`Post #${target.post.id}, ${index + step + 1} of ${list.length}`)
+}
+
+function pan(event: KeyboardEvent) {
+  const distance = event.repeat ? 60 : 90
+  const [x, y] = ({ ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] } as Record<string, number[]>)[event.key] ?? [0, 0]
+  zoom.panBy(x * distance, y * distance)
+}
+
+function signInFirst() {
+  if (auth.user) return false
+  void router.push(signIn.value)
+  return true
+}
+
+async function removeFromAlbum() {
+  const from = galleryHandoff.value?.returnTo
+  const resolved = from ? router.resolve(from) : undefined
+  if (!post.value || resolved?.name !== 'album') return announce('This post was not opened from an album.')
+  if (signInFirst()) return
+  const query = new URLSearchParams({ board: boardKey.value, postId: String(post.value.id) })
+  try {
+    await tanakaRequest(`${albumsApi}/${encodeURIComponent(String(resolved.params.id))}/items?${query}`, 'DELETE', undefined, auth.csrfToken)
+    announce('Removed from the album')
+  } catch (reason) {
+    announce(reason instanceof Error ? reason.message : 'Could not remove the post from the album.')
+  }
+}
+
+function toggleNative() {
+  if (video.value || !image.value) return
+  if (zoomed.value) return zoom.reset(true)
+  originalRequested.value = true
+  preferSample.value = false
+  const native = zoom.nativeScale()
+  if (native && native > 1.01) zoom.zoomTo(native)
+  else announce('The image is shown at full size')
+}
+
+function toggleOriginal() {
+  const files = post.value?.files
+  if (!files || video.value) return
+  if (!files.full || files.full === image.value) return announce('This post has no separate original file')
+  if (displayed.value === files.full) {
+    preferSample.value = true
+    announce('Showing the sample')
+  } else {
+    preferSample.value = false
+    originalRequested.value = true
+    announce('Loading the original file')
+  }
+}
+
+function zoomStep(factor: number) {
+  if (video.value || !image.value) return
+  const next = zoom.scale.value * factor
+  if (next <= 1.01) zoom.reset(true)
+  else zoom.zoomTo(next)
+}
+
+function focusInfo() {
+  if (mobile?.value) showInfo()
+  info.value?.focus({ preventScroll: Boolean(mobile?.value) })
+}
+
+function focusTags() {
+  const tag = info.value?.querySelector<HTMLElement>('.post-tags a')
+  if (!tag) return announce('This post has no tags')
+  tag.focus()
+}
+
+// The image goes to the clipboard as PNG, the type every browser accepts.
+// Drawing it needs the board's CORS headers; the ambient glow already found
+// out whether the board sends them, and without them the link is copied.
+async function copyImage(event: KeyboardEvent) {
+  if (window.getSelection()?.toString()) return false
+  const src = displayed.value
+  const link = postUrl()
+  const copyLink = async (note: string) => {
+    try {
+      await navigator.clipboard.writeText(link)
+      announce(note)
+    } catch {
+      announce('Could not copy.')
+    }
+  }
+  if (video.value || !src || mediaFailed.value) return copyLink('Link copied')
+  if (!ambient.value || typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+    return copyLink(`${boardName.value} does not allow copying its images here. Link copied instead.`)
+  }
+  void event
+  const png = new Promise<Blob>((resolve, reject) => {
+    const loader = new Image()
+    loader.crossOrigin = 'anonymous'
+    loader.referrerPolicy = mediaReferrer(src)
+    loader.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = loader.naturalWidth
+      canvas.height = loader.naturalHeight
+      canvas.getContext('2d')?.drawImage(loader, 0, 0)
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Could not encode the image')), 'image/png')
+    }
+    loader.onerror = () => reject(new Error('Could not load the image'))
+    loader.src = src
+  })
+  try {
+    // Safari requires the item within the key press, with the data to follow.
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
+    announce('Image copied')
+  } catch {
+    await copyLink('Could not copy the image. Link copied instead.')
+  }
+}
+
+function openExternal(url: string | undefined, missing: string) {
+  if (!url) return announce(missing)
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+const ready = () => Boolean(post.value)
+useShortcuts({
+  'post-previous': (event) => { if (event.target instanceof HTMLVideoElement) return false; if (zoomed.value && event.key === 'ArrowLeft') pan(event); else void neighbour(-1) },
+  'post-next': (event) => { if (event.target instanceof HTMLVideoElement) return false; if (zoomed.value && event.key === 'ArrowRight') pan(event); else void neighbour(1) },
+  'post-pan': (event) => {
+    if (!zoomed.value || event.target instanceof HTMLVideoElement) return false
+    pan(event)
+  },
+  'post-favorite': { when: ready, run: () => { if (!signInFirst()) void favoriteControl.value?.set(true) } },
+  'post-unfavorite': { when: ready, run: () => { if (!signInFirst()) void favoriteControl.value?.set(false) } },
+  'post-album': { when: ready, run: () => { if (!signInFirst()) void albumControl.value?.openPicker() } },
+  'post-album-index': { when: ready, run: (_, digit) => { if (digit && !signInFirst()) void albumControl.value?.addToIndex(digit) } },
+  'post-album-remove': { when: ready, run: removeFromAlbum },
+  'post-native': { when: ready, run: toggleNative },
+  'post-original': { when: ready, run: toggleOriginal },
+  'post-zoom-in': { when: ready, run: () => zoomStep(1.5) },
+  'post-zoom-out': { when: ready, run: () => zoomStep(1 / 1.5) },
+  'post-fit': { when: ready, run: () => zoom.reset(true) },
+  'post-info': { when: ready, run: focusInfo },
+  'post-tags': { when: ready, run: focusTags },
+  'post-link': { when: ready, run: share },
+  'post-copy': { when: ready, run: copyImage },
+  'post-source': { when: ready, run: () => openExternal(source.value?.href, 'This post has no source link') },
+  'post-board': { when: ready, run: () => openExternal(post.value && board.value?.postUrl(post.value.id), `This post cannot be opened on ${boardName.value}`) }
+})
 </script>
 
 <template>
@@ -445,7 +648,7 @@ async function share() {
       class="post-stage"
       :class="{ zoomed }"
       aria-label="Post media"
-      tabindex="-1"
+      tabindex="0"
       @touchstart.passive="startSwipe"
       @touchend.passive="endSwipe"
       @touchcancel="swipeStart = undefined"
@@ -469,8 +672,8 @@ async function share() {
         <img
           v-else
           ref="mediaImage"
-          :src="sharp ?? image"
-          :referrerpolicy="mediaReferrer(sharp ?? image)"
+          :src="displayed"
+          :referrerpolicy="mediaReferrer(displayed)"
           :alt="`${boardName} post #${post.id}`"
           :style="{ viewTransitionName: transitionName, ...zoom.style.value }"
           :class="[`next-${nextStep}`, { 'is-zoomed': zoomed, 'is-dragging': dragging }]"
@@ -497,7 +700,8 @@ async function share() {
             class="button glass button-icon button-small zoom-reset"
             type="button"
             aria-label="Fit image"
-            title="Fit image"
+            :title="titled('Fit image', 'post-fit')"
+            :aria-keyshortcuts="ariaKeys('post-fit')"
             @click="zoom.reset(true)"
             @pointerenter="holdFit(true)"
             @pointerleave="holdFit(false)"
@@ -515,7 +719,7 @@ async function share() {
           <img :src="moreIcon" alt="">
         </button>
       </Transition>
-      <section ref="info" class="post-info" aria-label="Post information">
+      <section ref="info" class="post-info" aria-label="Post information" tabindex="-1">
         <h1 class="visually-hidden">Post #{{ post.id }}</h1>
         <div class="post-tools">
           <div class="post-size">
@@ -533,9 +737,10 @@ async function share() {
         </div>
 
         <div class="post-actions" data-spotlight>
-          <button type="button" class="tile-action" @click="share"><img :src="shareIcon" alt=""> Share</button>
+          <button type="button" class="tile-action" :title="titled('Share', 'post-link')" :aria-keyshortcuts="ariaKeys('post-link')" @click="share"><img :src="shareIcon" alt=""> Share</button>
           <AddToAlbum
             v-if="auth.user"
+            ref="albumControl"
             :key="`${auth.user.id}:${boardKey}:${post.id}`"
             :board="boardKey"
             :post-id="post.id"
@@ -545,6 +750,7 @@ async function share() {
           <div ref="favoriteDock" class="favorite-dock" :class="{ 'favorite-compact': compactFavorite, 'favorite-hidden': compactFavorite && zoomed }">
             <ProfileFavorite
               v-if="auth.user"
+              ref="favoriteControl"
               :key="`favorite:${auth.user.id}:${boardKey}:${post.id}`"
               :board="boardKey"
               :post-id="post.id"

@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { writeFavorite } from '@/modules/boardAccounts'
 import { ignite } from '@/modules/ignite'
+import { announce, ariaKeys } from '@/modules/shortcuts'
 
 // The Testbooru heart, drawn inline so it can fill with the sunset gradient
 // when it turns on (assets/favorite-heart.svg and gallery/favorite-compact.svg).
@@ -34,6 +35,18 @@ async function update() {
 }
 
 onMounted(update)
+
+// f and shift+f set the favorite rather than toggle it, as on Danbooru.
+defineExpose({
+  async set(wanted: boolean) {
+    if (pending.value) return
+    if (favorite.value === undefined) await update()
+    if (favorite.value === undefined) return announce(error.value || 'Could not read this favorite.')
+    if (favorite.value === wanted) return announce(wanted ? 'Already a favorite' : 'Not a favorite')
+    await update()
+    announce(error.value || (favorite.value ? 'Favorited' : 'Unfavorited'))
+  }
+})
 </script>
 
 <template>
@@ -50,6 +63,7 @@ onMounted(update)
       :class="compact ? 'button glass button-icon' : 'tile-action'"
       :disabled="pending"
       :aria-pressed="favorite"
+      :aria-keyshortcuts="`${ariaKeys('post-favorite')} ${ariaKeys('post-unfavorite')}`"
       :aria-label="favorite === undefined ? 'Retry favorite' : favorite ? 'Favorited' : 'Favorite'"
       @click="update"
     >

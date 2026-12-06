@@ -3,7 +3,8 @@ import { mediaReferrer } from '@/modules/preferences'
 import { ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
-import { loadActivity, searchKey, searchLabel, searchLink, type SavedSearch } from '@/modules/activity'
+import { loadActivity, searchKey, searchLabel, searchLink, setPinned, type SavedSearch } from '@/modules/activity'
+import { announce, ariaKeys } from '@/modules/shortcuts'
 import { boardLabel, postBoard, postLink, resolveBoard } from '@/modules/boards'
 import { blurred, thumbnail, thumbnailFallback } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
@@ -54,6 +55,25 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
     if (current && !pins.value.length) status.value = 'failed'
   }
 }, { immediate: true })
+
+// Shift+D on a focused pin unpins it; the gallery's Pin button does the same.
+async function unpin(event: KeyboardEvent, pin: Pin) {
+  if (event.key.toLowerCase() !== 'd' || !event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return
+  event.preventDefault()
+  const list = [...document.querySelectorAll<HTMLElement>('.pin-header')]
+  const position = list.indexOf(event.currentTarget as HTMLElement)
+  try {
+    await setPinned(pin.search, false, auth.csrfToken)
+    pins.value = pins.value.filter((item) => item !== pin)
+    announce(`Unpinned ${searchLabel(pin.search)}`)
+    requestAnimationFrame(() => {
+      const rest = document.querySelectorAll<HTMLElement>('.pin-header')
+      rest[Math.min(position, rest.length - 1)]?.focus()
+    })
+  } catch (reason) {
+    announce(reason instanceof Error ? reason.message : 'Could not unpin the search.')
+  }
+}
 </script>
 
 <template>
@@ -62,7 +82,7 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
   <p v-else-if="!pins.length" class="pins-note">No pins yet.</p>
   <ul v-else class="pin-list">
     <li v-for="pin in pins" :key="searchKey(pin.search)" class="pin-card">
-      <RouterLink class="nav-link pin-header" :to="searchLink(pin.search)" @click="uiState.close">
+      <RouterLink class="nav-link pin-header" :to="searchLink(pin.search)" :aria-keyshortcuts="ariaKeys('pins-unpin')" @click="uiState.close" @keydown="unpin($event, pin)">
         <span class="pin-title">{{ searchLabel(pin.search) }}</span>
         <span class="pin-board">{{ pin.search.board === 'all' ? 'All boards' : boardLabel(pin.search.board) }}</span>
       </RouterLink>

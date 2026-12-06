@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumsApi, type Album, type AlbumItem } from '@/modules/albums'
 import albumIcon from '@/assets/gallery/album.svg'
+import { announce, ariaKeys } from '@/modules/shortcuts'
 
 const props = defineProps<AlbumItem & { visual?: boolean }>()
 const auth = useAuthStore()
@@ -30,6 +31,37 @@ async function toggle() {
   }
 }
 
+const trigger = ref<HTMLButtonElement>()
+const form = ref<HTMLFormElement>()
+function close() {
+  open.value = false
+  trigger.value?.focus({ preventScroll: true })
+}
+
+// p opens the picker with its first control focused; 1–9 add the post to an
+// album by its place in the picker.
+async function openPicker() {
+  if (!open.value) await toggle()
+  await nextTick()
+  form.value?.querySelector<HTMLElement>('select, input')?.focus()
+}
+async function addToIndex(number: number) {
+  if (pending.value) return
+  if (!albums.value.length) {
+    try {
+      albums.value = await tanakaRequest<Album[]>(albumsApi)
+    } catch (reason) {
+      return announce((reason as Error).message)
+    }
+  }
+  const album = albums.value[number - 1]
+  if (!album) return announce(albums.value.length ? `There is no album ${number}. You have ${albums.value.length}.` : 'No albums yet. Press P to create one.')
+  selected.value = album.id
+  await add()
+  announce(error.value || `Added to ${album.title}`)
+}
+defineExpose({ openPicker, addToIndex })
+
 async function add() {
   error.value = ''
   pending.value = true
@@ -55,9 +87,11 @@ async function add() {
 </script>
 
 <template>
-  <section class="add-to-album" :class="{ 'visual-album': visual }" @keydown.esc.stop="open = false">
+  <section class="add-to-album" :class="{ 'visual-album': visual }" @keydown.esc.stop="close">
     <button
+      ref="trigger"
       type="button"
+      :aria-keyshortcuts="ariaKeys('post-album')"
       :class="visual ? 'tile-action' : 'button'"
       :disabled="pending && !open"
       :aria-expanded="open"
@@ -67,12 +101,12 @@ async function add() {
       {{ saved ? 'Saved' : 'Add to Album' }}
     </button>
     <PopTransition>
-      <form v-if="open" class="album-form popover stack" @submit.prevent="add">
+      <form v-if="open" ref="form" class="album-form popover stack" @submit.prevent="add">
         <h2 class="album-form-title">Add to album</h2>
         <label v-if="albums.length" class="field">
           Album
           <select v-model="selected" :disabled="pending">
-            <option v-for="album in albums" :key="album.id" :value="album.id">{{ album.title }}</option>
+            <option v-for="(album, index) in albums" :key="album.id" :value="album.id">{{ index < 9 ? `${index + 1} · ` : '' }}{{ album.title }}</option>
             <option :value="undefined">New album…</option>
           </select>
         </label>
@@ -82,7 +116,7 @@ async function add() {
         </label>
         <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
         <div class="row album-form-actions">
-          <button type="button" class="button button-quiet" @click="open = false">Cancel</button>
+          <button type="button" class="button button-quiet" @click="close">Cancel</button>
           <button type="submit" class="button button-primary" :disabled="pending">Add post</button>
         </div>
       </form>

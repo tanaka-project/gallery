@@ -241,5 +241,5 @@ export function usePinchZoom(
 
   watch(image, () => reset())
 
-  return { scale, zoomed, style, gesturing, reset, zoomTo, zoomAt, nativeScale, maxScale, focus, activity }
+  return { scale, zoomed, style, gesturing, reset, zoomTo, zoomAt, panBy, nativeScale, maxScale, focus, activity }
 }
