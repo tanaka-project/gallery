@@ -145,6 +145,7 @@ const aspect = computed(() => {
   background-image: radial-gradient(hsl(var(--compl-background) / 55%) 1.1px, transparent 1.5px);
   background-size: 5px 5px;
   pointer-events: none;
+  mix-blend-mode: overlay;
   transition: opacity 200ms var(--gallery-ease);
 }
 
