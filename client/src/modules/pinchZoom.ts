@@ -13,12 +13,6 @@ interface Point { x: number; y: number }
 interface Box { left: number; top: number; width: number; height: number }
 
 const minScale = 8
-// A click or double tap zooms to the original's native size: one image pixel
-// per device pixel, so the original shows at full quality. Never less than
-// 2×, which still helps when the fitted image is already close to native
-// (small originals, a phone at 3× density). Without a known size, 2.5×.
-const fallbackScale = 2.5
-const minToggleScale = 2
 
 // A mouse wheel moves in whole notches: lines in Firefox, multiples of 120 in
 // the legacy delta elsewhere. Trackpads scroll in small pixel steps.
@@ -42,16 +36,23 @@ export function usePinchZoom(
     transition: gesturing.value ? 'none' : undefined
   })
 
-  /** The image's untransformed box in viewport coordinates. */
+  /** The image's untransformed box in viewport coordinates. It is read from
+   *  layout, not from the drawn box, which is mid-way through the transform's
+   *  transition right after a zoom. */
   function base(): Box | undefined {
     const element = image.value
     if (!element) return
-    const rect = element.getBoundingClientRect()
+    const parent = element.offsetParent
+    if (!(parent instanceof HTMLElement)) {
+      const rect = element.getBoundingClientRect()
+      return { left: rect.left - offset.value.x, top: rect.top - offset.value.y, width: rect.width / scale.value, height: rect.height / scale.value }
+    }
+    const frame = parent.getBoundingClientRect()
     return {
-      left: rect.left - offset.value.x,
-      top: rect.top - offset.value.y,
-      width: rect.width / scale.value,
-      height: rect.height / scale.value
+      left: frame.left + parent.clientLeft + element.offsetLeft,
+      top: frame.top + parent.clientTop + element.offsetTop,
+      width: element.offsetWidth,
+      height: element.offsetHeight
     }
   }
 
@@ -79,13 +80,14 @@ export function usePinchZoom(
   }
 
   /** The scale that shows the original one image pixel per device pixel. */
-  function nativeScale(box: Box) {
+  function nativeScale(box = base()) {
     const width = nativeWidth()
+    if (!box) return
     return width && box.width ? width / (box.width * window.devicePixelRatio) : undefined
   }
 
   // Pinch and wheel reach 8×, or native size when that is further.
-  function maxScale(box: Box) {
+  function maxScale(box?: Box) {
     return Math.max(minScale, nativeScale(box) ?? 0)
   }
 
@@ -110,12 +112,11 @@ export function usePinchZoom(
     offset.value = { x: 0, y: 0 }
   }
 
-  function toggleAt(point?: Point) {
-    if (zoomed.value) return reset()
+  /** Zoom at a point, or at the image's centre. */
+  function zoomTo(nextScale: number, point?: Point) {
     const box = base()
     if (!box) return
-    const native = nativeScale(box)
-    zoomAt(point ?? { x: box.left + box.width / 2, y: box.top + box.height / 2 }, native ? Math.max(minToggleScale, native) : fallbackScale)
+    zoomAt(point ?? { x: box.left + box.width / 2, y: box.top + box.height / 2 }, nextScale)
   }
 
   // Touch and pen: two pointers pinch, one pointer pans a zoomed image.
@@ -189,5 +190,5 @@ export function usePinchZoom(
 
   watch(image, reset)
 
-  return { scale, zoomed, style, gesturing, reset, toggleAt, zoomAt }
+  return { scale, zoomed, style, gesturing, reset, zoomTo, zoomAt, nativeScale }
 }

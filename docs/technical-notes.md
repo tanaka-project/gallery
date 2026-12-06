@@ -316,13 +316,21 @@ Sample to Original. **Open:** the scroll-to-stage path on a phone, and the
 line during a slow original download (the test original was cached).
 
 **Changed (2026-12-06).** Click, double tap and the resolution button no
-longer zoom to a fixed 2.5×. They zoom to the original's native size, one
-image pixel per device pixel (`width / (fitted width × devicePixelRatio)`),
-so the original shows at full quality; at least 2×, for originals already
-near native when fitted, and 2.5× when the board reports no size. Pinch and
-wheel reach 8×, or native size when that is further. **Verified** in Yab at
-DPR 2: a 3957px original zoomed to 3.81× and measured 3956 device pixels
-wide; a 1112px original (native 1.05×) took the 2× floor.
+longer toggle a fixed 2.5×. They step: **full size** loads the original and
+shows it at 100 %, one image pixel per device pixel (`width / (fitted width ×
+devicePixelRatio)`); when the fitted picture already reaches that it only
+loads the original. **Zoom in** to 2× follows only when 100 % was below 2×.
+Then **fit**. Boards that report no size keep the 2.5× toggle. The cursor
+names the next step (a 1:1 frame cursor, zoom-in, zoom-out), and so do the
+icon and label of the resolution button (`actual-size.svg`). Pinch and wheel
+reach 8×, or 100 % when that is further. `base()` now reads the untransformed
+box from layout (`offsetLeft/Top/Width/Height` against the stage), because the
+drawn box is mid-transition right after a zoom and gave the next step from a
+wrong size. **Verified** in Yab at DPR 2: a 3957px original went 1 → 3.80×
+(3955 device pixels) → fit → 3.80×; a 1112px original went 1 → 1.05× with the
+original → 2× → fit; a click at 30 % of the picture stayed under the pointer.
+**Open:** the custom cursor was checked by computed style only, and the touch
+double-tap sequence on a phone.
 
 ## Masonry, pagination, and preserving position
 
