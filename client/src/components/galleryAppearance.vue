@@ -7,7 +7,7 @@ import { ratingOptions } from '@/modules/searchQuery'
 // Thumbnail size, shape and blurred ratings for every post grid. The search
 // form also sets blur, beside leaving ratings out of the search.
 withDefaults(defineProps<{ ratings?: boolean }>(), { ratings: true })
-const { size, square, mobile } = useGalleryLayout()
+const { size, square } = useGalleryLayout()
 const id = useId()
 </script>
 
@@ -21,7 +21,6 @@ const id = useId()
       <button type="button" :aria-pressed="!square" @click="square = false">Original</button>
       <button type="button" :aria-pressed="square" @click="square = true">Square</button>
     </div>
-    <p v-if="!mobile" class="appearance-hint">Pinch on a trackpad to resize; hold Shift to change the shape.</p>
     <div v-if="ratings" class="appearance-ratings" role="group" :aria-labelledby="`${id}-blur`">
       <span :id="`${id}-blur`" class="appearance-title">Blur previews</span>
       <div v-for="option in ratingOptions" :key="option.value" class="appearance-rating">
@@ -57,12 +56,6 @@ const id = useId()
 
 .gallery-appearance .field input {
   margin-block: 0.35rem;
-}
-
-.appearance-hint {
-  margin: -0.35rem 0 0;
-  color: hsl(var(--text-muted));
-  font-size: 0.72rem;
 }
 
 .appearance-ratings {
