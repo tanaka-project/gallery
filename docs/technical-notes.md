@@ -148,10 +148,13 @@ the same glass as controls over pictures.
 Nested rounded shapes stay concentric: a pill hugs its buttons with the same
 gap on every side (header pill 4.8px around 44px buttons, mobile pill 8px
 around 44px in 60px), list rows use the list radius less its padding, and the
-one-item tag menu is a pill. The search submit lens is mirrored so its handle
-points into the field, and the 44px submit circle sits 2px inside the 48px
-field, so the lens circle shares the centre of the field's rounded end
-(measured to within 0.02px on desktop and in the mobile dock).
+one-item tag menu is a pill. The search field's lens is mirrored so its handle
+points into the field. Its 44px buttons sit concentric with the visible
+pill's rounded ends: 2px inside the 48px desktop field, and 8px inside the
+60px mobile pill, whose 48px field is now a border box (it used to overflow
+the pill by 10.8px and push the lens out to the right). Measured within
+0.01px in both. The field's left button toggles adding tags as excluded
+(it used to close search, which Escape and the pill already do).
 Chosen search tags take their category colour;
 categories come from suggestions, and tags from the address are looked up
 once through the same autocomplete.
