@@ -283,7 +283,26 @@ With **Sync favorites** on, enabling it or **Sync now** imports up to 1000
 board favorites. Danbooru2 sends post IDs collected in the browser, and
 Moebooru uses `vote:3:{user}` read by the server. A Tanaka favorite change is
 written to the board first, and a rejected board write leaves both sides
-unchanged. Production responses now carry a Content-Security-Policy with
+unchanged.
+
+**Import never removes.** Sync only adds board favorites to Tanaka (`insert …
+on conflict do nothing`). A board favorite that Tanaka does not have yet is
+read and copied, and nothing removes it from the board. The board is written
+only when the user changes a favorite in Tanaka. Opening **Favorites** also
+imports the newest page (200 on Danbooru2, 100 on Moebooru with `recent`) for
+each board with sync on, at most every 5 minutes per board. It runs only while
+the vault is unlocked, never asks for the password, and reloads the list when
+something was new. Favorites past the 1000 newest are not imported.
+
+**413 on a full import (resolved).** The first Danbooru key test answered
+**Sync now** with `413 The POST data is too large.` Laravel Go limits a JSON
+body to 1000 fields by default and counts array elements, so 1000 post IDs
+plus the `postIds` key went over it. The sync route now sets
+`Limits{Fields: favoriteImportLimit + 16}`.
+`TestFavoriteImportAcceptsFullList` posts 1000 IDs through the real router
+(it failed with 413 before the change) and expects 413 for 1100. The
+automatic import on Favorites was checked by typecheck and build only, not
+yet against a real board account. Production responses now carry a Content-Security-Policy with
 `script-src 'self'`, which limits what an XSS could do with an unlocked key.
 
 **Danbooru API key permissions.** A restricted Danbooru key applies its

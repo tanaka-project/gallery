@@ -136,7 +136,9 @@ func registerProfileBoardRoutes(route *routing.Router) {
 	accounts.Put("/boards/{board}/account", connectBoardAccount)
 	accounts.Delete("/boards/{board}/account", disconnectBoardAccount)
 	accounts.Put("/boards/{board}/account/sync", setFavoriteSync)
-	accounts.Post("/boards/{board}/account/sync", importBoardFavorites)
+	// Each imported post ID is a JSON field, so the default 1000-field limit
+	// would reject a full import with 413.
+	accounts.Post("/boards/{board}/account/sync", importBoardFavorites).Limits(web.Limits{Fields: favoriteImportLimit + 16})
 	profile.Get("/vault", readVault)
 	profile.Put("/vault", createVault)
 	profile.Get("/favorites", listProfileFavorites)

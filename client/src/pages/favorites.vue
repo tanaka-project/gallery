@@ -10,9 +10,12 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import type { AlbumItem } from '@/modules/albums'
+import { syncRecentFavorites } from '@/modules/boardAccounts'
+import { boards } from '@/modules/boards'
 import { tanakaRequest } from '@/modules/tanakaApi'
+import { vaultState } from '@/modules/vault'
 
 const items = ref<AlbumItem[]>()
 const error = ref('')
@@ -27,6 +30,16 @@ async function load() {
 }
 
 onMounted(load)
+
+// Picks up favorites added on a board's own site. The board list and the
+// vault load in the background, so this waits for both.
+watch(
+  () => vaultState.value === 'unlocked' && boards.value.some((board) => board.account?.syncFavorites),
+  async (ready) => {
+    if (ready && await syncRecentFavorites().catch(() => 0)) await load()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>

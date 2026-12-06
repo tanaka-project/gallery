@@ -1,6 +1,6 @@
-import { resolveBoard, moebooruSalts, updateAccount, type BoardAccount, type BoardDefinition } from '@/modules/boards'
+import { boards, resolveBoard, moebooruSalts, updateAccount, type BoardAccount, type BoardDefinition } from '@/modules/boards'
 import { tanakaRequest } from '@/modules/tanakaApi'
-import { openSecret, sealSecret, withVault } from '@/modules/vault'
+import { openSecret, sealSecret, vaultState, withVault } from '@/modules/vault'
 import { useAuthStore } from '@/stores/auth'
 
 // Danbooru2 account requests go from the browser, which passes the Cloudflare
@@ -9,7 +9,15 @@ import { useAuthStore } from '@/stores/auth'
 // Moebooru boards send no CORS headers; the server makes those requests with
 // the password hash the browser decrypts for each one.
 
+// Import only ever adds to Tanaka. A board favorite that Tanaka does not have
+// yet is read and copied, never removed. Only a favorite the user changes in
+// Tanaka is written back to the board.
 const importLimit = 1000
+// The automatic check reads one page of the newest favorites, which covers
+// favorites added on the board's own site since the last visit.
+const recentLimit = 200
+const recentInterval = 5 * 60_000
+const recentChecks = new Map<string, number>()
 
 function signedIn() {
   const auth = useAuthStore()
@@ -59,9 +67,9 @@ async function danbooruSetFavorite(board: BoardDefinition, account: BoardAccount
   throw new Error(`${host} did not save the favorite (HTTP ${response.status}).`)
 }
 
-async function danbooruFavoriteIds(board: BoardDefinition, account: BoardAccount, apiKey: string) {
+async function danbooruFavoriteIds(board: BoardDefinition, account: BoardAccount, apiKey: string, limit: number) {
   const ids: number[] = []
-  for (let page = 1; ids.length < importLimit; page++) {
+  for (let page = 1; ids.length < limit; page++) {
     const url = danbooruUrl(board.base, '/favorites.json', account.username, apiKey, {
       'search[user_id]': String(account.userId), limit: '200', page: String(page)
     })
@@ -71,7 +79,7 @@ async function danbooruFavoriteIds(board: BoardDefinition, account: BoardAccount
     for (const row of rows) if (Number.isSafeInteger(row?.post_id)) ids.push(row.post_id)
     if (rows.length < 200) break
   }
-  return ids.slice(0, importLimit)
+  return ids.slice(0, limit)
 }
 
 async function moebooruHash(key: string, password: string) {
@@ -109,17 +117,40 @@ export async function disconnectBoardAccount(key: string) {
   updateAccount(key, undefined)
 }
 
-/** Imports the board's favorites into Tanaka and returns how many were new. */
-export async function syncFavoritesNow(key: string) {
+/**
+ * Imports the board's favorites into Tanaka and returns how many were new.
+ * Recent reads only the newest page. Nothing is removed on either side.
+ */
+export async function syncFavoritesNow(key: string, recent = false) {
   const { auth, user } = signedIn()
   const board = listedBoard(key)
   const account = board.account
   if (!account) throw new Error('Connect an account on this board first.')
   const secret = await openSecret(user, key, account.secret)
   const body = board.family === 'danbooru2'
-    ? { postIds: await danbooruFavoriteIds(board, account, secret) }
-    : { secret }
-  return (await tanakaRequest<{ imported: number }>(accountPath(key) + '/sync', 'POST', body, auth.csrfToken)).imported
+    ? { postIds: await danbooruFavoriteIds(board, account, secret, recent ? recentLimit : importLimit) }
+    : { secret, recent }
+  const imported = (await tanakaRequest<{ imported: number }>(accountPath(key) + '/sync', 'POST', body, auth.csrfToken)).imported
+  recentChecks.set(`${user}:${key}`, Date.now())
+  return imported
+}
+
+/**
+ * Imports the newest favorites of every board with favorite sync on, at most
+ * once per board every few minutes. It runs only while the vault is unlocked
+ * and never asks for the password. Returns how many favorites were new.
+ */
+export async function syncRecentFavorites() {
+  const auth = useAuthStore()
+  if (!auth.user || vaultState.value !== 'unlocked') return 0
+  const user = auth.user.id
+  const due = boards.value.filter((board) => {
+    const checked = recentChecks.get(`${user}:${board.key}`)
+    return board.account?.syncFavorites && (checked === undefined || Date.now() - checked > recentInterval)
+  })
+  for (const board of due) recentChecks.set(`${user}:${board.key}`, Date.now())
+  const results = await Promise.allSettled(due.map((board) => syncFavoritesNow(board.key, true)))
+  return results.reduce((total, result) => total + (result.status === 'fulfilled' ? result.value : 0), 0)
 }
 
 export async function setFavoriteSync(key: string, enabled: boolean) {

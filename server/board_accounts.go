@@ -27,7 +27,10 @@ import (
 // no CORS headers, so the browser decrypts the password hash and passes it
 // with each request; the server uses it for that request only.
 
-const favoriteImportLimit = 1000
+const (
+	favoriteImportLimit  = 1000
+	moebooruFavoritePage = 100
+)
 
 type accountVault struct {
 	Salt       string `json:"salt"`
@@ -146,12 +149,13 @@ func (a boardAccount) setFavorite(ctx context.Context, postID int64, wanted bool
 	return nil
 }
 
-// favorites lists the account's favorite (score 3) posts, newest vote first.
-func (a boardAccount) favorites(ctx context.Context) ([]int64, error) {
+// favorites lists up to limit of the account's favorite (score 3) posts,
+// newest vote first.
+func (a boardAccount) favorites(ctx context.Context, limit int) ([]int64, error) {
 	var ids []int64
-	for page := 1; len(ids) < favoriteImportLimit; page++ {
+	for page := 1; len(ids) < limit; page++ {
 		body, err := a.call(ctx, boardCall{path: "/post.json", query: url.Values{
-			"tags": {"vote:3:" + a.username + " order:vote"}, "limit": {"100"}, "page": {strconv.Itoa(page)},
+			"tags": {"vote:3:" + a.username + " order:vote"}, "limit": {strconv.Itoa(moebooruFavoritePage)}, "page": {strconv.Itoa(page)},
 		}})
 		if err != nil {
 			return nil, err
@@ -167,12 +171,12 @@ func (a boardAccount) favorites(ctx context.Context) ([]int64, error) {
 				ids = append(ids, row.ID)
 			}
 		}
-		if len(rows) < 100 {
+		if len(rows) < moebooruFavoritePage {
 			break
 		}
 	}
-	if len(ids) > favoriteImportLimit {
-		ids = ids[:favoriteImportLimit]
+	if len(ids) > limit {
+		ids = ids[:limit]
 	}
 	return ids, nil
 }
@@ -287,7 +291,9 @@ func setFavoriteSync(r *web.Request) *web.Response {
 
 // importBoardFavorites copies the board's favorites into Tanaka. Danbooru2
 // lists come from the browser as post IDs; Moebooru lists are read here with
-// the password hash the browser sends.
+// the password hash the browser sends. Recent reads only the newest page, for
+// the automatic check on the favorites page. Import only adds: a board
+// favorite missing from Tanaka is never removed from the board.
 func importBoardFavorites(r *web.Request) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
@@ -298,6 +304,7 @@ func importBoardFavorites(r *web.Request) *web.Response {
 	var input struct {
 		PostIDs []int64 `json:"postIds"`
 		Secret  string  `json:"secret"`
+		Recent  bool    `json:"recent"`
 	}
 	if err := r.JSONInto(&input); err != nil || len(input.PostIDs) > favoriteImportLimit {
 		return problem(http.StatusBadRequest, "Send at most 1000 favorites.")
@@ -321,7 +328,11 @@ func importBoardFavorites(r *web.Request) *web.Response {
 		if err != nil {
 			return profileBoardProblem()
 		}
-		if ids, err = account.favorites(r.Context()); err != nil {
+		limit := favoriteImportLimit
+		if input.Recent {
+			limit = moebooruFavoritePage
+		}
+		if ids, err = account.favorites(r.Context(), limit); err != nil {
 			return boardAccountProblem(err, key)
 		}
 	}

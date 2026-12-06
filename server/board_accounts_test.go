@@ -85,7 +85,7 @@ func TestMoebooruAccount(t *testing.T) {
 		t.Fatalf("a name missing from the search was not kept as typed: %d %q %v", id, name, err)
 	}
 	account := boardAccount{board: profileBoard{Key: boardKey(upstream.URL), Base: upstream.URL, Family: "moebooru"}, username: "example", secret: "hash"}
-	if ids, err := account.favorites(ctx); err != nil || len(ids) != 2 || ids[1] != 20 {
+	if ids, err := account.favorites(ctx, favoriteImportLimit); err != nil || len(ids) != 2 || ids[1] != 20 {
 		t.Fatalf("favorites = %v, %v", ids, err)
 	}
 	if err := account.setFavorite(ctx, 7, true); err != nil {
