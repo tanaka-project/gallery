@@ -41,6 +41,9 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 
 <template>
   <header class="widescreen-header">
+    <div class="header-blur" aria-hidden="true">
+      <div v-for="i in 6" :key="i" :style="{ '--i': i - 1 }" />
+    </div>
     <div class="tanaka-floating-pill tanaka-floating-pill-flex-layout">
       <div class="tanaka-mode-toggles">
         <button
@@ -123,6 +126,44 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   box-sizing: border-box;
   padding: 0.75rem 1.25rem;
   background: linear-gradient(to bottom, hsl(var(--compl-background)), transparent);
+}
+
+/* Progressive blur: each layer doubles the radius of the one below it and shows
+   through a mask band that overlaps its neighbours, so the steps blend into a
+   blur that grows toward the top edge. The layers sit behind the header content
+   as siblings of the controls, never as their ancestor, because a masked or
+   filtered ancestor would cut the controls' own backdrop blur off from the page. */
+.header-blur {
+  --steps: 6;
+  --band: calc(100% / (var(--steps) + 1));
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  /* Run past the header so the weakest blur fades out over the content below. */
+  height: calc(100% + 1.5rem);
+  pointer-events: none;
+}
+
+.header-blur > div {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(calc(0.5px * pow(2, var(--i))));
+  mask-image: linear-gradient(
+    to top,
+    transparent calc(var(--i) * var(--band)),
+    black calc((var(--i) + 1) * var(--band)),
+    black calc((var(--i) + 2) * var(--band)),
+    transparent calc((var(--i) + 3) * var(--band))
+  );
+}
+
+/* The strongest layer stays opaque up to the top edge. */
+.header-blur > div:last-child {
+  mask-image: linear-gradient(
+    to top,
+    transparent calc(var(--i) * var(--band)),
+    black calc((var(--i) + 1) * var(--band))
+  );
 }
 
 .tanaka-mode-toggles {
