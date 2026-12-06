@@ -332,6 +332,24 @@ original → 2× → fit; a click at 30 % of the picture stayed under the pointe
 **Open:** the custom cursor was checked by computed style only, and the touch
 double-tap sequence on a phone.
 
+**Fixed (2026-12-06).** A mouse wheel over the picture mostly scrolled the
+information column and only sometimes zoomed. Chromium on macOS accelerates
+the wheel and reports fractional pixel deltas (4.000244…) whose legacy
+`wheelDeltaY` is not a multiple of 120, so the notch test took it for a
+trackpad; and a 4px delta gave an almost invisible zoom step. The wheel now
+counts as a mouse on line deltas, a 120-multiple legacy delta or a fractional
+pixel delta, and as a trackpad on whole pixels or any sideways delta. The
+choice holds for a burst until the wheel rests 200 ms. Each step zooms 1.2–1.7×
+whatever the platform reports per notch, and the wheel pauses 250 ms at 100 %.
+Where the stage is sticky (desktop) a mouse wheel over it never scrolls the
+page; the phone layout still scrolls down from an unzoomed picture.
+**Verified** in Yab with synthetic events: fractional deltas zoomed 1 → 3.805×
+(100 %, held) and back to fit with `scrollY` at 0; scrolling down at fit was
+consumed; whole-pixel deltas at fit were left to the page; a 120px delta
+zoomed 1.52×; a trackpad delta while zoomed panned. **Open:** a real macOS
+mouse in Safari and Firefox, and a real trackpad, since synthetic events
+cannot carry the browsers' own legacy deltas.
+
 ## Masonry, pagination, and preserving position
 
 **Observed.** Saving a page number in the URL restored an offset into a live
