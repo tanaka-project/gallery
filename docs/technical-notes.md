@@ -257,7 +257,9 @@ the ciphertext. Neither a leaked database nor a leaked `APP_KEY` reveals a
 board credential. Login and registration derive the key from the password the
 server has just accepted. The key is kept non-extractable in IndexedDB for
 that account and deleted on sign-out. A session restored on a device without
-the key shows an unlock form, which calls `POST
+the key opens an unlock dialog (`vaultUnlock.vue`, a modal `<dialog>`) as
+soon as anything needs a board secret (`withVault`). The dialog explains that
+the Tanaka password is wanted, and calls `POST
 /tanaka-api/account/confirm-password` before deriving. Migration
 `2026_12_06_000008_account_vaults` drops older connections that were
 encrypted with `APP_KEY`, so those accounts must be connected again.
@@ -310,9 +312,10 @@ account checked these:
 - Disconnecting removed the connection.
 
 The production build ran behind the CSP with fonts and relayed Konachan
-previews. The account was then deleted. A password manager's frame kept the
-browser agent out of the form-based unlock, so the unlock form itself is
-untested.
+previews. The account was then deleted. Headless Chromium on a throwaway account checked the unlock dialog: a
+wrong password was refused, and the right one closed the dialog and showed
+the connect form. Yab could not run this check, because a password manager's
+frame keeps the agent off pages with a password field.
 
 **Open.** Danbooru2 browser writes are unverified with a real key. It is not
 yet known whether Danbooru sends CORS headers on a successful `POST

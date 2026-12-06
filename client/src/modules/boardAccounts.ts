@@ -1,6 +1,6 @@
 import { resolveBoard, moebooruSalts, updateAccount, type BoardAccount, type BoardDefinition } from '@/modules/boards'
 import { tanakaRequest } from '@/modules/tanakaApi'
-import { openSecret, sealSecret } from '@/modules/vault'
+import { openSecret, sealSecret, withVault } from '@/modules/vault'
 import { useAuthStore } from '@/stores/auth'
 
 // Danbooru2 account requests go from the browser, which passes the Cloudflare
@@ -135,7 +135,11 @@ export async function setFavoriteSync(key: string, enabled: boolean) {
  * Changes a Tanaka favorite. With favorite sync on, the board is written
  * first, so a rejected board write leaves both sides unchanged.
  */
-export async function writeFavorite(key: string, postId: number, wanted: boolean) {
+export function writeFavorite(key: string, postId: number, wanted: boolean) {
+  return withVault(() => writeFavoriteUnlocked(key, postId, wanted))
+}
+
+async function writeFavoriteUnlocked(key: string, postId: number, wanted: boolean) {
   const { auth, user } = signedIn()
   const board = resolveBoard(key)
   const account = board && !board.aggregate ? board.account : undefined

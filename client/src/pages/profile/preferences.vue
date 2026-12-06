@@ -16,7 +16,7 @@ import {
   galleryLink, removeBoard, type Board, type BoardFamily
 } from '@/modules/boards'
 import { connectBoardAccount, disconnectBoardAccount, setFavoriteSync, syncFavoritesNow } from '@/modules/boardAccounts'
-import { vaultState } from '@/modules/vault'
+import { requestUnlock, vaultState, withVault } from '@/modules/vault'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
@@ -32,9 +32,6 @@ const username = ref('')
 const secret = ref('')
 const accountError = ref('')
 const accountNote = ref('')
-const vaultPassword = ref('')
-const unlocking = ref(false)
-const unlockError = ref('')
 let active = true
 onBeforeUnmount(() => { active = false })
 
@@ -117,7 +114,7 @@ function toggleAccount(board: Board) {
 
 function connect(board: Board) {
   void run(board.key, async () => {
-    await connectBoardAccount(board.key, username.value, secret.value)
+    await withVault(() => connectBoardAccount(board.key, username.value, secret.value))
     secret.value = ''
     accountNote.value = board.family === 'moebooru'
       ? 'Account saved. The board checks the password on your first favorite.'
@@ -128,7 +125,7 @@ function connect(board: Board) {
 function sync(board: Board, enabled: boolean) {
   accountNote.value = ''
   void run(board.key, async () => {
-    const imported = await setFavoriteSync(board.key, enabled)
+    const imported = await withVault(() => setFavoriteSync(board.key, enabled))
     accountNote.value = enabled ? importedText(imported) : 'Favorites stay in Tanaka only.'
   })
 }
@@ -136,21 +133,8 @@ function sync(board: Board, enabled: boolean) {
 function syncNow(board: Board) {
   accountNote.value = ''
   void run(board.key, async () => {
-    accountNote.value = importedText(await syncFavoritesNow(board.key))
+    accountNote.value = importedText(await withVault(() => syncFavoritesNow(board.key)))
   })
-}
-
-async function unlock() {
-  unlocking.value = true
-  unlockError.value = ''
-  try {
-    await auth.unlockBoardAccounts(vaultPassword.value)
-    vaultPassword.value = ''
-  } catch (reason) {
-    unlockError.value = reason instanceof Error ? reason.message : 'Could not unlock board accounts.'
-  } finally {
-    unlocking.value = false
-  }
 }
 
 function importedText(count: number) {
@@ -189,14 +173,10 @@ function importedText(count: number) {
             <template v-if="!canConnectAccount(board)">
               <p class="page-subtitle">Tanaka cannot sign in to this Moebooru board yet.</p>
             </template>
-            <form v-else-if="vaultState === 'locked'" class="stack" @submit.prevent="unlock">
-              <label class="field">
-                Tanaka password to unlock accounts
-                <input v-model="vaultPassword" type="password" autocomplete="current-password" required :disabled="unlocking">
-              </label>
-              <button type="submit" class="button button-primary button-small" :disabled="unlocking">{{ unlocking ? 'Unlocking…' : 'Unlock' }}</button>
-              <p v-if="unlockError" class="notice notice-error" role="alert">{{ unlockError }}</p>
-            </form>
+            <div v-else-if="vaultState === 'locked'" class="locked-accounts">
+              <p>Board accounts are locked in this browser.</p>
+              <button type="button" class="button button-primary button-small" @click="requestUnlock()">Unlock</button>
+            </div>
             <template v-else-if="board.account">
               <p>Signed in as <strong>{{ board.account.username }}</strong>.</p>
               <label class="check">
@@ -315,6 +295,14 @@ function importedText(count: number) {
 .account-panel form > .button,
 .board-form form > .button {
   justify-self: start;
+}
+
+.locked-accounts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
 }
 
 .board-form h3 {

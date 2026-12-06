@@ -2,7 +2,9 @@
 import { computed, provide } from 'vue'
 import { isMobileKey } from './types/symbols'
 import { useMediaQuery, useOnline } from '@vueuse/core'
+import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
+const auth = useAuthStore()
 const uiState = useUiStore()
 const isMobileScreen = useMediaQuery('(max-width: 1024px)')
 const online = useOnline()
@@ -36,6 +38,7 @@ provide(isMobileKey, isMobile)
     </RouterView>
   </main>
   <div class="modal-mount" />
+  <VaultUnlock v-if="auth.user" />
   <div
     class="status-bar-shade"
     aria-hidden="true"

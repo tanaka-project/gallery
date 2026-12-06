@@ -148,3 +148,25 @@ export async function sealSecret(user: number, board: string, secret: string) {
 export async function openSecret(user: number, board: string, blob: string) {
   return open(unlockedKey(user), blob, `board:${user}:${board}`)
 }
+
+// Anything that finds the vault locked can ask for the password; the
+// VaultUnlock dialog answers whether the vault was unlocked.
+export const unlockRequest = ref<{ resolve: (unlocked: boolean) => void }>()
+
+export function requestUnlock() {
+  if (vaultState.value === 'unlocked') return Promise.resolve(true)
+  unlockRequest.value?.resolve(false)
+  return new Promise<boolean>((resolve) => {
+    unlockRequest.value = { resolve: (unlocked) => { unlockRequest.value = undefined; resolve(unlocked) } }
+  })
+}
+
+/** Runs work that needs the vault, asking to unlock it first when locked. */
+export async function withVault<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (reason) {
+    if (!(reason instanceof VaultLockedError) || !await requestUnlock()) throw reason
+    return work()
+  }
+}
