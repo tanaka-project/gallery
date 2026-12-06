@@ -707,7 +707,7 @@ async function search() {
         @mousedown.prevent
         @click="toggleHistory"
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 4v5h5m-5 0a9 9 0 1 1 .5 7m8.5-9v5l3 2" />
         </svg>
       </button>
@@ -1230,7 +1230,7 @@ async function search() {
   height: 2.75rem;
   border-radius: 50%;
   outline-offset: -2px;
-  color: #777;
+  color: #858585;
 }
 
 .search-history[aria-expanded='true'] {
