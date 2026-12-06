@@ -40,7 +40,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 </script>
 
 <template>
-  <header class="widescreen-header">
+  <header class="widescreen-header" :class="{ 'header-flush': Boolean(route.meta.flushHeader) }">
     <div class="header-blur" aria-hidden="true">
       <div v-for="i in 6" :key="i" :style="{ '--i': i - 1 }" />
     </div>
@@ -139,7 +139,9 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   position: absolute;
   z-index: -1;
   inset: 0 0 auto;
-  /* Run past the header so the weakest blur fades out over the content below. */
+  /* Run past the header so the weakest blur fades out over the content below.
+     Pages that pin content right under the header set `flushHeader` in their
+     route meta, and the blur then ends at the header's edge instead. */
   height: calc(100% + 1.5rem);
   pointer-events: none;
 }
@@ -155,6 +157,10 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
     black calc((var(--i) + 2) * var(--band)),
     transparent calc((var(--i) + 3) * var(--band))
   );
+}
+
+.header-flush .header-blur {
+  height: 100%;
 }
 
 /* The strongest layer stays opaque up to the top edge. */

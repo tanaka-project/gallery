@@ -3,6 +3,7 @@ name: post
 meta:
   title: Post
   requiresAuth: false
+  flushHeader: true
 </route>
 
 <script setup lang="ts">
