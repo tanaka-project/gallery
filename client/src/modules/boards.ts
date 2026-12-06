@@ -236,9 +236,9 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
     mediaAssets: danbooru
       ? async (ids: number[]) => (await read((adapter) => (adapter as DanbooruBoard).mediaAssets(ids))).value
       : undefined,
-    suggestTags: danbooru
-      ? async (query: string, signal: AbortSignal) => (await read((adapter) => (adapter as DanbooruBoard).suggestTags(query, signal), signal)).value
-      : undefined,
+    async suggestTags(query: string, signal: AbortSignal) {
+      return (await read((adapter) => adapter.suggestTags(query, signal), signal)).value
+    },
     searchPosts(terms: string[], filters: SearchFilters, page: number | PostCursor, limit: number) {
       return readPosts((adapter) => {
         if (adapter instanceof DanbooruBoard) return adapter.searchPosts(terms, filters, page, limit)
@@ -284,7 +284,7 @@ function interleave(lists: Post[][], byDate: boolean) {
 
 const everywhere = computed(() => {
   const sources = boards.value
-  const suggester = sources.find((board) => board.suggestTags)
+  const suggester = sources.find((board) => board.family === 'danbooru2') ?? sources[0]
   return {
     key: everywhereId,
     base: '',

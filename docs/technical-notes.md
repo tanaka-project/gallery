@@ -1117,6 +1117,14 @@ the new colour over 450 ms. Checked on `halo`: 54 general links and 1
 copyright link coloured; there the answer came before the page, so nothing
 had to fade.
 
+Moebooru tag suggestions use `/tag.json?name=…&order=count&limit=12`
+through the same direct read and signed-in relay fallback as other board
+reads. The adapter converts spaces to underscores and lists circles and
+faults under General in the suggestion menu. All boards still prefers
+Danbooru2 for suggestions when available. A simulated response verified the
+relay URL, query parameters, and conversion to suggestions. Live board and
+physical-device verification remain open.
+
 Artist tags often have no wiki page, so for an artist the card also reads
 the board's artist entry, in parallel with the page: Danbooru
 `/artists.json?search[name]` (other names, group, banned, links with an

@@ -1,4 +1,4 @@
-import { Danbooru2, Moebooru, type Post, type PostCursor } from 'zen-bridge'
+import { Danbooru2, Moebooru, type Post, type PostCursor, type TagSuggestion } from 'zen-bridge'
 import { ratingTerms, type SearchFilters, type SearchSort } from '@/modules/searchQuery'
 import { artistLinks, type Artist } from '@/modules/artistLinks'
 
@@ -41,7 +41,25 @@ function categoryOf(rows: unknown, name: string, field: 'category' | 'type') {
 
 const texts = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && Boolean(item.trim())) : []
 
+const moebooruTagCategories = [0, 1, 3, 4]
+
 export class MoebooruBoard extends Moebooru {
+  async suggestTags(term: string, signal?: AbortSignal): Promise<TagSuggestion[]> {
+    const name = term.trim().toLowerCase().replace(/\s+/g, '_').replaceAll('*', '')
+    if (name.length < 2) return []
+
+    const query = new URLSearchParams({ name, order: 'count', limit: '12' })
+    const rows = await this.fetch('/tag.json?' + query, { signal })
+    const suggestions = new Map<string, TagSuggestion>()
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (typeof row?.name !== 'string' || !row.name || suggestions.has(row.name)) continue
+      // Circles and faults have no dedicated group in the search UI.
+      const category = moebooruTagCategories.includes(row.type) ? row.type : 0
+      suggestions.set(row.name, { value: row.name, category })
+    }
+    return [...suggestions.values()]
+  }
+
   /** The artist named exactly so; Moebooru lists only the links, all current. */
   async artistEntry(name: string): Promise<Artist | undefined> {
     const rows = await this.fetch('/artist.json?' + new URLSearchParams({ name }))
@@ -54,7 +72,7 @@ export class MoebooruBoard extends Moebooru {
   async tagCategory(name: string) {
     const query = new URLSearchParams({ name, limit: '20' })
     const category = categoryOf(await this.fetch('/tag.json?' + query), name, 'type')
-    return category !== undefined && [0, 1, 3, 4].includes(category) ? category : undefined
+    return category !== undefined && moebooruTagCategories.includes(category) ? category : undefined
   }
 }
 
