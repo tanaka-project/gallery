@@ -168,16 +168,33 @@ button:disabled {
 
 :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row) {
   --_fill: transparent;
+  /* box-shadow keeps one fixed shape and states change only the colours of
+     its slots. Two shadows interpolate only when each pair has the same
+     geometry and inset-ness; a swapped shape would jump instead of fading. */
+  --_hi: transparent;
+  --_lip: transparent;
+  --_rim: transparent;
   --_layer: transparent;
-  --_shadow: 0 0 #0000;
-  --_halo: 0 0 #0000;
-  --_ring: 0 0 #0000;
+  --_halo: transparent;
+  --_drop: transparent;
+  --_gap: transparent;
+  --_ring: transparent;
+  --_ring-glow: transparent;
   --_glow: linear-gradient(#0000, #0000);
   --sunset: linear-gradient(to bottom, var(--g-top), var(--g-bot));
   position: relative;
   isolation: isolate;
   background: var(--_glow), var(--_fill);
-  box-shadow: var(--_shadow), inset 0 0 0 100vmax var(--_layer), var(--_halo), var(--_ring);
+  box-shadow:
+    inset 0 1px 0 var(--_hi),
+    inset 0 -1px 0 var(--_lip),
+    inset 0 0 0 1px var(--_rim),
+    inset 0 0 0 100vmax var(--_layer),
+    inset 0 0 1em var(--_halo),
+    0 0.45rem 1.1rem -0.35rem var(--_drop),
+    0 0 0 2px var(--_gap),
+    0 0 0 4px var(--_ring),
+    0 0 1rem 0.3rem var(--_ring-glow);
   -webkit-tap-highlight-color: transparent;
   transition:
     box-shadow 220ms var(--ease-out-soft), color var(--dur-snap), opacity var(--dur-snap),
@@ -200,7 +217,7 @@ button:disabled {
 @media (hover: hover) {
   :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row):not(:disabled):hover {
     --_layer: var(--layer-hover);
-    --_halo: inset 0 0 1em hsl(var(--neutral-light) / 12%);
+    --_halo: hsl(var(--neutral-light) / 12%);
   }
 
   :hover > :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row):not(:disabled, [aria-checked='true'], [role='tab'][aria-selected='true'], [aria-current]:not([aria-current='false']))::after,
@@ -248,7 +265,9 @@ button:disabled {
 
 :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link):focus-visible {
   outline: none;
-  --_ring: 0 0 0 2px var(--ring-gap), 0 0 0 4px hsl(var(--primary-light)), 0 0 1rem 0.3rem hsl(var(--primary-dark) / 45%);
+  --_gap: var(--ring-gap);
+  --_ring: hsl(var(--primary-light));
+  --_ring-glow: hsl(var(--primary-dark) / 45%);
 }
 
 :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link):disabled {
@@ -260,8 +279,10 @@ button:disabled {
 :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger):is([aria-checked='true'], [role='tab'][aria-selected='true'], [aria-current]:not([aria-current='false'])) {
   --_fill: var(--sunset);
   --_layer: transparent;
-  --_halo: 0 0 #0000;
-  --_shadow: var(--lit);
+  --_halo: transparent;
+  --_hi: var(--lit-hi);
+  --_lip: var(--lit-lip);
+  --_drop: var(--lit-drop);
   color: #fff;
   cursor: default;
   transform: none;
@@ -276,7 +297,8 @@ button:disabled {
 /* Glass: anything floating over pictures or content */
 .glass {
   --_fill: var(--fill-glass);
-  --_shadow: var(--glass-edge);
+  --_hi: hsl(0deg 0% 100% / 14%);
+  --_rim: hsl(0deg 0% 100% / 6%);
   color: hsl(var(--neutral-light));
   -webkit-backdrop-filter: blur(14px) saturate(1.6);
   backdrop-filter: blur(14px) saturate(1.6);
@@ -285,7 +307,10 @@ button:disabled {
 /* A tint is unreadable over a photo, so a toggle on glass lights up instead */
 :where(.glass)[aria-pressed='true'] {
   --_fill: var(--sunset);
-  --_shadow: var(--lit);
+  --_rim: transparent;
+  --_hi: var(--lit-hi);
+  --_lip: var(--lit-lip);
+  --_drop: var(--lit-drop);
   color: #fff;
 }
 
@@ -297,7 +322,9 @@ button:disabled {
 
 .on-gradient > :where(.button, .segmented > :not(.seg-thumb), .chip):is([aria-checked='true'], [aria-current]:not([aria-current='false'])) {
   --_fill: hsl(var(--neutral-light));
-  --_shadow: var(--lit-inverted);
+  --_hi: transparent;
+  --_lip: var(--lit-inverted-lip);
+  --_drop: var(--lit-inverted-drop);
   color: hsl(var(--primary-dark));
 }
 
@@ -308,7 +335,9 @@ button:disabled {
 
 .on-gradient.has-thumb > :where(.button, .segmented > :not(.seg-thumb), .chip):is([aria-checked='true'], [aria-current]:not([aria-current='false'])) {
   --_fill: transparent;
-  --_shadow: 0 0 #0000;
+  --_hi: transparent;
+  --_lip: transparent;
+  --_drop: transparent;
 }
 
 /* Navigation shows a place, not a choice: the current page only changes colour */
@@ -345,7 +374,13 @@ button:disabled {
    but still yields to every state rule. */
 :where(.button), a:where(.button) { --_fill: var(--fill-tonal); color: hsl(var(--neutral-light)); }
 :where(.button-quiet) { --_fill: transparent; }
-:where(.button-primary), a:where(.button-primary) { --_fill: var(--sunset); --_shadow: var(--lit); color: #fff; }
+:where(.button-primary), a:where(.button-primary) {
+  --_fill: var(--sunset);
+  --_hi: var(--lit-hi);
+  --_lip: var(--lit-lip);
+  --_drop: var(--lit-drop);
+  color: #fff;
+}
 :where(.button-danger), a:where(.button-danger) { color: hsl(var(--primary-text)); }
 
 /* Hover warms the primary gradient toward lux */
@@ -539,7 +574,9 @@ button:disabled {
 
 .has-thumb > :where(.button, .segmented > :not(.seg-thumb), .chip):is([aria-checked='true'], [role='tab'][aria-selected='true'], [aria-current]:not([aria-current='false'])) {
   --_fill: transparent;
-  --_shadow: 0 0 #0000;
+  --_hi: transparent;
+  --_lip: transparent;
+  --_drop: transparent;
 }
 
 /* The sun: the current page in a navigation row */

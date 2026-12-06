@@ -109,8 +109,13 @@ copies.
 `.nav-link` and `.list-row`. Variant fills sit in `:where()` at zero
 specificity and every state outranks them. Hover, open and press only change
 a translucent layer drawn as an inset shadow, so it also lies over gradients.
-An exclusive choice (`role="radio"` with `aria-checked`, `role="tab"` with
-`aria-selected`) gets the lit sunset gradient and ignores hover. A single
+The control `box-shadow` has one fixed shape of nine slots (top light,
+lip, rim, layer, halo, drop shadow, ring gap, ring, ring glow) and states
+change only slot colours. Shadows interpolate only pair by pair with the
+same geometry and inset-ness, so swapping an outer `0 0 #0000` for an inset
+halo made hover jump instead of fading. An exclusive choice (`role="radio"`
+with `aria-checked`, `role="tab"` with `aria-selected`) gets the lit sunset
+gradient and ignores hover. A single
 toggle (`aria-pressed`) gets the wine tint. `.glass` is the one surface for
 controls over pictures, where a toggle lights up instead of tinting.
 `.on-gradient` inverts selection on the mode pill. Navigation only changes
@@ -131,7 +136,11 @@ its heart with the gradient and sparks once the server confirms it
 warm veil behind the header and grain; the mobile sheet's long, faint
 gradient also has grain. Hidden previews get a screentone and an eye badge.
 Tiles with gaps (desktop gallery, albums, Recents) have a hairline frame and
-on hover rise 3px and scale to 1.03; `.post-masonry` isolates its stacking so
+on hover rise 3px and scale to 1.03. Tiles are placed through `--tile-x`
+and `--tile-y` and CSS composes one transform, translate then scale, so the
+scale stays around the tile's own centre; the separate `scale` property ran
+after the placing translate and pushed far tiles off. `.post-masonry`
+isolates its stacking so
 a lifted tile never covers a popout. Popouts (`.popover`, the header modal,
 gallery options, the tag menu and suggestions, mobile gallery settings) use
 the same glass as controls over pictures.
