@@ -30,6 +30,7 @@ declare module 'vue' {
     PopTransition: typeof import('./src/components/popTransition.vue')['default']
     Post: typeof import('./src/components/post.vue')['default']
     PostList: typeof import('./src/components/postList.vue')['default']
+    PostPeek: typeof import('./src/components/postPeek.vue')['default']
     ProfileFavorite: typeof import('./src/components/profileFavorite.vue')['default']
     RatingStateIcon: typeof import('./src/components/ratingStateIcon.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
