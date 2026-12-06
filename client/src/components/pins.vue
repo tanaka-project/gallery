@@ -210,17 +210,20 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
 }
 
 /* Drawn larger so the blur's transparent edge falls outside the rounded crop. */
-.blurred {
+.pin-strip .blurred {
   filter: blur(10px);
   transform: scale(1.2);
+  /* Blurring again starts at once and settles slowly. */
+  transition-duration: 720ms, 420ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1), var(--ease-out-soft);
 }
 
 .pin-strip a:hover .blurred,
 .pin-strip a:focus-visible .blurred {
   filter: none;
   transform: scale(1.04);
-  transition-duration: 640ms, 360ms;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1), ease-out;
+  transition-duration: 200ms;
+  transition-timing-function: ease;
   transition-delay: 520ms;
 }
 

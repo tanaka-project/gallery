@@ -135,16 +135,22 @@ const aspect = computed(() => {
 /* The blur fades toward transparency at the picture's edges and lets the dark
    frame bleed in, so a blurred picture is drawn larger and cropped by the
    frame. It settles back to its own size as it clears. */
-.post-image-censored { filter: blur(10px) saturate(0.8); transform: scale(1.2); }
+.post-image-censored {
+  filter: blur(10px) saturate(0.8);
+  transform: scale(1.2);
+  /* Blurring again starts at once and settles slowly. */
+  transition-duration: 200ms, 420ms, 720ms;
+  transition-timing-function: var(--gallery-ease), var(--ease-out-soft), cubic-bezier(0.16, 1, 0.3, 1);
+}
 /* A blurred preview clears only once the pointer rests on it, with the same
    wait as the post details card, so sweeping across the grid reveals
    nothing. Leaving blurs it again at once. */
 .post-container:hover .post-image-censored {
   filter: none;
   transform: none;
-  /* The reveal eases in slowly; blurring again stays quick. */
-  transition-duration: 200ms, 360ms, 640ms;
-  transition-timing-function: var(--gallery-ease), ease-out, cubic-bezier(0.4, 0, 0.2, 1);
+  /* The reveal itself is quick once the wait is over. */
+  transition-duration: 200ms;
+  transition-timing-function: var(--gallery-ease);
   transition-delay: 0s, 520ms, 520ms;
 }
 
@@ -211,7 +217,7 @@ const aspect = computed(() => {
 
 @media (prefers-reduced-motion: reduce) {
   /* No fade, but a blurred preview still waits before it clears. */
-  .post-image, .post-container:hover .post-image-censored,
+  .post-image, .post-image-censored, .post-container:hover .post-image-censored,
   .censor-tone::before, .censor-badge { transition-duration: 0s; }
   .post-frame { transition: none; }
 }
