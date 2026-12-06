@@ -11,15 +11,25 @@
 
 ## Working in this repo
 
-- Work in the main checkout on the branch that is checked out. Do not create
-  git worktrees or separate branches unless the user explicitly asks for a
-  worktree. Commit to the current branch.
+- `neoslop` is the production branch. CI (`.github/workflows/ci.yml`) runs
+  on every push and pull request to it. After CI passes on a push, Render
+  deploys it (`render.yaml`, `autoDeployTrigger: checksPass`), and
+  `deploy/start.sh` runs `migrate --force` against the production database.
+  A push or merge to `neoslop` is therefore a release.
+- Work in the main checkout. Create a branch from `neoslop` for each piece of
+  work, commit there, push the branch and open a pull request to `neoslop`,
+  so CI runs before anything ships. Do not push or merge to `neoslop` unless
+  the user asks for that release. Use a git worktree only when the user asks
+  for one.
+- A migration ships with the merge. Keep it additive and safe to run on the
+  production data, and run it first on the Neon `dev` branch (`./dev` does).
 - Run the app with `./dev` from the repository root. It builds the server,
   runs pending migrations, and starts the Go server on `127.0.0.1:8081` and
-  Vite on `127.0.0.1:5317`, which proxies `/tanaka-api`. The port is strict,
-  and `DEV_CLIENT_PORT` overrides it. Ctrl+C stops both. Agents use `./dev start`, `./dev status`, `./dev logs` and
-  `./dev stop`, which run both in the background with logs in `.dev/`. Add
-  `--lan` to open the client to a phone on the same network.
+  Vite on `127.0.0.1:5180`, which proxies `/tanaka-api`. The port is strict,
+  and `DEV_CLIENT_PORT` overrides it. Ctrl+C stops both. Agents use
+  `./dev start`, `./dev status`, `./dev logs` and `./dev stop`, which run both
+  in the background with logs in `.dev/`. Add `--lan` to open the client to a
+  phone on the same network.
 - Open the technical notes before changing board networking, pagination,
   offline behavior, or mobile navigation. Update the relevant entry when work
   changes an existing decision, resolves a regression, or uncovers a new
