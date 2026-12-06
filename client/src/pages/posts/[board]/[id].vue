@@ -26,6 +26,7 @@ import { isMobileKey } from '@/types/symbols'
 import moreIcon from '@/assets/search/more.svg'
 import zoomIcon from '@/assets/gallery/zoom.svg'
 import zoomOutIcon from '@/assets/gallery/zoom-out.svg'
+import actualSizeIcon from '@/assets/gallery/actual-size.svg'
 import downloadIcon from '@/assets/gallery/download.svg'
 import shareIcon from '@/assets/gallery/share.svg'
 import albumIcon from '@/assets/gallery/album.svg'
@@ -139,17 +140,56 @@ function imageClick(event: MouseEvent) {
   const wasDrag = dragging.value
   dragging.value = false
   if (event.button !== 0 || press?.type !== 'mouse' || wasDrag) return
-  zoom.toggleAt({ x: event.clientX, y: event.clientY })
+  step({ x: event.clientX, y: event.clientY })
 }
 function imageDoubleClick(event: MouseEvent) {
   if (press?.type === 'mouse') return
-  zoom.toggleAt({ x: event.clientX, y: event.clientY })
+  step({ x: event.clientX, y: event.clientY })
 }
 
-// Zooming in swaps the sample for the original once it has decoded.
+// A click, double tap or the resolution button steps through:
+//   native  load the original and show it at 100 %, one image pixel per device
+//           pixel. When the fitted picture already reaches that, it only
+//           loads the original and does not grow.
+//   magnify 2×, offered only when 100 % was below 2×.
+//   fit     back to the fitted picture.
+// The cursor and the resolution button's icon show the next step. Boards that
+// report no size get a plain 2.5× toggle.
+const originalRequested = ref(false)
+const layoutTick = ref(0)
+useEventListener(window, 'resize', () => { layoutTick.value++ }, { passive: true })
+type Step = 'native' | 'magnify' | 'fit'
+const magnifyScale = 2
+const nextStep = computed<Step>(() => {
+  void layoutTick.value
+  void loadedSrc.value
+  const current = zoom.scale.value
+  const native = zoom.nativeScale()
+  if (!native) return zoomed.value ? 'fit' : 'magnify'
+  const target = Math.max(1, native)
+  if (current < target - 0.01 || !originalRequested.value) return 'native'
+  if (target < magnifyScale && current < magnifyScale - 0.01) return 'magnify'
+  return 'fit'
+})
+function step(point?: { x: number; y: number }) {
+  const next = nextStep.value
+  if (next === 'fit') return zoom.reset()
+  if (next === 'magnify') return zoom.zoomTo(zoom.nativeScale() ? magnifyScale : 2.5, point)
+  originalRequested.value = true
+  const native = zoom.nativeScale() ?? 1
+  if (native > 1.01) zoom.zoomTo(native, point)
+}
+const stepAction = computed(() => ({
+  native: { label: 'Show at full size', icon: actualSizeIcon },
+  magnify: { label: 'Zoom in', icon: zoomIcon },
+  fit: { label: 'Fit image', icon: zoomOutIcon }
+})[nextStep.value])
+
+// Zooming in, or asking for full size, swaps the sample for the original once
+// it has decoded.
 const originalLoading = ref(false)
-watch([zoomed, full], async ([isZoomed, original]) => {
-  if (!isZoomed || !original || video.value || sharp.value === original || original === image.value || originalLoading.value) return
+watch([() => zoomed.value || originalRequested.value, full], async ([wanted, original]) => {
+  if (!wanted || !original || video.value || sharp.value === original || original === image.value || originalLoading.value) return
   const loader = new Image()
   loader.referrerPolicy = mediaReferrer(original)
   loader.src = original
@@ -192,7 +232,7 @@ const quality = computed(() => {
 function zoomFromInfo() {
   const rect = mediaImage.value?.getBoundingClientRect()
   if (rect && (rect.top < 0 || rect.bottom > window.innerHeight)) stage.value?.scrollIntoView({ block: 'start' })
-  zoom.toggleAt()
+  step()
 }
 
 const transitionName = computed(() => post.value && activePostTransition.value === post.value.id ? 'tanaka-post-image' : undefined)
@@ -205,6 +245,7 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
   zoom.reset()
   sharp.value = undefined
   originalLoading.value = false
+  originalRequested.value = false
   shareResult.value = ''
   error.value = ''
   mediaFailed.value = false
@@ -394,7 +435,7 @@ async function share() {
           :referrerpolicy="mediaReferrer(sharp ?? image)"
           :alt="`${boardName} post #${post.id}`"
           :style="{ viewTransitionName: transitionName, ...zoom.style.value }"
-          :class="{ 'is-zoomed': zoomed, 'is-dragging': dragging }"
+          :class="[`next-${nextStep}`, { 'is-zoomed': zoomed, 'is-dragging': dragging }]"
           draggable="false"
           @load="imageLoaded"
           @error="mediaFailed = true"
@@ -435,8 +476,8 @@ async function share() {
         <h1 class="visually-hidden">Post #{{ post.id }}</h1>
         <div class="post-tools">
           <div class="post-size">
-            <button v-if="image && !video" type="button" :aria-pressed="zoomed" aria-label="Zoom image" @click="zoomFromInfo">
-              <img :src="zoomIcon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
+            <button v-if="image && !video" type="button" :aria-label="`${stepAction.label}, ${post.dimensions.width} × ${post.dimensions.height}`" :title="stepAction.label" @click="zoomFromInfo">
+              <img :src="stepAction.icon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
             </button>
             <span v-else>{{ post.dimensions.width }} × {{ post.dimensions.height }}</span>
             <p v-if="quality" class="post-quality" :class="`is-${quality.state}`" role="status">
@@ -574,19 +615,19 @@ async function share() {
 .post-stage { overflow: hidden; }
 .post-stage > img {
   touch-action: pan-y;
-  cursor: zoom-in;
   transform-origin: 0 0;
   transition: transform 260ms cubic-bezier(0.2, 0.75, 0.22, 1);
   will-change: transform;
 }
+.post-stage > img.is-zoomed { touch-action: none; }
+/* The cursor names the next click: full size, zoom in, or fit. */
+.post-stage > img.next-native { cursor: url('../../../assets/gallery/cursor-actual-size.svg') 14 14, zoom-in; }
+.post-stage > img.next-magnify { cursor: zoom-in; }
+.post-stage > img.next-fit { cursor: zoom-out; }
+.post-stage > img.is-dragging { cursor: grabbing; }
 @media (pointer: coarse) {
   .post-stage > img:not(.is-zoomed) { cursor: auto; }
 }
-.post-stage > img.is-zoomed {
-  touch-action: none;
-  cursor: zoom-out;
-}
-.post-stage > img.is-dragging { cursor: grabbing; }
 .post-stage .back-link {
   position: absolute;
   z-index: 1;
