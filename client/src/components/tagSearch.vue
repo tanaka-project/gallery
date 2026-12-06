@@ -28,6 +28,8 @@ const listId = fieldId + '-suggestions'
 const field = ref<HTMLInputElement>()
 const input = ref('')
 const terms = ref<string[]>([])
+// While on, every tag added from the field goes in as excluded (-tag).
+const excludeNext = ref(false)
 const sort = ref<SearchSort>('newest')
 const width = ref<number | string>('')
 const height = ref<number | string>('')
@@ -116,6 +118,7 @@ watch(
     width.value = filters.width ?? ''
     height.value = filters.height ?? ''
     clearInput()
+    excludeNext.value = false
     openMenu.value = undefined
     error.value = ''
   },
@@ -194,7 +197,7 @@ function clearInput() {
 }
 
 function addTag(value = input.value) {
-  const term = canonicalTag(value, input.value.trim().startsWith('-'))
+  const term = canonicalTag(value, excludeNext.value || input.value.trim().startsWith('-'))
   if (!term) {
     error.value = 'Enter a tag name.'
     return false
@@ -414,8 +417,15 @@ async function search() {
 
     <div class="tag-entry">
     <Teleport defer :to="props.inputTarget ?? 'body'" :disabled="!props.inputTarget">
-    <div class="tag-input" :class="{ 'tag-input-dock': props.inputTarget }">
-      <button v-if="props.inputTarget" class="icon-button close-search" type="button" aria-label="Close search" @click="uiState.close">
+    <div class="tag-input" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext }">
+      <button
+        class="icon-button exclude-toggle"
+        type="button"
+        aria-label="Exclude tags"
+        title="Add tags as excluded"
+        :aria-pressed="excludeNext"
+        @click="excludeNext = !excludeNext; field?.focus()"
+      >
         <img :src="removeIcon" alt="">
       </button>
       <input
@@ -432,7 +442,7 @@ async function search() {
         :aria-activedescendant="activeOption ? optionId(activeOption) : undefined"
         :aria-invalid="Boolean(error)"
         :enterkeyhint="input.trim() ? 'done' : 'search'"
-        placeholder="Add tag..."
+        :placeholder="excludeNext ? 'Exclude tag...' : 'Add tag...'"
         autocomplete="off"
         autocapitalize="off"
         :spellcheck="false"
@@ -781,10 +791,11 @@ async function search() {
 }
 
 .tag-input {
+  box-sizing: border-box;
   min-height: 3rem;
-  /* 2px at the end: the 44px submit circle then shares its centre with the
-     48px pill's rounded end */
-  padding-inline: 1.25rem 2px;
+  /* 2px at each end: the 44px buttons then share their centres with the
+     48px pill's rounded ends */
+  padding-inline: 2px;
   border-radius: 30px;
   background: hsl(var(--neutral-light));
   color: #893637;
@@ -807,14 +818,36 @@ async function search() {
   color: inherit;
 }
 
+/* In the mobile pill the visible shape is the 60px pill around this 48px
+   field, so the 44px buttons sit 8px from its ends, as from its top and
+   bottom. */
 .tag-input-dock {
   box-shadow: none;
   min-height: 3rem;
   width: 100%;
-  padding-inline: 0.55rem 2px;
+  padding-inline: 8px;
 }
-.close-search { margin-inline-end: 0.35rem; min-width: 2.75rem; min-height: 2.75rem; }
-.close-search img { filter: brightness(0) saturate(100%) invert(27%) sepia(24%) saturate(1800%) hue-rotate(320deg); }
+.exclude-toggle {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline-end: 0.35rem;
+  border-radius: 50%;
+  transition: background-color var(--dur-snap);
+}
+.exclude-toggle img {
+  filter: brightness(0) saturate(100%) invert(27%) sepia(24%) saturate(1800%) hue-rotate(320deg);
+  opacity: 0.5;
+  transition: opacity var(--dur-snap);
+}
+@media (hover: hover) {
+  .exclude-toggle:hover { background: hsl(var(--compl-background) / 6%); }
+}
+/* On: the wine tint of every toggle, and the field reads as excluding */
+.exclude-toggle[aria-pressed='true'] { background: hsl(var(--primary-dark) / 20%); }
+.exclude-toggle[aria-pressed='true'] img { opacity: 1; }
+.is-excluding input { color: hsl(var(--primary-dark)); }
+.exclude-toggle:focus-visible, .search-submit:focus-visible { outline-offset: -2px; }
 
 .search-submit {
   flex: none;
