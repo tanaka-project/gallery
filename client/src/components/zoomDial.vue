@@ -68,10 +68,10 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 // the anchor (dial-anchor-leave-active) starts it and waits for it.
 const entering = ref(true)
 let enterTimer: ReturnType<typeof setTimeout> | undefined
-onMounted(() => { enterTimer = setTimeout(() => { entering.value = false }, 720) })
+onMounted(() => { enterTimer = setTimeout(() => { entering.value = false }, 340) })
 onBeforeUnmount(() => clearTimeout(enterTimer))
 const startShown = Math.log2(props.from ?? props.scale)
-const inStep = 3.2
+const inStep = 1.2
 const outStep = 3
 function tickTiming(scale: number, angle: number) {
   const entry = Math.abs((Math.log2(scale) - startShown) * degreesPerOctave)
@@ -264,11 +264,11 @@ svg {
 /* Appearing and leaving; see the script. */
 .dial-tick { stroke-dasharray: 1 1; }
 .dial-readout, .dial-pointer { transform-box: fill-box; transform-origin: center; }
-.is-entering .dial-tick { animation: tick-draw 300ms var(--gallery-ease) var(--in) both; }
-.is-entering .dial-label, .is-entering .dial-gem { animation: fade-in 260ms var(--gallery-ease) calc(var(--in) + 90ms) both; }
-.is-entering .dial-track { animation: fade-in 420ms var(--gallery-ease) 40ms both; }
-.is-entering .dial-pointer { animation: pointer-in 260ms var(--gallery-ease) both; }
-.is-entering .dial-readout { animation: readout-in 320ms var(--gallery-ease) 160ms both; }
+.is-entering .dial-tick { animation: tick-draw 180ms var(--gallery-ease) var(--in) both; }
+.is-entering .dial-label, .is-entering .dial-gem { animation: fade-in 150ms var(--gallery-ease) calc(var(--in) + 40ms) both; }
+.is-entering .dial-track { animation: fade-in 220ms var(--gallery-ease) both; }
+.is-entering .dial-pointer { animation: pointer-in 160ms var(--gallery-ease) both; }
+.is-entering .dial-readout { animation: readout-in 220ms var(--gallery-ease) 50ms both; }
 .dial-anchor-leave-active .dial-tick { animation: tick-draw 220ms ease-in var(--out) reverse both; }
 .dial-anchor-leave-active .dial-label,
 .dial-anchor-leave-active .dial-gem { animation: fade-in 160ms ease-in var(--out) reverse both; }
