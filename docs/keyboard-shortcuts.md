@@ -68,8 +68,10 @@ needed, and update `?page=` as scrolling already does.
 | Key | Action | Danbooru | Status |
 | --- | --- | --- | --- |
 | `a` / `d` | Previous / next page | same | new |
-| `←` `→` `↑` `↓` | With a tile focused: move focus to the nearest tile. Without: `←`/`→` page like `a`/`d` | — | exists (tile focus) |
-| `Tab` / shift+`Tab` | Next / previous tile in reading order | — | exists |
+| `←` `→` `↑` `↓` | With a tile focused: move focus to the nearest tile. With nothing focused: focus the grid's current tile (see Focus and Tab order) | — | exists (tile focus) / new |
+| `Home` / `End` | First / last loaded post | — | new |
+| `PageUp` / `PageDown` | The tile one screen up / down | — | new |
+| `Tab` / shift+`Tab` | Leave the grid (the whole grid is one Tab stop) | — | changed (today Tab walks every tile) |
 | `Enter` | Open the focused post | — | exists |
 | `r` | Random post from the current query and board | Random post | new |
 | `-` / `=` | More / fewer columns (smaller / larger previews) | — | new key (slider, pinch, ctrl+wheel) |
@@ -160,6 +162,103 @@ arrow keys do not fire there:
 | alt+`↑` / alt+`↓` | Move the focused board up / down | planned (board reordering) |
 | shift+`d` | Pins popout: unpin the focused pin | new key |
 
+## Focus and Tab order
+
+### Today
+
+Every tile is a link in the Tab order, and the tile's keydown handler takes
+Tab to move to the next tile in reading order. A keyboard user reaches the
+first tile only after the header and the gallery controls, and then cannot
+Tab out of the grid until the end of the loaded results, which keep growing.
+Shift+Tab is held the same way. The grid is effectively a keyboard trap
+(WCAG 2.1.2), and nothing but Tab leads into it.
+
+### Principles
+
+- **One Tab stop per composite control.** The grid, the added tags in Search
+  and the board list in Preferences each take a single Tab stop with a roving
+  `tabindex` (`0` on the current item, `-1` on the rest). Arrows move inside;
+  Tab moves on. Plain lists of links (navigation, post tags) stay ordinary
+  Tab stops.
+- **Every page is reachable in a few keys.** A skip link and the grid's arrow
+  entry put the main content one or two keys away.
+- **Focus follows the user's place.** After opening, closing or navigating,
+  focus lands where the user expects to continue, and returning restores it.
+- **Focus is always visible.** A `:focus-visible` ring on every focusable
+  element; on tiles it combines with the hover lift. Focused elements scroll
+  clear of the fixed desktop header with `scroll-margin-top` instead of the
+  manual offsets in `moveFocus`.
+- **Mouse and touch do not show rings.** The roving index still follows a
+  click, so a later Tab or arrow continues from the tile last opened.
+
+### Getting into the content
+
+- **Skip link.** The first Tab stop on every page is “Skip to content”,
+  hidden until focused. It focuses the page's `h1` (`tabindex="-1"`); in a grid
+  page it focuses the grid's current tile.
+- **Arrows with nothing focused.** In a grid page, `←` `→` `↑` `↓` with focus on
+  the body (nothing focused, or focus left behind by a mouse click) focus the
+  grid's current tile. This is the quick answer to “how do I get into the
+  grid”. `a`/`d` keep paging.
+- **Current tile.** The roving tile is the last focused or opened one while it
+  is on screen; otherwise the first post in reading order at the top of the
+  visible grid, the same anchor the column slider uses.
+- **Search.** `q` focuses the tag field. Enter adds tags and runs the search
+  and keeps focus in the field, for refining. ctrl/⌘+Enter runs it and moves
+  focus to the first result. Esc closes the panel and returns focus to the
+  control that opened it (the existing `restoreFocus`); when `q` opened it,
+  focus returns to where it was before `q`.
+- **Route changes.** A navigation by keyboard (Go to, Enter on a link,
+  history keys) focuses the new page's `h1`, and a polite live region reads
+  the page title. Grids are then one arrow key away.
+
+### Tab order by page
+
+Desktop gallery: skip link → header (pins, Search, page navigation, account)
+→ gallery layout button → Load earlier results → **grid** (one stop) → loading,
+error or Try again → end of page.
+
+Gallery settings panel, opened: board → exclude toggle → tag field → **added
+tags** (one stop) → criteria (sort, size, ratings) → appearance → Pin search.
+The panel is a non-modal popout: Tab past its last control closes it and
+continues after the layout button.
+
+Post viewer: skip link → header → **stage** (`tabindex="0"`; when zoomed, the
+arrows pan it) → Fit (while shown) → information: zoom, Share, Add to Album,
+Favorite, source → tags (ordinary links, grouped by category; `t` jumps to
+them).
+
+Popouts and pickers (pins, account, album picker): opening focuses the first
+item, arrows move through the items, Esc closes and returns focus to the
+trigger, and Tab out closes them. The mobile sheets keep everything behind
+them `inert` while open, as the pill already does.
+
+### Grid semantics
+
+- The grid is a `role="list"` of `listitem`s, each holding the tile's link,
+  with `aria-setsize` (the loaded count, or `-1` while more can load) and
+  `aria-posinset`, so a screen reader says “post 12 of 30”. `aria-busy` is set
+  while a page loads.
+- The tile link's name stays short (“Open post #123”); the rating, size and the
+  first tags of the artist and character categories follow in
+  `aria-describedby`, read after a pause.
+- The focused tile stays rendered when it scrolls out of the virtualized
+  window (the existing `retained` tile), so focus is never lost to recycling.
+  Moving past the last loaded tile loads the next page and focus continues
+  when it arrives; the live region says “Loading more posts”.
+
+### Viewer and the return
+
+- Opening a post by keyboard focuses the stage (exists). Opening by mouse
+  leaves focus on the body, and the post keys still work.
+- `a`/`d` keep focus where it is (usually the stage) and the live region reads
+  the new post: “Post #123, 13 of 30”.
+- Every return to the grid (Esc, the back button, browser back, the pill)
+  sets the grid's roving tile to the last post viewed, including posts reached
+  with `a`/`d`, and focuses it when the viewer was used by keyboard (extending
+  today's `fromKeyboard` handoff). The grid scrolls that tile into view before
+  the tile morph runs.
+
 ## Shortcut sheet (`?`)
 
 A sheet generated from the registry lists the shortcuts of the current
@@ -178,5 +277,10 @@ is not offered; an iPad with a keyboard gets the same keys as desktop.
   and without CORS on its media, and still copies selected text.
 - The tag list: ↓ from the empty field, removing the last tag, toggling
   exclusion and editing a tag in place, with a screen reader announcing each.
+- Tab order of each page as listed in Focus and Tab order, with no keyboard
+  trap; the skip link; arrows entering the grid with nothing focused.
+- VoiceOver on macOS and iPhone and NVDA on Windows: position in the grid,
+  live announcements, focus surviving virtualization and page loads, and
+  swiping past the rendered tiles on iPhone.
 - Keyboard, mouse and touch paths stay equivalent, and the mobile pill's
   search and gallery return paths still show one set of controls.
