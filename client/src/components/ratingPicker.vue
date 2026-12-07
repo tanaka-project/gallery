@@ -153,13 +153,7 @@ onBeforeUnmount(hideTip)
 
     <div v-show="open" :id="`${id}-list`" class="rating-options" role="group" :aria-labelledby="labelledby" :style="{ '--mode-chars': labelChars }">
       <div v-for="option in ratingOptions" :key="option.value" class="rating-row" :class="`is-${modeOf(option.value)}`">
-        <span :id="`${id}-${option.value}`" class="rating-label">
-          <span class="rating-glyph">
-            <Icon :name="`rating-${option.value}`" size="1.5rem" />
-            <svg class="rating-strike" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3.5 3.5 20.5 20.5" /></svg>
-          </span>
-          {{ option.label }}
-        </span>
+        <span :id="`${id}-${option.value}`" class="rating-label">{{ option.label }}</span>
         <div
           class="segmented segmented-small has-thumb rating-modes"
           role="radiogroup"
@@ -225,8 +219,7 @@ onBeforeUnmount(hideTip)
 .is-blur { --rating-ink: hsl(var(--neutral-light)); }
 .is-off { --rating-ink: hsl(var(--neutral-light) / 40%); }
 
-.rating-toggle,
-.rating-label .icon {
+.rating-toggle {
   color: var(--rating-ink);
 }
 
@@ -374,7 +367,6 @@ onBeforeUnmount(hideTip)
 }
 
 .rating-options {
-  container-type: inline-size;
   display: grid;
   gap: 0.3rem;
 }
@@ -387,9 +379,6 @@ onBeforeUnmount(hideTip)
 }
 
 .rating-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
   min-width: 0;
   font-size: 0.78rem;
   font-weight: 700;
@@ -462,13 +451,6 @@ onBeforeUnmount(hideTip)
   opacity: 1;
   transition-duration: var(--dur-spring), var(--dur-spring), 260ms;
   transition-delay: 0s, 0s, 120ms;
-}
-
-/* In the narrow side panel the names alone fit beside the states. */
-@container (width < 16rem) {
-  .rating-label .rating-glyph {
-    display: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
