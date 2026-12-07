@@ -178,6 +178,17 @@ function imageDoubleClick(event: MouseEvent) {
 const dial = ref<{ x: number; y: number; onPointer: boolean; native?: number; max: number; from: number }>()
 const dialVisible = ref(false)
 const dialReadout = computed(() => readoutOf(zoom.scale.value, dial.value?.native))
+// The cursor hides at once under the readout but comes back only once the
+// dial's leaving (about 560ms, see .dial-anchor-leave-active) is three
+// quarters done, so it does not pop up over a dial still on screen.
+const cursorHidden = ref(false)
+let cursorTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => dialVisible.value && Boolean(dial.value?.onPointer), (hide) => {
+  clearTimeout(cursorTimer)
+  if (hide) cursorHidden.value = true
+  else cursorTimer = setTimeout(() => { cursorHidden.value = false }, 420)
+})
+onBeforeUnmount(() => clearTimeout(cursorTimer))
 let dialTimer: ReturnType<typeof setTimeout> | undefined
 let settledScale = 1
 let dialFocus: { x: number; y: number } | undefined
@@ -793,7 +804,7 @@ useShortcuts({
           :referrerpolicy="mediaReferrer(displayed)"
           :alt="`${boardName} post #${post.id}`"
           :style="{ viewTransitionName: transitionName, ...zoom.style.value, ...pullStyle }"
-          :class="[`next-${nextStep}`, { 'is-zoomed': zoomed, 'is-dragging': dragging, 'is-dialing': dialVisible && dial?.onPointer }]"
+          :class="[`next-${nextStep}`, { 'is-zoomed': zoomed, 'is-dragging': dragging, 'is-dialing': cursorHidden }]"
           draggable="false"
           @load="imageLoaded"
           @error="mediaFailed = true"
@@ -1055,22 +1066,25 @@ useShortcuts({
    makes its own (translate, and scale and opacity while it fades). Here the
    shade multiplies the picture darker, keeping its texture and hue, and the
    lit strokes screen onto it like light. The shade is a soft band along the
-   arc only: a ring around the arc's centre, from just inside the arc out past
-   the labels, cut by a conic mask to the dial's ±52° window and fading
-   toward its ends. The glass readout needs none. */
+   arc only: a ring around the arc's centre, strongest on the arc and cut off
+   there, so nothing inside the arc's circle darkens, fading outward past the
+   labels; a conic mask trims it to the dial's ±52° window and fades it toward
+   its ends. The glass readout needs none. */
 .zoom-dial-shade {
   --_shade: var(--compl-background);
   position: absolute;
   z-index: 2;
-  width: calc(var(--dial-radius) * 2 + 120px);
+  width: calc(var(--dial-radius) * 2 + 170px);
   aspect-ratio: 1;
   translate: -50% -50%;
   background: radial-gradient(circle closest-side,
-    transparent calc(var(--dial-radius) - 18px),
-    hsl(var(--_shade) / 55%) calc(var(--dial-radius) + 2px),
-    hsl(var(--_shade) / 70%) calc(var(--dial-radius) + 18px),
-    hsl(var(--_shade) / 35%) calc(var(--dial-radius) + 36px),
-    transparent calc(var(--dial-radius) + 56px));
+    transparent calc(var(--dial-radius) - 0.5px),
+    hsl(var(--_shade) / 78%) var(--dial-radius),
+    hsl(var(--_shade) / 64%) calc(var(--dial-radius) + 14px),
+    hsl(var(--_shade) / 40%) calc(var(--dial-radius) + 34px),
+    hsl(var(--_shade) / 17%) calc(var(--dial-radius) + 56px),
+    hsl(var(--_shade) / 5%) calc(var(--dial-radius) + 72px),
+    transparent calc(var(--dial-radius) + 82px));
   -webkit-mask: conic-gradient(from 116deg, transparent, #000 30deg, #000 98deg, transparent 128deg);
   mask: conic-gradient(from 116deg, transparent, #000 30deg, #000 98deg, transparent 128deg);
   mix-blend-mode: multiply;
@@ -1088,8 +1102,8 @@ useShortcuts({
   position: absolute;
   z-index: 2;
   translate: -50% -50%;
-  min-width: 4rem;
-  padding: 0.2rem 0.7rem;
+  min-width: 3.1rem;
+  padding: 0.15rem 0.45rem;
   border-radius: 999px;
   background: var(--_fill);
   box-shadow: inset 0 1px 0 var(--_hi), inset 0 0 0 1px var(--_rim);

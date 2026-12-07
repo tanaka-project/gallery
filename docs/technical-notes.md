@@ -515,6 +515,11 @@ labelled by `readoutOf`, both exported from `zoomDial.vue`. It shows the zoom
 itself rather than the gliding scale. The shade is now only a band along the
 arc: a radial ring around the arc's centre, cut by a conic mask to the ±52°
 window. Built and type-checked; the look is left to the user.
+Then polished: the pill is narrower (min 3.1rem) so it keeps clear of the
+arc; the shade is strongest on the arc and cut off there, so nothing inside
+the arc's circle darkens, and fades outward over about 80px; the cursor comes
+back 420ms after the dial starts leaving (about three quarters of its ~560ms
+exit), not at once. Built and type-checked; the look is left to the user.
 
 ## Masonry, pagination, and preserving position
 
