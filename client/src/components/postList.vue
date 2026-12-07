@@ -11,7 +11,7 @@ import { writeFavorite } from '@/modules/boardAccounts'
 import { announce, nothingFocused, useShortcuts } from '@/modules/shortcuts'
 import { useAuthStore } from '@/stores/auth'
 import { shownBlurredRatings } from '@/modules/preferences'
-import { usePostPeek } from '@/modules/postPeek'
+import { usePostPeek, type PeekTarget } from '@/modules/postPeek'
 
 const props = withDefaults(defineProps<{
   entries: GalleryEntry[]; gap: number; board?: string; restore?: GalleryPosition; label?: string
@@ -386,6 +386,7 @@ function fingerDistance(touches: TouchList) {
 
 let pinch: { distance: number; vertical: boolean; columns: number } | undefined
 function startPinch(event: TouchEvent) {
+  startHold(event)
   if (event.touches.length === 1 && !pinch) skipTap = 0
   if (event.touches.length !== 2 || !grid.value) return
   const start = fingerDistance(event.touches)
@@ -400,6 +401,7 @@ function startPinch(event: TouchEvent) {
 }
 
 function movePinch(event: TouchEvent) {
+  moveHold(event)
   if (event.touches.length !== 2 || !pinch) return
   if (event.cancelable) event.preventDefault()
   const { distance } = fingerDistance(event.touches)
@@ -408,7 +410,8 @@ function movePinch(event: TouchEvent) {
   else follow(pinch.columns / scale)
 }
 
-function endPinch() {
+function endPinch(event: TouchEvent) {
+  if (!event.touches.length) endHold()
   if (!pinch) return
   if (!pinch.vertical) release(pinch.columns)
   else focal.value = undefined
@@ -799,22 +802,106 @@ watch([focusResults, () => layout.value.tiles.length], ([wanted, count]) => {
 // keyboard focuses it; see modules/postPeek.ts for the timing.
 const peek = usePostPeek()
 const hoverable = window.matchMedia('(hover: hover)')
-function peekTarget(event: Event, tile: Tile, source: 'pointer' | 'focus') {
+function peekTarget(element: HTMLElement, tile: Tile, source: PeekTarget['source']) {
   // The card names the board only where it differs from the grid's own.
   const board = entryBoard(tile)
-  return { key: tileKey(tile), post: tile.post, board: board !== props.board ? board : undefined, element: event.currentTarget as HTMLElement, source }
+  return { key: tileKey(tile), post: tile.post, board: board !== props.board ? board : undefined, element, source }
 }
 function pointerPeek(event: PointerEvent, tile: Tile) {
   if (event.pointerType === 'touch' || !hoverable.matches || zoom.value || glide.value) return
-  peek.want(peekTarget(event, tile, 'pointer'))
+  peek.want(peekTarget(event.currentTarget as HTMLElement, tile, 'pointer'))
 }
 function focusPeek(event: FocusEvent, tile: Tile) {
   // Only keyboard focus: a click focuses the tile too, on its way to the post.
   if (!(event.currentTarget as HTMLElement).matches(':focus-visible')) return
-  peek.want(peekTarget(event, tile, 'focus'))
+  peek.want(peekTarget(event.currentTarget as HTMLElement, tile, 'focus'))
 }
 // Resizing the grid moves every tile out from under its card.
 watch(() => Boolean(zoom.value || glide.value), (busy) => { if (busy) peek.dismiss() })
+
+// On a touch screen a long press stands in for resting the pointer: it opens
+// the tile's card at once and clears a blurred preview while the finger
+// stays. Sliding the finger moves both to the tile under it, and the page
+// holds still. Lifting it opens nothing. The system's link preview, text
+// selection and drag of the tile are off (see the style), so the press is
+// the grid's own. A finger that moves before the hold is a scroll.
+const holdDelay = 420
+const holdSlop = 10
+const pressed = ref<string>()
+let hold: { x: number; y: number; timer: number } | undefined
+let holding = false
+let swallowClicksUntil = 0
+
+function tileFrom(element: Element | null | undefined) {
+  const link = element?.closest<HTMLElement>('[data-tile]')
+  if (!link || !grid.value?.contains(link)) return
+  const index = Number(link.dataset.tile)
+  const tile = tiles.value.find((entry) => entry.index === index)
+  return tile && { tile, link }
+}
+
+function pressTile(found: { tile: Tile; link: HTMLElement }) {
+  const key = tileKey(found.tile)
+  if (pressed.value === key) return
+  pressed.value = key
+  peek.show(peekTarget(found.link, found.tile, 'touch'))
+}
+
+function cancelHold() {
+  if (hold) clearTimeout(hold.timer)
+  hold = undefined
+}
+
+function startHold(event: TouchEvent) {
+  cancelHold()
+  if (holding) return endHold()
+  if (event.touches.length !== 1 || zoom.value || glide.value) return
+  const found = tileFrom(event.target as Element)
+  if (!found) return
+  const { clientX: x, clientY: y } = event.touches[0]
+  hold = {
+    x, y,
+    timer: window.setTimeout(() => {
+      hold = undefined
+      holding = true
+      pressTile(found)
+      navigator.vibrate?.(8)
+    }, holdDelay)
+  }
+}
+
+function moveHold(event: TouchEvent) {
+  const finger = event.touches[0]
+  if (!finger) return
+  if (hold && (event.touches.length > 1 || Math.hypot(finger.clientX - hold.x, finger.clientY - hold.y) > holdSlop)) cancelHold()
+  if (!holding) return
+  if (event.touches.length > 1) return endHold()
+  if (event.cancelable) event.preventDefault()
+  const found = tileFrom(document.elementFromPoint(finger.clientX, finger.clientY))
+  if (found) pressTile(found)
+}
+
+function endHold() {
+  cancelHold()
+  if (!holding) return
+  holding = false
+  pressed.value = undefined
+  peek.dismiss()
+  // The lifted finger may still send a click to the tile under it.
+  swallowClicksUntil = performance.now() + 600
+}
+
+function guardClick(event: MouseEvent) {
+  if (performance.now() > swallowClicksUntil) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+// Android opens a link menu on a long press, and touch browsers may lift the
+// link for drag and drop; the hold takes their place. A mouse keeps both.
+function guardHold(event: Event) {
+  if (hold || holding) event.preventDefault()
+}
+onUnmounted(cancelHold)
 
 // Read after the tile's name: rating, size, and the first artist and character tags.
 function describe(tile: Tile) {
@@ -840,6 +927,9 @@ function describe(tile: Tile) {
     @touchmove="movePinch"
     @touchend.passive="endPinch"
     @touchcancel.passive="endPinch"
+    @click.capture="guardClick"
+    @contextmenu="guardHold"
+    @dragstart="guardHold"
     @focusout="focused = undefined"
   >
     <div
@@ -862,6 +952,7 @@ function describe(tile: Tile) {
         :data-page="tile.page"
         :navigate="(event: MouseEvent) => openPost(event, tile)"
         :censor="{ ratings: shownBlurredRatings }"
+        :revealed="pressed === tileKey(tile)"
         class="post-tile"
         :class="{ 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
         @focus="focused = tile.index; focusPeek($event, tile)"
@@ -890,6 +981,17 @@ function describe(tile: Tile) {
   isolation: isolate;
   overflow-anchor: none;
   touch-action: pan-y;
+}
+
+/* A long press belongs to the grid (see the script): no link preview, no
+   selection, and on touch screens no dragging the tile away. */
+.post-masonry > .tile-item > :deep(.post-tile) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (any-pointer: coarse) {
+  .post-masonry > .tile-item > :deep(.post-tile) { -webkit-user-drag: none; }
 }
 
 .post-masonry > .tile-item > :deep(.post-tile) {

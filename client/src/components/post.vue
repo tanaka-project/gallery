@@ -149,14 +149,17 @@ const aspect = computed(() => {
 }
 /* A blurred preview clears only once the pointer rests on it, with the same
    wait as the post details card, so sweeping across the grid reveals
-   nothing. Leaving blurs it again at once. */
-.post-container:hover .post-image-censored {
-  filter: none;
-  transform: none;
-  /* The reveal itself is quick once the wait is over. */
-  transition-duration: 200ms;
-  transition-timing-function: var(--gallery-ease);
-  transition-delay: 0s, 520ms, 520ms;
+   nothing. Leaving blurs it again at once. Touch screens keep :hover on the
+   last tile tapped, so there the grid's long press reveals it instead. */
+@media (hover: hover) {
+  .post-container:hover .post-image-censored {
+    filter: none;
+    transform: none;
+    /* The reveal itself is quick once the wait is over. */
+    transition-duration: 200ms;
+    transition-timing-function: var(--gallery-ease);
+    transition-delay: 0s, 520ms, 520ms;
+  }
 }
 
 /* A hidden preview reads as deliberately hidden, not as still loading:
@@ -183,8 +186,10 @@ const aspect = computed(() => {
 
 .censor-tone::before, .censor-badge { transition: opacity 200ms var(--gallery-ease); }
 
-.post-container:hover .censor-tone::before,
-.post-container:hover .censor-badge { opacity: 0; transition-delay: 520ms; }
+@media (hover: hover) {
+  .post-container:hover .censor-tone::before,
+  .post-container:hover .censor-badge { opacity: 0; transition-delay: 520ms; }
+}
 
 .censor-badge {
   position: relative;
