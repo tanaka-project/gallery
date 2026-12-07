@@ -36,6 +36,8 @@ function example(id: number, asset: boolean, inGallery = false) {
     href: asset ? assetHref(id) : undefined,
     label: asset ? 'Open the example picture on the board' : undefined,
     crop: inGallery,
+    // A square frame shows the whole picture; small sprites would crop badly.
+    fit: inGallery,
     // Assets have no rating; on tag wikis they are logos and official art.
     censor: asset ? undefined : { ratings: shownBlurredRatings.value }
   })

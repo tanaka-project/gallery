@@ -14,6 +14,8 @@ const props = withDefaults(
     censor?: CensorCriteria
     revealed?: boolean
     crop?: boolean
+    /** Show the whole picture inside the frame instead of filling it. */
+    fit?: boolean
     to: RouteLocationRaw
     navigate?: (event: MouseEvent) => void
     /** Opens this address in a new tab instead of the route. */
@@ -89,7 +91,7 @@ const aspect = computed(() => {
         alt=""
         decoding="async"
         draggable="false"
-        :class="['post-image', { ready: loaded, 'post-image-censored': isCensored }]"
+        :class="['post-image', { ready: loaded, 'post-image-censored': isCensored, 'is-fit': props.fit }]"
         @load="loaded = true"
         @error="failed"
       >
@@ -136,6 +138,7 @@ const aspect = computed(() => {
   opacity: 0;
   transition: opacity 200ms var(--gallery-ease), filter 200ms, transform 200ms var(--gallery-ease);
 }
+.post-image.is-fit { object-fit: contain; }
 .post-image.ready { opacity: 1; }
 /* The blur fades toward transparency at the picture's edges and lets the dark
    frame bleed in, so a blurred picture is drawn larger and cropped by the
