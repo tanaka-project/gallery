@@ -1229,12 +1229,6 @@ and pixiv page suffixes (`topic #1/p2`). The tree is rendered by `components/dte
 as Vue nodes. Board text never goes through `v-html`, and only http(s) and
 board-relative links become links.
 
-The wiki card is a grid whose scroll area spans the title row, the text and the
-action bar, so the text scrolls under both. The title and the bar carry a six-layer
-progressive blur like the header's (`.wiki-blur`), the scroll area is masked to 18 %
-opacity toward its top and bottom edges, and `--wiki-head` / `--wiki-foot`, set by a
-`ResizeObserver`, start and end the text clear of them. Not yet seen in a browser.
-
 Checked: typecheck, build, and the parser on hand-written inputs for each of the
 above (Node, no browser). Not yet seen: the table, figure, hr and labelled spoiler
 rendering in the wiki card, or the parser on live pages.
