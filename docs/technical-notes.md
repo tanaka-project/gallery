@@ -1205,12 +1205,31 @@ artist page. The relay allows both paths. Checked in Yab on limeindatrap
 Boards read the page by exact title: Danbooru `/wiki_pages.json?search[title]`,
 Moebooru `/wiki.json?query` filtered to the exact title. The board relay
 allows both paths (`allowedBoardPath`). Pages are cached for the session.
-`modules/dtext.ts` reads the DText subset tag wikis use (paragraphs, `h1.`–`h6.`,
-`*` lists, `[[title|label]]` with the `[[title (qualifier)|]]` shorthand,
-`{{tags}}`, `"label":url`, bare URLs, `post #id`, `!post #id`, `asset #id`, `!asset #id`, `[b] [i] [u] [s] [tn]
-[spoiler]`, `[quote]`, `[expand]`, `[code]`; table markup is dropped) into a
-tree that `components/dtext.vue` renders as Vue nodes. Board text never goes
-through `v-html`, and only http(s) and board-relative links become links.
+`modules/dtext.ts` reads the DText subset tag wikis use (paragraphs, `h1.`–`h6.`
+with or without `#id`, `*` lists, `[[title|label]]` with the `[[title (qualifier)|]]`
+shorthand, `{{tags}}`, `"label":url`, `"label":[url]`, `[label](url)`, `[url](label)`,
+`<a href>`, `[url=…]`, Moebooru's `<<url|label>>`, bare URLs, `ttp://` read as
+`http://`, `post #id`, `!post #id`, `asset #id`, `!asset #id`, `@name` and `<@name>`
+(Danbooru only), `thing #id` links for pools, artists, forum, comments and so on
+(Danbooru's paths or Moebooru's `/pool/show/` ones, per the board's family, plus
+pixiv/twitter/… as outside links; types a board has no page for stay text), `[ta:1]`
+`[ti:1]` `[bur:1]`, `[b] [i] [u] [s] [tn]`, `[spoiler]` and `[spoiler=label]`,
+`[quote]`, `[expand]`, `[expand=title]`, `[code]` and fences, `[hr]`, `[table]`, and
+the HTML spellings `<b> <i> <strong> <em> <br> <quote> <blockquote> <hr> <table>…`).
+`prepare` moves block tags (`[quote]`, `[expand]`, `[hr]`, code, fences) onto lines of
+their own wherever they stand, so `a [quote]b[/quote] c` and
+`[quote]text[/quote]` on one line become blocks, as on Danbooru; code, fences and
+`[nodtext]` are matched first so their contents stay as typed. Tables become a
+`table` block (`thead`, `tbody`, `th`, `td`, `colspan`, `rowspan`) rendered in a
+horizontally scrolling box; `!post #id: caption` on its own line is a `figure`.
+Not read: `:emoji:`, `[[Title#Section]]` section jumps (the anchor is dropped), topic
+and pixiv page suffixes (`topic #1/p2`). The tree is rendered by `components/dtext.vue`
+as Vue nodes. Board text never goes through `v-html`, and only http(s) and
+board-relative links become links.
+
+Checked: typecheck, build, and the parser on hand-written inputs for each of the
+above (Node, no browser). Not yet seen: the table, figure, hr and labelled spoiler
+rendering in the wiki card, or the parser on live pages.
 
 Verified: typecheck, build, Go tests, and the parser on the live Danbooru
 `hatsune_miku` and yande.re `bottle_miku` bodies. The first version's 404 from the relay

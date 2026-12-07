@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { h, type VNode } from 'vue'
 import { RouterLink } from 'vue-router'
-import { leadingEmbed, type Block, type Inline } from '@/modules/dtext'
+import { leadingEmbed, type Block, type Inline, type TableCell } from '@/modules/dtext'
 import { galleryLink, postLink } from '@/modules/boards'
 import { plainClick } from '@/modules/galleryNavigation'
 import { wikiTitle } from '@/modules/boards'
@@ -67,7 +67,12 @@ function inline(nodes: Inline[]): (VNode | string)[] {
       case 'u': return h('u', inline(node.children))
       case 's': return h('s', inline(node.children))
       case 'tn': return h('small', { class: 'dtext-note' }, inline(node.children))
-      case 'spoiler': return h('span', { class: 'dtext-spoiler', tabindex: 0 }, inline(node.children))
+      case 'spoiler': return node.label
+        ? h('span', { class: 'dtext-spoiler has-label', tabindex: 0 }, [
+          h('span', { class: 'dtext-spoiler-label' }, node.label),
+          h('span', { class: 'dtext-spoiler-text' }, inline(node.children))
+        ])
+        : h('span', { class: 'dtext-spoiler', tabindex: 0 }, inline(node.children))
       // A plain click reads the linked page in the card; a new tab opens it on the board.
       case 'wiki': return h('a', {
         href: props.wikiHref(node.title),
@@ -109,6 +114,10 @@ function list(items: Item[]): VNode {
   return rendered.length === 1 ? rendered[0] : h('div', { class: 'dtext-runs' }, rendered)
 }
 
+function cell(item: TableCell) {
+  return h(item.header ? 'th' : 'td', { colspan: item.colspan, rowspan: item.rowspan }, inline(item.children))
+}
+
 function blocks(content: Block[]): VNode[] {
   return content.map((block) => {
     switch (block.kind) {
@@ -119,6 +128,15 @@ function blocks(content: Block[]): VNode[] {
       case 'quote': return h('blockquote', blocks(block.children))
       case 'expand': return h('details', [h('summary', block.title), ...blocks(block.children)])
       case 'code': return h('pre', [h('code', block.text)])
+      case 'hr': return h('hr')
+      case 'figure': return h('figure', { class: 'dtext-figure' }, [
+        example(block.id, block.asset, true),
+        block.caption.length ? h('figcaption', { class: 'dtext-caption' }, inline(block.caption)) : undefined
+      ])
+      case 'table': return h('div', { class: 'dtext-table' }, [h('table', [
+        block.head.length ? h('thead', block.head.map((row) => h('tr', row.map(cell)))) : undefined,
+        h('tbody', block.body.map((row) => h('tr', row.map(cell))))
+      ])])
     }
   })
 }
@@ -186,6 +204,17 @@ const DTextBody = () => blocks(props.blocks)
   margin-block: 0.25rem;
   vertical-align: middle;
 }
+.dtext :deep(hr) { width: 100%; margin: 0.3rem 0; border: 0; border-top: 1px solid hsl(var(--neutral-light) / 18%); }
+.dtext :deep(.dtext-figure) { display: grid; gap: 0.3rem; width: min(100%, 12rem); margin: 0; }
+.dtext :deep(.dtext-table) { max-width: 100%; overflow-x: auto; }
+.dtext :deep(table) { border-collapse: collapse; font-size: 0.85rem; }
+.dtext :deep(th), .dtext :deep(td) {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid hsl(var(--neutral-light) / 18%);
+  text-align: start;
+  vertical-align: top;
+}
+.dtext :deep(th) { background: hsl(var(--surface-sunken) / 55%); font-weight: 700; }
 .dtext :deep(.dtext-note) { color: hsl(var(--text-muted)); }
 .dtext :deep(.dtext-spoiler) {
   border-radius: 0.25rem;
@@ -194,4 +223,9 @@ const DTextBody = () => blocks(props.blocks)
   transition: color 150ms, background-color 150ms;
 }
 .dtext :deep(.dtext-spoiler:is(:hover, :focus)) { background: transparent; color: inherit; }
+/* [spoiler=label] shows its label until the text is revealed. */
+.dtext :deep(.dtext-spoiler.has-label .dtext-spoiler-text) { display: none; }
+.dtext :deep(.dtext-spoiler.has-label .dtext-spoiler-label) { color: hsl(var(--text-muted)); }
+.dtext :deep(.dtext-spoiler.has-label:is(:hover, :focus) .dtext-spoiler-text) { display: inline; }
+.dtext :deep(.dtext-spoiler.has-label:is(:hover, :focus) .dtext-spoiler-label) { display: none; }
 </style>

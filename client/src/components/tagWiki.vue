@@ -81,7 +81,7 @@ async function artistOf(board: AnyBoard, name: string, category?: string) {
 
 async function fetchPage(board: AnyBoard, title: string, category?: string): Promise<Loaded> {
   const [page, artist] = await Promise.all([board.wiki(title), artistOf(board, wikiTitle(title), category)])
-  const blocks = page ? parseDText(page.content, board.base) : []
+  const blocks = page ? parseDText(page.content, board.base, board.family) : []
   learnLinkCategories(board, blocks)
   const posts = new Map<number, Post>()
   const assets = new Map<number, Post>()
