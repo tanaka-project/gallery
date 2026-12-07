@@ -360,7 +360,25 @@ watch(floating, () => { settled = undefined; settle() })
 
 // Following a search or post link leaves the post, so the card goes with it.
 watch(() => route.fullPath, () => dialog.value?.close())
+// The page scrolls under the title and the action bar, so the card needs their
+// heights to start and end the text clear of them.
+const observers: Partial<Record<'head' | 'foot', ResizeObserver>> = {}
+function measure(name: 'head' | 'foot') {
+  return (el: unknown) => {
+    observers[name]?.disconnect()
+    delete observers[name]
+    if (!(el instanceof HTMLElement)) return
+    const apply = () => el.closest('dialog')?.style.setProperty(`--wiki-${name}`, `${el.offsetHeight}px`)
+    apply()
+    observers[name] = new ResizeObserver(apply)
+    observers[name].observe(el)
+  }
+}
+const measureHead = measure('head')
+const measureFoot = measure('foot')
+
 onUnmounted(() => {
+  Object.values(observers).forEach((observer) => observer.disconnect())
   observer?.disconnect()
   if (open) suspended.value--
   open = false
@@ -381,7 +399,8 @@ defineExpose({ show })
     @click="backdropClick"
   >
     <template v-if="current">
-      <header class="wiki-head">
+      <header :ref="measureHead" class="wiki-head">
+        <div class="wiki-blur" aria-hidden="true"><div v-for="i in 6" :key="i" :style="{ '--i': i - 1 }" /></div>
         <button
           v-if="previous"
           class="button button-quiet button-icon button-small"
@@ -447,7 +466,8 @@ defineExpose({ show })
           </template>
         </div>
       </div>
-      <footer class="wiki-actions">
+      <footer :ref="measureFoot" class="wiki-actions">
+        <div class="wiki-blur" aria-hidden="true"><div v-for="i in 6" :key="i" :style="{ '--i': i - 1 }" /></div>
         <RouterLink
           class="button button-icon button-small"
           :to="galleryLink(boardKey, { tags: current.title })"
@@ -499,7 +519,11 @@ defineExpose({ show })
   overscroll-behavior: contain;
   isolation: isolate;
 }
-.tag-wiki[open] { display: flex; flex-direction: column; }
+.tag-wiki[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
 .tag-wiki::backdrop {
   background: hsl(var(--compl-background) / 58%);
   overflow: hidden;
@@ -541,7 +565,9 @@ defineExpose({ show })
   100% { opacity: 0; background-position: 120% 50%; }
 }
 
+.wiki-head, .wiki-actions { position: relative; z-index: 2; }
 .wiki-head {
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -559,13 +585,55 @@ defineExpose({ show })
   overflow-wrap: anywhere;
 }
 .wiki-scroll {
+  /* The text scrolls under the title and the action bar, which blur it, and
+     fades toward both edges so what sits behind them stays quiet. */
+  --head: var(--wiki-head, 3.5rem);
+  --foot: var(--wiki-foot, 4rem);
+  grid-area: 1 / 1 / 4 / 2;
   min-height: 0;
-  flex: 1;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 0.25rem 1.25rem 1rem;
+  padding: calc(var(--head) + 0.25rem) 1.25rem calc(var(--foot) + 1rem);
   font-size: 0.9rem;
+  mask-image: linear-gradient(
+    to bottom,
+    hsl(0 0% 0% / 18%),
+    black calc(var(--head) + 0.5rem),
+    black calc(100% - var(--foot) - 0.5rem),
+    hsl(0 0% 0% / 18%)
+  );
 }
+
+/* Progressive blur, as in the header: each layer doubles the radius of the one
+   below it and shows through a mask band that overlaps its neighbours. The
+   layers are siblings of the controls, never their ancestors. */
+.wiki-blur {
+  --steps: 6;
+  --band: calc(100% / (var(--steps) + 1));
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+.wiki-blur > div {
+  position: absolute;
+  inset: 0;
+  -webkit-backdrop-filter: blur(calc(0.5px * pow(2, var(--i))));
+  backdrop-filter: blur(calc(0.5px * pow(2, var(--i))));
+  mask-image: linear-gradient(
+    to top,
+    transparent calc(var(--i) * var(--band)),
+    black calc((var(--i) + 1) * var(--band)),
+    black calc((var(--i) + 2) * var(--band)),
+    transparent calc((var(--i) + 3) * var(--band))
+  );
+}
+.wiki-blur > div:last-child {
+  mask-image: linear-gradient(to top, transparent calc(var(--i) * var(--band)), black calc((var(--i) + 1) * var(--band)));
+}
+/* Under the action bar the blur is strongest at the bottom edge instead. */
+.wiki-actions .wiki-blur > div { mask-image: linear-gradient(to bottom, transparent calc(var(--i) * var(--band)), black calc((var(--i) + 1) * var(--band)), black calc((var(--i) + 2) * var(--band)), transparent calc((var(--i) + 3) * var(--band))); }
+.wiki-actions .wiki-blur > div:last-child { mask-image: linear-gradient(to bottom, transparent calc(var(--i) * var(--band)), black calc((var(--i) + 1) * var(--band))); }
 .wiki-aliases {
   margin: 0 0 0.75rem;
   color: hsl(var(--text-muted));
@@ -604,6 +672,7 @@ defineExpose({ show })
   text-align: center;
 }
 .wiki-actions {
+  grid-row: 3;
   display: flex;
   align-items: center;
   gap: 0.5rem;
