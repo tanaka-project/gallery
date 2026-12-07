@@ -98,6 +98,7 @@ const refTypes = [
 const inlinePattern = new RegExp([
   /\[\[(?<wt>[^\]|]+?)(?:\|(?<wl>[^\]]*))?\]\]/.source, // [[title|label]]
   /\{\{(?<qt>[^}|]+?)(?:\|(?<ql>[^}]*))?\}\}/.source, // {{tags|label}}
+  /"(?<al>[^"\n]+)":#[^\s<>"]*/.source, // "label":#anchor, a jump we do not make
   /"(?<tbl>[^"\n]+)":\[(?<tbu>[^\]\s]+)\]/.source, // "label":[url]
   /"(?<tl>[^"\n]+)":(?<tu>(?:h?ttps?:\/\/|\/)[^\s<>"]*[^\s<>".,;:!?)\]])/.source, // "label":url
   /<<(?<mu>h?ttps?:\/\/[^|>\s]+?)(?:\|(?<ml>[^>\n]+?))?>>/.source, // Moebooru <<url|label>>
@@ -156,7 +157,12 @@ function inlines(text: string, ctx: Context): Inline[] {
     pushText(text.slice(at, match.index))
     at = match.index + match[0].length
     const g = match.groups!
-    if (g.wt !== undefined) {
+    if (g.al !== undefined) {
+      inlines(g.al, ctx).forEach(push)
+    } else if (g.wt !== undefined && !g.wt.split('#')[0].trim()) {
+      // [[#anchor|label]] points into the same page.
+      if (g.wl?.trim()) push(g.wl.trim())
+    } else if (g.wt !== undefined) {
       const title = g.wt.split('#')[0].trim()
       const label = g.wl === undefined ? g.wt.trim() : g.wl.trim() || pipeLabel(title)
       push({ kind: 'wiki', title, label })
@@ -322,6 +328,7 @@ export function parseDText(source: string, base: string, family?: Family): Block
   return parseLines(text.split('\n'), ctx)
 }
 
+const jump = /^(?:\*+\s+)?(?:\d+\.\s*)?(?:"[^"\n]+":#\S*|\[\[#[^\]]*\]\])\s*$/
 const blockOpen = /^\[(quote|expand|spoilers?|code)(?:[= ]([^\]]*))?\]\s*$/i
 
 function parseLines(lines: string[], ctx: Context): Block[] {
@@ -355,6 +362,11 @@ function parseLines(lines: string[], ctx: Context): Block[] {
       }
       flush()
       const inner = lines.slice(index + 1, end)
+      // A table of contents is only jumps; without them nothing is left.
+      if ((tag === 'expand' || tag === 'quote') && !inner.some((row) => row.trim() && !jump.test(row.trim()))) {
+        index = end
+        continue
+      }
       const title = open[2]?.replace(/^\s*=\s*/, '').trim()
       if (tag === 'code') blocks.push({ kind: 'code', text: inner.join('\n') })
       else if (tag === 'quote') blocks.push({ kind: 'quote', children: parseLines(inner, ctx) })
@@ -390,6 +402,7 @@ function parseLines(lines: string[], ctx: Context): Block[] {
       blocks.push({ kind: 'h', level: Number(heading[1]), children: inlines(heading[2], ctx) })
       continue
     }
+    if (jump.test(trimmed)) continue
     const item = /^(\*+)\s+(.*)$/.exec(trimmed)
     if (item) {
       if (paragraph.length) {
