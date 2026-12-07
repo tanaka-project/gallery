@@ -5,7 +5,6 @@ import { boardLabel, loadActivity, searchFiltersLabel, searchKey, searchLabel, s
 import { useAuthStore } from '@/stores/auth'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
 import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
-import { blurredRatings, setRatingBlur } from '@/modules/preferences'
 import { isTagCategoryKnown, rememberTagCategory, tagCategories, tagCategoryKey } from '@/modules/tagCategories'
 import type { TagSuggestion } from '@/modules/safebooru'
 import {
@@ -145,28 +144,6 @@ function chooseBoard(event: Event) {
 }
 watch(hasFilters, (available) => { if (!available && selectedSection.value === 'sorting') selectedSection.value = 'tags' })
 
-// Off leaves a rating out of the search and applies on submit. Blurred and
-// on are a display preference and apply at once.
-type RatingMode = 'off' | 'blur' | 'on'
-const ratingModes: { value: RatingMode; label: string }[] = [
-  { value: 'off', label: 'Off' },
-  { value: 'blur', label: 'Blur' },
-  { value: 'on', label: 'On' }
-]
-function ratingMode(rating: SearchRating): RatingMode {
-  if (!ratings.value.includes(rating)) return 'off'
-  return blurredRatings.value.includes(rating) ? 'blur' : 'on'
-}
-function setRatingMode(rating: SearchRating, mode: RatingMode) {
-  const included = ratings.value.includes(rating)
-  // At least one rating stays in the search.
-  if (mode === 'off' && included && ratings.value.length === 1) return
-  ratings.value = allRatings.filter((value) => value === rating ? mode !== 'off' : ratings.value.includes(value))
-  if (mode !== 'off') setRatingBlur(rating, mode === 'blur')
-}
-const ratingsOpen = ref(false)
-const modeNames: Record<RatingMode, string> = { off: 'off', blur: 'blurred', on: 'shown' }
-const ratingSummary = computed(() => 'Ratings: ' + ratingOptions.map((option) => `${option.label} ${modeNames[ratingMode(option.value)]}`).join(', '))
 const suggestionQuery = computed(() => {
   const query = tagName(canonicalTag(input.value))
   return query.length >= 2 && !/^[a-z][a-z0-9_]*:/i.test(query) ? query : ''
@@ -588,40 +565,7 @@ async function search() {
     <div v-if="stacked || selectedSection === 'criteria'" class="search-group">
       <h3 v-if="stacked" :id="`${fieldId}-rating`" class="group-title"><img :src="criteriaIcon" alt=""> Rating</h3>
       <span v-else :id="`${fieldId}-rating`" class="visually-hidden">Rating</span>
-      <button
-        type="button"
-        class="trigger rating-summary"
-        :aria-expanded="ratingsOpen"
-        :aria-controls="`${fieldId}-ratings`"
-        :aria-label="ratingSummary"
-        :title="ratingSummary"
-        @click="ratingsOpen = !ratingsOpen"
-      >
-        <span v-for="option in ratingOptions" :key="option.value" class="rating-chip" :class="`rating-chip-${ratingMode(option.value)}`">
-          {{ option.danbooru.toUpperCase() }}
-          <RatingStateIcon :state="ratingMode(option.value)" />
-        </span>
-        <svg class="rating-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-      </button>
-      <div v-show="ratingsOpen" :id="`${fieldId}-ratings`" class="rating-options" role="group" :aria-labelledby="`${fieldId}-rating`">
-        <div v-for="option in ratingOptions" :key="option.value" class="rating-row">
-          <span :id="`${fieldId}-rating-${option.value}`" class="rating-label">{{ option.label }}</span>
-          <div v-thumb class="segmented segmented-small" role="radiogroup" :aria-labelledby="`${fieldId}-rating-${option.value}`">
-            <button
-              v-for="mode in ratingModes"
-              :key="mode.value"
-              type="button"
-              role="radio"
-              :aria-checked="ratingMode(option.value) === mode.value"
-              :disabled="mode.value === 'off' && ratings.length === 1 && ratings[0] === option.value"
-              @click="setRatingMode(option.value, mode.value)"
-            >
-              <RatingStateIcon :state="mode.value" />
-              {{ mode.label }}
-            </button>
-          </div>
-        </div>
-      </div>
+      <RatingPicker v-model="ratings" :labelledby="`${fieldId}-rating`" />
     </div>
 
     <div v-if="hasFilters && (stacked || selectedSection === 'sorting')" class="search-group">
@@ -978,76 +922,6 @@ async function search() {
 .search-sections img {
   width: 1rem;
   height: 1rem;
-}
-
-
-.rating-summary {
-  --_fill: var(--fill-track);
-  display: flex;
-  gap: 0.3rem;
-  width: 100%;
-  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
-  color: inherit;
-}
-
-.rating-chip {
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  min-height: 1.75rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.rating-chip-on {
-  background: var(--primary-gradient);
-  box-shadow: var(--lit);
-  color: #fff;
-}
-
-.rating-chip-blur {
-  background: hsl(var(--neutral-light) / 14%);
-}
-
-.rating-chip-off {
-  color: hsl(var(--text-muted));
-}
-
-.rating-chevron {
-  width: 1rem;
-  height: 1rem;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: rotate 200ms var(--gallery-ease);
-}
-
-.rating-summary[aria-expanded='true'] .rating-chevron {
-  rotate: 180deg;
-}
-
-.rating-options {
-  display: grid;
-  gap: 0.3rem;
-}
-
-.rating-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.rating-label {
-  min-width: 0;
-  font-size: 0.78rem;
-  font-weight: 700;
 }
 
 

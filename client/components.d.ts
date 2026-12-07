@@ -33,6 +33,7 @@ declare module 'vue' {
     PostList: typeof import('./src/components/postList.vue')['default']
     PostPeek: typeof import('./src/components/postPeek.vue')['default']
     ProfileFavorite: typeof import('./src/components/profileFavorite.vue')['default']
+    RatingPicker: typeof import('./src/components/ratingPicker.vue')['default']
     RatingStateIcon: typeof import('./src/components/ratingStateIcon.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
