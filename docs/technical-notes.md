@@ -1222,7 +1222,9 @@ their own wherever they stand, so `a [quote]b[/quote] c` and
 `[nodtext]` are matched first so their contents stay as typed. Tables become a
 `table` block (`thead`, `tbody`, `th`, `td`, `colspan`, `rowspan`) rendered in a
 horizontally scrolling box; `!post #id: caption` on its own line is a `figure`.
-Not read: `:emoji:`, `[[Title#Section]]` section jumps (the anchor is dropped), topic
+Same-page jumps (`"label":#anchor`, `[[#anchor|label]]`) are dropped to their label, and a
+table of contents made only of them (as on `list_of_idolmaster_shiny_colors_characters`)
+disappears. Not read: `:emoji:`, `[[Title#Section]]` section jumps (the anchor is dropped), topic
 and pixiv page suffixes (`topic #1/p2`). The tree is rendered by `components/dtext.vue`
 as Vue nodes. Board text never goes through `v-html`, and only http(s) and
 board-relative links become links.
