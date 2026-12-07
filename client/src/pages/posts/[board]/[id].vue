@@ -146,10 +146,10 @@ function stagePointerUp(event: PointerEvent) {
 
 // With a mouse one click zooms in or back out, unless the press dragged the
 // zoomed image. Touch keeps double tap and pinch.
-let press: { x: number; y: number; type: string } | undefined
+let press: { x: number; y: number; type: string; at: number } | undefined
 const dragging = ref(false)
 function imagePointerDown(event: PointerEvent) {
-  press = { x: event.clientX, y: event.clientY, type: event.pointerType }
+  press = { x: event.clientX, y: event.clientY, type: event.pointerType, at: performance.now() }
   dragging.value = false
 }
 function imagePointerMove(event: PointerEvent) {
@@ -167,11 +167,13 @@ function imageDoubleClick(event: MouseEvent) {
   step({ x: event.clientX, y: event.clientY })
 }
 
-// The zoom dial appears at the point a zoom goes to and fades 0.9 s after the
-// last zoom, or after a pinch ends. While it shows it sticks to the mouse
-// pointer even between zooms; a pinch moves it only once the midpoint has
-// moved 48px, so it does not tremble between the fingers.
-const dial = ref<{ x: number; y: number; native?: number; max: number; from: number }>()
+// The zoom dial appears at the point a zoom goes to and fades 0.8 s after the
+// last zoom, or after a pinch ends. Its readout takes the mouse cursor's
+// place, which hides while the dial sits exactly on it; above a pinch or tap
+// it stands clear of the hand. While it shows it sticks to the mouse pointer even between zooms; a
+// pinch moves it only once the midpoint has moved 48px, so it does not
+// tremble between the fingers.
+const dial = ref<{ x: number; y: number; above: boolean; onPointer: boolean; native?: number; max: number; from: number }>()
 const dialVisible = ref(false)
 let dialTimer: ReturnType<typeof setTimeout> | undefined
 let settledScale = 1
@@ -182,18 +184,25 @@ function hideDialSoon() {
   dialTimer = setTimeout(() => {
     dialVisible.value = false
     settledScale = zoom.scale.value
-  }, 900)
+  }, 800)
 }
 function placeDial(point: { x: number; y: number }) {
   const rect = stage.value?.getBoundingClientRect()
   if (!rect) return
-  // The dial's arc reaches about 170px above and beside the point.
-  const reach = 170
+  // The dial is about 225px wide and 90px tall: from 21px above the point to
+  // 66px below it, or ending 56px above a finger. These keep it inside the
+  // stage.
+  const reach = 125
+  const touch = press?.type === 'touch' && (zoom.gesturing.value || performance.now() - press.at < 1000)
   const within = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
+  const x = within(point.x - rect.left, reach, rect.width - reach)
+  const y = touch ? within(point.y - rect.top, 150, rect.height) : within(point.y - rect.top, 24, rect.height - 70)
   dialFocus = point
   dial.value = {
-    x: within(point.x - rect.left, reach, rect.width - reach),
-    y: within(point.y - rect.top, reach, rect.height - 24),
+    x,
+    y,
+    above: touch,
+    onPointer: !touch && Math.hypot(x - (point.x - rect.left), y - (point.y - rect.top)) < 1,
     native: zoom.nativeScale(),
     max: zoom.maxScale(),
     from: dialVisible.value ? dial.value?.from ?? settledScale : settledScale
@@ -780,7 +789,7 @@ useShortcuts({
           :referrerpolicy="mediaReferrer(displayed)"
           :alt="`${boardName} post #${post.id}`"
           :style="{ viewTransitionName: transitionName, ...zoom.style.value, ...pullStyle }"
-          :class="[`next-${nextStep}`, { 'is-zoomed': zoomed, 'is-dragging': dragging }]"
+          :class="[`next-${nextStep}`, { 'is-zoomed': zoomed, 'is-dragging': dragging, 'is-dialing': dialVisible && dial?.onPointer }]"
           draggable="false"
           @load="imageLoaded"
           @error="mediaFailed = true"
@@ -790,10 +799,10 @@ useShortcuts({
           @dblclick="imageDoubleClick"
         >
         <Transition name="dial">
-          <div v-if="dial && dialVisible" class="zoom-dial-shade" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }" aria-hidden="true" />
+          <div v-if="dial && dialVisible" class="zoom-dial-shade" :class="{ 'is-above': dial.above }" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }" aria-hidden="true" />
         </Transition>
         <Transition name="dial-anchor">
-          <div v-if="dial && dialVisible" class="zoom-dial-anchor" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }">
+          <div v-if="dial && dialVisible" class="zoom-dial-anchor" :class="{ 'is-above': dial.above }" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }">
             <ZoomDial :scale="zoom.scale.value" :native="dial.native" :max="dial.max" :from="dial.from" />
           </div>
         </Transition>
@@ -1010,6 +1019,8 @@ useShortcuts({
 .post-stage > img.next-native { cursor: url('../../../assets/gallery/cursor-actual-size.svg') 14 14, zoom-in; }
 .post-stage > img.next-magnify { cursor: zoom-in; }
 .post-stage > img.next-fit { cursor: zoom-out; }
+/* The dial's readout stands in for the cursor while it sits on it. */
+.post-stage > img.is-dialing { cursor: none; }
 .post-stage > img.is-dragging { cursor: grabbing; }
 @media (pointer: coarse) {
   .post-stage > img:not(.is-zoomed) { cursor: auto; }
@@ -1025,25 +1036,29 @@ useShortcuts({
    modes only mix within the nearest stacking context, and the dial's anchor
    makes its own (translate, and scale and opacity while it fades). Here the
    shade multiplies the picture darker, keeping its texture and hue, and the
-   lit strokes screen onto it like light. Its ellipse sits behind the arc,
-   which rises about 120px above the point. Large, so it fades out gently. */
+   lit strokes screen onto it like light. Its ellipse sits behind the dial,
+   which reaches from about 21px above the point to 66px below it, or stands
+   56px to 145px above a finger. Wider than the dial, so it fades out
+   gently. */
 .zoom-dial-shade {
   position: absolute;
   z-index: 2;
-  width: 500px;
-  height: 340px;
-  margin: calc(-170px - 90px) 0 0 -250px;
+  width: 340px;
+  height: 190px;
+  margin: calc(-95px + 22px) 0 0 -170px;
   background: radial-gradient(closest-side, hsl(var(--compl-background) / 92%), hsl(var(--compl-background) / 82%) 24%, hsl(var(--compl-background) / 58%) 46%, hsl(var(--compl-background) / 30%) 66%, hsl(var(--compl-background) / 10%) 84%, transparent);
   mix-blend-mode: multiply;
   pointer-events: none;
 }
+.zoom-dial-shade.is-above { margin-top: calc(-95px - 100px); }
 .zoom-dial-anchor {
   position: absolute;
   z-index: 2;
-  translate: -50% -50%;
+  translate: -50% 0;
   mix-blend-mode: screen;
   pointer-events: none;
 }
+.zoom-dial-anchor.is-above { margin-top: -56px; translate: -50% -100%; }
 /* The shade fades in slowly and out after the dial's strokes have gone; the
    dial animates its own parts (zoomDial.vue), and its anchor only waits for
    them on leaving. */

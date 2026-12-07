@@ -493,6 +493,19 @@ replaces a whole selector with the inside of `:global(...)`, so
 `.dial-anchor-leave-active` and faded the anchor itself. The rules now name the
 ancestor class without `:global`; the scope attribute lands on the last part
 (`.dial-anchor-leave-active .dial-tick[data-v-…]`). Checked in the built CSS.
+**Made compact (2026-12-07)** at the user's request: the dial was too large
+and could get in the way. The readout now sits on the point itself and the
+mouse cursor hides while it does (`is-dialing` on the image); near the
+stage's edge, where the dial is pushed inside, the cursor stays. The arc is
+turned over into a smile under the readout, its mark a chevron at the bottom
+pointing up, lux at the bottom and pink toward the ends. It is smaller
+(radius 64, ±52° visible, drawn at 1.15× instead of 1.4×), its viewBox is cut
+to the band it uses (about 225×86px), and the type stays the size it was (11
+and 12.5 units). Labels need 0.55 octaves between them. For a touch pinch or
+tap the dial stands 56px above the finger instead, where the hand does not
+cover it. The shade shrank to 340×190 and follows the dial. It fades after
+0.8 s instead of 0.9 s. Type-checked and built only; Yab did not answer, so
+the look and the pinch placement are left to the user's own check.
 
 ## Masonry, pagination, and preserving position
 

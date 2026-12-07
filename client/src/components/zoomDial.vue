@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
-// A zoom dial in the manner of a camera's zoom ring. An arc sits above the
-// point the zoom goes to, a fixed mark at its top, and a logarithmic scale
+// A zoom dial in the manner of a camera's zoom ring. Its readout sits on the
+// point the zoom goes to, in place of the cursor (the page places it, above
+// the fingers for a pinch), and a short arc curves under it like a smile, a
+// fixed mark at its bottom, while a logarithmic scale
 // turns under the mark. Fit (the fully zoomed-out picture) and 1:1 (one image
 // pixel per device pixel) are marked; when the native size is known the other
 // steps are multiples of the original (0.5×, 2×), otherwise of the fit.
@@ -18,19 +20,26 @@ const props = defineProps<{
   from?: number
 }>()
 
-const radius = 86
+const radius = 64
 const degreesPerOctave = 50
-const visibleDegrees = 78
+const visibleDegrees = 52
 // A label is left off when it would sit within this many octaves of a label
 // already placed (1:1 first, then Fit), so texts never overlap.
-const labelGap = 0.4
-const pad = 34
+const labelGap = 0.55
+// Room below the arc for the outer labels, and above its bottom for the readout.
+const pad = 33
+const inside = 42
 const size = (radius + pad) * 2
-// Drawn larger than its viewBox, so strokes, type and glow grow together.
-// The shade behind it lives in the page, next to the image, so it can blend
-// with the picture (see .zoom-dial-shade there).
-const magnify = 1.4
 const center = size / 2
+// Only the band from the readout above the arc's bottom to the labels under
+// it is drawn; the rest of the circle never shows.
+const top = center + radius - inside
+const height = inside + pad
+// Drawn a little larger than its viewBox, so strokes, type and glow grow
+// together; the type is set large in viewBox units to stay readable. The
+// shade behind it lives in the page, next to the image, so it can blend with
+// the picture (see .zoom-dial-shade there).
+const magnify = 1.15
 
 // The shown value glides toward the zoom in log space.
 const shown = ref(Math.log2(props.from ?? props.scale))
@@ -60,7 +69,7 @@ if (!reducedMotion.matches && props.from !== undefined && props.from !== props.s
 else shown.value = Math.log2(props.scale)
 onBeforeUnmount(() => cancelAnimationFrame(frame))
 
-// Appearing, the chevron drops in, the ticks draw out of the arc from the mark
+// Appearing, the chevron rises in, the ticks draw out of the arc from the mark
 // toward the ends, their labels follow, and the readout pops in last. The
 // class lasts as long as that takes, so ticks that turn into view later just
 // appear. Leaving runs it backwards: the ticks sink into the arc from the ends
@@ -84,9 +93,10 @@ function tickTiming(scale: number, angle: number) {
 function angleOf(scale: number) {
   return (Math.log2(scale) - shown.value) * degreesPerOctave
 }
+// Angles run from the bottom of the circle, larger zooms to the right.
 function polar(angle: number, distance: number) {
   const radians = angle * Math.PI / 180
-  return { x: center + distance * Math.sin(radians), y: center - distance * Math.cos(radians) }
+  return { x: center + distance * Math.sin(radians), y: center + distance * Math.cos(radians) }
 }
 function fade(angle: number) {
   return Math.max(0, 1 - (Math.abs(angle) / visibleDegrees) ** 3)
@@ -132,7 +142,7 @@ const ticks = computed(() => marks.value.flatMap((mark) => {
   if (!opacity) return []
   const inner = polar(angle, radius)
   const outer = polar(angle, radius + (mark.kind ? 12 : mark.major ? 9 : 5))
-  const text = polar(angle, radius + (mark.kind === 'native' ? 28 : 22))
+  const text = polar(angle, radius + (mark.kind === 'native' ? 27 : 21))
   const gem = polar(angle, radius + 17)
   return [{ ...mark, angle, opacity, inner, outer, text, gem }]
 }))
@@ -157,12 +167,14 @@ const readout = computed(() => {
   }
   return { text: `${scale.toFixed(1)}×`, native: false }
 })
-// The mark at the top: a glowing chevron pointing down at the scale.
+// The mark at the bottom: a glowing chevron pointing up at the scale.
 const tip = polar(0, radius - 3)
-const chevron = `M ${tip.x - 5} ${tip.y - 13} L ${tip.x} ${tip.y - 4} L ${tip.x + 5} ${tip.y - 13}`
+const chevron = `M ${tip.x - 5} ${tip.y + 13} L ${tip.x} ${tip.y + 4} L ${tip.x + 5} ${tip.y + 13}`
 const markStart = polar(0, radius - 4)
 const markEnd = polar(0, radius + 7)
 const readoutAt = polar(0, radius - 24)
+/** How far below the dial's top edge the readout's centre lies, in pixels. */
+const hold = (readoutAt.y - top) * magnify
 const id = useId().replace(/[^\w-]/g, '')
 const glow = `zoom-dial-glow-${id}`
 const sunset = `zoom-dial-sunset-${id}`
@@ -170,8 +182,8 @@ const diamond = (point: { x: number; y: number }) => `M ${point.x} ${point.y - 3
 </script>
 
 <template>
-  <div class="zoom-dial" :class="{ 'is-entering': entering }" :style="{ '--dial-size': `${size * magnify}px`, '--dial-radius': `${radius * magnify}px` }">
-    <svg :width="size * magnify" :height="size * magnify" :viewBox="`0 0 ${size} ${size}`" aria-hidden="true">
+  <div class="zoom-dial" :class="{ 'is-entering': entering }" :style="{ width: `${size * magnify}px`, height: `${height * magnify}px`, '--dial-hold': `${hold}px` }">
+    <svg :width="size * magnify" :height="height * magnify" :viewBox="`0 ${top} ${size} ${height}`" aria-hidden="true">
       <defs>
         <!-- Bloom: the strokes twice blurred under themselves, like a lit HUD. -->
         <filter :id="glow" x="-50%" y="-50%" width="200%" height="200%">
@@ -183,8 +195,8 @@ const diamond = (point: { x: number; y: number }) => `M ${point.x} ${point.y - 3
             <feMergeNode in="SourceGraphic" />
           </feMerge>
         </filter>
-        <!-- Sunset down the dial: lux at the top, the primary pink toward the ends. -->
-        <linearGradient :id="sunset" gradientUnits="userSpaceOnUse" x1="0" :y1="center - radius - 26" x2="0" :y2="center - radius * 0.2">
+        <!-- Sunset up the dial: lux at the bottom, the primary pink toward the ends. -->
+        <linearGradient :id="sunset" gradientUnits="userSpaceOnUse" x1="0" :y1="center + radius + 26" x2="0" :y2="center + radius * 0.55">
           <stop offset="0" class="sun-top" />
           <stop offset="0.45" class="sun-mid" />
           <stop offset="1" class="sun-low" />
@@ -200,7 +212,7 @@ const diamond = (point: { x: number; y: number }) => `M ${point.x} ${point.y - 3
             class="dial-label"
             :x="tick.text.x"
             :y="tick.text.y"
-            :transform="`rotate(${tick.angle} ${tick.text.x} ${tick.text.y})`"
+            :transform="`rotate(${-tick.angle} ${tick.text.x} ${tick.text.y})`"
           >{{ tick.label }}</text>
         </g>
         <g class="dial-pointer">
@@ -208,7 +220,7 @@ const diamond = (point: { x: number; y: number }) => `M ${point.x} ${point.y - 3
         <path class="dial-chevron" :d="chevron" />
         </g>
         <g class="dial-readout" :class="{ 'is-native': readout.native }">
-          <rect :x="readoutAt.x - 28" :y="readoutAt.y - 10" width="56" height="20" rx="10" />
+          <rect :x="readoutAt.x - 29" :y="readoutAt.y - 10.5" width="58" height="21" rx="10.5" />
           <text :x="readoutAt.x" :y="readoutAt.y">{{ readout.text }}</text>
         </g>
       </g>
@@ -219,8 +231,8 @@ const diamond = (point: { x: number; y: number }) => `M ${point.x} ${point.y - 3
 <style scoped>
 .zoom-dial {
   position: relative;
-  width: var(--dial-size);
-  height: var(--dial-size);
+  /* The readout, not the top edge, sits on the anchor's point. */
+  margin-top: calc(-1 * var(--dial-hold));
   pointer-events: none;
 }
 svg {
@@ -237,7 +249,7 @@ svg {
 .dial-tick.is-major { stroke-width: 2; opacity: 1; }
 .dial-label {
   stroke: none;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-anchor: middle;
@@ -252,7 +264,7 @@ svg {
 .dial-readout rect { fill: hsl(var(--compl-background) / 35%); stroke-width: 1; opacity: 0.9; }
 .dial-readout text {
   stroke: none;
-  font-size: 10.5px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-anchor: middle;
@@ -281,7 +293,7 @@ svg {
   to { stroke-dashoffset: 0; opacity: 1; }
 }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pointer-in { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: none; } }
+@keyframes pointer-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
 @keyframes readout-in { from { opacity: 0; transform: scale(0.7); } 70% { opacity: 1; transform: scale(1.06); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .is-entering *, .dial-anchor-leave-active .zoom-dial * { animation: none !important; }
