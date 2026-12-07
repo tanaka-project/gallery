@@ -223,6 +223,13 @@ const DTextBody = () => blocks(props.blocks)
   transition: color 150ms, background-color 150ms;
 }
 .dtext :deep(.dtext-spoiler:is(:hover, :focus)) { background: transparent; color: inherit; }
+/* Links and pictures inside carry colours of their own (tag categories, link
+   colour), which a transparent parent does not reach. */
+.dtext :deep(.dtext-spoiler:not(.has-label):not(:hover):not(:focus) *) {
+  color: transparent !important;
+  text-decoration-color: transparent !important;
+}
+.dtext :deep(.dtext-spoiler:not(.has-label):not(:hover):not(:focus) :is(img, .dtext-example)) { visibility: hidden; }
 /* [spoiler=label] shows its label until the text is revealed. */
 .dtext :deep(.dtext-spoiler.has-label .dtext-spoiler-text) { display: none; }
 .dtext :deep(.dtext-spoiler.has-label .dtext-spoiler-label) { color: hsl(var(--text-muted)); }
