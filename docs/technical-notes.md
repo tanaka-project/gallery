@@ -506,6 +506,15 @@ tap the dial stands 56px above the finger instead, where the hand does not
 cover it. The shade shrank to 340×190 and follows the dial. It fades after
 0.8 s instead of 0.9 s. Type-checked and built only; Yab did not answer, so
 the look and the pinch placement are left to the user's own check.
+**Fixed** the same day: turned over, the track still drew with the dome's
+sweep flag and rose from Fit up to the right; along the bottom of the circle
+it now sweeps counterclockwise. The readout left the HUD for a plain `.glass`
+pill in the page (`.zoom-dial-readout`): backdrop blur cannot work inside the
+anchor's `screen` blend, so it is a sibling, placed from `dialLayout` and
+labelled by `readoutOf`, both exported from `zoomDial.vue`. It shows the zoom
+itself rather than the gliding scale. The shade is now only a band along the
+arc: a radial ring around the arc's centre, cut by a conic mask to the ±52°
+window. Built and type-checked; the look is left to the user.
 
 ## Masonry, pagination, and preserving position
 

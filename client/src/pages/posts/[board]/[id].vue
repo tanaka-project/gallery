@@ -19,6 +19,7 @@ import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
 import { ambientGlow, whenIdle } from '@/modules/ambient'
 import { usePinchZoom } from '@/modules/pinchZoom'
+import { dialLayout, readoutOf } from '@/components/zoomDial.vue'
 import { activePostTransition, galleryHandoff, gallerySequence, returnToGallery } from '@/modules/galleryNavigation'
 import { announce, ariaKeys, lastInput, titled, useShortcuts } from '@/modules/shortcuts'
 import { tanakaRequest } from '@/modules/tanakaApi'
@@ -168,13 +169,15 @@ function imageDoubleClick(event: MouseEvent) {
 }
 
 // The zoom dial appears at the point a zoom goes to and fades 0.8 s after the
-// last zoom, or after a pinch ends. Its readout takes the mouse cursor's
-// place, which hides while the dial sits exactly on it; above a pinch or tap
-// it stands clear of the hand. While it shows it sticks to the mouse pointer even between zooms; a
-// pinch moves it only once the midpoint has moved 48px, so it does not
-// tremble between the fingers.
-const dial = ref<{ x: number; y: number; above: boolean; onPointer: boolean; native?: number; max: number; from: number }>()
+// last zoom, or after a pinch ends. Its glass readout takes the mouse
+// cursor's place, which hides while the readout sits exactly on it; above a
+// pinch or tap it stands clear of the hand. While it shows it sticks to the
+// mouse pointer even between zooms; a pinch moves it only once the midpoint
+// has moved 48px, so it does not tremble between the fingers. x and y are the
+// readout's centre in the stage.
+const dial = ref<{ x: number; y: number; onPointer: boolean; native?: number; max: number; from: number }>()
 const dialVisible = ref(false)
+const dialReadout = computed(() => readoutOf(zoom.scale.value, dial.value?.native))
 let dialTimer: ReturnType<typeof setTimeout> | undefined
 let settledScale = 1
 let dialFocus: { x: number; y: number } | undefined
@@ -189,20 +192,21 @@ function hideDialSoon() {
 function placeDial(point: { x: number; y: number }) {
   const rect = stage.value?.getBoundingClientRect()
   if (!rect) return
-  // The dial is about 225px wide and 90px tall: from 21px above the point to
-  // 66px below it, or ending 56px above a finger. These keep it inside the
-  // stage.
-  const reach = 125
+  // The readout sits on a mouse pointer; over a finger the whole dial ends
+  // 56px above it. Then it is kept inside the stage.
   const touch = press?.type === 'touch' && (zoom.gesturing.value || performance.now() - press.at < 1000)
+  const lift = touch ? 56 + dialLayout.height - dialLayout.hold : 0
   const within = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
-  const x = within(point.x - rect.left, reach, rect.width - reach)
-  const y = touch ? within(point.y - rect.top, 150, rect.height) : within(point.y - rect.top, 24, rect.height - 70)
+  const wantX = point.x - rect.left
+  const wantY = point.y - rect.top - lift
+  const reach = dialLayout.width / 2 + 8
+  const x = within(wantX, reach, rect.width - reach)
+  const y = within(wantY, dialLayout.hold + 8, rect.height - (dialLayout.height - dialLayout.hold) - 8)
   dialFocus = point
   dial.value = {
     x,
     y,
-    above: touch,
-    onPointer: !touch && Math.hypot(x - (point.x - rect.left), y - (point.y - rect.top)) < 1,
+    onPointer: !touch && Math.hypot(x - wantX, y - wantY) < 1,
     native: zoom.nativeScale(),
     max: zoom.maxScale(),
     from: dialVisible.value ? dial.value?.from ?? settledScale : settledScale
@@ -799,12 +803,26 @@ useShortcuts({
           @dblclick="imageDoubleClick"
         >
         <Transition name="dial">
-          <div v-if="dial && dialVisible" class="zoom-dial-shade" :class="{ 'is-above': dial.above }" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }" aria-hidden="true" />
+          <div
+            v-if="dial && dialVisible"
+            class="zoom-dial-shade"
+            :style="{ left: `${dial.x}px`, top: `${dial.y - dialLayout.hub}px`, '--dial-radius': `${dialLayout.radius}px` }"
+            aria-hidden="true"
+          />
         </Transition>
         <Transition name="dial-anchor">
-          <div v-if="dial && dialVisible" class="zoom-dial-anchor" :class="{ 'is-above': dial.above }" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }">
+          <div v-if="dial && dialVisible" class="zoom-dial-anchor" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }">
             <ZoomDial :scale="zoom.scale.value" :native="dial.native" :max="dial.max" :from="dial.from" />
           </div>
+        </Transition>
+        <Transition name="dial-readout">
+          <output
+            v-if="dial && dialVisible"
+            class="glass zoom-dial-readout"
+            :class="{ 'is-native': dialReadout.native }"
+            :style="{ left: `${dial.x}px`, top: `${dial.y}px` }"
+            aria-hidden="true"
+          >{{ dialReadout.text }}</output>
         </Transition>
         <Transition name="fit">
           <button
@@ -1036,21 +1054,28 @@ useShortcuts({
    modes only mix within the nearest stacking context, and the dial's anchor
    makes its own (translate, and scale and opacity while it fades). Here the
    shade multiplies the picture darker, keeping its texture and hue, and the
-   lit strokes screen onto it like light. Its ellipse sits behind the dial,
-   which reaches from about 21px above the point to 66px below it, or stands
-   56px to 145px above a finger. Wider than the dial, so it fades out
-   gently. */
+   lit strokes screen onto it like light. The shade is a soft band along the
+   arc only: a ring around the arc's centre, from just inside the arc out past
+   the labels, cut by a conic mask to the dial's ±52° window and fading
+   toward its ends. The glass readout needs none. */
 .zoom-dial-shade {
+  --_shade: var(--compl-background);
   position: absolute;
   z-index: 2;
-  width: 340px;
-  height: 190px;
-  margin: calc(-95px + 22px) 0 0 -170px;
-  background: radial-gradient(closest-side, hsl(var(--compl-background) / 92%), hsl(var(--compl-background) / 82%) 24%, hsl(var(--compl-background) / 58%) 46%, hsl(var(--compl-background) / 30%) 66%, hsl(var(--compl-background) / 10%) 84%, transparent);
+  width: calc(var(--dial-radius) * 2 + 120px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(circle closest-side,
+    transparent calc(var(--dial-radius) - 18px),
+    hsl(var(--_shade) / 55%) calc(var(--dial-radius) + 2px),
+    hsl(var(--_shade) / 70%) calc(var(--dial-radius) + 18px),
+    hsl(var(--_shade) / 35%) calc(var(--dial-radius) + 36px),
+    transparent calc(var(--dial-radius) + 56px));
+  -webkit-mask: conic-gradient(from 116deg, transparent, #000 30deg, #000 98deg, transparent 128deg);
+  mask: conic-gradient(from 116deg, transparent, #000 30deg, #000 98deg, transparent 128deg);
   mix-blend-mode: multiply;
   pointer-events: none;
 }
-.zoom-dial-shade.is-above { margin-top: calc(-95px - 100px); }
 .zoom-dial-anchor {
   position: absolute;
   z-index: 2;
@@ -1058,7 +1083,27 @@ useShortcuts({
   mix-blend-mode: screen;
   pointer-events: none;
 }
-.zoom-dial-anchor.is-above { margin-top: -56px; translate: -50% -100%; }
+/* The readout is ordinary glass over the picture, outside the HUD's blend. */
+.zoom-dial-readout {
+  position: absolute;
+  z-index: 2;
+  translate: -50% -50%;
+  min-width: 4rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: var(--_fill);
+  box-shadow: inset 0 1px 0 var(--_hi), inset 0 0 0 1px var(--_rim);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+.zoom-dial-readout.is-native { color: hsl(48deg 100% 88%); }
+.dial-readout-enter-active { transition: opacity 160ms var(--gallery-ease), scale 220ms var(--gallery-ease); }
+.dial-readout-leave-active { transition: opacity 200ms ease-in 250ms, scale 200ms ease-in 250ms; }
+.dial-readout-enter-from, .dial-readout-leave-to { opacity: 0; scale: 0.8; }
 /* The shade fades in slowly and out after the dial's strokes have gone; the
    dial animates its own parts (zoomDial.vue), and its anchor only waits for
    them on leaving. */
@@ -1070,6 +1115,8 @@ useShortcuts({
 @media (prefers-reduced-motion: reduce) {
   .dial-leave-active { transition-delay: 0ms; }
   .dial-anchor-leave-active { transition: opacity 200ms; }
+  .dial-readout-enter-active, .dial-readout-leave-active { transition: opacity 200ms; }
+  .dial-readout-enter-from, .dial-readout-leave-to { scale: none; }
 }
 .fit-enter-active, .fit-leave-active { transition: opacity 260ms var(--gallery-ease); }
 .fit-enter-from, .fit-leave-to { opacity: 0; }
