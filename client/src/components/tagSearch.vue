@@ -567,7 +567,13 @@ async function search() {
       <div v-if="stacked || revealBlurred" class="group-head">
         <h3 v-if="stacked" :id="`${fieldId}-rating`" class="group-title"><img :src="criteriaIcon" alt=""> Rating</h3>
         <!-- B shows blurred ratings for now; the toggles still save Blur. -->
-        <span v-if="revealBlurred" class="blur-paused">Unblurred <kbd>B</kbd></span>
+        <button
+          v-if="revealBlurred"
+          type="button"
+          class="blur-paused"
+          title="Blur again"
+          @click="revealBlurred = false"
+        >Unblurred <kbd>B</kbd></button>
       </div>
       <span v-if="!stacked" :id="`${fieldId}-rating`" class="visually-hidden">Rating</span>
       <RatingPicker v-model="ratings" :labelledby="`${fieldId}-rating`" />
@@ -808,14 +814,43 @@ async function search() {
   gap: 0.5rem;
 }
 
+/* Without the heading (the tabbed sheet) the row holds the label alone. */
+.group-head:not(:has(.group-title)) {
+  min-height: 1.75rem;
+}
+
+/* The key cap is taller than the heading's line; the negative block margins
+   keep the label from changing the row's height when it appears. */
 .group-head > .blur-paused {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  margin: 0.3rem 0 0 auto;
+  margin: calc(0.3rem - 1rem) -0.4rem -1rem auto;
+  padding: 0.2rem 0.4rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
   color: hsl(var(--primary-light));
+  font: inherit;
   font-size: 0.72rem;
   font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms var(--gallery-ease);
+}
+
+@media (hover: hover) {
+  .group-head > .blur-paused:hover {
+    background-color: hsl(var(--neutral-light) / 10%);
+  }
+}
+
+.group-head > .blur-paused:active {
+  background-color: hsl(var(--neutral-light) / 16%);
+}
+
+.group-head > .blur-paused:focus-visible {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 0;
 }
 
 .group-title img {
