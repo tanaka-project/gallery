@@ -21,6 +21,9 @@ const modes: { value: RatingMode; label: string }[] = [
   { value: 'blur', label: 'Blur' },
   { value: 'on', label: 'On' }
 ]
+// The selected state is as wide as the longest name, so the control keeps
+// one width whichever state is selected.
+const labelChars = Math.max(...modes.map((mode) => mode.label.length))
 const modeNames: Record<RatingMode, string> = { off: 'off', blur: 'blurred', on: 'shown' }
 const nextMode: Record<RatingMode, RatingMode> = { on: 'blur', blur: 'off', off: 'on' }
 
@@ -148,7 +151,7 @@ onBeforeUnmount(hideTip)
 
     <div ref="tip" popover="manual" class="rating-tip" aria-hidden="true">{{ tipText }}</div>
 
-    <div v-show="open" :id="`${id}-list`" class="rating-options" role="group" :aria-labelledby="labelledby">
+    <div v-show="open" :id="`${id}-list`" class="rating-options" role="group" :aria-labelledby="labelledby" :style="{ '--mode-chars': labelChars }">
       <div v-for="option in ratingOptions" :key="option.value" class="rating-row" :class="`is-${modeOf(option.value)}`">
         <span :id="`${id}-${option.value}`" class="rating-label">
           <span class="rating-glyph">
@@ -157,7 +160,13 @@ onBeforeUnmount(hideTip)
           </span>
           {{ option.label }}
         </span>
-        <div v-thumb class="segmented segmented-small rating-modes" role="radiogroup" :aria-labelledby="`${id}-${option.value}`">
+        <div
+          class="segmented segmented-small has-thumb rating-modes"
+          role="radiogroup"
+          :aria-labelledby="`${id}-${option.value}`"
+          :style="{ '--mode-index': modes.findIndex((mode) => mode.value === modeOf(option.value)) }"
+        >
+          <span class="seg-thumb is-placed rating-thumb" aria-hidden="true" />
           <button
             v-for="mode in modes"
             :key="mode.value"
@@ -386,23 +395,73 @@ onBeforeUnmount(hideTip)
   font-weight: 700;
 }
 
-/* Only the selected state carries its name; the sliding selection reveals
-   it like a lens, and the other states keep just their eye icon. */
-.rating-modes > :not(.seg-thumb) {
-  min-width: var(--size-s);
-  padding-inline: 0.45rem;
+/* Only the selected state carries its name. Every state is an icon-wide
+   button; the selected one widens by the longest name, so the control keeps
+   one width. The selection slides by whole icon widths while the buttons
+   resize with the same spring, which keeps their sum and the icons in
+   step, and the name fades in under it like under a lens. */
+.rating-modes {
+  --mode-narrow: var(--size-s);
+  --mode-gap: 0.2rem;
+  --mode-icon: 1.05em;
+  --mode-wide: calc(var(--mode-narrow) + 0.3rem + var(--mode-chars) * 1ch);
+  gap: var(--mode-gap);
+  font-size: 0.7rem;
 }
 
-.rating-modes > :not([aria-checked='true']) .mode-label {
-  display: none;
+.rating-modes > .rating-thumb {
+  top: 0.2rem;
+  left: 0.2rem;
+  width: var(--mode-wide);
+  height: var(--mode-narrow);
+  transform: translateX(calc(var(--mode-index) * (var(--mode-narrow) + var(--mode-gap))));
+}
+
+.rating-modes > :not(.seg-thumb) {
+  flex: none;
+  justify-content: center;
+  gap: 0;
+  width: var(--mode-narrow);
+  min-width: 0;
+  min-height: var(--mode-narrow);
+  padding: 0;
+  font-size: inherit;
+  transition: width var(--dur-spring) var(--ease-spring), color 160ms var(--gallery-ease);
+}
+
+.rating-modes > [aria-checked='true'] {
+  width: var(--mode-wide);
+}
+
+.rating-modes .rating-state-icon {
+  flex: none;
+  width: var(--mode-icon);
+  height: var(--mode-icon);
+}
+
+/* The name opens from nothing to at most the longest name with the same
+   spring as its button, so the icon and the name stay centred together:
+   the icon alone in a narrow button, both in the selection. */
+.mode-label {
+  flex: none;
+  max-width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    max-width var(--dur-spring) var(--ease-spring),
+    margin-left var(--dur-spring) var(--ease-spring),
+    opacity 140ms var(--gallery-ease);
 }
 
 .rating-modes > [aria-checked='true'] .mode-label {
-  animation: mode-label-in 260ms var(--gallery-ease) 80ms backwards;
-}
-
-@keyframes mode-label-in {
-  from { opacity: 0; clip-path: inset(0 100% 0 0); }
+  max-width: calc(var(--mode-chars) * 1ch);
+  margin-left: 0.3rem;
+  opacity: 1;
+  transition-duration: var(--dur-spring), var(--dur-spring), 260ms;
+  transition-delay: 0s, 0s, 120ms;
 }
 
 /* In the narrow side panel the names alone fit beside the states. */
@@ -422,8 +481,10 @@ onBeforeUnmount(hideTip)
     transition: none;
   }
 
-  .rating-modes .mode-label {
-    animation: none;
+  .rating-modes > :not(.seg-thumb),
+  .rating-modes > .rating-thumb,
+  .mode-label {
+    transition: none;
   }
 }
 </style>
