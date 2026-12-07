@@ -5,6 +5,7 @@ import { boardLabel, loadActivity, searchFiltersLabel, searchKey, searchLabel, s
 import { useAuthStore } from '@/stores/auth'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
 import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
+import { revealBlurred } from '@/modules/preferences'
 import { isTagCategoryKnown, rememberTagCategory, tagCategories, tagCategoryKey } from '@/modules/tagCategories'
 import type { TagSuggestion } from '@/modules/safebooru'
 import {
@@ -563,8 +564,12 @@ async function search() {
     </div>
 
     <div v-if="stacked || selectedSection === 'criteria'" class="search-group">
-      <h3 v-if="stacked" :id="`${fieldId}-rating`" class="group-title"><img :src="criteriaIcon" alt=""> Rating</h3>
-      <span v-else :id="`${fieldId}-rating`" class="visually-hidden">Rating</span>
+      <div v-if="stacked || revealBlurred" class="group-head">
+        <h3 v-if="stacked" :id="`${fieldId}-rating`" class="group-title"><img :src="criteriaIcon" alt=""> Rating</h3>
+        <!-- B shows blurred ratings for now; the toggles still save Blur. -->
+        <span v-if="revealBlurred" class="blur-paused">Unblurred <kbd>B</kbd></span>
+      </div>
+      <span v-if="!stacked" :id="`${fieldId}-rating`" class="visually-hidden">Rating</span>
       <RatingPicker v-model="ratings" :labelledby="`${fieldId}-rating`" />
     </div>
 
@@ -795,6 +800,22 @@ async function search() {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.group-head > .blur-paused {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.3rem 0 0 auto;
+  color: hsl(var(--primary-light));
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .group-title img {
