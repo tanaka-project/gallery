@@ -1230,12 +1230,9 @@ as Vue nodes. Board text never goes through `v-html`, and only http(s) and
 board-relative links become links.
 
 The wiki card is a grid whose scroll area spans the title row, the text and the
-action bar, so the text scrolls under both. The title carries a five-layer
-progressive blur like the header's (`.wiki-blur`, up to 8 px) and the text fades to 18 %
-opacity toward the top edge; the bar, which has a border, has one flat 8 px blur
-(`.wiki-blur-flat`) and the text under it sits at a flat 38 % (alpha masks only, no colour,
-since the card's glass is already translucent). A wider blur at the card's own edge mixes in
-the transparency beyond it and shows as a dark band, which is why the top stops at 8 px. And `--wiki-head` / `--wiki-foot`, set by a
+action bar, so the text scrolls under both. The title and the bar carry a six-layer
+progressive blur like the header's (`.wiki-blur`), the scroll area is masked to 18 %
+opacity toward its top and bottom edges, and `--wiki-head` / `--wiki-foot`, set by a
 `ResizeObserver`, start and end the text clear of them. The title row and the bar need
 `grid-column: 1` as well as their row, or auto-placement pushes them into a second column
 beside the text. Seen in Yab at 1280 × 800 (simulated, Chrome, desktop card): one 480 px

@@ -400,7 +400,7 @@ defineExpose({ show })
   >
     <template v-if="current">
       <header :ref="measureHead" class="wiki-head">
-        <div class="wiki-blur" aria-hidden="true"><div v-for="i in 5" :key="i" :style="{ '--i': i - 1 }" /></div>
+        <div class="wiki-blur" aria-hidden="true"><div v-for="i in 6" :key="i" :style="{ '--i': i - 1 }" /></div>
         <button
           v-if="previous"
           class="button button-quiet button-icon button-small"
@@ -467,7 +467,7 @@ defineExpose({ show })
         </div>
       </div>
       <footer :ref="measureFoot" class="wiki-actions">
-        <div class="wiki-blur-flat" aria-hidden="true" />
+        <div class="wiki-blur" aria-hidden="true"><div v-for="i in 6" :key="i" :style="{ '--i': i - 1 }" /></div>
         <RouterLink
           class="button button-icon button-small"
           :to="galleryLink(boardKey, { tags: current.title })"
@@ -585,10 +585,8 @@ defineExpose({ show })
   overflow-wrap: anywhere;
 }
 .wiki-scroll {
-  /* The text scrolls under the title and the action bar, which blur it. It fades
-     out under the title and sits at a flat, lower opacity under the bar, so what
-     is behind them stays quiet; the mask is alpha only, the card's own glass
-     shows through. */
+  /* The text scrolls under the title and the action bar, which blur it, and
+     fades toward both edges so what sits behind them stays quiet. */
   --head: var(--wiki-head, 3.5rem);
   --foot: var(--wiki-foot, 4rem);
   grid-area: 1 / 1 / 4 / 2;
@@ -601,8 +599,8 @@ defineExpose({ show })
     to bottom,
     hsl(0 0% 0% / 18%),
     black calc(var(--head) + 0.5rem),
-    black calc(100% - var(--foot)),
-    hsl(0 0% 0% / 38%) calc(100% - var(--foot))
+    black calc(100% - var(--foot) - 0.5rem),
+    hsl(0 0% 0% / 18%)
   );
 }
 
@@ -610,9 +608,7 @@ defineExpose({ show })
    below it and shows through a mask band that overlaps its neighbours. The
    layers are siblings of the controls, never their ancestors. */
 .wiki-blur {
-  /* Five steps, up to 8px: a wider blur at the card's edge mixes in the
-     transparency beyond it and shows up as a dark band. */
-  --steps: 5;
+  --steps: 6;
   --band: calc(100% / (var(--steps) + 1));
   position: absolute;
   z-index: -1;
@@ -635,16 +631,9 @@ defineExpose({ show })
 .wiki-blur > div:last-child {
   mask-image: linear-gradient(to top, transparent calc(var(--i) * var(--band)), black calc((var(--i) + 1) * var(--band)));
 }
-/* The action bar has a border, so its blur is one layer with an edge as sharp as
-   the border. */
-.wiki-blur-flat {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  pointer-events: none;
-}
+/* Under the action bar the blur is strongest at the bottom edge instead. */
+.wiki-actions .wiki-blur > div { mask-image: linear-gradient(to bottom, transparent calc(var(--i) * var(--band)), black calc((var(--i) + 1) * var(--band)), black calc((var(--i) + 2) * var(--band)), transparent calc((var(--i) + 3) * var(--band))); }
+.wiki-actions .wiki-blur > div:last-child { mask-image: linear-gradient(to bottom, transparent calc(var(--i) * var(--band)), black calc((var(--i) + 1) * var(--band))); }
 .wiki-aliases {
   margin: 0 0 0.75rem;
   color: hsl(var(--text-muted));
