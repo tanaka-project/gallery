@@ -1049,7 +1049,7 @@ is open, or within 450 ms of it closing, the next tile's card follows after
 leaving, at once on a press, Enter, Space, Escape or window blur, and when the
 column count changes. A scroll closes a pointer card and the next one waits
 for the pointer to move; a keyboard card stays and follows its tile, because
-arrow keys scroll the grid. Touch never opens it. The card takes no pointer
+arrow keys scroll the grid. Touch opens it only by a long press (below). The card takes no pointer
 events and is `aria-hidden`: the tile's own description already reads the
 rating, size and first names. Placement tries below, above, right and left of
 the lifted picture inside the area under the desktop header. Preferences hold
@@ -1060,6 +1060,26 @@ Verified in Yab at 1280 px with a mouse and the keyboard: the card opened
 followed a focused tile through a scroll, closed on Escape and on a mouse
 scroll, and stayed off with the switch off. Not checked yet: reduced motion,
 Safari's backdrop under the scale spring, and a physical pen or iPad pointer.
+
+**Changed (2026-12-07): long press on touch.** A long press on a tile used to
+start the system's link preview (iOS) or link menu (Android) and could lift
+the tile for drag and drop. Now, after 420 ms of a still finger (10 px slop),
+the grid opens the tile's card at once (`show()` in `modules/postPeek.ts`,
+source `touch`) and clears its blurred preview (`revealed` on `Post`). Sliding
+the finger moves both to the tile under it, with the page held still
+(`touchmove` prevented while holding). Lifting closes the card, blurs the
+tile again and swallows the click that follows for 600 ms, so nothing opens.
+A second finger ends the hold and becomes the column pinch. Touch cards place
+above the tile first, since the hand covers what lies below. Tiles carry
+`-webkit-touch-callout: none` and `user-select: none`, and under
+`any-pointer: coarse` `-webkit-user-drag: none`; `contextmenu` and `dragstart`
+are cancelled only while a hold is pending or active, so a mouse keeps its
+menu and link drag. The hover reveal of blurred tiles in `post.vue` now sits
+under `(hover: hover)`: iOS keeps `:hover` on the last tapped tile, which
+would have left it revealed after the hold. With the card switched off the
+hold still reveals the picture. **Verified:** typecheck and build only.
+**Open:** all of it on a physical iPhone and an Android phone, in particular
+that iOS no longer lifts the link and that the held page does not scroll.
 
 ## Tag tools and the wiki card
 
@@ -1191,3 +1211,34 @@ away from its anchor; before, it ran toward the picture on post details cards
 above or left of their tile. Not checked yet: the sheet on
 phone widths, Safari's backdrop fallback and motion, and keyboard order
 through the tag tools (three extra tab stops per tag).
+
+## Touch: no page zoom, pull down to close
+
+**Added (2026-12-07).** On touch screens the page no longer zooms, so pinches
+and double taps reach the app's own gestures (grid column pinch, post zoom).
+The viewport meta carries `maximum-scale=1, user-scalable=no`, which Android
+and installed PWAs honour; iOS Safari ignores it in the browser and on the
+Home Screen, so `modules/pageZoom.ts` cancels `gesturestart` and two-finger
+`touchmove` on the document when `navigator.maxTouchPoints` is non-zero. The
+app's handlers listen directly and do not check `defaultPrevented`, so they
+still run. `touch-action: manipulation` on `html` removes double-tap zoom;
+elements with `pan-y` or `none` keep theirs. Desktop browsers keep page zoom.
+`maximum-scale=1` also stops iOS zooming into focused inputs.
+
+On the post page a one-finger drag down on the unzoomed picture pulls it after
+the finger (60 % of the sideways travel), shrinks it toward 60 % about its
+centre over 55 % of the window height and dims the stage and its glow toward
+the page. Letting go past 110 px, or flung faster than 0.5 px/ms past 30 px,
+calls `returnToGallery`; the picture stays where it was let go, so the view
+transition morphs it from there into its tile. Shorter, it springs back over
+320 ms (`translate`/`scale` transitions, separate from the zoom `transform`).
+The pull starts only when the page cannot scroll up (`scrollY` 0 on the phone
+layout, or on the sticky desktop stage), not from buttons, links or video,
+and a second finger cancels it into a pinch. The direction is decided after
+6 px; until then a downward start is already prevented, so iOS does not
+begin its overscroll bounce. A swipe up still scrolls to the information, and
+the swipe right back is unchanged. **Verified:** typecheck and build only.
+**Open:** physical iPhone (Safari and Home Screen) and Android: that pinching
+outside the post zoom and the grid no longer zooms the page, the feel of the
+pull, and the morph back into the tile from a pulled picture.
+

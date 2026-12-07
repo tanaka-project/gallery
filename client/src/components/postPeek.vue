@@ -99,7 +99,7 @@ function anchorRect(element: HTMLElement) {
 
 interface Placement { x: number; y: number; side: Side; originX: number; originY: number }
 
-function placeFor(element: HTMLElement, width: number, height: number): Placement {
+function placeFor(element: HTMLElement, width: number, height: number, touch = false): Placement {
   const tile = anchorRect(element)
   const area = bounds()
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(Math.max(min, max), value))
@@ -111,6 +111,8 @@ function placeFor(element: HTMLElement, width: number, height: number): Placemen
     { side: 'right', x: tile.right + gap, y: alongY, room: area.right - tile.right - gap - width },
     { side: 'left', x: tile.left - gap - width, y: alongY, room: tile.left - gap - width - area.left }
   ] as const).map((option) => ({ ...option, side: option.side as Side }))
+  // Under a finger the hand covers what lies below the tile: above comes first.
+  if (touch) options.unshift(...options.splice(1, 1))
   const fitting = options.find((option) => option.room >= 0)
   const best = fitting ?? options.reduce((a, b) => (b.room > a.room ? b : a))
   const x = clamp(best.x, area.left, area.right - width)
@@ -134,7 +136,7 @@ function apply(element: HTMLElement, next: Placement) {
 }
 
 function place(element: HTMLElement, target: PeekTarget) {
-  apply(element, placeFor(target.element, element.offsetWidth, element.offsetHeight))
+  apply(element, placeFor(target.element, element.offsetWidth, element.offsetHeight, target.source === 'touch'))
 }
 
 // --- Motion -----------------------------------------------------------------

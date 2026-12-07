@@ -428,19 +428,109 @@ function keyboard(event: KeyboardEvent) {
 }
 useEventListener(window, 'keydown', keyboard)
 
-let swipeStart: { x: number; y: number } | undefined
+// One-finger swipes on the stage of an unzoomed post. Right goes back to the
+// gallery. Down on the picture pulls it after the finger, shrinking it and
+// letting the stage go dim; let go far or fast enough and it goes back, and
+// the view transition carries the picture from where it was let go into its
+// tile. Otherwise it springs back. The pull starts only where the page cannot
+// scroll up any more: at the top of the phone layout, or anywhere on the
+// sticky desktop stage. A swipe up still scrolls to the information.
+interface Swipe {
+  x: number
+  y: number
+  canPull: boolean
+  mode?: 'pull' | 'other'
+  last: { y: number; time: number }
+  speed: number
+}
+let swipe: Swipe | undefined
+const pull = ref<{ x: number; y: number; progress: number }>()
+const pullStyle = computed(() => {
+  const value = pull.value
+  const element = mediaImage.value
+  if (!value || !element) return undefined
+  // The image scales from its top-left corner (see pinchZoom.ts); the
+  // translate keeps it shrinking about its centre.
+  const scale = 1 - value.progress * 0.4
+  const x = value.x + (1 - scale) * element.offsetWidth / 2
+  const y = value.y + (1 - scale) * element.offsetHeight / 2
+  return { translate: `${x}px ${y}px`, scale: String(scale) }
+})
+let leaving = false
+let leaveTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(leaveTimer))
+
 function startSwipe(event: TouchEvent) {
-  swipeStart = event.touches.length === 1 && !zoomed.value
-    ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined
+  const finger = event.touches[0]
+  if (event.touches.length !== 1 || zoomed.value || leaving || !finger) {
+    swipe = undefined
+    if (!leaving) pull.value = undefined
+    return
+  }
+  const sticky = Boolean(stage.value && getComputedStyle(stage.value).position === 'sticky')
+  const target = event.target instanceof Element ? event.target : undefined
+  swipe = {
+    x: finger.clientX,
+    y: finger.clientY,
+    canPull: Boolean(image.value && !video.value && !mediaFailed.value && mediaImage.value &&
+      !target?.closest('button, a, video') && (sticky || window.scrollY <= 1)),
+    last: { y: finger.clientY, time: event.timeStamp },
+    speed: 0
+  }
+}
+function moveSwipe(event: TouchEvent) {
+  const finger = event.touches[0]
+  if (!swipe || !finger) return
+  if (event.touches.length > 1 || zoomed.value) {
+    swipe = undefined
+    pull.value = undefined
+    return
+  }
+  const dx = finger.clientX - swipe.x
+  const dy = finger.clientY - swipe.y
+  // Decided after a few pixels; until then a pull keeps the page from
+  // starting a scroll or its overscroll bounce.
+  if (!swipe.mode && Math.hypot(dx, dy) >= 6) swipe.mode = swipe.canPull && dy > 0 && dy >= Math.abs(dx) ? 'pull' : 'other'
+  if (swipe.mode === 'other' || !swipe.canPull || (!swipe.mode && dy < 0)) return
+  if (event.cancelable) event.preventDefault()
+  if (!swipe.mode) return
+  const elapsed = event.timeStamp - swipe.last.time
+  if (elapsed > 0) swipe.speed = (finger.clientY - swipe.last.y) / elapsed
+  swipe.last = { y: finger.clientY, time: event.timeStamp }
+  const y = Math.max(0, dy)
+  pull.value = { x: dx * 0.6, y, progress: Math.min(1, y / (window.innerHeight * 0.55)) }
 }
 function endSwipe(event: TouchEvent) {
   const finger = event.changedTouches[0]
-  if (finger && swipeStart && !event.touches.length) {
-    const x = finger.clientX - swipeStart.x
-    const y = Math.abs(finger.clientY - swipeStart.y)
-    if (x > 80 && x > y * 1.8) void back()
+  const current = swipe
+  if (event.touches.length) return
+  swipe = undefined
+  if (!finger || !current) return
+  if (current.mode === 'pull') {
+    const y = finger.clientY - current.y
+    const flung = event.timeStamp - current.last.time < 100 && current.speed > 0.5
+    if (y > 110 || (flung && y > 30)) leaveByPull()
+    else pull.value = undefined
+    return
   }
-  swipeStart = undefined
+  const x = finger.clientX - current.x
+  const y = Math.abs(finger.clientY - current.y)
+  if (x > 80 && x > y * 1.8) void back()
+}
+function cancelSwipe() {
+  swipe = undefined
+  if (!leaving) pull.value = undefined
+}
+// The picture stays where it was let go for the transition to pick it up.
+// Should the navigation not happen, it returns after a moment.
+function leaveByPull() {
+  leaving = true
+  void back()
+  clearTimeout(leaveTimer)
+  leaveTimer = setTimeout(() => {
+    leaving = false
+    pull.value = undefined
+  }, 1200)
 }
 
 async function share() {
@@ -658,12 +748,14 @@ useShortcuts({
     <section
       ref="stage"
       class="post-stage"
-      :class="{ zoomed }"
+      :class="{ zoomed, 'is-pulling': pull }"
+      :style="pull ? { '--pull': pull.progress } : undefined"
       aria-label="Post media"
       tabindex="0"
       @touchstart.passive="startSwipe"
+      @touchmove="moveSwipe"
       @touchend.passive="endSwipe"
-      @touchcancel="swipeStart = undefined"
+      @touchcancel.passive="cancelSwipe"
       @pointerdown="stagePointerDown"
       @pointermove="stagePointerMove"
       @pointerup="stagePointerUp"
@@ -687,7 +779,7 @@ useShortcuts({
           :src="displayed"
           :referrerpolicy="mediaReferrer(displayed)"
           :alt="`${boardName} post #${post.id}`"
-          :style="{ viewTransitionName: transitionName, ...zoom.style.value }"
+          :style="{ viewTransitionName: transitionName, ...zoom.style.value, ...pullStyle }"
           :class="[`next-${nextStep}`, { 'is-zoomed': zoomed, 'is-dragging': dragging }]"
           draggable="false"
           @load="imageLoaded"
@@ -902,9 +994,17 @@ useShortcuts({
 .post-stage > img {
   touch-action: pan-y;
   transform-origin: 0 0;
-  transition: transform 260ms cubic-bezier(0.2, 0.75, 0.22, 1);
+  transition: transform 260ms cubic-bezier(0.2, 0.75, 0.22, 1),
+    translate 320ms cubic-bezier(0.2, 0.75, 0.22, 1), scale 320ms cubic-bezier(0.2, 0.75, 0.22, 1);
   will-change: transform;
 }
+/* Pulling the picture down follows the finger and dims the stage toward the
+   page behind it; letting go short of leaving springs both back. */
+.post-stage { transition: background-color 320ms var(--gallery-ease); }
+.post-stage.is-pulling { background-color: rgb(8 8 8 / calc(1 - 0.75 * var(--pull, 0))); }
+.post-stage.is-pulling > img, .post-stage.is-pulling > .post-ambient, .post-stage.is-pulling > .post-grain { transition: none; }
+.post-stage.is-pulling > .post-ambient.is-lit { opacity: calc(0.55 * (1 - var(--pull, 0))); }
+.post-stage.is-pulling > .post-grain.is-lit { opacity: calc(0.3 * (1 - var(--pull, 0))); }
 .post-stage > img.is-zoomed { touch-action: none; }
 /* The cursor names the next click: full size, zoom in, or fit. */
 .post-stage > img.next-native { cursor: url('../../../assets/gallery/cursor-actual-size.svg') 14 14, zoom-in; }

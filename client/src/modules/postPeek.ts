@@ -12,8 +12,9 @@ export interface PeekTarget {
   board?: string
   /** The tile's link; the card sits beside its picture. */
   element: HTMLElement
-  /** What brought the card: the pointer resting on the tile or keyboard focus. */
-  source: 'pointer' | 'focus'
+  /** What brought the card: the pointer resting on the tile, keyboard focus,
+   *  or a long press on a touch screen. */
+  source: 'pointer' | 'focus' | 'touch'
 }
 
 // The card waits for the pointer to rest, so sweeping across the grid shows
@@ -78,13 +79,23 @@ export function usePostPeek() {
     target.value = undefined
   }
 
+  /** Opens at once, for a long press: the hold was the wait. */
+  function show(next: PeekTarget) {
+    if (!postPeekEnabled.value) return
+    clearTimeout(openTimer)
+    clearTimeout(closeTimer)
+    pending = undefined
+    target.value = next
+  }
+
   /** Closes at once and starts cold: after a click, Escape or a scroll. */
   function dismiss() {
     close()
     warmUntil = 0
   }
 
-  // A pointer press opens the post or starts a gesture; either way the card goes.
+  // A pointer press opens the post or starts a gesture; either way the card
+  // goes. A long press opens its card after the finger went down.
   useEventListener(window, 'pointerdown', dismiss, { passive: true, capture: true })
   useEventListener(window, 'keydown', (event: KeyboardEvent) => {
     if (target.value && (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ')) dismiss()
@@ -108,5 +119,5 @@ export function usePostPeek() {
     clearTimeout(closeTimer)
   })
 
-  return { target, want, release, dismiss }
+  return { target, want, show, release, dismiss }
 }
