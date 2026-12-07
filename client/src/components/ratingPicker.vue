@@ -129,7 +129,10 @@ onBeforeUnmount(hideTip)
         @blur="hideTip"
         @click="onClick($event, option.value)"
       >
-        <Icon :name="`rating-${option.value}`" size="1.5rem" />
+        <span class="rating-glyph">
+          <Icon :name="`rating-${option.value}`" size="1.5rem" />
+          <svg class="rating-strike" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3.5 3.5 20.5 20.5" /></svg>
+        </span>
       </button>
       <button
         type="button"
@@ -148,21 +151,25 @@ onBeforeUnmount(hideTip)
     <div v-show="open" :id="`${id}-list`" class="rating-options" role="group" :aria-labelledby="labelledby">
       <div v-for="option in ratingOptions" :key="option.value" class="rating-row" :class="`is-${modeOf(option.value)}`">
         <span :id="`${id}-${option.value}`" class="rating-label">
-          <Icon :name="`rating-${option.value}`" size="1.5rem" />
+          <span class="rating-glyph">
+            <Icon :name="`rating-${option.value}`" size="1.5rem" />
+            <svg class="rating-strike" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3.5 3.5 20.5 20.5" /></svg>
+          </span>
           {{ option.label }}
         </span>
-        <div v-thumb class="segmented segmented-small" role="radiogroup" :aria-labelledby="`${id}-${option.value}`">
+        <div v-thumb class="segmented segmented-small rating-modes" role="radiogroup" :aria-labelledby="`${id}-${option.value}`">
           <button
             v-for="mode in modes"
             :key="mode.value"
             type="button"
             role="radio"
             :aria-checked="modeOf(option.value) === mode.value"
+            :aria-label="mode.label"
             :disabled="mode.value === 'off' && isLast(option.value)"
             @click="setMode(option.value, mode.value)"
           >
             <RatingStateIcon :state="mode.value" />
-            {{ mode.label }}
+            <span class="mode-label" aria-hidden="true">{{ mode.label }}</span>
           </button>
         </div>
       </div>
@@ -193,7 +200,7 @@ onBeforeUnmount(hideTip)
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: transparent;
+  background-color: transparent;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: color 160ms var(--gallery-ease), background-color 160ms var(--gallery-ease);
@@ -212,6 +219,68 @@ onBeforeUnmount(hideTip)
 .rating-toggle,
 .rating-label .icon {
   color: var(--rating-ink);
+}
+
+/* Blurred: a faint version of the screentone over blurred previews
+   (post.vue) fills the toggle behind the icon. */
+.rating-toggle.is-blur {
+  background-image: radial-gradient(hsl(var(--neutral-light) / 26%) 0.75px, transparent 1.15px);
+  background-size: 4px 4px;
+  background-position: center;
+}
+
+/* Off: a diagonal strike, a little brighter than the faded icon. The icon is
+   masked away on both sides of the line with a soft edge, so the line never
+   touches it and reads as if it casts a shadow. */
+@property --strike {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.rating-glyph {
+  --strike: 0;
+  --strike-gap: calc(1.8px * var(--strike));
+  --strike-cut: rgb(0 0 0 / calc(1 - var(--strike)));
+  position: relative;
+  display: grid;
+  flex: none;
+  transition: --strike 220ms var(--gallery-ease);
+}
+
+.rating-glyph .icon {
+  -webkit-mask-image: linear-gradient(45deg,
+    #000 calc(50% - 4px),
+    var(--strike-cut) calc(50% - var(--strike-gap)),
+    var(--strike-cut) calc(50% + var(--strike-gap)),
+    #000 calc(50% + 4px));
+  mask-image: linear-gradient(45deg,
+    #000 calc(50% - 4px),
+    var(--strike-cut) calc(50% - var(--strike-gap)),
+    var(--strike-cut) calc(50% + var(--strike-gap)),
+    #000 calc(50% + 4px));
+}
+
+.is-off .rating-glyph {
+  --strike: 1;
+}
+
+.rating-strike {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: hsl(var(--neutral-light) / 75%);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 220ms var(--gallery-ease);
+}
+
+.is-off .rating-strike {
+  stroke-dashoffset: 0;
 }
 
 .rating-expand {
@@ -250,13 +319,13 @@ onBeforeUnmount(hideTip)
 @media (hover: hover) {
   .rating-toggle:hover,
   .rating-expand:hover {
-    background: hsl(var(--neutral-light) / 10%);
+    background-color: hsl(var(--neutral-light) / 10%);
   }
 }
 
 .rating-toggle:active,
 .rating-expand:active {
-  background: hsl(var(--neutral-light) / 16%);
+  background-color: hsl(var(--neutral-light) / 16%);
 }
 
 .rating-toggle:focus-visible,
@@ -296,6 +365,7 @@ onBeforeUnmount(hideTip)
 }
 
 .rating-options {
+  container-type: inline-size;
   display: grid;
   gap: 0.3rem;
 }
@@ -316,12 +386,44 @@ onBeforeUnmount(hideTip)
   font-weight: 700;
 }
 
+/* Only the selected state carries its name; the sliding selection reveals
+   it like a lens, and the other states keep just their eye icon. */
+.rating-modes > :not(.seg-thumb) {
+  min-width: var(--size-s);
+  padding-inline: 0.45rem;
+}
+
+.rating-modes > :not([aria-checked='true']) .mode-label {
+  display: none;
+}
+
+.rating-modes > [aria-checked='true'] .mode-label {
+  animation: mode-label-in 260ms var(--gallery-ease) 80ms backwards;
+}
+
+@keyframes mode-label-in {
+  from { opacity: 0; clip-path: inset(0 100% 0 0); }
+}
+
+/* In the narrow side panel the names alone fit beside the states. */
+@container (width < 16rem) {
+  .rating-label .rating-glyph {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rating-toggle,
   .rating-expand,
   .rating-expand svg,
-  .rating-tip {
+  .rating-tip,
+  .rating-glyph,
+  .rating-strike {
     transition: none;
+  }
+
+  .rating-modes .mode-label {
+    animation: none;
   }
 }
 </style>
