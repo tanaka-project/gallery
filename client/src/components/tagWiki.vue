@@ -565,7 +565,7 @@ defineExpose({ show })
   100% { opacity: 0; background-position: 120% 50%; }
 }
 
-.wiki-head, .wiki-actions { position: relative; z-index: 2; }
+.wiki-head, .wiki-actions { grid-column: 1; position: relative; z-index: 2; }
 .wiki-head {
   grid-row: 1;
   display: flex;
