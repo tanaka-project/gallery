@@ -1130,9 +1130,9 @@ the search in a new tab.
 **Changed (2026-12-08).** On artist tags the `?` is an info button (the
 `info` glyph in `components/tagGlyph.vue`, labelled "Artist info"). It opens
 the same card, which already shows the artist entry, so only the label and
-glyph changed. `displayTag` keeps underscores in tags with no letter or digit,
-such as `+_+` and `@_@`, since those are faces; it still shows spaces for every
-other tag. **Not yet checked** in a browser or on a phone.
+glyph changed. `displayTag` keeps underscores in tags that are one character, an
+underscore and one character, such as `+_+`, `@_@`, `o_o` and `6_9`, since
+those are faces; it still shows spaces for every other tag. **Not yet checked** in a browser or on a phone.
 
 The wiki is a card, not a route (`components/tagWiki.vue`). A card keeps the
 post, its zoom and the gallery return path in place, and wiki pages are
