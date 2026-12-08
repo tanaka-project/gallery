@@ -388,6 +388,13 @@ column stayed at its offset after the resolution click, and the note went from
 Sample to Original. **Open:** the scroll-to-stage path on a phone, and the
 line during a slow original download (the test original was cached).
 
+**Changed (2026-12-08).** Once the post has an original file of its own, the
+quality line is a button that switches between the sample and the original,
+the same action as the `v` key (`toggleOriginal`). It is not a button while
+the picture or the original is loading, or when the post has no separate
+original. The button keeps the paragraph's type, and its accessible name is
+the label plus the action. **Not yet checked** with touch, mouse or keyboard.
+
 **Changed (2026-12-06).** Click, double tap and the resolution button no
 longer toggle a fixed 2.5×. They step: **full size** loads the original and
 shows it at 100 %, one image pixel per device pixel (`width / (fitted width ×
@@ -1119,6 +1126,13 @@ search already has the tag, or its exclusion, the control is tinted and a
 click removes it (`toggleSearchTerm` in `modules/searchQuery.ts`, links in
 `modules/tagSearchLinks.ts`). They are router links, so a middle click opens
 the search in a new tab.
+
+**Changed (2026-12-08).** On artist tags the `?` is an info button (the
+`info` glyph in `components/tagGlyph.vue`, labelled "Artist info"). It opens
+the same card, which already shows the artist entry, so only the label and
+glyph changed. `displayTag` keeps underscores in tags with no letter or digit,
+such as `+_+` and `@_@`, since those are faces; it still shows spaces for every
+other tag. **Not yet checked** in a browser or on a phone.
 
 The wiki is a card, not a route (`components/tagWiki.vue`). A card keeps the
 post, its zoom and the gallery return path in place, and wiki pages are

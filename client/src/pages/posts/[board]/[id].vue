@@ -312,6 +312,12 @@ const quality = computed(() => {
   }
   return { state: 'sample', label: 'Preview' }
 })
+// The label switches between the sample and the original, as the v key does,
+// once the post has an original file of its own.
+const qualityToggle = computed(() => {
+  const files = post.value?.files
+  return Boolean(quality.value && quality.value.state !== 'loading' && files?.full && files.full !== image.value)
+})
 
 // The resolution button zooms the stage. Scroll to it only when the picture
 // is out of view: on desktop the stage is sticky and always in view, and
@@ -869,11 +875,21 @@ useShortcuts({
               <img :src="stepAction.icon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
             </button>
             <span v-else>{{ post.dimensions.width }} × {{ post.dimensions.height }}</span>
-            <p v-if="quality" class="post-quality" :class="`is-${quality.state}`" role="status">
+            <component
+              :is="qualityToggle ? 'button' : 'p'"
+              v-if="quality"
+              class="post-quality"
+              :class="`is-${quality.state}`"
+              :type="qualityToggle ? 'button' : undefined"
+              :role="qualityToggle ? undefined : 'status'"
+              :aria-label="qualityToggle ? `${quality.label}. ${quality.state === 'original' ? 'Show the sample' : 'Show the original'}` : undefined"
+              :title="qualityToggle ? (quality.state === 'original' ? 'Show the sample' : 'Show the original') : undefined"
+              @click="qualityToggle && toggleOriginal()"
+            >
               <Loader v-if="quality.state === 'loading'" size="0.95rem" />
               <span v-else class="quality-mark" aria-hidden="true" />
               {{ quality.label }}
-            </p>
+            </component>
           </div>
           <a v-if="full" :href="full" target="_blank" rel="noopener noreferrer">Original file <img :src="downloadIcon" alt=""></a>
         </div>
@@ -930,11 +946,11 @@ useShortcuts({
               <button
                 class="tag-tool tag-wiki-open"
                 type="button"
-                :aria-label="`Wiki: ${displayTag(tag)}`"
-                title="Wiki"
+                :aria-label="`${group.key === 'artist' ? 'Artist info' : 'Wiki'}: ${displayTag(tag)}`"
+                :title="group.key === 'artist' ? 'Artist info' : 'Wiki'"
                 aria-haspopup="dialog"
                 @click="tagWiki?.show(tag, group.key, $event.currentTarget as HTMLElement)"
-              ><TagGlyph name="wiki" /></button>
+              ><TagGlyph :name="group.key === 'artist' ? 'info' : 'wiki'" /></button>
               <RouterLink class="tag-name" :to="galleryLink(boardKey, { tags: tag })">{{ displayTag(tag) }}</RouterLink>
               <span class="tag-tools">
                 <RouterLink
@@ -1209,6 +1225,10 @@ useShortcuts({
   text-decoration: none;
 }
 .post-tools a:hover, .post-metadata a:hover, .post-tags a:hover { text-decoration: underline; }
+/* The quality line as a button keeps its paragraph type, not the button's. */
+.post-tools button.post-quality { gap: 0.45rem; margin: 0; color: hsl(var(--text-muted)); font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.post-tools button.post-quality.is-original { color: hsl(var(--primary-text)); }
+.post-tools button.post-quality:is(:hover, :focus-visible) { text-decoration: underline; }
 .post-actions {
   position: relative;
   display: grid;

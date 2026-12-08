@@ -34,8 +34,11 @@ export function tagName(value: string) {
   return value.startsWith('-') ? value.slice(1) : value
 }
 
+// Tags without a letter or digit, such as +_+ or @_@, are faces: their
+// underscores are the eyes and mouth, so they keep them.
 export function displayTag(value: string) {
-  return tagName(value).replaceAll('_', ' ')
+  const name = tagName(value)
+  return /[\p{L}\p{N}]/u.test(name) ? name.replaceAll('_', ' ') : name
 }
 
 export function canonicalTag(value: string, excluded = false) {

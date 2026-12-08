@@ -2,7 +2,7 @@
 // Small glyphs for the tag tools and the wiki card, drawn like the gallery
 // icons (round 2 px strokes), without a fill so they stay crisp at tag size.
 // Inline, so they take the control's colour.
-defineProps<{ name: 'wiki' | 'add' | 'exclude' | 'search' }>()
+defineProps<{ name: 'wiki' | 'info' | 'add' | 'exclude' | 'search' }>()
 </script>
 
 <template>
@@ -16,6 +16,10 @@ defineProps<{ name: 'wiki' | 'add' | 'exclude' | 'search' }>()
       <template v-if="name === 'wiki'">
         <path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.9-2.6 2.2-2.6 4" />
         <path d="M12 17.6v.01" stroke-width="2.4" />
+      </template>
+      <template v-else-if="name === 'info'">
+        <path d="M12 7.6v.01" stroke-width="2.4" />
+        <path d="M12 11.2v5.6" />
       </template>
       <path v-else-if="name === 'add'" d="M12 7.5v9M7.5 12h9" />
       <path v-else d="M7.5 12h9" />
