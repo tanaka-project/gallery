@@ -391,7 +391,12 @@ useShortcuts({
         <Loader />
         {{ loading === 'retrying' ? `Reconnecting to ${boardName}…` : loading === 'more' ? 'Loading more posts…' : 'Loading posts…' }}
       </p>
-      <div v-else-if="error" class="gallery-feedback" :class="{ 'gallery-feedback-initial': !entries.length }" role="alert">
+      <Oops v-else-if="error && !entries.length" class="gallery-feedback gallery-feedback-initial" :message="error" role="alert">
+        <button v-if="board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
+        <button v-if="errorAction === 'unlock'" type="button" class="button button-primary" @click="unlockAndRetry">Unlock board accounts</button>
+        <RouterLink v-else-if="errorAction === 'connect'" class="button button-primary" :to="{ name: 'profile/preference', hash: '#boards' }">Connect an account</RouterLink>
+      </Oops>
+      <div v-else-if="error" class="gallery-feedback" role="alert">
         <p>{{ error }}</p>
         <button v-if="board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
         <button v-if="errorAction === 'unlock'" type="button" class="button button-primary" @click="unlockAndRetry">Unlock board accounts</button>

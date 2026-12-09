@@ -791,10 +791,9 @@ useShortcuts({
       @pointerup="stagePointerUp"
     >
       <p v-if="loading" class="stage-message" role="status"><Loader size="3.5rem" /><span class="visually-hidden">Loading post…</span></p>
-      <div v-else-if="error" class="stage-message" role="alert">
-        <p>{{ error }}</p>
+      <Oops v-else-if="error" class="stage-message" :message="error" role="alert">
         <button v-if="error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
-      </div>
+      </Oops>
       <template v-else-if="post">
         <div class="post-ambient" :class="{ 'is-lit': ambient && !mediaFailed }" :style="ambient ? { background: ambient } : undefined" aria-hidden="true" />
         <div class="post-grain" :class="{ 'is-lit': ambient && !mediaFailed }" aria-hidden="true" />
