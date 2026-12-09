@@ -1403,9 +1403,10 @@ band and the fading tiles) meet, which is the tile's top edge: on a fractional
 pixel the seam is slightly transparent. The band now overlaps the fading layer
 by 2 px. The cutout is a `clip-path` polygon rather than a gradient mask (it
 was suspected first). The main line (parent to current, current to first
-child) is above the side branch, and runs as one gradient down to the first
-child's circle: the trunk is teal to `--rel-mid`, the first child's own stub
-continues from there to orange. **Open:** a 1 px step can show where the
+child) is above the side branch. Each trunk runs between the outer edge of the
+current post's frame and the next post, and its gradient (parent colour to
+child colour) finishes before the level where the side line turns, so solid
+orange meets the scrolling line. **Open:** a 1 px step can show where the
 static corner meets the scroller's line on fractional layouts; confirm the
 line and cutout on the real page. Real
 Danbooru and Konachan families, touch scrolling and the fade on a phone,

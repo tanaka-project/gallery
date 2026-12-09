@@ -211,12 +211,10 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
   --rel-parent: hsl(172 38% 56%);
   --rel-child: hsl(24 78% 61%);
   --g: 0.7rem;
-  --gv-n: 2.1;
-  --bus-n: 1.15;
+  --gv-n: 2.5;
+  --bus-n: 1.65;
   --gv: calc(var(--gv-n) * 1rem);
   --bus: calc(var(--bus-n) * 1rem);
-  /* The main line's colour where the branch leaves it, so the line below it continues the gradient. */
-  --rel-mid: color-mix(in srgb, var(--rel-parent) calc((1 - var(--bus-n) / var(--gv-n)) * 100%), var(--rel-child));
   --drop: calc(var(--gv) - var(--bus));
   --line: 3px;
   --elbow: 0.55rem;
@@ -276,9 +274,21 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
   left: calc(var(--size) / 2 - var(--line) / 2);
   z-index: 2;
   width: var(--line);
-  background: linear-gradient(to bottom, var(--rel-parent), var(--rel-child));
 }
-.rel-trunk-up { top: 0; height: var(--gv); }
+/* Each trunk runs between the outer edge of the current post's frame and the
+   next post, and finishes its gradient before the level where the side line
+   turns, so a solid child colour meets that line and the scrolling row. */
+.rel-trunk-up {
+  top: 0;
+  height: calc(var(--gv) - var(--frame) - var(--ring));
+  background: linear-gradient(to bottom, var(--rel-parent), var(--rel-child) calc(var(--bus) - var(--elbow)), var(--rel-child));
+}
+.rel-trunk-down {
+  top: calc(var(--frame) + var(--ring));
+  height: calc(var(--bus) - var(--frame) - var(--ring) + 1px);
+  background: linear-gradient(to bottom, var(--rel-parent), var(--rel-child) calc(var(--bus) - var(--elbow) - var(--frame) - var(--ring)), var(--rel-child));
+}
+
 /* Where a row's line leaves the trunk: it comes down the trunk from above and
    turns right at the bus level, as in a family tree. Siblings' line runs on to
    the scroller; the children's is only the corner, their own pieces go on. */
@@ -297,11 +307,6 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
 .rel-elbow.is-kids { width: calc(var(--elbow) + var(--line)); }
 
 .rel-kids { position: relative; }
-.rel-trunk-down {
-  top: 0;
-  height: calc(var(--bus) + 1px);
-  background: linear-gradient(to bottom, var(--rel-parent), var(--rel-mid));
-}
 
 /* A scrolling row. Its top padding is the gap that holds the line, which is
    why the line is drawn inside it and scrolls with the tiles. */
@@ -360,6 +365,6 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
   left: calc(var(--size) / 2 - var(--line) / 2);
   width: var(--line);
   border: 0;
-  background: linear-gradient(to bottom, var(--rel-mid), var(--rel-child));
+  background: var(--rel-child);
 }
 </style>
