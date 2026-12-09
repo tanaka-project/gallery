@@ -205,7 +205,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
 }
 
 /* Room for the current post's frame, which reaches past its tile. */
-.rel-box { padding: 0.6rem; }
+.rel-box { padding: 0.45rem; }
 
 .rel {
   --rel-parent: hsl(172 38% 56%);
@@ -214,13 +214,14 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
   --gv: 2.1rem;
   --bus: 1.15rem;
   --drop: calc(var(--gv) - var(--bus));
-  --line: 2px;
+  --line: 3px;
   --elbow: 0.55rem;
   --node-radius: 0.7rem;
-  --size: clamp(4.25rem, calc((100cqw - 1.2rem - 2 * var(--g)) / 3), 7.5rem);
+  --size: clamp(4.25rem, calc((100cqw - 0.9rem - 2 * var(--g)) / 3), 7.5rem);
   --glyph: calc(var(--size) * 0.125);
-  --frame: 0.2rem;
-  --ring: 0.3rem;
+  /* One width for the lines, the frame, the gap inside it and the connector cutout. */
+  --frame: var(--line);
+  --ring: var(--line);
   position: relative;
 }
 

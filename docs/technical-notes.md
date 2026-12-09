@@ -1375,8 +1375,10 @@ screen. **Layout:** one relative in all is drawn on one line, parent left,
 child right. Otherwise the parent is above the current post, the siblings
 beside it and the children below. The parent is teal with a rhombus connector
 and children are orange with circles. Only a direct relative carries a
-connector, and its tile has the matching cutout (a percent-based SVG mask, so
-it scales with the tile and shows the glass behind it). The current post has a
+connector, and its tile has the matching cutout (a CSS gradient mask, radial for
+the circle and a conic wedge for the rhombus, so the glass behind it shows
+through). One width (`--line`, 3 px) serves the lines, the current post's frame, the gap
+between frame and tile, and the cutout padding. The current post has a
 frame in its role colour, a gradient when it is both. Tiles are square and
 follow the rating blur; deleted, removed and hidden posts look as in the grid,
 and a parent the board does not return is a dashed "Not available" tile.

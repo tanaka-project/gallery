@@ -69,24 +69,30 @@ function open(event: MouseEvent) {
 .node-clip, .node-tile, .gone { display: block; width: 100%; height: 100%; }
 .node-tile { border-radius: var(--node-radius); }
 
-/* The tile is cut away where the glyph sits, so the connector reads as plugged
-   in. The shapes are in percent, so they scale with the tile. A real mask lets
-   the diagram's glass background show through the cutout. */
+/* The tile is cut away around the glyph by the same width as the diagram's
+   lines (--line), so the connector reads as plugged in. A real mask lets the
+   glass behind the diagram show through. A circle is a radial gradient. A
+   rhombus is a conic wedge from its inner corner, which the tile's own edge
+   cuts off; its half-diagonal grows by the padding times root two. */
+.node {
+  --cut-r: calc(var(--glyph) / 2 + var(--line));
+  --cut-d: calc(var(--glyph) * 0.5657 + var(--line) * 1.4142);
+}
 .has-circle-top .node-clip {
-  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0zM41 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0z'/%3E%3C/svg%3E");
+  -webkit-mask-image: radial-gradient(circle at 50% 0, transparent var(--cut-r), #000 calc(var(--cut-r) + 0.7px));
+  mask-image: radial-gradient(circle at 50% 0, transparent var(--cut-r), #000 calc(var(--cut-r) + 0.7px));
 }
 .has-circle-left .node-clip {
-  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0zM0 41a9 9 0 1 0 0 18a9 9 0 1 0 0-18z'/%3E%3C/svg%3E");
+  -webkit-mask-image: radial-gradient(circle at 0 50%, transparent var(--cut-r), #000 calc(var(--cut-r) + 0.7px));
+  mask-image: radial-gradient(circle at 0 50%, transparent var(--cut-r), #000 calc(var(--cut-r) + 0.7px));
 }
 .has-diamond-bottom .node-clip {
-  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0zM40 100L50 90L60 100L50 110z'/%3E%3C/svg%3E");
+  -webkit-mask-image: conic-gradient(from 135deg at 50% calc(100% - var(--cut-d)), transparent 0deg 89.6deg, #000 90.4deg 360deg);
+  mask-image: conic-gradient(from 135deg at 50% calc(100% - var(--cut-d)), transparent 0deg 89.6deg, #000 90.4deg 360deg);
 }
 .has-diamond-right .node-clip {
-  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0zM100 40L110 50L100 60L90 50z'/%3E%3C/svg%3E");
-}
-.has-circle-top .node-clip, .has-circle-left .node-clip, .has-diamond-bottom .node-clip, .has-diamond-right .node-clip {
-  -webkit-mask: var(--cut) center / 100% 100% no-repeat;
-  mask: var(--cut) center / 100% 100% no-repeat;
+  -webkit-mask-image: conic-gradient(from 45deg at calc(100% - var(--cut-d)) 50%, transparent 0deg 89.6deg, #000 90.4deg 360deg);
+  mask-image: conic-gradient(from 45deg at calc(100% - var(--cut-d)) 50%, transparent 0deg 89.6deg, #000 90.4deg 360deg);
 }
 
 .glyph {
