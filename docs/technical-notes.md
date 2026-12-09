@@ -1380,12 +1380,16 @@ it scales with the tile and shows the glass behind it). The current post has a
 frame in its role colour, a gradient when it is both. Tiles are square and
 follow the rating blur; deleted, removed and hidden posts look as in the grid,
 and a parent the board does not return is a dashed "Not available" tile.
-**Scrolling:** only the siblings and the children scroll sideways, with a fade
-at the edge. The parent and the current post stay in the first column, so every
+**Scrolling:** only the siblings and the children scroll sideways. A row fades
+at an edge by as much as it has scrolled away from it (up to 28 px, set as
+`--fs` and `--fe` from the scroll position), and the fade is a mask that skips
+the band above the tiles, so the line is never faded. The parent and the current post stay in the first column, so every
 line keeps its origin on screen. The lines are CSS only: each tile draws the
 stretch of line from the previous tile to itself and the drop into its own top,
-so nothing is measured and the line scrolls with the tiles. A rounded elbow
-turns only at the last tile. Rows are not capped, so a family of hundreds
+so nothing is measured and the line scrolls with the tiles. The line
+leaves the trunk with a corner that comes down from the parent (or from under
+the current post, for the children) and turns right; only the last tile turns
+a corner at the far end. Rows are not capped, so a family of hundreds
 paints hundreds of tiles; the board returns at most 200 per list and
 `complete: false` shows as "N+" in the summary. **Navigation:** a tile replaces
 the history entry, so Back still returns to the gallery; the grid handoff is

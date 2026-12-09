@@ -73,16 +73,16 @@ function open(event: MouseEvent) {
    in. The shapes are in percent, so they scale with the tile. A real mask lets
    the diagram's glass background show through the cutout. */
 .has-circle-top .node-clip {
-  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0zM39 0a11 11 0 1 0 22 0a11 11 0 1 0-22 0z'/%3E%3C/svg%3E");
+  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0zM41 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0z'/%3E%3C/svg%3E");
 }
 .has-circle-left .node-clip {
-  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0zM0 39a11 11 0 1 0 0 22a11 11 0 1 0 0-22z'/%3E%3C/svg%3E");
+  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0zM0 41a9 9 0 1 0 0 18a9 9 0 1 0 0-18z'/%3E%3C/svg%3E");
 }
 .has-diamond-bottom .node-clip {
-  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0zM36 100L50 86L64 100L50 114z'/%3E%3C/svg%3E");
+  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0zM40 100L50 90L60 100L50 110z'/%3E%3C/svg%3E");
 }
 .has-diamond-right .node-clip {
-  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0zM100 36L114 50L100 64L86 50z'/%3E%3C/svg%3E");
+  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0h100v100H0zM100 40L110 50L100 60L90 50z'/%3E%3C/svg%3E");
 }
 .has-circle-top .node-clip, .has-circle-left .node-clip, .has-diamond-bottom .node-clip, .has-diamond-right .node-clip {
   -webkit-mask: var(--cut) center / 100% 100% no-repeat;

@@ -8,7 +8,7 @@
 // the children slide past a shared line that is drawn along the row, one piece
 // per tile, so no line is ever measured.
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
-import { useIntersectionObserver, useScroll } from '@vueuse/core'
+import { useIntersectionObserver, useResizeObserver, useScroll } from '@vueuse/core'
 import RelationNode from '@/components/relationNode.vue'
 import type { Board } from '@/modules/boards'
 import type { Post, PostRelations } from '@/modules/safebooru'
@@ -86,20 +86,31 @@ const summary = computed(() => {
   return parts.join(' · ')
 })
 
-// Fades at the edges of a scrolling row say there is more beyond them.
+// A row fades out at an edge only as far as it has scrolled away from it, so
+// the fade rolls in with the position instead of appearing. The line above the
+// tiles is not faded (see the mask on .rel-scroll).
+const fadeLength = 28
 const siblingRow = ref<HTMLElement>()
 const childRow = ref<HTMLElement>()
 const siblingScroll = useScroll(siblingRow)
 const childScroll = useScroll(childRow)
+const measured = ref(0)
+useResizeObserver([siblingRow, childRow], () => { measured.value++ })
 watch([siblings, children, inline], async () => {
   await nextTick()
+  measured.value++
   siblingScroll.measure()
   childScroll.measure()
 })
-const fade = (scroll: typeof siblingScroll) => ({
-  'fade-start': !scroll.arrivedState.left,
-  'fade-end': !scroll.arrivedState.right
-})
+function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
+  void measured.value
+  const x = scroll.x.value
+  const room = row ? row.scrollWidth - row.clientWidth - x : 0
+  return {
+    '--fs': `${Math.min(Math.max(x, 0), fadeLength)}px`,
+    '--fe': `${Math.min(Math.max(room, 0), fadeLength)}px`
+  }
+}
 </script>
 
 <template>
@@ -158,7 +169,7 @@ const fade = (scroll: typeof siblingScroll) => ({
               <span class="rel-frame" aria-hidden="true" />
               <RelationNode :id="post.id" :board-key="boardKey" :post="post" role="Current post" current />
             </div>
-            <div v-if="siblings.length" ref="siblingRow" class="rel-scroll" :class="fade(siblingScroll)">
+            <div v-if="siblings.length" ref="siblingRow" class="rel-scroll" :style="fadeVars(siblingRow, siblingScroll)">
               <ul class="rel-track" aria-label="Siblings">
                 <li v-for="sibling in siblings" :key="sibling.id" class="rel-item">
                   <RelationNode :id="sibling.id" :board-key="boardKey" :post="sibling" role="Sibling" />
@@ -169,7 +180,8 @@ const fade = (scroll: typeof siblingScroll) => ({
 
           <div v-if="children.length" class="rel-kids">
             <span class="rel-trunk-down" aria-hidden="true" />
-            <div ref="childRow" class="rel-scroll" :class="fade(childScroll)">
+            <span class="rel-elbow is-kids" aria-hidden="true" />
+            <div ref="childRow" class="rel-scroll" :style="fadeVars(childRow, childScroll)">
               <ul class="rel-track" aria-label="Children">
                 <li v-for="(child, index) in children" :key="child.id" class="rel-item" :class="{ 'is-first': index === 0 }">
                   <RelationNode :id="child.id" :board-key="boardKey" :post="child" role="Child" glyph="circle-top" />
@@ -193,22 +205,22 @@ const fade = (scroll: typeof siblingScroll) => ({
 }
 
 /* Room for the current post's frame, which reaches past its tile. */
-.rel-box { padding: 0.45rem; }
+.rel-box { padding: 0.6rem; }
 
 .rel {
   --rel-parent: hsl(172 38% 56%);
   --rel-child: hsl(24 78% 61%);
   --g: 0.7rem;
-  --gv: 1.9rem;
-  --bus: 0.8rem;
+  --gv: 2.1rem;
+  --bus: 1.15rem;
   --drop: calc(var(--gv) - var(--bus));
   --line: 2px;
-  --elbow: 0.7rem;
+  --elbow: 0.55rem;
   --node-radius: 0.7rem;
-  --size: clamp(4.25rem, calc((100cqw - 0.9rem - 2 * var(--g)) / 3), 7.5rem);
-  --glyph: calc(var(--size) * 0.17);
+  --size: clamp(4.25rem, calc((100cqw - 1.2rem - 2 * var(--g)) / 3), 7.5rem);
+  --glyph: calc(var(--size) * 0.125);
   --frame: 0.2rem;
-  --ring: 0.17rem;
+  --ring: 0.3rem;
   position: relative;
 }
 
@@ -261,19 +273,22 @@ const fade = (scroll: typeof siblingScroll) => ({
   background: linear-gradient(to bottom, var(--rel-parent), var(--rel-child));
 }
 .rel-trunk-up { top: 0; height: var(--gv); }
-/* The elbow where the siblings' line leaves the trunk, over to the scroller. */
+/* Where a row's line leaves the trunk: it comes down the trunk from above and
+   turns right at the bus level, as in a family tree. Siblings' line runs on to
+   the scroller; the children's is only the corner, their own pieces go on. */
 .rel-elbow {
   position: absolute;
   z-index: 1;
-  top: var(--bus);
+  top: calc(var(--bus) - var(--elbow));
   left: calc(var(--size) / 2 - var(--line) / 2);
   width: calc(var(--size) / 2 + var(--g) + var(--line) / 2);
-  height: var(--elbow);
+  height: calc(var(--elbow) + var(--line));
   box-sizing: border-box;
-  border-top: var(--line) solid var(--rel-child);
   border-left: var(--line) solid var(--rel-child);
-  border-top-left-radius: var(--elbow);
+  border-bottom: var(--line) solid var(--rel-child);
+  border-bottom-left-radius: var(--elbow);
 }
+.rel-elbow.is-kids { width: calc(var(--elbow) + var(--line)); }
 
 .rel-kids { position: relative; }
 .rel-trunk-down { top: 0; height: calc(var(--bus) + var(--line)); }
@@ -291,17 +306,19 @@ const fade = (scroll: typeof siblingScroll) => ({
 }
 .rel-main > .rel-scroll { margin-left: var(--g); }
 .rel-scroll::-webkit-scrollbar { display: none; }
-.rel-scroll.fade-end {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.8rem), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 1.8rem), transparent);
-}
-.rel-scroll.fade-start {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 1.8rem);
-  mask-image: linear-gradient(to right, transparent, #000 1.8rem);
-}
-.rel-scroll.fade-start.fade-end {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 1.8rem, #000 calc(100% - 1.8rem), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 1.8rem, #000 calc(100% - 1.8rem), transparent);
+/* The top band (the line) is always opaque; the tiles below fade at the edges
+   by as much as the row has scrolled. */
+.rel-scroll {
+  --fs: 0px;
+  --fe: 0px;
+  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(to right, transparent, #000 var(--fs), #000 calc(100% - var(--fe)), transparent);
+  mask-image: linear-gradient(#000, #000), linear-gradient(to right, transparent, #000 var(--fs), #000 calc(100% - var(--fe)), transparent);
+  -webkit-mask-size: 100% var(--gv), 100% calc(100% - var(--gv));
+  mask-size: 100% var(--gv), 100% calc(100% - var(--gv));
+  -webkit-mask-position: 0 0, 0 100%;
+  mask-position: 0 0, 0 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
 
 .rel-track { display: flex; gap: var(--g); margin: 0; padding: 0; list-style: none; width: max-content; }
@@ -324,6 +341,11 @@ const fade = (scroll: typeof siblingScroll) => ({
   pointer-events: none;
 }
 .rel-item:last-child::before { border-top-right-radius: var(--elbow); }
+/* The static corner covers the first stretch of the children's line. */
+.rel-kids .rel-item:nth-child(2)::before {
+  left: calc(-1 * (var(--size) / 2 + var(--g)) + var(--elbow));
+  width: calc(var(--size) + var(--g) + var(--line) / 2 - var(--elbow));
+}
 .rel-item.is-first::before {
   left: calc(var(--size) / 2 - var(--line) / 2);
   width: 0;
