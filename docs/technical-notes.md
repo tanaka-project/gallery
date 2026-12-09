@@ -1397,10 +1397,17 @@ the history entry, so Back still returns to the gallery; the grid handoff is
 not updated, so Back does not morph into a tile and the a/d keys report the
 post is not in its list. `/dev/relations` (dev builds) draws every layout with
 made-up posts. **Verified:** typecheck, build and the dev page in Yab at
-1280 px, with the info column's 24 rem width and 21 rem. **Open:** the cutout first used a CSS gradient mask, which drew a stray line
-through the circle and a too-wide cutout on the real post page in Yab (not on
-`/dev/relations`, and the earlier SVG mask was fine), so it is a `clip-path`
-now; confirm on the real page. Real
+1280 px, with the info column's 24 rem width and 21 rem. **Changed (2026-12-10):** a thin line crossed each child's circle on the real
+post page in Yab. It sat where the scroller's two mask layers (the opaque line
+band and the fading tiles) meet, which is the tile's top edge: on a fractional
+pixel the seam is slightly transparent. The band now overlaps the fading layer
+by 2 px. The cutout is a `clip-path` polygon rather than a gradient mask (it
+was suspected first). The main line (parent to current, current to first
+child) is above the side branch, and runs as one gradient down to the first
+child's circle: the trunk is teal to `--rel-mid`, the first child's own stub
+continues from there to orange. **Open:** a 1 px step can show where the
+static corner meets the scroller's line on fractional layouts; confirm the
+line and cutout on the real page. Real
 Danbooru and Konachan families, touch scrolling and the fade on a phone,
 Safari's SVG mask, keyboard focus rings clipped at the scroller's edge, and
 the status card.

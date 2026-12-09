@@ -211,8 +211,12 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
   --rel-parent: hsl(172 38% 56%);
   --rel-child: hsl(24 78% 61%);
   --g: 0.7rem;
-  --gv: 2.1rem;
-  --bus: 1.15rem;
+  --gv-n: 2.1;
+  --bus-n: 1.15;
+  --gv: calc(var(--gv-n) * 1rem);
+  --bus: calc(var(--bus-n) * 1rem);
+  /* The main line's colour where the branch leaves it, so the line below it continues the gradient. */
+  --rel-mid: color-mix(in srgb, var(--rel-parent) calc((1 - var(--bus-n) / var(--gv-n)) * 100%), var(--rel-child));
   --drop: calc(var(--gv) - var(--bus));
   --line: 3px;
   --elbow: 0.55rem;
@@ -270,6 +274,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
 .rel-trunk-up, .rel-trunk-down {
   position: absolute;
   left: calc(var(--size) / 2 - var(--line) / 2);
+  z-index: 2;
   width: var(--line);
   background: linear-gradient(to bottom, var(--rel-parent), var(--rel-child));
 }
@@ -292,7 +297,11 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
 .rel-elbow.is-kids { width: calc(var(--elbow) + var(--line)); }
 
 .rel-kids { position: relative; }
-.rel-trunk-down { top: 0; height: calc(var(--bus) + var(--line)); }
+.rel-trunk-down {
+  top: 0;
+  height: calc(var(--bus) + 1px);
+  background: linear-gradient(to bottom, var(--rel-parent), var(--rel-mid));
+}
 
 /* A scrolling row. Its top padding is the gap that holds the line, which is
    why the line is drawn inside it and scrolls with the tiles. */
@@ -314,8 +323,8 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
   --fe: 0px;
   -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(to right, transparent, #000 var(--fs), #000 calc(100% - var(--fe)), transparent);
   mask-image: linear-gradient(#000, #000), linear-gradient(to right, transparent, #000 var(--fs), #000 calc(100% - var(--fe)), transparent);
-  -webkit-mask-size: 100% var(--gv), 100% calc(100% - var(--gv));
-  mask-size: 100% var(--gv), 100% calc(100% - var(--gv));
+  -webkit-mask-size: 100% calc(var(--gv) + 2px), 100% calc(100% - var(--gv));
+  mask-size: 100% calc(var(--gv) + 2px), 100% calc(100% - var(--gv));
   -webkit-mask-position: 0 0, 0 100%;
   mask-position: 0 0, 0 100%;
   -webkit-mask-repeat: no-repeat;
@@ -349,10 +358,8 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
 }
 .rel-item.is-first::before {
   left: calc(var(--size) / 2 - var(--line) / 2);
-  width: 0;
-  border-top: 0;
-  border-right: 0;
-  border-left: var(--line) solid var(--rel-child);
-  border-top-right-radius: 0;
+  width: var(--line);
+  border: 0;
+  background: linear-gradient(to bottom, var(--rel-mid), var(--rel-child));
 }
 </style>
