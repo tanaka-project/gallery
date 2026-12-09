@@ -1,3 +1,4 @@
+import { BoardHttpError, BoardNotFoundError } from 'zen-bridge'
 import { boardLabel, ensureBoard, postLink } from '@/modules/boards'
 import { thumbnail } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
@@ -63,15 +64,33 @@ export async function fetchPosts(items: AlbumItem[]) {
     const size = board.family === 'danbooru2' ? 30 : 1
     return Array.from({ length: Math.ceil(ids.length / size) }, async (_, index) => {
       const batch = ids.slice(index * size, (index + 1) * size)
-      const posts = board.family === 'danbooru2'
-        ? await board.posts([`id:${batch.join(',')}`], batch.length)
-        : [await board.post(batch[0])]
-      return posts.flatMap((post) => batch.includes(post.id) ? [[albumItemKey({ board: key, postId: post.id }), post] as const] : [])
+      const keyOf = (postId: number) => albumItemKey({ board: key, postId })
+      try {
+        // Danbooru leaves deleted posts out of a search unless asked.
+        const posts = board.family === 'danbooru2'
+          ? await board.posts([`id:${batch.join(',')}`, 'status:any'], batch.length)
+          : [await board.post(batch[0])]
+        const found = posts.filter((post) => batch.includes(post.id))
+        const seen = new Set(found.map((post) => post.id))
+        return {
+          found: found.map((post) => [keyOf(post.id), post] as const),
+          // A board that answered without a post no longer has it to show.
+          gone: batch.filter((postId) => !seen.has(postId)).map(keyOf)
+        }
+      } catch (error) {
+        if (error instanceof BoardNotFoundError || (error instanceof BoardHttpError && error.status === 404)) {
+          return { found: [], gone: batch.map(keyOf) }
+        }
+        throw error
+      }
     })
   }).flat()
   const results = await Promise.allSettled(requests)
+  const settled = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : [])
   return {
-    posts: Object.fromEntries(results.flatMap((result) => result.status === 'fulfilled' ? result.value : [])) as Record<string, Post>,
+    posts: Object.fromEntries(settled.flatMap((result) => result.found)) as Record<string, Post>,
+    /** Keys of posts the board answered for but no longer has. */
+    gone: settled.flatMap((result) => result.gone),
     failed: results.some((result) => result.status === 'rejected')
   }
 }

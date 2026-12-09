@@ -13,8 +13,10 @@ const { size, square, gap } = useGalleryLayout()
 const batch = 60
 
 // Posts load a batch at a time as the grid nears its end. A post that could
-// not be read is null until the next retry.
+// not be read is null until the next retry. One its board no longer has is
+// null as well, but retrying cannot bring it back, so it is also in `gone`.
 const posts = shallowRef<Record<string, Post | null>>({})
+const gone = shallowRef(new Set<string>())
 const limit = ref(batch)
 const loading = ref(false)
 const generation = ref(0)
@@ -24,7 +26,8 @@ const entries = computed<GalleryEntry[]>(() => shown.value.flatMap((item) => {
   const post = posts.value[albumItemKey(item)]
   return post ? [{ post, page: 1, board: item.board }] : []
 }))
-const unavailable = computed(() => shown.value.filter((item) => posts.value[albumItemKey(item)] === null))
+const unavailable = computed(() => shown.value.filter((item) => posts.value[albumItemKey(item)] === null && !gone.value.has(albumItemKey(item))))
+const removed = computed(() => shown.value.filter((item) => gone.value.has(albumItemKey(item))))
 const settled = computed(() => shown.value.every((item) => posts.value[albumItemKey(item)] !== undefined))
 
 // Returning from a post opened here scrolls back to it once its batch loads.
@@ -46,11 +49,12 @@ watch([shown, generation], async ([visible], _, onCleanup) => {
   }
   loading.value = true
   const before = entries.value.length
-  const result = await fetchPosts(missing).catch(() => ({ posts: {} as Record<string, Post> }))
+  const result = await fetchPosts(missing).catch(() => ({ posts: {} as Record<string, Post>, gone: [] as string[] }))
   if (!current) return
   const next = { ...posts.value }
   for (const item of missing) next[albumItemKey(item)] = result.posts[albumItemKey(item)] ?? null
   posts.value = next
+  gone.value = new Set([...gone.value, ...result.gone])
   loading.value = false
   // A batch that added nothing to the grid would not move it, so read on.
   if (entries.value.length === before) more()
@@ -90,6 +94,9 @@ function itemOf(entry: GalleryEntry) {
     <p v-if="unavailable.length && !loading" class="notice" role="status">
       {{ unavailable.length === 1 ? 'One post' : `${unavailable.length} posts` }} could not be loaded.
       <button type="button" class="button button-small" @click="retry">Try again</button>
+    </p>
+    <p v-if="removed.length && !loading" class="notice" role="status">
+      {{ removed.length === 1 ? 'One post is' : `${removed.length} posts are` }} no longer available on {{ removed.length === 1 ? 'its board' : 'their boards' }}.
     </p>
     <PostList
       v-if="entries.length"

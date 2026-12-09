@@ -64,6 +64,25 @@ function failed() {
   } else error.value = true
 }
 
+/** Danbooru keeps a deleted post's picture, so it stays and only reads as deleted. */
+const deletedShown = computed(() => props.data.state === 'deleted' && Boolean(source.value) && !error.value)
+
+/** What stands in for the picture, told apart so a takedown never reads as a broken link. */
+const placeholder = computed(() => {
+  const { state } = props.data
+  if (state === 'banned') return { text: 'Removed', hint: 'Removed from the board, for example at an artist\'s request' }
+  if (state === 'deleted') return { text: 'Deleted', hint: 'Deleted from the board' }
+  if (state === 'hidden') return { text: 'Hidden', hint: 'The board does not show this post to you' }
+  if (error.value) return { text: 'Can\'t load', hint: 'The picture did not load' }
+  return { text: 'No preview', hint: undefined }
+})
+
+const description = computed(() => {
+  const { state } = props.data
+  const suffix = state === 'deleted' ? ', deleted' : state === 'banned' ? ', removed' : state === 'hidden' ? ', hidden' : ''
+  return props.label ?? `Open post #${props.data.id}${suffix}`
+})
+
 const aspect = computed(() => {
   const { width, height } = props.data.dimensions
   return props.crop || !(width > 0 && height > 0) ? '1 / 1' : `${width} / ${height}`
@@ -77,7 +96,7 @@ const aspect = computed(() => {
       :href="props.href ?? href"
       :target="props.href ? '_blank' : undefined"
       :rel="props.href ? 'noopener noreferrer' : undefined"
-      :aria-label="props.label ?? `Open post #${props.data.id}`"
+      :aria-label="description"
       class="post-container"
       :style="{ aspectRatio: aspect }"
       @click="props.href ? undefined : props.navigate ? props.navigate($event) : navigate($event)"
@@ -103,11 +122,12 @@ const aspect = computed(() => {
         alt=""
         decoding="async"
         draggable="false"
-        :class="['post-image', { ready: loaded, 'post-image-censored': isCensored, 'is-fit': props.fit }]"
+        :class="['post-image', { ready: loaded, 'post-image-censored': isCensored, 'is-fit': props.fit, 'is-deleted': deletedShown }]"
         @load="loaded = true"
         @error="failed"
       >
-      <span v-else class="unavailable">Preview unavailable</span>
+      <span v-else class="unavailable" :title="placeholder.hint">{{ placeholder.text }}</span>
+      <span v-if="deletedShown" class="state-badge">Deleted</span>
       <span v-if="isCensored && source && !error" class="censor-tone" aria-hidden="true">
         <span class="censor-badge"><RatingStateIcon state="blur" /></span>
       </span>
@@ -231,6 +251,24 @@ const aspect = computed(() => {
   box-shadow: var(--glass-edge);
   color: hsl(var(--neutral-light));
   font-size: 0.8rem;
+}
+
+/* A deleted post keeps its picture, drawn quieter with a small label. */
+.post-image.is-deleted.ready { opacity: 0.5; }
+.state-badge {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: hsl(var(--compl-background) / 72%);
+  -webkit-backdrop-filter: blur(10px) saturate(1.6);
+  backdrop-filter: blur(10px) saturate(1.6);
+  box-shadow: var(--glass-edge);
+  color: hsl(var(--neutral-light));
+  font-size: 0.7rem;
+  line-height: 1.4;
+  pointer-events: none;
 }
 
 /* Where tiles have gaps and corners, a hairline frame; never a tint. */

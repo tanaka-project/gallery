@@ -1332,3 +1332,35 @@ the swipe right back is unchanged. **Verified:** typecheck and build only.
 outside the post zoom and the grid no longer zooms the page, the feel of the
 pull, and the morph back into the tile from a pulled picture.
 
+
+## Post states and removed posts
+
+**Added (2026-12-09).** Tiles used to say "Preview unavailable" for every
+post without a picture. The boards differ, so zen-bridge 2.1 reads a
+`Post.state` (`active`, `pending`, `flagged`, `deleted`, `banned`, `hidden`).
+**Danbooru:** a deleted post keeps its picture, so its tile shows it at half
+opacity with a "Deleted" badge. A banned post (a takedown, or an artist ban
+that `autoban` applies) loses `file_url`, `large_file_url`, `preview_file_url`
+and `md5` for anyone below approver but keeps the rest of its JSON, also for
+guests. It reads "Removed". A post with no media URLs that is neither banned
+nor deleted (a level or safe-mode block) reads "Hidden". The deletion reason
+is not on the post: `board.statusDetail(post)` reads the newest row of
+`/post_flags.json?search[category]=deleted&search[post_id]=ID`, whose own
+`category` says `rejected` for it, so only `reason` and `created_at` count.
+`/post_flags/ID.json` returns not found. The relay allows `/post_flags.json`.
+**Moebooru:** Konachan and its kin hide deleted posts from guests entirely,
+and the owner's signed-in `status:deleted` search also returned `[]`, so a
+deleted post is just not found there and no reason is available.
+`flag_detail.reason` is mapped in case another Moebooru board serves it.
+**Albums** keep Danbooru's batch lookup with `status:any`, so deleted posts
+stay. A post the board no longer returns (a 404, `BoardNotFoundError` from
+Moebooru, or one missing from a Danbooru batch) now reads "no longer
+available on its board" instead of "could not be loaded", and offers no retry.
+`board.family(post)` lists the parent and its children with one
+`parent:ID status:any` search; nothing uses it yet, the relations UI is
+still to be designed. **Verified:** typecheck, build, `go test`, and zen-bridge's
+own tests with fixtures. **Not verified:** live Danbooru responses (the sandbox's
+requests were challenged by Cloudflare); check a deleted post, a banned post and
+`post_flags` in the browser. **Open:** the tile placeholders on a phone, a
+placeholder tile for removed album items so they can still be taken out of the
+album, and the info-column card.

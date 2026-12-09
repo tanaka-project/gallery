@@ -47,6 +47,8 @@ func TestAllowedBoardPath(t *testing.T) {
 		{"danbooru2", "/media_assets/1.json", false},
 		{"danbooru2", "/tags.json", true},
 		{"danbooru2", "/artists.json", true},
+		{"danbooru2", "/post_flags.json", true},
+		{"moebooru", "/post_flags.json", false},
 		{"danbooru2", "/artists/1.json", false},
 		{"danbooru2", "/wiki_pages/1.json", false},
 		{"danbooru2", "/posts/../users.json", false},
