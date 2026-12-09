@@ -111,10 +111,12 @@ onBeforeUnmount(() => observer?.disconnect())
 </template>
 
 <style scoped>
-.oops {
+/* Doubled class: the pages pass their own feedback classes, whose gap would
+   otherwise compete with this one. */
+.oops.oops {
   display: grid;
   justify-items: center;
-  gap: 1rem;
+  gap: 0;
   width: 100%;
   max-width: 40rem;
   margin-inline: auto;
@@ -174,13 +176,14 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 .oops-message {
   max-width: 32rem;
-  margin: 0;
+  margin: 1.75rem 0 0;
   color: hsl(var(--neutral-light));
   font-size: 1rem;
   text-align: center;
   text-wrap: balance;
 }
 .oops-actions {
+  margin-top: 1.5rem;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
