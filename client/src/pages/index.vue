@@ -16,7 +16,8 @@ import { computed, inject, nextTick, ref, shallowRef, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
-import { boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
+import { accountHint, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
+import { requestUnlock } from '@/modules/vault'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordActivity, savedSearch } from '@/modules/activity'
 import { readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
@@ -39,6 +40,8 @@ const ended = ref(false)
 const canLoadEarlier = ref(false)
 const restore = ref<GalleryPosition>()
 const error = ref('')
+// What the banner offers beside the message: unlocking the vault or connecting an account.
+const errorAction = ref<'unlock' | 'connect'>()
 const { size: previewSize, square: cropped, gap } = useGalleryLayout()
 const settings = ref(false)
 const layoutButton = ref<HTMLButtonElement>()
@@ -105,6 +108,7 @@ function begin(page: number) {
   restore.value = undefined
   ended.value = false
   canLoadEarlier.value = false
+  errorAction.value = undefined
   error.value = board.value || resolving.value || !boards.value.length ? '' : 'Tanaka could not read this board.'
   loading.value = false
   failedDirection = 'initial'
@@ -117,6 +121,7 @@ watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVer
   if (available && key === loadedSignature && retry !== retryVersion && error.value) {
     retryVersion = retry
     error.value = ''
+    errorAction.value = undefined
     void load(failedDirection)
     return
   }
@@ -229,6 +234,7 @@ async function load(direction: Direction, attempt = 0, background = false) {
       return
     }
     failedDirection = direction
+    errorAction.value = accountHint(reason)
     const response = reason instanceof BoardHttpError ? reason : undefined
     const data = response?.data
     const message = data && typeof data === 'object' && 'message' in data ? data.message : undefined
@@ -239,6 +245,10 @@ async function load(direction: Direction, attempt = 0, background = false) {
         : `Could not load ${entries.value.length ? 'more posts' : 'posts'} from ${boardName.value}.`
   }
   loading.value = false
+}
+
+async function unlockAndRetry() {
+  if (await requestUnlock()) uiState.retryPosts()
 }
 
 function savePosition(position: GalleryPosition) {
@@ -384,6 +394,8 @@ useShortcuts({
       <div v-else-if="error" class="gallery-feedback" :class="{ 'gallery-feedback-initial': !entries.length }" role="alert">
         <p>{{ error }}</p>
         <button v-if="board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
+        <button v-if="errorAction === 'unlock'" type="button" class="button button-primary" @click="unlockAndRetry">Unlock board accounts</button>
+        <RouterLink v-else-if="errorAction === 'connect'" class="button button-primary" :to="{ name: 'profile/preference', hash: '#boards' }">Connect an account</RouterLink>
       </div>
       <p v-else-if="resolving" class="gallery-feedback gallery-feedback-initial" role="status">
         <Loader /> Connecting to the board…

@@ -807,6 +807,34 @@ Where each request runs depends on the board family:
   Moebooru's user search is a capped substring match, so a name missing from
   it is kept as typed. A wrong name or password fails on the first vote.
 
+**Changed (2026-12-09): signed reads.** A direct read of a board with a
+connected account uses that account when the vault is unlocked, which lifts
+the guest limits (more search tags, a higher rate limit). The client decrypts
+the secret for each read (`signedAdapter` in `modules/boards.ts`) and the
+adapter adds it to the query string: `login` and `api_key` for Danbooru,
+`login` and `password_hash` for Moebooru (`signIn` in `modules/safebooru.ts`).
+zen-bridge's own sign-in sends an `Authorization` header, which needs a CORS
+preflight, so it is not used. The Tanaka relay still reads anonymously, because
+the server never holds the key. A locked vault reads anonymously, and nothing
+prompts on the read itself.
+
+When a direct read is refused with 401, 403 or 422, the client decides what to
+offer, with no limits written into the code. A guest or locked-vault read of a
+board with an account asks to unlock (`requestUnlock`) and retries once as the
+account. If that is declined, or the board has no account yet, the gallery
+banner offers **Unlock board accounts** or **Connect an account**
+(`accountHint`, `pages/index.vue`). A refused signed read shows the board's own
+message, and a 401 or 403 offers to connect again. A 422 is not a CORS failure:
+a live Danbooru 3-tag search returns 422 with `access-control-allow-origin: *`
+and a JSON `message`, so the message is readable. A dummy key returns 401.
+
+**Verified.** The request builders were checked with a stubbed `fetch`: an
+anonymous Danbooru read is unchanged, a signed one adds `login` and `api_key`
+without an Authorization header, and Moebooru adds `login` and `password_hash`.
+Typecheck and build pass. **Remaining:** check the unlock prompt, the
+banner actions and the retry against a real account in the browser, including a
+locked vault on a new device, a declined unlock and a revoked key.
+
 With **Sync favorites** on, enabling it or **Sync now** imports up to 1000
 board favorites. Danbooru2 sends post IDs collected in the browser, and
 Moebooru uses `vote:3:{user}` read by the server. A Tanaka favorite change is

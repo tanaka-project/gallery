@@ -1,9 +1,9 @@
 import { computed, shallowRef, watch } from 'vue'
-import ZenBridge, { BoardNetworkError, Danbooru2, Moebooru, type BooruResult } from 'zen-bridge'
+import ZenBridge, { BoardHttpError, BoardNetworkError, Danbooru2, Moebooru, type BooruResult } from 'zen-bridge'
 import { DanbooruBoard, MoebooruBoard, type Post, type PostCursor } from '@/modules/safebooru'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
-import { loadVault, lockVault } from '@/modules/vault'
+import { loadVault, lockVault, openSecret, requestUnlock, vaultState } from '@/modules/vault'
 import { ratingTerms, type SearchFilters } from '@/modules/searchQuery'
 import type { Artist } from '@/modules/artistLinks'
 
@@ -163,6 +163,21 @@ export function wikiTitle(value: string) {
   return value.trim().toLowerCase().replace(/\s+/g, '_')
 }
 
+// A board refuses a read with 401 or 403 when the key is bad or revoked, and
+// with 422 when the query is past the limit for the caller (tags, for example).
+// Those statuses decide whether the page offers to unlock or connect an account.
+function refused(reason: unknown): reason is BoardHttpError {
+  return reason instanceof BoardHttpError && [401, 403, 422].includes(reason.status)
+}
+
+type AccountHint = 'unlock' | 'connect'
+const accountHints = new WeakMap<object, AccountHint>()
+
+/** What the user can do about a failed board read: unlock the vault or connect an account. */
+export function accountHint(reason: unknown): AccountHint | undefined {
+  return typeof reason === 'object' && reason !== null ? accountHints.get(reason) : undefined
+}
+
 // listed: the board is in the signed-in user's server list. Other boards relay
 // through the linked-board route, which also needs a Tanaka session.
 function connectBoard(definition: BoardDefinition, listed: boolean) {
@@ -174,13 +189,49 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
   const relay = listed || useAuthStore().user ? adapterFor(relayBase) : undefined
   const fromRelay = mediaFixer(relayBase, base)
 
+  // Direct reads use the account when the vault is unlocked, which lifts the
+  // board's guest limits. The relay has no key, so it always reads anonymously.
+  async function signedAdapter(): Promise<Adapter | undefined> {
+    const account = definition.account
+    const owner = useAuthStore().user?.id
+    if (!account || owner === undefined || vaultState.value !== 'unlocked') return undefined
+    try {
+      const adapter = adapterFor(base)
+      adapter.signIn(account.username, await openSecret(owner, key, account.secret))
+      return adapter
+    } catch {
+      return undefined
+    }
+  }
+
   async function read<T>(work: (adapter: Adapter) => Promise<T>, signal?: AbortSignal) {
     signal?.throwIfAborted()
     if (relay && relayed(key)) return { value: await work(relay), relayed: true }
+    const signed = await signedAdapter()
     try {
-      return { value: await work(direct), relayed: false }
+      return { value: await work(signed ?? direct), relayed: false }
     } catch (reason) {
       signal?.throwIfAborted()
+      if (refused(reason)) {
+        if (signed) {
+          // The account was refused: a bad key is worth reconnecting. A 422 is
+          // the account's own limit and is shown as it is.
+          if (reason.status !== 422) accountHints.set(reason, 'connect')
+          throw reason
+        }
+        const owner = useAuthStore().user
+        if (definition.account && owner && vaultState.value === 'locked') {
+          // The board refused the guest request. Unlock to retry as the account.
+          if (await requestUnlock()) {
+            const retry = await signedAdapter()
+            if (retry) return { value: await work(retry), relayed: false }
+          }
+          accountHints.set(reason, 'unlock')
+        } else if (owner && listed && canConnectAccount(definition)) {
+          accountHints.set(reason, 'connect')
+        }
+        throw reason
+      }
       if (!relay || !(reason instanceof BoardNetworkError)) throw reason
       rememberRelay(key)
       return { value: await work(relay), relayed: true }

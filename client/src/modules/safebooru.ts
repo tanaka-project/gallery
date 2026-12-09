@@ -43,7 +43,27 @@ const texts = (value: unknown) => Array.isArray(value) ? value.filter((item): it
 
 const moebooruTagCategories = [0, 1, 3, 4]
 
+// Signed reads add the account to the query string, as Tanaka's account
+// requests do. zen-bridge's own sign-in sends an Authorization header, which
+// needs a CORS preflight that the board does not answer for these requests.
+function withQuery(path: string, values: Record<string, string>) {
+  return path + (path.includes('?') ? '&' : '?') + new URLSearchParams(values).toString()
+}
+
 export class MoebooruBoard extends Moebooru {
+  // The stored secret is already the salted hash, so it is not hashed again.
+  private signedAs?: { login: string; hash: string }
+
+  /** Reads as this account. The hash is the one the board expects in password_hash. */
+  signIn(login: string, hash: string) {
+    this.signedAs = { login, hash }
+  }
+
+  protected async requestPath(uri: string) {
+    if (!this.signedAs) return super.requestPath(uri)
+    return withQuery(uri, { login: this.signedAs.login, password_hash: this.signedAs.hash })
+  }
+
   async suggestTags(term: string, signal?: AbortSignal): Promise<TagSuggestion[]> {
     const name = term.trim().toLowerCase().replace(/\s+/g, '_').replaceAll('*', '')
     if (name.length < 2) return []
@@ -77,6 +97,18 @@ export class MoebooruBoard extends Moebooru {
 }
 
 export class DanbooruBoard extends Danbooru2 {
+  private signedAs?: { login: string; apiKey: string }
+
+  /** Reads as this account with its API key, which the board applies to the request's permissions. */
+  signIn(login: string, apiKey: string) {
+    this.signedAs = { login, apiKey }
+  }
+
+  protected requestPath(path: string) {
+    if (!this.signedAs) return super.requestPath(path)
+    return withQuery(path, { login: this.signedAs.login, api_key: this.signedAs.apiKey })
+  }
+
   async artistEntry(name: string): Promise<Artist | undefined> {
     const query = new URLSearchParams({ 'search[name]': name, only: 'name,other_names,group_name,is_banned,is_deleted,urls' })
     const rows = await this.fetch('/artists.json?' + query)
