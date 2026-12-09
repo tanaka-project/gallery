@@ -2,7 +2,7 @@ import { Danbooru2, Moebooru, type Post, type PostCursor, type TagSuggestion } f
 import { ratingTerms, type SearchFilters, type SearchSort } from '@/modules/searchQuery'
 import { artistLinks, type Artist } from '@/modules/artistLinks'
 
-export type { Post, PostCursor, TagSuggestion } from 'zen-bridge'
+export type { Post, PostCursor, PostRelations, TagSuggestion } from 'zen-bridge'
 
 const danbooruOrder: Record<SearchSort, string> = {
   newest: '',

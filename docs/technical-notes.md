@@ -1356,11 +1356,43 @@ deleted post is just not found there and no reason is available.
 stay. A post the board no longer returns (a 404, `BoardNotFoundError` from
 Moebooru, or one missing from a Danbooru batch) now reads "no longer
 available on its board" instead of "could not be loaded", and offers no retry.
-`board.family(post)` lists the parent and its children with one
-`parent:ID status:any` search; nothing uses it yet, the relations UI is
-still to be designed. **Verified:** typecheck, build, `go test`, and zen-bridge's
+**Verified:** typecheck, build, `go test`, and zen-bridge's
 own tests with fixtures. **Not verified:** live Danbooru responses (the sandbox's
 requests were challenged by Cloudflare); check a deleted post, a banned post and
 `post_flags` in the browser. **Open:** the tile placeholders on a phone, a
 placeholder tile for removed album items so they can still be taken out of the
 album, and the info-column card.
+
+## Related posts diagram
+
+**Added (2026-12-10).** The post page's information column gets a "Related
+posts" section below Information when the post has a parent or children
+(`components/postRelations.vue`, nodes in `relationNode.vue`). `board.relations(post)`
+(zen-bridge 2.1) asks for `parent:PARENT status:any` (the parent and the
+siblings) and `parent:POST status:any` (the children) together, only when
+there is something to ask about, once the section is within 400 px of the
+screen. **Layout:** one relative in all is drawn on one line, parent left,
+child right. Otherwise the parent is above the current post, the siblings
+beside it and the children below. The parent is teal with a rhombus connector
+and children are orange with circles. Only a direct relative carries a
+connector, and its tile has the matching cutout (a percent-based SVG mask, so
+it scales with the tile and shows the glass behind it). The current post has a
+frame in its role colour, a gradient when it is both. Tiles are square and
+follow the rating blur; deleted, removed and hidden posts look as in the grid,
+and a parent the board does not return is a dashed "Not available" tile.
+**Scrolling:** only the siblings and the children scroll sideways, with a fade
+at the edge. The parent and the current post stay in the first column, so every
+line keeps its origin on screen. The lines are CSS only: each tile draws the
+stretch of line from the previous tile to itself and the drop into its own top,
+so nothing is measured and the line scrolls with the tiles. A rounded elbow
+turns only at the last tile. Rows are not capped, so a family of hundreds
+paints hundreds of tiles; the board returns at most 200 per list and
+`complete: false` shows as "N+" in the summary. **Navigation:** a tile replaces
+the history entry, so Back still returns to the gallery; the grid handoff is
+not updated, so Back does not morph into a tile and the a/d keys report the
+post is not in its list. `/dev/relations` (dev builds) draws every layout with
+made-up posts. **Verified:** typecheck, build and the dev page in Yab at
+1280 px, with the info column's 24 rem width and 21 rem. **Open:** real
+Danbooru and Konachan families, touch scrolling and the fade on a phone,
+Safari's SVG mask, keyboard focus rings clipped at the scroller's edge, and
+the status card.

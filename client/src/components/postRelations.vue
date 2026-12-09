@@ -1,0 +1,335 @@
+<script setup lang="ts">
+// A post's direct relatives as a small tree with the post in focus: its parent
+// above, then its own row (with its siblings), then its children. One relative
+// in all is drawn on a single line instead.
+//
+// Only leaves scroll. The parent and the current post stay in the first column
+// and never move, so every line keeps its origin on screen: the siblings and
+// the children slide past a shared line that is drawn along the row, one piece
+// per tile, so no line is ever measured.
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { useIntersectionObserver, useScroll } from '@vueuse/core'
+import RelationNode from '@/components/relationNode.vue'
+import type { Board } from '@/modules/boards'
+import type { Post, PostRelations } from '@/modules/safebooru'
+
+const props = defineProps<{
+  post: Post
+  boardKey: string
+  board?: Board
+  /** Relatives to draw as they are, without asking the board (the dev page). */
+  preset?: PostRelations
+}>()
+const emit = defineEmits<{ empty: [value: boolean] }>()
+
+const root = ref<HTMLElement>()
+const data = shallowRef<PostRelations>()
+const failed = ref(false)
+const near = ref(false)
+const key = computed(() => `${props.boardKey}:${props.post.id}`)
+let requested = ''
+
+// The board is asked once the section nears the screen, and again for each post.
+useIntersectionObserver(root, ([entry]) => { if (entry?.isIntersecting) near.value = true }, { rootMargin: '400px' })
+
+async function load() {
+  if (props.preset) {
+    data.value = props.preset
+    return
+  }
+  const wanted = key.value
+  if (!props.board || requested === wanted) return
+  requested = wanted
+  failed.value = false
+  try {
+    const result = await props.board.relations(props.post)
+    if (wanted === key.value) data.value = result
+  } catch {
+    if (wanted === key.value) {
+      failed.value = true
+      requested = ''
+    }
+  }
+}
+
+watch(key, () => {
+  data.value = undefined
+  failed.value = false
+  requested = ''
+})
+watch([near, key, () => props.preset, () => props.board], () => {
+  if (near.value || props.preset) void load()
+}, { immediate: true })
+
+const parentId = computed(() => props.post.parent)
+const parentPost = computed(() => data.value?.parent)
+const siblings = computed(() => data.value?.siblings ?? [])
+const children = computed(() => data.value?.children ?? [])
+const ready = computed(() => Boolean(data.value))
+const relativeCount = computed(() => (parentId.value === undefined ? 0 : 1) + siblings.value.length + children.value.length)
+/** One relative in all, or not yet known: the short single-line drawing. */
+const inline = computed(() => !ready.value || relativeCount.value === 1)
+/** In the single line the relative is the parent when that is the one connection. */
+const relativeIsParent = computed(() => ready.value ? parentId.value !== undefined : parentId.value !== undefined && !props.post.hasChildren)
+const hasChildren = computed(() => ready.value ? children.value.length > 0 : props.post.hasChildren === true)
+const role = computed(() => parentId.value !== undefined && hasChildren.value ? 'both' : parentId.value !== undefined ? 'child' : 'parent')
+
+watch([ready, relativeCount], () => emit('empty', ready.value && relativeCount.value === 0), { immediate: true })
+
+const plural = (count: number, one: string, many: string) => `${count}${data.value?.complete === false ? '+' : ''} ${count === 1 ? one : many}`
+const summary = computed(() => {
+  if (!ready.value) return failed.value ? '' : 'Loading related posts…'
+  const parts: string[] = []
+  if (parentId.value !== undefined) parts.push(`Child of #${parentId.value}`)
+  if (siblings.value.length) parts.push(plural(siblings.value.length, 'sibling', 'siblings'))
+  if (children.value.length) parts.push(`${parentId.value !== undefined ? 'has' : 'Parent of'} ${plural(children.value.length, 'child', 'children')}`)
+  return parts.join(' · ')
+})
+
+// Fades at the edges of a scrolling row say there is more beyond them.
+const siblingRow = ref<HTMLElement>()
+const childRow = ref<HTMLElement>()
+const siblingScroll = useScroll(siblingRow)
+const childScroll = useScroll(childRow)
+watch([siblings, children, inline], async () => {
+  await nextTick()
+  siblingScroll.measure()
+  childScroll.measure()
+})
+const fade = (scroll: typeof siblingScroll) => ({
+  'fade-start': !scroll.arrivedState.left,
+  'fade-end': !scroll.arrivedState.right
+})
+</script>
+
+<template>
+  <div ref="root" class="relations">
+    <p v-if="summary" class="rel-summary" role="status">{{ summary }}</p>
+    <p v-if="failed" class="rel-summary" role="status">
+      Related posts could not be loaded.
+      <button type="button" class="button button-small" @click="load">Try again</button>
+    </p>
+
+    <div v-if="!failed" class="rel-box">
+      <div class="rel" :class="`is-${role}`">
+        <!-- One relative: a single line, parent on the left. -->
+        <div v-if="inline" class="rel-inline" :class="{ 'parent-left': relativeIsParent }">
+          <div class="rel-current" :class="`is-${role}`">
+            <span class="rel-frame" aria-hidden="true" />
+            <RelationNode :id="post.id" :board-key="boardKey" :post="post" role="Current post" current />
+          </div>
+          <span class="rel-line" aria-hidden="true" />
+          <div class="rel-relative">
+            <RelationNode
+              v-if="relativeIsParent"
+              :id="parentId!"
+              :board-key="boardKey"
+              :post="parentPost"
+              :pending="!ready"
+              role="Parent"
+              glyph="diamond-right"
+            />
+            <RelationNode
+              v-else
+              :id="children[0]?.id ?? 0"
+              :board-key="boardKey"
+              :post="children[0]"
+              :pending="!ready"
+              role="Child"
+              glyph="circle-left"
+            />
+          </div>
+        </div>
+
+        <!-- Several: parent above, the post with its siblings, its children below. -->
+        <template v-else>
+          <ul v-if="parentId !== undefined" class="rel-solo" aria-label="Parent">
+            <li>
+              <RelationNode :id="parentId" :board-key="boardKey" :post="parentPost" role="Parent" glyph="diamond-bottom" />
+            </li>
+          </ul>
+
+          <div class="rel-main" :class="{ 'no-parent': parentId === undefined }">
+            <template v-if="parentId !== undefined">
+              <span class="rel-trunk-up" aria-hidden="true" />
+              <span v-if="siblings.length" class="rel-elbow" aria-hidden="true" />
+            </template>
+            <div class="rel-current" :class="`is-${role}`">
+              <span class="rel-frame" aria-hidden="true" />
+              <RelationNode :id="post.id" :board-key="boardKey" :post="post" role="Current post" current />
+            </div>
+            <div v-if="siblings.length" ref="siblingRow" class="rel-scroll" :class="fade(siblingScroll)">
+              <ul class="rel-track" aria-label="Siblings">
+                <li v-for="sibling in siblings" :key="sibling.id" class="rel-item">
+                  <RelationNode :id="sibling.id" :board-key="boardKey" :post="sibling" role="Sibling" />
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div v-if="children.length" class="rel-kids">
+            <span class="rel-trunk-down" aria-hidden="true" />
+            <div ref="childRow" class="rel-scroll" :class="fade(childScroll)">
+              <ul class="rel-track" aria-label="Children">
+                <li v-for="(child, index) in children" :key="child.id" class="rel-item" :class="{ 'is-first': index === 0 }">
+                  <RelationNode :id="child.id" :board-key="boardKey" :post="child" role="Child" glyph="circle-top" />
+                </li>
+              </ul>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.relations { container-type: inline-size; }
+
+.rel-summary {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  color: hsl(var(--neutral-light) / 68%);
+}
+
+/* Room for the current post's frame, which reaches past its tile. */
+.rel-box { padding: 0.45rem; }
+
+.rel {
+  --rel-parent: hsl(172 38% 56%);
+  --rel-child: hsl(24 78% 61%);
+  --g: 0.7rem;
+  --gv: 1.9rem;
+  --bus: 0.8rem;
+  --drop: calc(var(--gv) - var(--bus));
+  --line: 2px;
+  --elbow: 0.7rem;
+  --node-radius: 0.7rem;
+  --size: clamp(4.25rem, calc((100cqw - 0.9rem - 2 * var(--g)) / 3), 7.5rem);
+  --glyph: calc(var(--size) * 0.17);
+  --frame: 0.2rem;
+  --ring: 0.17rem;
+  position: relative;
+}
+
+/* The current post: framed in its role colour, as a gradient when it is both,
+   with the colours where the lines arrive (child end up, parent end down). */
+.rel-current { position: relative; z-index: 2; flex: 0 0 var(--size); width: var(--size); height: var(--size); }
+.rel-frame {
+  position: absolute;
+  inset: calc(-1 * (var(--frame) + var(--ring)));
+  border-radius: calc(var(--node-radius) + var(--frame) + var(--ring));
+  background: var(--rel-parent);
+}
+.rel-frame::after {
+  content: '';
+  position: absolute;
+  inset: var(--frame);
+  border-radius: calc(var(--node-radius) + var(--ring));
+  background: hsl(var(--compl-background));
+}
+.rel-current.is-child .rel-frame { background: var(--rel-child); }
+.rel-current.is-both .rel-frame { background: linear-gradient(to bottom, var(--rel-child), var(--rel-parent)); }
+.rel-current > :not(.rel-frame) { position: relative; }
+
+.rel-solo { display: block; margin: 0; padding: 0; list-style: none; }
+.rel-solo > li { width: var(--size); }
+
+/* One line: parent, connector, child. */
+.rel-inline { display: flex; align-items: center; }
+.rel-inline .rel-line {
+  order: 2;
+  flex: 0 0 calc(var(--size) * 0.55);
+  height: var(--line);
+  background: linear-gradient(to right, var(--rel-parent), var(--rel-child));
+}
+.rel-inline .rel-current { order: 1; }
+.rel-inline .rel-relative { order: 3; }
+.rel-inline.parent-left .rel-current { order: 3; }
+.rel-inline.parent-left .rel-relative { order: 1; }
+
+/* The current post's row: it is fixed, the siblings scroll beside it. The gap
+   above it holds the line down from the parent. */
+.rel-main { position: relative; display: flex; align-items: flex-start; }
+.rel-main > .rel-current { margin-top: var(--gv); }
+.rel-main.no-parent > .rel-current { margin-top: 0; }
+
+.rel-trunk-up, .rel-trunk-down {
+  position: absolute;
+  left: calc(var(--size) / 2 - var(--line) / 2);
+  width: var(--line);
+  background: linear-gradient(to bottom, var(--rel-parent), var(--rel-child));
+}
+.rel-trunk-up { top: 0; height: var(--gv); }
+/* The elbow where the siblings' line leaves the trunk, over to the scroller. */
+.rel-elbow {
+  position: absolute;
+  z-index: 1;
+  top: var(--bus);
+  left: calc(var(--size) / 2 - var(--line) / 2);
+  width: calc(var(--size) / 2 + var(--g) + var(--line) / 2);
+  height: var(--elbow);
+  box-sizing: border-box;
+  border-top: var(--line) solid var(--rel-child);
+  border-left: var(--line) solid var(--rel-child);
+  border-top-left-radius: var(--elbow);
+}
+
+.rel-kids { position: relative; }
+.rel-trunk-down { top: 0; height: calc(var(--bus) + var(--line)); }
+
+/* A scrolling row. Its top padding is the gap that holds the line, which is
+   why the line is drawn inside it and scrolls with the tiles. */
+.rel-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding: var(--gv) 0 0.45rem;
+}
+.rel-main > .rel-scroll { margin-left: var(--g); }
+.rel-scroll::-webkit-scrollbar { display: none; }
+.rel-scroll.fade-end {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.8rem), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.8rem), transparent);
+}
+.rel-scroll.fade-start {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 1.8rem);
+  mask-image: linear-gradient(to right, transparent, #000 1.8rem);
+}
+.rel-scroll.fade-start.fade-end {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 1.8rem, #000 calc(100% - 1.8rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 1.8rem, #000 calc(100% - 1.8rem), transparent);
+}
+
+.rel-track { display: flex; gap: var(--g); margin: 0; padding: 0; list-style: none; width: max-content; }
+.rel-item { position: relative; flex: 0 0 var(--size); scroll-snap-align: start; }
+
+/* Each tile draws the stretch of line from the one before it to itself, and
+   the drop into its own top. The last one turns the corner, the rest pass the
+   line on. */
+.rel-item::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: calc(-1 * var(--drop));
+  height: var(--drop);
+  left: calc(-1 * (var(--size) / 2 + var(--g)));
+  width: calc(var(--size) + var(--g) + var(--line) / 2);
+  box-sizing: border-box;
+  border-top: var(--line) solid var(--rel-child);
+  border-right: var(--line) solid var(--rel-child);
+  pointer-events: none;
+}
+.rel-item:last-child::before { border-top-right-radius: var(--elbow); }
+.rel-item.is-first::before {
+  left: calc(var(--size) / 2 - var(--line) / 2);
+  width: 0;
+  border-top: 0;
+  border-right: 0;
+  border-left: var(--line) solid var(--rel-child);
+  border-top-right-radius: 0;
+}
+</style>

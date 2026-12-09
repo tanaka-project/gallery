@@ -251,6 +251,17 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
       return result.relayed ? fromRelay(result.value) : result.value
     },
     posts: (tags: string[], limit: number) => readPosts((adapter) => adapter.posts({ tags, limit })),
+    /** A post's parent, siblings and children. */
+    async relations(post: Post) {
+      const { value, relayed } = await read((adapter) => adapter.relations(post))
+      if (!relayed) return value
+      return {
+        ...value,
+        parent: value.parent && fromRelay(value.parent),
+        siblings: value.siblings.map(fromRelay),
+        children: value.children.map(fromRelay)
+      }
+    },
     postUrl: (postId: number) => base + (danbooru ? '/posts/' : '/post/show/') + postId,
     wikiUrl: (title: string) => base + (danbooru ? '/wiki_pages/' : '/wiki/show?title=') + encodeURIComponent(title),
     /** The wiki page titled exactly like the tag, or undefined when the board has none. */
@@ -345,6 +356,7 @@ const everywhere = computed(() => {
     aggregate: true,
     post: (): Promise<Post> => Promise.reject(new Error('Open a post from its own board.')),
     posts: async (): Promise<Post[]> => [],
+    relations: async () => ({ siblings: [] as Post[], children: [] as Post[], complete: true }),
     postUrl: () => '',
     wikiUrl: () => '',
     wiki: async () => undefined,

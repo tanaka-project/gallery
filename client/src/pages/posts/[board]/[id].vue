@@ -13,6 +13,7 @@ import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
+import PostRelations from '@/components/postRelations.vue'
 import { ensureBoard, galleryLink, needsSignInToRead, postLink, resolveBoard } from '@/modules/boards'
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
@@ -72,6 +73,7 @@ function searchLabel(tag: string, excluded: boolean) {
 
 const boardName = computed(() => board.value?.label ?? boardKey.value.replaceAll('~', '/'))
 const post = ref<Post>()
+const relationsEmpty = ref(false)
 const loading = ref(false)
 const error = ref('')
 const retry = ref(0)
@@ -936,6 +938,11 @@ useShortcuts({
           </div>
           <a v-if="source" :href="source.href" target="_blank" rel="noopener noreferrer">{{ source.hostname.replace(/^www\./, '') }} <img :src="sourceIcon" alt=""></a>
         </div>
+
+        <template v-if="post.parent !== undefined || post.hasChildren">
+          <h2 v-show="!relationsEmpty" class="grad-type">Related posts</h2>
+          <PostRelations v-show="!relationsEmpty" :post="post" :board-key="boardKey" :board="board" @empty="relationsEmpty = $event" />
+        </template>
 
         <h2 v-if="tagGroups.length" class="grad-type">Tags</h2>
         <section v-for="group in tagGroups" :key="group.key" class="tag-group" :aria-labelledby="`tags-${group.key}`">

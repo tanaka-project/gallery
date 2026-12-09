@@ -22,7 +22,10 @@ export const router = createRouter({
     { path: '/posts/:id(\\d+)', redirect: legacyPost },
     // Every control in every state, for checking the design system while developing.
     ...(import.meta.env.DEV
-      ? [{ path: '/dev/controls', component: () => import('@/devtools/ControlMatrix.vue'), meta: { title: 'Controls', requiresAuth: false } }]
+      ? [
+        { path: '/dev/controls', component: () => import('@/devtools/ControlMatrix.vue'), meta: { title: 'Controls', requiresAuth: false } },
+        { path: '/dev/relations', component: () => import('@/devtools/RelationsMatrix.vue'), meta: { title: 'Relations', requiresAuth: false } }
+      ]
       : []),
   ],
   scrollBehavior(to, from, savedPosition) {
