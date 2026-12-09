@@ -1375,9 +1375,8 @@ screen. **Layout:** one relative in all is drawn on one line, parent left,
 child right. Otherwise the parent is above the current post, the siblings
 beside it and the children below. The parent is teal with a rhombus connector
 and children are orange with circles. Only a direct relative carries a
-connector, and its tile has the matching cutout (a CSS gradient mask, radial for
-the circle and a conic wedge for the rhombus, so the glass behind it shows
-through). One width (`--line`, 3 px) serves the lines, the current post's frame, the gap
+connector, and its tile has the matching cutout (a `clip-path` polygon: a half-circle in
+sixteen steps for a child, a half-rhombus for the parent). One width (`--line`, 3 px) serves the lines, the current post's frame, the gap
 between frame and tile, and the cutout padding. The current post has a
 frame in its role colour, a gradient when it is both. Tiles are square and
 follow the rating blur; deleted, removed and hidden posts look as in the grid,
@@ -1398,7 +1397,10 @@ the history entry, so Back still returns to the gallery; the grid handoff is
 not updated, so Back does not morph into a tile and the a/d keys report the
 post is not in its list. `/dev/relations` (dev builds) draws every layout with
 made-up posts. **Verified:** typecheck, build and the dev page in Yab at
-1280 px, with the info column's 24 rem width and 21 rem. **Open:** real
+1280 px, with the info column's 24 rem width and 21 rem. **Open:** the cutout first used a CSS gradient mask, which drew a stray line
+through the circle and a too-wide cutout on the real post page in Yab (not on
+`/dev/relations`, and the earlier SVG mask was fine), so it is a `clip-path`
+now; confirm on the real page. Real
 Danbooru and Konachan families, touch scrolling and the fade on a phone,
 Safari's SVG mask, keyboard focus rings clipped at the scroller's edge, and
 the status card.

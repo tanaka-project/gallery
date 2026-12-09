@@ -41,6 +41,11 @@ const cases: { title: string; post: Post; preset?: Relations }[] = [
       fake(704, { rating: 'explicit' })
     ], [])
   },
+  {
+    title: 'Blurred ratings under connectors',
+    post: fake(750, { parent: 749, hasChildren: true, rating: 'explicit' }),
+    preset: family(fake(749, { rating: 'questionable' }), [fake(751, { rating: 'explicit' })], [fake(752, { rating: 'explicit' }), fake(753, { rating: 'questionable' })])
+  },
   { title: 'Loading (one line, then it may grow)', post: fake(800, { parent: 799 }) },
   { title: 'Parent gone, the only relative', post: fake(900, { parent: 899 }), preset: family(undefined, [], []) }
 ]

@@ -70,29 +70,20 @@ function open(event: MouseEvent) {
 .node-tile { border-radius: var(--node-radius); }
 
 /* The tile is cut away around the glyph by the same width as the diagram's
-   lines (--line), so the connector reads as plugged in. A real mask lets the
-   glass behind the diagram show through. A circle is a radial gradient. A
-   rhombus is a conic wedge from its inner corner, which the tile's own edge
-   cuts off; its half-diagonal grows by the padding times root two. */
+   lines (--line), so the connector reads as plugged in. It is a clip-path
+   polygon, which every engine draws the same way: a half-circle (sixteen
+   steps) for a child, a half-rhombus for the parent. */
 .node {
   --cut-r: calc(var(--glyph) / 2 + var(--line));
   --cut-d: calc(var(--glyph) * 0.5657 + var(--line) * 1.4142);
 }
-.has-circle-top .node-clip {
-  -webkit-mask-image: radial-gradient(circle at 50% 0, transparent var(--cut-r), #000 calc(var(--cut-r) + 0.7px));
-  mask-image: radial-gradient(circle at 50% 0, transparent var(--cut-r), #000 calc(var(--cut-r) + 0.7px));
-}
-.has-circle-left .node-clip {
-  -webkit-mask-image: radial-gradient(circle at 0 50%, transparent var(--cut-r), #000 calc(var(--cut-r) + 0.7px));
-  mask-image: radial-gradient(circle at 0 50%, transparent var(--cut-r), #000 calc(var(--cut-r) + 0.7px));
-}
+.has-circle-top .node-clip { clip-path: polygon(0 0, calc(50% - var(--cut-r) * 1) 0, calc(50% - var(--cut-r) * 0.9808) calc(var(--cut-r) * 0.1951), calc(50% - var(--cut-r) * 0.9239) calc(var(--cut-r) * 0.3827), calc(50% - var(--cut-r) * 0.8315) calc(var(--cut-r) * 0.5556), calc(50% - var(--cut-r) * 0.7071) calc(var(--cut-r) * 0.7071), calc(50% - var(--cut-r) * 0.5556) calc(var(--cut-r) * 0.8315), calc(50% - var(--cut-r) * 0.3827) calc(var(--cut-r) * 0.9239), calc(50% - var(--cut-r) * 0.1951) calc(var(--cut-r) * 0.9808), 50% calc(var(--cut-r) * 1), calc(50% + var(--cut-r) * 0.1951) calc(var(--cut-r) * 0.9808), calc(50% + var(--cut-r) * 0.3827) calc(var(--cut-r) * 0.9239), calc(50% + var(--cut-r) * 0.5556) calc(var(--cut-r) * 0.8315), calc(50% + var(--cut-r) * 0.7071) calc(var(--cut-r) * 0.7071), calc(50% + var(--cut-r) * 0.8315) calc(var(--cut-r) * 0.5556), calc(50% + var(--cut-r) * 0.9239) calc(var(--cut-r) * 0.3827), calc(50% + var(--cut-r) * 0.9808) calc(var(--cut-r) * 0.1951), calc(50% + var(--cut-r) * 1) 0, 100% 0, 100% 100%, 0 100%); }
+.has-circle-left .node-clip { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 calc(50% + var(--cut-r) * 1), calc(var(--cut-r) * 0.1951) calc(50% + var(--cut-r) * 0.9808), calc(var(--cut-r) * 0.3827) calc(50% + var(--cut-r) * 0.9239), calc(var(--cut-r) * 0.5556) calc(50% + var(--cut-r) * 0.8315), calc(var(--cut-r) * 0.7071) calc(50% + var(--cut-r) * 0.7071), calc(var(--cut-r) * 0.8315) calc(50% + var(--cut-r) * 0.5556), calc(var(--cut-r) * 0.9239) calc(50% + var(--cut-r) * 0.3827), calc(var(--cut-r) * 0.9808) calc(50% + var(--cut-r) * 0.1951), calc(var(--cut-r) * 1) 50%, calc(var(--cut-r) * 0.9808) calc(50% - var(--cut-r) * 0.1951), calc(var(--cut-r) * 0.9239) calc(50% - var(--cut-r) * 0.3827), calc(var(--cut-r) * 0.8315) calc(50% - var(--cut-r) * 0.5556), calc(var(--cut-r) * 0.7071) calc(50% - var(--cut-r) * 0.7071), calc(var(--cut-r) * 0.5556) calc(50% - var(--cut-r) * 0.8315), calc(var(--cut-r) * 0.3827) calc(50% - var(--cut-r) * 0.9239), calc(var(--cut-r) * 0.1951) calc(50% - var(--cut-r) * 0.9808), 0 calc(50% - var(--cut-r) * 1)); }
 .has-diamond-bottom .node-clip {
-  -webkit-mask-image: conic-gradient(from 135deg at 50% calc(100% - var(--cut-d)), transparent 0deg 89.6deg, #000 90.4deg 360deg);
-  mask-image: conic-gradient(from 135deg at 50% calc(100% - var(--cut-d)), transparent 0deg 89.6deg, #000 90.4deg 360deg);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, calc(50% + var(--cut-d)) 100%, 50% calc(100% - var(--cut-d)), calc(50% - var(--cut-d)) 100%, 0 100%);
 }
 .has-diamond-right .node-clip {
-  -webkit-mask-image: conic-gradient(from 45deg at calc(100% - var(--cut-d)) 50%, transparent 0deg 89.6deg, #000 90.4deg 360deg);
-  mask-image: conic-gradient(from 45deg at calc(100% - var(--cut-d)) 50%, transparent 0deg 89.6deg, #000 90.4deg 360deg);
+  clip-path: polygon(0 0, 100% 0, 100% calc(50% - var(--cut-d)), calc(100% - var(--cut-d)) 50%, 100% calc(50% + var(--cut-d)), 100% 100%, 0 100%);
 }
 
 .glyph {
