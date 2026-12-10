@@ -1161,7 +1161,7 @@ useShortcuts({
   transform-origin: 0 0;
   transition: transform 260ms cubic-bezier(0.2, 0.75, 0.22, 1),
     translate 320ms cubic-bezier(0.2, 0.75, 0.22, 1), scale 320ms cubic-bezier(0.2, 0.75, 0.22, 1);
-  will-change: transform;
+  /*will-change: transform;*/
 }
 /* Pulling the picture down follows the finger and dims the stage toward the
    page behind it; letting go short of leaving springs both back. */
