@@ -1479,3 +1479,18 @@ and `go test ./...` pass. **Open:** on a physical iPhone, scroll a grid of
 blurred tiles and a whole-picture preview, and compare the scroll and the
 badge look with the previous glass; the look change is intended but not yet
 seen on a device.
+
+**Changed (2026-12-10), blurred tiles wait for the pointer.** A censored tile
+(`post.vue`) first loads its preview, not its sample. When the pointer rests on
+it for 250ms, the sample is fetched into the browser cache with `new Image()`;
+the tile then swaps to it, before the existing 520ms hover reveal. A sweep
+across the grid cancels the timer and loads nothing. Revealing via Show
+blurred or changing the ratings also loads the sample through the normal
+path. Reason: on Danbooru the sample of a small PNG is the original file
+itself (`large_file_url` equals `file_url`), so hidden tiles of those posts
+were downloading whole originals.
+**Implemented** in `post.vue`. **Verified:** `npm run typecheck` and
+`npm run build` pass. **Open:** on a phone, check that the preview-to-sample
+swap on hover causes no visible flash or blank frame, that touch taps reveal
+as before, and that a hover on a blurred preview of a large image still looks
+acceptable at 2× density.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { Fidelity, CensorCriteria } from '@/types/common'
 import type { Post } from '@/modules/safebooru'
@@ -50,13 +50,47 @@ const isCensored = computed(() => {
 const sampleFailed = ref(false)
 const loaded = ref(false)
 const error = ref(false)
-const source = computed(() => {
-  const preferred = props.data.files[props.fidelity]
-  return !sampleFailed.value && preferred && !/\.(?:mp4|webm)(?:[?#]|$)/i.test(preferred)
-    ? preferred : props.data.files.preview
+// A blurred tile loads only its preview until the pointer rests on it, so a
+// grid of hidden pictures never downloads the larger sample. Once that
+// sample has been fetched in the background, the tile swaps to it.
+const sampleReady = ref(false)
+const restingOn = ref(false)
+let restTimer: ReturnType<typeof setTimeout> | undefined
+const preferred = computed(() => {
+  const url = props.data.files[props.fidelity]
+  return !sampleFailed.value && url && !/\.(?:mp4|webm)(?:[?#]|$)/i.test(url) ? url : undefined
 })
-watch(() => props.data, () => { sampleFailed.value = false })
+const source = computed(() => {
+  const preview = props.data.files.preview
+  if (isCensored.value && !sampleReady.value && preview) return preview
+  return preferred.value ?? preview
+})
+watch(() => props.data, () => {
+  sampleFailed.value = false
+  sampleReady.value = false
+  restingOn.value = false
+})
 watch(source, () => { error.value = false; loaded.value = false })
+
+// Fetch the sample into the browser cache while the pointer rests here; the
+// reveal's own 520ms wait then covers most of the download.
+watch(restingOn, (resting) => {
+  const url = preferred.value
+  if (!resting || !isCensored.value || !url || url === props.data.files.preview) return
+  const image = new Image()
+  image.referrerPolicy = mediaReferrer(url)
+  image.onload = () => { if (preferred.value === url) sampleReady.value = true }
+  image.src = url
+})
+function restStart() {
+  clearTimeout(restTimer)
+  restTimer = setTimeout(() => { restingOn.value = true }, 250)
+}
+function restEnd() {
+  clearTimeout(restTimer)
+  restingOn.value = false
+}
+onBeforeUnmount(() => clearTimeout(restTimer))
 
 function failed() {
   if (!sampleFailed.value && props.data.files.preview && source.value !== props.data.files.preview) {
@@ -100,6 +134,8 @@ const aspect = computed(() => {
       class="post-container"
       :style="{ aspectRatio: aspect }"
       @click="props.href ? undefined : props.navigate ? props.navigate($event) : navigate($event)"
+      @pointerenter="restStart"
+      @pointerleave="restEnd"
     >
       <span class="post-frame">
       <img
