@@ -1508,3 +1508,11 @@ the dots, with no visible swap.
 `image.decode()` before marking the sample ready, instead of `onload`, so the
 tile swaps to a decoded picture. Whether the flash under the dots is gone is
 not yet confirmed; check on a phone. **Verified:** typecheck and build pass.
+
+**Fixed (2026-12-10), keep the sample once it has shown.** A tile loaded
+unblurred already holds its sample, but the swap rule only knew about samples
+the pointer had preloaded, so turning blur on swapped it down to the preview
+and the picture was fetched again. A sample that loads now marks the tile ready
+(`onLoad` in `post.vue`), and a blurred tile keeps showing it. **Verified:**
+typecheck and build pass. **Open:** on a phone, toggle blur on a loaded grid
+and confirm no swap or refetch.
