@@ -131,7 +131,7 @@ const placeholder = computed(() => {
  * past the edge and runs beyond the other, so the frame clips both ends. Rows
  * are seeded by the post id, so a tile keeps its pattern between renders.
  */
-const GHOST_ROWS = 5
+const GHOST_ROWS = 14
 const GHOST_ITEMS = 12
 const ghostRows = computed(() => {
   const tags = props.data.tags
@@ -343,6 +343,8 @@ const aspect = computed(() => {
 }
 
 .unavailable {
+  /* A container, so the tag backdrop can size its text to the tile. */
+  container-type: size;
   position: relative;
   display: grid;
   place-items: center;
@@ -353,18 +355,18 @@ const aspect = computed(() => {
   overflow: hidden;
 }
 
-/* The post's tags, faded and cut off at both edges behind the label. The rows
-   are spread evenly and fade out toward the top and bottom of the tile. */
+/* The post's tags, faded and cut off at both edges behind the label. The text
+   scales with the tile's width, and the rows sit close together, centred
+   vertically, so a tall tile is cut off at the top and bottom and fades there. */
 .tag-ghost {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-evenly;
-  padding: 0.4rem 0;
+  justify-content: center;
   overflow: hidden;
-  font-size: 0.62rem;
-  line-height: 1.5;
+  font-size: clamp(0.5rem, 11cqw, 4rem);
+  line-height: 1;
   color: hsl(var(--neutral-light));
   opacity: 0.34;
   -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
