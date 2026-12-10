@@ -7,7 +7,7 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { BoardHttpError, type PostStatusDetail } from 'zen-bridge'
+import { BoardHttpError, BoardNetworkError, type PostStatusDetail } from 'zen-bridge'
 import { computed, inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
@@ -77,6 +77,8 @@ const post = ref<Post>()
 const relationsEmpty = ref(false)
 const loading = ref(false)
 const error = ref('')
+// Set when the load failed on the network: the failed loader replaces the Oops tag.
+const errorNetwork = ref(false)
 const retry = ref(0)
 const mediaFailed = ref(false)
 
@@ -347,6 +349,7 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
   settledScale = 1
   shareResult.value = ''
   error.value = ''
+  errorNetwork.value = false
   mediaFailed.value = false
   loading.value = false
 
@@ -380,6 +383,7 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
   } catch (reason) {
     if (current && !post.value) {
       const status = reason instanceof BoardHttpError ? reason.status : undefined
+      errorNetwork.value = reason instanceof BoardNetworkError
       error.value = status === 404
         ? `Post not found on ${boardName.value}.`
         : needsSignInToRead(reason)
@@ -828,7 +832,17 @@ useShortcuts({
       @pointermove="stagePointerMove"
       @pointerup="stagePointerUp"
     >
-      <p v-if="loading" class="stage-message" role="status"><Loader size="3.5rem" /><span class="visually-hidden">Loading post…</span></p>
+      <!-- A network failure keeps this same loader and toggles its failed state. -->
+      <LoaderStatus
+        v-if="loading || (error && errorNetwork)"
+        class="stage-message"
+        :failed="!loading"
+        size="3.5rem"
+        :message="loading ? 'Loading post…' : error"
+        :quiet="loading"
+      >
+        <button v-if="!loading && error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
+      </LoaderStatus>
       <Oops v-else-if="error" class="stage-message" :message="error" role="alert">
         <button v-if="error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
       </Oops>
@@ -838,7 +852,13 @@ useShortcuts({
         <Transition name="progress">
           <div v-if="fetching" class="stage-progress" aria-hidden="true" />
         </Transition>
-        <p v-if="mediaFailed || (!video && !image)" class="stage-message" role="status">Media unavailable.</p>
+        <LoaderStatus
+          v-if="mediaFailed || (!video && !image)"
+          class="stage-message"
+          failed
+          size="3.5rem"
+          message="Media unavailable."
+        />
         <video v-else-if="video" :src="full" :referrerpolicy="mediaReferrer(full)" :poster="post.files.preview" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
         <img
           v-else

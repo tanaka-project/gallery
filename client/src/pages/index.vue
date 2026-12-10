@@ -40,6 +40,8 @@ const ended = ref(false)
 const canLoadEarlier = ref(false)
 const restore = ref<GalleryPosition>()
 const error = ref('')
+// Set when the load failed on the network: the failed loader replaces the Oops tag.
+const errorNetwork = ref(false)
 // What the banner offers beside the message: unlocking the vault or connecting an account.
 const errorAction = ref<'unlock' | 'connect'>()
 const { size: previewSize, square: cropped, gap } = useGalleryLayout()
@@ -109,6 +111,7 @@ function begin(page: number) {
   ended.value = false
   canLoadEarlier.value = false
   errorAction.value = undefined
+  errorNetwork.value = false
   error.value = board.value || resolving.value || !boards.value.length ? '' : 'Tanaka could not read this board.'
   loading.value = false
   failedDirection = 'initial'
@@ -122,6 +125,7 @@ watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVer
     retryVersion = retry
     error.value = ''
     errorAction.value = undefined
+    errorNetwork.value = false
     void load(failedDirection)
     return
   }
@@ -235,6 +239,7 @@ async function load(direction: Direction, attempt = 0, background = false) {
     }
     failedDirection = direction
     errorAction.value = accountHint(reason)
+    errorNetwork.value = reason instanceof BoardNetworkError
     const response = reason instanceof BoardHttpError ? reason : undefined
     const data = response?.data
     const message = data && typeof data === 'object' && 'message' in data ? data.message : undefined
@@ -387,10 +392,16 @@ useShortcuts({
         @more="load('more', 0, true)"
         @earlier="load('earlier')"
       />
-      <p v-if="loading" class="gallery-feedback" :class="{ 'gallery-feedback-initial': !entries.length }" role="status">
-        <Loader />
-        {{ loading === 'retrying' ? `Reconnecting to ${boardName}…` : loading === 'more' ? 'Loading more posts…' : 'Loading posts…' }}
-      </p>
+      <!-- A network failure keeps this same loader and toggles its failed state. -->
+      <LoaderStatus
+        v-if="loading || (error && errorNetwork && !entries.length)"
+        class="gallery-feedback"
+        :class="{ 'gallery-feedback-initial': !entries.length }"
+        :failed="!loading"
+        :message="loading ? (loading === 'retrying' ? `Reconnecting to ${boardName}…` : loading === 'more' ? 'Loading more posts…' : 'Loading posts…') : error"
+      >
+        <button v-if="!loading && board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
+      </LoaderStatus>
       <Oops v-else-if="error && !entries.length" class="gallery-feedback gallery-feedback-initial" :message="error" role="alert">
         <button v-if="board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
         <button v-if="errorAction === 'unlock'" type="button" class="button button-primary" @click="unlockAndRetry">Unlock board accounts</button>

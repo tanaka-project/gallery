@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 // The loader mark from assets/loader.svg. It draws in currentColor, so a
 // parent's color or the color prop sets it, and --loader-size or the size
 // prop sets its size. The mask fades part of the strokes, and the strokes
 // pulse in a wave from the bottom up.
-defineProps<{ size?: string; color?: string }>()
+// failed: the mark falls apart and stays fallen until failed is false.
+const props = withDefaults(defineProps<{ size?: string; color?: string; failed?: boolean }>(), { failed: false })
 
 const id = useId().replace(/[^\w-]/g, '')
 const mask = `tanaka-loader-mask-${id}`
@@ -23,10 +24,112 @@ const segments = [
   { row: 6, d: 'M48.7821 23.4375C51.3582 23.4375 53.4483 25.2222 53.4692 27.7982C53.4903 30.3945 51.3965 32.8125 48.8001 32.8125H13.2404C10.6516 32.8125 8.55295 30.7138 8.55295 28.125C8.55295 25.5361 10.6516 23.4375 13.2404 23.4375H48.7821Z' },
   { row: 6, d: 'M149.217 28.5495C148.997 30.9639 146.973 32.8125 144.549 32.8125H97.5628C95.0387 32.8125 93.0251 30.779 92.9841 28.2553C92.9422 25.6762 94.9717 23.4375 97.5511 23.4375H144.549C147.305 23.4375 149.467 25.8044 149.217 28.5495Z' }
 ]
+
+const root = ref<SVGSVGElement>()
+
+// The failure. The stem stays; the segments fall to a heap at the bottom of the
+// viewBox, tumble, and blink through palette colours. Each row is where the
+// segment above (bottom row first) comes to rest, in viewBox units: x and y
+// translate (y grows downward), r tilt in degrees, t start delay in ms, and c
+// the palette index it starts blinking from. Measured from the hand-drawn
+// failed pieces. Keyframes are built when it plays, with the Web Animations API.
+const FAIL_REST = [
+  { x: 18, y: 2, r: 0, t: 0, c: 0 },
+  { x: -22.3, y: 13.4, r: -13.6, t: 70, c: 1 },
+  { x: 11.3, y: 29.8, r: 31.9, t: 140, c: 2 },
+  { x: -13.8, y: 31.3, r: 5.3, t: 200, c: 0 },
+  { x: 33.6, y: 71.6, r: 19.8, t: 260, c: 1 },
+  { x: -57.5, y: 95.8, r: 0, t: 320, c: 2 },
+  { x: 78.6, y: 90.2, r: 11.3, t: 340, c: 0 },
+  { x: 9.9, y: 31.3, r: -57.9, t: 400, c: 1 },
+  { x: 24.5, y: 90.1, r: 30.2, t: 430, c: 2 }
+] as const
+// Palette tokens from styles/color.css, read when the failure starts.
+const FAIL_PALETTE = ['--primary-dark', '--primary-light', '--accent', '--neutral-light'] as const
+const FAIL_DURATION = 1000
+// The shock is the mark's own colour, darkened, so it works for any colour.
+const FAIL_SHOCK = 'color-mix(in oklab, currentColor 60%, black)'
+
+const at = (dx: number, dy: number, rot: number) => `translate(${dx}px, ${dy}px) rotate(${rot}deg)`
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+let animations: Animation[] = []
+let restoreMark: (() => void) | undefined
+
+// Puts the mark into its failed state. Each piece pivots on its own centre, the
+// idle wave pauses, the fade mask (a 150 x 150 rect) is dropped so the heap can
+// spill past the box, and every segment takes the shock colour. Then the pieces
+// fall and blink, or under reduced motion go straight to rest.
+function fail() {
+  recover()
+  const svg = root.value
+  if (!svg) return
+  const segments = [...svg.querySelectorAll<SVGPathElement>('.loader-segment')]
+  const masked = [...svg.querySelectorAll<SVGGElement>('g[mask]')]
+  const saved = segments.map((el) => [el.style.transform, el.style.transformBox, el.style.transformOrigin, el.style.animation, el.style.fill])
+
+  for (const g of masked) g.style.setProperty('mask', 'none')
+  segments.forEach((el) => {
+    el.style.transformBox = 'fill-box'
+    el.style.transformOrigin = '50% 50%'
+    el.style.animation = 'none'
+    el.style.fill = FAIL_SHOCK
+  })
+  restoreMark = () => {
+    for (const g of masked) g.style.removeProperty('mask')
+    segments.forEach((el, i) => {
+      const [transform, box, origin, animation, fill] = saved[i]
+      el.style.transform = transform
+      el.style.transformBox = box
+      el.style.transformOrigin = origin
+      el.style.animation = animation
+      el.style.fill = fill
+    })
+  }
+
+  if (reduced()) {
+    segments.forEach((el, i) => {
+      const p = FAIL_REST[i]
+      if (p) el.style.transform = at(p.x, p.y, p.r)
+    })
+    return
+  }
+
+  const styles = getComputedStyle(document.documentElement)
+  const colours = FAIL_PALETTE.map((token) => `hsl(${styles.getPropertyValue(token).trim()})`)
+  segments.forEach((el, i) => {
+    const p = FAIL_REST[i]
+    if (!p) return
+    animations.push(el.animate([
+      { transform: at(0, 0, 0), easing: 'cubic-bezier(0.55, 0, 1, 0.45)' },
+      { transform: at(p.x, p.y, p.r), offset: 0.62, easing: 'cubic-bezier(0, 0.55, 0.45, 1)' },
+      { transform: at(p.x, p.y - 3, p.r * 0.8), offset: 0.76, easing: 'ease-in-out' },
+      { transform: at(p.x, p.y, p.r), offset: 0.88 },
+      { transform: at(p.x, p.y, p.r) }
+    ], { duration: FAIL_DURATION, delay: p.t, fill: 'forwards' }))
+    // The glitch: hard steps through palette colours, then the shock colour.
+    const seq = [p.c, (p.c + 1) % colours.length, p.c, (p.c + 2) % colours.length, p.c, (p.c + 1) % colours.length]
+    animations.push(el.animate(seq.map((c, n) => ({ fill: colours[c], offset: n / seq.length, easing: 'step-end' })), { duration: FAIL_DURATION, delay: p.t, fill: 'none' }))
+  })
+}
+
+function recover() {
+  for (const a of animations) a.cancel()
+  animations = []
+  restoreMark?.()
+  restoreMark = undefined
+}
+
+onMounted(() => {
+  if (props.failed) fail()
+})
+watch(() => props.failed, (failed) => (failed ? fail() : recover()))
+onBeforeUnmount(recover)
 </script>
 
 <template>
   <svg
+    ref="root"
     class="loader"
     viewBox="0 0 150 150"
     fill="none"
