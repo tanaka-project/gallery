@@ -998,7 +998,7 @@ useShortcuts({
               <span class="mark mark-score" aria-hidden="true" /><span>{{ post.votes.score }}</span>
             </span>
             <span v-if="post.rating" class="fact fact-rating" :class="`rating-${post.rating}`">
-              <Icon :name="`rating-${post.rating}`" size="1.35rem" thickness="1.5" />
+              <Icon :name="`rating-${post.rating}`" size="1.65rem" thickness="1.6" />
             </span>
             <svg class="facts-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
@@ -1010,7 +1010,7 @@ useShortcuts({
           <dl class="facts-card">
             <div v-if="post.rating" class="facts-row">
               <dt>Rating</dt>
-              <dd :class="`rating-${post.rating}`"><Icon :name="`rating-${post.rating}`" size="1.2rem" thickness="1.5" />{{ ratingName }}</dd>
+              <dd :class="`rating-${post.rating}`"><Icon :name="`rating-${post.rating}`" size="1.45rem" thickness="1.6" />{{ ratingName }}</dd>
             </div>
             <div v-if="Number.isFinite(post.votes.up) && Number.isFinite(post.votes.down)" class="facts-row">
               <dt>Votes</dt>
@@ -1375,6 +1375,8 @@ useShortcuts({
 .fact { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; }
 .fact-score { color: var(--tag-character); }
 .fact-rating { --chip: var(--aqua); color: hsl(var(--chip)); }
+/* The button's icon rule would shrink the glyph to the text size. */
+.fact-rating svg { width: 1.35rem; height: 1.35rem; }
 .fact-rating.rating-sensitive, .facts-card .rating-sensitive { --chip: var(--terra); }
 .fact-rating.rating-questionable, .facts-card .rating-questionable { --chip: var(--lux); }
 .fact-rating.rating-explicit, .facts-card .rating-explicit { --chip: var(--primary-light); }
