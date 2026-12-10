@@ -23,6 +23,41 @@ export interface ArtistCommentary {
   translated?: CommentaryText
 }
 
+/** A comment under a post, the same on both board families; oldest first in a list. */
+export interface PostComment {
+  id: number
+  author: string
+  /** Danbooru's user level, such as "Member" or "Moderator". */
+  authorLevel?: string
+  /** DText on Danbooru, Moebooru's own markup elsewhere. */
+  body: string
+  score?: number
+  createdAt?: string
+  updatedAt?: string
+  deleted: boolean
+  /** Pinned to the top by a moderator; Danbooru only. */
+  sticky: boolean
+}
+
+/** A post's comments, and whether the board had more than one read returns. */
+export interface PostComments {
+  comments: PostComment[]
+  capped: boolean
+}
+
+const commentLimit = 1000
+
+const commentText = (value: unknown) => typeof value === 'string' ? value : ''
+const commentNumber = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined
+
+function commentList(rows: unknown, read: (row: Record<string, unknown>) => PostComment | undefined): PostComments {
+  const list = (Array.isArray(rows) ? rows : [])
+    .map((row) => row && typeof row === 'object' ? read(row as Record<string, unknown>) : undefined)
+    .filter((comment): comment is PostComment => Boolean(comment))
+    .sort((a, b) => a.id - b.id)
+  return { comments: list, capped: list.length >= commentLimit }
+}
+
 /** A file uploaded without a post, shaped as a post with no tags for the tiles. */
 function assetPost(value: unknown): Post | undefined {
   const data = value as { id?: unknown; md5?: unknown; image_width?: unknown; image_height?: unknown; variants?: unknown }
@@ -101,6 +136,23 @@ export class MoebooruBoard extends Moebooru {
   }
 
   /** Moebooru numbers artist, copyright and character as Danbooru does; its 5 and 6 are circles and faults. */
+  /** All comments under a post; Moebooru returns them in one list without paging. */
+  async postComments(postId: number): Promise<PostComments> {
+    const rows = await this.fetch('/comment.json?' + new URLSearchParams({ post_id: String(postId) }))
+    return commentList(rows, (row) => {
+      const id = commentNumber(row.id)
+      if (!id) return
+      return {
+        id,
+        author: commentText(row.creator),
+        body: commentText(row.body),
+        createdAt: commentText(row.created_at) || undefined,
+        deleted: false,
+        sticky: false
+      }
+    })
+  }
+
   async tagCategory(name: string) {
     const query = new URLSearchParams({ name, limit: '20' })
     const category = categoryOf(await this.fetch('/tag.json?' + query), name, 'type')
@@ -154,6 +206,33 @@ export class DanbooruBoard extends Danbooru2 {
     const has = (part: CommentaryText) => Boolean(part.title || part.description)
     if (!has(original) && !has(translated)) return
     return { original: has(original) ? original : undefined, translated: has(translated) ? translated : undefined }
+  }
+
+  /** Comments under a post. The author comes nested, as the flat creator name is gone from the API. */
+  async postComments(postId: number): Promise<PostComments> {
+    const query = new URLSearchParams({
+      group_by: 'comment',
+      'search[post_id]': String(postId),
+      only: 'id,body,score,created_at,updated_at,is_deleted,is_sticky,creator[name,level_string]',
+      limit: String(commentLimit)
+    })
+    const rows = await this.fetch('/comments.json?' + query)
+    return commentList(rows, (row) => {
+      const id = commentNumber(row.id)
+      if (!id) return
+      const creator = (row.creator ?? {}) as Record<string, unknown>
+      return {
+        id,
+        author: commentText(creator.name),
+        authorLevel: commentText(creator.level_string) || undefined,
+        body: commentText(row.body),
+        score: commentNumber(row.score),
+        createdAt: commentText(row.created_at) || undefined,
+        updatedAt: commentText(row.updated_at) || undefined,
+        deleted: row.is_deleted === true,
+        sticky: row.is_sticky === true
+      }
+    })
   }
 
   async tagCategory(name: string) {

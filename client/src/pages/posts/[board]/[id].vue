@@ -8,7 +8,7 @@ meta:
 
 <script setup lang="ts">
 import { BoardHttpError, BoardNetworkError, type PostStatusDetail } from 'zen-bridge'
-import { computed, inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -19,6 +19,8 @@ import DText from '@/components/dtext.vue'
 import ArtistCommentary from '@/components/artistCommentary.vue'
 import { parseDText } from '@/modules/dtext'
 import { loadCommentary } from '@/modules/artistCommentary'
+import { knownComments, loadComments, visibleCount } from '@/modules/postComments'
+import type { PostComments } from '@/modules/safebooru'
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
@@ -378,6 +380,7 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
   loading.value = !post.value
   // Asked for now, beside the post, so the commentary is ready when the Information section is drawn.
   void loadCommentary(selected, id)
+  void loadComments(selected, id)
   try {
     const result = await selected.post(id)
     if (current) {
@@ -442,9 +445,28 @@ watch(post, async (value) => {
 const factsOpen = ref(false)
 const factsId = useId()
 const ratingName = computed(() => post.value?.rating ? post.value.rating[0].toUpperCase() + post.value.rating.slice(1) : '')
+// The comments were asked for beside the post; a count that arrives later still shows.
+const comments = shallowRef<PostComments>()
+watch(() => [board.value, post.value?.id] as const, ([selected, id], _, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
+  if (!selected || id === undefined) {
+    comments.value = undefined
+    return
+  }
+  const known = knownComments(selected, id)
+  comments.value = known.value
+  if (!known.known) void loadComments(selected, id).then((value) => { if (current) comments.value = value })
+}, { immediate: true })
+const commentCount = computed(() => visibleCount(comments.value))
+const commentCountText = computed(() => comments.value?.capped ? `${commentCount.value}+` : String(commentCount.value))
 const factsLabel = computed(() => {
   const value = post.value
-  const parts = [Number.isFinite(value?.votes.score) ? `Score ${value?.votes.score}` : '', value?.rating ? `${value.rating} rating` : ''].filter(Boolean)
+  const parts = [
+    Number.isFinite(value?.votes.score) ? `Score ${value?.votes.score}` : '',
+    commentCount.value ? `${commentCountText.value} ${commentCount.value === 1 ? 'comment' : 'comments'}` : '',
+    value?.rating ? `${value.rating} rating` : ''
+  ].filter(Boolean)
   return `${parts.join(', ') || 'Details'}. ${factsOpen.value ? 'Hide details' : 'Show details'}`
 })
 const createdLabel = computed(() => post.value?.createdAt ? new Date(post.value.createdAt).toLocaleString() : undefined)
@@ -1022,6 +1044,9 @@ useShortcuts({
             <span v-if="Number.isFinite(post.votes.score)" class="fact fact-score">
               <span class="mark mark-score" aria-hidden="true" /><span>{{ post.votes.score }}</span>
             </span>
+            <span v-if="commentCount" class="fact fact-comments">
+              <span class="mark mark-comment" aria-hidden="true" /><span>{{ commentCountText }}</span>
+            </span>
             <span v-if="post.rating" class="fact fact-rating" :class="`rating-${post.rating}`">
               <Icon :name="`rating-${post.rating}`" size="1.65rem" thickness="1.6" />
             </span>
@@ -1431,6 +1456,7 @@ useShortcuts({
 }
 .mark-score { --mark: url('@/assets/gallery/score.svg'); }
 .mark-source { --mark: url('@/assets/gallery/source.svg'); }
+.mark-comment { --mark: url('@/assets/gallery/comment.svg'); }
 .mark.is-down { transform: scaleY(-1); }
 /* The card grows below the pill so the source link stays in view. The height
    animates as a grid row; the padding lives inside the clip so it grows with it,

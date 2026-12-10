@@ -1546,15 +1546,49 @@ Checked against the live API shape (post
 8000000, translated description); the wrapping and the animation are not checked in a
 browser, at phone width, with the keyboard, or with a title-only or very long text.
 
-Not built yet, by decision: the comment count and the comment section the card
-will also hold, and pools (they belong to the larger navigation revision together
-with navigating the current query).
+Not built yet, by decision: the comment section the card will also hold (the
+count is in the pill, see "Post comments" below), and pools (they belong to the
+larger navigation revision together with navigating the current query).
 
 Checked in Yab on a real Danbooru post, with a long source domain forced into the
 DOM, with the card open, and the status card on a deleted Danbooru post
 (7072966, reason "Unapproved in three days"). Not checked a taken-down post, the
 replacement link, a hidden post, at phone width, on Safari, with
 keyboard focus, or with a board that has no score, rating, votes or source.
+
+## Post comments
+
+**Added (2026-12-10), count only.** The facts pill shows the akar-icons
+"comment" bubble (`assets/gallery/comment.svg`, the same bubble as `language.svg`,
+painted as a `.mark` mask in the text colour) and the count between the score and
+the rating glyph. The count leaves out deleted comments and the fact is absent
+at zero, while the read is running, and when it failed; the pill's accessible
+label names it. How the comments look in the facts card is still open.
+
+**Reads.** `board.comments(postId)` returns `PostComments` (`modules/safebooru.ts`),
+oldest first. Danbooru: `/comments.json` with `group_by=comment`,
+`search[post_id]`, `limit=1000` and `only=...,creator[name,level_string]`; the
+flat `creator_name` that zen-bridge's parser expects is gone from the API, so
+Tanaka reads the nested creator itself. A list of 1000 is marked `capped` and the
+pill shows "1000+". Moebooru: `/comment.json?post_id=`, the whole list in one
+response (no paging, newest first, re-sorted). Both paths are allowed in the
+board proxy, so relayed boards count too. `modules/postComments.ts` keeps one
+read per post for the session; the post page starts it beside the post request,
+as with the artist's commentary, so the pill rarely changes width after it is
+drawn. A failed read is not cached.
+
+**What the data looks like** (1000 recent Danbooru comments, 2026-12-10): 20%
+start with a quote, and 97% of those use the reply button's form
+`[quote]NAME said in comment #ID:` so the parent is known by id; the rest use the
+older `NAME said:` (Moebooru only has that form). Quotes were never nested,
+since the reply button drops the quoted comment's own quote; 0.4% quote two
+comments. Body length: median 60 characters, 90th percentile 284, longest 2215.
+3% were deleted, and a guest gets those without a `body`. Konachan and yande.re
+answer `comment.json` to guests.
+
+**Verified:** server `go test ./...` (proxy paths), client typecheck and build,
+the Danbooru query shape against the live API. **Not checked:** the pill in a
+browser, a relayed board, a post with 1000+ comments, at phone width.
 
 ## Related posts diagram
 

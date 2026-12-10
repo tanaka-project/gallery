@@ -1,7 +1,7 @@
 import { computed, shallowRef, watch } from 'vue'
 import ZenBridge, { BoardHttpError, BoardNetworkError, Danbooru2, Moebooru, type BooruResult } from 'zen-bridge'
 import { gated, type Lane } from '@/modules/boardGate'
-import { DanbooruBoard, MoebooruBoard, type Post, type PostCursor } from '@/modules/safebooru'
+import { DanbooruBoard, MoebooruBoard, type Post, type PostComments, type PostCursor } from '@/modules/safebooru'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
 import { loadVault, lockVault, openSecret, requestUnlock, vaultState } from '@/modules/vault'
@@ -310,6 +310,10 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
     artistCommentary: danbooru
       ? async (postId: number) => (await read((adapter) => (adapter as DanbooruBoard).artistCommentary(postId))).value
       : undefined,
+    /** The post's comments, oldest first. */
+    async comments(postId: number) {
+      return (await read((adapter) => adapter.postComments(postId))).value
+    },
     mediaAssets: danbooru
       ? async (ids: number[]) => (await read((adapter) => (adapter as DanbooruBoard).mediaAssets(ids))).value
       : undefined,
@@ -377,6 +381,7 @@ const everywhere = computed(() => {
     wikiUrl: () => '',
     wiki: async () => undefined,
     artistCommentary: undefined,
+    comments: async (): Promise<PostComments> => ({ comments: [], capped: false }),
     mediaAssets: undefined,
     tagCategories: undefined,
     artist: async (): Promise<Artist | undefined> => undefined,
