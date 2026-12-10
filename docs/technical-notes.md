@@ -1398,6 +1398,12 @@ lux, primary light). The post page, the peek card chip and the rating picker's
 shown state use them; a blurred rating stays white with its dot pattern and an
 excluded one stays faded, so the states still read apart.
 
+The rating picker's expanded list opens the same way as the information card (a
+`grid-template-rows` 0fr to 1fr clip on the app's glide timing, the gap above the
+list inside the clip, a staggered fade, `inert` while closed) instead of toggling
+`display`. Checked in Yab on the gallery page: it closes to 0px and the lit
+selection glow is not clipped; not checked on a phone or with the keyboard.
+
 Not built yet, by decision: the comment count and the comment section the card
 will also hold, and pools (they belong to the larger navigation revision together
 with navigating the current query).

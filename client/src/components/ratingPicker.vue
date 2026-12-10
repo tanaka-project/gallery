@@ -151,7 +151,9 @@ onBeforeUnmount(hideTip)
 
     <div ref="tip" popover="manual" class="rating-tip" aria-hidden="true">{{ tipText }}</div>
 
-    <div v-show="open" :id="`${id}-list`" class="rating-options" role="group" :aria-labelledby="labelledby" :style="{ '--mode-chars': labelChars }">
+    <div class="rating-detail" :class="{ 'is-open': open }" :inert="!open">
+    <div class="rating-clip">
+    <div :id="`${id}-list`" class="rating-options" role="group" :aria-labelledby="labelledby" :style="{ '--mode-chars': labelChars }">
       <div v-for="option in ratingOptions" :key="option.value" class="rating-row" :class="`is-${modeOf(option.value)}`">
         <span :id="`${id}-${option.value}`" class="rating-label">{{ option.label }}</span>
         <div
@@ -177,13 +179,14 @@ onBeforeUnmount(hideTip)
         </div>
       </div>
     </div>
+    </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .rating-picker {
   display: grid;
-  gap: 0.5rem;
 }
 
 .rating-pill {
@@ -370,9 +373,46 @@ onBeforeUnmount(hideTip)
   }
 }
 
+/* The list opens like the post page's information card: the height grows as a
+   grid row, the gap above it sits inside the clip so it grows with it, and the
+   rows fade and rise a beat after the space opens and fade out first. */
+.rating-detail {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-glide) var(--ease-out-soft);
+}
+
+.rating-detail.is-open {
+  grid-template-rows: 1fr;
+}
+
+.rating-clip {
+  min-height: 0;
+  overflow: hidden;
+  contain: layout;
+}
+
 .rating-options {
   display: grid;
   gap: 0.3rem;
+  padding-block-start: 0.5rem;
+  opacity: 0;
+  transform: translateY(-0.3rem);
+  transition: opacity var(--dur-snap) linear, transform var(--dur-snap) linear;
+}
+
+.rating-detail.is-open .rating-options {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--dur-glide) var(--ease-out-soft) 60ms, transform var(--dur-glide) var(--ease-out-soft) 60ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rating-detail,
+  .rating-options,
+  .rating-detail.is-open .rating-options {
+    transition: none;
+  }
 }
 
 .rating-row {
