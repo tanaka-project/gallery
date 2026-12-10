@@ -70,7 +70,13 @@ watch(() => props.data, () => {
   sampleReady.value = false
   restingOn.value = false
 })
-watch(source, () => { error.value = false; loaded.value = false })
+watch(source, (next) => {
+  error.value = false
+  // Swapping to the sample the pointer preloaded keeps the same picture on
+  // screen, so the reveal animates from the blurred preview instead of
+  // starting from a fresh element.
+  if (!(sampleReady.value && next === preferred.value)) loaded.value = false
+})
 
 // Fetch the sample into the browser cache while the pointer rests here; the
 // reveal's own 520ms wait then covers most of the download.
@@ -140,7 +146,6 @@ const aspect = computed(() => {
       <span class="post-frame">
       <img
         v-if="source && !error"
-        :key="source"
         :src="source"
         :referrerpolicy="mediaReferrer(source)"
         alt=""
