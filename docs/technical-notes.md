@@ -1534,6 +1534,12 @@ the Web Animations API on the facts card's timing (280ms, `--ease-out-soft`), ho
 Overflow is measured with a `ResizeObserver` only while collapsed and not animating.
 The measuring and the glide live in `modules/clamp.ts` (`useClamp`), which the
 comments use too; the clamp, the fade and the tap target stay in each component's CSS.
+A text only one line longer than the clamp shows whole, with no fade and no tap,
+since opening it would reveal a single line: the clamp applies only when the full
+text (`scrollHeight`, the same with the clamp on or off) is taller than four
+lines. Paragraph gaps follow the open state rather than the clamp, so turning
+the clamp off cannot change the measurement and flip it back. Not checked in a
+browser.
 The switch is not inside the clipped text, because the clip (and the fade mask) cut
 off the glow of its pressed state; it is absolutely placed at the top right of the
 section, and an empty float of the same size inside the text makes the text wrap

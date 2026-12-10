@@ -11,8 +11,8 @@ import type { ArtistCommentary } from '@/modules/safebooru'
 // What the artist wrote about the post, as the first text of its Information
 // section. It shows nothing until the board has some. The board's translation
 // is the default, and a switch in the corner shows the artist's own words
-// instead. Three lines stay visible; a longer text fades on the third line,
-// and a tap opens the rest. It opens and closes the way the facts card does:
+// instead. Three lines stay visible; a text at least two lines longer fades
+// on the third line, and a tap opens the rest (one more line shows whole). It opens and closes the way the facts card does:
 // the height glides on the app's glide timing.
 
 const props = defineProps<{ board: Board; postId: number }>()
@@ -81,7 +81,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
 
 <template>
   <section v-if="shown" ref="section" class="commentary" :class="{ 'is-open': expanded }" aria-label="Artist commentary">
-    <div :id="bodyId" ref="body" class="commentary-body" :class="{ 'is-clamped': !expanded, 'is-fadable': overflows }">
+    <div :id="bodyId" ref="body" class="commentary-body" :class="{ 'is-clamped': overflows && !expanded, 'is-fadable': overflows }">
       <span v-if="canSwitch" class="commentary-gap" aria-hidden="true" />
       <strong v-if="shown.title" class="commentary-title">{{ shown.title }}</strong>
       <DText v-if="blocks.length" :blocks="blocks" :board="board.key" :board-base="board.base" :wiki-href="wikiHref" />

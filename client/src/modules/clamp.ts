@@ -6,7 +6,15 @@ import { useResizeObserver } from '@vueuse/core'
 // (max-height in lines); this keeps track of whether the text is longer than
 // that and glides the height open and closed on the facts card's timing
 // (--dur-glide, --ease-out-soft), holding max-height and overflow by hand while
-// it runs. Reduced motion skips the glide.
+// it runs. Reduced motion skips the glide. A text that is only one line
+// longer than the clamp shows whole: opening it would reveal a single line,
+// which is not worth a tap. The caller applies its clamp class only while
+// `overflows` is true and the text is not expanded.
+//
+// The measurement reads scrollHeight, which is the whole text whether the
+// clamp is on or not, so turning the clamp off cannot change the answer. Any
+// spacing that differs between the open and closed text (paragraph gaps)
+// must follow `expanded`, not the clamp class, for the same reason.
 
 const glide = { duration: 280, easing: 'cubic-bezier(0.2, 0.75, 0.22, 1)' }
 
@@ -15,11 +23,12 @@ export function useClamp(body: Ref<HTMLElement | undefined>, lines: number, line
   const overflows = ref(false)
   let motion: Animation | undefined
 
-  // Only a collapsed box can tell whether the text is longer than it shows; an
-  // open one keeps the last answer, so "Show less" stays available.
+  // An open box keeps the last answer, so "Show less" stays available.
   function measure() {
     const element = body.value
-    if (element && !expanded.value && !motion) overflows.value = element.scrollHeight - element.clientHeight > 1
+    if (!element || expanded.value || motion) return
+    const line = lineHeight * parseFloat(getComputedStyle(element).fontSize)
+    overflows.value = element.scrollHeight > (lines + 1) * line + 1
   }
   useResizeObserver(body, measure)
 

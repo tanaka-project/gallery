@@ -9,7 +9,7 @@ import { hiddenScore, type ThreadComment } from '@/modules/commentThreads'
 
 // One comment in the facts card: the author, coloured by their board level
 // when the board says it, its age and score, and the text clamped to three
-// lines like the artist's commentary. A deleted comment that has replies stays
+// lines like the artist's commentary (four or fewer show whole). A deleted comment that has replies stays
 // as one muted line; a comment Danbooru would hide for its score folds.
 
 const props = defineProps<{ item: ThreadComment; board: Board }>()
@@ -55,7 +55,7 @@ const score = computed(() => comment.value.score ?? 0)
           <summary>Quoting {{ item.quote.author }}</summary>
           <DText :blocks="quoteBlocks" :board="board.key" :board-base="board.base" :wiki-href="wikiHref" />
         </details>
-        <div :id="bodyId" ref="body" class="comment-body" :class="{ 'is-clamped': !expanded, 'is-fadable': overflows }">
+        <div :id="bodyId" ref="body" class="comment-body" :class="{ 'is-clamped': overflows && !expanded, 'is-fadable': overflows }">
           <DText v-if="blocks.length" :blocks="blocks" :board="board.key" :board-base="board.base" :wiki-href="wikiHref" />
           <!-- Over the text, so a tap anywhere on it opens it; links wait until it is open. -->
           <button
@@ -151,8 +151,10 @@ const score = computed(() => comment.value.score ?? 0)
   transition: --comment-fade var(--dur-glide) var(--ease-out-soft);
 }
 .comment.is-open .comment-body.is-fadable { --comment-fade: 0px; }
-/* Paragraph gaps would make the three lines uneven; they return once it is open. */
-.comment-body.is-clamped :deep(.dtext > * + *), .comment-body.is-clamped :deep(.dtext-runs > * + *) { margin-block-start: 0; }
+/* Paragraph gaps would make the three lines uneven; they return once it is
+   open. They follow the open state, not the clamp, so the measurement that
+   decides the clamp does not change when the clamp turns off. */
+.comment:not(.is-open) .comment-body :deep(.dtext > * + *), .comment:not(.is-open) .comment-body :deep(.dtext-runs > * + *) { margin-block-start: 0; }
 .comment-more {
   position: absolute;
   inset: 0;
