@@ -9,7 +9,7 @@ import oopsArt from '@/assets/Oops.svg'
 // so the type follows the tag's perspective. The whole scene then scales
 // uniformly with the component's width. The tag is decoration: the same
 // message follows below it as plain text, which is what assistive tech reads.
-const props = defineProps<{ message: string }>()
+const props = withDefaults(defineProps<{ message: string; failed?: boolean }>(), { failed: false })
 
 const SCENE_W = 1280
 const PLANE_W = 960
@@ -97,7 +97,10 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <div class="oops">
-    <div ref="root" class="oops-scene" aria-hidden="true">
+    <div v-if="failed" class="oops-failed">
+      <Loader failed size="6rem" />
+    </div>
+    <div v-else ref="root" class="oops-scene" aria-hidden="true">
       <img :src="oopsArt" alt="" width="1280" height="720" draggable="false">
       <div class="oops-stage" :style="{ transform: `scale(${scale})` }">
         <div ref="plane" class="oops-plane" :style="{ transform: planeTransform }">
@@ -120,6 +123,11 @@ onBeforeUnmount(() => observer?.disconnect())
   width: 100%;
   max-width: 40rem;
   margin-inline: auto;
+}
+.oops-failed {
+  display: grid;
+  justify-items: center;
+  padding-block: var(--space-4);
 }
 .oops-scene {
   position: relative;

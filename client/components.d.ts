@@ -22,7 +22,6 @@ declare module 'vue' {
     Icon: typeof import('./src/components/icon.vue')['default']
     Ka: typeof import('./src/components/ka.vue')['default']
     Loader: typeof import('./src/components/loader.vue')['default']
-    LoaderFailed: typeof import('./src/components/loaderFailed.vue')['default']
     Modal: typeof import('./src/components/modal.vue')['default']
     Navigation: typeof import('./src/components/navigation.vue')['default']
     Oops: typeof import('./src/components/oops.vue')['default']

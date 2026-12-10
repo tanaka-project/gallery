@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 // The loader mark from assets/loader.svg. It draws in currentColor, so a
 // parent's color or the color prop sets it, and --loader-size or the size
 // prop sets its size. The mask fades part of the strokes, and the strokes
 // pulse in a wave from the bottom up.
-defineProps<{ size?: string; color?: string }>()
+// failed: the mark falls apart (loaderFailure.ts, loaded on first use) and
+// stays fallen until failed is false.
+const props = withDefaults(defineProps<{ size?: string; color?: string; failed?: boolean }>(), { failed: false })
 
 const id = useId().replace(/[^\w-]/g, '')
 const mask = `tanaka-loader-mask-${id}`
@@ -23,10 +25,37 @@ const segments = [
   { row: 6, d: 'M48.7821 23.4375C51.3582 23.4375 53.4483 25.2222 53.4692 27.7982C53.4903 30.3945 51.3965 32.8125 48.8001 32.8125H13.2404C10.6516 32.8125 8.55295 30.7138 8.55295 28.125C8.55295 25.5361 10.6516 23.4375 13.2404 23.4375H48.7821Z' },
   { row: 6, d: 'M149.217 28.5495C148.997 30.9639 146.973 32.8125 144.549 32.8125H97.5628C95.0387 32.8125 93.0251 30.779 92.9841 28.2553C92.9422 25.6762 94.9717 23.4375 97.5511 23.4375H144.549C147.305 23.4375 149.467 25.8044 149.217 28.5495Z' }
 ]
+
+const root = ref<SVGSVGElement>()
+let stop: (() => void) | undefined
+let run = 0
+
+async function fall() {
+  const id = ++run
+  stop?.()
+  stop = undefined
+  if (!root.value) return
+  const { playLoaderFailure } = await import('@/components/loaderFailure')
+  if (id !== run || !root.value) return
+  stop = playLoaderFailure(root.value)
+}
+
+function recover() {
+  run++
+  stop?.()
+  stop = undefined
+}
+
+onMounted(() => {
+  if (props.failed) void fall()
+})
+watch(() => props.failed, (failed) => (failed ? fall() : recover()))
+onBeforeUnmount(recover)
 </script>
 
 <template>
   <svg
+    ref="root"
     class="loader"
     viewBox="0 0 150 150"
     fill="none"
