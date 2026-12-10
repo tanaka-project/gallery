@@ -838,7 +838,7 @@ useShortcuts({
         <Transition name="progress">
           <div v-if="fetching" class="stage-progress" aria-hidden="true" />
         </Transition>
-        <p v-if="mediaFailed || (!video && !image)" class="stage-message" role="status">Media unavailable.</p>
+        <p v-if="mediaFailed || (!video && !image)" class="stage-message" role="status"><LoaderFailed failed size="3.5rem" />Media unavailable.</p>
         <video v-else-if="video" :src="full" :referrerpolicy="mediaReferrer(full)" :poster="post.files.preview" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
         <img
           v-else

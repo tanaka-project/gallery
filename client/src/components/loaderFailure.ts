@@ -27,7 +27,7 @@ export const FAIL_REST = [
 export const FAIL_PALETTE = ['--primary-dark', '--primary-light', '--accent', '--neutral-light'] as const
 
 // The darkest palette token. Every segment drops to it the moment the failure
-// starts.
+// starts, and it stays there.
 const SHOCK_TOKEN = '--accent'
 
 const DURATION = 1000
@@ -35,27 +35,20 @@ const DURATION = 1000
 const reduced = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// Plays the failure on the loader's <svg>. Returns a function that cancels the
-// animations and restores the mark. Under reduced motion it plays nothing.
-export function playLoaderFailure(svg: SVGSVGElement): () => void {
-  if (reduced()) return () => {}
+const at = (dx: number, dy: number, rot: number) => `translate(${dx}px, ${dy}px) rotate(${rot}deg)`
 
+// Takes over the mark for a failure: pivots each piece on its own centre, pauses
+// the idle wave, drops the fade mask (a 150 x 150 rect that would hide pieces
+// outside the box), and sets every segment to the shock colour. Returns the
+// pieces and a restore function.
+function takeOver(svg: SVGSVGElement) {
   const segments = [...svg.querySelectorAll<SVGPathElement>('.loader-segment')]
-  const root = getComputedStyle(document.documentElement)
-  const colours = FAIL_PALETTE.map((token) => `hsl(${root.getPropertyValue(token).trim()})`)
-  const animations: Animation[] = []
-  // SVG elements default to a transform origin of the viewBox origin, which
-  // swings each piece around (0, 0) and flings it. Pivot each piece on its own
-  // centre instead, and stop the idle opacity wave while the mark is failing.
-  // The fade mask is a 150 x 150 rect, so it would hide any piece that lands
-  // outside the box. Drop it for the failure and let the heap spill past the
-  // square box, which stays square.
   const masked = [...svg.querySelectorAll<SVGGElement>('g[mask]')]
-  for (const g of masked) g.style.setProperty('mask', 'none')
-  const saved = segments.map((el) => [el.style.transformBox, el.style.transformOrigin, el.style.animation, el.style.fill])
-  // The shock: every segment drops to the darkest palette colour in the same
-  // frame the mask goes, before any flicker or fall starts.
+  const root = getComputedStyle(document.documentElement)
   const shock = `hsl(${root.getPropertyValue(SHOCK_TOKEN).trim()})`
+  const saved = segments.map((el) => [el.style.transform, el.style.transformBox, el.style.transformOrigin, el.style.animation, el.style.fill])
+
+  for (const g of masked) g.style.setProperty('mask', 'none')
   segments.forEach((el) => {
     el.style.transformBox = 'fill-box'
     el.style.transformOrigin = '50% 50%'
@@ -63,10 +56,40 @@ export function playLoaderFailure(svg: SVGSVGElement): () => void {
     el.style.fill = shock
   })
 
+  const restore = () => {
+    for (const g of masked) g.style.removeProperty('mask')
+    segments.forEach((el, i) => {
+      const [transform, box, origin, animation, fill] = saved[i]
+      el.style.transform = transform
+      el.style.transformBox = box
+      el.style.transformOrigin = origin
+      el.style.animation = animation
+      el.style.fill = fill
+    })
+  }
+  return { segments, root, restore }
+}
+
+// Plays the failure on the loader's <svg>. Returns a function that cancels the
+// animations and restores the mark. Under reduced motion the pieces go straight
+// to their settled pose, with no movement and no blink.
+export function playLoaderFailure(svg: SVGSVGElement): () => void {
+  const { segments, root, restore } = takeOver(svg)
+
+  if (reduced()) {
+    segments.forEach((el, i) => {
+      const p = FAIL_REST[i]
+      if (p) el.style.transform = at(p.x, p.y, p.r)
+    })
+    return restore
+  }
+
+  const colours = FAIL_PALETTE.map((token) => `hsl(${root.getPropertyValue(token).trim()})`)
+  const animations: Animation[] = []
+
   segments.forEach((el, i) => {
     const p = FAIL_REST[i]
     if (!p) return
-    const at = (dx: number, dy: number, rot: number) => `translate(${dx}px, ${dy}px) rotate(${rot}deg)`
 
     // Fall with gravity, land, bounce a little, settle.
     animations.push(el.animate([
@@ -78,7 +101,7 @@ export function playLoaderFailure(svg: SVGSVGElement): () => void {
     ], { duration: DURATION, delay: p.t, fill: 'forwards' }))
 
     // Glitch: flash through palette colours in hard steps, then back to the
-    // mark's own colour.
+    // shock colour the segment rests in.
     const seq = [p.c, (p.c + 1) % colours.length, p.c, (p.c + 2) % colours.length, p.c, (p.c + 1) % colours.length]
     const frames = seq.map((c, n) => ({ fill: colours[c], offset: n / seq.length, easing: 'step-end' }))
     animations.push(el.animate(frames, { duration: DURATION, delay: p.t, fill: 'none' }))
@@ -86,13 +109,6 @@ export function playLoaderFailure(svg: SVGSVGElement): () => void {
 
   return () => {
     for (const a of animations) a.cancel()
-    for (const g of masked) g.style.removeProperty('mask')
-    segments.forEach((el, i) => {
-      const [box, origin, animation, fill] = saved[i]
-      el.style.transformBox = box
-      el.style.transformOrigin = origin
-      el.style.animation = animation
-      el.style.fill = fill
-    })
+    restore()
   }
 }
