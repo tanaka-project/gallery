@@ -124,7 +124,7 @@ onBeforeUnmount(hideTip)
         :key="option.value"
         type="button"
         class="rating-toggle"
-        :class="`is-${modeOf(option.value)}`"
+        :class="[`is-${modeOf(option.value)}`, `rating-${option.value}`]"
         :aria-label="stateLabel(option.value)"
         @pointerenter="onEnter($event, option.value)"
         @pointerleave="onLeave"
@@ -214,8 +214,12 @@ onBeforeUnmount(hideTip)
   color: hsl(var(--neutral-light) / 40%);
 }
 
-/* State colours: on in the primary colour, blurred in white, off faded. */
-.is-on { --rating-ink: hsl(var(--primary-light)); }
+/* State colours: on in the rating's own tint, blurred in white, off faded. */
+.rating-safe { --tint: var(--rating-safe); }
+.rating-sensitive { --tint: var(--rating-sensitive); }
+.rating-questionable { --tint: var(--rating-questionable); }
+.rating-explicit { --tint: var(--rating-explicit); }
+.is-on { --rating-ink: hsl(var(--tint, var(--primary-light))); }
 .is-blur { --rating-ink: hsl(var(--neutral-light)); }
 .is-off { --rating-ink: hsl(var(--neutral-light) / 40%); }
 

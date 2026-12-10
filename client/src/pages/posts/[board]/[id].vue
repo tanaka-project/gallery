@@ -1376,12 +1376,12 @@ useShortcuts({
 .facts-pill { --_fill: hsl(var(--compl) / 45%); flex: none; gap: 0.9rem; padding-inline: 0.9rem 0.7rem; }
 .fact { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; }
 .fact-score { color: var(--tag-character); }
-.fact-rating { --chip: var(--aqua); color: hsl(var(--chip)); }
+.fact-rating { --chip: var(--rating-safe); color: hsl(var(--chip)); }
 /* The button's icon rule would shrink the glyph to the text size. */
 .fact-rating svg { width: 1.35rem; height: 1.35rem; }
-.fact-rating.rating-sensitive, .facts-card .rating-sensitive { --chip: var(--terra); }
-.fact-rating.rating-questionable, .facts-card .rating-questionable { --chip: var(--lux); }
-.fact-rating.rating-explicit, .facts-card .rating-explicit { --chip: var(--primary-light); }
+.fact-rating.rating-sensitive, .facts-card .rating-sensitive { --chip: var(--rating-sensitive); }
+.fact-rating.rating-questionable, .facts-card .rating-questionable { --chip: var(--rating-questionable); }
+.fact-rating.rating-explicit, .facts-card .rating-explicit { --chip: var(--rating-explicit); }
 .facts-chevron {
   width: 1.1rem;
   height: 1.1rem;
@@ -1432,7 +1432,7 @@ useShortcuts({
 .facts-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.3rem; font-size: 0.85rem; }
 .facts-row dt { color: hsl(var(--text-muted)); font-weight: 600; }
 .facts-row dd { display: inline-flex; align-items: center; gap: 1rem; margin: 0; font-weight: 700; }
-.facts-row dd[class*='rating-'] { gap: 0.4rem; color: hsl(var(--chip, var(--aqua))); }
+.facts-row dd[class*='rating-'] { gap: 0.4rem; color: hsl(var(--chip, var(--rating-safe))); }
 .fact-up, .fact-down { display: inline-flex; align-items: center; gap: 0.3rem; }
 .fact-up { color: var(--tag-character); }
 .fact-down { color: hsl(var(--primary-dark)); }

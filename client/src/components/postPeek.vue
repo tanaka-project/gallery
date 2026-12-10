@@ -333,7 +333,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 
 /* The rating as a small tinted chip; the riskier, the warmer. */
 .peek-rating {
-  --chip: var(--aqua);
+  --chip: var(--rating-safe);
   margin-inline-start: auto;
   flex: none;
   padding: 0.1rem 0.5rem;
@@ -345,9 +345,9 @@ useEventListener(window, 'resize', follow, { passive: true })
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.peek-rating.rating-sensitive { --chip: var(--terra); }
-.peek-rating.rating-questionable { --chip: var(--lux); }
-.peek-rating.rating-explicit { --chip: var(--primary-light); }
+.peek-rating.rating-sensitive { --chip: var(--rating-sensitive); }
+.peek-rating.rating-questionable { --chip: var(--rating-questionable); }
+.peek-rating.rating-explicit { --chip: var(--rating-explicit); }
 
 .peek-facts {
   display: flex;

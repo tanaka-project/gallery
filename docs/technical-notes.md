@@ -1392,6 +1392,12 @@ fetches after the post loads and discards if the post changed meanwhile. Without
 a reason the card says the board gave none. Hidden posts get a card without a
 fetch. Konachan deleted posts never reach the page.
 
+Rating tints are shared tokens in `styles/color.css` (`--rating-safe`,
+`--rating-sensitive`, `--rating-questionable`, `--rating-explicit`: aqua, terra,
+lux, primary light). The post page, the peek card chip and the rating picker's
+shown state use them; a blurred rating stays white with its dot pattern and an
+excluded one stays faded, so the states still read apart.
+
 Not built yet, by decision: the comment count and the comment section the card
 will also hold, and pools (they belong to the larger navigation revision together
 with navigating the current query).

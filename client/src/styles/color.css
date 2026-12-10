@@ -86,6 +86,11 @@
   --aer: 170deg 43% 72%;
   --terra: 71deg 21% 68%;
   --lux: 22deg 92% 72%;
+  /* A rating's tint, the riskier the warmer; used wherever a rating shows. */
+  --rating-safe: var(--aqua);
+  --rating-sensitive: var(--terra);
+  --rating-questionable: var(--lux);
+  --rating-explicit: var(--primary-light);
   --ignis: 21deg 89% 62%;
 }
 
