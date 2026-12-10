@@ -1363,6 +1363,20 @@ requests were challenged by Cloudflare); check a deleted post, a banned post and
 placeholder tile for removed album items so they can still be taken out of the
 album, and the info-column card.
 
+**Added (2026-12-10): tag backdrop on picture-less tiles.** A tile with no
+picture now shows the post's own tags as five faded rows behind its label
+(`post.vue`, `.tag-ghost`). Artist, copyright and character tags keep their
+category colour, general tags stay neutral. Each row starts past the left
+edge and runs past the right, so the frame clips both ends, and the rows
+fade out at the top and bottom. The label sits on a glass pill only when
+tags are present. The tags come from the post JSON already loaded, so the
+backdrop adds no requests. Rows are seeded by post id, so a tile keeps its
+pattern. Banned posts keep their tags in the JSON, so a removed tile shows
+them too. **Verified:** typecheck and build pass. **Not verified:** the look
+on a phone, in the browser, or on a physical iPhone. **Open:** the tumbled-tag
+treatment for failed tiles, and the viewer's "media unavailable" surface,
+which is still a plain black surface.
+
 ## Post information block
 
 The Information section on the post page is two lines. The first holds the board
