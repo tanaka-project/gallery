@@ -43,6 +43,11 @@ export function playLoaderFailure(svg: SVGSVGElement): () => void {
   // SVG elements default to a transform origin of the viewBox origin, which
   // swings each piece around (0, 0) and flings it. Pivot each piece on its own
   // centre instead, and stop the idle opacity wave while the mark is failing.
+  // The fade mask is a 150 x 150 rect, so it would hide any piece that lands
+  // outside the box. Drop it for the failure and let the heap spill past the
+  // square box, which stays square.
+  const masked = [...svg.querySelectorAll<SVGGElement>('g[mask]')]
+  for (const g of masked) g.style.setProperty('mask', 'none')
   const saved = segments.map((el) => [el.style.transformBox, el.style.transformOrigin, el.style.animation])
   segments.forEach((el) => {
     el.style.transformBox = 'fill-box'
@@ -73,6 +78,7 @@ export function playLoaderFailure(svg: SVGSVGElement): () => void {
 
   return () => {
     for (const a of animations) a.cancel()
+    for (const g of masked) g.style.removeProperty('mask')
     segments.forEach((el, i) => {
       const [box, origin, animation] = saved[i]
       el.style.transformBox = box

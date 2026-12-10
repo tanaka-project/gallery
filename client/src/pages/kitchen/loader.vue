@@ -67,7 +67,7 @@ onBeforeUnmount(reset)
           <!-- The failer's floor sits at y 147.4 of 150, so the line is 2.6 units up. -->
           <div
             class="ground"
-            :style="{ bottom: `calc(${size} * 0.0173)` }"
+            :style="{ bottom: `calc(${size} * 0.0173)`, left: `calc(${size} * -0.327)`, right: `calc(${size} * -0.51)` }"
           />
         </div>
         <span class="label">{{ size }}</span>
@@ -92,8 +92,6 @@ onBeforeUnmount(reset)
 <style scoped>
 .kitchen-loader {
   padding: var(--space-5) var(--space-4);
-  max-width: 100%;
-  overflow-x: hidden;
   color: var(--ink-tint);
 }
 
@@ -119,6 +117,9 @@ onBeforeUnmount(reset)
   display: grid;
   justify-items: center;
   gap: var(--space-2);
+  /* room for the heap, which spills about a third of the size past the left
+     edge and half of it past the right */
+  padding-inline: 5rem;
 }
 
 .stage {
@@ -128,10 +129,10 @@ onBeforeUnmount(reset)
   padding-bottom: 0;
 }
 
-/* The loader's viewBox bottom is y=150; the ground sits on it. */
+/* The floor runs under the heap: from x -49 to 227 of a 150 box. Its height
+   is set inline from the loader size. */
 .ground {
   position: absolute;
-  inset-inline: -1.5rem;
   bottom: 0;
   height: 1px;
   background: var(--line);
