@@ -100,6 +100,12 @@ function restEnd() {
 }
 onBeforeUnmount(() => clearTimeout(restTimer))
 
+/** Once the sample has shown, a blurred tile keeps it rather than dropping back to the preview. */
+function onLoad() {
+  loaded.value = true
+  if (source.value === preferred.value) sampleReady.value = true
+}
+
 function failed() {
   if (!sampleFailed.value && props.data.files.preview && source.value !== props.data.files.preview) {
     sampleFailed.value = true
@@ -154,7 +160,7 @@ const aspect = computed(() => {
         decoding="async"
         draggable="false"
         :class="['post-image', { ready: loaded, 'post-image-censored': isCensored, 'is-fit': props.fit, 'is-deleted': deletedShown }]"
-        @load="loaded = true"
+        @load="onLoad"
         @error="failed"
       >
       <span v-else class="unavailable" :title="placeholder.hint">{{ placeholder.text }}</span>
