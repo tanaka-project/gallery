@@ -102,18 +102,6 @@ const aspect = computed(() => {
       @click="props.href ? undefined : props.navigate ? props.navigate($event) : navigate($event)"
     >
       <span class="post-frame">
-      <!-- Behind a picture shown whole, its own blurred colours fill the frame, so
-           a sample flattened onto white does not sit in a dark box. -->
-      <img
-        v-if="props.fit && source && !error"
-        :src="source"
-        :referrerpolicy="mediaReferrer(source)"
-        alt=""
-        aria-hidden="true"
-        decoding="async"
-        draggable="false"
-        :class="['post-backdrop', { ready: loaded }]"
-      >
       <img
         v-if="source && !error"
         :key="source"
@@ -171,18 +159,6 @@ const aspect = computed(() => {
   transition: opacity 200ms var(--gallery-ease), filter 200ms, transform 200ms var(--gallery-ease);
 }
 .post-image.is-fit { position: relative; object-fit: contain; }
-.post-backdrop {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: blur(14px) saturate(1.1);
-  transform: scale(1.25);
-  opacity: 0;
-  transition: opacity 200ms var(--gallery-ease);
-}
-.post-backdrop.ready { opacity: 1; }
 .post-image.ready { opacity: 1; }
 /* The blur fades toward transparency at the picture's edges and lets the dark
    frame bleed in, so a blurred picture is drawn larger and cropped by the
@@ -246,8 +222,6 @@ const aspect = computed(() => {
   height: 1.6rem;
   border-radius: 50%;
   background: hsl(var(--compl-background) / 72%);
-  -webkit-backdrop-filter: blur(10px) saturate(1.6);
-  backdrop-filter: blur(10px) saturate(1.6);
   box-shadow: var(--glass-edge);
   color: hsl(var(--neutral-light));
   font-size: 0.8rem;
@@ -262,8 +236,6 @@ const aspect = computed(() => {
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
   background: hsl(var(--compl-background) / 72%);
-  -webkit-backdrop-filter: blur(10px) saturate(1.6);
-  backdrop-filter: blur(10px) saturate(1.6);
   box-shadow: var(--glass-edge);
   color: hsl(var(--neutral-light));
   font-size: 0.7rem;

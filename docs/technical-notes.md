@@ -1463,3 +1463,19 @@ line and cutout on the real page. Real
 Danbooru and Konachan families, touch scrolling and the fade on a phone,
 Safari's SVG mask, keyboard focus rings clipped at the scroller's edge, and
 the status card.
+
+## Grid blur cost
+
+**Changed (2026-12-10), badge glass and fit backdrop.** Each blurred tile
+carried a `backdrop-filter` on its hidden-preview badge and on the Deleted
+label, and every picture shown whole (`fit`, used by in-gallery dtext
+previews, not only PNGs) drew a second full-size copy blurred 14px behind it.
+The badge sits on an image that is already blurred, so the backdrop blur added
+almost nothing, yet the browser re-sampled it on every scroll frame. Both
+badges are now a solid 72% tint, and the backdrop copy is gone; the picture
+fills the frame by `object-fit: contain` over the dark frame.
+**Implemented** in `post.vue`. **Verified:** `npm run typecheck`, `npm run build`
+and `go test ./...` pass. **Open:** on a physical iPhone, scroll a grid of
+blurred tiles and a whole-picture preview, and compare the scroll and the
+badge look with the previous glass; the look change is intended but not yet
+seen on a device.
