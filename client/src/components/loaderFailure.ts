@@ -26,6 +26,10 @@ export const FAIL_REST = [
 // carries through.
 export const FAIL_PALETTE = ['--primary-dark', '--primary-light', '--accent', '--neutral-light'] as const
 
+// The darkest palette token. Every segment drops to it the moment the failure
+// starts.
+const SHOCK_TOKEN = '--accent'
+
 const DURATION = 1000
 
 const reduced = () =>
@@ -48,11 +52,15 @@ export function playLoaderFailure(svg: SVGSVGElement): () => void {
   // square box, which stays square.
   const masked = [...svg.querySelectorAll<SVGGElement>('g[mask]')]
   for (const g of masked) g.style.setProperty('mask', 'none')
-  const saved = segments.map((el) => [el.style.transformBox, el.style.transformOrigin, el.style.animation])
+  const saved = segments.map((el) => [el.style.transformBox, el.style.transformOrigin, el.style.animation, el.style.fill])
+  // The shock: every segment drops to the darkest palette colour in the same
+  // frame the mask goes, before any flicker or fall starts.
+  const shock = `hsl(${root.getPropertyValue(SHOCK_TOKEN).trim()})`
   segments.forEach((el) => {
     el.style.transformBox = 'fill-box'
     el.style.transformOrigin = '50% 50%'
     el.style.animation = 'none'
+    el.style.fill = shock
   })
 
   segments.forEach((el, i) => {
@@ -80,10 +88,11 @@ export function playLoaderFailure(svg: SVGSVGElement): () => void {
     for (const a of animations) a.cancel()
     for (const g of masked) g.style.removeProperty('mask')
     segments.forEach((el, i) => {
-      const [box, origin, animation] = saved[i]
+      const [box, origin, animation, fill] = saved[i]
       el.style.transformBox = box
       el.style.transformOrigin = origin
       el.style.animation = animation
+      el.style.fill = fill
     })
   }
 }
