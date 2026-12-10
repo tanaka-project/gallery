@@ -833,14 +833,15 @@ useShortcuts({
       @pointerup="stagePointerUp"
     >
       <!-- A network failure keeps this same loader and toggles its failed state. -->
-      <p v-if="loading || (error && errorNetwork)" class="stage-message" :role="loading ? 'status' : 'alert'">
-        <Loader
-          :failed="!loading"
-          size="3.5rem"
-        />
-        <span :class="{ 'visually-hidden': loading }">{{ loading ? 'Loading post…' : error }}</span>
+      <LoaderStatus
+        v-if="loading || (error && errorNetwork)"
+        class="stage-message"
+        :failed="!loading"
+        size="3.5rem"
+        :message="loading ? 'Loading post…' : error"
+      >
         <button v-if="!loading && error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
-      </p>
+      </LoaderStatus>
       <Oops v-else-if="error" class="stage-message" :message="error" role="alert">
         <button v-if="error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
       </Oops>
@@ -850,7 +851,13 @@ useShortcuts({
         <Transition name="progress">
           <div v-if="fetching" class="stage-progress" aria-hidden="true" />
         </Transition>
-        <p v-if="mediaFailed || (!video && !image)" class="stage-message" role="status"><Loader failed size="3.5rem" />Media unavailable.</p>
+        <LoaderStatus
+          v-if="mediaFailed || (!video && !image)"
+          class="stage-message"
+          failed
+          size="3.5rem"
+          message="Media unavailable."
+        />
         <video v-else-if="video" :src="full" :referrerpolicy="mediaReferrer(full)" :poster="post.files.preview" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
         <img
           v-else
