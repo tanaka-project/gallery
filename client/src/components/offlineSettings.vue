@@ -86,7 +86,7 @@ async function clearAll() {
     </label>
     <p class="page-subtitle">
       Using {{ formatBytes(offlineStatus.media.used) }} for {{ offlineStatus.media.entries }} images.
-      Once the limit is reached, new images are not kept until older ones are removed.
+      When the limit is reached, the least recently used images are removed first. Favorite copies are never removed for this; if they alone fill the limit, other images are not kept.
     </p>
     <p v-if="mode === 'favorites'" class="page-subtitle">
       Copying favorites: {{ offlineStatus.prefetch.done }} of {{ offlineStatus.prefetch.total }}
