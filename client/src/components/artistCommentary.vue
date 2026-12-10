@@ -26,6 +26,7 @@ const body = ref<HTMLElement>()
 const section = ref<HTMLElement>()
 
 let loading = 0
+let reveal: Animation | undefined
 watch(() => [props.board.key, props.postId] as const, async () => {
   const mine = ++loading
   reveal?.cancel()
@@ -46,7 +47,6 @@ watch(() => [props.board.key, props.postId] as const, async () => {
   growIn()
 }, { immediate: true })
 
-let reveal: Animation | undefined
 function growIn() {
   const element = section.value
   if (!element || matchMedia('(prefers-reduced-motion: reduce)').matches) return
