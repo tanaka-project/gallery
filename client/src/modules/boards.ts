@@ -262,6 +262,10 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
         children: value.children.map(fromRelay)
       }
     },
+    /** Why and when the board deleted or removed a post, when it says. */
+    async statusDetail(post: Post) {
+      return (await read((adapter) => adapter.statusDetail(post))).value
+    },
     postUrl: (postId: number) => base + (danbooru ? '/posts/' : '/post/show/') + postId,
     wikiUrl: (title: string) => base + (danbooru ? '/wiki_pages/' : '/wiki/show?title=') + encodeURIComponent(title),
     /** The wiki page titled exactly like the tag, or undefined when the board has none. */
@@ -357,6 +361,7 @@ const everywhere = computed(() => {
     post: (): Promise<Post> => Promise.reject(new Error('Open a post from its own board.')),
     posts: async (): Promise<Post[]> => [],
     relations: async () => ({ siblings: [] as Post[], children: [] as Post[], complete: true }),
+    statusDetail: async (): Promise<undefined> => undefined,
     postUrl: () => '',
     wikiUrl: () => '',
     wiki: async () => undefined,

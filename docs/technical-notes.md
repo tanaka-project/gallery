@@ -1379,13 +1379,27 @@ as CSS masks of the SVGs; a mask URL passed through a Vue `:style` custom
 property was dropped, so the URLs live in the scoped CSS. This replaced a
 wrapping flex row in which a long source domain dropped below the board block.
 
+The glass pill keeps the lighter blue fill it had before (`--_fill` overridden on
+the glass control).
+
+A deleted, removed or hidden post gets a status card below the first line, in
+`#E96571` at 20%. Its header reads like "Deleted 3 years ago" (the time of the
+flag follows the title, so nothing sits on the opposite side), and the reason
+renders through `dtext.vue`, so "post #123" in it becomes a link to the
+replacement. The reason comes from `post.statusDetail` or, for deleted and banned
+posts, `board.statusDetail(post)` (the Danbooru flag lookup), which the page
+fetches after the post loads and discards if the post changed meanwhile. Without
+a reason the card says the board gave none. Hidden posts get a card without a
+fetch. Konachan deleted posts never reach the page.
+
 Not built yet, by decision: the comment count and the comment section the card
-will also hold, pools (they belong to the larger navigation revision together
-with navigating the current query), and the status card, which goes below the
-first line when the post is deleted or removed.
+will also hold, and pools (they belong to the larger navigation revision together
+with navigating the current query).
 
 Checked in Yab on a real Danbooru post, with a long source domain forced into the
-DOM, and with the card open. Not checked at phone width, on Safari, with
+DOM, with the card open, and the status card on a deleted Danbooru post
+(7072966, reason "Unapproved in three days"). Not checked a taken-down post, the
+replacement link, a hidden post, at phone width, on Safari, with
 keyboard focus, or with a board that has no score, rating, votes or source.
 
 ## Related posts diagram

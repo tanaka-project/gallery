@@ -7,14 +7,16 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { BoardHttpError } from 'zen-bridge'
+import { BoardHttpError, type PostStatusDetail } from 'zen-bridge'
 import { computed, inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import PostRelations from '@/components/postRelations.vue'
-import { ensureBoard, galleryLink, needsSignInToRead, postLink, resolveBoard } from '@/modules/boards'
+import { ensureBoard, galleryLink, needsSignInToRead, postLink, resolveBoard, wikiTitle } from '@/modules/boards'
+import DText from '@/components/dtext.vue'
+import { parseDText } from '@/modules/dtext'
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
@@ -405,6 +407,30 @@ const tagGroups = computed(() => {
 })
 
 const age = computed(() => ageOf(post.value?.createdAt))
+// Why a deleted or removed post is gone, from the board. The board may send the
+// reason with the post or only on request, which can cost a request.
+const statusDetail = ref<PostStatusDetail>()
+const statusCard = computed(() => {
+  const name = boardName.value
+  switch (post.value?.state) {
+    case 'deleted': return { title: 'Deleted', fallback: `This post was deleted from ${name}. The board gave no reason.` }
+    case 'banned': return { title: 'Removed', fallback: `This post was taken down from ${name}, for example at an artist's request. The board gave no reason.` }
+    case 'hidden': return { title: 'Hidden', fallback: `${name} does not show this post to you.` }
+    default: return undefined
+  }
+})
+const statusBlocks = computed(() => {
+  const reason = statusDetail.value?.reason?.trim()
+  return reason && board.value ? parseDText(reason, board.value.base, board.value.family) : []
+})
+const statusAge = computed(() => ageOf(statusDetail.value?.createdAt))
+const statusAgeLabel = computed(() => statusDetail.value?.createdAt ? new Date(statusDetail.value.createdAt).toLocaleString() : undefined)
+watch(post, async (value) => {
+  statusDetail.value = value?.statusDetail
+  if (!value || !board.value || value.statusDetail || (value.state !== 'deleted' && value.state !== 'banned')) return
+  const detail = await board.value.statusDetail(value).catch(() => undefined)
+  if (post.value === value) statusDetail.value = detail
+}, { immediate: true })
 const factsOpen = ref(false)
 const factsId = useId()
 const ratingName = computed(() => post.value?.rating ? post.value.rating[0].toUpperCase() + post.value.rating.slice(1) : '')
@@ -942,6 +968,22 @@ useShortcuts({
           <time v-if="age" class="origin-age" :datetime="post.createdAt" :title="createdLabel">{{ age }}</time>
         </div>
 
+        <aside v-if="statusCard" class="status-card" :class="`is-${post.state}`" role="status">
+          <header>
+            <strong>{{ statusCard.title }}</strong>
+            <time v-if="statusAge" :datetime="statusDetail?.createdAt" :title="statusAgeLabel">{{ statusAge }}</time>
+          </header>
+          <DText
+            v-if="statusBlocks.length"
+            class="status-reason"
+            :blocks="statusBlocks"
+            :board="boardKey"
+            :board-base="board?.base"
+            :wiki-href="(title) => board?.wikiUrl(wikiTitle(title)) ?? '#'"
+          />
+          <p v-else>{{ statusCard.fallback }}</p>
+        </aside>
+
         <div class="post-facts">
           <button
             class="button glass button-small facts-pill"
@@ -1314,8 +1356,22 @@ useShortcuts({
 .origin-id { flex: none; color: hsl(var(--text-muted) / 70%); font-size: 0.8rem; font-weight: 700; }
 .origin-board:is(:hover, :focus-visible) .origin-name { text-decoration: underline; }
 .origin-age { flex: none; color: hsl(var(--neutral-light)); font-size: 0.85rem; font-weight: 600; }
+/* Why the board no longer shows this post. */
+.status-card {
+  --_ink: hsl(var(--neutral-light));
+  margin-block-start: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-s);
+  background: rgb(233 101 113 / 20%);
+  color: var(--_ink);
+  font-size: 0.88rem;
+}
+.status-card header { display: flex; align-items: baseline; gap: 0.45rem; }
+.status-card strong { color: hsl(var(--primary-text)); font-size: 0.95rem; }
+.status-card time { color: #fff; font-size: 0.95rem; font-weight: 600; }
+.status-card p, .status-card .status-reason { margin: 0.3rem 0 0; }
 /* The glass pill keeps its width; the source gives way and loses the start of its domain. */
-.facts-pill { flex: none; gap: 0.9rem; padding-inline: 0.9rem 0.7rem; }
+.facts-pill { --_fill: hsl(var(--compl) / 45%); flex: none; gap: 0.9rem; padding-inline: 0.9rem 0.7rem; }
 .fact { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; }
 .fact-score { color: var(--tag-character); }
 .fact-rating { --chip: var(--aqua); color: hsl(var(--chip)); }
