@@ -4,6 +4,9 @@ import { dbAll, dbDelete, dbGet, dbPut, dbWrite, stores } from '@/modules/offlin
 import { offlineStatus } from '@/modules/offlineStatus'
 import { mirror } from '@/modules/accountMirror'
 import { ensureBoard } from '@/modules/boards'
+import { fetchPosts } from '@/modules/albums'
+import { BoardPausedError } from '@/modules/boardGate'
+import { isNetworkFailure } from '@/modules/tanakaApi'
 
 // Images the user has seen are kept on this device when the mode asks for it.
 // The service worker stores and evicts them (service-worker.js reads these same
@@ -106,22 +109,34 @@ async function unpinAllCopies() {
 let copying = false
 let copyTimer: ReturnType<typeof setTimeout> | undefined
 
-export function scheduleCopies(delay = 800) {
+// Copying is background work. It starts a few seconds after a change, runs only
+// while the app is open and visible, and is paced by the board gate (one board
+// request a second) and by a short pause between images.
+const copyStartDelay = 10_000
+const imageGap = 250
+const retryAfterFailure = 5 * 60_000
+
+export function scheduleCopies(delay = copyStartDelay) {
   clearTimeout(copyTimer)
   copyTimer = setTimeout(() => void syncFavoriteCopies(), delay)
 }
 
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
+const copyAllowed = () => offlineStatus.online && document.visibilityState === 'visible'
+
 /**
- * Brings the favorites copy up to date: fetches the images of new favorites
- * through the page so the worker stores them, and unpins those of removed
- * favorites. Pauses while offline and resumes at the next call.
+ * Brings the favorites copy up to date: fetches the metadata and images of new
+ * favorites, one favorite at a time, and unpins the copies of removed ones. A
+ * favorite is recorded as done only once its images are stored, so a run that
+ * stops part way simply resumes next time.
  */
 export async function syncFavoriteCopies() {
   if (copying) return
   const settings = await readMediaSettings()
-  if (settings.mode !== 'favorites' || mirror.user === undefined) return
+  if (settings.mode !== 'favorites' || mirror.user === undefined || !copyAllowed()) return
   copying = true
   offlineStatus.prefetch.active = true
+  let retry = false
   try {
     const wanted = new Set(mirror.favorites)
     const copies = (await dbAll<CopyRecord & { key: string }>(stores.settings)).filter((row) => row.key.startsWith(copyPrefix))
@@ -139,27 +154,45 @@ export async function syncFavoriteCopies() {
     offlineStatus.prefetch.total = todo.length
     offlineStatus.prefetch.done = 0
     for (const key of todo) {
-      if (!offlineStatus.online) break
+      if (!copyAllowed()) break
       const [board, id] = key.split('|')
-      const urls = await copyPost(board, Number(id)).catch(() => [] as string[])
-      await dbPut(stores.settings, { key: copyPrefix + key, urls } satisfies CopyRecord & { key: string })
+      const outcome = await copyFavorite(board, Number(id))
+      if (outcome === 'retry') {
+        retry = true
+        break
+      }
+      if (outcome === 'stopped') break
+      await dbPut(stores.settings, { key: copyPrefix + key, urls: outcome } satisfies CopyRecord & { key: string })
       offlineStatus.prefetch.done++
     }
   } finally {
     copying = false
     offlineStatus.prefetch.active = false
     await refreshMediaUsage()
+    if (retry) scheduleCopies(retryAfterFailure)
   }
 }
 
-async function copyPost(board: string, id: number): Promise<string[]> {
-  const target = await ensureBoard(board)
-  if (!target) return []
-  const post = await target.post(id)
+/** Copies one favorite. Returns its image URLs, 'retry' after a board failure, or 'stopped' when the app went away. */
+async function copyFavorite(board: string, postId: number): Promise<string[] | 'retry' | 'stopped'> {
+  // A board that is not connected here will not get better; the favorite is recorded without images.
+  if (!await ensureBoard(board)) return []
+  let post: Post | undefined
+  try {
+    const result = await fetchPosts([{ board, postId }], 'background')
+    post = result.posts[`${board}:${postId}`]
+    if (!post && result.failed) return 'retry'
+  } catch (reason) {
+    if (reason instanceof BoardPausedError || isNetworkFailure(reason)) return 'retry'
+    return []
+  }
+  if (!post) return []
   const urls = imageUrls(post)
   for (const url of urls) {
+    if (!copyAllowed()) return 'stopped'
     await pin(url)
-    // The worker stores what passes through it; the response itself is not needed.
+    await sleep(imageGap)
+    // The worker stores what passes through it; the response body is not needed.
     await fetch(url, { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
   }
   return urls
@@ -173,4 +206,7 @@ export async function startMediaCache() {
   void refreshMediaUsage()
   watch(() => [mirror.favorites.size, mirror.user, offlineStatus.online], () => scheduleCopies(), { deep: false })
   window.addEventListener('online', () => scheduleCopies())
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') scheduleCopies()
+  })
 }

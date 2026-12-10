@@ -1067,6 +1067,43 @@ app-shell cache (`tanaka-dev-worker` in `client/vite.config.mts`), so an offline
 reload of a dev page fails. Test an offline reload with `npm run build` and
 `npm run preview`.
 
+**Board request pacing (2026-12-10).** Every read from a board goes through
+`client/src/modules/boardGate.ts`, keyed by board, in one of two lanes:
+
+- *Foreground* (pages, posts, albums): up to two requests in flight per board,
+  started as soon as a slot is free.
+- *Background* (copying favorites): one request at a time, and at least one
+  second after the previous background request. It waits while the board has
+  foreground work in flight.
+- *Overload:* a 429 or 5xx pauses that board for 30 s, then 1, 2, 4 and 5 min
+  on repeat (capped at five minutes). Foreground reads still queued fail at once
+  with "asked Tanaka to slow down"; background work waits. A success resets it.
+
+Metadata (`postCache.ts`) is kept for seven days under the settings store and
+cleared when the account changes. Returning to favorites, albums or recents
+makes no board requests while the entries are fresh, and two pages asking for
+the same post share one request (`albums.ts`, `fetchPosts`).
+
+What the deluge came from, before this change: `fetchPosts` sent one request
+per item for Safebooru and Moebooru, all at once, and every visit repeated them.
+Danbooru was already batched 30 ids per search and still is. Boards other than
+Danbooru still need one request per post; they are now two at a time and cached
+after the first visit, so a 300-item album on those boards takes a minute the
+first time and none after that.
+
+Copying favorites (`mediaCache.ts`) starts 10 s after it is turned on or a
+favorite is added. It runs only while the tab is visible and the device online.
+It takes one favorite at a time: its metadata through the background lane, then
+its preview, sample and full images with 250 ms between them. A favorite counts
+as copied only once its images are stored; a board failure stops the run and it
+retries in five minutes. At one favorite a second, a library of 5,000 takes
+about 1.5 hours of open tab, spread over visits.
+
+The server throttles the relay at 120 and the proxy at 240 requests a minute
+per user (`server/boards.go`). Background copying stays under 60 a minute. A
+direct read that fails at the network level is retried through the relay, so one
+read can cost two requests; that is unchanged.
+
 Not covered yet: renaming and sharing albums, search pins and activity (still
 server round trips); tag searches and cursor pages (still not cached). Signing
 out with unsent writes keeps them for that account until it signs in again. An

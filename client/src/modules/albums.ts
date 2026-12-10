@@ -1,6 +1,8 @@
 import { BoardHttpError, BoardNotFoundError } from 'zen-bridge'
 import { boardLabel, ensureBoard, postLink } from '@/modules/boards'
 import { thumbnail } from '@/modules/preferences'
+import type { Lane } from '@/modules/boardGate'
+import { storedPosts, storePosts } from '@/modules/postCache'
 import type { Post } from '@/modules/safebooru'
 
 export interface AlbumItem {
@@ -48,15 +50,53 @@ export function publicPreview(post: Post, size: 'small' | 'medium' = 'medium') {
   }
 }
 
-/** Loads posts named by board and ID, batching ID lookups where the board allows it. */
-export async function fetchPosts(items: AlbumItem[]) {
+// Posts being read right now, so two pages asking for the same post share one request.
+const inflight = new Map<string, Promise<Post | null>>()
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail })
+  promise.catch(() => {}) // a waiter that gave up must not leave an unhandled rejection
+  return { promise, resolve, reject }
+}
+
+/**
+ * Loads posts named by board and ID. Posts seen in the last week come from this
+ * device; the rest are requested in batches (Danbooru) or one by one, through the
+ * board gate in the given lane. Background callers pass 'background'.
+ */
+export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground') {
+  const unique = new Map(items.map((item) => [albumItemKey(item), item] as const))
+  const posts: Record<string, Post> = {}
+  const gone: string[] = []
+  let failed = false
+
+  const stored = await storedPosts([...unique.values()])
+  const waits: Promise<void>[] = []
+  const toFetch: AlbumItem[] = []
+  for (const [key, item] of unique) {
+    const cached = stored.get(key)
+    if (cached) {
+      posts[key] = cached
+    } else if (inflight.has(key)) {
+      waits.push(inflight.get(key)!.then((post) => {
+        if (post) posts[key] = post
+        else gone.push(key)
+      }, () => { failed = true }))
+    } else {
+      toFetch.push(item)
+    }
+  }
+
   const byBoard = new Map<string, Set<number>>()
-  for (const { board, postId } of items) {
+  for (const { board, postId } of toFetch) {
     const ids = byBoard.get(board) ?? new Set<number>()
     ids.add(postId)
     byBoard.set(board, ids)
   }
   const resolved = await Promise.all(Array.from(byBoard.keys(), (key) => ensureBoard(key)))
+  const fetched: { board: string; postId: number; post: Post }[] = []
   const requests = Array.from(byBoard, ([key, postIds], at) => {
     const board = resolved[at]
     if (!board || board.aggregate) return [Promise.reject(new Error('Unknown board.'))]
@@ -65,33 +105,53 @@ export async function fetchPosts(items: AlbumItem[]) {
     return Array.from({ length: Math.ceil(ids.length / size) }, async (_, index) => {
       const batch = ids.slice(index * size, (index + 1) * size)
       const keyOf = (postId: number) => albumItemKey({ board: key, postId })
+      const waiters = new Map(batch.map((postId) => [postId, deferred<Post | null>()] as const))
+      for (const [postId, waiter] of waiters) inflight.set(keyOf(postId), waiter.promise)
+      const settle = (postId: number, post: Post | null) => {
+        const waiter = waiters.get(postId)!
+        inflight.delete(keyOf(postId))
+        waiter.resolve(post)
+      }
       try {
         // Danbooru leaves deleted posts out of a search unless asked.
-        const posts = board.family === 'danbooru2'
-          ? await board.posts([`id:${batch.join(',')}`, 'status:any'], batch.length)
-          : [await board.post(batch[0])]
-        const found = posts.filter((post) => batch.includes(post.id))
-        const seen = new Set(found.map((post) => post.id))
-        return {
-          found: found.map((post) => [keyOf(post.id), post] as const),
-          // A board that answered without a post no longer has it to show.
-          gone: batch.filter((postId) => !seen.has(postId)).map(keyOf)
+        const found = board.family === 'danbooru2'
+          ? await board.posts([`id:${batch.join(',')}`, 'status:any'], batch.length, lane)
+          : [await board.post(batch[0], lane)]
+        const matched = found.filter((post) => batch.includes(post.id))
+        const seen = new Set(matched.map((post) => post.id))
+        for (const post of matched) {
+          fetched.push({ board: key, postId: post.id, post })
+          settle(post.id, post)
         }
+        // A board that answered without a post no longer has it to show.
+        for (const postId of batch) if (!seen.has(postId)) settle(postId, null)
+        return { found: matched.map((post) => [keyOf(post.id), post] as const), gone: batch.filter((postId) => !seen.has(postId)).map(keyOf) }
       } catch (error) {
         if (error instanceof BoardNotFoundError || (error instanceof BoardHttpError && error.status === 404)) {
+          for (const postId of batch) settle(postId, null)
           return { found: [], gone: batch.map(keyOf) }
+        }
+        for (const postId of batch) {
+          inflight.delete(keyOf(postId))
+          waiters.get(postId)!.reject(error)
         }
         throw error
       }
     })
   }).flat()
   const results = await Promise.allSettled(requests)
+  await storePosts(fetched)
   const settled = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : [])
+  for (const result of settled) {
+    for (const [key, post] of result.found) posts[key] = post
+    gone.push(...result.gone)
+  }
+  await Promise.all(waits)
   return {
-    posts: Object.fromEntries(settled.flatMap((result) => result.found)) as Record<string, Post>,
+    posts,
     /** Keys of posts the board answered for but no longer has. */
-    gone: settled.flatMap((result) => result.gone),
-    failed: results.some((result) => result.status === 'rejected')
+    gone,
+    failed: failed || results.some((result) => result.status === 'rejected')
   }
 }
 

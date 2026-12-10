@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { clearPostCache } from '@/modules/postCache'
 import { dbDelete, dbGet, dbPut, stores } from '@/modules/offlineDb'
 import { isNetworkFailure, tanakaRequest } from '@/modules/tanakaApi'
 import { offlineStatus } from '@/modules/offlineStatus'
@@ -66,6 +67,7 @@ async function persist() {
 export async function clearAccountMirror(user?: number) {
   const target = user ?? mirror.user
   if (target !== undefined) await dbDelete(stores.mirror, mirrorKey(target)).catch(() => {})
+  await clearPostCache()
   mirror.user = undefined
   mirror.favorites = new Set()
   mirror.favoritesComplete = false

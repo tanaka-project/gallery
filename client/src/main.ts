@@ -30,4 +30,4 @@ installNoPageZoom()
 
 startOutboxSync()
 void startMediaCache()
-connectServiceWorker()
+if (import.meta.env.PROD) connectServiceWorker()

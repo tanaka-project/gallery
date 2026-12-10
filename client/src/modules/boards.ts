@@ -1,5 +1,6 @@
 import { computed, shallowRef, watch } from 'vue'
 import ZenBridge, { BoardHttpError, BoardNetworkError, Danbooru2, Moebooru, type BooruResult } from 'zen-bridge'
+import { gated, type Lane } from '@/modules/boardGate'
 import { DanbooruBoard, MoebooruBoard, type Post, type PostCursor } from '@/modules/safebooru'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
@@ -204,7 +205,13 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
     }
   }
 
-  async function read<T>(work: (adapter: Adapter) => Promise<T>, signal?: AbortSignal) {
+  // Every read goes through the board gate: a board gets a bounded number of
+  // requests, and background work (copying favorites) yields to the page.
+  function read<T>(work: (adapter: Adapter) => Promise<T>, signal?: AbortSignal, lane: Lane = 'foreground') {
+    return gated(key, lane, () => readUngated(work, signal), signal)
+  }
+
+  async function readUngated<T>(work: (adapter: Adapter) => Promise<T>, signal?: AbortSignal) {
     signal?.throwIfAborted()
     if (relay && relayed(key)) return { value: await work(relay), relayed: true }
     const signed = await signedAdapter()
@@ -237,8 +244,8 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
       return { value: await work(relay), relayed: true }
     }
   }
-  async function readPosts(work: (adapter: Adapter) => Promise<Post[]>) {
-    const result = await read(work)
+  async function readPosts(work: (adapter: Adapter) => Promise<Post[]>, lane: Lane = 'foreground') {
+    const result = await read(work, undefined, lane)
     return result.relayed ? result.value.map(fromRelay) : result.value
   }
 
@@ -246,11 +253,11 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
     ...definition,
     label: boardLabel(key),
     aggregate: false,
-    async post(postId: number) {
-      const result = await read((adapter) => adapter.post(postId))
+    async post(postId: number, lane: Lane = 'foreground') {
+      const result = await read((adapter) => adapter.post(postId), undefined, lane)
       return result.relayed ? fromRelay(result.value) : result.value
     },
-    posts: (tags: string[], limit: number) => readPosts((adapter) => adapter.posts({ tags, limit })),
+    posts: (tags: string[], limit: number, lane: Lane = 'foreground') => readPosts((adapter) => adapter.posts({ tags, limit }), lane),
     /** A post's parent, siblings and children. */
     async relations(post: Post) {
       const { value, relayed } = await read((adapter) => adapter.relations(post))
