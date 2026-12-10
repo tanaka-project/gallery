@@ -17,6 +17,7 @@ import PostRelations from '@/components/postRelations.vue'
 import { ensureBoard, galleryLink, needsSignInToRead, postLink, resolveBoard, wikiTitle } from '@/modules/boards'
 import DText from '@/components/dtext.vue'
 import ArtistCommentary from '@/components/artistCommentary.vue'
+import PostCommentList from '@/components/postCommentList.vue'
 import { parseDText } from '@/modules/dtext'
 import { loadCommentary } from '@/modules/artistCommentary'
 import { knownComments, loadComments, visibleCount } from '@/modules/postComments'
@@ -1058,7 +1059,8 @@ useShortcuts({
         </div>
         <div :id="factsId" class="facts-detail" :class="{ 'is-open': factsOpen }" :inert="!factsOpen">
           <div class="facts-clip">
-          <dl class="facts-card">
+          <div class="facts-card">
+          <dl class="facts-list">
             <div v-if="post.rating" class="facts-row">
               <dt>Rating</dt>
               <dd :class="`rating-${post.rating}`"><Icon :name="`rating-${post.rating}`" size="1.45rem" thickness="1.6" />{{ ratingName }}</dd>
@@ -1071,6 +1073,8 @@ useShortcuts({
               </dd>
             </div>
           </dl>
+          <PostCommentList v-if="board && comments" :board="board" :post-id="post.id" :comments="comments" />
+          </div>
           </div>
         </div>
 
@@ -1468,6 +1472,7 @@ useShortcuts({
 }
 .facts-detail.is-open { grid-template-rows: 1fr; }
 .facts-clip { min-height: 0; overflow: hidden; contain: layout; }
+.facts-list { margin: 0; }
 .facts-card {
   margin: 0;
   padding-block-start: 0.75rem;

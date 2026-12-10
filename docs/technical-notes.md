@@ -1532,6 +1532,8 @@ until it is open; "Show less" closes it. Opening and closing animate the height 
 the Web Animations API on the facts card's timing (280ms, `--ease-out-soft`), holding
 `max-height` and `overflow` by hand while it runs, and skipped under reduced motion.
 Overflow is measured with a `ResizeObserver` only while collapsed and not animating.
+The measuring and the glide live in `modules/clamp.ts` (`useClamp`), which the
+comments use too; the clamp, the fade and the tap target stay in each component's CSS.
 The switch is not inside the clipped text, because the clip (and the fade mask) cut
 off the glow of its pressed state; it is absolutely placed at the top right of the
 section, and an empty float of the same size inside the text makes the text wrap
@@ -1546,8 +1548,7 @@ Checked against the live API shape (post
 8000000, translated description); the wrapping and the animation are not checked in a
 browser, at phone width, with the keyboard, or with a title-only or very long text.
 
-Not built yet, by decision: the comment section the card will also hold (the
-count is in the pill, see "Post comments" below), and pools (they belong to the
+Not built yet, by decision: pools (they belong to the
 larger navigation revision together with navigating the current query).
 
 Checked in Yab on a real Danbooru post, with a long source domain forced into the
@@ -1558,12 +1559,44 @@ keyboard focus, or with a board that has no score, rating, votes or source.
 
 ## Post comments
 
-**Added (2026-12-10), count only.** The facts pill shows the akar-icons
+**Added (2026-12-10).** The facts pill shows the akar-icons
 "comment" bubble (`assets/gallery/comment.svg`, the same bubble as `language.svg`,
 painted as a `.mark` mask in the text colour) and the count between the score and
 the rating glyph. The count leaves out deleted comments and the fact is absent
 at zero, while the read is running, and when it failed; the pill's accessible
-label names it. How the comments look in the facts card is still open.
+label names it. There is no separate way to the comments: the pill opens the
+facts card, and the comments are its last section (`components/postCommentList.vue`,
+one comment in `commentItem.vue`).
+
+**The card.** Comments are grouped into threads from their quotes
+(`modules/commentThreads.ts`). A reply whose leading quote names `comment #ID` goes
+under that comment. With only `NAME said:` it goes under NAME's latest earlier
+comment whose text starts like the quote (first 60 characters, quotes and
+whitespace ignored). The leading quote is removed from the reply's text. A quote
+whose comment is not in the list stays as a "Quoting NAME" chip (`<details>`)
+that opens to the quoted text; a second quote in the same reply stays in the
+text as a normal quote block. Threads are one level deep: every reply sits under
+the comment that began its thread, in time order, and one that answers another
+reply shows "@NAME". Threads are ordered by their newest comment, so the latest
+talk is at the bottom; pinned (sticky) threads come first. The card first shows
+the newest threads up to about five comments (always at least one thread) and
+"Show N earlier comments" above them opens the rest. A deleted comment shows as
+"Deleted comment" only when it starts a thread with live replies; other deleted
+comments are left out. A comment at or below score -8 (Danbooru's default
+threshold) folds to "Hidden for its low score. Show it". Each comment shows the
+author, coloured by Danbooru's user level, which comes in the same request
+(Gold in the meta colour, Platinum muted, Builder, Contributor and Approver in the
+copyright colour, Moderator in the character colour, Admin and Owner in the
+artist colour, Member white), the score when it is not zero, and the age with
+the exact time in a tooltip. The text goes through `dtext.vue`, so spoilers are
+the wiki's white block, and it is clamped to three lines with the commentary's
+fade and tap-to-open. `!asset` reaction images show as "asset #ID" links,
+because their pictures would take another request.
+Checked the thread builder on five live posts (four Danbooru posts with 6 to 26
+comments, including a two-quote reply and reply chains, and Konachan post 1 with
+`said:` replies); every reply was placed. Writing comments from Tanaka is the
+next step: the reply button should write Danbooru's `said in comment #ID:` form
+so threads stay intact on the board.
 
 **Reads.** `board.comments(postId)` returns `PostComments` (`modules/safebooru.ts`),
 oldest first. Danbooru: `/comments.json` with `group_by=comment`,
@@ -1586,9 +1619,14 @@ comments. Body length: median 60 characters, 90th percentile 284, longest 2215.
 3% were deleted, and a guest gets those without a `body`. Konachan and yande.re
 answer `comment.json` to guests.
 
+Deleted Danbooru comments reach a guest without `body`, `creator` or `score`;
+the reader leaves those empty.
+
 **Verified:** server `go test ./...` (proxy paths), client typecheck and build,
-the Danbooru query shape against the live API. **Not checked:** the pill in a
-browser, a relayed board, a post with 1000+ comments, at phone width.
+the Danbooru query shape against the live API, the pill on real posts (by the
+user). **Not checked:** the card in a browser, a relayed board, a post with
+1000+ comments, yande.re (its `comment.json` was empty for every post tried), at
+phone width, with the keyboard.
 
 ## Related posts diagram
 

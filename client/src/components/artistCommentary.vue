@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
-import { useResizeObserver } from '@vueuse/core'
 import DText from '@/components/dtext.vue'
 import languageIcon from '@/assets/gallery/language.svg'
 import { parseDText } from '@/modules/dtext'
+import { useClamp } from '@/modules/clamp'
 import { wikiTitle, type Board } from '@/modules/boards'
 import { knownCommentary, loadCommentary } from '@/modules/artistCommentary'
 import type { ArtistCommentary } from '@/modules/safebooru'
@@ -19,10 +19,9 @@ const props = defineProps<{ board: Board; postId: number }>()
 
 const commentary = shallowRef<ArtistCommentary>()
 const translated = ref(true)
-const expanded = ref(false)
-const overflows = ref(false)
 const bodyId = useId()
 const body = ref<HTMLElement>()
+const { expanded, overflows, setOpen, reset } = useClamp(body, 3, 1.55)
 const section = ref<HTMLElement>()
 
 let loading = 0
@@ -76,50 +75,7 @@ const shown = computed(() => {
 const blocks = computed(() => shown.value?.description ? parseDText(shown.value.description, props.board.base, props.board.family) : [])
 const wikiHref = (title: string) => props.board.wikiUrl(wikiTitle(title))
 
-// Only a collapsed box can tell whether the text is longer than it shows; an
-// open one keeps the last answer, so "Show less" stays available.
-let motion: Animation | undefined
-function measure() {
-  const element = body.value
-  if (element && !expanded.value && !motion) overflows.value = element.scrollHeight - element.clientHeight > 1
-}
-useResizeObserver(body, measure)
-
-// The same timing as the facts card (--dur-glide, --ease-out-soft). The clamp
-// is a class, so while the height animates its max-height and overflow are
-// held by hand.
-const glide = { duration: 280, easing: 'cubic-bezier(0.2, 0.75, 0.22, 1)' }
-async function setOpen(open: boolean) {
-  const element = body.value
-  if (!element || expanded.value === open) return
-  const from = element.getBoundingClientRect().height
-  motion?.cancel()
-  motion = undefined
-  expanded.value = open
-  await nextTick()
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  element.style.maxHeight = 'none'
-  element.style.overflow = 'hidden'
-  const to = open
-    ? element.getBoundingClientRect().height
-    : 3 * 1.55 * parseFloat(getComputedStyle(element).fontSize)
-  const own = element.animate({ height: [`${from}px`, `${to}px`] }, glide)
-  motion = own
-  const settle = () => {
-    if (motion !== own) return
-    motion = undefined
-    element.style.maxHeight = ''
-    element.style.overflow = ''
-    measure()
-  }
-  own.finished.then(settle, settle)
-}
-
-watch(shown, () => {
-  motion?.cancel()
-  expanded.value = false
-  nextTick(measure)
-})
+watch(shown, reset)
 const collapsed = computed(() => overflows.value && !expanded.value)
 </script>
 
