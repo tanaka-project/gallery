@@ -1503,3 +1503,8 @@ dot screentone faded on its own timer. The element is now kept and only its
 so the picture does not dip. **Verified:** typecheck and build pass.
 **Open:** on a phone, hover a blurred tile and confirm the picture unblurs with
 the dots, with no visible swap.
+
+**Tried (2026-12-10), decode before the swap.** The preloader now waits for
+`image.decode()` before marking the sample ready, instead of `onload`, so the
+tile swaps to a decoded picture. Whether the flash under the dots is gone is
+not yet confirmed; check on a phone. **Verified:** typecheck and build pass.
