@@ -85,8 +85,10 @@ watch(restingOn, (resting) => {
   if (!resting || !isCensored.value || !url || url === props.data.files.preview) return
   const image = new Image()
   image.referrerPolicy = mediaReferrer(url)
-  image.onload = () => { if (preferred.value === url) sampleReady.value = true }
+  // Decoded, not just downloaded, so the swap paints at once with no blank frame.
+  // A failed sample is left to the tile's own error path.
   image.src = url
+  image.decode().then(() => { if (preferred.value === url) sampleReady.value = true }, () => {})
 })
 function restStart() {
   clearTimeout(restTimer)
