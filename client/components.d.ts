@@ -13,6 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     AddToAlbum: typeof import('./src/components/addToAlbum.vue')['default']
     AlbumItems: typeof import('./src/components/albumItems.vue')['default']
+    ArtistCommentary: typeof import('./src/components/artistCommentary.vue')['default']
     Auth: typeof import('./src/components/auth.vue')['default']
     Avatar: typeof import('./src/components/avatar.vue')['default']
     CommandPalette: typeof import('./src/components/commandPalette.vue')['default']

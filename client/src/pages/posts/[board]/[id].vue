@@ -16,6 +16,7 @@ import { useUiStore } from '@/stores/ui'
 import PostRelations from '@/components/postRelations.vue'
 import { ensureBoard, galleryLink, needsSignInToRead, postLink, resolveBoard, wikiTitle } from '@/modules/boards'
 import DText from '@/components/dtext.vue'
+import ArtistCommentary from '@/components/artistCommentary.vue'
 import { parseDText } from '@/modules/dtext'
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
@@ -981,6 +982,7 @@ useShortcuts({
         <p v-if="shareResult" class="share-result" role="status">{{ shareResult }}</p>
 
         <h2 class="grad-type">Information</h2>
+        <ArtistCommentary v-if="board" :board="board" :post-id="post.id" />
         <div class="post-origin">
           <a class="origin-board" :href="board?.postUrl(post.id)" target="_blank" rel="noopener noreferrer" :title="`Open on ${boardName}`">
             <img :src="boardIcon" alt=""><span class="origin-name">{{ boardName }}</span><span class="origin-id">#{{ post.id }}</span>

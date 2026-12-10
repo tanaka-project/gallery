@@ -1512,6 +1512,23 @@ list inside the clip, a staggered fade, `inert` while closed) instead of togglin
 `display`. Checked in Yab on the gallery page: it closes to 0px and the lit
 selection glow is not clipped; not checked on a phone or with the keyboard.
 
+The artist's commentary is the first text under the "Information" heading, only
+when the board has some (`components/artistCommentary.vue`). Danbooru only:
+`DanbooruBoard.artistCommentary(postId)` reads `/artist_commentaries.json` with
+`search[post_id]`, and the Moebooru boards have no equivalent, so the section is
+absent there. The server's board proxy allows that path for Danbooru, so a board
+that is read through Tanaka shows it too. It shows the board's translation by
+default and a small "Translation" switch (a glass `aria-pressed` button) floats at
+the top right and shows the artist's own words; it only appears when both exist,
+and a text with only one side shows that side. The text is clamped to three lines
+(`max-height: calc(3 * 1.55em)`, with paragraph gaps removed while clamped so the
+lines are even) and, when it is longer, the third line fades with a mask. A
+transparent button over the clamped text opens it on any tap, so links inside wait
+until it is open; "Show less" closes it. Overflow is measured with a
+`ResizeObserver` only while collapsed. Checked against the live API shape (post
+8000000, translated description); the layout is not checked in a browser, at phone
+width, with the keyboard, or with a title-only or very long text.
+
 Not built yet, by decision: the comment count and the comment section the card
 will also hold, and pools (they belong to the larger navigation revision together
 with navigating the current query).

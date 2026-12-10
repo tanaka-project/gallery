@@ -306,6 +306,10 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
         return found
       }
       : undefined,
+    /** The artist's commentary on a post; Danbooru only. */
+    artistCommentary: danbooru
+      ? async (postId: number) => (await read((adapter) => (adapter as DanbooruBoard).artistCommentary(postId))).value
+      : undefined,
     mediaAssets: danbooru
       ? async (ids: number[]) => (await read((adapter) => (adapter as DanbooruBoard).mediaAssets(ids))).value
       : undefined,
@@ -372,6 +376,7 @@ const everywhere = computed(() => {
     postUrl: () => '',
     wikiUrl: () => '',
     wiki: async () => undefined,
+    artistCommentary: undefined,
     mediaAssets: undefined,
     tagCategories: undefined,
     artist: async (): Promise<Artist | undefined> => undefined,

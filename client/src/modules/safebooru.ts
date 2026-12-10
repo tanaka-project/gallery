@@ -11,6 +11,18 @@ const danbooruOrder: Record<SearchSort, string> = {
   favorites: 'favcount'
 }
 
+export interface CommentaryText {
+  title: string
+  /** DText on Danbooru. */
+  description: string
+}
+
+/** What the artist wrote about a post. Either side may be missing. */
+export interface ArtistCommentary {
+  original?: CommentaryText
+  translated?: CommentaryText
+}
+
 /** A file uploaded without a post, shaped as a post with no tags for the tiles. */
 function assetPost(value: unknown): Post | undefined {
   const data = value as { id?: unknown; md5?: unknown; image_width?: unknown; image_height?: unknown; variants?: unknown }
@@ -124,6 +136,24 @@ export class DanbooruBoard extends Danbooru2 {
       banned: row.is_banned === true,
       links: artistLinks(urls)
     }
+  }
+
+  /** The artist's own text for a post, with the board's translation when it has one. */
+  async artistCommentary(postId: number): Promise<ArtistCommentary | undefined> {
+    const query = new URLSearchParams({
+      'search[post_id]': String(postId),
+      only: 'original_title,original_description,translated_title,translated_description',
+      limit: '1'
+    })
+    const rows = await this.fetch('/artist_commentaries.json?' + query)
+    const row = Array.isArray(rows) ? rows[0] : undefined
+    if (!row) return
+    const text = (value: unknown) => typeof value === 'string' ? value.trim() : ''
+    const original = { title: text(row.original_title), description: text(row.original_description) }
+    const translated = { title: text(row.translated_title), description: text(row.translated_description) }
+    const has = (part: CommentaryText) => Boolean(part.title || part.description)
+    if (!has(original) && !has(translated)) return
+    return { original: has(original) ? original : undefined, translated: has(translated) ? translated : undefined }
   }
 
   async tagCategory(name: string) {
