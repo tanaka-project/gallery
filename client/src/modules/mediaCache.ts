@@ -29,7 +29,7 @@ export const budgetOptions = [
 export const mediaCacheName = 'tanaka-media-v1'
 const settingsKey = 'media'
 const copyPrefix = 'copy|'
-const defaultSettings = { mode: 'recent' as MediaMode, budget: 2 * 1024 ** 3 as number | null, originals: false }
+const defaultSettings = { mode: 'recent' as MediaMode, budget: 512 * 1024 ** 2 as number | null, originals: false }
 const copyChunk = 100 // favorites per metadata request (Danbooru id lists; see albums.ts)
 
 export interface MediaSettings {
