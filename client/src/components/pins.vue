@@ -8,6 +8,7 @@ import { announce, ariaKeys } from '@/modules/shortcuts'
 import { boardLabel, postBoard, postLink, resolveBoard } from '@/modules/boards'
 import { blurred, thumbnail, thumbnailFallback } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
+import { vPostPeek } from '@/modules/postPeekLink'
 import { parseTagQuery, searchFilters } from '@/modules/searchQuery'
 
 interface Pin {
@@ -88,7 +89,7 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
       </RouterLink>
       <ul v-if="pin.posts.length" class="pin-strip" :aria-label="`Newest posts for ${searchLabel(pin.search)}`">
         <li v-for="post in pin.posts" :key="`${postBoard(post) ?? pin.search.board}:${post.id}`">
-          <RouterLink :to="postLink(postBoard(post) ?? pin.search.board, post.id)" :aria-label="`Post #${post.id}`" @click="uiState.close">
+          <RouterLink v-post-peek="{ board: postBoard(post) ?? pin.search.board, id: post.id, post, labelBoard: pin.search.board === 'all' }" :to="postLink(postBoard(post) ?? pin.search.board, post.id)" :aria-label="`Post #${post.id}`" @click="uiState.close">
             <img
               :src="thumbnail(post)"
               :class="{ blurred: blurred(post) }"

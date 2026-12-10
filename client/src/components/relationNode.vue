@@ -9,6 +9,7 @@ import { postLink } from '@/modules/boards'
 import { plainClick } from '@/modules/galleryNavigation'
 import { shownBlurredRatings } from '@/modules/preferences'
 import { Fidelity } from '@/types/common'
+import { vPostPeek } from '@/modules/postPeekLink'
 import type { Post } from '@/modules/safebooru'
 
 export type NodeGlyph = 'circle-top' | 'circle-left' | 'diamond-bottom' | 'diamond-right'
@@ -41,6 +42,7 @@ function open(event: MouseEvent) {
     <div class="node-clip">
       <PostTile
         v-if="props.post"
+        v-post-peek="{ board: props.boardKey, id: props.id, post: props.current ? undefined : props.post }"
         :data="props.post"
         :to="postLink(props.boardKey, props.id)"
         :navigate="open"

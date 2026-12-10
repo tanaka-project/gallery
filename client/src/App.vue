@@ -4,6 +4,7 @@ import { isMobileKey } from './types/symbols'
 import { useMediaQuery } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
+import LoosePostPeek from '@/components/loosePostPeek.vue'
 const auth = useAuthStore()
 const galleries = ['PostsGallery', 'RecentsGallery', 'FavoritesGallery', 'AlbumGallery', 'SharedAlbumGallery']
 // Kept grids hold one account's posts. Signing out or into another account
@@ -58,6 +59,7 @@ function skipToContent() {
   </main>
   <div class="modal-mount" />
   <VaultUnlock v-if="auth.user" />
+  <LoosePostPeek />
   <ShortcutLayer />
   <div
     class="status-bar-shade"

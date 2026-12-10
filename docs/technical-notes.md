@@ -1233,6 +1233,29 @@ hold still reveals the picture. **Verified:** typecheck and build only.
 **Open:** all of it on a physical iPhone and an Android phone, in particular
 that iOS no longer lifts the link and that the held page does not scroll.
 
+**Changed (2026-12-10): post links outside the grids.** The same card now
+opens on post links elsewhere: "post #123" and `!post` example tiles in
+`dtext.vue` (wiki pages, the artist's commentary, comments, the status reason),
+the related posts diagram (not the current post's own node) and the pin
+thumbnails. A directive, `v-post-peek` (`modules/postPeekLink.ts`), reports the
+pointer, keyboard focus (`:focus-visible` only, so a click does not open it) and
+a long press (420 ms, 10 px slop; lifting closes the card and swallows the
+click for 600 ms; `-webkit-touch-callout: none` on the link, the context menu
+cancelled only while a hold is pending) to one card for all of them
+(`components/loosePostPeek.vue`, mounted in `App.vue`, closed on any route
+change). Grids keep their own card. A link that only knows the number reads
+the post with `board.post` 150 ms after the pointer arrives (or at the open
+delay if that is shorter), once per session (200 kept), and the card opens
+when it is here; a failed read shows no card and is tried again next time.
+`usePostPeek` takes such requests (`PeekRequest` with `load`); a grid tile
+still opens its card in the same step. The board name shows on the card only
+for pins from "All boards". The card is now a `popover="manual"` shown as it
+enters, so it sits in the top layer: a card for a link inside the wiki card (a
+modal dialog) shows above it instead of under its backdrop; the popover's own
+inset, margin, border and height are reset. **Verified:** typecheck and build.
+**Not checked:** all of it in a browser, the grid card after the popover change,
+the long press on a phone, a card over the wiki card.
+
 ## Tag tools and the wiki card
 
 On 2026-12-06 each tag on the post page gained three controls: `?` opens the
@@ -1596,7 +1619,12 @@ copyright colour, Moderator in the character colour, Admin and Owner in the
 artist colour, Member white), the score when it is not zero, and the age with
 the exact time in a tooltip. The text goes through `dtext.vue`, so spoilers are
 the wiki's white block, and it is clamped to three lines with the commentary's
-fade and tap-to-open. `!asset` reaction images show as "asset #ID" links,
+fade and tap-to-open. Wiki links in comments, the artist's commentary and the
+status reason open the wiki card, springing from the link, as a tag's "?"
+does (the post page provides `openWikiKey`; `dtext.vue`'s `wiki` event now
+carries the link element). Post links show the post details card (see "Post
+details card in grids"). The "Quoting NAME" chip has a chevron that turns when
+it is open and a lighter fill on hover and keyboard focus. `!asset` reaction images show as "asset #ID" links,
 because their pictures would take another request.
 Checked the thread builder on five live posts (four Danbooru posts with 6 to 26
 comments, including a two-quote reply and reply chains, and Konachan post 1 with

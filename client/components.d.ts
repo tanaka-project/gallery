@@ -25,6 +25,7 @@ declare module 'vue' {
     Ka: typeof import('./src/components/ka.vue')['default']
     Loader: typeof import('./src/components/loader.vue')['default']
     LoaderStatus: typeof import('./src/components/loaderStatus.vue')['default']
+    LoosePostPeek: typeof import('./src/components/loosePostPeek.vue')['default']
     Modal: typeof import('./src/components/modal.vue')['default']
     Navigation: typeof import('./src/components/navigation.vue')['default']
     OfflineNotice: typeof import('./src/components/offlineNotice.vue')['default']

@@ -8,7 +8,7 @@ meta:
 
 <script setup lang="ts">
 import { BoardHttpError, BoardNetworkError, type PostStatusDetail } from 'zen-bridge'
-import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, provide, ref, shallowRef, useId, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -47,6 +47,8 @@ import { ageOf } from '@/modules/age'
 import heartIcon from '@/assets/favorite-heart.svg'
 import compactHeart from '@/assets/gallery/favorite-compact.svg'
 import TagWiki from '@/components/tagWiki.vue'
+import { tagCategoryKey } from '@/modules/tagCategories'
+import { openWikiKey } from '@/types/symbols'
 import TagGlyph from '@/components/tagGlyph.vue'
 import { useTagSearchLinks } from '@/modules/tagSearchLinks'
 
@@ -70,6 +72,12 @@ const board = computed(() => {
 })
 const tagSearch = useTagSearchLinks(boardKey)
 const tagWiki = ref<InstanceType<typeof TagWiki>>()
+// Wiki links in the commentary, comments and status reason open the same card as a tag's "?".
+function openWiki(title: string, from: HTMLElement) {
+  const tag = wikiTitle(title)
+  void tagWiki.value?.show(tag, tagCategoryKey(tag), from)
+}
+provide(openWikiKey, openWiki)
 
 function searchLabel(tag: string, excluded: boolean) {
   const state = tagSearch.state(tag)
@@ -1028,6 +1036,7 @@ useShortcuts({
             :board="boardKey"
             :board-base="board?.base"
             :wiki-href="(title) => board?.wikiUrl(wikiTitle(title)) ?? '#'"
+            @wiki="openWiki"
           />
           <p v-else>{{ statusCard.fallback }}</p>
         </aside>

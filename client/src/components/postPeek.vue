@@ -146,6 +146,9 @@ function towardTile(distance: number) {
 
 function enter(el: Element, done: () => void) {
   const element = el as HTMLElement
+  // A manual popover sits in the top layer, so a card for a link inside the
+  // wiki card (a modal dialog) shows above it, not under its backdrop.
+  if (!element.matches(':popover-open')) element.showPopover?.()
   if (shown.value) place(element, shown.value)
   stopMotion(element)
   if (reduced()) {
@@ -207,7 +210,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 <template>
   <Teleport to="body">
     <Transition :css="false" @enter="enter" @leave="leave">
-      <div v-if="post" ref="card" class="post-peek glass-rim" :class="`from-${side}`" aria-hidden="true">
+      <div v-if="post" ref="card" class="post-peek glass-rim" :class="`from-${side}`" popover="manual" aria-hidden="true">
         <div class="peek-body">
           <header class="peek-head">
             <strong class="peek-id">#{{ post.id }}</strong>
@@ -252,8 +255,13 @@ useEventListener(window, 'resize', follow, { passive: true })
 .post-peek {
   position: fixed;
   z-index: 50;
+  /* The popover's own box (inset, margin, border, canvas colours) is reset. */
+  inset: auto;
   top: 0;
   left: 0;
+  margin: 0;
+  border: 0;
+  height: auto;
   width: min(19rem, calc(100vw - 24px));
   padding: var(--space-3) var(--space-4) var(--space-3);
   border-radius: var(--radius-m);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
+import { computed, inject, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import DText from '@/components/dtext.vue'
 import languageIcon from '@/assets/gallery/language.svg'
 import { parseDText } from '@/modules/dtext'
@@ -7,6 +7,7 @@ import { useClamp } from '@/modules/clamp'
 import { wikiTitle, type Board } from '@/modules/boards'
 import { knownCommentary, loadCommentary } from '@/modules/artistCommentary'
 import type { ArtistCommentary } from '@/modules/safebooru'
+import { openWikiKey } from '@/types/symbols'
 
 // What the artist wrote about the post, as the first text of its Information
 // section. It shows nothing until the board has some. The board's translation
@@ -74,6 +75,7 @@ const shown = computed(() => {
 })
 const blocks = computed(() => shown.value?.description ? parseDText(shown.value.description, props.board.base, props.board.family) : [])
 const wikiHref = (title: string) => props.board.wikiUrl(wikiTitle(title))
+const openWiki = inject(openWikiKey, undefined)
 
 watch(shown, reset)
 const collapsed = computed(() => overflows.value && !expanded.value)
@@ -84,7 +86,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
     <div :id="bodyId" ref="body" class="commentary-body" :class="{ 'is-clamped': overflows && !expanded, 'is-fadable': overflows }">
       <span v-if="canSwitch" class="commentary-gap" aria-hidden="true" />
       <strong v-if="shown.title" class="commentary-title">{{ shown.title }}</strong>
-      <DText v-if="blocks.length" :blocks="blocks" :board="board.key" :board-base="board.base" :wiki-href="wikiHref" />
+      <DText v-if="blocks.length" :blocks="blocks" :board="board.key" :board-base="board.base" :wiki-href="wikiHref" @wiki="(title, from) => openWiki?.(title, from)" />
       <!-- Over the text, so a tap anywhere on it opens it; links wait until it is open. -->
       <button
         v-if="collapsed"

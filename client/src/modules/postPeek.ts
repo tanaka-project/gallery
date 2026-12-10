@@ -17,6 +17,14 @@ export interface PeekTarget {
   source: 'pointer' | 'focus' | 'touch'
 }
 
+/** A card to open, perhaps for a post known only by its number: a link in
+ *  text. `load` reads it, and the card opens once it is here. */
+export type PeekRequest = Omit<PeekTarget, 'post'> & { post?: Post; load?: () => Promise<Post | undefined> }
+
+// A link's post is read a moment after the pointer arrives, not at once, so
+// moving across a page of links does not read every post on the way.
+const loadDelay = 150
+
 // The card waits for the pointer to rest, so sweeping across the grid shows
 // nothing. Once one is open, the next tile's card follows quickly, and for a
 // moment after it closes, so reading along a row does not wait every time.
@@ -39,25 +47,38 @@ export function usePostPeek() {
   let warmUntil = 0
   // The tile under a resting pointer. After a scroll the pointer has not
   // moved, but the tiles under it have; the card waits for the pointer.
-  let hovered: PeekTarget | undefined
+  let hovered: PeekRequest | undefined
   let quiet = false
-  let pending: PeekTarget | undefined
+  let pending: PeekRequest | undefined
+  let loadTimer = 0
 
-  function want(next: PeekTarget) {
+  /** Opens the card once its post is here, unless something else was wanted meanwhile. */
+  function open(next: PeekRequest) {
+    const settle = (post: Post | undefined) => {
+      if (pending !== next) return
+      pending = undefined
+      if (post) target.value = { ...next, post }
+    }
+    // A grid tile has its post, and its card opens in the same step.
+    if (next.post) return settle(next.post)
+    void (next.load?.() ?? Promise.resolve(undefined)).catch(() => undefined).then(settle)
+  }
+
+  function want(next: PeekRequest) {
     if (next.source === 'pointer') hovered = next
     if (!postPeekEnabled.value || (next.source === 'pointer' && quiet)) return
     clearTimeout(closeTimer)
     clearTimeout(openTimer)
-    if (target.value?.key === next.key) {
-      if (target.value.element !== next.element || target.value.source !== next.source) target.value = next
+    clearTimeout(loadTimer)
+    const current = target.value
+    if (current?.key === next.key) {
+      if (current.element !== next.element || current.source !== next.source) target.value = { ...next, post: next.post ?? current.post }
       return
     }
-    const delay = target.value || performance.now() < warmUntil ? switchDelay : showDelay
+    const delay = current || performance.now() < warmUntil ? switchDelay : showDelay
     pending = next
-    openTimer = window.setTimeout(() => {
-      pending = undefined
-      target.value = next
-    }, delay)
+    if (!next.post && next.load) loadTimer = window.setTimeout(() => { if (pending === next) void next.load?.() }, Math.min(loadDelay, delay))
+    openTimer = window.setTimeout(() => open(next), delay)
   }
 
   /** The pointer or focus left a tile. */
@@ -73,6 +94,7 @@ export function usePostPeek() {
 
   function close() {
     pending = undefined
+    clearTimeout(loadTimer)
     clearTimeout(openTimer)
     clearTimeout(closeTimer)
     if (target.value) warmUntil = performance.now() + warmFor
@@ -80,12 +102,12 @@ export function usePostPeek() {
   }
 
   /** Opens at once, for a long press: the hold was the wait. */
-  function show(next: PeekTarget) {
+  function show(next: PeekRequest) {
     if (!postPeekEnabled.value) return
     clearTimeout(openTimer)
     clearTimeout(closeTimer)
-    pending = undefined
-    target.value = next
+    pending = next
+    open(next)
   }
 
   /** Closes at once and starts cold: after a click, Escape or a scroll. */
@@ -115,6 +137,7 @@ export function usePostPeek() {
   useEventListener(window, 'blur', dismiss)
 
   onUnmounted(() => {
+    clearTimeout(loadTimer)
     clearTimeout(openTimer)
     clearTimeout(closeTimer)
   })

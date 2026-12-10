@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h, type VNode } from 'vue'
+import { h, withDirectives, type VNode } from 'vue'
 import { RouterLink } from 'vue-router'
 import { leadingEmbed, type Block, type Inline, type TableCell } from '@/modules/dtext'
 import { galleryLink, postLink } from '@/modules/boards'
@@ -9,6 +9,7 @@ import { tagCategoryKey } from '@/modules/tagCategories'
 import { shownBlurredRatings } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
 import PostTile from '@/components/post.vue'
+import { vPostPeek } from '@/modules/postPeekLink'
 
 const props = defineProps<{
   blocks: Block[]
@@ -28,7 +29,7 @@ function example(id: number, asset: boolean, inGallery = false) {
   if (!post) return reference(id, asset)
   const { width, height } = post.dimensions
   const ratio = width > 0 && height > 0 ? width / height : 1
-  return h(PostTile, {
+  const tile = h(PostTile, {
     class: inGallery ? 'dtext-example' : 'dtext-example is-inline',
     style: { '--ratio': ratio },
     data: post,
@@ -41,11 +42,12 @@ function example(id: number, asset: boolean, inGallery = false) {
     // Assets have no rating; on tag wikis they are logos and official art.
     censor: asset ? undefined : { ratings: shownBlurredRatings.value }
   })
+  return asset ? tile : withDirectives(tile, [[vPostPeek, { board: props.board, id, post }]])
 }
 
 /** A post or asset mentioned by number. */
 function reference(id: number, asset: boolean) {
-  if (!asset) return h(RouterLink, { to: postLink(props.board, id) }, () => `post #${id}`)
+  if (!asset) return withDirectives(h(RouterLink, { to: postLink(props.board, id) }, () => `post #${id}`), [[vPostPeek, { board: props.board, id }]])
   const href = assetHref(id)
   return href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, `asset #${id}`) : `asset #${id}`
 }
@@ -57,7 +59,7 @@ function caption(children: Inline[]) {
   return rest
 }
 
-const emit = defineEmits<{ wiki: [title: string] }>()
+const emit = defineEmits<{ wiki: [title: string, from: HTMLElement] }>()
 
 function inline(nodes: Inline[]): (VNode | string)[] {
   return nodes.map((node) => {
@@ -82,7 +84,7 @@ function inline(nodes: Inline[]): (VNode | string)[] {
         onClick: (event: MouseEvent) => {
           if (!plainClick(event)) return
           event.preventDefault()
-          emit('wiki', node.title)
+          emit('wiki', node.title, event.currentTarget as HTMLElement)
         }
       }, node.label)
       case 'search': return h(RouterLink, { to: galleryLink(props.board, { tags: node.tags }) }, () => node.label)

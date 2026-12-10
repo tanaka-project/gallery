@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, inject, ref, useId } from 'vue'
 import DText from '@/components/dtext.vue'
 import { parseDText } from '@/modules/dtext'
 import { useClamp } from '@/modules/clamp'
 import { ageOf } from '@/modules/age'
 import { wikiTitle, type Board } from '@/modules/boards'
 import { hiddenScore, type ThreadComment } from '@/modules/commentThreads'
+import { openWikiKey } from '@/types/symbols'
 
 // One comment in the facts card: the author, coloured by their board level
 // when the board says it, its age and score, and the text clamped to three
@@ -25,6 +26,8 @@ const folded = computed(() => !unfolded.value && (comment.value.score ?? 0) <= h
 const blocks = computed(() => parseDText(props.item.body.trim(), props.board.base, props.board.family))
 const quoteBlocks = computed(() => props.item.quote ? parseDText(props.item.quote.text, props.board.base, props.board.family) : [])
 const wikiHref = (title: string) => props.board.wikiUrl(wikiTitle(title))
+const openWiki = inject(openWikiKey, undefined)
+const readWiki = (title: string, from: HTMLElement) => openWiki?.(title, from)
 
 const age = computed(() => ageOf(comment.value.createdAt))
 const exact = computed(() => comment.value.createdAt ? new Date(comment.value.createdAt).toLocaleString() : undefined)
@@ -52,11 +55,11 @@ const score = computed(() => comment.value.score ?? 0)
       </button>
       <template v-else>
         <details v-if="item.quote" class="comment-quote">
-          <summary>Quoting {{ item.quote.author }}</summary>
-          <DText :blocks="quoteBlocks" :board="board.key" :board-base="board.base" :wiki-href="wikiHref" />
+          <summary>Quoting {{ item.quote.author }}<svg class="comment-quote-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
+          <DText :blocks="quoteBlocks" :board="board.key" :board-base="board.base" :wiki-href="wikiHref" @wiki="readWiki" />
         </details>
         <div :id="bodyId" ref="body" class="comment-body" :class="{ 'is-clamped': overflows && !expanded, 'is-fadable': overflows }">
-          <DText v-if="blocks.length" :blocks="blocks" :board="board.key" :board-base="board.base" :wiki-href="wikiHref" />
+          <DText v-if="blocks.length" :blocks="blocks" :board="board.key" :board-base="board.base" :wiki-href="wikiHref" @wiki="readWiki" />
           <!-- Over the text, so a tap anywhere on it opens it; links wait until it is open. -->
           <button
             v-if="collapsed"
@@ -125,15 +128,32 @@ const score = computed(() => comment.value.score ?? 0)
 .comment-fold:is(:hover, :focus-visible) { text-decoration: underline; }
 .comment-quote { margin-block: 0.15rem 0.3rem; color: hsl(var(--text-muted)); }
 .comment-quote summary {
-  display: inline-block;
-  padding: 0.05rem 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.05rem 0.4rem 0.05rem 0.6rem;
   border-radius: 999px;
   background: hsl(var(--compl) / 35%);
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   list-style: none;
+  transition: background-color var(--dur-snap), color var(--dur-snap);
 }
+.comment-quote summary:is(:hover, :focus-visible) { background: hsl(var(--compl) / 60%); color: #fff; }
+.comment-quote summary:focus-visible { outline: 2px solid hsl(var(--primary-text)); outline-offset: 2px; }
+.comment-quote-chevron {
+  width: 0.95rem;
+  height: 0.95rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--dur-snap);
+}
+.comment-quote[open] .comment-quote-chevron { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .comment-quote summary, .comment-quote-chevron { transition: none; } }
 .comment-quote summary::-webkit-details-marker { display: none; }
 .comment-quote[open] summary { margin-block-end: 0.3rem; }
 .comment-quote > :deep(.dtext) {
