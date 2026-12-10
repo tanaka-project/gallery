@@ -94,6 +94,18 @@
   --ignis: 21deg 89% 62%;
 }
 
+/* Connection and sync: one tone per state, shared by the header icon and the
+   account popout. Offline is a normal way to use Tanaka, so it stays neutral;
+   warm tones are kept for what needs the user. */
+[data-sync] { --sync-tone: hsl(var(--aqua)); }
+[data-sync='offline'] { --sync-tone: hsl(var(--neutral-light) / 88%); }
+[data-sync='connecting'] { --sync-tone: hsl(var(--text-muted)); }
+[data-sync='pending'],
+[data-sync='update'] { --sync-tone: hsl(var(--aer)); }
+[data-sync='unreachable'],
+[data-sync='locked'] { --sync-tone: hsl(var(--lux)); }
+[data-sync='failed'] { --sync-tone: hsl(var(--primary-light)); }
+
 .grad-type {
   color: hsl(var(--primary-light));
 }

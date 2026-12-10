@@ -2,6 +2,7 @@
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { useSignOut } from '@/modules/signOut'
+import { attention } from '@/modules/offlineStatus'
 
 // Mobile Home sheet. Desktop splits this into the pins and account popouts in the header.
 const authStore = useAuthStore()
@@ -24,6 +25,7 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
     <h1 v-if="authStore.isLoggedIn" class="username-display grad-type">{{ authStore.username }}</h1>
     <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
+    <SyncSummary v-if="authStore.isLoggedIn || attention" class="home-sync" />
     <Navigation />
 
     <section v-if="authStore.isLoggedIn" class="pins">
@@ -82,6 +84,12 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
   font-weight: 800;
   text-decoration: none;
   text-align: center;
+}
+
+.home-sync {
+  justify-self: center;
+  max-width: 26rem;
+  margin-block-end: 0.5rem;
 }
 
 .pins {

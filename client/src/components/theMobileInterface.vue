@@ -293,7 +293,7 @@ onBeforeUnmount(() => {
     <div class="sheet-shade" aria-hidden="true" />
     <!-- nav-pill -->
     <div ref="dock" class="nav-dock">
-      <SyncStatus class="mobile-sync" />
+      <SyncStatus v-show="!isOpen" class="mobile-sync" @open="uiState.mode = Mode.Home" />
       <PillContainer class="nav-pill" :active="dockMode">
         <PillItem :mode="Mode.Closed" class="pill-modes">
           <div class="tanaka-mode-toggles on-gradient">
@@ -436,11 +436,14 @@ onBeforeUnmount(() => {
   transition: transform 320ms var(--gallery-ease);
 }
 
-.mobile-sync {
+/* The connection icon floats above the dock's right end. The sheet it opens
+   explains it, so it steps aside while a sheet is open. */
+.nav-dock :deep(.mobile-sync) {
   position: absolute;
-  right: calc(var(--safe-right, 0px) + 1rem);
-  bottom: calc(100% + 0.5rem);
+  right: calc(var(--safe-right, 0px) + 0.75rem);
+  bottom: calc(100% + 0.25rem);
   z-index: 2;
+  pointer-events: auto;
 }
 
 .nav-pill {

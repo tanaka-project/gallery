@@ -10,7 +10,8 @@ import { computed, onActivated, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
-import { albumDetail } from '@/modules/accountMirror'
+import { albumDetail, isLocalAlbum } from '@/modules/accountMirror'
+import { offlineStatus } from '@/modules/offlineStatus'
 import { enqueueAlbumItem } from '@/modules/outbox'
 import { albumItemKey, albumsApi, type Album, type AlbumDetail, type AlbumItem } from '@/modules/albums'
 import { announce, useShortcuts } from '@/modules/shortcuts'
@@ -86,6 +87,14 @@ async function change(action: (active: AlbumDetail, address: string) => Promise<
   }
 }
 
+// A share link comes from the server, so it waits for a connection, and for
+// an album made offline to reach the account.
+const shareBlocked = computed(() => {
+  if (!offlineStatus.online || !offlineStatus.apiReachable) return 'Sharing needs a connection.'
+  if (isLocalAlbum(Number(albumId.value))) return 'Sharing opens once this album is saved to your account.'
+  return ''
+})
+
 function share(enabled: boolean) {
   return change(async (active, address) => {
     const updated = await tanakaRequest<Album>(
@@ -138,12 +147,16 @@ function remove(item: AlbumItem) {
       </p>
     </header>
     <p v-if="loading" class="loading-state loading-state-initial" role="status"><Loader /> Loading album…</p>
-    <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
+    <OfflineNotice v-if="error && !album && !offlineStatus.online">{{ error }}</OfflineNotice>
+    <p v-else-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <template v-if="album">
       <section class="share card" aria-label="Sharing">
         <template v-if="!shareLink">
-          <p>Anyone with a read-only link can view this album without signing in.</p>
-          <button type="button" class="button button-primary" :disabled="pending" @click="share(true)">
+          <p>
+            Anyone with a read-only link can view this album without signing in.
+            <span v-if="shareBlocked" class="share-blocked">{{ shareBlocked }}</span>
+          </p>
+          <button type="button" class="button button-primary" :disabled="pending || Boolean(shareBlocked)" @click="share(true)">
             Create link
           </button>
         </template>
@@ -152,7 +165,7 @@ function remove(item: AlbumItem) {
           <div class="row">
             <button type="button" class="button button-primary button-small" @click="copyLink">{{ copied ? 'Copied' : 'Copy link' }}</button>
             <a class="button button-small" :href="shareLink">Open</a>
-            <button type="button" class="button button-quiet button-small button-danger" :disabled="pending" @click="share(false)">Revoke</button>
+            <button type="button" class="button button-quiet button-small button-danger" :disabled="pending || Boolean(shareBlocked)" :title="shareBlocked || undefined" @click="share(false)">Revoke</button>
           </div>
         </template>
       </section>
@@ -177,6 +190,12 @@ function remove(item: AlbumItem) {
   margin: 0;
   color: hsl(var(--text-muted));
   font-size: 0.9rem;
+}
+
+.share-blocked {
+  display: block;
+  margin-block-start: 0.25rem;
+  color: hsl(var(--neutral-light));
 }
 
 .share-link {

@@ -11,7 +11,7 @@ meta:
 
 <script setup lang="ts">
 import { mediaReferrer } from '@/modules/preferences'
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { offlineStatus } from '@/modules/offlineStatus'
@@ -60,6 +60,9 @@ async function create() {
 
 onMounted(load)
 
+// Back online, an empty list from this device is read again from the server.
+watch(() => offlineStatus.online, (online) => { if (online && !albums.value.length && !loading.value) void load() })
+
 // Up to three of the newest posts, stacked like prints; the newest is on top.
 function covers(album: Album) {
   return (album.covers ?? []).map((item: AlbumItem) => albumItemKey(item)).filter((key) => previews.value[key]).reverse()
@@ -80,6 +83,9 @@ function covers(album: Album) {
 
     <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <p v-if="loading" class="loading-state loading-state-initial" role="status"><Loader /> Loading albums…</p>
+    <OfflineNotice v-else-if="!albums.length && !error && !offlineStatus.online">
+      No albums on this device yet. Yours load once you are connected; a new one is saved here until then.
+    </OfflineNotice>
     <div v-else-if="!albums.length && !error" class="empty-state">
       <Icon name="page-albums" thickness="1.5" />
       <h2>No albums yet</h2>

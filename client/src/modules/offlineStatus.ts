@@ -1,7 +1,8 @@
 import { computed, reactive } from 'vue'
 
-// What the header icon reports. The icon shows only while `attention` is true,
-// so a healthy app shows nothing.
+// The connection and sync state. The header icon shows only while `attention`
+// is true, so a healthy app shows nothing there; the account popout always
+// carries the full summary.
 export const offlineStatus = reactive({
   online: typeof navigator === 'undefined' ? true : navigator.onLine,
   /** False after a request to the Tanaka server failed at the network level. */
@@ -26,11 +27,40 @@ export const offlineStatus = reactive({
   prefetch: { active: false, done: 0, total: 0 }
 })
 
-export const attention = computed(() => {
+/**
+ * What needs attention, most important first. The header icon draws the first
+ * one; the account popout lists them all. Empty while everything is in order.
+ *
+ *   offline      the browser has no network
+ *   unreachable  the network is up, but the Tanaka server did not answer
+ *   failed       the server refused a change; it stays listed until dismissed
+ *   pending      changes saved here and not yet sent (syncing while they go)
+ *   locked       synced board favorites wait for the board accounts to unlock
+ *   connecting   signed in from this device; the session is not confirmed yet
+ *   update       a new build is ready to load
+ */
+export type SyncIssue = 'offline' | 'unreachable' | 'failed' | 'pending' | 'locked' | 'connecting' | 'update'
+export type SyncState = SyncIssue | 'ok'
+
+/** Changes that can go as soon as the server answers; the locked ones wait for the vault. */
+export const sendable = computed(() => Math.max(0, offlineStatus.pending - offlineStatus.waitingUnlock))
+
+export const syncIssues = computed(() => {
   const s = offlineStatus
-  return !s.online || !s.apiReachable || s.sessionCached || s.pending > 0 || s.failed.length > 0 ||
-    s.waitingUnlock > 0 || s.updateReady
+  const issues: SyncIssue[] = []
+  if (!s.online) issues.push('offline')
+  else if (!s.apiReachable) issues.push('unreachable')
+  if (s.failed.length) issues.push('failed')
+  if (sendable.value > 0) issues.push('pending')
+  if (s.waitingUnlock > 0) issues.push('locked')
+  if (s.sessionCached && s.online && s.apiReachable) issues.push('connecting')
+  if (s.updateReady) issues.push('update')
+  return issues
 })
+
+export const syncState = computed<SyncState>(() => syncIssues.value[0] ?? 'ok')
+
+export const attention = computed(() => syncIssues.value.length > 0)
 
 export function markApi(reachable: boolean) {
   offlineStatus.apiReachable = reachable

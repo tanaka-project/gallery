@@ -47,7 +47,7 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
 })
 useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   if (!uiState.isOpen || !(event.target instanceof Element)) return
-  if (!event.target.closest('.modal, .tanaka-mode-toggles, .account-chip')) uiState.close()
+  if (!event.target.closest('.modal, .tanaka-mode-toggles, .account-chip, .sync-indicator')) uiState.close()
 })
 </script>
 
@@ -97,7 +97,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
     </div>
     <Navigation />
     <div class="auth">
-      <SyncStatus />
+      <SyncStatus class="header-sync" :expanded="uiState.mode == Mode.Account" @open="toggleUi(Mode.Account)" />
       <button
         v-if="authStore.isLoggedIn"
         type="button"
@@ -126,16 +126,22 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
     <Modal v-if="route.name !== 'posts'" :active="uiState.mode == Mode.Search" :dock="[0, 0]">
       <UiPanelSearch />
     </Modal>
-    <Modal v-if="authStore.isLoggedIn" :active="uiState.mode == Mode.Account" :dock="[100, 0]" width="19rem">
-      <section class="account-popout" aria-label="Account">
+    <Modal :active="uiState.mode == Mode.Account" :dock="[100, 0]" width="19rem">
+      <section v-if="authStore.isLoggedIn" class="account-popout" aria-label="Account">
         <div class="account-popout-avatar"><Avatar /></div>
         <h2 class="account-name grad-type">{{ authStore.username }}</h2>
         <p class="page-subtitle">{{ authStore.user?.email }}</p>
+        <SyncSummary class="account-sync" />
         <div class="account-actions">
           <RouterLink class="button button-quiet" to="/help">Help</RouterLink>
           <button type="button" class="button button-quiet button-danger" :disabled="signingOut" @click="signOut">Sign out</button>
         </div>
         <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
+      </section>
+      <!-- A guest reaches this popout only through the connection icon. -->
+      <section v-else class="account-popout" aria-label="Connection">
+        <SyncSummary />
+        <RouterLink class="button button-primary button-block account-guest-signin" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
       </section>
     </Modal>
   </header>
@@ -322,6 +328,19 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   margin: 0;
   font-size: 1.6rem;
   font-weight: 800;
+}
+
+.account-sync {
+  margin-block-start: 1rem;
+}
+
+.account-guest-signin {
+  margin-block-start: 0.75rem;
+}
+
+/* The connection icon sits just left of the account, a little apart */
+.auth :deep(.header-sync) {
+  margin-inline-end: 0.35rem;
 }
 
 .account-actions {

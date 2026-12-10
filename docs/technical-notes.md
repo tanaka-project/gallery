@@ -1056,10 +1056,28 @@ favorites and albums, settings, and media metadata.
 - **Updates.** A waiting worker is applied only when the user chooses
   "Reload to update" in the status panel.
 - **Status icon** (`components/syncStatus.vue`) sits left of the account chip,
-  and above the bottom nav pill on mobile. It is shown only while offline, the
-  server is unreachable, writes are pending or failed, board favorites wait for
-  the vault, or an update is ready. Opening it explains the state and offers the
-  next step.
+  and above the right end of the bottom nav pill on mobile. It is shown only
+  while `syncIssues` (`modules/offlineStatus.ts`) is non-empty: offline, server
+  unreachable, writes failed or pending, board favorites waiting for the vault,
+  a cached session not yet confirmed, or an update ready.
+
+**Status in the account popout (2026-12-10).** The separate status flyout is
+gone. The icon is a bare glyph (`syncGlyph.vue`, no glass button) whose mark
+names the first issue: a cloud with a slash, "!", "×", an up arrow (lifting
+while a sync runs), a lock or dots; a circle with a down arrow for an update.
+Each state has a tone (`[data-sync]` in `styles/color.css`). Offline is neutral,
+since it is a normal way to use Tanaka. Opening the icon opens the account
+popout on desktop and the Home sheet on mobile. Both carry `syncSummary.vue`:
+one row per issue with its next step (Try again, Sync now, Unlock, Reload,
+Dismiss), or one "Synced" row, then the storage meter, favorite-copy progress
+and a link to the offline settings. Guests get the popout too, with
+connection rows and Sign in. On mobile the icon hides while a sheet is open;
+before this it sat in the `pointer-events: none` chrome and could not be
+tapped. Favorites, albums and an album that is not on the device show a calm
+`offlineNotice.vue` instead of a red error, and reload on reconnect (favorites,
+albums list). Album sharing is disabled offline and for an album made offline.
+Checked: typecheck, build, glyph geometry in a static render. Not yet checked
+on a device.
 
 **Dev worker (2026-12-10).** `./dev` registers the worker too, so DevTools
 shows it and images, favorites and albums are saved. The dev worker has no
