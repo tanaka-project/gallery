@@ -18,6 +18,7 @@ import { ensureBoard, galleryLink, needsSignInToRead, postLink, resolveBoard, wi
 import DText from '@/components/dtext.vue'
 import ArtistCommentary from '@/components/artistCommentary.vue'
 import { parseDText } from '@/modules/dtext'
+import { loadCommentary } from '@/modules/artistCommentary'
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
@@ -375,6 +376,8 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
   }
 
   loading.value = !post.value
+  // Asked for now, beside the post, so the commentary is ready when the Information section is drawn.
+  void loadCommentary(selected, id)
   try {
     const result = await selected.post(id)
     if (current) {

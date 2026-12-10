@@ -1532,6 +1532,16 @@ until it is open; "Show less" closes it. Opening and closing animate the height 
 the Web Animations API on the facts card's timing (280ms, `--ease-out-soft`), holding
 `max-height` and `overflow` by hand while it runs, and skipped under reduced motion.
 Overflow is measured with a `ResizeObserver` only while collapsed and not animating.
+The switch is not inside the clipped text, because the clip (and the fade mask) cut
+off the glow of its pressed state; it is absolutely placed at the top right of the
+section, and an empty float of the same size inside the text makes the text wrap
+around it. Loading: `modules/artistCommentary.ts` keeps one read per post for the
+session, and the post page starts it in the same step as the post request, so on
+most posts it has finished before the Information section is drawn and nothing
+moves. A read that is still running when the section appears is drawn when it
+arrives and the section grows in (height, margin and opacity, 280ms) so the column
+slides down instead of jumping; a post without commentary changes nothing. A failed
+read is not cached.
 Checked against the live API shape (post
 8000000, translated description); the wrapping and the animation are not checked in a
 browser, at phone width, with the keyboard, or with a title-only or very long text.
