@@ -105,7 +105,7 @@ defineExpose({ focus })
     />
     <!-- Inside the field, as in chat apps; it lights up once there is something to send. -->
     <button
-      class="button button-icon button-small composer-send"
+      class="button button-icon button-tiny composer-send"
       :class="{ 'button-primary': canSend, 'is-sending': sending }"
       type="submit"
       :disabled="!canSend"
@@ -149,27 +149,35 @@ defineExpose({ focus })
 }
 .composer-reply-cancel:is(:hover, :focus-visible) { background: hsl(var(--compl) / 60%); color: #fff; }
 .composer-reply-cancel svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-.composer-box { position: relative; }
+.composer-box {
+  /* The send button sits this far inside the field's edge, and the field's
+     corners are the button's radius plus it, so the two curves are concentric. */
+  --send-inset: 0.25rem;
+  position: relative;
+}
 .composer-field {
   display: block;
-  /* field-sizing shrinks it to one line; it stays tall enough to hold the
-     send button, which then sits centred, and at the bottom once it grows. */
-  min-height: calc(var(--size-m) + 0.7rem);
-  padding-inline-end: calc(var(--size-m) + 0.7rem);
+  box-sizing: border-box;
+  /* One line is exactly as tall as the button and its inset on both sides,
+     so the text and the button share a centre line; longer text grows the
+     field and the button stays in the bottom corner. */
+  min-height: calc(var(--size-s) + 2 * var(--send-inset));
   max-height: 14rem;
-  padding: 0.5rem 0.75rem;
+  padding-block: calc((var(--size-s) + 2 * var(--send-inset) - 2px - 1.5em) / 2);
+  padding-inline: 0.85rem calc(var(--size-s) + var(--send-inset) + 0.5rem);
+  border-radius: calc(var(--size-s) / 2 + var(--send-inset));
   font-size: 0.85rem;
   line-height: 1.5;
   resize: none;
   field-sizing: content;
 }
 .composer-error { margin: 0; color: hsl(var(--primary-text)); font-size: 0.8rem; }
-.composer-send { position: absolute; inset-block-end: 0.35rem; inset-inline-end: 0.35rem; }
-.composer-send img { width: 1rem; height: 1rem; transform: translateX(0.05rem); }
+.composer-send { position: absolute; inset-block-end: var(--send-inset); inset-inline-end: var(--send-inset); }
+.composer-send img { width: 0.9rem; height: 0.9rem; transform: translateX(0.05rem); }
 .composer-send:disabled img { opacity: 0.5; }
 .composer-send.is-sending img { animation: composer-sending 0.9s ease-in-out infinite alternate; }
 @keyframes composer-sending { to { transform: translateX(0.3rem); opacity: 0.4; } }
-.composer-hint { display: flex; align-items: center; gap: 0.25rem; margin: 0; color: hsl(var(--text-muted) / 80%); font-size: 0.72rem; }
+.composer-hint { display: flex; align-items: center; gap: 0.25rem; margin: 0 1rem; color: hsl(var(--text-muted) / 80%); font-size: 0.72rem; }
 .composer-hint kbd { font-size: 0.68rem; }
 @media (prefers-reduced-motion: reduce) {
   .composer-reply-cancel { transition: none; }

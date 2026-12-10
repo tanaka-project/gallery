@@ -1722,6 +1722,22 @@ are not cut while the text stays aligned. **Checked in Yab** at 1276 px: the
 button sits inside the field with its glow whole, and the page does not scroll
 sideways. DText preview is still to come.
 
+Then (same day) the send button became `.button-tiny`, a new size in
+`styles/base.css`: `--size-s` (1.85rem) with a `::before` hit area that reaches
+the 44px touch target (`::after` is the spotlight's). It sits 0.25rem
+(`--send-inset`) inside the field's bottom right corner. One line is exactly the
+button's height plus the inset on both sides (`min-height`, and `padding-block`
+derived from it and the 1.5 line height), so text and button share a centre
+line, and the field's radius is the button's radius plus the inset
+(`calc(var(--size-s) / 2 + var(--send-inset))`), so the curves are concentric.
+The field's end padding reserves the button's width; before, a later `padding`
+shorthand cancelled it and long text could run under the button.
+**Measured in Yab** at 1276 px: field 37.59px, button 29.59px, text, button and
+field centres all at the same y, inset 4.00px right and bottom, field radius
+18.8px = 14.8px + 4px; with three lines the button stays 4px inside the bottom
+corner and the text ends 8px before it. The concentric rule is now in
+`AGENTS.md`.
+
 **Verified:** server `go test ./...` (proxy paths), client typecheck and build,
 the Danbooru query shape against the live API, the pill on real posts (by the
 user). **Not checked:** the card in a browser, a relayed board, a post with

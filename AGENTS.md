@@ -48,6 +48,13 @@
 - Keep local configuration in the ignored `server/.env`. Preserve the existing
   `APP_KEY` when moving or restarting an environment. It protects session data
   and board credentials. Use `server/.env.example` for configuration examples.
+- Keep nested rounded shapes concentric. An outer shape's corner radius is the
+  inner shape's radius plus the gap between them (a field around a 1.85rem
+  round button set 0.25rem in has a radius of 0.925rem + 0.25rem), and the gap
+  is the same on every side. Derive the radius from the sizes in CSS instead of
+  picking a radius token that only looks close. When a control does not fit,
+  use a smaller size (`--size-s`, `.button-tiny`) rather than growing the
+  container around it.
 - Check mobile changes with touch, keyboard, and mouse controls where applicable.
   Verify the search and gallery return paths with the existing mobile pill and
   preserve one visible set of controls for each mode.

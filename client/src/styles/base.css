@@ -468,6 +468,25 @@ button:disabled {
   width: var(--size-m);
 }
 
+/* The smallest button (--size-s), for a control inside a field such as the
+   comment composer's send. Its hit area still reaches the 44px touch target. */
+.button-tiny {
+  min-height: var(--size-s);
+  padding: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+}
+
+.button-icon.button-tiny {
+  width: var(--size-s);
+}
+
+.button-tiny::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--size-l) - var(--size-s)) / -2);
+  border-radius: 50%;
+}
+
 .button img,
 .button svg {
   width: 1.15em;
