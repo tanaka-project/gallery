@@ -11,15 +11,15 @@
 //   t     start delay in ms, so the bottom rows land first
 //   c     palette index the segment starts blinking from
 export const FAIL_REST = [
-  { x: -6, y: 4.7, r: 14, t: 0, c: 0 },
-  { x: 9, y: 13.4, r: -22, t: 70, c: 1 },
-  { x: -12, y: 22, r: 28, t: 140, c: 2 },
-  { x: 6, y: 31, r: -12, t: 200, c: 0 },
-  { x: -3, y: 39.7, r: 36, t: 260, c: 1 },
-  { x: 14, y: 48.4, r: -42, t: 320, c: 2 },
-  { x: -16, y: 50, r: 20, t: 340, c: 0 },
-  { x: 4, y: 59.2, r: -18, t: 400, c: 1 },
-  { x: -8, y: 55, r: 50, t: 430, c: 2 }
+  { x: 18, y: 2, r: 0, t: 0, c: 0 }, // row 0 <- failer bottom-middle piece
+  { x: -22.3, y: 13.4, r: -13.6, t: 70, c: 1 },
+  { x: 11.3, y: 29.8, r: 31.9, t: 140, c: 2 },
+  { x: -13.8, y: 31.3, r: 5.3, t: 200, c: 0 },
+  { x: 33.6, y: 71.6, r: 19.8, t: 260, c: 1 },
+  { x: -57.5, y: 95.8, r: 0, t: 320, c: 2 }, // row 5 left
+  { x: 78.6, y: 90.2, r: 11.3, t: 340, c: 0 }, // row 5 right
+  { x: 9.9, y: 31.3, r: -57.9, t: 400, c: 1 }, // row 6 left, the leaning piece
+  { x: 24.5, y: 90.1, r: 30.2, t: 430, c: 2 } // row 6 right
 ] as const
 
 // Palette tokens from styles/color.css, read at play time so a theme change
@@ -40,6 +40,15 @@ export function playLoaderFailure(svg: SVGSVGElement): () => void {
   const root = getComputedStyle(document.documentElement)
   const colours = FAIL_PALETTE.map((token) => `hsl(${root.getPropertyValue(token).trim()})`)
   const animations: Animation[] = []
+  // SVG elements default to a transform origin of the viewBox origin, which
+  // swings each piece around (0, 0) and flings it. Pivot each piece on its own
+  // centre instead, and stop the idle opacity wave while the mark is failing.
+  const saved = segments.map((el) => [el.style.transformBox, el.style.transformOrigin, el.style.animation])
+  segments.forEach((el) => {
+    el.style.transformBox = 'fill-box'
+    el.style.transformOrigin = '50% 50%'
+    el.style.animation = 'none'
+  })
 
   segments.forEach((el, i) => {
     const p = FAIL_REST[i]
@@ -64,5 +73,11 @@ export function playLoaderFailure(svg: SVGSVGElement): () => void {
 
   return () => {
     for (const a of animations) a.cancel()
+    segments.forEach((el, i) => {
+      const [box, origin, animation] = saved[i]
+      el.style.transformBox = box
+      el.style.transformOrigin = origin
+      el.style.animation = animation
+    })
   }
 }

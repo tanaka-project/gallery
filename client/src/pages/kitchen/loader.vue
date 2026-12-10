@@ -64,7 +64,11 @@ onBeforeUnmount(reset)
             :size="size"
             color="var(--neutral-light)"
           />
-          <div class="ground" />
+          <!-- The failer's floor sits at y 147.4 of 150, so the line is 2.6 units up. -->
+          <div
+            class="ground"
+            :style="{ bottom: `calc(${size} * 0.0173)` }"
+          />
         </div>
         <span class="label">{{ size }}</span>
       </div>
