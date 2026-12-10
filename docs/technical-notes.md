@@ -1086,18 +1086,21 @@ the same post share one request (`albums.ts`, `fetchPosts`).
 
 What the deluge came from, before this change: `fetchPosts` sent one request
 per item for Safebooru and Moebooru, all at once, and every visit repeated them.
-Danbooru was already batched 30 ids per search and still is. Boards other than
-Danbooru still need one request per post; they are now two at a time and cached
-after the first visit, so a 300-item album on those boards takes a minute the
-first time and none after that.
+Danbooru id searches now carry 100 ids. Checked live: the API returns all 200
+of a 200-id list, but the board proxy refuses query strings over 2 KB (about
+180 ids), so 100 keeps a margin. Boards other than Danbooru still need one
+request per post; they are two at a time and cached after the first visit.
 
 Copying favorites (`mediaCache.ts`) starts 10 s after it is turned on or a
 favorite is added. It runs only while the tab is visible and the device online.
-It takes one favorite at a time: its metadata through the background lane, then
-its preview, sample and full images with 250 ms between them. A favorite counts
+Favorites are read in batches of 100 through the background lane, then each
+favorite's preview and sample are stored with 250 ms between images. Full originals are copied
+only when "Also keep full-size originals" is on, since they are far larger;
+turning it off unpins them and keeps the previews. A favorite counts
 as copied only once its images are stored; a board failure stops the run and it
 retries in five minutes. At one favorite a second, a library of 5,000 takes
-about 1.5 hours of open tab, spread over visits.
+about 1.5 hours of open tab, spread over visits. Its metadata is about 50 board
+requests; the images are CDN requests.
 
 The server throttles the relay at 120 and the proxy at 240 requests a minute
 per user (`server/boards.go`). Background copying stays under 60 a minute. A

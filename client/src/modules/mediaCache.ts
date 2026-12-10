@@ -14,7 +14,8 @@ import { isNetworkFailure } from '@/modules/tanakaApi'
 //
 //   off        nothing is kept beyond what the browser caches on its own
 //   recent     thumbnails, samples and originals that were loaded, least recent evicted first
-//   favorites  as recent, plus a full copy of every favorite kept until it is removed
+//   favorites  as recent, plus the preview and sample of every favorite, kept until it is
+//              removed. Full originals are copied only when `originals` is on, as they are large.
 
 export type MediaMode = 'off' | 'recent' | 'favorites'
 
@@ -28,17 +29,20 @@ export const budgetOptions = [
 export const mediaCacheName = 'tanaka-media-v1'
 const settingsKey = 'media'
 const copyPrefix = 'copy|'
-const defaultSettings = { mode: 'recent' as MediaMode, budget: 2 * 1024 ** 3 as number | null }
+const defaultSettings = { mode: 'recent' as MediaMode, budget: 2 * 1024 ** 3 as number | null, originals: false }
+const copyChunk = 100 // favorites per metadata request (Danbooru id lists; see albums.ts)
 
 export interface MediaSettings {
   mode: MediaMode
   /** Bytes, or null for no limit. */
   budget: number | null
+  /** Also copy the full-size original of each favorite (large). */
+  originals: boolean
 }
 
 export async function readMediaSettings(): Promise<MediaSettings> {
   const row = await dbGet<MediaSettings & { key: string }>(stores.settings, settingsKey).catch(() => undefined)
-  return row ? { mode: row.mode, budget: row.budget } : { ...defaultSettings }
+  return row ? { mode: row.mode, budget: row.budget, originals: row.originals ?? false } : { ...defaultSettings }
 }
 
 export async function writeMediaSettings(next: Partial<MediaSettings>) {
@@ -49,7 +53,10 @@ export async function writeMediaSettings(next: Partial<MediaSettings>) {
   offlineStatus.media.budget = merged.budget ?? undefined
   await refreshMediaUsage()
   if (merged.mode !== 'favorites') await unpinAllCopies()
-  else scheduleCopies()
+  else {
+    if (!merged.originals) await unpinOriginals()
+    scheduleCopies()
+  }
   return merged
 }
 
@@ -81,29 +88,49 @@ export async function clearMediaCache() {
 
 // ---- Favorites copy -------------------------------------------------------
 
-interface CopyRecord { key: string; urls: string[] }
+// One record per favorite that has been copied: the URLs it pins, and which of
+// those are full originals. `full` says whether originals were included.
+interface CopyRecord { key: string; urls: string[]; originals?: string[]; full?: boolean }
 
-function imageUrls(post: Post): string[] {
+const https = (url: unknown): url is string => typeof url === 'string' && url.startsWith('https://')
+
+/** The preview and sample of a post, plus its original when asked for. */
+function imageSets(post: Post, originals: boolean) {
   const files = post.files as { preview?: string; sample?: string; full?: string }
-  return [files.preview, files.sample, files.full].filter((url): url is string => typeof url === 'string' && url.startsWith('https://'))
+  const small = [files.preview, files.sample].filter(https)
+  const original = originals && https(files.full) && !small.includes(files.full) ? [files.full] : []
+  return { urls: [...new Set([...small, ...original])], originals: original }
 }
 
-async function pin(url: string) {
+async function pin(url: string, pinned: boolean) {
   const existing = await dbGet<MediaRecord>(stores.media, url).catch(() => undefined)
-  await dbPut(stores.media, existing ? { ...existing, pinned: 1 } : {
-    url, tier: 'original', bytes: 0, lastUsed: Date.now(), pinned: 1
+  await dbPut(stores.media, existing ? { ...existing, pinned: pinned ? 1 : 0 } : {
+    url, tier: 'original', bytes: 0, lastUsed: Date.now(), pinned: pinned ? 1 : 0
   } satisfies MediaRecord)
 }
 
+async function copyRecords() {
+  return (await dbAll<CopyRecord & { key: string }>(stores.settings)).filter((row) => row.key.startsWith(copyPrefix))
+}
+
 async function unpinAllCopies() {
-  const copies = (await dbAll<CopyRecord & { key: string }>(stores.settings)).filter((row) => row.key.startsWith(copyPrefix))
+  const copies = await copyRecords()
   for (const copy of copies) {
-    for (const url of (copy as CopyRecord).urls) {
-      const existing = await dbGet<MediaRecord>(stores.media, url).catch(() => undefined)
-      if (existing) await dbPut(stores.media, { ...existing, pinned: 0 })
-    }
+    for (const url of copy.urls) await pin(url, false).catch(() => {})
   }
   await dbWrite(stores.settings, (store) => { for (const copy of copies) store.delete(copy.key) })
+}
+
+/** Turns off the pins of full originals, keeping the previews and samples. */
+async function unpinOriginals() {
+  for (const copy of await copyRecords()) {
+    const originals = copy.originals ?? []
+    if (!originals.length) continue
+    for (const url of originals) await pin(url, false).catch(() => {})
+    await dbPut(stores.settings, {
+      ...copy, urls: copy.urls.filter((url) => !originals.includes(url)), originals: [], full: false
+    } satisfies CopyRecord & { key: string })
+  }
 }
 
 let copying = false
@@ -125,10 +152,10 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 const copyAllowed = () => offlineStatus.online && document.visibilityState === 'visible'
 
 /**
- * Brings the favorites copy up to date: fetches the metadata and images of new
- * favorites, one favorite at a time, and unpins the copies of removed ones. A
- * favorite is recorded as done only once its images are stored, so a run that
- * stops part way simply resumes next time.
+ * Brings the favorites copy up to date. Favorites are read in batches (one
+ * metadata request per hundred on Danbooru), then their images are copied one
+ * favorite at a time. A favorite is recorded only once its images are stored,
+ * so an interrupted run resumes where it stopped.
  */
 export async function syncFavoriteCopies() {
   if (copying) return
@@ -139,31 +166,32 @@ export async function syncFavoriteCopies() {
   let retry = false
   try {
     const wanted = new Set(mirror.favorites)
-    const copies = (await dbAll<CopyRecord & { key: string }>(stores.settings)).filter((row) => row.key.startsWith(copyPrefix))
-    for (const copy of copies) {
+    const records = await copyRecords()
+    const kept = new Map<string, CopyRecord & { key: string }>()
+    for (const copy of records) {
       const key = copy.key.slice(copyPrefix.length)
-      if (wanted.has(key)) continue
-      for (const url of (copy as CopyRecord).urls) {
-        const existing = await dbGet<MediaRecord>(stores.media, url).catch(() => undefined)
-        if (existing) await dbPut(stores.media, { ...existing, pinned: 0 })
+      if (!wanted.has(key)) {
+        for (const url of copy.urls) await pin(url, false).catch(() => {})
+        await dbDelete(stores.settings, copy.key)
+      } else {
+        kept.set(key, copy)
       }
-      await dbDelete(stores.settings, copy.key)
     }
-    const done = new Set(copies.map((row) => row.key.slice(copyPrefix.length)))
-    const todo = [...wanted].filter((key) => !done.has(key))
+    if (!settings.originals) await unpinOriginals()
+    // A favorite needs copying if it has no record, or if originals are now wanted and it has none.
+    const todo = [...wanted].filter((key) => {
+      const copy = kept.get(key)
+      return !copy || (settings.originals && !copy.full)
+    })
     offlineStatus.prefetch.total = todo.length
     offlineStatus.prefetch.done = 0
-    for (const key of todo) {
-      if (!copyAllowed()) break
-      const [board, id] = key.split('|')
-      const outcome = await copyFavorite(board, Number(id))
+    for (let start = 0; start < todo.length; start += copyChunk) {
+      const outcome = await copyFavorites(todo.slice(start, start + copyChunk), settings.originals)
       if (outcome === 'retry') {
         retry = true
         break
       }
       if (outcome === 'stopped') break
-      await dbPut(stores.settings, { key: copyPrefix + key, urls: outcome } satisfies CopyRecord & { key: string })
-      offlineStatus.prefetch.done++
     }
   } finally {
     copying = false
@@ -173,29 +201,58 @@ export async function syncFavoriteCopies() {
   }
 }
 
-/** Copies one favorite. Returns its image URLs, 'retry' after a board failure, or 'stopped' when the app went away. */
-async function copyFavorite(board: string, postId: number): Promise<string[] | 'retry' | 'stopped'> {
-  // A board that is not connected here will not get better; the favorite is recorded without images.
-  if (!await ensureBoard(board)) return []
-  let post: Post | undefined
+async function record(key: string, urls: string[], originals: string[], full: boolean) {
+  await dbPut(stores.settings, { key: copyPrefix + key, urls, originals, full } satisfies CopyRecord & { key: string })
+  offlineStatus.prefetch.done++
+}
+
+/**
+ * Copies a batch of favorites. Returns 'done', 'retry' after a board failure
+ * (nothing recorded for the rest), or 'stopped' when the app went away.
+ */
+async function copyFavorites(keys: string[], originals: boolean): Promise<'done' | 'retry' | 'stopped'> {
+  const items = keys.map((key) => {
+    const [board, id] = key.split('|')
+    return { key, board, postId: Number(id) }
+  })
+  // Boards that are not connected here will not get better; their favorites are recorded without images.
+  const connected = new Map<string, boolean>()
+  for (const board of new Set(items.map((item) => item.board))) connected.set(board, Boolean(await ensureBoard(board)))
+  for (const item of items) {
+    if (!connected.get(item.board)) await record(item.key, [], [], originals)
+  }
+  const reachable = items.filter((item) => connected.get(item.board))
+  if (!reachable.length) return 'done'
+
+  let result: Awaited<ReturnType<typeof fetchPosts>>
   try {
-    const result = await fetchPosts([{ board, postId }], 'background')
-    post = result.posts[`${board}:${postId}`]
-    if (!post && result.failed) return 'retry'
+    result = await fetchPosts(reachable.map(({ board, postId }) => ({ board, postId })), 'background')
   } catch (reason) {
     if (reason instanceof BoardPausedError || isNetworkFailure(reason)) return 'retry'
-    return []
+    throw reason
   }
-  if (!post) return []
-  const urls = imageUrls(post)
-  for (const url of urls) {
+  for (const item of reachable) {
     if (!copyAllowed()) return 'stopped'
-    await pin(url)
-    await sleep(imageGap)
-    // The worker stores what passes through it; the response body is not needed.
-    await fetch(url, { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
+    // fetchPosts keys its results by albumItemKey (board:postId), not by the stored key.
+    const resultKey = `${item.board}:${item.postId}`
+    const post = result.posts[resultKey]
+    if (!post) {
+      // Gone from the board: recorded without images. Otherwise the board failed for it, so stop and retry.
+      if (result.gone.includes(resultKey)) await record(item.key, [], [], originals)
+      else return 'retry'
+      continue
+    }
+    const sets = imageSets(post, originals)
+    for (const url of sets.urls) {
+      if (!copyAllowed()) return 'stopped'
+      await pin(url, true)
+      // The worker stores what passes through it; the response body is not needed.
+      await fetch(url, { mode: 'no-cors', cache: 'no-store' }).catch(() => {})
+      await sleep(imageGap)
+    }
+    await record(item.key, sets.urls, sets.originals, originals)
   }
-  return urls
+  return 'done'
 }
 
 /** Keeps the copy in step with the signed-in account's favorites and the network. */

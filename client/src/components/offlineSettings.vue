@@ -12,11 +12,12 @@ const mode = ref<MediaMode>('recent')
 const budget = ref<number | null>(2 * 1024 ** 3)
 const clearing = ref(false)
 const budgetIndex = ref(1)
+const originals = ref(false)
 
 const modes: { value: MediaMode; label: string; detail: string }[] = [
   { value: 'off', label: 'Off', detail: 'Keep nothing extra. The browser keeps what it chooses.' },
   { value: 'recent', label: 'Recent images', detail: 'Keep thumbnails, samples and originals you open. The least recently used are removed first.' },
-  { value: 'favorites', label: 'Recent images and favorite copies', detail: 'As above, plus a full copy of every favorite until you remove it. Copies are pinned, so they are not removed to make room.' }
+  { value: 'favorites', label: 'Recent images and favorite copies', detail: 'As above, plus the preview and sample of every favorite until you remove it. Copies are pinned, so they are not removed to make room.' }
 ]
 
 onMounted(async () => {
@@ -24,12 +25,18 @@ onMounted(async () => {
   mode.value = settings.mode
   budget.value = settings.budget
   budgetIndex.value = Math.max(0, budgetOptions.findIndex((option) => option.bytes === settings.budget))
+  originals.value = settings.originals
   await refreshMediaUsage()
 })
 
 async function chooseMode(next: MediaMode) {
   mode.value = next
   await writeMediaSettings({ mode: next })
+}
+
+async function chooseOriginals(on: boolean) {
+  originals.value = on
+  await writeMediaSettings({ originals: on })
 }
 
 async function chooseBudget(index: number) {
@@ -62,6 +69,14 @@ async function clearAll() {
         </span>
       </label>
     </fieldset>
+
+    <label v-if="mode === 'favorites'" class="offline-mode">
+      <input type="checkbox" :checked="originals" @change="chooseOriginals(($event.target as HTMLInputElement).checked)">
+      <span>
+        <strong>Also keep full-size originals</strong>
+        <span class="page-subtitle">Much larger than previews and samples. They are copied for every favorite, and the storage limit applies to them too.</span>
+      </span>
+    </label>
 
     <label class="offline-budget">
       <span>Storage limit</span>

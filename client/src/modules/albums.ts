@@ -101,7 +101,9 @@ export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground') 
     const board = resolved[at]
     if (!board || board.aggregate) return [Promise.reject(new Error('Unknown board.'))]
     const ids = [...postIds]
-    const size = board.family === 'danbooru2' ? 30 : 1
+    // Danbooru answers an id list of up to 200 (checked live). The 100 here keeps
+    // the query well under the 2 KB the server's board proxy accepts.
+    const size = board.family === 'danbooru2' ? 100 : 1
     return Array.from({ length: Math.ceil(ids.length / size) }, async (_, index) => {
       const batch = ids.slice(index * size, (index + 1) * size)
       const keyOf = (postId: number) => albumItemKey({ board: key, postId })
