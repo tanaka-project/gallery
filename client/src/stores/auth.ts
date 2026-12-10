@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
-import { tanakaRequest } from '@/modules/tanakaApi'
+import { isNetworkFailure, tanakaRequest } from '@/modules/tanakaApi'
 import { lockVault, unlockVault } from '@/modules/vault'
+import { dbDelete, dbGet, dbPut, stores } from '@/modules/offlineDb'
+import { offlineStatus } from '@/modules/offlineStatus'
 import type { Credentials } from '@/types/common'
 
 interface User {
@@ -15,7 +17,21 @@ interface Session {
 }
 
 const accountPath = '/account'
+const identityKey = 'identity'
 let loadingSession: Promise<void> | undefined
+
+// Only the id and name are kept on this device, so the account can be shown
+// offline. The session and CSRF token are never stored; they are read again
+// when the server answers.
+async function saveIdentity(user: User | null) {
+  if (!user) return dbDelete(stores.settings, identityKey).catch(() => {})
+  await dbPut(stores.settings, { key: identityKey, id: user.id, name: user.name }).catch(() => {})
+}
+
+async function loadIdentity(): Promise<User | null> {
+  const row = await dbGet<{ id: number; name: string }>(stores.settings, identityKey).catch(() => undefined)
+  return row ? { id: row.id, name: row.name, email: '' } : null
+}
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -29,8 +45,19 @@ export const useAuthStore = defineStore('auth', {
   },
   actions: {
     async readAccount() {
-      const session = await tanakaRequest<Session>(accountPath)
-      this.$patch({ ...session, loaded: true })
+      try {
+        const session = await tanakaRequest<Session>(accountPath)
+        this.$patch({ ...session, loaded: true })
+        offlineStatus.sessionCached = false
+        await saveIdentity(session.user)
+      } catch (reason) {
+        // Offline at startup: show the account that was signed in here.
+        // The session is read again before any write is sent.
+        const cached = isNetworkFailure(reason) && !this.loaded ? await loadIdentity() : null
+        if (!cached) throw reason
+        this.$patch({ user: cached, csrfToken: '', loaded: true })
+        offlineStatus.sessionCached = true
+      }
     },
     ensureSession() {
       if (this.loaded) return Promise.resolve()
@@ -72,6 +99,8 @@ export const useAuthStore = defineStore('auth', {
       await lockVault(user)
       const session = await tanakaRequest<Session>(accountPath + '/logout', 'POST', undefined, this.csrfToken)
       this.$patch({ ...session, loaded: true })
+      offlineStatus.sessionCached = false
+      await saveIdentity(null)
     }
   }
 })

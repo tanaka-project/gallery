@@ -7,6 +7,9 @@ import { installSpotlight } from '@/modules/spotlight'
 import { installGlassLight } from '@/modules/glassLight'
 import { installNoPageZoom } from '@/modules/pageZoom'
 import { vThumb } from '@/directives/thumb'
+import { startOutboxSync } from '@/modules/outbox'
+import { startMediaCache } from '@/modules/mediaCache'
+import { connectServiceWorker } from '@/modules/updates'
 
 import App from './App.vue'
 
@@ -25,8 +28,6 @@ installSpotlight()
 installGlassLight()
 installNoPageZoom()
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  void navigator.serviceWorker.register('/service-worker.js').catch(() => {
-    // The gallery remains available online when offline support is unavailable.
-  })
-}
+startOutboxSync()
+void startMediaCache()
+if (import.meta.env.PROD) connectServiceWorker()

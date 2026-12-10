@@ -1,3 +1,10 @@
+import { markApi } from '@/modules/offlineStatus'
+
+/** Network-level failures throw a TypeError; HTTP answers are never treated as offline. */
+export function isNetworkFailure(reason: unknown) {
+  return reason instanceof TypeError
+}
+
 export async function tanakaRequest<T>(
   path: string,
   method = 'GET',
@@ -8,14 +15,21 @@ export async function tanakaRequest<T>(
   if (body) headers.set('Content-Type', 'application/json')
   if (csrfToken) headers.set('X-CSRF-TOKEN', csrfToken)
 
-  const response = await fetch('/tanaka-api' + path, {
-    method,
-    headers,
-    body: body && JSON.stringify(body)
-  })
+  let response: Response
+  try {
+    response = await fetch('/tanaka-api' + path, {
+      method,
+      headers,
+      body: body && JSON.stringify(body)
+    })
+  } catch (reason) {
+    markApi(false)
+    throw reason
+  }
+  markApi(true)
   const data = await response.json().catch(() => undefined)
   if (!response.ok || !data) {
-    throw new Error(data?.message || 'Could not reach the Tanaka server.')
+    throw Object.assign(new Error(data?.message || 'Could not reach the Tanaka server.'), { status: response.status })
   }
   return data as T
 }

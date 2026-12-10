@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, watch } from 'vue'
 import { isMobileKey } from './types/symbols'
-import { useMediaQuery, useOnline } from '@vueuse/core'
+import { useMediaQuery } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 const auth = useAuthStore()
@@ -13,7 +13,6 @@ const account = ref(0)
 watch(() => auth.user?.id, (next, previous) => { if (previous !== undefined && next !== previous) account.value++ })
 const uiState = useUiStore()
 const isMobileScreen = useMediaQuery('(max-width: 1024px)')
-const online = useOnline()
 
 // Only change UI mode if panels are closed
 // to prevent data loss ex. on orientation change
@@ -49,7 +48,6 @@ function skipToContent() {
     class="safe-area"
     :class="{ 'safe-area-widescreen': !isMobile }"
   >
-    <p v-if="!online" class="offline-notice" role="status">Offline. Some content and account features need a connection.</p>
     <RouterView v-slot="{ Component }">
       <!-- Grids stay alive so a post returns into its tile, drawn where it
            was. The cache belongs to one account and goes with it. -->
@@ -108,12 +106,6 @@ function skipToContent() {
 main {
   position: relative;
   min-height: 100svh;
-}
-
-.offline-notice {
-  margin: 0;
-  padding: 0.5rem 1rem;
-  text-align: center;
 }
 
 .safe-area {

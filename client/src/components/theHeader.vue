@@ -97,6 +97,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
     </div>
     <Navigation />
     <div class="auth">
+      <SyncStatus />
       <button
         v-if="authStore.isLoggedIn"
         type="button"

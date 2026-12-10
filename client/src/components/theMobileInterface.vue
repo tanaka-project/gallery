@@ -293,6 +293,7 @@ onBeforeUnmount(() => {
     <div class="sheet-shade" aria-hidden="true" />
     <!-- nav-pill -->
     <div ref="dock" class="nav-dock">
+      <SyncStatus class="mobile-sync" />
       <PillContainer class="nav-pill" :active="dockMode">
         <PillItem :mode="Mode.Closed" class="pill-modes">
           <div class="tanaka-mode-toggles on-gradient">
@@ -433,6 +434,13 @@ onBeforeUnmount(() => {
 }
 .moving-dock .nav-dock {
   transition: transform 320ms var(--gallery-ease);
+}
+
+.mobile-sync {
+  position: absolute;
+  right: calc(var(--safe-right, 0px) + 1rem);
+  bottom: calc(100% + 0.5rem);
+  z-index: 2;
 }
 
 .nav-pill {

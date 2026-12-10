@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { tanakaRequest } from '@/modules/tanakaApi'
-import { writeFavorite } from '@/modules/boardAccounts'
+import { computed, onMounted, ref } from 'vue'
+import { isNetworkFailure, tanakaRequest } from '@/modules/tanakaApi'
+import { isFavorite } from '@/modules/accountMirror'
+import { enqueueFavorite } from '@/modules/outbox'
+import { syncsFavorites } from '@/modules/boardAccounts'
+import { offlineStatus } from '@/modules/offlineStatus'
 import { ignite } from '@/modules/ignite'
 import { announce, ariaKeys } from '@/modules/shortcuts'
 
@@ -12,38 +15,58 @@ const compactHeartPath = 'M5.25 2.25C3.17925 2.25 1.5 3.912 1.5 5.9625C1.5 7.617
 
 const props = defineProps<{ board: string; postId: number; compact?: boolean; synced?: boolean; boardName?: string }>()
 const favorite = ref<boolean>()
-const pending = ref(false)
 const error = ref('')
 const path = `/profile/favorites/${encodeURIComponent(props.board)}/${props.postId}`
 const button = ref<HTMLButtonElement>()
 
-async function update() {
-  pending.value = true
+// A favorite that was never read: offline, a click sets it, online it reads first.
+const label = computed(() => favorite.value === undefined
+  ? (offlineStatus.online ? 'Retry' : 'Favorite')
+  : favorite.value ? 'Favorited' : 'Favorite')
+
+// The state comes from this device's copy when it has it, otherwise from the server.
+async function load() {
+  const known = isFavorite(props.board, props.postId)
+  if (known !== undefined) {
+    favorite.value = known
+    return
+  }
+  if (!offlineStatus.online) return
   error.value = ''
-  const before = favorite.value
   try {
-    const state = favorite.value === undefined
-      ? await tanakaRequest<{ favorite: boolean }>(path)
-      : { favorite: await writeFavorite(props.board, props.postId, !favorite.value) }
-    favorite.value = state.favorite
-    if (before === false && state.favorite) ignite(button.value)
+    favorite.value = (await tanakaRequest<{ favorite: boolean }>(path)).favorite
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : 'Could not load or update this favorite.'
-  } finally {
-    pending.value = false
+    if (!isNetworkFailure(reason)) error.value = reason instanceof Error ? reason.message : 'Could not load this favorite.'
   }
 }
 
-onMounted(update)
+// The change shows at once and is saved on this device. It reaches the server
+// (and a synced board) when the connection allows, and is never blocked here.
+async function toggle() {
+  const before = favorite.value ?? isFavorite(props.board, props.postId)
+  if (before === undefined && offlineStatus.online) return load()
+  const wanted = before === undefined ? true : !before
+  error.value = ''
+  favorite.value = wanted
+  try {
+    await enqueueFavorite(props.board, props.postId, wanted, syncsFavorites(props.board))
+  } catch (reason) {
+    favorite.value = before
+    error.value = reason instanceof Error ? reason.message : 'Could not save this favorite.'
+    return
+  }
+  if (before === false && wanted) ignite(button.value)
+}
+
+onMounted(load)
 
 // f and shift+f set the favorite rather than toggle it, as on Danbooru.
 defineExpose({
   async set(wanted: boolean) {
-    if (pending.value) return
-    if (favorite.value === undefined) await update()
+    if (favorite.value === undefined) await load()
     if (favorite.value === undefined) return announce(error.value || 'Could not read this favorite.')
     if (favorite.value === wanted) return announce(wanted ? 'Already a favorite' : 'Not a favorite')
-    await update()
+    await toggle()
     announce(error.value || (favorite.value ? 'Favorited' : 'Unfavorited'))
   }
 })
@@ -61,17 +84,16 @@ defineExpose({
       type="button"
       class="favorite-button"
       :class="compact ? 'button glass button-icon' : 'tile-action'"
-      :disabled="pending"
       :aria-pressed="favorite"
       :aria-keyshortcuts="`${ariaKeys('post-favorite')} ${ariaKeys('post-unfavorite')}`"
-      :aria-label="favorite === undefined ? 'Retry favorite' : favorite ? 'Favorited' : 'Favorite'"
-      @click="update"
+      :aria-label="favorite === undefined ? `${label} favorite` : favorite ? 'Favorited' : 'Favorite'"
+      @click="toggle"
     >
       <svg class="favorite-heart" :viewBox="compact ? '0 0 18 18' : '0 0 31.92 31.92'" aria-hidden="true">
         <path class="heart-fill" :d="compact ? compactHeartPath : heartPath" />
         <path :d="compact ? compactHeartPath : heartPath" fill="none" stroke="currentColor" :stroke-width="compact ? 1.5 : 2.66" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
-      <span v-show="!compact">{{ favorite === undefined && !pending ? 'Retry' : favorite ? 'Favorited' : 'Favorite' }}</span>
+      <span v-show="!compact">{{ label }}</span>
     </button>
     <p v-if="error && !compact" class="favorite-error" role="alert">{{ error }}</p>
   </section>

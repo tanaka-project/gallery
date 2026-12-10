@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
-import { useAuthStore } from '@/stores/auth'
-import { tanakaRequest } from '@/modules/tanakaApi'
-import { albumsApi, type Album, type AlbumItem } from '@/modules/albums'
+import type { Album, AlbumItem } from '@/modules/albums'
+import { readAlbums } from '@/modules/accountMirror'
+import { enqueueAlbumCreate, enqueueAlbumItem } from '@/modules/outbox'
 import albumIcon from '@/assets/gallery/album.svg'
 import { announce, ariaKeys } from '@/modules/shortcuts'
 
 const props = defineProps<AlbumItem & { visual?: boolean }>()
-const auth = useAuthStore()
 const albums = ref<Album[]>([])
 const selected = ref<number>()
 const title = ref('')
@@ -22,7 +21,7 @@ async function toggle() {
   error.value = ''
   pending.value = true
   try {
-    albums.value = await tanakaRequest<Album[]>(albumsApi)
+    albums.value = await readAlbums()
     selected.value = albums.value[0]?.id
   } catch (reason) {
     error.value = (reason as Error).message
@@ -49,7 +48,7 @@ async function addToIndex(number: number) {
   if (pending.value) return
   if (!albums.value.length) {
     try {
-      albums.value = await tanakaRequest<Album[]>(albumsApi)
+      albums.value = await readAlbums()
     } catch (reason) {
       return announce((reason as Error).message)
     }
@@ -68,13 +67,11 @@ async function add() {
   try {
     let album = albums.value.find((row) => row.id === selected.value)
     if (!album) {
-      album = await tanakaRequest<Album>(albumsApi, 'POST', { title: title.value }, auth.csrfToken)
+      album = await enqueueAlbumCreate(title.value)
       albums.value.push(album)
       selected.value = album.id
     }
-    await tanakaRequest(`${albumsApi}/${album.id}/items`, 'POST', {
-      board: props.board, postId: props.postId
-    }, auth.csrfToken)
+    await enqueueAlbumItem(album.id, props.board, props.postId, true)
     saved.value = album
     open.value = false
     title.value = ''

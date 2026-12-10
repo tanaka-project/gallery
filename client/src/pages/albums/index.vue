@@ -14,7 +14,9 @@ import { mediaReferrer } from '@/modules/preferences'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { tanakaRequest } from '@/modules/tanakaApi'
+import { offlineStatus } from '@/modules/offlineStatus'
+import { readAlbums } from '@/modules/accountMirror'
+import { enqueueAlbumCreate, flushOutbox, resolvedAlbumId } from '@/modules/outbox'
 import { albumItemKey, albumPreviews, albumsApi, type Album, type AlbumItem } from '@/modules/albums'
 import albumIcon from '@/assets/gallery/album.svg'
 
@@ -31,7 +33,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    albums.value = await tanakaRequest<Album[]>(albumsApi)
+    albums.value = await readAlbums()
     const items = albums.value.flatMap((album) => album.covers ?? [])
     void albumPreviews(items, 'small').then((result) => { previews.value = result.previews })
   } catch (reason) {
@@ -45,8 +47,10 @@ async function create() {
   creating.value = true
   error.value = ''
   try {
-    const album = await tanakaRequest<Album>(albumsApi, 'POST', { title: title.value }, auth.csrfToken)
-    await router.push({ name: 'album', params: { id: album.id } })
+    const local = await enqueueAlbumCreate(title.value)
+    // Online, send it now, so the link points at the server id.
+    if (offlineStatus.online) await flushOutbox()
+    await router.push({ name: 'album', params: { id: resolvedAlbumId(local.id) } })
   } catch (reason) {
     error.value = (reason as Error).message
   } finally {

@@ -162,6 +162,8 @@ function importedText(count: number) {
       <h1 class="page-title grad-type">Preferences</h1>
     </header>
 
+    <OfflineSettings />
+
     <section id="boards" aria-labelledby="boards-title">
       <h2 id="boards-title" class="section-title">Image boards</h2>
       <ul v-if="boards.length" class="list board-list">

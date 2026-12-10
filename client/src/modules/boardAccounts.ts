@@ -249,6 +249,12 @@ export async function setFavoriteSync(key: string, enabled: boolean, progress?: 
  * Changes a Tanaka favorite. With favorite sync on, the board is written
  * first, so a rejected board write leaves both sides unchanged.
  */
+/** True when a favorite on this board is also written to the board's own account. */
+export function syncsFavorites(key: string) {
+  const board = resolveBoard(key)
+  return Boolean(board && !board.aggregate && board.account?.syncFavorites)
+}
+
 export function writeFavorite(key: string, postId: number, wanted: boolean) {
   return withVault(() => writeFavoriteUnlocked(key, postId, wanted))
 }

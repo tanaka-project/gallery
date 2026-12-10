@@ -1,12 +1,32 @@
+// BUILD_ID and SHELL_FILES are injected above this file by the tanaka-offline-shell
+// plugin in vite.config.mts. Everything here runs in the worker; keep it plain JavaScript.
+
 const shellCache = 'tanaka-shell-' + BUILD_ID
 const publicPostsCache = 'tanaka-public-posts-v1'
+const mediaCache = 'tanaka-media-v1'
+const fontCache = 'tanaka-fonts-v1'
 const shellURLs = new Set(SHELL_FILES.map((path) => new URL(path, self.location.origin).href))
 const boardHosts = new Set(['safebooru.donmai.us', 'testbooru.donmai.us', 'danbooru.donmai.us'])
+const mediaHosts = new Set(['cdn.donmai.us', 'safebooru.donmai.us', 'testbooru.donmai.us', 'danbooru.donmai.us'])
+const publicPostsLimit = 300
+// Chrome reports opaque (no-cors) responses without a size, so budget them at a typical sample.
+const opaqueEstimate = 1024 * 1024
+
+// Shared with src/modules/offlineDb.ts: the same database, version and stores.
+const dbName = 'tanaka-offline'
+const dbVersion = 1
+const defaultMedia = { mode: 'recent', budget: 2 * 1024 * 1024 * 1024 }
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(shellCache).then((cache) =>
     cache.addAll(SHELL_FILES.map((path) => new Request(path, { cache: 'reload' })))
   ))
+})
+
+// A new worker waits until the page asks for it, so an open session is never
+// swapped under the user (see src/modules/updates.ts).
+self.addEventListener('message', (event) => {
+  if (event.data === 'skip-waiting') self.skipWaiting()
 })
 
 self.addEventListener('activate', (event) => {
@@ -32,6 +52,12 @@ self.addEventListener('fetch', (event) => {
         await cache.match(url.href, { ignoreVary: true }) ?? fetch(request)
       ))
     }
+  } else if (request.destination === 'image' && mediaHosts.has(url.host)) {
+    event.respondWith(image(event, request))
+  } else if (url.host === 'fonts.gstatic.com') {
+    event.respondWith(font(request, true))
+  } else if (url.host === 'fonts.googleapis.com') {
+    event.respondWith(font(request, false))
   } else if (isPublicPostRequest(request, url)) {
     event.respondWith(publicPosts(request))
   }
@@ -42,9 +68,21 @@ async function navigate(request) {
     return await fetch(request)
   } catch {
     const cache = await caches.open(shellCache)
-    return await cache.match('/index.html') ?? Response.error()
+    return await cache.match('/index.html') ?? new Response(offlinePage, {
+      status: 503,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+    })
   }
 }
+
+const offlinePage = `<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tanaka</title>
+<body style="font-family:system-ui,sans-serif;background:#1A1F2D;color:#e8ecf5;margin:0;padding:24px;min-height:100vh;box-sizing:border-box">
+<h1 style="font-size:1.25rem">Tanaka is offline</h1>
+<p>This device has not opened Tanaka yet, so the app is not saved here. Connect once and it will be available offline.</p>
+<p><button onclick="location.reload()" style="font:inherit;padding:8px 14px;border-radius:8px;border:0">Try again</button></p>
+</body></html>`
 
 function isPublicPostRequest(request, url) {
   if (url.protocol !== 'https:' || !boardHosts.has(url.host) ||
@@ -67,12 +105,130 @@ async function publicPosts(request) {
       !/private|no-store/i.test(response.headers.get('Cache-Control') ?? '')) {
     try {
       const cache = await caches.open(publicPostsCache)
+      // Delete then put, so the entry becomes the most recent one in the cache's order.
+      await cache.delete(request)
       await cache.put(request, response.clone())
       const keys = await cache.keys()
-      await Promise.all(keys.slice(0, Math.max(0, keys.length - 40)).map((old) => cache.delete(old)))
+      await Promise.all(keys.slice(0, Math.max(0, keys.length - publicPostsLimit)).map((old) => cache.delete(old)))
     } catch {
       // Storage limits must not interrupt an online request.
     }
   }
   return response
 }
+
+// ---- Fonts ----------------------------------------------------------------
+
+async function font(request, immutable) {
+  const cache = await caches.open(fontCache)
+  const cached = await cache.match(request.url)
+  if (cached && immutable) return cached
+  const fresh = fetch(request).then((response) => {
+    if (response.ok || response.type === 'opaque') cache.put(request.url, response.clone()).catch(() => {})
+    return response
+  }).catch(() => undefined)
+  return cached ?? (await fresh) ?? Response.error()
+}
+
+// ---- Images ---------------------------------------------------------------
+
+function mediaTier(url) {
+  if (/\/(?:preview|previews|thumb|thumbs)\//.test(url.pathname)) return 'thumb'
+  if (/\/(?:sample|samples)\//.test(url.pathname)) return 'sample'
+  return 'original'
+}
+
+async function image(event, request) {
+  const cache = await caches.open(mediaCache)
+  const cached = await cache.match(request.url)
+  if (cached) {
+    event.waitUntil(touch(request.url))
+    return cached
+  }
+  const response = await fetch(request)
+  const settings = await readMedia()
+  if (settings.mode !== 'off' && (response.ok || response.type === 'opaque')) {
+    event.waitUntil(store(cache, request.url, mediaTier(new URL(request.url)), response.clone()))
+  }
+  return response
+}
+
+async function store(cache, url, tier, response) {
+  let bytes
+  if (response.type === 'opaque') {
+    bytes = opaqueEstimate
+    await cache.put(url, response)
+  } else {
+    // Read once, then cache a new Response over the same bytes, so the size is exact.
+    const blob = await response.blob()
+    bytes = blob.size
+    await cache.put(url, new Response(blob, { headers: response.headers, status: response.status }))
+  }
+  const existing = await dbGet('media', url)
+  await dbPut('media', { url, tier, bytes, lastUsed: Date.now(), pinned: existing?.pinned ?? 0 })
+  await enforceBudget(cache)
+}
+
+async function touch(url) {
+  const existing = await dbGet('media', url)
+  await dbPut('media', existing ? { ...existing, lastUsed: Date.now() } : {
+    url, tier: 'original', bytes: 0, lastUsed: Date.now(), pinned: 0
+  })
+}
+
+// Removes the least recently used unpinned images until the total fits the
+// budget. Pinned copies (a favorite's images) are never removed, so when they
+// alone exceed the budget, new images are simply not kept.
+async function enforceBudget(cache) {
+  const settings = await readMedia()
+  if (settings.budget === null) return
+  const rows = (await dbAll('media')).sort((a, b) => a.lastUsed - b.lastUsed)
+  let total = rows.reduce((sum, row) => sum + row.bytes, 0)
+  for (const row of rows) {
+    if (total <= settings.budget) break
+    if (row.pinned) continue
+    await cache.delete(row.url)
+    await dbDelete('media', row.url)
+    total -= row.bytes
+  }
+}
+
+async function readMedia() {
+  const row = await dbGet('settings', 'media').catch(() => undefined)
+  return row ? { mode: row.mode, budget: row.budget } : defaultMedia
+}
+
+// ---- IndexedDB (shared with the page) -------------------------------------
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(dbName, dbVersion)
+    request.onupgradeneeded = () => {
+      const db = request.result
+      if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'id', autoIncrement: true })
+      if (!db.objectStoreNames.contains('mirror')) db.createObjectStore('mirror', { keyPath: 'key' })
+      if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'key' })
+      if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'url' }).createIndex('lastUsed', 'lastUsed')
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+async function dbRun(store, mode, work) {
+  const db = await openDb()
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = work(db.transaction(store, mode).objectStore(store))
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+  } finally {
+    db.close()
+  }
+}
+
+const dbGet = (store, key) => dbRun(store, 'readonly', (objectStore) => objectStore.get(key))
+const dbAll = (store) => dbRun(store, 'readonly', (objectStore) => objectStore.getAll())
+const dbPut = (store, value) => dbRun(store, 'readwrite', (objectStore) => objectStore.put(value))
+const dbDelete = (store, key) => dbRun(store, 'readwrite', (objectStore) => objectStore.delete(key))

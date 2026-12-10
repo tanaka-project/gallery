@@ -1023,30 +1023,54 @@ opening a post and returning.
 
 ## Offline and LAN previews
 
-The production service worker precaches the app shell and can reuse public
-post metadata and unfiltered gallery pages from the built-in board hosts. Account responses, tag searches and cursor pages stay outside that
-cache. A production Chromium preview with the native-fetch tarball
-reopened the gallery and a detail offline using pre-seeded public metadata
-fixtures. The service worker served the shell and both metadata responses
-from cache. Earlier localhost checks covered warming the cache by visiting
-the gallery and detail online.
+**Offline store (2026-12-10, branch `offline-sync`).** One IndexedDB database,
+`tanaka-offline` (`client/src/modules/offlineDb.ts`; the worker opens the same
+schema in `client/service-worker.js`), holds the outbox, a per-account mirror of
+favorites and albums, settings, and media metadata.
 
-When the Tanaka API is unavailable and the board is reachable, zen-bridge
-can still read public metadata and the browser can still load board media.
-With neither connection, the shell and previously cached public metadata
-remain subject to what the browser has stored. The worker does not cache
-images, private account responses, or metadata from user-configured origins. Profile board settings and Tanaka
-favorites are stored on the server and fetched after authentication.
+- **Writes never wait for the network.** Favorite toggles, album creation and
+  album item add/remove apply to the mirror at once and join the outbox
+  (`outbox.ts`). The pass replays rows in order after the session is read again
+  (`auth.readAccount`). A newer write to the same thing replaces the older one
+  still queued. Album creation takes a negative local id; the server id is saved
+  on the row before the swap, so a restart does not create the album twice.
+  Network failures and 401/403 stop the pass and retry in a minute. Other
+  refusals stay listed as failed until dismissed.
+- **Synced board favorites** replay through `writeFavorite` and wait while the
+  vault is locked; the status panel offers the unlock.
+- **Identity** (id and name only) is kept in settings, so a signed-in user opens
+  offline as signed in. The session and CSRF token are never stored.
+- **Media.** The worker stores images from the built-in board CDN hosts
+  (`cdn.donmai.us`, `safebooru`/`testbooru`/`danbooru.donmai.us`), cache-first,
+  tiered by URL path (`/preview/`, `/sample/`, otherwise original). Modes: off,
+  recent, or recent plus full copies of favorites. The budget is 512 MB, 2 GB,
+  8 GB or no limit; unpinned images are evicted least-recently-used first, and
+  favorite copies are pinned and never evicted. Opaque (no-cors) responses are
+  budgeted at 1 MB because their size is unknown.
+- **Favorite copies** (`mediaCache.ts`): the page reads each favorite's post
+  through zen-bridge, fetches its preview, sample and full images, and the worker
+  stores and pins them. It pauses offline and resumes on reconnect.
+- **Public metadata** cache holds 300 responses; a write refreshes recency.
+- **Fonts** from Google Fonts are cached. A cold offline start with no saved
+  shell shows an inline offline page.
+- **Updates.** A waiting worker is applied only when the user chooses
+  "Reload to update" in the status panel.
+- **Status icon** (`components/syncStatus.vue`) sits left of the account chip,
+  and above the bottom nav pill on mobile. It is shown only while offline, the
+  server is unreachable, writes are pending or failed, board favorites wait for
+  the vault, or an update is ready. Opening it explains the state and offers the
+  next step.
 
-Account snapshots and an outbox are follow-up work. Store cached pins,
-favorite state and album data under the Tanaka account in application
-storage. Keep snapshots available during temporary connection loss and
-clear the local account data on sign-out or account change. Revalidate the
-session and CSRF token before replaying local writes for that same account.
-Tanaka-owned pins and album changes can sync as desired state. Board
-favorites still need upstream confirmation because the upstream account is
-their source of truth. Public share-link creation and revocation require a
-server round trip.
+Not covered yet: renaming and sharing albums, search pins and activity (still
+server round trips); tag searches and cursor pages (still not cached). Signing
+out with unsent writes keeps them for that account until it signs in again. An
+album URL opened before its first sync holds a local id; after the sync the
+album reads from its server id on the next navigation.
+
+Verified: client typecheck and production build. Not yet verified: the media
+path classifier against live Safebooru and Testbooru image URLs; the opaque-size
+estimate; the mobile icon position; and Safari's IndexedDB and worker behaviour
+on a physical iPhone (the Chromium preview covers only the worker's shell).
 
 For physical iPhone testing, the frontend can run a preview bound to a Wi-Fi
 address and proxy `/tanaka-api` to the Go service on loopback. The preview

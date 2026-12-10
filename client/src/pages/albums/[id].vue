@@ -10,6 +10,8 @@ import { computed, onActivated, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
+import { albumDetail } from '@/modules/accountMirror'
+import { enqueueAlbumItem } from '@/modules/outbox'
 import { albumItemKey, albumsApi, type Album, type AlbumDetail, type AlbumItem } from '@/modules/albums'
 import { announce, useShortcuts } from '@/modules/shortcuts'
 
@@ -43,7 +45,7 @@ watch(path, async (address, _, onCleanup) => {
   copied.value = false
   loading.value = true
   try {
-    const result = await tanakaRequest<AlbumDetail>(address)
+    const result = await albumDetail(Number(albumId.value))
     if (current) album.value = result
   } catch (reason) {
     if (current) error.value = (reason as Error).message
@@ -63,7 +65,7 @@ onActivated(async () => {
   const address = path.value
   if (!album.value || loading.value) return
   try {
-    const result = await tanakaRequest<AlbumDetail>(address)
+    const result = await albumDetail(Number(albumId.value))
     if (address === path.value && !pending.value) album.value = result
   } catch {
     // Keep what is shown.
@@ -117,8 +119,7 @@ useShortcuts({
 
 function remove(item: AlbumItem) {
   return change(async (active, address) => {
-    const query = new URLSearchParams({ board: item.board, postId: String(item.postId) })
-    await tanakaRequest(`${address}/items?${query}`, 'DELETE', undefined, auth.csrfToken)
+    await enqueueAlbumItem(Number(albumId.value), item.board, item.postId, false)
     active.items = active.items.filter((row) => albumItemKey(row) !== albumItemKey(item))
   })
 }

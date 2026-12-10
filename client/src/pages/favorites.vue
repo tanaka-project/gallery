@@ -14,7 +14,9 @@ import { onActivated, ref, watch } from 'vue'
 import type { AlbumItem } from '@/modules/albums'
 import { syncRecentFavorites } from '@/modules/boardAccounts'
 import { boards } from '@/modules/boards'
-import { tanakaRequest } from '@/modules/tanakaApi'
+import { isNetworkFailure, tanakaRequest } from '@/modules/tanakaApi'
+import { offlineStatus } from '@/modules/offlineStatus'
+import { favoritesList, mirror } from '@/modules/accountMirror'
 import { vaultState } from '@/modules/vault'
 
 defineOptions({ name: 'FavoritesGallery' })
@@ -22,13 +24,25 @@ defineOptions({ name: 'FavoritesGallery' })
 const items = ref<AlbumItem[]>()
 const error = ref('')
 
+// Offline, or while writes wait to be sent, the list comes from this device's
+// copy, which already holds those writes.
 async function load() {
   error.value = ''
+  if (!offlineStatus.online || offlineStatus.pending > 0) {
+    fromDevice()
+    return
+  }
   try {
     items.value = await tanakaRequest<AlbumItem[]>('/profile/favorites')
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : 'Could not load your favorites.'
+    if (!isNetworkFailure(reason)) error.value = reason instanceof Error ? reason.message : 'Could not load your favorites.'
+    else fromDevice()
   }
+}
+
+function fromDevice() {
+  items.value = favoritesList()
+  if (!mirror.favoritesComplete && !items.value.length) error.value = 'Your favorites load once you are connected.'
 }
 
 // Loads on the first visit and again on every return, as a favorite may
