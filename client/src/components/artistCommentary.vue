@@ -163,6 +163,8 @@ const collapsed = computed(() => overflows.value && !expanded.value)
 <style scoped>
 .commentary {
   position: relative;
+  /* Keeps the switch's z-index inside the section, below flyouts and the header. */
+  isolation: isolate;
   margin-block-end: 0.9rem;
   font-size: 0.9rem;
   line-height: 1.55;
