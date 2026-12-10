@@ -1494,3 +1494,12 @@ were downloading whole originals.
 swap on hover causes no visible flash or blank frame, that touch taps reveal
 as before, and that a hover on a blurred preview of a large image still looks
 acceptable at 2× density.
+
+**Fixed (2026-12-10), the sample swap replays the reveal.** The swap from the
+preview to the preloaded sample remounted the `<img>` (`:key="source"`), so the
+new element had no blurred state and the unblur transition never ran; only the
+dot screentone faded on its own timer. The element is now kept and only its
+`src` changes, and the loaded state is kept for a swap to the preloaded sample,
+so the picture does not dip. **Verified:** typecheck and build pass.
+**Open:** on a phone, hover a blurred tile and confirm the picture unblurs with
+the dots, with no visible swap.
