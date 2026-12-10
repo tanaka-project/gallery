@@ -7,13 +7,46 @@ import { ageOf } from '@/modules/age'
 import { wikiTitle, type Board } from '@/modules/boards'
 import { hiddenScore, type ThreadComment } from '@/modules/commentThreads'
 import { openWikiKey } from '@/types/symbols'
+import { deleteComment } from '@/modules/boardAccounts'
+import { markCommentDeleted } from '@/modules/postComments'
+import type { PostComment } from '@/modules/safebooru'
 
 // One comment in the facts card: the author, coloured by their board level
 // when the board says it, its age and score, and the text clamped to three
 // lines like the artist's commentary (four or fewer show whole). A deleted comment that has replies stays
 // as one muted line; a comment Danbooru would hide for its score folds.
 
-const props = defineProps<{ item: ThreadComment; board: Board }>()
+const props = defineProps<{
+  item: ThreadComment
+  board: Board
+  postId: number
+  /** The board account can write here: replies are offered. */
+  canWrite?: boolean
+  /** Written by the board account: it can be deleted. */
+  mine?: boolean
+  /** Just sent from here; it glows once. */
+  fresh?: boolean
+}>()
+const emit = defineEmits<{ reply: [comment: PostComment] }>()
+
+// Deleting asks once, in place, and the comment goes from the list when the
+// board confirms it (or stays as "Deleted comment" above its replies).
+const confirming = ref(false)
+const deleting = ref(false)
+const deleteError = ref('')
+async function remove() {
+  deleting.value = true
+  deleteError.value = ''
+  try {
+    await deleteComment(props.board.key, comment.value.id)
+    markCommentDeleted(props.board, props.postId, comment.value.id)
+  } catch (reason) {
+    deleteError.value = reason instanceof Error ? reason.message : 'The comment was not deleted.'
+  } finally {
+    deleting.value = false
+    confirming.value = false
+  }
+}
 
 const comment = computed(() => props.item.comment)
 const body = ref<HTMLElement>()
@@ -36,7 +69,7 @@ const score = computed(() => comment.value.score ?? 0)
 </script>
 
 <template>
-  <article class="comment" :class="{ 'is-open': expanded }">
+  <article class="comment" :class="{ 'is-open': expanded, 'is-fresh': fresh }">
     <p v-if="comment.deleted" class="comment-deleted">Deleted comment</p>
     <template v-else>
       <header class="comment-head">
@@ -79,6 +112,18 @@ const score = computed(() => comment.value.score ?? 0)
           :aria-expanded="true"
           @click="setOpen(false)"
         >Show less</button>
+        <div v-if="canWrite || mine" class="comment-actions">
+          <template v-if="confirming">
+            <span class="comment-confirm">Delete this comment?</span>
+            <button class="comment-action is-danger" type="button" :disabled="deleting" @click="remove">{{ deleting ? 'Deleting…' : 'Delete' }}</button>
+            <button class="comment-action" type="button" :disabled="deleting" @click="confirming = false">Keep</button>
+          </template>
+          <template v-else>
+            <button v-if="canWrite" class="comment-action" type="button" @click="emit('reply', comment)">Reply</button>
+            <button v-if="mine" class="comment-action" type="button" @click="confirming = true">Delete</button>
+          </template>
+        </div>
+        <p v-if="deleteError" class="comment-error" role="alert">{{ deleteError }}</p>
       </template>
     </template>
   </article>
@@ -198,6 +243,29 @@ const score = computed(() => comment.value.score ?? 0)
 }
 .comment-less:is(:hover, :focus-visible) { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .comment-body.is-fadable { transition: none; } }
+.comment-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin-block-start: 0.15rem; }
+.comment-action {
+  padding: 0.15rem 0;
+  border: 0;
+  background: none;
+  color: hsl(var(--text-muted));
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.comment-action:is(:hover, :focus-visible) { color: #fff; text-decoration: underline; }
+.comment-action.is-danger { color: hsl(var(--primary-text)); }
+.comment-action:disabled { opacity: 0.55; cursor: default; text-decoration: none; }
+.comment-confirm { color: hsl(var(--primary-text)); font-size: 0.75rem; font-weight: 600; }
+.comment-error { margin: 0.2rem 0 0; color: hsl(var(--primary-text)); font-size: 0.8rem; }
+/* A comment just sent glows once, so the eye finds where it landed. */
+.comment.is-fresh { border-radius: var(--radius-s); animation: comment-fresh 1.6s var(--ease-out-soft); }
+@keyframes comment-fresh {
+  from { background: hsl(var(--primary-light) / 22%); box-shadow: 0 0 0 0.35rem hsl(var(--primary-light) / 22%); }
+  to { background: hsl(var(--primary-light) / 0%); box-shadow: 0 0 0 0.35rem hsl(var(--primary-light) / 0%); }
+}
+@media (prefers-reduced-motion: reduce) { .comment.is-fresh { animation-duration: 0.01s; } }
 </style>
 
 <style>

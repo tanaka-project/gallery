@@ -2,6 +2,7 @@ import { boards, resolveBoard, moebooruSalts, updateAccount, type BoardAccount, 
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { openSecret, sealSecret, vaultState, withVault } from '@/modules/vault'
 import { useAuthStore } from '@/stores/auth'
+import type { PostComment } from '@/modules/safebooru'
 
 // Danbooru2 account requests go from the browser, which passes the Cloudflare
 // challenge donmai.us shows to servers. Credentials travel as login/api_key
@@ -271,4 +272,67 @@ async function writeFavoriteUnlocked(key: string, postId: number, wanted: boolea
   }
   const path = `/profile/favorites/${encodeURIComponent(key)}/${postId}`
   return (await tanakaRequest<{ favorite: boolean }>(path, 'PUT', { favorite: wanted, secret }, auth.csrfToken)).favorite
+}
+
+// Comments are written to Danbooru2 boards with the connected account, from
+// the browser like favorites. Moebooru boards are not offered yet. A failed
+// write keeps the draft; nothing is queued, since a comment sent later can be
+// out of its conversation.
+
+/** The board account comments are written with, when the board allows it here. */
+export function commentAccount(key: string) {
+  const board = resolveBoard(key)
+  if (!board || board.aggregate || board.family !== 'danbooru2' || !board.account || !useAuthStore().user) return undefined
+  return board.account
+}
+
+async function commentCredential(key: string) {
+  const { user } = signedIn()
+  const board = resolveBoard(key)
+  const account = commentAccount(key)
+  if (!board || board.aggregate || !account) throw new Error('Connect an account for this board to comment.')
+  return { board, account, apiKey: await openSecret(user, key, account.secret) }
+}
+
+async function boardError(response: Response, host: string, doing: string) {
+  // Danbooru explains a refused write in JSON ("message" or field errors).
+  const detail = await response.json().catch(() => undefined)
+  const reasons = typeof detail?.message === 'string' ? [detail.message]
+    : detail?.errors && typeof detail.errors === 'object' ? Object.values(detail.errors).flat().map(String) : []
+  return new Error(`${host} did not ${doing}${reasons.length ? `: ${reasons.join(' ')}` : ` (HTTP ${response.status}).`}`)
+}
+
+/** Posts a comment and returns it as the board stored it. */
+export function postComment(key: string, postId: number, body: string) {
+  return withVault(async (): Promise<PostComment> => {
+    const { board, account, apiKey } = await commentCredential(key)
+    const url = danbooruUrl(board.base, '/comments.json', account.username, apiKey)
+    const form = new URLSearchParams({ 'comment[post_id]': String(postId), 'comment[body]': body })
+    const response = await danbooruRequest(url, { method: 'POST', body: form }, board.key)
+    if (!response.ok) throw await boardError(response, board.key, 'post the comment')
+    const row = await response.json().catch(() => undefined)
+    const id = Number(row?.id)
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error(`${board.key} did not confirm the comment.`)
+    return {
+      id,
+      author: account.username,
+      authorId: account.userId,
+      body: typeof row.body === 'string' ? row.body : body,
+      score: typeof row.score === 'number' ? row.score : 0,
+      createdAt: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+      deleted: false,
+      sticky: false
+    }
+  })
+}
+
+/** Deletes one of the account's own comments; Danbooru keeps it as deleted. */
+export function deleteComment(key: string, commentId: number) {
+  return withVault(async () => {
+    const { board, account, apiKey } = await commentCredential(key)
+    const url = danbooruUrl(board.base, `/comments/${commentId}.json`, account.username, apiKey)
+    const response = await danbooruRequest(url, { method: 'POST', body: new URLSearchParams({ _method: 'delete' }) }, board.key)
+    // 404: already gone.
+    if (!response.ok && response.status !== 404) throw await boardError(response, board.key, 'delete the comment')
+  })
 }

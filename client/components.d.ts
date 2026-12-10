@@ -17,6 +17,7 @@ declare module 'vue' {
     Auth: typeof import('./src/components/auth.vue')['default']
     Avatar: typeof import('./src/components/avatar.vue')['default']
     CommandPalette: typeof import('./src/components/commandPalette.vue')['default']
+    CommentComposer: typeof import('./src/components/commentComposer.vue')['default']
     CommentItem: typeof import('./src/components/commentItem.vue')['default']
     Dtext: typeof import('./src/components/dtext.vue')['default']
     GalleryAppearance: typeof import('./src/components/galleryAppearance.vue')['default']

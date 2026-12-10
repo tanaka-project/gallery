@@ -1,5 +1,6 @@
+import { ref } from 'vue'
 import type { Board } from '@/modules/boards'
-import type { PostComments } from '@/modules/safebooru'
+import type { PostComment, PostComments } from '@/modules/safebooru'
 
 // A post's comments are read once per post and kept for the session, like the
 // artist's commentary. The post page starts the read together with the post,
@@ -49,4 +50,26 @@ export function loadComments(board: Board, postId: number) {
     }
   }
   return request
+}
+
+/** Counts writes made here, so the page reads the changed list again. */
+export const commentsVersion = ref(0)
+
+function change(board: Board, postId: number, edit: (list: PostComment[]) => PostComment[]) {
+  const key = keyOf(board, postId)
+  const found = settled.get(key) ?? { comments: [], capped: false }
+  const next = { ...found, comments: edit(found.comments) }
+  settled.set(key, next)
+  requests.set(key, Promise.resolve(next))
+  commentsVersion.value++
+}
+
+/** A comment written from Tanaka, shown at once without reading the list again. */
+export function addComment(board: Board, postId: number, comment: PostComment) {
+  change(board, postId, (list) => [...list.filter((item) => item.id !== comment.id), comment].sort((a, b) => a.id - b.id))
+}
+
+/** A comment deleted from Tanaka; it stays only as the start of a thread with replies. */
+export function markCommentDeleted(board: Board, postId: number, commentId: number) {
+  change(board, postId, (list) => list.map((item) => item.id === commentId ? { ...item, deleted: true } : item))
 }

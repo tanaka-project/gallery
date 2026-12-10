@@ -101,3 +101,19 @@ export function commentThreads(comments: PostComment[]): CommentThread[] {
     .filter((thread) => !thread.root.comment.deleted || thread.replies.length)
     .sort((a, b) => Number(b.root.comment.sticky) - Number(a.root.comment.sticky) || a.latest - b.latest)
 }
+
+/** Removes quote blocks, innermost first, as Danbooru does before quoting a comment. */
+function withoutQuotes(text: string) {
+  let previous
+  let current = text
+  do {
+    previous = current
+    current = current.replace(/\[quote\](?:(?!\[quote\])[\s\S])*?\[\/quote\]/gi, '')
+  } while (current !== previous)
+  return current.trim()
+}
+
+/** The quote Danbooru's reply button writes, which places the reply here and on the board. */
+export function replyQuote(comment: PostComment) {
+  return `[quote]\n${comment.author} said in comment #${comment.id}:\n\n${withoutQuotes(comment.body)}\n[/quote]\n\n`
+}

@@ -20,7 +20,7 @@ import ArtistCommentary from '@/components/artistCommentary.vue'
 import PostCommentList from '@/components/postCommentList.vue'
 import { parseDText } from '@/modules/dtext'
 import { loadCommentary } from '@/modules/artistCommentary'
-import { knownComments, loadComments, visibleCount } from '@/modules/postComments'
+import { commentsVersion, knownComments, loadComments, visibleCount } from '@/modules/postComments'
 import type { PostComments } from '@/modules/safebooru'
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
@@ -456,7 +456,7 @@ const factsId = useId()
 const ratingName = computed(() => post.value?.rating ? post.value.rating[0].toUpperCase() + post.value.rating.slice(1) : '')
 // The comments were asked for beside the post; a count that arrives later still shows.
 const comments = shallowRef<PostComments>()
-watch(() => [board.value, post.value?.id] as const, ([selected, id], _, onCleanup) => {
+watch(() => [board.value, post.value?.id, commentsVersion.value] as const, ([selected, id], _, onCleanup) => {
   let current = true
   onCleanup(() => { current = false })
   if (!selected || id === undefined) {

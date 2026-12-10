@@ -1672,6 +1672,43 @@ answer `comment.json` to guests.
 Deleted Danbooru comments reach a guest without `body`, `creator` or `score`;
 the reader leaves those empty.
 
+**Writing (2026-12-10).** On Danbooru2 boards with a connected account the
+comment section ends in a composer (`components/commentComposer.vue`), every
+comment offers Reply, and the account's own comments offer Delete
+(`commentItem.vue`). Writes go from the browser with the account key, like
+favorites (`postComment` and `deleteComment` in `modules/boardAccounts.ts`):
+`POST /comments.json` with `comment[post_id]` and `comment[body]`, and
+`POST /comments/ID.json` with `_method=delete` (Danbooru keeps it as deleted).
+Both are form posts with login/api_key in the query, so there is no preflight;
+the vault unlock prompt comes up if it is locked. A reply shows "Replying to
+NAME" as a chip and adds Danbooru's own reply quote on sending
+(`replyQuote` in `modules/commentThreads.ts`:
+`[quote]NAME said in comment #ID:` with the parent's text minus its own
+quotes), so it threads here and on the board. Own comments are matched by the
+creator's user id (now read with the list) against the account's `userId`.
+The sent comment goes into the session cache at once (`addComment`,
+`markCommentDeleted` in `modules/postComments.ts`, `commentsVersion` makes the
+page read the list again), so the pill count and the card update without a
+request, and it glows once. Delete asks in place ("Delete this comment?
+Delete / Keep"). The draft is kept per post in sessionStorage; a failed send
+keeps it and shows the reason under the field. Nothing is queued offline. A
+Tanaka user on a Danbooru2 board without an account sees "Connect your account
+to comment here"; guests see nothing. Moebooru writing, editing, comment votes
+and "do not bump" are not built.
+**Verified on Testbooru** in Yab with the dev app, account `tanaka`, on post
+364: a new comment appeared at once with Reply and Delete and the count went
+3 → 4; a reply showed the chip, threaded under it, and the board stored
+`[quote]\r\ntanaka said in comment #72:\r\n\r\n…[/quote]\r\n\r\n…`, the
+form its own reply button writes; Keep cancelled a delete; deleting the parent
+left "Deleted comment" above the reply (count 4); deleting the reply removed
+the thread (count 3); the board then listed both as deleted. Comments with
+raw HTML, `javascript:` links and broken markup (someone's probes on Testbooru)
+render as text. **Constraint:** Danbooru sends no CORS headers on a refused
+write (an anonymous POST got 403 with none), so the browser sees a network
+failure and Tanaka can only say the board rejected the request, not why.
+**Not checked:** a refused write with a real reason (new-account limits), a
+locked vault, phone width, keyboard-only use.
+
 **Verified:** server `go test ./...` (proxy paths), client typecheck and build,
 the Danbooru query shape against the live API, the pill on real posts (by the
 user). **Not checked:** the card in a browser, a relayed board, a post with

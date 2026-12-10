@@ -27,6 +27,8 @@ export interface ArtistCommentary {
 export interface PostComment {
   id: number
   author: string
+  /** The author's board user id, where the board gives it. */
+  authorId?: number
   /** Danbooru's user level, such as "Member" or "Moderator". */
   authorLevel?: string
   /** DText on Danbooru, Moebooru's own markup elsewhere. */
@@ -145,6 +147,7 @@ export class MoebooruBoard extends Moebooru {
       return {
         id,
         author: commentText(row.creator),
+        authorId: commentNumber(row.creator_id),
         body: commentText(row.body),
         createdAt: commentText(row.created_at) || undefined,
         deleted: false,
@@ -213,7 +216,7 @@ export class DanbooruBoard extends Danbooru2 {
     const query = new URLSearchParams({
       group_by: 'comment',
       'search[post_id]': String(postId),
-      only: 'id,body,score,created_at,updated_at,is_deleted,is_sticky,creator[name,level_string]',
+      only: 'id,body,score,created_at,updated_at,is_deleted,is_sticky,creator[id,name,level_string]',
       limit: String(commentLimit)
     })
     const rows = await this.fetch('/comments.json?' + query)
@@ -224,6 +227,7 @@ export class DanbooruBoard extends Danbooru2 {
       return {
         id,
         author: commentText(creator.name),
+        authorId: commentNumber(creator.id),
         authorLevel: commentText(creator.level_string) || undefined,
         body: commentText(row.body),
         score: commentNumber(row.score),

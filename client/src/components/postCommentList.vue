@@ -1,22 +1,52 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import CommentItem from '@/components/commentItem.vue'
+import CommentComposer from '@/components/commentComposer.vue'
 import { commentThreads } from '@/modules/commentThreads'
+import { commentAccount } from '@/modules/boardAccounts'
 import type { Board } from '@/modules/boards'
-import type { PostComments } from '@/modules/safebooru'
+import type { PostComment, PostComments } from '@/modules/safebooru'
+import { useAuthStore } from '@/stores/auth'
 
 // The comments at the end of the facts card, as conversations: replies sit one
 // level in under the comment their thread started with. Threads run in the
 // order of their newest comment, so the latest talk is at the bottom, next to
 // where it was when the card opened. A long list starts with the newest few
 // and the earlier ones open above them. Pinned threads always show first.
+// With a connected Danbooru2 account the section ends in a composer, each
+// comment offers Reply, and the account's own comments offer Delete.
 
 const props = defineProps<{ board: Board; postId: number; comments: PostComments }>()
 
 const shownAtFirst = 5
 const threads = computed(() => commentThreads(props.comments.comments))
 const showAll = ref(false)
-watch(() => [props.board.key, props.postId], () => { showAll.value = false })
+const replyTo = ref<PostComment>()
+const fresh = ref<number>()
+const composer = ref<InstanceType<typeof CommentComposer>>()
+watch(() => [props.board.key, props.postId], () => {
+  showAll.value = false
+  replyTo.value = undefined
+  fresh.value = undefined
+})
+
+const auth = useAuthStore()
+const account = computed(() => commentAccount(props.board.key))
+/** A Tanaka user on a Danbooru2 board without an account here could connect one. */
+const couldConnect = computed(() => !account.value && Boolean(auth.user) && props.board.family === 'danbooru2' && !props.board.aggregate)
+const isMine = (comment: PostComment) => Boolean(account.value) && (
+  comment.authorId !== undefined
+    ? comment.authorId === account.value!.userId
+    : comment.author.toLowerCase() === account.value!.username.toLowerCase())
+
+function reply(comment: PostComment) {
+  replyTo.value = comment
+  void composer.value?.focus()
+}
+function posted(comment: PostComment) {
+  replyTo.value = undefined
+  fresh.value = comment.id
+}
 
 const sizeOf = (thread: { replies: unknown[] }) => 1 + thread.replies.length
 const total = computed(() => threads.value.reduce((sum, thread) => sum + sizeOf(thread), 0))
@@ -44,22 +74,50 @@ const earlier = computed(() => total.value - shown.value.reduce((sum, thread) =>
 </script>
 
 <template>
-  <section v-if="threads.length" class="comments" aria-label="Comments">
+  <section v-if="threads.length || account || couldConnect" class="comments" aria-label="Comments">
     <h3 class="comments-title">Comments</h3>
     <button v-if="earlier > 0" class="comments-earlier" type="button" @click="showAll = true">
       Show {{ earlier }} earlier {{ earlier === 1 ? 'comment' : 'comments' }}
     </button>
     <ol class="comments-threads">
       <li v-for="thread in shown" :key="thread.root.comment.id" class="comments-thread">
-        <CommentItem :item="thread.root" :board="board" />
+        <CommentItem
+          :item="thread.root"
+          :board="board"
+          :post-id="postId"
+          :can-write="Boolean(account)"
+          :mine="isMine(thread.root.comment)"
+          :fresh="fresh === thread.root.comment.id"
+          @reply="reply"
+        />
         <ol v-if="thread.replies.length" class="comments-replies">
-          <li v-for="reply in thread.replies" :key="reply.comment.id">
-            <CommentItem :item="reply" :board="board" />
+          <li v-for="answer in thread.replies" :key="answer.comment.id">
+            <CommentItem
+              :item="answer"
+              :board="board"
+              :post-id="postId"
+              :can-write="Boolean(account)"
+              :mine="isMine(answer.comment)"
+              :fresh="fresh === answer.comment.id"
+              @reply="reply"
+            />
           </li>
         </ol>
       </li>
     </ol>
     <p v-if="comments.capped" class="comments-capped">The board has more comments than Tanaka reads at once.</p>
+    <CommentComposer
+      v-if="account"
+      ref="composer"
+      :board="board"
+      :post-id="postId"
+      :reply-to="replyTo"
+      @cancel-reply="replyTo = undefined"
+      @posted="posted"
+    />
+    <p v-else-if="couldConnect" class="comments-connect">
+      <RouterLink :to="{ name: 'profile/preference', hash: '#boards' }">Connect your account</RouterLink> to comment here.
+    </p>
   </section>
 </template>
 
@@ -88,4 +146,5 @@ const earlier = computed(() => total.value - shown.value.reduce((sum, thread) =>
 .comments-earlier { cursor: pointer; }
 .comments-earlier:is(:hover, :focus-visible) { text-decoration: underline; }
 .comments-capped { margin: 0.6rem 0 0; font-weight: 400; }
+.comments-connect { margin: 0.7rem 0 0; color: hsl(var(--text-muted)); font-size: 0.8rem; }
 </style>
