@@ -1372,7 +1372,7 @@ peek card). The second holds a glass pill button (score, rating glyph, chevron) 
 source domain, which sits at the right and loses the start of its domain first
 (`direction: rtl` on the text with a `<bdi>` inside); the pill never shrinks. The
 pill toggles a card that grows below the line (a `grid-template-rows` 0fr to 1fr
-transition, `inert` while closed) with the rating spelled out and the up and down
+transition on the app's glide timing, `inert` while closed; the padding sits inside the clip so it grows with the card, the rows fade and rise a beat after the space opens and fade out first, and the clip is `contain: layout`) with the rating spelled out and the up and down
 votes, so the source link stays visible; growing the pill itself would have
 covered it. Icons that must follow the text colour (score, source) are painted
 as CSS masks of the SVGs; a mask URL passed through a Vue `:style` custom

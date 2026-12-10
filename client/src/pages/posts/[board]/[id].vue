@@ -1007,6 +1007,7 @@ useShortcuts({
           </a>
         </div>
         <div :id="factsId" class="facts-detail" :class="{ 'is-open': factsOpen }" :inert="!factsOpen">
+          <div class="facts-clip">
           <dl class="facts-card">
             <div v-if="post.rating" class="facts-row">
               <dt>Rating</dt>
@@ -1020,6 +1021,7 @@ useShortcuts({
               </dd>
             </div>
           </dl>
+          </div>
         </div>
 
         <template v-if="post.parent !== undefined || post.hasChildren">
@@ -1405,15 +1407,28 @@ useShortcuts({
 .mark-score { --mark: url('@/assets/gallery/score.svg'); }
 .mark-source { --mark: url('@/assets/gallery/source.svg'); }
 .mark.is-down { transform: scaleY(-1); }
-/* The card grows below the pill so the source link stays in view. */
+/* The card grows below the pill so the source link stays in view. The height
+   animates as a grid row; the padding lives inside the clip so it grows with it,
+   and the rows fade and rise in a beat after the space opens, and fade out first. */
 .facts-detail {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.2s ease;
+  transition: grid-template-rows var(--dur-glide) var(--ease-out-soft);
 }
 .facts-detail.is-open { grid-template-rows: 1fr; }
-.facts-card { min-height: 0; overflow: hidden; margin: 0; }
-.facts-detail.is-open .facts-card { padding-block-start: 0.75rem; }
+.facts-clip { min-height: 0; overflow: hidden; contain: layout; }
+.facts-card {
+  margin: 0;
+  padding-block-start: 0.75rem;
+  opacity: 0;
+  transform: translateY(-0.3rem);
+  transition: opacity var(--dur-snap) linear, transform var(--dur-snap) linear;
+}
+.facts-detail.is-open .facts-card {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--dur-glide) var(--ease-out-soft) 60ms, transform var(--dur-glide) var(--ease-out-soft) 60ms;
+}
 .facts-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.3rem; font-size: 0.85rem; }
 .facts-row dt { color: hsl(var(--text-muted)); font-weight: 600; }
 .facts-row dd { display: inline-flex; align-items: center; gap: 1rem; margin: 0; font-weight: 700; }
@@ -1421,7 +1436,7 @@ useShortcuts({
 .fact-up, .fact-down { display: inline-flex; align-items: center; gap: 0.3rem; }
 .fact-up { color: var(--tag-character); }
 .fact-down { color: hsl(var(--primary-dark)); }
-@media (prefers-reduced-motion: reduce) { .facts-detail { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .facts-detail, .facts-card, .facts-detail.is-open .facts-card { transition: none; } }
 .facts-source {
   display: inline-flex;
   align-items: center;
