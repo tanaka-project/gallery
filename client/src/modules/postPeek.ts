@@ -1,4 +1,4 @@
-import { onUnmounted, shallowRef } from 'vue'
+import { onUnmounted, shallowRef, watch } from 'vue'
 import { useEventListener, useLocalStorage } from '@vueuse/core'
 import type { Post } from '@/modules/safebooru'
 
@@ -57,7 +57,9 @@ export function usePostPeek() {
     const settle = (post: Post | undefined) => {
       if (pending !== next) return
       pending = undefined
-      if (post) target.value = { ...next, post }
+      // The page can replace the link or tile under a still pointer (a new
+      // post, the grid drawn again); a card for it would have nothing to sit by.
+      if (post && next.element.isConnected) target.value = { ...next, post }
     }
     // A grid tile has its post, and its card opens in the same step.
     if (next.post) return settle(next.post)
@@ -136,7 +138,26 @@ export function usePostPeek() {
   }, { passive: true })
   useEventListener(window, 'blur', dismiss)
 
+  // An element taken out of the page sends no pointerleave or blur, so an open
+  // card checks each frame that its anchor is still there and goes with it.
+  // Before, such a card was placed against an empty box and stayed in the
+  // top left corner until the next press.
+  let watching = 0
+  watch(target, (open) => {
+    cancelAnimationFrame(watching)
+    watching = 0
+    if (!open) return
+    const check = () => {
+      const current = target.value
+      if (!current) return
+      if (!current.element.isConnected) return dismiss()
+      watching = requestAnimationFrame(check)
+    }
+    watching = requestAnimationFrame(check)
+  })
+
   onUnmounted(() => {
+    cancelAnimationFrame(watching)
     clearTimeout(loadTimer)
     clearTimeout(openTimer)
     clearTimeout(closeTimer)

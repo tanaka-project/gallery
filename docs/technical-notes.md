@@ -1256,6 +1256,22 @@ inset, margin, border and height are reset. **Verified:** typecheck and build.
 **Not checked:** all of it in a browser, the grid card after the popover change,
 the long press on a phone, a card over the wiki card.
 
+**Fixed (2026-12-10): card stuck in the top left corner.** Observed by the user,
+in grids before this change too and most often after clicking through: the card
+sat at the top left of the area under the header and stayed until the next
+press. Cause: the page replaced the tile or link under a still pointer (a new
+post drawn, the grid drawn again). A removed element sends no `pointerleave` or
+`blur`, so nothing closed the card, and placing it against the removed element
+measured an empty box at 0,0, which the placement clamps to the corner (12, 84).
+Now `usePostPeek` does not open a card whose anchor is no longer in the page,
+and while a card is open it checks each animation frame that the anchor is
+still connected and dismisses it when not; `postPeek.vue` never places against a
+detached anchor. **Verified in Yab** on the gallery at desktop width with
+dispatched pointer events: removing the hovered tile 200 ms in (before the card)
+gave 12,84 before the fix and no card after; removing it with the card open left
+it at 12,84 before and closed it after; a plain hover still opens the card
+beside the tile. Not checked on the real click-through paths or on a phone.
+
 ## Tag tools and the wiki card
 
 On 2026-12-06 each tag on the post page gained three controls: `?` opens the

@@ -129,6 +129,9 @@ function apply(element: HTMLElement, next: Placement) {
 }
 
 function place(element: HTMLElement, target: PeekTarget) {
+  // An anchor out of the page measures as an empty box at 0,0; the card keeps
+  // its place and goes with it instead (see modules/postPeek.ts).
+  if (!target.element.isConnected) return
   apply(element, placeFor(target.element, element.offsetWidth, element.offsetHeight, target.source === 'touch'))
 }
 
