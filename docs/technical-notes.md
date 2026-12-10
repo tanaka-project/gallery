@@ -1368,20 +1368,25 @@ album, and the info-column card.
 The Information section on the post page is two lines. The first holds the board
 icon, the board name and `#id` (a link to the post on the board) and the post's
 age in words, with the exact time in a tooltip (`modules/age.ts`, shared with the
-peek card). The second holds a pill with the score and the rating glyph (the
-`icons/rating` sprite, tinted like the peek chip) and the source domain, which
-sits at the right and loses the start of its domain first (`direction: rtl` on
-the text with a `<bdi>` inside); the pill never shrinks. This replaced a wrapping
-flex row in which a long source domain dropped below the board block.
+peek card). The second holds a glass pill button (score, rating glyph, chevron) and the
+source domain, which sits at the right and loses the start of its domain first
+(`direction: rtl` on the text with a `<bdi>` inside); the pill never shrinks. The
+pill toggles a card that grows below the line (a `grid-template-rows` 0fr to 1fr
+transition, `inert` while closed) with the rating spelled out and the up and down
+votes, so the source link stays visible; growing the pill itself would have
+covered it. Icons that must follow the text colour (score, source) are painted
+as CSS masks of the SVGs; a mask URL passed through a Vue `:style` custom
+property was dropped, so the URLs live in the scoped CSS. This replaced a
+wrapping flex row in which a long source domain dropped below the board block.
 
-Not built yet, by decision: the pill's comment count and chevron that opens more
-details and the comment section, pools (they belong to the larger navigation
-revision together with navigating the current query), and the status card, which
-goes below the first line when the post is deleted or removed.
+Not built yet, by decision: the comment count and the comment section the card
+will also hold, pools (they belong to the larger navigation revision together
+with navigating the current query), and the status card, which goes below the
+first line when the post is deleted or removed.
 
 Checked in Yab on a real Danbooru post, with a long source domain forced into the
-DOM. Not checked at phone width, on Safari, or with a board that has no score,
-rating or source.
+DOM, and with the card open. Not checked at phone width, on Safari, with
+keyboard focus, or with a board that has no score, rating, votes or source.
 
 ## Related posts diagram
 

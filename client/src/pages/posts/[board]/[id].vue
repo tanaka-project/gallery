@@ -8,7 +8,7 @@ meta:
 
 <script setup lang="ts">
 import { BoardHttpError } from 'zen-bridge'
-import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -37,8 +37,6 @@ import shareIcon from '@/assets/gallery/share.svg'
 import albumIcon from '@/assets/gallery/album.svg'
 import boardIcon from '@/assets/gallery/board.svg'
 import { ageOf } from '@/modules/age'
-import sourceIcon from '@/assets/gallery/source.svg'
-import scoreIcon from '@/assets/gallery/score.svg'
 import heartIcon from '@/assets/favorite-heart.svg'
 import compactHeart from '@/assets/gallery/favorite-compact.svg'
 import TagWiki from '@/components/tagWiki.vue'
@@ -407,6 +405,14 @@ const tagGroups = computed(() => {
 })
 
 const age = computed(() => ageOf(post.value?.createdAt))
+const factsOpen = ref(false)
+const factsId = useId()
+const ratingName = computed(() => post.value?.rating ? post.value.rating[0].toUpperCase() + post.value.rating.slice(1) : '')
+const factsLabel = computed(() => {
+  const value = post.value
+  const parts = [Number.isFinite(value?.votes.score) ? `Score ${value?.votes.score}` : '', value?.rating ? `${value.rating} rating` : ''].filter(Boolean)
+  return `${parts.join(', ') || 'Details'}. ${factsOpen.value ? 'Hide details' : 'Show details'}`
+})
 const createdLabel = computed(() => post.value?.createdAt ? new Date(post.value.createdAt).toLocaleString() : undefined)
 
 const source = computed(() => {
@@ -937,17 +943,41 @@ useShortcuts({
         </div>
 
         <div class="post-facts">
-          <p class="facts-pill">
-            <span v-if="Number.isFinite(post.votes.score)" class="fact fact-score" :title="`Score ${post.votes.score}`">
-              <img :src="scoreIcon" alt=""><span>{{ post.votes.score }}</span>
+          <button
+            class="button glass button-small facts-pill"
+            type="button"
+            :aria-expanded="factsOpen"
+            :aria-controls="factsId"
+            :aria-label="factsLabel"
+            :title="factsOpen ? 'Hide details' : 'Show details'"
+            @click="factsOpen = !factsOpen"
+          >
+            <span v-if="Number.isFinite(post.votes.score)" class="fact fact-score">
+              <span class="mark mark-score" aria-hidden="true" /><span>{{ post.votes.score }}</span>
             </span>
-            <span v-if="post.rating" class="fact fact-rating" :class="`rating-${post.rating}`" :title="`${post.rating} rating`" role="img" :aria-label="`${post.rating} rating`">
+            <span v-if="post.rating" class="fact fact-rating" :class="`rating-${post.rating}`">
               <Icon :name="`rating-${post.rating}`" size="1.35rem" thickness="1.5" />
             </span>
-          </p>
+            <svg class="facts-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
           <a v-if="source" class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :title="source.href">
-            <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><img :src="sourceIcon" alt="Source">
+            <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><span class="mark mark-source" role="img" aria-label="Source" />
           </a>
+        </div>
+        <div :id="factsId" class="facts-detail" :class="{ 'is-open': factsOpen }" :inert="!factsOpen">
+          <dl class="facts-card">
+            <div v-if="post.rating" class="facts-row">
+              <dt>Rating</dt>
+              <dd :class="`rating-${post.rating}`"><Icon :name="`rating-${post.rating}`" size="1.2rem" thickness="1.5" />{{ ratingName }}</dd>
+            </div>
+            <div v-if="Number.isFinite(post.votes.up) && Number.isFinite(post.votes.down)" class="facts-row">
+              <dt>Votes</dt>
+              <dd>
+                <span class="fact-up" title="Upvotes"><span class="mark mark-score" aria-hidden="true" />{{ post.votes.up }}</span>
+                <span class="fact-down" title="Downvotes"><span class="mark mark-score is-down" aria-hidden="true" />{{ Math.abs(post.votes.down) }}</span>
+              </dd>
+            </div>
+          </dl>
         </div>
 
         <template v-if="post.parent !== undefined || post.hasChildren">
@@ -1284,24 +1314,56 @@ useShortcuts({
 .origin-id { flex: none; color: hsl(var(--text-muted) / 70%); font-size: 0.8rem; font-weight: 700; }
 .origin-board:is(:hover, :focus-visible) .origin-name { text-decoration: underline; }
 .origin-age { flex: none; color: hsl(var(--neutral-light)); font-size: 0.85rem; font-weight: 600; }
-/* The pill keeps its width; the source gives way and loses the start of its domain. */
-.facts-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 1rem;
-  flex: none;
-  margin: 0;
-  padding: 0.3rem 1rem;
-  border-radius: 999px;
-  background: hsl(var(--compl) / 45%);
-}
-.fact { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600; }
+/* The glass pill keeps its width; the source gives way and loses the start of its domain. */
+.facts-pill { flex: none; gap: 0.9rem; padding-inline: 0.9rem 0.7rem; }
+.fact { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; }
 .fact-score { color: var(--tag-character); }
-.fact-score img { width: 1.1rem; }
 .fact-rating { --chip: var(--aqua); color: hsl(var(--chip)); }
-.fact-rating.rating-sensitive { --chip: var(--terra); }
-.fact-rating.rating-questionable { --chip: var(--lux); }
-.fact-rating.rating-explicit { --chip: var(--primary-light); }
+.fact-rating.rating-sensitive, .facts-card .rating-sensitive { --chip: var(--terra); }
+.fact-rating.rating-questionable, .facts-card .rating-questionable { --chip: var(--lux); }
+.fact-rating.rating-explicit, .facts-card .rating-explicit { --chip: var(--primary-light); }
+.facts-chevron {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-inline-start: -0.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--dur-snap, 0.15s);
+}
+.facts-pill[aria-expanded='true'] .facts-chevron { transform: rotate(180deg); }
+/* An icon painted in the surrounding text colour. */
+.mark {
+  display: inline-block;
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--mark) center / contain no-repeat;
+  mask: var(--mark) center / contain no-repeat;
+}
+.mark-score { --mark: url('@/assets/gallery/score.svg'); }
+.mark-source { --mark: url('@/assets/gallery/source.svg'); }
+.mark.is-down { transform: scaleY(-1); }
+/* The card grows below the pill so the source link stays in view. */
+.facts-detail {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.2s ease;
+}
+.facts-detail.is-open { grid-template-rows: 1fr; }
+.facts-card { min-height: 0; overflow: hidden; margin: 0; }
+.facts-detail.is-open .facts-card { padding-block-start: 0.75rem; }
+.facts-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.3rem; font-size: 0.85rem; }
+.facts-row dt { color: hsl(var(--text-muted)); font-weight: 600; }
+.facts-row dd { display: inline-flex; align-items: center; gap: 1rem; margin: 0; font-weight: 700; }
+.facts-row dd[class*='rating-'] { gap: 0.4rem; color: hsl(var(--chip, var(--aqua))); }
+.fact-up, .fact-down { display: inline-flex; align-items: center; gap: 0.3rem; }
+.fact-up { color: var(--tag-character); }
+.fact-down { color: hsl(var(--primary-dark)); }
+@media (prefers-reduced-motion: reduce) { .facts-detail { transition: none; } }
 .facts-source {
   display: inline-flex;
   align-items: center;
@@ -1313,7 +1375,6 @@ useShortcuts({
   text-decoration: none;
 }
 .facts-source:is(:hover, :focus-visible) .facts-source-text { text-decoration: underline; }
-.facts-source img { width: 1.1rem; flex: none; }
 /* Right-to-left puts the ellipsis at the start; bdi keeps the domain itself in order. */
 .facts-source-text { min-width: 0; overflow: hidden; direction: rtl; text-overflow: ellipsis; white-space: nowrap; }
 .tag-group + .tag-group { margin-block-start: 1rem; }
