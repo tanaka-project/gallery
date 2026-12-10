@@ -1518,16 +1518,23 @@ when the board has some (`components/artistCommentary.vue`). Danbooru only:
 `search[post_id]`, and the Moebooru boards have no equivalent, so the section is
 absent there. The server's board proxy allows that path for Danbooru, so a board
 that is read through Tanaka shows it too. It shows the board's translation by
-default and a small "Translation" switch (a glass `aria-pressed` button) floats at
-the top right and shows the artist's own words; it only appears when both exist,
-and a text with only one side shows that side. The text is clamped to three lines
-(`max-height: calc(3 * 1.55em)`, with paragraph gaps removed while clamped so the
-lines are even) and, when it is longer, the third line fades with a mask. A
+default and a round icon button (akar-icons "language", `assets/gallery/language.svg`,
+an `aria-pressed` glass control) floats at the top right and shows the artist's own
+words; it only appears when both exist, and a text with only one side shows that side.
+The text is clamped to three lines
+(`max-height: calc(3 * 1.55em)`) and, when it is longer, the third line fades with a
+mask whose fade length is a registered `<length>` property, so it melts away as the
+text opens. The reader's `.dtext` and `.dtext-runs` are grids, and a grid box takes a
+whole column away from a float instead of wrapping around it, so inside the
+commentary they are plain blocks (paragraph gaps return once it is open). A
 transparent button over the clamped text opens it on any tap, so links inside wait
-until it is open; "Show less" closes it. Overflow is measured with a
-`ResizeObserver` only while collapsed. Checked against the live API shape (post
-8000000, translated description); the layout is not checked in a browser, at phone
-width, with the keyboard, or with a title-only or very long text.
+until it is open; "Show less" closes it. Opening and closing animate the height with
+the Web Animations API on the facts card's timing (280ms, `--ease-out-soft`), holding
+`max-height` and `overflow` by hand while it runs, and skipped under reduced motion.
+Overflow is measured with a `ResizeObserver` only while collapsed and not animating.
+Checked against the live API shape (post
+8000000, translated description); the wrapping and the animation are not checked in a
+browser, at phone width, with the keyboard, or with a title-only or very long text.
 
 Not built yet, by decision: the comment count and the comment section the card
 will also hold, and pools (they belong to the larger navigation revision together
