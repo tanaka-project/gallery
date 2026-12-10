@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ageOf } from '@/modules/age'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import type { PeekTarget } from '@/modules/postPeek'
@@ -54,15 +55,7 @@ const kind = computed(() => {
 
 const moving = computed(() => ['MP4', 'WEBM', 'GIF', 'ZIP'].includes(kind.value ?? ''))
 
-const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
-const age = computed(() => {
-  const time = Date.parse(String(post.value?.createdAt ?? ''))
-  if (!Number.isFinite(time)) return undefined
-  const seconds = (time - Date.now()) / 1000
-  const units: [Intl.RelativeTimeFormatUnit, number][] = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]]
-  for (const [unit, size] of units) if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit)
-  return 'just now'
-})
+const age = computed(() => ageOf(post.value?.createdAt))
 const date = computed(() => post.value?.createdAt ? new Date(post.value.createdAt).toLocaleString() : undefined)
 
 const source = computed(() => {

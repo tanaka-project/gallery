@@ -36,6 +36,7 @@ import downloadIcon from '@/assets/gallery/download.svg'
 import shareIcon from '@/assets/gallery/share.svg'
 import albumIcon from '@/assets/gallery/album.svg'
 import boardIcon from '@/assets/gallery/board.svg'
+import { ageOf } from '@/modules/age'
 import sourceIcon from '@/assets/gallery/source.svg'
 import scoreIcon from '@/assets/gallery/score.svg'
 import heartIcon from '@/assets/favorite-heart.svg'
@@ -404,6 +405,9 @@ const tagGroups = computed(() => {
   general?.tags.push(...tags.all.filter((tag) => tag && !seen.has(tag)))
   return groups.filter((group) => group.tags.length)
 })
+
+const age = computed(() => ageOf(post.value?.createdAt))
+const createdLabel = computed(() => post.value?.createdAt ? new Date(post.value.createdAt).toLocaleString() : undefined)
 
 const source = computed(() => {
   try {
@@ -925,18 +929,25 @@ useShortcuts({
         <p v-if="shareResult" class="share-result" role="status">{{ shareResult }}</p>
 
         <h2 class="grad-type">Information</h2>
-        <div class="post-metadata">
-          <div>
-            <a :href="board?.postUrl(post.id)" target="_blank" rel="noopener noreferrer">
-              <img :src="boardIcon" alt="">{{ boardName }}
-            </a>
-            <ul>
-              <li v-if="post.createdAt">{{ post.createdAt.slice(0, 10) }}</li>
-              <li v-if="Number.isFinite(post.votes.score)" class="post-score">{{ post.votes.score }} <img :src="scoreIcon" alt="score"></li>
-              <li v-if="post.rating" class="post-rating">{{ post.rating }} rating</li>
-            </ul>
-          </div>
-          <a v-if="source" :href="source.href" target="_blank" rel="noopener noreferrer">{{ source.hostname.replace(/^www\./, '') }} <img :src="sourceIcon" alt=""></a>
+        <div class="post-origin">
+          <a class="origin-board" :href="board?.postUrl(post.id)" target="_blank" rel="noopener noreferrer" :title="`Open on ${boardName}`">
+            <img :src="boardIcon" alt=""><span class="origin-name">{{ boardName }}</span><span class="origin-id">#{{ post.id }}</span>
+          </a>
+          <time v-if="age" class="origin-age" :datetime="post.createdAt" :title="createdLabel">{{ age }}</time>
+        </div>
+
+        <div class="post-facts">
+          <p class="facts-pill">
+            <span v-if="Number.isFinite(post.votes.score)" class="fact fact-score" :title="`Score ${post.votes.score}`">
+              <img :src="scoreIcon" alt=""><span>{{ post.votes.score }}</span>
+            </span>
+            <span v-if="post.rating" class="fact fact-rating" :class="`rating-${post.rating}`" :title="`${post.rating} rating`" role="img" :aria-label="`${post.rating} rating`">
+              <Icon :name="`rating-${post.rating}`" size="1.35rem" thickness="1.5" />
+            </span>
+          </p>
+          <a v-if="source" class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :title="source.href">
+            <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><img :src="sourceIcon" alt="Source">
+          </a>
         </div>
 
         <template v-if="post.parent !== undefined || post.hasChildren">
@@ -1186,7 +1197,7 @@ useShortcuts({
   margin-block: 1.65rem 0.9rem;
   font-size: clamp(1.55rem, 5vw, 1.85rem);
 }
-.post-tools, .post-metadata {
+.post-tools {
   display: flex;
   justify-content: space-between;
   align-items: start;
@@ -1219,7 +1230,7 @@ useShortcuts({
   background: radial-gradient(circle at 50% 35%, hsl(var(--lux)), hsl(var(--primary-dark)));
   box-shadow: 0 0 0.45rem 0.05rem hsl(var(--primary-dark) / 65%);
 }
-.post-tools button, .post-tools a, .post-metadata a {
+.post-tools button, .post-tools a {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
@@ -1230,7 +1241,7 @@ useShortcuts({
   padding: 0;
   text-decoration: none;
 }
-.post-tools a:hover, .post-metadata a:hover, .post-tags a:hover { text-decoration: underline; }
+.post-tools a:hover, .post-tags a:hover { text-decoration: underline; }
 /* The quality line as a button keeps its paragraph type, not the button's. */
 .post-tools button.post-quality { gap: 0.45rem; margin: 0; color: hsl(var(--text-muted)); font-size: 0.78rem; font-weight: 600; cursor: pointer; }
 .post-tools button.post-quality.is-original { color: hsl(var(--primary-text)); }
@@ -1247,19 +1258,64 @@ useShortcuts({
 .post-actions .tile-action { text-align: center; }
 .post-actions :deep(input), .post-actions :deep(select) { max-width: 100%; }
 .favorite-dock, .post-actions :deep(.add-to-album) { min-width: 0; }
-.post-metadata ul, .post-tags {
+.post-tags {
   padding: 0;
   list-style: none;
 }
-.post-metadata ul {
-  display: grid;
-  gap: 0.1rem;
-  margin: 0.35rem 0 0 1.9rem;
-  color: hsl(var(--text-muted));
-  font-size: 0.8rem;
+/* Where the post lives, then its standing and source, in two lines. */
+.post-origin, .post-facts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
 }
-.post-score { color: var(--tag-character); }
-.post-rating { color: var(--tag-copyright); }
+.post-facts { margin-block-start: 0.75rem; }
+.origin-board {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  min-width: 0;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+.origin-board img { align-self: center; width: 1.3rem; flex: none; }
+.origin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.origin-id { flex: none; color: hsl(var(--text-muted) / 70%); font-size: 0.8rem; font-weight: 700; }
+.origin-board:is(:hover, :focus-visible) .origin-name { text-decoration: underline; }
+.origin-age { flex: none; color: hsl(var(--neutral-light)); font-size: 0.85rem; font-weight: 600; }
+/* The pill keeps its width; the source gives way and loses the start of its domain. */
+.facts-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  flex: none;
+  margin: 0;
+  padding: 0.3rem 1rem;
+  border-radius: 999px;
+  background: hsl(var(--compl) / 45%);
+}
+.fact { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600; }
+.fact-score { color: var(--tag-character); }
+.fact-score img { width: 1.1rem; }
+.fact-rating { --chip: var(--aqua); color: hsl(var(--chip)); }
+.fact-rating.rating-sensitive { --chip: var(--terra); }
+.fact-rating.rating-questionable { --chip: var(--lux); }
+.fact-rating.rating-explicit { --chip: var(--primary-light); }
+.facts-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 0 1 auto;
+  min-width: 0;
+  color: hsl(var(--primary-light));
+  font-weight: 600;
+  text-decoration: none;
+}
+.facts-source:is(:hover, :focus-visible) .facts-source-text { text-decoration: underline; }
+.facts-source img { width: 1.1rem; flex: none; }
+/* Right-to-left puts the ellipsis at the start; bdi keeps the domain itself in order. */
+.facts-source-text { min-width: 0; overflow: hidden; direction: rtl; text-overflow: ellipsis; white-space: nowrap; }
 .tag-group + .tag-group { margin-block-start: 1rem; }
 .tag-group .tag-category-title { margin-block-end: 0.2rem; }
 .post-tags { margin: 0; }

@@ -1363,6 +1363,26 @@ requests were challenged by Cloudflare); check a deleted post, a banned post and
 placeholder tile for removed album items so they can still be taken out of the
 album, and the info-column card.
 
+## Post information block
+
+The Information section on the post page is two lines. The first holds the board
+icon, the board name and `#id` (a link to the post on the board) and the post's
+age in words, with the exact time in a tooltip (`modules/age.ts`, shared with the
+peek card). The second holds a pill with the score and the rating glyph (the
+`icons/rating` sprite, tinted like the peek chip) and the source domain, which
+sits at the right and loses the start of its domain first (`direction: rtl` on
+the text with a `<bdi>` inside); the pill never shrinks. This replaced a wrapping
+flex row in which a long source domain dropped below the board block.
+
+Not built yet, by decision: the pill's comment count and chevron that opens more
+details and the comment section, pools (they belong to the larger navigation
+revision together with navigating the current query), and the status card, which
+goes below the first line when the post is deleted or removed.
+
+Checked in Yab on a real Danbooru post, with a long source domain forced into the
+DOM. Not checked at phone width, on Safari, or with a board that has no score,
+rating or source.
+
 ## Related posts diagram
 
 **Added (2026-12-10).** The post page's information column gets a "Related
