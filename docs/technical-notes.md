@@ -1365,9 +1365,10 @@ album, and the info-column card.
 
 **Added (2026-12-10): tag backdrop on picture-less tiles.** A tile with no
 picture now shows the post's own tags as fourteen faded rows behind its label
-(`post.vue`, `.tag-ghost`). The text is sized in container units (`.unavailable`
-is a size container), so it grows with the tile, and the rows sit close
-together, centred vertically; a tall tile is cut off and faded top and bottom.
+(`post.vue`, `.tag-ghost`). The text is bold and sized from the tile's height
+(`.unavailable` is a size container): fourteen rows at a 1.25 line height fill
+the tile top to bottom, and the spacing keeps descenders clear of the line
+above. A tall or narrow tile is cut off at the sides and faded top and bottom.
 Artist, copyright and character tags keep their
 category colour, general tags stay neutral. Each row starts past the left
 edge and runs past the right, so the frame clips both ends, and the rows

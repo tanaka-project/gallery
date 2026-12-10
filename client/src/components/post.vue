@@ -131,6 +131,7 @@ const placeholder = computed(() => {
  * past the edge and runs beyond the other, so the frame clips both ends. Rows
  * are seeded by the post id, so a tile keeps its pattern between renders.
  */
+// The CSS sizes .tag-ghost to fill the tile with this many rows; keep the two in step.
 const GHOST_ROWS = 14
 const GHOST_ITEMS = 12
 const ghostRows = computed(() => {
@@ -356,8 +357,10 @@ const aspect = computed(() => {
 }
 
 /* The post's tags, faded and cut off at both edges behind the label. The text
-   scales with the tile's width, and the rows sit close together, centred
-   vertically, so a tall tile is cut off at the top and bottom and fades there. */
+   is sized from the tile's height so the rows always fill it top to bottom:
+   GHOST_ROWS rows at a 1.25 line height make 17.5em, so the font is the
+   tile height over 17.5. Bold text with that spacing keeps descenders clear
+   of the line above. */
 .tag-ghost {
   position: absolute;
   inset: 0;
@@ -365,8 +368,9 @@ const aspect = computed(() => {
   flex-direction: column;
   justify-content: center;
   overflow: hidden;
-  font-size: clamp(0.5rem, 11cqw, 4rem);
-  line-height: 1;
+  font-size: calc(100cqh / 17.5);
+  font-weight: 700;
+  line-height: 1.25;
   color: hsl(var(--neutral-light));
   opacity: 0.34;
   -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
