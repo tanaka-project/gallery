@@ -1061,6 +1061,12 @@ favorites and albums, settings, and media metadata.
   the vault, or an update is ready. Opening it explains the state and offers the
   next step.
 
+**Dev worker (2026-12-10).** `./dev` registers the worker too, so DevTools
+shows it and images, favorites and albums are saved. The dev worker has no
+app-shell cache (`tanaka-dev-worker` in `client/vite.config.mts`), so an offline
+reload of a dev page fails. Test an offline reload with `npm run build` and
+`npm run preview`.
+
 Not covered yet: renaming and sharing albums, search pins and activity (still
 server round trips); tag searches and cursor pages (still not cached). Signing
 out with unsent writes keeps them for that account until it signs in again. An

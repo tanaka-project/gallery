@@ -78,6 +78,22 @@ export default defineConfig(() => {
       Components({ dirs: ['src/components'], dts: 'components.d.ts' }),
       iconSprite(),
       {
+        // In `./dev` the worker is served without an app-shell cache, so it can
+        // be seen in DevTools and cache images and queued writes. Modules are
+        // not cached, so an offline reload still needs `npm run preview`.
+        name: 'tanaka-dev-worker',
+        apply: 'serve',
+        configureServer(server) {
+          server.middlewares.use((request, response, next) => {
+            if (request.url?.split('?')[0] !== '/service-worker.js') return next()
+            const worker = readFileSync(new URL('./service-worker.js', import.meta.url), 'utf8')
+            response.setHeader('Content-Type', 'text/javascript; charset=utf-8')
+            response.setHeader('Cache-Control', 'no-cache')
+            response.end(`const BUILD_ID = 'dev';\nconst SHELL_FILES = [];\n${worker}`)
+          })
+        }
+      },
+      {
         name: 'tanaka-offline-shell',
         apply: 'build',
         generateBundle: {
