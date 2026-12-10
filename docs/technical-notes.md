@@ -1534,3 +1534,32 @@ and the picture was fetched again. A sample that loads now marks the tile ready
 (`onLoad` in `post.vue`), and a blurred tile keeps showing it. **Verified:**
 typecheck and build pass. **Open:** on a phone, toggle blur on a loaded grid
 and confirm no swap or refetch.
+
+## Loader failure and status layout
+
+A network failure keeps the loader that was already on screen and sets its
+`failed` prop, so the mark does not swap or change size. The failed mark is the
+settled heap from the hand-drawn `failer.svg`: the stem stays, the nine row
+segments fall, bounce and blink, and the table of rest positions in
+`loader.vue` was measured from that file. Each segment pivots on its own centre
+(`transform-box: fill-box`), since SVG elements default to the viewBox origin and
+flung pieces upward. The fade mask is dropped while failing so the heap can spill
+past the square box (about x -49 to 227 of a 150 box); the box itself stays
+square. Every segment drops to the mark's own colour darkened
+(`color-mix(in oklab, currentColor 60%, black)`), so a tinted loader keeps its
+hue. Reduced motion holds the settled pose with no movement or blink.
+
+Network failures (`BoardNetworkError`) on the index feed and the post page use
+the failed loader. Other errors, including board refusals, keep the `Oops` tag.
+
+`LoaderStatus` puts the mark, a two-line message and an action row in one box
+of fixed size, so loading, failure, "Try again" and a changing message never
+move the mark. The loading message is hidden visually but keeps its line and
+stays available to screen readers.
+
+**Verified:** typecheck and build pass; the rest pose was checked by rendering
+the reconstructed heap beside `failer.svg` in headless Chrome. **Not verified:**
+the animation in a browser, the layout on a phone, or a physical iPhone.
+**Open:** the blink still uses the fixed palette even when the loader is tinted,
+and the action row's height (`--size-l`) should be checked against the rendered
+button.

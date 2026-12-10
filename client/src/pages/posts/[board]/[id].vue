@@ -839,6 +839,7 @@ useShortcuts({
         :failed="!loading"
         size="3.5rem"
         :message="loading ? 'Loading post…' : error"
+        :quiet="loading"
       >
         <button v-if="!loading && error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
       </LoaderStatus>
