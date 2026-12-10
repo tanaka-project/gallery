@@ -1364,11 +1364,14 @@ placeholder tile for removed album items so they can still be taken out of the
 album, and the info-column card.
 
 **Added (2026-12-10): tag backdrop on picture-less tiles.** A tile with no
-picture now shows the post's own tags as five faded rows behind its label
-(`post.vue`, `.tag-ghost`). Artist, copyright and character tags keep their
+picture now shows the post's own tags as fourteen faded rows behind its label
+(`post.vue`, `.tag-ghost`). The text is sized in container units (`.unavailable`
+is a size container), so it grows with the tile, and the rows sit close
+together, centred vertically; a tall tile is cut off and faded top and bottom.
+Artist, copyright and character tags keep their
 category colour, general tags stay neutral. Each row starts past the left
 edge and runs past the right, so the frame clips both ends, and the rows
-fade out at the top and bottom. The label sits on a glass pill only when
+The label sits on a glass pill only when
 tags are present. The tags come from the post JSON already loaded, so the
 backdrop adds no requests. Rows are seeded by post id, so a tile keeps its
 pattern. Banned posts keep their tags in the JSON, so a removed tile shows
