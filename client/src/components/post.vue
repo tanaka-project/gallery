@@ -4,6 +4,7 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { Fidelity, CensorCriteria } from '@/types/common'
 import type { Post } from '@/modules/safebooru'
 import { mediaReferrer } from '@/modules/preferences'
+import { displayTag } from '@/modules/searchQuery'
 
 defineOptions({ inheritAttrs: false })
 
@@ -125,6 +126,33 @@ const placeholder = computed(() => {
   return { text: 'No preview', hint: undefined }
 })
 
+/**
+ * The post's own tags as faded rows behind a picture-less tile. Each row starts
+ * past the edge and runs beyond the other, so the frame clips both ends. Rows
+ * are seeded by the post id, so a tile keeps its pattern between renders.
+ */
+const GHOST_ROWS = 5
+const GHOST_ITEMS = 12
+const ghostRows = computed(() => {
+  const tags = props.data.tags
+  if (!tags) return []
+  const seen = new Set<string>()
+  const pool: { name: string; kind: 'artist' | 'copyright' | 'character' | 'general' }[] = []
+  for (const kind of ['artist', 'copyright', 'character', 'general'] as const) {
+    for (const raw of tags[kind] ?? []) {
+      if (!raw || seen.has(raw)) continue
+      seen.add(raw)
+      pool.push({ name: displayTag(raw), kind })
+    }
+  }
+  if (!pool.length) return []
+  return Array.from({ length: GHOST_ROWS }, (_, row) => {
+    const start = (props.data.id + row * 5) % pool.length
+    const items = Array.from({ length: GHOST_ITEMS }, (_, index) => pool[(start + index) % pool.length]!)
+    return { items, offset: row % 2 ? '-24%' : '-6%' }
+  })
+})
+
 const description = computed(() => {
   const { state } = props.data
   const suffix = state === 'deleted' ? ', deleted' : state === 'banned' ? ', removed' : state === 'hidden' ? ', hidden' : ''
@@ -163,7 +191,19 @@ const aspect = computed(() => {
         @load="onLoad"
         @error="failed"
       >
-      <span v-else class="unavailable" :title="placeholder.hint">{{ placeholder.text }}</span>
+      <span v-else class="unavailable" :class="{ 'has-ghost': ghostRows.length }" :title="placeholder.hint">
+        <span v-if="ghostRows.length" class="tag-ghost" aria-hidden="true">
+          <span v-for="(row, rowIndex) in ghostRows" :key="rowIndex" class="ghost-row" :style="{ '--ghost-x': row.offset }">
+            <span
+              v-for="(tag, tagIndex) in row.items"
+              :key="tagIndex"
+              class="ghost-tag"
+              :class="tag.kind !== 'general' ? `tag-${tag.kind}` : undefined"
+            >{{ tag.name }}</span>
+          </span>
+        </span>
+        <span class="unavailable-label">{{ placeholder.text }}</span>
+      </span>
       <span v-if="deletedShown" class="state-badge">Deleted</span>
       <span v-if="isCensored && source && !error" class="censor-tone" aria-hidden="true">
         <span class="censor-badge"><RatingStateIcon state="blur" /></span>
@@ -303,13 +343,52 @@ const aspect = computed(() => {
 }
 
 .unavailable {
+  position: relative;
   display: grid;
   place-items: center;
   height: 100%;
   padding: 0.6rem;
   font-size: 0.75rem;
   text-align: center;
+  overflow: hidden;
 }
+
+/* The post's tags, faded and cut off at both edges behind the label. The rows
+   are spread evenly and fade out toward the top and bottom of the tile. */
+.tag-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: 0.4rem 0;
+  overflow: hidden;
+  font-size: 0.62rem;
+  line-height: 1.5;
+  color: hsl(var(--neutral-light));
+  opacity: 0.34;
+  -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+  pointer-events: none;
+}
+.ghost-row {
+  position: relative;
+  left: var(--ghost-x, 0);
+  display: flex;
+  gap: 1.1em;
+  width: max-content;
+  white-space: nowrap;
+}
+.ghost-tag { flex: none; }
+
+/* With the tags behind it, the label sits on a glass pill so it stays legible. */
+.has-ghost .unavailable-label {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: hsl(var(--compl-background) / 72%);
+  box-shadow: var(--glass-edge);
+}
+.unavailable-label { position: relative; }
 
 @media (prefers-reduced-motion: reduce) {
   /* No fade, but a blurred preview still waits before it clears. */
