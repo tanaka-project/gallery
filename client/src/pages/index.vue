@@ -392,11 +392,14 @@ useShortcuts({
         @more="load('more', 0, true)"
         @earlier="load('earlier')"
       />
-      <p v-if="loading" class="gallery-feedback" :class="{ 'gallery-feedback-initial': !entries.length }" role="status">
-        <Loader />
-        {{ loading === 'retrying' ? `Reconnecting to ${boardName}…` : loading === 'more' ? 'Loading more posts…' : 'Loading posts…' }}
+      <!-- A network failure keeps this same loader and toggles its failed state,
+           so the mark does not swap or change size. -->
+      <p v-if="loading || (error && errorNetwork && !entries.length)" class="gallery-feedback" :class="{ 'gallery-feedback-initial': !entries.length }" :role="loading ? 'status' : 'alert'">
+        <Loader :failed="!loading" />
+        {{ loading ? (loading === 'retrying' ? `Reconnecting to ${boardName}…` : loading === 'more' ? 'Loading more posts…' : 'Loading posts…') : error }}
+        <button v-if="!loading && board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
       </p>
-      <Oops v-else-if="error && !entries.length" class="gallery-feedback gallery-feedback-initial" :message="error" :failed="errorNetwork" role="alert">
+      <Oops v-else-if="error && !entries.length" class="gallery-feedback gallery-feedback-initial" :message="error" role="alert">
         <button v-if="board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
         <button v-if="errorAction === 'unlock'" type="button" class="button button-primary" @click="unlockAndRetry">Unlock board accounts</button>
         <RouterLink v-else-if="errorAction === 'connect'" class="button button-primary" :to="{ name: 'profile/preference', hash: '#boards' }">Connect an account</RouterLink>

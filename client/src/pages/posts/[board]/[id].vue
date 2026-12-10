@@ -832,8 +832,16 @@ useShortcuts({
       @pointermove="stagePointerMove"
       @pointerup="stagePointerUp"
     >
-      <p v-if="loading" class="stage-message" role="status"><Loader size="3.5rem" /><span class="visually-hidden">Loading post…</span></p>
-      <Oops v-else-if="error" class="stage-message" :message="error" :failed="errorNetwork" role="alert">
+      <!-- A network failure keeps this same loader and toggles its failed state. -->
+      <p v-if="loading || (error && errorNetwork)" class="stage-message" :role="loading ? 'status' : 'alert'">
+        <Loader
+          :failed="!loading"
+          size="3.5rem"
+        />
+        <span :class="{ 'visually-hidden': loading }">{{ loading ? 'Loading post…' : error }}</span>
+        <button v-if="!loading && error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
+      </p>
+      <Oops v-else-if="error" class="stage-message" :message="error" role="alert">
         <button v-if="error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
       </Oops>
       <template v-else-if="post">

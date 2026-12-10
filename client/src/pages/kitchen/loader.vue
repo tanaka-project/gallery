@@ -5,33 +5,16 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { ref } from 'vue'
 import Loader from '@/components/loader.vue'
 
-// The failure module is loaded on first use, the way a real failure path would.
-const row = ref<HTMLElement>()
+// One loader per size, all toggled together. The tint is a palette token, so
+// the shock colour is checked against more than one loader colour.
 const failed = ref(false)
-let stops: (() => void)[] = []
-
 const sizes = ['2.5rem', '5rem', '10rem'] as const
-const swatches = ['--primary-dark', '--primary-light', '--accent', '--neutral-light']
-
-async function fail() {
-  reset()
-  const svgs = [...(row.value?.querySelectorAll<SVGSVGElement>('svg.loader') ?? [])]
-  if (!svgs.length) return
-  const { playLoaderFailure } = await import('@/components/loaderFailure')
-  stops = svgs.map((svg) => playLoaderFailure(svg))
-  failed.value = true
-}
-
-function reset() {
-  for (const stop of stops) stop()
-  stops = []
-  failed.value = false
-}
-
-onBeforeUnmount(reset)
+const tints = ['--neutral-light', '--primary-light', '--primary-dark', '--compl'] as const
+const tint = ref<(typeof tints)[number]>('--neutral-light')
+const swatches = ['--primary-dark', '--primary-light', '--accent', '--neutral-light', '--compl']
 </script>
 
 <template>
@@ -39,18 +22,47 @@ onBeforeUnmount(reset)
     <h1>Loader failure</h1>
     <p class="note">
       Stem stays. Segments fall to the ground, tumble, and blink palette colours.
-      Reduced motion plays nothing. Parameters live in <code>loaderFailure.ts</code>.
+      The failed state is the <code>failed</code> prop on Loader. Reduced motion holds the settled pose.
     </p>
 
     <div class="controls">
-      <button type="button" :disabled="failed" @click="fail">Fail</button>
-      <button type="button" :disabled="!failed" @click="reset">Reset</button>
+      <button
+        type="button"
+        :disabled="failed"
+        @click="failed = true"
+      >
+        Fail
+      </button>
+      <button
+        type="button"
+        :disabled="!failed"
+        @click="failed = false"
+      >
+        Reset
+      </button>
+      <div
+        class="tints"
+        role="group"
+        aria-label="Loader colour"
+      >
+        <button
+          v-for="token in tints"
+          :key="token"
+          type="button"
+          class="tint"
+          :aria-pressed="tint === token"
+          :title="token"
+          @click="tint = token"
+        >
+          <span
+            class="chip"
+            :style="{ background: `hsl(var(${token}))` }"
+          />
+        </button>
+      </div>
     </div>
 
-    <div
-      ref="row"
-      class="row"
-    >
+    <div class="row">
       <div
         v-for="size in sizes"
         :key="size"
@@ -62,7 +74,8 @@ onBeforeUnmount(reset)
         >
           <Loader
             :size="size"
-            color="var(--neutral-light)"
+            :color="`hsl(var(${tint}))`"
+            :failed="failed"
           />
           <!-- The failer's floor sits at y 147.4 of 150, so the line is 2.6 units up. -->
           <div
@@ -102,8 +115,26 @@ onBeforeUnmount(reset)
 
 .controls {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
   margin-block: var(--space-4);
+}
+
+.tints {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline-start: var(--space-3);
+}
+
+.tint {
+  padding: 0.25rem;
+  border-radius: var(--radius-s);
+}
+
+.tint[aria-pressed='true'] {
+  outline: 2px solid var(--ink-tint);
+  outline-offset: 2px;
 }
 
 .row {
@@ -126,7 +157,6 @@ onBeforeUnmount(reset)
   position: relative;
   display: grid;
   place-items: end center;
-  padding-bottom: 0;
 }
 
 /* The floor runs under the heap: from x -49 to 227 of a 150 box. Its height
@@ -165,6 +195,7 @@ onBeforeUnmount(reset)
 }
 
 .chip {
+  display: inline-block;
   width: 1.25rem;
   height: 1.25rem;
   border-radius: var(--radius-s);
