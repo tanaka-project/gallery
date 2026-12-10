@@ -1056,7 +1056,7 @@ favorites and albums, settings, and media metadata.
 - **Updates.** A waiting worker is applied only when the user chooses
   "Reload to update" in the status panel.
 - **Status icon** (`components/syncStatus.vue`) sits left of the account chip,
-  and above the right end of the bottom nav pill on mobile. It is shown only
+  and centred above the bottom nav pill on mobile. It is shown only
   while `syncIssues` (`modules/offlineStatus.ts`) is non-empty: offline, server
   unreachable, writes failed or pending, board favorites waiting for the vault,
   a cached session not yet confirmed, or an update ready.
@@ -1071,7 +1071,9 @@ popout on desktop and the Home sheet on mobile. Both carry `syncSummary.vue`:
 one row per issue with its next step (Try again, Sync now, Unlock, Reload,
 Dismiss), or one "Synced" row, then the storage meter, favorite-copy progress
 and a link to the offline settings. Guests get the popout too, with
-connection rows and Sign in. On mobile the icon hides while a sheet is open;
+connection rows and Sign in. On mobile the summary is the last section of the Home sheet,
+after the menu and pins; opening it from the icon scrolls the sheet until the
+summary is in view. On mobile the icon hides while a sheet is open;
 before this it sat in the `pointer-events: none` chrome and could not be
 tapped. Favorites, albums and an album that is not on the device show a calm
 `offlineNotice.vue` instead of a red error, and reload on reconnect (favorites,

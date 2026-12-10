@@ -120,6 +120,25 @@ function reopenSheet() {
   openSheet()
 }
 
+// The connection icon opens Home and brings its summary, at the bottom of the
+// sheet below the menu and pins, into view.
+let revealSummary = false
+function openSyncSummary() {
+  revealSummary = true
+  uiState.mode = Mode.Home
+}
+
+async function showSummary() {
+  revealSummary = false
+  await nextTick()
+  const sheet = container.value
+  const summary = panel.value?.querySelector('.home-sync')
+  if (!sheet || !summary) return
+  const viewport = window.visualViewport?.height ?? window.innerHeight
+  const overflow = summary.getBoundingClientRect().bottom - (viewport - 24)
+  if (overflow > 0) sheet.scrollTo({ top: sheet.scrollTop + overflow, behavior: reducedMotion.matches ? 'instant' : 'smooth' })
+}
+
 function openSearch() {
   if (searching.value) reopenSheet()
   else uiState.mode = Mode.Search
@@ -142,7 +161,9 @@ watch(isOpen, (open) => {
     priorOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     openSheet()
+    if (revealSummary) void showSummary()
   } else {
+    revealSummary = false
     document.body.style.overflow = priorOverflow ?? ''
     priorOverflow = undefined
     queueLayout()
@@ -293,7 +314,7 @@ onBeforeUnmount(() => {
     <div class="sheet-shade" aria-hidden="true" />
     <!-- nav-pill -->
     <div ref="dock" class="nav-dock">
-      <SyncStatus v-show="!isOpen" class="mobile-sync" @open="uiState.mode = Mode.Home" />
+      <SyncStatus v-show="!isOpen" class="mobile-sync" @open="openSyncSummary" />
       <PillContainer class="nav-pill" :active="dockMode">
         <PillItem :mode="Mode.Closed" class="pill-modes">
           <div class="tanaka-mode-toggles on-gradient">
@@ -436,11 +457,12 @@ onBeforeUnmount(() => {
   transition: transform 320ms var(--gallery-ease);
 }
 
-/* The connection icon floats above the dock's right end. The sheet it opens
+/* The connection icon floats centred above the dock. The sheet it opens
    explains it, so it steps aside while a sheet is open. */
 .nav-dock :deep(.mobile-sync) {
   position: absolute;
-  right: calc(var(--safe-right, 0px) + 0.75rem);
+  inset-inline: 0;
+  margin-inline: auto;
   bottom: calc(100% + 0.25rem);
   z-index: 2;
   pointer-events: auto;

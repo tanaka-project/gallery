@@ -25,7 +25,6 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
     <h1 v-if="authStore.isLoggedIn" class="username-display grad-type">{{ authStore.username }}</h1>
     <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
-    <SyncSummary v-if="authStore.isLoggedIn || attention" class="home-sync" />
     <Navigation />
 
     <section v-if="authStore.isLoggedIn" class="pins">
@@ -35,6 +34,8 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
     <section v-else class="signin">
       <Auth embedded />
     </section>
+
+    <SyncSummary v-if="authStore.isLoggedIn || attention" class="home-sync" />
   </div>
 </template>
 
@@ -89,7 +90,7 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 .home-sync {
   justify-self: center;
   max-width: 26rem;
-  margin-block-end: 0.5rem;
+  margin-block-start: 1.5rem;
 }
 
 .pins {
