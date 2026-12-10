@@ -1480,7 +1480,10 @@ useShortcuts({
   transition: grid-template-rows var(--dur-glide) var(--ease-out-soft);
 }
 .facts-detail.is-open { grid-template-rows: 1fr; }
-.facts-clip { min-height: 0; overflow: hidden; contain: layout; }
+/* The clip reaches 0.75rem past the column on each side, with the content
+   padded back in, so the glow of a lit control at the edge (the comment send
+   button) is not cut off while the text stays aligned. */
+.facts-clip { min-height: 0; margin-inline: -0.75rem; padding-inline: 0.75rem; overflow: hidden; contain: layout; }
 .facts-list { margin: 0; }
 .facts-card {
   margin: 0;

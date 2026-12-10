@@ -5,6 +5,8 @@ import { addComment } from '@/modules/postComments'
 import { replyQuote } from '@/modules/commentThreads'
 import type { Board } from '@/modules/boards'
 import type { PostComment } from '@/modules/safebooru'
+import { keyCaps } from '@/modules/shortcuts'
+import sendIcon from '@/assets/gallery/send.svg'
 
 // Writing a comment at the end of the comment section. A reply shows whom it
 // answers as a chip; the quote Danbooru's reply button would write is added on
@@ -43,7 +45,7 @@ watch(draftKey, () => {
 }, { immediate: true })
 watch(text, writeDraft)
 
-const sendKeys = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘ Enter' : 'Ctrl+Enter'
+const sendKeys = keyCaps('mod+Enter')
 const canSend = computed(() => Boolean(text.value.trim()) && !sending.value)
 
 async function send() {
@@ -89,6 +91,7 @@ defineExpose({ focus })
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>
     </p>
+    <div class="composer-box">
     <textarea
       :id="fieldId"
       ref="field"
@@ -100,13 +103,18 @@ defineExpose({ focus })
       :aria-describedby="error ? errorId : undefined"
       @keydown="keydown"
     />
-    <p v-if="error" :id="errorId" class="composer-error" role="alert">{{ error }}</p>
-    <div class="composer-actions">
-      <span class="composer-hint">DText · {{ sendKeys }} sends</span>
-      <button class="button button-small button-primary" type="submit" :disabled="!canSend">
-        {{ sending ? 'Sending…' : replyTo ? 'Reply' : 'Comment' }}
-      </button>
+    <!-- Inside the field, as in chat apps; it lights up once there is something to send. -->
+    <button
+      class="button button-icon button-small composer-send"
+      :class="{ 'button-primary': canSend, 'is-sending': sending }"
+      type="submit"
+      :disabled="!canSend"
+      :aria-label="replyTo ? 'Send the reply' : 'Send the comment'"
+      :title="sending ? 'Sending…' : replyTo ? 'Send the reply' : 'Send the comment'"
+    ><img :src="sendIcon" alt=""></button>
     </div>
+    <p v-if="error" :id="errorId" class="composer-error" role="alert">{{ error }}</p>
+    <p class="composer-hint"><kbd v-for="cap in sendKeys" :key="cap">{{ cap }}</kbd> to send · DText formatting</p>
   </form>
 </template>
 
@@ -141,8 +149,13 @@ defineExpose({ focus })
 }
 .composer-reply-cancel:is(:hover, :focus-visible) { background: hsl(var(--compl) / 60%); color: #fff; }
 .composer-reply-cancel svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.composer-box { position: relative; }
 .composer-field {
-  min-height: 0;
+  display: block;
+  /* field-sizing shrinks it to one line; it stays tall enough to hold the
+     send button, which then sits centred, and at the bottom once it grows. */
+  min-height: calc(var(--size-m) + 0.7rem);
+  padding-inline-end: calc(var(--size-m) + 0.7rem);
   max-height: 14rem;
   padding: 0.5rem 0.75rem;
   font-size: 0.85rem;
@@ -151,7 +164,15 @@ defineExpose({ focus })
   field-sizing: content;
 }
 .composer-error { margin: 0; color: hsl(var(--primary-text)); font-size: 0.8rem; }
-.composer-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.composer-hint { color: hsl(var(--text-muted) / 70%); font-size: 0.72rem; }
-@media (prefers-reduced-motion: reduce) { .composer-reply-cancel { transition: none; } }
+.composer-send { position: absolute; inset-block-end: 0.35rem; inset-inline-end: 0.35rem; }
+.composer-send img { width: 1rem; height: 1rem; transform: translateX(0.05rem); }
+.composer-send:disabled img { opacity: 0.5; }
+.composer-send.is-sending img { animation: composer-sending 0.9s ease-in-out infinite alternate; }
+@keyframes composer-sending { to { transform: translateX(0.3rem); opacity: 0.4; } }
+.composer-hint { display: flex; align-items: center; gap: 0.25rem; margin: 0; color: hsl(var(--text-muted) / 80%); font-size: 0.72rem; }
+.composer-hint kbd { font-size: 0.68rem; }
+@media (prefers-reduced-motion: reduce) {
+  .composer-reply-cancel { transition: none; }
+  .composer-send.is-sending img { animation: none; opacity: 0.5; }
+}
 </style>

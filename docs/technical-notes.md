@@ -1709,6 +1709,19 @@ failure and Tanaka can only say the board rejected the request, not why.
 **Not checked:** a refused write with a real reason (new-account limits), a
 locked vault, phone width, keyboard-only use.
 
+**Changed (2026-12-10): send button in the field.** The Comment button below
+the field had its lit glow cut off by the facts card's clip. The composer now
+sends with a round icon button inside the field at its bottom right (akar-icons
+"send", `assets/gallery/send.svg`), tonal while the field is empty and the lit
+primary once there is text, as in chat apps. The field keeps `field-sizing:
+content` with a minimum height of the button plus its insets, so one line holds
+the button centred. The shortcut shows as key caps (`keyCaps('mod+Enter')`, the
+shared `kbd` style). The facts card's clip now reaches 0.75rem past the column on
+each side with the content padded back in (`.facts-clip`), so glows at the edge
+are not cut while the text stays aligned. **Checked in Yab** at 1276 px: the
+button sits inside the field with its glow whole, and the page does not scroll
+sideways. DText preview is still to come.
+
 **Verified:** server `go test ./...` (proxy paths), client typecheck and build,
 the Danbooru query shape against the live API, the pill on real posts (by the
 user). **Not checked:** the card in a browser, a relayed board, a post with
