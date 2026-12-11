@@ -62,6 +62,7 @@ declare module 'vue' {
     RelationRow: typeof import('./src/components/relationRow.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    ShortcutEditor: typeof import('./src/components/shortcutEditor.vue')['default']
     ShortcutLayer: typeof import('./src/components/shortcutLayer.vue')['default']
     SyncGlyph: typeof import('./src/components/syncGlyph.vue')['default']
     SyncStatus: typeof import('./src/components/syncStatus.vue')['default']

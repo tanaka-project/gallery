@@ -1878,6 +1878,25 @@ button.
 
 ## Preferences (2026-12-11)
 
+**Controls prototype (2026-12-12, shortcut-editor-prototype).** Each section
+has an async import. #controls edits a temporary copy of shortcut assignments
+by action ID. Leaving the section discards it. Context conflicts are estimated
+from catalog groups. The dispatcher, viewer interactions and help stay unchanged.
+
+Dynamic imports alone still fetched every section during worker installation.
+The production worker now skips shortcutEditor JS and CSS at install and
+caches them on first request per build. A cold direct link also asks the
+first active worker to cache them. Other sections stay in the offline shell.
+If the editor has never been opened online in this build it offers a reload
+after reconnection. Check the asset naming rule if chunk names change.
+
+Checked with Vite preview in Chrome at 1340 px and simulated touch at 375 px:
+zero editor files cached at install, two after use, offline reload including
+a direct first visit, offline first-use message and recovery, recording,
+conflicts, sequence prefixes, alternate keys, removal, lookup and reset.
+Build and typecheck passed. No physical phone or Safari test.
+
+
 The profile popout and mobile Home sheet now open Preferences for both guests
 and members. A guest can open the desktop popout even when sync needs no
 attention. Preferences no longer appears in the main route list. The vertical category list sits beside the content above 1024 px.

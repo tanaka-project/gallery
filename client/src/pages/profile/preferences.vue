@@ -6,14 +6,32 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent, h } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute } from 'vue-router'
+
+const InterfaceSettings = defineAsyncComponent(() => import('@/components/interfaceSettings.vue'))
+const ViewerSettings = defineAsyncComponent(() => import('@/components/viewerSettings.vue'))
+const BoardSettings = defineAsyncComponent(() => import('@/components/boardSettings.vue'))
+const OfflineSettings = defineAsyncComponent(() => import('@/components/offlineSettings.vue'))
+const ShortcutEditor = defineAsyncComponent({
+  loader: () => {
+    if (import.meta.env.PROD && 'serviceWorker' in navigator && !navigator.serviceWorker.controller) {
+      void navigator.serviceWorker.ready.then(worker => worker.active?.postMessage('cache-shortcut-editor'))
+    }
+    return import('@/components/shortcutEditor.vue')
+  },
+  errorComponent: () => h('div', { class: 'notice', role: 'alert' }, [
+    h('p', 'Keyboard shortcuts are unavailable. Connect and reload to download the editor for offline use.'),
+    h('button', { class: 'button button-small', onClick: () => location.reload() }, 'Reload')
+  ])
+})
 
 const route = useRoute()
 const compact = useMediaQuery('(max-width: 1024px)')
 const sections = [
   { hash: '#interface', label: 'Interface', icon: 'preferences-interface' },
+  { hash: '#controls', label: 'Controls', icon: 'preferences-controls' },
   { hash: '#viewer', label: 'Post viewer', icon: 'page-posts' },
   { hash: '#boards', label: 'Boards & accounts', icon: 'page-boards' },
   { hash: '#offline', label: 'Offline', icon: 'page-storage' }
@@ -40,6 +58,7 @@ const current = computed(() => selected.value ?? sections[0])
     </nav>
     <div v-if="!compact || selected" class="content">
       <InterfaceSettings v-if="current.hash === '#interface'" />
+      <ShortcutEditor v-else-if="current.hash === '#controls'" />
       <ViewerSettings v-else-if="current.hash === '#viewer'" />
       <BoardSettings v-else-if="current.hash === '#boards'" />
       <OfflineSettings v-else />
