@@ -522,11 +522,13 @@ let swipe: Swipe | undefined
 const pull = ref<{ x: number; y: number; progress: number }>()
 const pullStyle = computed(() => {
   const value = pull.value
-  const element = mediaImage.value
+  const element = mediaImage.value ?? mediaMessage.value?.$el
   if (!value || !element) return undefined
+  const scale = 1 - value.progress * 0.4
+  // The "unavailable" mark scales about its own centre.
+  if (!mediaImage.value) return { translate: `${value.x}px ${value.y}px`, scale: String(scale) }
   // The image scales from its top-left corner (see pinchZoom.ts); the
   // translate keeps it shrinking about its centre.
-  const scale = 1 - value.progress * 0.4
   const x = value.x + (1 - scale) * element.offsetWidth / 2
   const y = value.y + (1 - scale) * element.offsetHeight / 2
   return { translate: `${x}px ${y}px`, scale: String(scale) }
@@ -555,7 +557,7 @@ function startSwipe(event: TouchEvent) {
     x: finger.clientX,
     y: finger.clientY,
     onControl: Boolean(target?.closest('button, a, input, select, textarea, video')),
-    canPull: Boolean(image.value && !video.value && !mediaFailed.value && mediaImage.value &&
+    canPull: Boolean(!video.value && (mediaImage.value || mediaMessage.value) &&
       !target?.closest('button, a, video') && (sticky || window.scrollY <= 1)),
     last: { y: finger.clientY, time: event.timeStamp },
     speed: 0,
@@ -1226,6 +1228,7 @@ useShortcuts({
           v-if="mediaFailed || (!video && !image)"
           ref="mediaMessage"
           class="stage-message"
+          :style="pullStyle"
           failed
           size="3.5rem"
           message="Media unavailable."
@@ -1453,7 +1456,8 @@ useShortcuts({
 .post-stage > .stage-ghost { pointer-events: none; user-select: none; transition: none; }
 /* A neighbour without a picture takes the picture's cell too. */
 .post-stage > .stage-ghost-empty { grid-area: 1 / 1; display: grid; place-items: center; }
-.post-stage > .stage-message { grid-area: 1 / 1; }
+.post-stage > .stage-message { grid-area: 1 / 1; transition: translate 320ms var(--gallery-ease), scale 320ms var(--gallery-ease); }
+.post-stage.is-pulling > .stage-message { transition: none; }
 /* The cursor names the next click: full size, zoom in, or fit. */
 .post-stage > img.next-native { cursor: url('../../../assets/gallery/cursor-actual-size.svg') 14 14, zoom-in; }
 .post-stage > img.next-magnify { cursor: zoom-in; }

@@ -2245,6 +2245,12 @@ loaded so they never compete with it. No ghosts while zoomed or with reduced mot
   failed and falls then, in view, the same as when such a post is opened any
   other way. (Drawing the ghost already fallen made the fall play twice, or not
   at all with a `still` prop that was tried and removed.)
+  The pull down to leave works on that mark too (`canPull` takes the picture or
+  the mark; `pullStyle` shrinks the mark about its own centre, where the image
+  scales from its corner), with the mark's own `translate`/`scale` transition
+  for the spring back. The mark is not animated by the pull beyond that, and
+  there is no tile-bound view transition name on it, so the way back to the grid
+  has no picture to carry into the tile.
 - **Original first.** While a step slides, `deferOriginal` keeps the sample on
   the stage (`originalAtOnce` is empty); `releaseOriginal` then decodes the
   original in an `Image` (with `originalLoading`, so the progress line and the
