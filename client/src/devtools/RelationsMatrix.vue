@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The relations diagram with made-up families, at the info column's width and
 // at a phone's. Development only (router.ts adds the route under import.meta.env.DEV).
+import { ref } from 'vue'
 import PostRelations from '@/components/postRelations.vue'
 import type { Post, PostRelations as Relations } from '@/modules/safebooru'
 
@@ -50,16 +51,18 @@ const cases: { title: string; post: Post; preset?: Relations }[] = [
   { title: 'Parent gone, the only relative', post: fake(900, { parent: 899 }), preset: family(undefined, [], []) }
 ]
 const widths = ['24rem', '21rem']
+const mode = ref<'graph' | 'compact'>(new URLSearchParams(location.search).get('mode') === 'compact' ? 'compact' : 'graph')
 </script>
 
 <template>
   <main class="matrix">
     <h1>Relations</h1>
+    <p><button type="button" class="button button-small" @click="mode = mode === 'graph' ? 'compact' : 'graph'">{{ mode === 'graph' ? 'Show compact' : 'Show graph' }}</button></p>
     <section v-for="item in cases" :key="item.title">
       <h2>{{ item.title }}</h2>
       <div class="matrix-row">
         <div v-for="width in widths" :key="width" class="matrix-col" :style="{ width }">
-          <PostRelations :post="item.post" board-key="matrix" :preset="item.preset" />
+          <PostRelations :post="item.post" board-key="matrix" :preset="item.preset" :mode="mode" />
         </div>
       </div>
     </section>

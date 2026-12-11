@@ -1875,3 +1875,249 @@ the animation in a browser, the layout on a phone, or a physical iPhone.
 **Open:** the blink still uses the fixed palette even when the loader is tinted,
 and the action row's height (`--size-l`) should be checked against the rendered
 button.
+
+## Post viewer customization (plan)
+
+**Status (2026-12-11): agreed scope; step 1 built (branch `viewer-blocks`).** The post page
+(`pages/posts/[board]/[id].vue`, ~1600 lines) becomes a set of movable blocks
+with one saved configuration. How it looks in settings is decided separately,
+in the preferences overhaul. This entry fixes what the viewer supports.
+
+**Configuration.** One serializable object, `{ version, layout, width, blocks,
+options }`, kept in `useLocalStorage` like `modules/preferences.ts`. Plain JSON,
+so it can later sync with the Tanaka account on `/tanaka-api`. On load it is
+merged with the block registry: unknown blocks are dropped, new blocks are
+appended, so a saved order never hides a block added later.
+
+**Layout.**
+- Info column on the left or right (desktop).
+- Column width changed by a drag handle on its edge (today fixed at 24 rem).
+- A third layout: info below the stage as on mobile, to give the image the most
+  room. The stage then loses its padding and rounding. Open problem: the page
+  no longer has a way down with the wheel, because the wheel zooms the image.
+  Decided (2026-12-11): in this layout the wheel scrolls and Ctrl/Cmd+wheel
+  zooms. Zooming with the plain wheel is also an option, since in the side
+  column layouts the column does not scroll with the page; the option applies
+  to all layouts.
+- Below 1025 px the info is already under the stage; block order and
+  visibility apply there too, side and width do not.
+
+**Blocks** (order and visibility chosen by the user):
+1. **Tools + actions**, one block. Individual actions (the big buttons) can be
+   hidden and reordered, like an iOS share sheet. The compact favorite dock on
+   mobile is separate and must survive hiding the block.
+2. **Information**: artist commentary, origin, facts. Facts is either
+   collapsed (pill, today's behavior) or always visible: no pill, the card's
+   content (rating, votes, comments) sits under the board and source domain.
+   Commentary: default translated or original, and optionally open by default.
+   The status card (deleted, hidden, taken-down post) is pinned and cannot be
+   hidden.
+3. **Relationships**: the diagram (default) or the compact danbooru.style form,
+   one or two lines (parent, children).
+4. **Tags**: order of categories, and the +/- tag tools can be turned off.
+
+**Other viewer settings to be ready for:** hide the zoom dial; load the
+original at once instead of the sample; turn off the ambient glow behind the
+image.
+
+**Constraints found in the code.**
+- `copyImage` uses `ambient` as the probe for the board's CORS headers (no
+  glow means the link is copied instead). Turning the glow off must keep the
+  probe, or copying an image breaks.
+- `data-spotlight` on the actions, `focusInfo` and the `detail-more` pill
+  depend on where the blocks are. Check them for every order.
+- Comments live inside the facts card; they are not a separate block.
+
+**Possible upgrade, not planned now.** Group general tags by taxonomy. The
+taxonomy exists only on the experimental branch; revisit when it lands.
+
+**Step 1: blocks (2026-12-11).** `[id].vue` (1600 → ~1190 lines) draws the
+information column from `modules/postViewer.ts` (`visibleInfoBlocks`: ids
+`actions`, `information`, `relations`, `tags`, saved as `tanaka-post-viewer`
+in localStorage, merged with the known blocks on read). The parts are
+`postInfoTools`, `postInfoActions` (exposes the album and favorite controls and
+the dock for the page's shortcuts), `postInfoOrigin`, `postInfoStatus`,
+`postInfoFacts` (owns the comments read and the open state) and `postInfoTags`
+(emits `wiki`), each with its own scoped CSS moved unchanged. Headings stay in
+the page, so a block moves together with its heading. No user interface and no
+change in what is drawn at the default order. **Verified:** typecheck and
+build. **Not checked in a browser:** that the column looks and behaves as
+before (facts card open/close, comment glows at the clip edge, favorite dock
+on a phone, tag tools, status card on a deleted post).
+
+**Step 1 follow-up (2026-12-11).** The tag names lost their category colour
+after the split: the global `.tag-artist` colour reaches the link only through
+`a { color: inherit }`, which had lived in the page's scoped CSS; the tags and
+the actions now carry it. The favorite button no longer moves between the
+actions and a floating spot: the actions' heart is always in the row, and on a
+phone the floating one (`postFavoriteFloat`, its own `ProfileFavorite`) leaves
+with the info button as soon as the page scrolls off the stage (same
+`dock-action` transition, also hidden while zoomed). `ProfileFavorite` follows
+`isFavorite` from the account mirror, so the two hearts agree. The `f` and
+`shift+f` shortcuts act on the actions' heart, so they do nothing when that
+block is hidden. Spacing between blocks is the column's `gap` (1.75rem); each
+block is an `.info-block` and a block with nothing to show (empty relations, no
+tags) is not drawn, so it leaves no gap. Not checked in a browser.
+
+**Step 2: layout and wheel (2026-12-11).** `modules/postViewer.ts` also keeps
+`side` (`right` default, `left`, `below`), `width` (rem, 18–40, default 24) and
+`wheelZoom` (`auto`, `on`, `off`) in the same `tanaka-post-viewer` entry
+(`mergeDefaults`, so an entry saved earlier keeps working). From 1025 px the
+page's grid follows `layout-left|right|below` and `--info-width`; below that the
+phone layout stays whatever the setting says. `below` drops the grid, the stage
+padding and its rounding, makes the stage non-sticky and fills the window under
+the header, and puts the information in a centred 44 rem column. The grip
+(`postColumnHandle.vue`, absolute in the gap, hidden on touch and below
+1025 px) drags the width, steps it with the arrow keys (Shift = 4 rem, the arrow
+points the way the column grows) and resets it with a double click or Enter.
+Wheel: Ctrl or Cmd with the wheel zooms in every layout. The plain mouse wheel
+follows `wheelZoom`: `auto` is the old behavior beside the stage and `off`
+under it (the page scrolls; a zoomed image pans), `on` zooms always, so the page
+cannot scroll from over the stage. No user interface yet; try it with
+`localStorage['tanaka-post-viewer']` (`side`, `width`, `wheelZoom`) and a
+reload. Not checked in a browser: the grid and the grip, `below` under the
+header, whether the zoomed image follows a column resize, and Cmd+wheel.
+
+**Step 2 follow-up (2026-12-11).** The grip is a sticky grid item over the gap
+(90% of the window under the header tall, centred in it, its own row and column
+placed by hand next to the stage and the information), so it stays in reach
+beside a long column. The stage under `below` is pulled up by the header's
+height (cancelling the page's top padding), with the same height as padding
+inside, so the black and the glow run under the header while the picture keeps
+to the part below it. The earlier gap above the stage, and the stage covering
+the top of the information, came from the desktop rule `top: var(--header-height)`
+(for the sticky stage) shifting the relatively placed stage down; `below` sets
+`top: 0`. **Checked in Yab** (LAN dev server, 2324×1424 window, a Danbooru post):
+`below` puts the stage at 0–1424 with the picture centred below the header and
+the information starting at 1424; `right` and `left` put the grip in the gap
+(x 1906–1926 and 494–514), 570 px tall, and it stays at the same place at scroll
+800; a synthetic drag, ArrowRight and a double click changed the width as
+meant (30 → 20 → 21 → 24). Not checked: a real mouse drag, a phone, Safari.
+
+**Step 3: facts mode (2026-12-11).** `options.factsMode` in `tanaka-post-viewer`
+(`collapsed` default, `always`; `factsMode` in `modules/postViewer.ts`). `always`
+draws no pill: the source is the card's first row (label "Source" on the
+left, the link on the right, absent without a source), and the card is open from the start with no height or fade
+animation and no `inert`; it gains a Score row, since the pill that showed the
+score is gone. The comments stay the card's last section, as before.
+**Checked in Yab** (a deleted Danbooru post and a live one): both modes, the
+open card at 99 px, no pill, rows Score, Rating, Votes. **Not checked:** a post
+with comments in `always` (neither post had any for a guest), a phone, the
+comment composer's glow at the card edge.
+
+**Step 4: commentary (2026-12-11).** `options.commentaryOriginal` (the artist's
+own words first, default off) and `options.commentaryOpen` (a long text opens in
+full at once, default off) in `tanaka-post-viewer`, read by
+`artistCommentary.vue` from `modules/postViewer.ts`. Opening by default goes
+through `useClamp`'s `reset(open)`: the text is measured closed, and the first
+measurement that finds it overflowing opens it with no glide (a text that fits
+stays as it is, with no "Show less"); the measurement may come after the box is
+drawn, so the decision waits for it. The language switch still works, and
+switching language opens the new text again when `commentaryOpen` is on. The
+status card cannot be hidden. **Checked in Yab** on Danbooru post 12740104
+(translated and original, long): default collapsed in the translation; open
+shows the translation at 459 px with "Show less"; original and open shows the
+original at 348 px; the switch back gave the translation, open. **Not
+checked:** a text with only one of the two, a phone, keyboard, reduced motion.
+
+**Step 5: compact relations (2026-12-11).** `options.relationsMode`
+(`graph` default, `compact`) in `tanaka-post-viewer`; `postRelations.vue` takes
+`mode` and keeps one loader for both. Compact is the Danbooru shape in Tanaka's
+colours: row 1 is the parent, then the siblings and the current post in id
+order (only when there is a parent); row 2 is the current post, then its
+children (only when it has any). Tiles are 4.5 rem. With no lines to carry the
+role, every tile has a 2 px outline in it: teal for a parent, orange for a
+child, a teal-orange gradient for a post that is both (a parent that has a
+parent, a sibling or child that has children, the current post by its own
+role); concentric with the tile (radius + outline). The current post keeps the
+graph's frame (3 px, 3 px gap, same colours) on a lighter plate, and its
+tile takes a 2 px margin so a row's tiles line up. Rows are `relationRow.vue`:
+sideways scroll, the diagram's edge fade, and the current post is scrolled
+into view when the row's content changes. The summary line stays above. While
+the board is still being asked, a known parent shows as a pending tile and a
+known child as one pending tile. `/dev/relations` has a button (and
+`?mode=compact`) to draw every case in either mode.
+**Checked in Yab:** the dev matrix at 24 and 21 rem (parent with children,
+child with siblings, both, a one-relative family, a large family, states and
+blurred ratings) and a real Danbooru post (a child with one sibling) with the
+option on. **Not checked:** a real post that is both with several siblings and
+children, a phone and touch scrolling, keyboard focus on tiles in a scrolled
+row, the second row's duplicate current post for screen readers.
+
+**Step 5 follow-up (2026-12-11).** The first tile's outer edge lines up with the
+summary text and the section heading (both at x 41 in the dev matrix): the
+box's padding is gone and each row is pulled out by the 0.25 rem it keeps for
+the current post's frame. Where the current post is the first tile, its frame
+reaches about 4 px left of the text; its tile stays in the column of the tiles
+above and below.
+
+**Step 5 second follow-up (2026-12-11).** In the compact view the second row
+has its own caption on a line above it, in the summary's type: "Has N
+children", or "Parent of N children" when the post has no parent (then it is
+the only text), and "Has children" while the board is still being asked. The
+summary above the first row leaves the children out, so nothing is said twice.
+The caption marks the row as a different relation, not a continuation of the
+first row's grid. Checked in the dev matrix at 24 and 21 rem.
+
+**Step 6: tags (2026-12-11).** `options.tagOrder` (category keys, merged with
+the known ones: unknown keys dropped, unlisted categories follow in their usual
+place) and `options.tagTools` (`false` hides the add-to-search and exclude
+buttons; the wiki button stays) in `tanaka-post-viewer`. Which category a tag
+belongs to is still decided in the usual order (a tag that two categories list
+stays in the first); only the order the groups are drawn in changes. A taxonomy
+grouping of the general tags remains a possible upgrade (see the plan).
+**Checked in Yab** (Danbooru post 7942847): the default order, a custom order
+with the buttons off (35 wiki buttons, no search buttons) and an order with an
+unknown key. **Not checked:** a phone, `post-tags` shortcut with the buttons off
+(it focuses the first tag link, which is the name).
+
+**Step 7: stage options (2026-12-11).** Three more entries in `options`
+(`modules/postViewer.ts`): `zoomDial` (default on; off stops drawing the dial,
+its shade and its readout, while the zoom itself and the cursor are untouched:
+the cursor hides only under a dial that is drawn), `originalFirst` (default
+off; the stage shows the post's original file at once and the sample is not
+requested; a post without a separate original, or a video, is unchanged; the
+`v` key still switches to the sample and back) and `stageGlow` (default on; off
+leaves out the glow and grain layers). The glow is still computed in the
+background with the layers gone, because `copyImage` uses its result as the
+check that the board sends CORS headers. **Checked in Yab** (Danbooru post
+7942847): with all three set, the image's `src` is the original, only the
+original was fetched (no `sample-` file in the resource timings), the quality
+line says "Original", neither glow nor grain is in the DOM, and a Ctrl+wheel
+zoom zoomed the image with no dial or readout and the cursor left alone; with
+the defaults the sample loads, both layers exist and the dial and readout
+appear. **Not checked:** copying the image with the glow off, an original that
+fails to load (the stage then falls back to the sample; written, not seen), a very large original on a slow connection, a phone.
+
+**Step 8: actions (2026-12-11).** `options.actions` in `tanaka-post-viewer`: a
+list of `{ id, visible }` merged with the known actions (`mergeActions`; unknown
+dropped, unlisted appended with their default). The ids are `share`, `album`,
+`favorite` (shown by default) and `copy-image`, `copy-link` (hidden by default),
+and only what has no other place in the page is offered: the board, the source
+and the original file keep their own links. `postInfoActions` draws the list
+(three columns, rows wrap) and no longer exposes its controls; it exposes
+`openAlbumPicker`, `addToAlbumIndex` and `setFavorite`, which do nothing when
+that button is not drawn. The two copy buttons call the page's `copyImage`
+(now also callable with no key event, in which case a selected text is not
+left to the browser) and a new `copyPostLink`; both report through the line
+under the buttons as well as the live region (the keyboard shortcut now does
+too). New icons `copy-image.svg` and `copy-link.svg` (akar-icons style, drawn
+at the other actions' size). The "Original file" link in the tools row keeps only
+its icon when the row is under 19 rem wide (a container query on
+`.post-tools`), so it no longer wraps onto a line of its own; its label stays as
+`aria-label` and `title`. **Checked in Yab** (Danbooru post 7942847): the default
+three buttons, a custom order with two more (Copy link, Favorite, Share, Copy
+image, Add to Album), a hidden Share, the 24 rem and 18 rem columns (label
+`display: none` at 18 rem with no wrap), and both copy buttons ("Link copied.",
+"Image copied"). **Not checked:** the favorite and album shortcuts and the
+signed-in buttons after this change, Safari's clipboard rules for the image copy
+from a button, a phone, the 19 rem threshold between 18 and 24 rem.
+
+**Temporary settings form (2026-12-11), removed.** A plain dev-only form fixed
+at the top of the post page applied every viewer setting live, to try them while
+the viewer was built (layout, blocks, actions, facts, commentary, relations,
+tags, dial, original first, glow); it was checked in Yab and then deleted before
+the merge. `resetPostViewer` and the writable `infoBlocks` in
+`modules/postViewer.ts` were added for it and stay for the preferences overhaul.
+Until that has controls, the settings are edited in
+`localStorage['tanaka-post-viewer']`.

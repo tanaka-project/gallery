@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { isNetworkFailure, tanakaRequest } from '@/modules/tanakaApi'
 import { isFavorite } from '@/modules/accountMirror'
 import { enqueueFavorite } from '@/modules/outbox'
@@ -59,6 +59,8 @@ async function toggle() {
 }
 
 onMounted(load)
+// Two hearts can show one post (the floating one on a phone and the one in the actions).
+watch(() => isFavorite(props.board, props.postId), (known) => { if (known !== undefined) favorite.value = known })
 
 // f and shift+f set the favorite rather than toggle it, as on Danbooru.
 defineExpose({

@@ -10,6 +10,7 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useIntersectionObserver, useResizeObserver, useScroll } from '@vueuse/core'
 import RelationNode from '@/components/relationNode.vue'
+import RelationRow from '@/components/relationRow.vue'
 import type { Board } from '@/modules/boards'
 import type { Post, PostRelations } from '@/modules/safebooru'
 
@@ -19,6 +20,8 @@ const props = defineProps<{
   board?: Board
   /** Relatives to draw as they are, without asking the board (the dev page). */
   preset?: PostRelations
+  /** The diagram, or two short rows. */
+  mode?: 'graph' | 'compact'
 }>()
 const emit = defineEmits<{ empty: [value: boolean] }>()
 
@@ -82,8 +85,48 @@ const summary = computed(() => {
   const parts: string[] = []
   if (parentId.value !== undefined) parts.push(`Child of #${parentId.value}`)
   if (siblings.value.length) parts.push(plural(siblings.value.length, 'sibling', 'siblings'))
-  if (children.value.length) parts.push(`${parentId.value !== undefined ? 'has' : 'Parent of'} ${plural(children.value.length, 'child', 'children')}`)
+  if (children.value.length && props.mode !== 'compact') parts.push(`${parentId.value !== undefined ? 'has' : 'Parent of'} ${plural(children.value.length, 'child', 'children')}`)
   return parts.join(' · ')
+})
+// The compact view says what its second row is, on a line of its own.
+const kidsCaption = computed(() => {
+  if (!ready.value) return 'Has children'
+  const count = plural(children.value.length, 'child', 'children')
+  return parentId.value !== undefined ? `Has ${count}` : `Parent of ${count}`
+})
+
+// The compact view: the parent with the siblings and the current post (by id)
+// on one row, the current post with its children on the next. Every tile
+// carries its role as an outline, since there are no lines to say it.
+type Tone = 'parent' | 'child' | 'both'
+interface CompactItem {
+  key: string
+  id: number
+  post?: Post
+  role: 'Parent' | 'Sibling' | 'Child' | 'Current post'
+  tone: Tone
+  current?: boolean
+  pending?: boolean
+}
+const compactRows = computed(() => {
+  const here = { id: props.post.id, post: props.post, role: 'Current post' as const, tone: role.value as Tone, current: true }
+  const rows: { key: string; label: string; items: CompactItem[] }[] = []
+  if (parentId.value !== undefined) {
+    const parent: CompactItem = {
+      key: `p${parentId.value}`, id: parentId.value, post: parentPost.value, role: 'Parent', pending: !ready.value,
+      tone: parentPost.value?.parent !== undefined ? 'both' : 'parent'
+    }
+    const family = [
+      ...siblings.value.map((sibling): CompactItem => ({ key: `s${sibling.id}`, id: sibling.id, post: sibling, role: 'Sibling', tone: sibling.hasChildren ? 'both' : 'child' })),
+      { ...here, key: 'current' }
+    ].sort((a, b) => a.id - b.id)
+    rows.push({ key: 'parent', label: 'Parent and siblings', items: [parent, ...family] })
+  }
+  const kids = ready.value
+    ? children.value.map((child): CompactItem => ({ key: `c${child.id}`, id: child.id, post: child, role: 'Child', tone: child.hasChildren ? 'both' : 'child' }))
+    : hasChildren.value ? [{ key: 'c-pending', id: 0, role: 'Child' as const, tone: 'child' as const, pending: true }] : []
+  if (kids.length) rows.push({ key: 'kids', label: 'Current post and children', items: [{ ...here, key: 'current-kids' }, ...kids] })
+  return rows
 })
 
 // A row fades out at an edge only as far as it has scrolled away from it, so
@@ -121,7 +164,26 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
       <button type="button" class="button button-small" @click="load">Try again</button>
     </p>
 
-    <div v-if="!failed" class="rel-box">
+    <div v-if="!failed && mode === 'compact'" class="rel-box cx-box">
+      <div class="rel cx" :class="`is-${role}`">
+        <template v-for="row in compactRows" :key="row.key">
+        <p v-if="row.key === 'kids'" class="rel-summary cx-caption">{{ kidsCaption }}</p>
+        <RelationRow :label="row.label" :signature="row.items.map((item) => item.key).join()">
+          <li v-for="item in row.items" :key="item.key" class="cx-item" :data-current="item.current ? '' : undefined">
+            <div v-if="item.current" class="rel-current" :class="`is-${item.tone}`">
+              <span class="rel-frame" aria-hidden="true" />
+              <RelationNode :id="item.id" :board-key="boardKey" :post="item.post" :role="item.role" current />
+            </div>
+            <div v-else class="cx-outline" :class="`is-${item.tone}`">
+              <RelationNode :id="item.id" :board-key="boardKey" :post="item.post" :pending="item.pending" :role="item.role" />
+            </div>
+          </li>
+        </RelationRow>
+        </template>
+      </div>
+    </div>
+
+    <div v-else-if="!failed" class="rel-box">
       <div class="rel" :class="`is-${role}`">
         <!-- One relative: a single line, parent on the left. -->
         <div v-if="inline" class="rel-inline" :class="{ 'parent-left': relativeIsParent }">
@@ -367,4 +429,22 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
   border: 0;
   background: var(--rel-child);
 }
+
+/* Compact: smaller tiles, each with its role as a thin outline. The current
+   post keeps the diagram's frame, on a lighter plate. */
+.cx { --size: 4.5rem; --outline: 2px; }
+.rel-box.cx-box { padding: 0; }
+.cx-item { flex: none; }
+.cx-caption { margin: 0.35rem 0 0.5rem; }
+/* The same footprint as an outlined tile, so a row's tiles line up. */
+.cx .rel-current { margin: var(--outline); }
+.cx-outline {
+  padding: var(--outline);
+  border-radius: calc(var(--node-radius) + var(--outline));
+  background: var(--rel-parent);
+}
+.cx-outline.is-child { background: var(--rel-child); }
+.cx-outline.is-both { background: linear-gradient(to bottom, var(--rel-child), var(--rel-parent)); }
+.cx .rel-frame::after { background: color-mix(in srgb, hsl(var(--neutral-light)) 16%, hsl(var(--compl-background))); }
+.cx-outline > .node, .cx .rel-current > .node { width: var(--size); height: var(--size); }
 </style>

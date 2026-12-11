@@ -8,6 +8,7 @@ import { wikiTitle, type Board } from '@/modules/boards'
 import { knownCommentary, loadCommentary } from '@/modules/artistCommentary'
 import type { ArtistCommentary } from '@/modules/safebooru'
 import { openWikiKey } from '@/types/symbols'
+import { commentaryOpen, commentaryOriginal } from '@/modules/postViewer'
 
 // What the artist wrote about the post, as the first text of its Information
 // section. It shows nothing until the board has some. The board's translation
@@ -30,9 +31,9 @@ let reveal: Animation | undefined
 watch(() => [props.board.key, props.postId] as const, async () => {
   const mine = ++loading
   reveal?.cancel()
-  translated.value = true
-  expanded.value = false
+  translated.value = !commentaryOriginal.value
   overflows.value = false
+  reset(commentaryOpen.value)
   // A read that is already done is drawn with the page. One that is still on
   // its way comes in later, and the section grows into place instead of
   // pushing the column down in one step.
@@ -77,7 +78,7 @@ const blocks = computed(() => shown.value?.description ? parseDText(shown.value.
 const wikiHref = (title: string) => props.board.wikiUrl(wikiTitle(title))
 const openWiki = inject(openWikiKey, undefined)
 
-watch(shown, reset)
+watch(shown, () => reset(commentaryOpen.value))
 const collapsed = computed(() => overflows.value && !expanded.value)
 </script>
 
