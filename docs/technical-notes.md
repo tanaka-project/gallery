@@ -2113,15 +2113,11 @@ image, Add to Album), a hidden Share, the 24 rem and 18 rem columns (label
 signed-in buttons after this change, Safari's clipboard rules for the image copy
 from a button, a phone, the 19 rem threshold between 18 and 24 rem.
 
-**Temporary settings form (2026-12-11).** `devtools/ViewerSettings.vue` is an
-unstyled `<details>` form fixed at the top centre of the post page, with every
-viewer setting (layout, width, wheel, blocks and actions with up/down and a
-checkbox, facts, commentary, relations, tag order and buttons, dial, original
-first, glow) and "Reset all"; each change writes the saved settings and applies
-at once. It is drawn only under `import.meta.env.DEV` (an async component, so a
-production build does not contain it; checked in `dist`). Remove it with its
-file and the three lines that mention `ViewerSettings` in
-`pages/posts/[board]/[id].vue` when the preferences overhaul has the real
-controls. `resetPostViewer` and the writable `infoBlocks` in
-`modules/postViewer.ts` were added for it. Checked in Yab: layout, facts, glow,
-tag buttons, an action, a block move and Reset all, each applied live.
+**Temporary settings form (2026-12-11), removed.** A plain dev-only form fixed
+at the top of the post page applied every viewer setting live, to try them while
+the viewer was built (layout, blocks, actions, facts, commentary, relations,
+tags, dial, original first, glow); it was checked in Yab and then deleted before
+the merge. `resetPostViewer` and the writable `infoBlocks` in
+`modules/postViewer.ts` were added for it and stay for the preferences overhaul.
+Until that has controls, the settings are edited in
+`localStorage['tanaka-post-viewer']`.
