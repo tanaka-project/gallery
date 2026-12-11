@@ -85,8 +85,14 @@ const summary = computed(() => {
   const parts: string[] = []
   if (parentId.value !== undefined) parts.push(`Child of #${parentId.value}`)
   if (siblings.value.length) parts.push(plural(siblings.value.length, 'sibling', 'siblings'))
-  if (children.value.length) parts.push(`${parentId.value !== undefined ? 'has' : 'Parent of'} ${plural(children.value.length, 'child', 'children')}`)
+  if (children.value.length && props.mode !== 'compact') parts.push(`${parentId.value !== undefined ? 'has' : 'Parent of'} ${plural(children.value.length, 'child', 'children')}`)
   return parts.join(' · ')
+})
+// The compact view says what its second row is, on a line of its own.
+const kidsCaption = computed(() => {
+  if (!ready.value) return 'Has children'
+  const count = plural(children.value.length, 'child', 'children')
+  return parentId.value !== undefined ? `Has ${count}` : `Parent of ${count}`
 })
 
 // The compact view: the parent with the siblings and the current post (by id)
@@ -160,7 +166,9 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
 
     <div v-if="!failed && mode === 'compact'" class="rel-box cx-box">
       <div class="rel cx" :class="`is-${role}`">
-        <RelationRow v-for="row in compactRows" :key="row.key" :label="row.label" :signature="row.items.map((item) => item.key).join()">
+        <template v-for="row in compactRows" :key="row.key">
+        <p v-if="row.key === 'kids'" class="rel-summary cx-caption">{{ kidsCaption }}</p>
+        <RelationRow :label="row.label" :signature="row.items.map((item) => item.key).join()">
           <li v-for="item in row.items" :key="item.key" class="cx-item" :data-current="item.current ? '' : undefined">
             <div v-if="item.current" class="rel-current" :class="`is-${item.tone}`">
               <span class="rel-frame" aria-hidden="true" />
@@ -171,6 +179,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
             </div>
           </li>
         </RelationRow>
+        </template>
       </div>
     </div>
 
@@ -426,6 +435,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
 .cx { --size: 4.5rem; --outline: 2px; }
 .rel-box.cx-box { padding: 0; }
 .cx-item { flex: none; }
+.cx-caption { margin: 0.35rem 0 0; }
 /* The same footprint as an outlined tile, so a row's tiles line up. */
 .cx .rel-current { margin: var(--outline); }
 .cx-outline {

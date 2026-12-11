@@ -2050,3 +2050,11 @@ box's padding is gone and each row is pulled out by the 0.25 rem it keeps for
 the current post's frame. Where the current post is the first tile, its frame
 reaches about 4 px left of the text; its tile stays in the column of the tiles
 above and below.
+
+**Step 5 second follow-up (2026-12-11).** In the compact view the second row
+has its own caption on a line above it, in the summary's type: "Has N
+children", or "Parent of N children" when the post has no parent (then it is
+the only text), and "Has children" while the board is still being asked. The
+summary above the first row leaves the children out, so nothing is said twice.
+The caption marks the row as a different relation, not a continuation of the
+first row's grid. Checked in the dev matrix at 24 and 21 rem.
