@@ -2087,5 +2087,4 @@ line says "Original", neither glow nor grain is in the DOM, and a Ctrl+wheel
 zoom zoomed the image with no dial or readout and the cursor left alone; with
 the defaults the sample loads, both layers exist and the dial and readout
 appear. **Not checked:** copying the image with the glow off, an original that
-fails to load (the stage would show the failed state instead of falling back to
-the sample), a very large original on a slow connection, a phone.
+fails to load (the stage then falls back to the sample; written, not seen), a very large original on a slow connection, a phone.

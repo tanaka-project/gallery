@@ -306,7 +306,13 @@ watch([() => zoomed.value || originalRequested.value, full, preferSample], async
 // the note under the resolution.
 // With the viewer set to the original first, the stage asks for it at once and
 // the sample is not fetched, unless the post has no separate original.
-const originalAtOnce = computed(() => originalFirst.value && !video.value && Boolean(full.value) && full.value !== image.value ? full.value : undefined)
+const originalBroken = ref('')
+const originalAtOnce = computed(() => originalFirst.value && !video.value && Boolean(full.value) && full.value !== image.value && full.value !== originalBroken.value ? full.value : undefined)
+// An original that cannot be drawn gives way to the sample instead of a failed stage.
+function imageError() {
+  if (originalAtOnce.value && displayed.value === originalAtOnce.value) originalBroken.value = originalAtOnce.value
+  else mediaFailed.value = true
+}
 const displayed = computed(() => preferSample.value ? image.value : sharp.value ?? originalAtOnce.value ?? image.value)
 const loadedSrc = ref<string>()
 function imageLoaded(event: Event) {
@@ -839,7 +845,7 @@ useShortcuts({
           :class="[`next-${nextStep}`, { 'is-zoomed': zoomed, 'is-dragging': dragging, 'is-dialing': cursorHidden }]"
           draggable="false"
           @load="imageLoaded"
-          @error="mediaFailed = true"
+          @error="imageError"
           @pointerdown="imagePointerDown"
           @pointermove="imagePointerMove"
           @click="imageClick"
