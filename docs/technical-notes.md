@@ -1996,8 +1996,8 @@ meant (30 → 20 → 21 → 24). Not checked: a real mouse drag, a phone, Safari
 
 **Step 3: facts mode (2026-12-11).** `options.factsMode` in `tanaka-post-viewer`
 (`collapsed` default, `always`; `factsMode` in `modules/postViewer.ts`). `always`
-draws no pill: the source link sits alone on its row (right-aligned, absent
-without a source), and the card is open from the start with no height or fade
+draws no pill: the source is the card's first row (label "Source" on the
+left, the link on the right, absent without a source), and the card is open from the start with no height or fade
 animation and no `inert`; it gains a Score row, since the pill that showed the
 score is gone. The comments stay the card's last section, as before.
 **Checked in Yab** (a deleted Danbooru post and a live one): both modes, the

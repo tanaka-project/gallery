@@ -40,9 +40,8 @@ const factsLabel = computed(() => {
 </script>
 
 <template>
-  <div v-if="!flat || source" class="post-facts" :class="{ 'is-flat': flat }">
+  <div v-if="!flat" class="post-facts">
     <button
-      v-if="!flat"
       class="button glass button-small facts-pill"
       type="button"
       :aria-expanded="factsOpen"
@@ -70,6 +69,14 @@ const factsLabel = computed(() => {
     <div class="facts-clip">
     <div class="facts-card">
     <dl class="facts-list">
+      <div v-if="flat && source" class="facts-row">
+        <dt>Source</dt>
+        <dd class="fact-source">
+          <a class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :title="source.href">
+            <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><span class="mark mark-source" role="img" aria-label="Source" />
+          </a>
+        </dd>
+      </div>
       <div v-if="flat && Number.isFinite(post.votes.score)" class="facts-row">
         <dt>Score</dt>
         <dd class="fact-score"><span class="mark mark-score" aria-hidden="true" />{{ post.votes.score }}</dd>
@@ -183,7 +190,7 @@ const factsLabel = computed(() => {
 .facts-source:is(:hover, :focus-visible) .facts-source-text { text-decoration: underline; }
 /* Right-to-left puts the ellipsis at the start; bdi keeps the domain itself in order. */
 .facts-source-text { min-width: 0; overflow: hidden; direction: rtl; text-overflow: ellipsis; white-space: nowrap; }
-.post-facts.is-flat { justify-content: flex-end; }
+.facts-row dd.fact-source { min-width: 0; }
 .facts-detail.is-flat, .facts-detail.is-flat .facts-card { transition: none; }
 .facts-detail.is-flat .facts-card { padding-block-start: 0.5rem; }
 </style>
