@@ -742,7 +742,11 @@ function release() {
   slideX = 0
   const main = mainElement()
   if (main) {
+    // The picture's CSS transition on `translate` must not see this move: it
+    // would carry the new post in from the side it just arrived from. Settle
+    // the style with transitions off, then give them back.
     main.style.translate = ''
+    void main.offsetWidth
     main.style.transition = ''
   }
   const travel = slideTravel()
