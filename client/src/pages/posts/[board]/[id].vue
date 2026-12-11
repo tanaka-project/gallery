@@ -1202,7 +1202,7 @@ useShortcuts({
           decoding="async"
         >
         <div v-else-if="ghosts.prev" class="stage-ghost stage-ghost-empty" :style="ghostStyle(-1)" data-side="-1" aria-hidden="true">
-          <LoaderStatus v-if="ghosts.prev.unavailable" failed size="3.5rem" message="Media unavailable." class="stage-message" />
+          <LoaderStatus v-if="ghosts.prev.unavailable" size="3.5rem" message="Media unavailable." class="stage-message" />
         </div>
         <img
           v-if="ghosts.next?.src"
@@ -1217,7 +1217,7 @@ useShortcuts({
           decoding="async"
         >
         <div v-else-if="ghosts.next" class="stage-ghost stage-ghost-empty" :style="ghostStyle(1)" data-side="1" aria-hidden="true">
-          <LoaderStatus v-if="ghosts.next.unavailable" failed size="3.5rem" message="Media unavailable." class="stage-message" />
+          <LoaderStatus v-if="ghosts.next.unavailable" size="3.5rem" message="Media unavailable." class="stage-message" />
         </div>
         <Transition name="progress">
           <div v-if="fetching" class="stage-progress" aria-hidden="true" />

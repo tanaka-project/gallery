@@ -2240,6 +2240,11 @@ loaded so they never compete with it. No ghosts while zoomed or with reduced mot
   the list and nothing moved when stepping from such a post. `.stage-message`
   now has `grid-area: 1 / 1` as the picture has, or it would have fallen to a
   second row beside the ghosts.
+  The ghost draws the mark still standing (not `failed`), so it is the
+  mark's first frame: the main mark that replaces it after landing mounts
+  failed and falls then, in view, the same as when such a post is opened any
+  other way. (Drawing the ghost already fallen made the fall play twice, or not
+  at all with a `still` prop that was tried and removed.)
 - **Original first.** While a step slides, `deferOriginal` keeps the sample on
   the stage (`originalAtOnce` is empty); `releaseOriginal` then decodes the
   original in an `Image` (with `originalLoading`, so the progress line and the
