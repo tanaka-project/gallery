@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
+import { tagCategories } from '@/modules/tagCategories'
 
 /**
  * The blocks of the post page's information column, in the order they are
@@ -40,7 +41,7 @@ interface PostViewerConfig {
   /** Width of the side column, in rem. */
   width: number
   wheelZoom: WheelZoom
-  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode }
+  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode; tagOrder?: string[]; tagTools?: boolean }
 }
 
 const config = useLocalStorage<PostViewerConfig>('tanaka-post-viewer', {
@@ -115,4 +116,25 @@ export const commentaryOpen = computed<boolean>({
 export const relationsMode = computed<RelationsMode>({
   get: () => config.value.options?.relationsMode === 'compact' ? 'compact' : 'graph',
   set: (mode) => { config.value.options = { ...config.value.options, relationsMode: mode } }
+})
+
+/**
+ * The saved order of the tag categories merged with the known ones: unknown
+ * keys are dropped and a category that is not listed follows in its usual place.
+ */
+export function mergeTagOrder(saved: unknown): string[] {
+  const known: string[] = tagCategories.map((category) => category.key)
+  const order = Array.isArray(saved) ? saved.filter((key, index): key is string => known.includes(key) && saved.indexOf(key) === index) : []
+  return [...order, ...known.filter((key) => !order.includes(key))]
+}
+
+export const tagOrder = computed<string[]>({
+  get: () => mergeTagOrder(config.value.options?.tagOrder),
+  set: (order) => { config.value.options = { ...config.value.options, tagOrder: mergeTagOrder(order) } }
+})
+
+/** The add-to-search and exclude buttons beside each tag. The wiki button stays. */
+export const tagSearchTools = computed<boolean>({
+  get: () => config.value.options?.tagTools !== false,
+  set: (value) => { config.value.options = { ...config.value.options, tagTools: value } }
 })

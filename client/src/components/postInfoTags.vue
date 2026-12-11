@@ -5,10 +5,12 @@ import { galleryLink } from '@/modules/boards'
 import { useTagSearchLinks } from '@/modules/tagSearchLinks'
 import TagGlyph from '@/components/tagGlyph.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   groups: { key: string; label: string; tags: string[] }[]
   boardKey: string
-}>()
+  /** The add and exclude buttons beside each tag. */
+  tools?: boolean
+}>(), { tools: true })
 const emit = defineEmits<{ wiki: [tag: string, category: string, from: HTMLElement] }>()
 const tagSearch = useTagSearchLinks(toRef(props, 'boardKey'))
 
@@ -33,7 +35,7 @@ function searchLabel(tag: string, excluded: boolean) {
           @click="emit('wiki', tag, group.key, $event.currentTarget as HTMLElement)"
         ><TagGlyph :name="group.key === 'artist' ? 'info' : 'wiki'" /></button>
         <RouterLink class="tag-name" :to="galleryLink(boardKey, { tags: tag })">{{ displayTag(tag) }}</RouterLink>
-        <span class="tag-tools">
+        <span v-if="tools" class="tag-tools">
           <RouterLink
             class="tag-tool"
             :class="{ 'is-on': tagSearch.state(tag) === 1 }"

@@ -37,7 +37,7 @@ import actualSizeIcon from '@/assets/gallery/actual-size.svg'
 import TagWiki from '@/components/tagWiki.vue'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
-import { factsMode, infoColumnWidth, infoSide, relationsMode, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
+import { factsMode, infoColumnWidth, infoSide, relationsMode, tagOrder, tagSearchTools, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
 import PostColumnHandle from '@/components/postColumnHandle.vue'
 import PostInfoTools from '@/components/postInfoTools.vue'
 import PostFavoriteFloat from '@/components/postFavoriteFloat.vue'
@@ -414,7 +414,8 @@ const tagGroups = computed(() => {
   })
   const general = groups.find((group) => group.key === 'general')
   general?.tags.push(...tags.all.filter((tag) => tag && !seen.has(tag)))
-  return groups.filter((group) => group.tags.length)
+  const order = tagOrder.value
+  return groups.filter((group) => group.tags.length).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
 })
 
 
@@ -937,7 +938,7 @@ useShortcuts({
 
           <div v-else-if="block.id === 'tags' && tagGroups.length" class="info-block">
             <h2 class="grad-type">Tags</h2>
-            <PostInfoTags :groups="tagGroups" :board-key="boardKey" @wiki="(tag, category, from) => tagWiki?.show(tag, category, from)" />
+            <PostInfoTags :groups="tagGroups" :board-key="boardKey" :tools="tagSearchTools" @wiki="(tag, category, from) => tagWiki?.show(tag, category, from)" />
           </div>
         </template>
       </section>

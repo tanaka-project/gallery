@@ -2058,3 +2058,15 @@ the only text), and "Has children" while the board is still being asked. The
 summary above the first row leaves the children out, so nothing is said twice.
 The caption marks the row as a different relation, not a continuation of the
 first row's grid. Checked in the dev matrix at 24 and 21 rem.
+
+**Step 6: tags (2026-12-11).** `options.tagOrder` (category keys, merged with
+the known ones: unknown keys dropped, unlisted categories follow in their usual
+place) and `options.tagTools` (`false` hides the add-to-search and exclude
+buttons; the wiki button stays) in `tanaka-post-viewer`. Which category a tag
+belongs to is still decided in the usual order (a tag that two categories list
+stays in the first); only the order the groups are drawn in changes. A taxonomy
+grouping of the general tags remains a possible upgrade (see the plan).
+**Checked in Yab** (Danbooru post 7942847): the default order, a custom order
+with the buttons off (35 wiki buttons, no search buttons) and an order with an
+unknown key. **Not checked:** a phone, `post-tags` shortcut with the buttons off
+(it focuses the first tag link, which is the name).
