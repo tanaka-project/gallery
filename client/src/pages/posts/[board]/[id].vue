@@ -37,7 +37,7 @@ import actualSizeIcon from '@/assets/gallery/actual-size.svg'
 import TagWiki from '@/components/tagWiki.vue'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
-import { factsMode, infoColumnWidth, infoSide, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
+import { factsMode, infoColumnWidth, infoSide, relationsMode, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
 import PostColumnHandle from '@/components/postColumnHandle.vue'
 import PostInfoTools from '@/components/postInfoTools.vue'
 import PostFavoriteFloat from '@/components/postFavoriteFloat.vue'
@@ -932,7 +932,7 @@ useShortcuts({
 
           <div v-else-if="block.id === 'relations' && (post.parent !== undefined || post.hasChildren)" v-show="!relationsEmpty" class="info-block">
             <h2 class="grad-type">Related posts</h2>
-            <PostRelations :post="post" :board-key="boardKey" :board="board" @empty="relationsEmpty = $event" />
+            <PostRelations :post="post" :board-key="boardKey" :board="board" :mode="relationsMode" @empty="relationsEmpty = $event" />
           </div>
 
           <div v-else-if="block.id === 'tags' && tagGroups.length" class="info-block">

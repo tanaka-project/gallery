@@ -28,6 +28,8 @@ export type WheelZoom = 'auto' | 'on' | 'off'
 
 /** Facts: a pill that opens a card, or the card always open under the board line. */
 export type FactsMode = 'collapsed' | 'always'
+/** Related posts: the diagram, or two short rows as on Danbooru. */
+export type RelationsMode = 'graph' | 'compact'
 
 export const infoWidth = { min: 18, max: 40, default: 24 } as const
 
@@ -38,7 +40,7 @@ interface PostViewerConfig {
   /** Width of the side column, in rem. */
   width: number
   wheelZoom: WheelZoom
-  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean }
+  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode }
 }
 
 const config = useLocalStorage<PostViewerConfig>('tanaka-post-viewer', {
@@ -108,4 +110,9 @@ export const commentaryOriginal = computed<boolean>({
 export const commentaryOpen = computed<boolean>({
   get: () => config.value.options?.commentaryOpen === true,
   set: (value) => { config.value.options = { ...config.value.options, commentaryOpen: value } }
+})
+
+export const relationsMode = computed<RelationsMode>({
+  get: () => config.value.options?.relationsMode === 'compact' ? 'compact' : 'graph',
+  set: (mode) => { config.value.options = { ...config.value.options, relationsMode: mode } }
 })

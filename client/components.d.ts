@@ -54,6 +54,7 @@ declare module 'vue' {
     RatingPicker: typeof import('./src/components/ratingPicker.vue')['default']
     RatingStateIcon: typeof import('./src/components/ratingStateIcon.vue')['default']
     RelationNode: typeof import('./src/components/relationNode.vue')['default']
+    RelationRow: typeof import('./src/components/relationRow.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     ShortcutLayer: typeof import('./src/components/shortcutLayer.vue')['default']

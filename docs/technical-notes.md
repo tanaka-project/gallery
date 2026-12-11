@@ -2019,3 +2019,27 @@ status card cannot be hidden. **Checked in Yab** on Danbooru post 12740104
 shows the translation at 459 px with "Show less"; original and open shows the
 original at 348 px; the switch back gave the translation, open. **Not
 checked:** a text with only one of the two, a phone, keyboard, reduced motion.
+
+**Step 5: compact relations (2026-12-11).** `options.relationsMode`
+(`graph` default, `compact`) in `tanaka-post-viewer`; `postRelations.vue` takes
+`mode` and keeps one loader for both. Compact is the Danbooru shape in Tanaka's
+colours: row 1 is the parent, then the siblings and the current post in id
+order (only when there is a parent); row 2 is the current post, then its
+children (only when it has any). Tiles are 4.5 rem. With no lines to carry the
+role, every tile has a 2 px outline in it: teal for a parent, orange for a
+child, a teal-orange gradient for a post that is both (a parent that has a
+parent, a sibling or child that has children, the current post by its own
+role); concentric with the tile (radius + outline). The current post keeps the
+graph's frame (3 px, 3 px gap, same colours) on a lighter plate, and its
+tile takes a 2 px margin so a row's tiles line up. Rows are `relationRow.vue`:
+sideways scroll, the diagram's edge fade, and the current post is scrolled
+into view when the row's content changes. The summary line stays above. While
+the board is still being asked, a known parent shows as a pending tile and a
+known child as one pending tile. `/dev/relations` has a button (and
+`?mode=compact`) to draw every case in either mode.
+**Checked in Yab:** the dev matrix at 24 and 21 rem (parent with children,
+child with siblings, both, a one-relative family, a large family, states and
+blurred ratings) and a real Danbooru post (a child with one sibling) with the
+option on. **Not checked:** a real post that is both with several siblings and
+children, a phone and touch scrolling, keyboard focus on tiles in a scrolled
+row, the second row's duplicate current post for screen readers.
