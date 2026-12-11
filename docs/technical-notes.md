@@ -2237,16 +2237,28 @@ loaded so they never compete with it. No ghosts while zoomed or with reduced mot
 - **Glow.** Two layers (`glowLayers`) take turns: a new glow is painted on the idle one and
   the 500 ms opacity fade crossfades them, started after `whenIdle` as before;
   the old glow stays until the new one is ready (a board without CORS turns it off).
-- **Spring from the finger's speed.** A glide that starts from a lifted finger
-  (commit or spring-back) gets `settle(velocity)` from `modules/motion.ts`: a
-  critically damped spring (stiffness 420) that starts at the finger's speed,
-  the horizontal speed of the last move (0 when the finger rested 100 ms or more
-  before lifting) divided by the distance left, sampled into a `linear()` easing
-  and set inline as the transition (duration 140 to 600 ms, until within 0.2 % of
-  the end). The picture and both ghosts carry the same transition. Keys and
-  buttons have no finger and keep the 280 ms `--gallery-ease`. Upgrade path if
-  this feels short: a rAF integrator that a new touch can catch mid-flight
-  (a second swipe is ignored while `stepping` today).
+- **Motion by hand, interruptible.** While the carousel moves, `paint(x)` writes
+  `translate` straight onto the picture and both ghosts (`data-side` says which
+  side a ghost waits on), bypassing Vue so a frame costs no render; `engage()`
+  turns the picture's CSS transition off and `release()` hands everything back
+  to Vue with the picture in the middle. A finger that lets go starts `fly()` with
+  its speed (px/s of the last move, 0 if it rested 100 ms before lifting): a
+  critically damped spring (stiffness 420), integrated in 1/240 s steps from
+  `requestAnimationFrame`, resting within 0.4 px. A key or a button has no
+  finger and runs the same move as a Web Animation, 280 ms with
+  `--gallery-ease`. Either way `flight.stop()` freezes the picture where it is.
+  `startSwipe` calls it, so a touch during a slide **catches the picture**
+  (`swipe.origin` is where it was; the drag continues from there) and the step
+  that was flying ends without changing the route (`glide` returns `'caught'`).
+  Once the slide has arrived and the route is changing (`committing`), touches
+  are ignored. Lifting a caught picture without moving settles it by position.
+- **Where it goes on release** (`releaseTarget`): the direction the finger was
+  going decides before where it is. Fast (over 0.35 px/ms, and moved over 24 px
+  or caught): the post that way, unless the picture sits more than 30 px toward
+  the other post, which returns (drag far left, flick back right comes back and
+  never goes to the previous post). Any fresh speed over 0.12 px/ms against the
+  side the picture is on also returns. Otherwise by position: past
+  `min(80 px, a quarter of the stage)` goes on, else back.
 **Checked:** typecheck and build. **Not checked in a browser or on a device:** the
 drag, fling and spring-back on a phone, the keyboard and button glides on
 desktop, the first and last post, a step across a page boundary, videos beside

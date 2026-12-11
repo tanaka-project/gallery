@@ -22,7 +22,6 @@ import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
 import { ambientGlow, whenIdle } from '@/modules/ambient'
-import { settle } from '@/modules/motion'
 import { usePinchZoom } from '@/modules/pinchZoom'
 import { dialLayout, readoutOf } from '@/components/zoomDial.vue'
 import { activePostTransition, galleryHandoff, gallerySequence, returnToGallery } from '@/modules/galleryNavigation'
@@ -58,6 +57,7 @@ const info = ref<HTMLElement>()
 const actions = ref<InstanceType<typeof PostInfoActions>>()
 const inDetails = ref(false)
 const mediaImage = ref<HTMLImageElement>()
+const mediaVideo = ref<HTMLVideoElement>()
 const sharp = ref<string>()
 const shareResult = ref('')
 const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPath } }))
@@ -508,6 +508,9 @@ interface Swipe {
   /** Started on a control or a video, whose own horizontal drags are not ours. */
   onControl: boolean
   mode?: 'pull' | 'slide' | 'other'
+  /** Where the carousel was when the finger came down (not 0 when it caught a slide in flight). */
+  origin: number
+  caught: boolean
   last: { y: number; time: number }
   speed: number
   /** Horizontal speed in px/ms, positive to the right, for a slide. */
@@ -533,14 +536,21 @@ onBeforeUnmount(() => clearTimeout(leaveTimer))
 
 function startSwipe(event: TouchEvent) {
   const finger = event.touches[0]
-  if (event.touches.length !== 1 || zoomed.value || leaving || stepping || !finger) {
+  // A touch during a slide's flight catches the picture where it is.
+  const caught = Boolean(flight && !committing && event.touches.length === 1)
+  if (caught) flight?.stop()
+  if (event.touches.length !== 1 || zoomed.value || leaving || committing || !finger) {
     swipe = undefined
+    if (caught) settleSlide()
     if (!leaving) pull.value = undefined
     return
   }
   const sticky = Boolean(stage.value && getComputedStyle(stage.value).position === 'sticky')
   const target = event.target instanceof Element ? event.target : undefined
   swipe = {
+    mode: caught ? 'slide' : undefined,
+    origin: slideX,
+    caught,
     x: finger.clientX,
     y: finger.clientY,
     onControl: Boolean(target?.closest('button, a, input, select, textarea, video')),
@@ -556,6 +566,7 @@ function moveSwipe(event: TouchEvent) {
   const finger = event.touches[0]
   if (!swipe || !finger) return
   if (event.touches.length > 1 || zoomed.value) {
+    if (swipe.mode === 'slide') settleSlide()
     swipe = undefined
     pull.value = undefined
     return
@@ -576,12 +587,14 @@ function moveSwipe(event: TouchEvent) {
     if (elapsed > 0) swipe.vx = (finger.clientX - swipe.lastX) / elapsed
     swipe.lastX = finger.clientX
     swipe.last = { y: finger.clientY, time: event.timeStamp }
+    engage()
     const travel = slideTravel()
-    // Past the loaded posts (the list has another page to fetch) or the
-    // other way, the picture resists instead of following all the way.
-    const available = dx < 0 ? ghosts.value.next : ghosts.value.prev
-    const target = dx < 0 ? canStep(1) : canStep(-1)
-    slide.value = { x: available && target ? Math.max(-travel, Math.min(travel, dx)) : dx * 0.25, mode: 'drag' }
+    // Past the loaded posts (the list has another page to fetch) or with no
+    // post that way, the picture resists instead of following all the way.
+    const x = swipe.origin + dx
+    const side = x < 0 ? 1 : -1
+    const follows = (side > 0 ? ghosts.value.next : ghosts.value.prev) && canStep(side)
+    paint(follows ? Math.max(-travel, Math.min(travel, x)) : x * 0.25)
     return
   }
   if (swipe.mode === 'other' || !swipe.canPull || (!swipe.mode && dy < 0)) return
@@ -609,17 +622,15 @@ function endSwipe(event: TouchEvent) {
   const x = finger.clientX - current.x
   const y = Math.abs(finger.clientY - current.y)
   if (current.mode === 'slide') {
-    const step = x < 0 ? 1 : -1
     // A finger that rested before lifting has no speed to give.
     const vx = event.timeStamp - current.last.time < 100 ? current.vx : 0
-    const far = Math.abs(x) > Math.min(80, stageWidth.value * 0.25)
-    const flung = Math.abs(vx) > 0.45 && Math.abs(x) > 24 && Math.sign(vx) === Math.sign(x)
-    if ((far || flung) && canStep(step)) {
+    const target = releaseTarget(slideX, vx, current.caught || Math.abs(x) > 24)
+    if (target && canStep(target)) {
       // Without the next post's picture yet the stage settles first; the post
       // slides in once it has loaded.
-      if (!(step > 0 ? ghosts.value.next : ghosts.value.prev)) settleSlide(vx)
-      void neighbour(step, vx)
-    } else settleSlide(vx)
+      if (!(target > 0 ? ghosts.value.next : ghosts.value.prev)) settleSlide(vx * 1000)
+      void neighbour(target, vx * 1000)
+    } else settleSlide(vx * 1000)
     return
   }
   if (Math.abs(x) <= 80 || Math.abs(x) <= y * 1.8 || current.onControl) return
@@ -631,7 +642,7 @@ function endSwipe(event: TouchEvent) {
   else if (x > 0) void back()
 }
 function cancelSwipe() {
-  if (swipe?.mode === 'slide') settleSlide(swipe.vx)
+  if (swipe?.mode === 'slide') settleSlide()
   swipe = undefined
   if (!leaving) pull.value = undefined
 }
@@ -696,26 +707,46 @@ const canStep = (step: 1 | -1) => {
 // or a step button moves one picture out and the next in, as in a carousel.
 // Only when the slide is done does the route change; the new post's picture
 // is already in place and the detail loads behind it.
-// A glide let go by a finger carries the finger's speed (`motion`, a spring
-// from modules/motion.ts); one from a key or button has none and keeps the CSS curve.
-type SlideMotion = { duration: number; easing: string }
-const slide = ref<{ x: number; mode: 'idle' | 'drag' | 'glide' | 'snap'; motion?: SlideMotion }>({ x: 0, mode: 'idle' })
+// While it moves, the picture and its neighbours are placed by hand (`paint`
+// writes their `translate`, bypassing Vue so a frame costs no render). A finger
+// that lets go sets a spring flying with the finger's speed; a key or a button
+// uses the grid's keyboard curve. A touch catches the picture mid-flight.
 const stageWidth = ref(0)
 useResizeObserver(stage, () => { stageWidth.value = stage.value?.clientWidth ?? 0 })
 const slideGap = 16
 const slideTravel = () => (stage.value?.clientWidth ?? stageWidth.value) + slideGap
-const slideStyle = computed(() => {
-  const { x, mode } = slide.value
-  if (mode === 'idle') return undefined
-  return { translate: `${x}px`, ...(mode === 'glide' ? glideTransition() : { transition: 'none' }) }
-})
-const glideTransition = () => slide.value.motion ? { transition: `translate ${slide.value.motion.duration}ms ${slide.value.motion.easing}` } : {}
-// The spring for travelling from x to a target with the finger's speed (px/ms).
-function springFrom(x: number, target: number, speed?: number): SlideMotion | undefined {
-  if (speed === undefined) return undefined
-  const distance = Math.abs(target - x)
-  if (distance < 1) return undefined
-  return settle((speed * 1000 * Math.sign(target - x)) / distance)
+// Where the picture is now, and whether the carousel has taken the elements over.
+let slideX = 0
+let sliding = false
+// While the route changes under a finished slide nothing may be caught.
+let committing = false
+const mainElement = () => mediaImage.value ?? mediaVideo.value
+const ghostElements = () => Array.from(stage.value?.querySelectorAll<HTMLElement>(':scope > img.stage-ghost') ?? [])
+function paint(x: number) {
+  slideX = x
+  const travel = slideTravel()
+  const main = mainElement()
+  if (main) main.style.translate = `${x}px`
+  for (const element of ghostElements()) element.style.translate = `${x + Number(element.dataset.side) * travel}px`
+}
+function engage() {
+  if (sliding) return
+  sliding = true
+  const main = mainElement()
+  if (main) main.style.transition = 'none'
+}
+// Hands the elements back to Vue, the picture in the middle.
+function release() {
+  flight?.stop()
+  sliding = false
+  slideX = 0
+  const main = mainElement()
+  if (main) {
+    main.style.translate = ''
+    main.style.transition = ''
+  }
+  const travel = slideTravel()
+  for (const element of ghostElements()) element.style.translate = `${Number(element.dataset.side) * travel}px`
 }
 const motionReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 function stageSource(item: Post) {
@@ -735,30 +766,113 @@ const ghosts = computed<{ prev?: string; next?: string }>(() => {
   const next = list[position.index + 1]
   return { prev: previous && stageSource(previous.post), next: next && stageSource(next.post) }
 })
-const ghostStyle = (side: 1 | -1) => ({ translate: `${slide.value.x + side * slideTravel()}px`, ...(slide.value.mode === 'glide' ? glideTransition() : {}) })
+// Where a ghost waits at rest. After one is drawn anew, `paint` puts it back where it belongs.
+const ghostStyle = (side: 1 | -1) => ({ translate: `${side * (stageWidth.value + slideGap)}px` })
+watch(ghosts, () => { if (sliding) void nextTick(() => paint(slideX)) })
 function slidable(dx: number, dy: number) {
-  if (!swipeNavigation.value || !swipe || swipe.onControl || motionReduced() || Math.abs(dx) <= Math.abs(dy)) return false
+  if (!swipeNavigation.value || !swipe || swipe.onControl || motionReduced() || Math.abs(dx) <= Math.abs(dy) || !mainElement()) return false
   return canStep(dx < 0 ? 1 : -1)
 }
-let slideTimer: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => clearTimeout(slideTimer))
-// A glide that did not lead to another post, or a drag let go short of one.
-function settleSlide(speed?: number) {
-  const motion = springFrom(slide.value.x, 0, speed)
-  slide.value = { x: 0, mode: 'glide', motion }
-  clearTimeout(slideTimer)
-  slideTimer = setTimeout(() => { if (slide.value.mode === 'glide') slide.value = { x: 0, mode: 'idle' } }, (motion?.duration ?? 280) + 40)
+
+// The motion in flight, if any. `stop` freezes it where it is and says how
+// fast it was going (px/s); the promise it came with then ends false.
+let flight: { stop: () => { x: number; v: number } } | undefined
+onBeforeUnmount(() => flight?.stop())
+const keyboardCurve = 'cubic-bezier(0.2, 0.75, 0.22, 1)'
+function fly(target: number, velocity?: number) {
+  flight?.stop()
+  engage()
+  return new Promise<boolean>((resolve) => {
+    if (velocity === undefined) {
+      const main = mainElement()
+      const travel = slideTravel()
+      const from = slideX
+      const parts = [
+        ...(main ? [{ element: main, offset: 0 }] : []),
+        ...ghostElements().map((element) => ({ element, offset: Number(element.dataset.side) * travel }))
+      ]
+      const animations = parts.map(({ element, offset }) => element.animate(
+        { translate: [`${from + offset}px`, `${target + offset}px`] },
+        { duration: 280, easing: keyboardCurve, fill: 'forwards' }
+      ))
+      const current = () => main ? parseFloat(getComputedStyle(main).translate) || 0 : from
+      void Promise.all(animations.map((animation) => animation.finished)).then(() => {
+        paint(target)
+        animations.forEach((animation) => animation.cancel())
+        flight = undefined
+        resolve(true)
+      }, () => {})
+      flight = {
+        stop() {
+          const x = current()
+          animations.forEach((animation) => animation.cancel())
+          paint(x)
+          flight = undefined
+          resolve(false)
+          return { x, v: 0 }
+        }
+      }
+      return
+    }
+    // A critically damped spring, integrated by hand in small steps.
+    const stiffness = 420
+    const damping = 2 * Math.sqrt(stiffness)
+    let x = slideX
+    let v = Math.max(-8000, Math.min(8000, velocity))
+    let last = performance.now()
+    let frame = 0
+    const step = (now: number) => {
+      let rest = Math.min((now - last) / 1000, 1 / 20)
+      last = now
+      while (rest > 0) {
+        const h = Math.min(rest, 1 / 240)
+        v += (-stiffness * (x - target) - damping * v) * h
+        x += v * h
+        rest -= h
+      }
+      if (Math.abs(x - target) < 0.4 && Math.abs(v) < 8) {
+        paint(target)
+        flight = undefined
+        resolve(true)
+        return
+      }
+      paint(x)
+      frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    flight = {
+      stop() {
+        cancelAnimationFrame(frame)
+        flight = undefined
+        resolve(false)
+        return { x, v }
+      }
+    }
+  })
 }
-const slideDone = (ms = 290) => new Promise<void>((done) => { clearTimeout(slideTimer); slideTimer = setTimeout(done, ms) })
-// Slides the neighbour in, from wherever the picture is now. False when there
-// is nothing to slide (no picture beside it yet, zoomed, reduced motion).
-async function glide(step: 1 | -1, speed?: number) {
-  if (zoomed.value || motionReduced() || !(step > 0 ? ghosts.value.next : ghosts.value.prev)) return false
-  const target = -step * slideTravel()
-  const motion = springFrom(slide.value.x, target, speed)
-  slide.value = { x: target, mode: 'glide', motion }
-  await slideDone(motion?.duration ?? 290)
-  return true
+// A drag let go short of a post, or a glide that did not lead to one: the
+// picture comes back to the middle, with the finger's speed (px/s).
+function settleSlide(velocity = 0) {
+  if (!sliding) return
+  void fly(0, velocity).then((arrived) => { if (arrived) release() })
+}
+// Slides the neighbour in, from wherever the picture is now: 'done' once it
+// has arrived, 'caught' when a finger took it, 'none' when there is nothing
+// to slide (no picture beside it yet, zoomed, reduced motion).
+async function glide(step: 1 | -1, velocity?: number): Promise<'done' | 'caught' | 'none'> {
+  if (zoomed.value || motionReduced() || !mainElement() || !(step > 0 ? ghosts.value.next : ghosts.value.prev)) return 'none'
+  return (await fly(-step * slideTravel(), velocity)) ? 'done' : 'caught'
+}
+// What a finger lifted at offset `x` with horizontal speed `vx` (px/ms) means:
+// a post to go to (1 next, -1 previous) or 0 to come back. The direction the
+// finger was going decides before where it is: dragging far and flicking back
+// returns, and a short flick forward goes on. A slow release goes by position.
+function releaseTarget(x: number, vx: number, moved: boolean): 1 | -1 | 0 {
+  const side = x < -30 ? 1 : x > 30 ? -1 : 0
+  const heading = vx < 0 ? 1 : -1
+  if (side !== 0 && Math.abs(vx) > 0.12 && heading !== side) return 0
+  if (moved && Math.abs(vx) > 0.35) return heading
+  return Math.abs(x) > Math.min(80, stageWidth.value * 0.25) ? side as 1 | -1 : 0
 }
 // With the viewer set to the original first, a post stepped to shows its
 // sample until the slide is over, then the original takes its place once decoded.
@@ -781,7 +895,7 @@ async function releaseOriginal(token: number) {
   if (token === deferToken) deferOriginal.value = false
 }
 
-async function neighbour(step: 1 | -1, speed?: number) {
+async function neighbour(step: 1 | -1, velocity?: number) {
   const sequence = gallerySequence.value
   const handoff = galleryHandoff.value
   if (!sequence || !handoff || handoff.returnTo !== sequence.returnTo || stepping) {
@@ -823,8 +937,11 @@ async function neighbour(step: 1 | -1, speed?: number) {
     }
     // A post that had to be fetched has no picture beside this one yet, so it
     // just replaces it; otherwise it slides in first.
-    const slid = !loaded && await glide(step, speed)
-    if (!slid && slide.value.mode !== 'idle') settleSlide()
+    const slid = loaded ? 'none' : await glide(step, velocity)
+    // A finger took the picture mid-slide: it decides what happens now.
+    if (slid === 'caught') return
+    committing = true
+    if (slid === 'none') release()
     const token = ++deferToken
     deferOriginal.value = originalFirst.value
     galleryHandoff.value = {
@@ -836,20 +953,20 @@ async function neighbour(step: 1 | -1, speed?: number) {
       scrollTop: sequence.scrollTopFor(target.key) ?? handoff.scrollTop
     }
     await router.replace(target.location)
-    if (slid) {
-      // The new post is drawn where the old one was; put the track back to
-      // the middle in the same frame, without a transition.
+    if (slid === 'done') {
+      // The new post is drawn where the old one was; the track goes back to
+      // the middle in the same frame, so nothing moves.
       await nextTick()
-      if (Number(route.params.id) === target.post.id) {
-        slide.value = { x: 0, mode: 'snap' }
-        await nextTick()
-        await new Promise((done) => requestAnimationFrame(done))
-        slide.value = { x: 0, mode: 'idle' }
-      } else settleSlide()
+      if (Number(route.params.id) === target.post.id) release()
+      else {
+        committing = false
+        settleSlide()
+      }
     }
     void releaseOriginal(token)
   } finally {
     stepping = false
+    committing = false
   }
 }
 
@@ -1018,7 +1135,7 @@ useShortcuts({
     <section
       ref="stage"
       class="post-stage"
-      :class="{ zoomed, 'is-pulling': pull, 'is-gliding': slide.mode === 'glide' }"
+      :class="{ zoomed, 'is-pulling': pull }"
       :style="pull ? { '--pull': pull.progress } : undefined"
       aria-label="Post media"
       tabindex="0"
@@ -1062,6 +1179,7 @@ useShortcuts({
           :src="ghosts.prev"
           :referrerpolicy="mediaReferrer(ghosts.prev)"
           :style="ghostStyle(-1)"
+          data-side="-1"
           alt=""
           aria-hidden="true"
           draggable="false"
@@ -1073,6 +1191,7 @@ useShortcuts({
           :src="ghosts.next"
           :referrerpolicy="mediaReferrer(ghosts.next)"
           :style="ghostStyle(1)"
+          data-side="1"
           alt=""
           aria-hidden="true"
           draggable="false"
@@ -1088,14 +1207,14 @@ useShortcuts({
           size="3.5rem"
           message="Media unavailable."
         />
-        <video v-else-if="video" :src="full" :referrerpolicy="mediaReferrer(full)" :poster="post.files.preview" :style="{ viewTransitionName: transitionName, ...slideStyle }" controls playsinline preload="metadata" @error="mediaFailed = true" />
+        <video v-else-if="video" ref="mediaVideo" :src="full" :referrerpolicy="mediaReferrer(full)" :poster="post.files.preview" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
         <img
           v-else
           ref="mediaImage"
           :src="displayed"
           :referrerpolicy="mediaReferrer(displayed)"
           :alt="`${boardName} post #${post.id}`"
-          :style="{ viewTransitionName: transitionName, ...zoom.style.value, ...pullStyle, ...slideStyle }"
+          :style="{ viewTransitionName: transitionName, ...zoom.style.value, ...pullStyle }"
           :class="[`next-${nextStep}`, { 'is-zoomed': zoomed, 'is-dragging': dragging, 'is-dialing': cursorHidden }]"
           draggable="false"
           @load="imageLoaded"
@@ -1309,7 +1428,6 @@ useShortcuts({
    the picture: by hand while dragging, with the tiles' keyboard curve on a
    step. */
 .post-stage > img.stage-ghost { pointer-events: none; user-select: none; transition: none; }
-.post-stage.is-gliding > img, .post-stage.is-gliding > video { transition: translate var(--dur-glide) var(--gallery-ease); }
 /* The cursor names the next click: full size, zoom in, or fit. */
 .post-stage > img.next-native { cursor: url('../../../assets/gallery/cursor-actual-size.svg') 14 14, zoom-in; }
 .post-stage > img.next-magnify { cursor: zoom-in; }

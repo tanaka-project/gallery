@@ -45,23 +45,6 @@ export function spring(mass = 1, stiffness = 100, damping = 10, velocity = 0) {
   return { duration, easing: sampled((t) => t === 0 || t === 1 ? t : position((duration * t) / 1000), 64) }
 }
 
-/**
- * A critically damped spring from 0 to 1 that starts with the given speed
- * (distances per second, 1 being the whole way), as the carousel's settling
- * after a finger lets go: the picture keeps the finger's speed instead of
- * starting from rest. It runs until it is within 0.2 % of its end, which is
- * what the duration is, kept between 140 and 600 ms.
- */
-export function settle(velocity = 0, stiffness = 420) {
-  const w0 = Math.sqrt(stiffness)
-  const b = w0 - Math.max(0, velocity)
-  const position = (seconds: number) => 1 - (1 + b * seconds) * Math.exp(-w0 * seconds)
-  let last = 0
-  for (let t = 0; t <= 1; t += 1 / 240) if (Math.abs(1 - position(t)) > 0.002) last = t
-  const duration = Math.min(600, Math.max(140, (last + 1 / 240) * 1000))
-  return { duration, easing: sampled((t) => t === 0 || t === 1 ? t : position((duration * t) / 1000), 64) }
-}
-
 const popSpring = spring(1, 100, 60, 20)
 const running = new WeakMap<Element, Animation[]>()
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
