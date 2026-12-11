@@ -38,7 +38,7 @@ interface PostViewerConfig {
   /** Width of the side column, in rem. */
   width: number
   wheelZoom: WheelZoom
-  options: { factsMode?: FactsMode }
+  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean }
 }
 
 const config = useLocalStorage<PostViewerConfig>('tanaka-post-viewer', {
@@ -96,4 +96,16 @@ export const visibleInfoBlocks = computed(() => mergeInfoBlocks(config.value?.bl
 export const factsMode = computed<FactsMode>({
   get: () => config.value.options?.factsMode === 'always' ? 'always' : 'collapsed',
   set: (mode) => { config.value.options = { ...config.value.options, factsMode: mode } }
+})
+
+/** The artist's own words first, not the board's translation. */
+export const commentaryOriginal = computed<boolean>({
+  get: () => config.value.options?.commentaryOriginal === true,
+  set: (value) => { config.value.options = { ...config.value.options, commentaryOriginal: value } }
+})
+
+/** A long commentary opens in full at once. */
+export const commentaryOpen = computed<boolean>({
+  get: () => config.value.options?.commentaryOpen === true,
+  set: (value) => { config.value.options = { ...config.value.options, commentaryOpen: value } }
 })

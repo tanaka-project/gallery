@@ -22,6 +22,8 @@ export function useClamp(body: Ref<HTMLElement | undefined>, lines: number, line
   const expanded = ref(false)
   const overflows = ref(false)
   let motion: Animation | undefined
+  // Set by reset(true): the first measurement of the new text opens it if it overflows.
+  let openWhenMeasured = false
 
   // An open box keeps the last answer, so "Show less" stays available.
   function measure() {
@@ -29,6 +31,10 @@ export function useClamp(body: Ref<HTMLElement | undefined>, lines: number, line
     if (!element || expanded.value || motion) return
     const line = lineHeight * parseFloat(getComputedStyle(element).fontSize)
     overflows.value = element.scrollHeight > (lines + 1) * line + 1
+    if (openWhenMeasured) {
+      openWhenMeasured = false
+      if (overflows.value) expanded.value = true
+    }
   }
   useResizeObserver(body, measure)
 
@@ -58,10 +64,16 @@ export function useClamp(body: Ref<HTMLElement | undefined>, lines: number, line
     own.finished.then(settle, settle)
   }
 
-  /** Closes at once, for a new text in the same box. */
-  function reset() {
+  /**
+   * Closes at once, for a new text in the same box. With `open` a text that
+   * overflows is opened at once, with no glide, as soon as it has been
+   * measured (it is measured closed first, since an open box keeps its last
+   * answer; that may be after the box is drawn).
+   */
+  function reset(open = false) {
     motion?.cancel()
     expanded.value = false
+    openWhenMeasured = open
     nextTick(measure)
   }
 

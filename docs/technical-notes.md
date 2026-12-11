@@ -2004,3 +2004,18 @@ score is gone. The comments stay the card's last section, as before.
 open card at 99 px, no pill, rows Score, Rating, Votes. **Not checked:** a post
 with comments in `always` (neither post had any for a guest), a phone, the
 comment composer's glow at the card edge.
+
+**Step 4: commentary (2026-12-11).** `options.commentaryOriginal` (the artist's
+own words first, default off) and `options.commentaryOpen` (a long text opens in
+full at once, default off) in `tanaka-post-viewer`, read by
+`artistCommentary.vue` from `modules/postViewer.ts`. Opening by default goes
+through `useClamp`'s `reset(open)`: the text is measured closed, and the first
+measurement that finds it overflowing opens it with no glide (a text that fits
+stays as it is, with no "Show less"); the measurement may come after the box is
+drawn, so the decision waits for it. The language switch still works, and
+switching language opens the new text again when `commentaryOpen` is on. The
+status card cannot be hidden. **Checked in Yab** on Danbooru post 12740104
+(translated and original, long): default collapsed in the translation; open
+shows the translation at 459 px with "Show less"; original and open shows the
+original at 348 px; the switch back gave the translation, open. **Not
+checked:** a text with only one of the two, a phone, keyboard, reduced motion.
