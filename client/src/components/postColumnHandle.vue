@@ -25,7 +25,11 @@ function widthAt(clientX: number) {
 
 function down(event: PointerEvent) {
   if (event.button !== 0) return
-  grip.value?.setPointerCapture(event.pointerId)
+  try {
+    grip.value?.setPointerCapture(event.pointerId)
+  } catch {
+    // Capture is only a convenience; the drag still follows the pointer over the grip.
+  }
   dragging.value = true
   event.preventDefault()
 }
@@ -34,7 +38,11 @@ function move(event: PointerEvent) {
 }
 function up(event: PointerEvent) {
   dragging.value = false
-  grip.value?.releasePointerCapture(event.pointerId)
+  try {
+    grip.value?.releasePointerCapture(event.pointerId)
+  } catch {
+    // Not captured.
+  }
 }
 function key(event: KeyboardEvent) {
   // The arrow points the way the column grows: left for a column on the right.

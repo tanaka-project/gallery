@@ -1984,6 +1984,12 @@ placed by hand next to the stage and the information), so it stays in reach
 beside a long column. The stage under `below` is pulled up by the header's
 height (cancelling the page's top padding), with the same height as padding
 inside, so the black and the glow run under the header while the picture keeps
-to the part below it. The Yab tab could not open the self-signed LAN dev server
-(no answer), so neither change was seen rendered; the cause of the earlier gap
-and of the stage covering the information was not found by looking at it.
+to the part below it. The earlier gap above the stage, and the stage covering
+the top of the information, came from the desktop rule `top: var(--header-height)`
+(for the sticky stage) shifting the relatively placed stage down; `below` sets
+`top: 0`. **Checked in Yab** (LAN dev server, 2324×1424 window, a Danbooru post):
+`below` puts the stage at 0–1424 with the picture centred below the header and
+the information starting at 1424; `right` and `left` put the grip in the gap
+(x 1906–1926 and 494–514), 570 px tall, and it stays at the same place at scroll
+800; a synthetic drag, ArrowRight and a double click changed the width as
+meant (30 → 20 → 21 → 24). Not checked: a real mouse drag, a phone, Safari.

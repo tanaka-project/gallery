@@ -1194,6 +1194,7 @@ a { color: inherit; }
   .layout-below .post-stage {
     box-sizing: border-box;
     position: relative;
+    top: 0;
     margin-block-start: calc(-1 * (var(--header-height) + var(--safe-top)));
     padding-block-start: var(--header-height);
     min-height: 100svh;
