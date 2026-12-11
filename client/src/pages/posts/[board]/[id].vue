@@ -611,7 +611,7 @@ function endSwipe(event: TouchEvent) {
   if (current.mode === 'slide') {
     const step = x < 0 ? 1 : -1
     // A finger that rested before lifting has no speed to give.
-    const vx = event.timeStamp - current.last.time < 100 ? vx : 0
+    const vx = event.timeStamp - current.last.time < 100 ? current.vx : 0
     const far = Math.abs(x) > Math.min(80, stageWidth.value * 0.25)
     const flung = Math.abs(vx) > 0.45 && Math.abs(x) > 24 && Math.sign(vx) === Math.sign(x)
     if ((far || flung) && canStep(step)) {
