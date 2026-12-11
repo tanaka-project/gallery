@@ -242,16 +242,14 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   transform: translateX(-0.75rem) scale(0.8);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .header-back-enter-active,
-  .header-back-leave-active {
-    transition: opacity 120ms linear;
-  }
+html.reduce-motion .header-back-enter-active,
+html.reduce-motion .header-back-leave-active {
+  transition: opacity 120ms linear;
+}
 
-  .header-back-enter-from,
-  .header-back-leave-to {
-    transform: none;
-  }
+html.reduce-motion .header-back-enter-from,
+html.reduce-motion .header-back-leave-to {
+  transform: none;
 }
 
 .tanaka-mode-toggles {

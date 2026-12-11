@@ -986,15 +986,14 @@ button:disabled {
   margin: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row) {
-    transition: box-shadow var(--dur-snap), color var(--dur-snap), opacity var(--dur-snap) !important;
-    transform: none !important;
-  }
-
-  .is-ripple { animation: none !important; }
-  .seg-thumb { transition: opacity var(--dur-snap) !important; }
+html.reduce-motion :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row) {
+  transition: box-shadow var(--dur-snap), color var(--dur-snap), opacity var(--dur-snap) !important;
+  transform: none !important;
 }
+
+html.reduce-motion .is-ripple { animation: none !important; }
+
+html.reduce-motion .seg-thumb { transition: opacity var(--dur-snap) !important; }
 
 /* Tag categories, shared by post details and suggestions */
 :root {

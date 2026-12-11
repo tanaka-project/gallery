@@ -1,3 +1,4 @@
+import { reduceMotion, lightingEnabled } from '@/modules/interfaceSettings'
 // The header's spotlight, for every control. Each control in the hovered
 // group, and in every group around it, receives the pointer position relative
 // to itself, so the light (a radial ::after in base.css) spills onto
@@ -38,7 +39,7 @@ export function installSpotlight() {
   let last: PointerEvent | null = null
 
   document.addEventListener('pointermove', (event) => {
-    if (event.pointerType !== 'mouse') return
+    if (!lightingEnabled() || event.pointerType !== 'mouse') return
     last = event
     if (frame) return
     frame = requestAnimationFrame(() => {
@@ -50,7 +51,7 @@ export function installSpotlight() {
   }, { passive: true })
 
   document.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'mouse' || !(event.target instanceof Element)) return
+    if (!lightingEnabled() || reduceMotion() || event.pointerType === 'mouse' || !(event.target instanceof Element)) return
     const control = event.target.closest<HTMLElement>(CONTROL)
     if (!control || control.matches(':disabled')) return
     aim(control, event.clientX, event.clientY)

@@ -366,6 +366,4 @@ export function nothingFocused() {
   return !active || active === document.body || active === document.documentElement
 }
 
-export function reducedMotion() {
-  return matchMedia('(prefers-reduced-motion: reduce)').matches
-}
+export { reduceMotion as reducedMotion } from '@/modules/interfaceSettings'

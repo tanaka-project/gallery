@@ -44,7 +44,5 @@ useResizeObserver(activeElement, measure)
   isolation: isolate;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pill-container-wrapper { transition: none; }
-}
+html.reduce-motion .pill-container-wrapper { transition: none; }
 </style>

@@ -396,10 +396,9 @@ const aspect = computed(() => {
 }
 .unavailable-label { position: relative; }
 
-@media (prefers-reduced-motion: reduce) {
-  /* No fade, but a blurred preview still waits before it clears. */
-  .post-image, .post-image-censored, .post-container:hover .post-image-censored,
-  .censor-tone::before, .censor-badge { transition-duration: 0s; }
-  .post-frame { transition: none; }
-}
+/* No fade, but a blurred preview still waits before it clears. */
+
+html.reduce-motion .post-image, html.reduce-motion .post-image-censored, html.reduce-motion .post-container:hover .post-image-censored, html.reduce-motion .censor-tone::before, html.reduce-motion .censor-badge { transition-duration: 0s; }
+
+html.reduce-motion .post-frame { transition: none; }
 </style>

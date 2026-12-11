@@ -79,15 +79,13 @@ const label = computed(() => `Connection and sync: ${syncHeadline(syncState.valu
   scale: 0.6;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sync-indicator-enter-active,
-  .sync-indicator-leave-active {
-    transition: opacity 120ms linear;
-  }
+html.reduce-motion .sync-indicator-enter-active,
+html.reduce-motion .sync-indicator-leave-active {
+  transition: opacity 120ms linear;
+}
 
-  .sync-indicator-enter-from,
-  .sync-indicator-leave-to {
-    scale: 1;
-  }
+html.reduce-motion .sync-indicator-enter-from,
+html.reduce-motion .sync-indicator-leave-to {
+  scale: 1;
 }
 </style>

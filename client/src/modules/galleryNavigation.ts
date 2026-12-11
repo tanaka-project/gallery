@@ -1,3 +1,4 @@
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { nextTick, ref, shallowRef } from 'vue'
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw, Router } from 'vue-router'
 import type { Post } from '@/modules/safebooru'
@@ -36,7 +37,7 @@ export async function transitionPost(update: () => void | Promise<unknown>) {
   const ticket = ++transitionNumber
   transitionRunning++
   try {
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!document.startViewTransition || reduceMotion()) {
       await update()
       return
     }
@@ -52,10 +53,6 @@ export async function transitionPost(update: () => void | Promise<unknown>) {
     transitionRunning--
     if (ticket === transitionNumber) activePostTransition.value = undefined
   }
-}
-
-function reducedMotion() {
-  return matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 /** Whether the page was reached by going back from a post. */
@@ -82,7 +79,7 @@ export function installHistoryTransitions(router: Router) {
     const handoff = galleryHandoff.value
     const toPost = to.name === 'post' && from.fullPath === handoff?.returnTo
     const toGallery = from.name === 'post' && to.fullPath === handoff?.returnTo
-    if (!popped || transitionRunning || (!toPost && !toGallery) || !document.startViewTransition || reducedMotion()) return
+    if (!popped || transitionRunning || (!toPost && !toGallery) || !document.startViewTransition || reduceMotion()) return
     const target = toPost ? to : from
     const postId = Number(target.params.id)
     if (!handoff || handoff.post.id !== postId || handoff.board !== target.params.board) return

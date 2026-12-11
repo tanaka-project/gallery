@@ -1,0 +1,81 @@
+/* The stage has its own grain and glow settings. */
+html.no-grain body::after,
+html.no-grain .panel-container .panel::after { content: none; }
+
+html.solid-surfaces {
+  --fill-glass: hsl(var(--compl-background));
+  --popout-filter: none;
+}
+html.solid-surfaces .glass,
+html.solid-surfaces .vault-unlock::backdrop,
+html.solid-surfaces .on-post .nav-pill {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html.solid-surfaces .on-post .nav-pill { --default-bg: hsl(var(--accent)); }
+html.solid-surfaces .widescreen-header { background: hsl(var(--compl-background)); }
+html.solid-surfaces .header-blur { display: none; }
+html.solid-surfaces .panel-container .panel { background: hsl(var(--compl-dark)); }
+
+html.no-lighting,
+html.no-lighting .glass-rim {
+  --static-edge: inset 0 1px 0 hsl(0deg 0% 100% / 14%);
+  --lit-lip: transparent;
+  --lit-drop: transparent;
+  --lit-inverted-lip: transparent;
+  --lit-inverted-drop: transparent;
+  --lit: inset 0 1px 0 var(--lit-hi);
+  --lit-inverted: var(--static-edge);
+  --glass-edge: var(--static-edge);
+  --popout-shadow: var(--glass-edge), var(--shadow-float);
+}
+html.no-lighting :is(.button, .segmented > button, .chip, .tile-action, .trigger, .nav-link, .list-row) {
+  --_halo: transparent;
+  --_ring-glow: transparent;
+}
+html.no-lighting .glass:not([aria-pressed=true]) {
+  --_hi: hsl(0deg 0% 100% / 14%);
+  --_rim: transparent;
+}
+html.no-lighting .tanaka-floating-pill { box-shadow: var(--lit); }
+html.no-lighting .glass::before,
+html.no-lighting .glass-rim::after,
+html.no-lighting :is(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row)::after {
+  content: none;
+}
+html.no-lighting :is(.seg-thumb.is-sun, .is-original .quality-mark),
+html.no-lighting .stage-progress::before { box-shadow: none; }
+html.no-lighting .tanaka-mode-toggles .button svg,
+html.no-lighting .header-back img,
+html.no-lighting .tile-action[aria-pressed=true] :is(img, svg) { filter: none; }
+
+html.high-contrast {
+  --text-muted: 224deg 25% 94%;
+  --line: 0deg 0% 100% / 48%;
+  --primary-text: 6deg 100% 93%;
+}
+html.high-contrast :is(.button, .trigger, .segmented, .chip, .tile-action, .glass) {
+  --_rim: hsl(var(--line));
+}
+html.high-contrast .segmented { box-shadow: inset 0 0 0 1px hsl(var(--line)); }
+html.high-contrast :is(.button-primary, .segmented > [aria-checked=true], .chip[aria-pressed=true]) {
+  color: hsl(var(--surface-sunken));
+}
+html.high-contrast .chip[aria-pressed=true] { --_fill: hsl(var(--primary-light)); }
+
+/* Keep layout and direct manipulation intact. Only interpolate paint changes.
+   Layered important rules take precedence over local transition shorthands. */
+@layer accessibility {
+  html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
+    transition-property: opacity, color, background-color, border-color !important;
+    transition-delay: 0s !important;
+  }
+  html.reduce-motion .is-settling svg { animation: none !important; }
+  html.no-motion *,
+  html.no-motion *::before,
+  html.no-motion *::after,
+  html.no-motion *::backdrop {
+    transition: none !important;
+    animation: none !important;
+  }
+}

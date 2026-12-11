@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { computed, inject, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import DText from '@/components/dtext.vue'
 import languageIcon from '@/assets/gallery/language.svg'
@@ -50,7 +51,7 @@ watch(() => [props.board.key, props.postId] as const, async () => {
 
 function growIn() {
   const element = section.value
-  if (!element || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (!element || reduceMotion()) return
   const style = getComputedStyle(element)
   const height = element.getBoundingClientRect().height
   const margin = style.marginBlockEnd
@@ -180,7 +181,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
   cursor: pointer;
 }
 .commentary-less:is(:hover, :focus-visible) { text-decoration: underline; }
-@media (prefers-reduced-motion: reduce) { .commentary-body.is-fadable { transition: none; } }
+html.reduce-motion .commentary-body.is-fadable { transition: none; }
 </style>
 
 <style>

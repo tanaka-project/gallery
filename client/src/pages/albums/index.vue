@@ -209,7 +209,5 @@ function covers(album: Album) {
   transition: opacity 200ms var(--gallery-ease);
 }
 .album-cover-enter-from, .album-cover-leave-to { opacity: 0; }
-@media (prefers-reduced-motion: reduce) {
-  .album-cover-enter-active, .album-cover-leave-active, .album-cover > img { transition: none; }
-}
+html.reduce-motion .album-cover-enter-active, html.reduce-motion .album-cover-leave-active, html.reduce-motion .album-cover > img { transition: none; }
 </style>

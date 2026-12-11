@@ -176,7 +176,7 @@ const factsLabel = computed(() => {
 .fact-up, .fact-down { display: inline-flex; align-items: center; gap: 0.3rem; }
 .fact-up { color: var(--tag-character); }
 .fact-down { color: hsl(var(--primary-dark)); }
-@media (prefers-reduced-motion: reduce) { .facts-detail, .facts-card, .facts-detail.is-open .facts-card { transition: none; } }
+html.reduce-motion .facts-detail, html.reduce-motion .facts-card, html.reduce-motion .facts-detail.is-open .facts-card { transition: none; }
 .facts-source {
   display: inline-flex;
   align-items: center;

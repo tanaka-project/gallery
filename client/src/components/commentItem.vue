@@ -198,7 +198,7 @@ const score = computed(() => comment.value.score ?? 0)
   transition: transform var(--dur-snap);
 }
 .comment-quote[open] .comment-quote-chevron { transform: rotate(180deg); }
-@media (prefers-reduced-motion: reduce) { .comment-quote summary, .comment-quote-chevron { transition: none; } }
+html.reduce-motion .comment-quote summary, html.reduce-motion .comment-quote-chevron { transition: none; }
 .comment-quote summary::-webkit-details-marker { display: none; }
 .comment-quote[open] summary { margin-block-end: 0.3rem; }
 .comment-quote > :deep(.dtext) {
@@ -242,7 +242,7 @@ const score = computed(() => comment.value.score ?? 0)
   cursor: pointer;
 }
 .comment-less:is(:hover, :focus-visible) { text-decoration: underline; }
-@media (prefers-reduced-motion: reduce) { .comment-body.is-fadable { transition: none; } }
+html.reduce-motion .comment-body.is-fadable { transition: none; }
 .comment-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin-block-start: 0.15rem; }
 .comment-action {
   padding: 0.15rem 0;
@@ -265,7 +265,7 @@ const score = computed(() => comment.value.score ?? 0)
   from { background: hsl(var(--primary-light) / 22%); box-shadow: 0 0 0 0.35rem hsl(var(--primary-light) / 22%); }
   to { background: hsl(var(--primary-light) / 0%); box-shadow: 0 0 0 0.35rem hsl(var(--primary-light) / 0%); }
 }
-@media (prefers-reduced-motion: reduce) { .comment.is-fresh { animation-duration: 0.01s; } }
+html.reduce-motion .comment.is-fresh { animation-duration: 0.01s; }
 </style>
 
 <style>

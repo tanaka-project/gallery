@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
@@ -487,7 +488,7 @@ function releaseHeight() {
     held.value = 0
     return
   }
-  window.scrollTo({ top: Math.max(0, end), behavior: 'smooth' })
+  window.scrollTo({ top: Math.max(0, end), behavior: reduceMotion() ? 'instant' : 'smooth' })
   releaseTimer = window.setTimeout(() => { held.value = 0 }, 450)
 }
 
@@ -544,11 +545,12 @@ async function settleTo(count: number, continuing = false) {
   rebasing = true
   size.value = nextSize
   if (!continuing) liveColumns.value = undefined
-  startGlide(boxes, continuing ? 200 : 280)
+  if (!reduceMotion()) startGlide(boxes, continuing ? 200 : 280)
   await nextTick()
   anchored = false
   rebasing = false
   window.scrollBy(0, shift)
+  if (reduceMotion() && !continuing) releaseHeight()
   viewport.value = { ...viewport.value, top: viewport.value.top + shift }
   queueMeasure()
   checkRebase()
@@ -1067,8 +1069,7 @@ function describe(tile: Tile) {
   outline-offset: -3px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .post-masonry > .tile-item > :deep(.post-tile), .tile-overlay { transition: none; }
-  .post-masonry > .tile-item > :deep(.post-tile.is-arriving) { animation: none; }
-}
+html.reduce-motion .post-masonry > .tile-item > :deep(.post-tile), html.reduce-motion .tile-overlay { transition: none; }
+
+html.reduce-motion .post-masonry > .tile-item > :deep(.post-tile.is-arriving) { animation: none; }
 </style>

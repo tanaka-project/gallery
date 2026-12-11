@@ -1090,12 +1090,10 @@ async function search() {
   35% { --stale-alpha: 1; }
   100% { --stale-radius: 9rem; --stale-alpha: 0; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .tag-input.is-stale {
-    animation: none;
-    --stale-radius: 5rem;
-    --stale-alpha: 0.6;
-  }
+html.reduce-motion .tag-input.is-stale {
+  animation: none;
+  --stale-radius: 5rem;
+  --stale-alpha: 0.6;
 }
 
 /* In the mobile pill the visible shape is the 60px pill around this 48px

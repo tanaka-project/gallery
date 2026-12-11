@@ -318,10 +318,8 @@ async function unlock() {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sync-meter > span,
-  .sync-settings-link svg {
-    transition: none;
-  }
+html.reduce-motion .sync-meter > span,
+html.reduce-motion .sync-settings-link svg {
+  transition: none;
 }
 </style>

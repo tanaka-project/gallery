@@ -13,6 +13,7 @@ import { useRoute } from 'vue-router'
 const route = useRoute()
 const compact = useMediaQuery('(max-width: 1024px)')
 const sections = [
+  { hash: '#interface', label: 'Interface', icon: 'preferences-interface' },
   { hash: '#viewer', label: 'Post viewer', icon: 'page-posts' },
   { hash: '#boards', label: 'Boards & accounts', icon: 'page-boards' },
   { hash: '#offline', label: 'Offline', icon: 'page-storage' }
@@ -25,9 +26,6 @@ const current = computed(() => selected.value ?? sections[0])
   <article class="page page-wide preferences">
     <header class="page-header">
       <RouterLink v-if="compact && selected" class="back-link" :to="{ name: 'profile/preference' }">
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M11 3 5 9l6 6" />
-        </svg>
         Preferences
       </RouterLink>
       <h1 v-else class="page-title grad-type">Preferences</h1>
@@ -41,7 +39,8 @@ const current = computed(() => selected.value ?? sections[0])
       </RouterLink>
     </nav>
     <div v-if="!compact || selected" class="content">
-      <ViewerSettings v-if="current.hash === '#viewer'" />
+      <InterfaceSettings v-if="current.hash === '#interface'" />
+      <ViewerSettings v-else-if="current.hash === '#viewer'" />
       <BoardSettings v-else-if="current.hash === '#boards'" />
       <OfflineSettings v-else />
     </div>
@@ -73,6 +72,7 @@ nav {
 }
 .nav-link[aria-current] { color: hsl(var(--primary-light)); }
 .icon { width: 1.4rem; height: 1.4rem; }
+.content :deep(section > .section-title:first-child) { margin-top: 0.5rem; }
 .content > :is(#boards, #offline) { max-width: 40rem; }
 @media (max-width: 1024px) {
   .preferences { grid-template-columns: minmax(0, 1fr); }

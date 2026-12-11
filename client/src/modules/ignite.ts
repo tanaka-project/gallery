@@ -1,3 +1,4 @@
+import { reduceMotion, lightingEnabled } from '@/modules/interfaceSettings'
 // The one celebratory moment: when a favorite turns on, eight small sparks
 // and a ring leave the heart while it fills with the sunset gradient (the
 // fill itself is CSS on .heart-fill). Reduced motion skips the sparks.
@@ -5,7 +6,7 @@
 const colors = ['hsl(22 92% 72%)', 'hsl(6 84% 75%)', 'hsl(355 75% 66%)', 'hsl(40 95% 85%)', 'hsl(170 43% 72%)']
 
 export function ignite(button: HTMLElement | null | undefined) {
-  if (!button || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (!button || !lightingEnabled() || reduceMotion()) return
   const icon = button.querySelector('svg, img') ?? button
   const outer = button.getBoundingClientRect()
   const inner = icon.getBoundingClientRect()

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { postComment } from '@/modules/boardAccounts'
 import { addComment } from '@/modules/postComments'
@@ -77,7 +78,7 @@ function keydown(event: KeyboardEvent) {
 async function focus() {
   await nextTick()
   field.value?.focus({ preventScroll: true })
-  field.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  field.value?.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'instant' : 'smooth' })
 }
 defineExpose({ focus })
 </script>
@@ -179,8 +180,6 @@ defineExpose({ focus })
 @keyframes composer-sending { to { transform: translateX(0.3rem); opacity: 0.4; } }
 .composer-hint { display: flex; align-items: center; gap: 0.25rem; margin: 0 1rem; color: hsl(var(--text-muted) / 80%); font-size: 0.72rem; }
 .composer-hint kbd { font-size: 0.68rem; }
-@media (prefers-reduced-motion: reduce) {
-  .composer-reply-cancel { transition: none; }
-  .composer-send.is-sending img { animation: none; opacity: 0.5; }
-}
+html.reduce-motion .composer-reply-cancel { transition: none; }
+html.reduce-motion .composer-send.is-sending img { animation: none; opacity: 0.5; }
 </style>

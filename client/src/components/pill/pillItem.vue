@@ -64,7 +64,5 @@ onBeforeUnmount(() => {
   transition-delay: 0s;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pill-item { transition: none; }
-}
+html.reduce-motion .pill-item { transition: none; }
 </style>

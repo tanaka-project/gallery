@@ -407,12 +407,10 @@ onBeforeUnmount(hideTip)
   transition: opacity var(--dur-glide) var(--ease-out-soft) 60ms, transform var(--dur-glide) var(--ease-out-soft) 60ms;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rating-detail,
-  .rating-options,
-  .rating-detail.is-open .rating-options {
-    transition: none;
-  }
+html.reduce-motion .rating-detail,
+html.reduce-motion .rating-options,
+html.reduce-motion .rating-detail.is-open .rating-options {
+  transition: none;
 }
 
 .rating-row {
@@ -497,20 +495,18 @@ onBeforeUnmount(hideTip)
   transition-delay: 0s, 0s, 120ms;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rating-toggle,
-  .rating-expand,
-  .rating-expand svg,
-  .rating-tip,
-  .rating-glyph,
-  .rating-strike {
-    transition: none;
-  }
+html.reduce-motion .rating-toggle,
+html.reduce-motion .rating-expand,
+html.reduce-motion .rating-expand svg,
+html.reduce-motion .rating-tip,
+html.reduce-motion .rating-glyph,
+html.reduce-motion .rating-strike {
+  transition: none;
+}
 
-  .rating-modes > :not(.seg-thumb),
-  .rating-modes > .rating-thumb,
-  .mode-label {
-    transition: none;
-  }
+html.reduce-motion .rating-modes > :not(.seg-thumb),
+html.reduce-motion .rating-modes > .rating-thumb,
+html.reduce-motion .mode-label {
+  transition: none;
 }
 </style>

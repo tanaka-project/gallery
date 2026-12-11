@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reduceMotion, noMotion, lightingEnabled } from '@/modules/interfaceSettings'
 import { computed, nextTick, onUnmounted, ref, shallowRef, toRef, useId, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
@@ -139,7 +140,6 @@ watch([current, retry], async ([entry]) => {
 
 const margin = 12
 const gap = 14
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function area() {
   const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 72
@@ -202,7 +202,7 @@ function settle() {
   const to = box(element)
   settled = to
   const moved = floating.value && Math.abs(from.top - to.top) >= 1
-  if (reduced() || (!moved && Math.abs(from.height - to.height) < 1)) return
+  if (reduceMotion() || (!moved && Math.abs(from.height - to.height) < 1)) return
   const motion = element.animate({
     ...(moved ? { top: [`${from.top}px`, `${to.top}px`] } : {}),
     height: [`${from.height}px`, `${to.height}px`]
@@ -234,7 +234,7 @@ async function reflow(change: () => void, direction = 0) {
   watchPage()
   settle()
   const element = dialog.value
-  if (!element?.open || !direction || reduced()) return
+  if (!element?.open || !direction || reduceMotion()) return
   for (const part of element.querySelectorAll('.wiki-title, .wiki-page')) {
     part.animate({ opacity: [0, 1], translate: [`${direction * 28}px 0px`, '0px 0px'] }, { ...glide, fill: 'backwards' })
   }
@@ -244,7 +244,7 @@ async function reflow(change: () => void, direction = 0) {
 async function go(direction: 1 | -1, update: () => void) {
   const element = dialog.value
   const parts = element ? [...element.querySelectorAll('.wiki-title, .wiki-page')] : []
-  if (element && !reduced()) {
+  if (element && !reduceMotion()) {
     await Promise.all(parts.map((part) => part.animate(
       { opacity: [1, 0], translate: ['0px 0px', `${-direction * 20}px 0px`] },
       { duration: 110, easing: easeInQuad, fill: 'forwards' }
@@ -259,7 +259,7 @@ async function go(direction: 1 | -1, update: () => void) {
 // The backdrop dims slowly behind the card and clears quicker than it came.
 function fadeBackdrop(element: HTMLElement, show: boolean) {
   return element.animate({ opacity: show ? [0, 1] : [1, 0] }, {
-    duration: show ? 420 : 180,
+    duration: reduceMotion() ? 120 : show ? 420 : 180,
     easing: show ? 'cubic-bezier(0.25, 0.1, 0.25, 1)' : easeInQuad,
     fill: show ? 'none' : 'forwards',
     pseudoElement: '::backdrop'
@@ -269,11 +269,12 @@ function fadeBackdrop(element: HTMLElement, show: boolean) {
 function enter() {
   const element = dialog.value
   if (!element) return
-  fadeBackdrop(element, true)
+  if (!noMotion()) fadeBackdrop(element, true)
   place()
   settled = box(element)
   watchPage()
-  if (reduced()) {
+  if (noMotion()) return
+  if (reduceMotion()) {
     element.animate({ opacity: [0, 1] }, { duration: 140, easing: 'linear' })
     return
   }
@@ -283,7 +284,7 @@ function enter() {
     element.animate({ translate: ['28px 0px', '0px 0px'], scale: [0.6, 1] }, arrive)
     element.classList.remove('is-lit')
     void element.offsetWidth
-    element.classList.add('is-lit')
+    if (lightingEnabled()) element.classList.add('is-lit')
   } else {
     element.animate({ translate: ['0px 100%', '0px 0px'] }, glide)
   }
@@ -294,8 +295,8 @@ async function close() {
   if (!element?.open || closing) return
   closing = true
   element.getAnimations({ subtree: true }).forEach((animation) => animation.cancel())
-  const motions = [fadeBackdrop(element, false)]
-  if (!reduced()) {
+  const motions = noMotion() ? [] : [fadeBackdrop(element, false)]
+  if (!reduceMotion()) {
     const keyframes: PropertyIndexedKeyframes = floating.value
       ? { opacity: [1, 0], translate: ['0px 0px', '18px 0px'], scale: [1, 0.8] }
       : { translate: ['0px 0px', '0px 100%'] }
@@ -615,7 +616,5 @@ defineExpose({ show })
 .wiki-external { min-width: 0; margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis; }
 .tag-wiki.is-floating .wiki-actions { padding-block-end: 1rem; }
 
-@media (prefers-reduced-motion: reduce) {
-  .tag-wiki.is-floating.is-lit::before { animation: none; }
-}
+html.reduce-motion .tag-wiki.is-floating.is-lit::before { animation: none; }
 </style>

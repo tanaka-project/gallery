@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reduceMotion, noMotion, lightingEnabled } from '@/modules/interfaceSettings'
 import { ageOf } from '@/modules/age'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
@@ -137,7 +138,6 @@ function place(element: HTMLElement, target: PeekTarget) {
 
 // --- Motion -----------------------------------------------------------------
 
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const arrive = spring(1, 170, 20, 0)
 const glide = spring(1, 220, 26, 0)
 const pushes: Record<Side, [number, number]> = { below: [0, -1], above: [0, 1], right: [-1, 0], left: [1, 0] }
@@ -154,7 +154,8 @@ function enter(el: Element, done: () => void) {
   if (!element.matches(':popover-open')) element.showPopover?.()
   if (shown.value) place(element, shown.value)
   stopMotion(element)
-  if (reduced()) {
+  if (noMotion()) return done()
+  if (reduceMotion()) {
     element.animate({ opacity: [0, 1] }, { duration: 140, easing: 'linear' }).finished.then(done, done)
     return
   }
@@ -164,17 +165,18 @@ function enter(el: Element, done: () => void) {
   element.animate({ translate: [towardTile(28), '0px 0px'], scale: [0.6, 1] }, arrive).finished.then(done, done)
   element.classList.remove('is-lit')
   void element.offsetWidth
-  element.classList.add('is-lit')
+  if (lightingEnabled()) element.classList.add('is-lit')
 }
 
 function leave(el: Element, done: () => void) {
   const element = el as HTMLElement
   element.getAnimations().forEach((animation) => animation.cancel())
+  if (noMotion()) return done()
   // Back into the picture it came from, quicker than it came.
-  const keyframes: PropertyIndexedKeyframes = reduced()
+  const keyframes: PropertyIndexedKeyframes = reduceMotion()
     ? { opacity: [1, 0] }
     : { opacity: [1, 0], translate: ['0px 0px', towardTile(18)], scale: [1, 0.8] }
-  element.animate(keyframes, { duration: reduced() ? 110 : 170, easing: easeInQuad, fill: 'forwards' }).finished.then(done, done)
+  element.animate(keyframes, { duration: reduceMotion() ? 110 : 170, easing: easeInQuad, fill: 'forwards' }).finished.then(done, done)
 }
 
 // From one tile to the next the open card glides over and its content
@@ -190,7 +192,7 @@ watch(() => props.target, async (next, previous) => {
   await nextTick()
   if (!card.value || card.value !== element || !shown.value) return
   place(element, shown.value)
-  if (!from || !placed || reduced()) return
+  if (!from || !placed || reduceMotion()) return
   const dx = from.x - placed.x
   const dy = from.y - placed.y
   element.animate({ translate: [`${dx}px ${dy}px`, '0px 0px'] }, { ...glide, composite: 'add' })
@@ -440,7 +442,5 @@ useEventListener(window, 'resize', follow, { passive: true })
   margin-inline-start: auto;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .post-peek.is-lit::before { animation: none; }
-}
+html.reduce-motion .post-peek.is-lit::before { animation: none; }
 </style>

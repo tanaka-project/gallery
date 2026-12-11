@@ -1887,7 +1887,19 @@ Checked in Chrome at 1025 and 1360 px (mouse and Enter) and 320 px
 (simulated touch), including the mobile search pill and return to gallery
 with the query intact. No physical device check.
 
-- Post viewer (desktop default, #viewer) pairs a clickable desktop schematic with
+- Interface (desktop default, #interface, 2026-12-12) saves transparency,
+  lighting, background grain, motion and contrast in tanaka-interface.
+  System follows live media queries. Explicit choices override them in CSS
+  and JS. Lighting off retains a fixed top inset on glass and primary
+  controls without the pointer effect or glow. Stage grain and ambient
+  light remain independent. Reduced skips spatial transitions and None
+  also skips fades. Direct gestures remain available.
+  Checked in Chrome at 1360 px and simulated touch at 320 and 390 px:
+  emulated system changes, overrides, arrow keys, reload, search and
+  gallery return with motion off. Verified static top edges on desktop
+  after moving the pointer. Physical Safari and live gallery gestures
+  remain untested.
+- Post viewer (#viewer) pairs a clickable desktop schematic with
   Layout, Stage, Blocks, Actions, Information, Related and Tags controls.
   Reordering uses buttons so touch and keyboard have the same options.
   The preview uses the bundled avatar and makes no board requests. Reset

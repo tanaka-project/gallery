@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { onMounted, ref, watch } from 'vue'
 import { easeInOutExpo, easeInQuad, easeOutElastic } from '@/modules/motion'
 
@@ -61,7 +62,7 @@ function animate(options?: {
   }
 
   const timing = (el: SVGElement, i: number, easing: string): KeyframeAnimationOptions =>
-    ({ duration, delay: delay(el, i), easing, fill: 'both' })
+    ({ duration: reduceMotion() ? 0 : duration, delay: reduceMotion() ? 0 : delay(el, i), easing, fill: 'both' })
 
   paths.forEach((path, i) => {
     const length = path.getTotalLength()

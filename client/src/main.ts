@@ -1,3 +1,4 @@
+import { applyInterfaceSettings } from '@/modules/interfaceSettings'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { watchBoardProfile } from '@/modules/boards'
@@ -15,6 +16,7 @@ import App from './App.vue'
 
 import '@/styles/main.css'
 
+applyInterfaceSettings()
 const app = createApp(App)
 const pinia = createPinia()
 

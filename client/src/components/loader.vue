@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 // The loader mark from assets/loader.svg. It draws in currentColor, so a
@@ -51,7 +52,6 @@ const FAIL_DURATION = 1000
 const FAIL_SHOCK = 'color-mix(in oklab, currentColor 60%, black)'
 
 const at = (dx: number, dy: number, rot: number) => `translate(${dx}px, ${dy}px) rotate(${rot}deg)`
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let animations: Animation[] = []
 let restoreMark: (() => void) | undefined
@@ -87,7 +87,7 @@ function fail() {
     })
   }
 
-  if (reduced()) {
+  if (reduceMotion()) {
     segments.forEach((el, i) => {
       const p = FAIL_REST[i]
       if (p) el.style.transform = at(p.x, p.y, p.r)
@@ -176,7 +176,5 @@ onBeforeUnmount(recover)
   50% { opacity: 0.1; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .loader-segment { animation-duration: 2.8s; animation-delay: calc(var(--row) * 280ms - 2.8s); }
-}
+html.reduce-motion .loader-segment { animation-duration: 2.8s; animation-delay: calc(var(--row) * 280ms - 2.8s); }
 </style>

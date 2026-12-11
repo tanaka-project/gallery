@@ -1,3 +1,4 @@
+import { reduceMotion, noMotion } from '@/modules/interfaceSettings'
 // One motion for everything that pops out: a spring in, a quick ease out.
 // Reduced motion keeps only the fade. The curves are the ones Tanaka used with
 // anime.js, sampled into CSS linear() easings for the Web Animations API.
@@ -47,7 +48,6 @@ export function spring(mass = 1, stiffness = 100, damping = 10, velocity = 0) {
 
 const popSpring = spring(1, 100, 60, 20)
 const running = new WeakMap<Element, Animation[]>()
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function play(el: Element, animations: Animation[], done: () => void) {
   running.set(el, animations)
@@ -64,7 +64,8 @@ function play(el: Element, animations: Animation[], done: () => void) {
 
 export function springEnter(el: Element, done: () => void) {
   stopMotion(el)
-  if (reduced()) {
+  if (noMotion()) return done()
+  if (reduceMotion()) {
     play(el, [el.animate({ opacity: [0, 1] }, { duration: 150, easing: 'linear' })], done)
     return
   }
@@ -76,9 +77,10 @@ export function springEnter(el: Element, done: () => void) {
 
 export function springLeave(el: Element, done: () => void) {
   stopMotion(el)
+  if (noMotion()) return done()
   const keyframes: PropertyIndexedKeyframes = { opacity: [1, 0] }
-  if (!reduced()) keyframes.scale = [1, 0.5]
-  play(el, [el.animate(keyframes, { duration: reduced() ? 120 : 200, easing: easeInQuad, fill: 'forwards' })], done)
+  if (!reduceMotion()) keyframes.scale = [1, 0.5]
+  play(el, [el.animate(keyframes, { duration: reduceMotion() ? 120 : 200, easing: easeInQuad, fill: 'forwards' })], done)
 }
 
 export function stopMotion(el: Element) {

@@ -7,6 +7,7 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
@@ -478,7 +479,7 @@ watch(stage, (element) => {
 function showInfo() {
   info.value?.scrollIntoView({
     block: 'start',
-    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+    behavior: reduceMotion() ? 'instant' : 'smooth'
   })
 }
 
@@ -490,7 +491,7 @@ function keyboard(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented ||
       (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, dialog, .chrome-wrapper'))) return
   if (zoomed.value) zoom.reset(true)
-  else if (mobile?.value && inDetails.value) stage.value?.scrollIntoView({ behavior: 'smooth' })
+  else if (mobile?.value && inDetails.value) stage.value?.scrollIntoView({ behavior: reduceMotion() ? 'instant' : 'smooth' })
   else void back()
 }
 useEventListener(window, 'keydown', keyboard)
@@ -756,7 +757,6 @@ function release() {
   const travel = slideTravel()
   for (const element of ghostElements()) element.style.translate = `${Number(element.dataset.side) * travel}px`
 }
-const motionReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const isVideoFile = (file?: string) => /\.(mp4|webm)(?:[?#]|$)/i.test(file ?? '')
 interface Ghost {
   /** The picture to draw; none for a post without one. */
@@ -779,7 +779,7 @@ function ghostOf(item?: { post: Post }): Ghost | undefined {
 const ghosts = computed<{ prev?: Ghost; next?: Ghost }>(() => {
   const position = listPosition.value
   const sequence = gallerySequence.value
-  if (!position || !sequence || !stageWidth.value || zoomed.value || motionReduced()) return {}
+  if (!position || !sequence || !stageWidth.value || zoomed.value || reduceMotion()) return {}
   if (!(video.value || mediaFailed.value || !displayedLoading.value)) return {}
   const list = sequence.posts()
   return { prev: ghostOf(list[position.index - 1]), next: ghostOf(list[position.index + 1]) }
@@ -788,7 +788,7 @@ const ghosts = computed<{ prev?: Ghost; next?: Ghost }>(() => {
 const ghostStyle = (side: 1 | -1) => ({ translate: `${side * (stageWidth.value + slideGap)}px` })
 watch(ghosts, () => { if (sliding) void nextTick(() => paint(slideX)) })
 function slidable(dx: number, dy: number) {
-  if (!swipeNavigation.value || !swipe || swipe.onControl || motionReduced() || Math.abs(dx) <= Math.abs(dy) || !mainElement()) return false
+  if (!swipeNavigation.value || !swipe || swipe.onControl || reduceMotion() || Math.abs(dx) <= Math.abs(dy) || !mainElement()) return false
   return canStep(dx < 0 ? 1 : -1)
 }
 
@@ -878,7 +878,7 @@ function settleSlide(velocity = 0) {
 // has arrived, 'caught' when a finger took it, 'none' when there is nothing
 // to slide (no picture beside it yet, zoomed, reduced motion).
 async function glide(step: 1 | -1, velocity?: number): Promise<'done' | 'caught' | 'none'> {
-  if (zoomed.value || motionReduced() || !mainElement() || !(step > 0 ? ghosts.value.next : ghosts.value.prev)) return 'none'
+  if (zoomed.value || reduceMotion() || !mainElement() || !(step > 0 ? ghosts.value.next : ghosts.value.prev)) return 'none'
   return (await fly(-step * slideTravel(), velocity)) ? 'done' : 'caught'
 }
 // What a finger lifted at offset `x` with horizontal speed `vx` (px/ms) means:
@@ -1542,12 +1542,10 @@ useShortcuts({
 .dial-enter-from, .dial-leave-to { opacity: 0; }
 .dial-anchor-leave-active { transition: opacity 100ms linear 460ms; }
 .dial-anchor-leave-to { opacity: 0; }
-@media (prefers-reduced-motion: reduce) {
-  .dial-leave-active { transition-delay: 0ms; }
-  .dial-anchor-leave-active { transition: opacity 200ms; }
-  .dial-readout-enter-active, .dial-readout-leave-active { transition: opacity 200ms; }
-  .dial-readout-enter-from, .dial-readout-leave-to { scale: none; }
-}
+html.reduce-motion .dial-leave-active { transition-delay: 0ms; }
+html.reduce-motion .dial-anchor-leave-active { transition: opacity 200ms; }
+html.reduce-motion .dial-readout-enter-active, html.reduce-motion .dial-readout-leave-active { transition: opacity 200ms; }
+html.reduce-motion .dial-readout-enter-from, html.reduce-motion .dial-readout-leave-to { scale: none; }
 .fit-enter-active, .fit-leave-active { transition: opacity 260ms var(--gallery-ease); }
 .fit-enter-from, .fit-leave-to { opacity: 0; }
 .stage-message {
@@ -1644,10 +1642,8 @@ a { color: inherit; }
     scroll-margin-top: max(calc(var(--safe-top) + 1rem), 14svh);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .dock-action-enter-active, .dock-action-leave-active { transition: none; }
-  .stage-progress::before { width: 100%; animation: stage-progress-pulse 1.4s ease-in-out infinite alternate; }
-}
+html.reduce-motion .dock-action-enter-active, html.reduce-motion .dock-action-leave-active { transition: none; }
+html.reduce-motion .stage-progress::before { width: 100%; animation: stage-progress-pulse 1.4s ease-in-out infinite alternate; }
 @keyframes stage-progress-pulse {
   from { opacity: 0.35; transform: none; }
   to { opacity: 1; transform: none; }

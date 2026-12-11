@@ -120,5 +120,5 @@ function open(event: MouseEvent) {
   animation: node-pending 1.4s ease-in-out infinite alternate;
 }
 @keyframes node-pending { to { background: hsl(var(--neutral-light) / 15%); } }
-@media (prefers-reduced-motion: reduce) { .gone.is-pending { animation: none; } }
+html.reduce-motion .gone.is-pending { animation: none; }
 </style>

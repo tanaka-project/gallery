@@ -106,22 +106,20 @@ const cloud = 'M7 17.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.7 9.5a3.75 3.75 0 0 1 
   50% { opacity: 0.35; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .is-busy .sync-glyph-arrow,
-  .sync-glyph-dots {
-    animation: none;
-  }
+html.reduce-motion .is-busy .sync-glyph-arrow,
+html.reduce-motion .sync-glyph-dots {
+  animation: none;
+}
 
-  .sync-glyph-mark-enter-active,
-  .sync-glyph-mark-leave-active,
-  .sync-glyph-body-enter-active,
-  .sync-glyph-body-leave-active {
-    transition: opacity 120ms linear;
-  }
+html.reduce-motion .sync-glyph-mark-enter-active,
+html.reduce-motion .sync-glyph-mark-leave-active,
+html.reduce-motion .sync-glyph-body-enter-active,
+html.reduce-motion .sync-glyph-body-leave-active {
+  transition: opacity 120ms linear;
+}
 
-  .sync-glyph-mark-enter-from,
-  .sync-glyph-mark-leave-to {
-    scale: 1;
-  }
+html.reduce-motion .sync-glyph-mark-enter-from,
+html.reduce-motion .sync-glyph-mark-leave-to {
+  scale: 1;
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { nextTick, onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
@@ -37,7 +38,6 @@ function backToGallery() {
 
 watch(() => route.name, () => { if (uiState.isOpen) uiState.close() })
 
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 let peek = 0
 let layoutFrame = 0
 let returningToPeek = false
@@ -136,7 +136,7 @@ async function showSummary() {
   if (!sheet || !summary) return
   const viewport = window.visualViewport?.height ?? window.innerHeight
   const overflow = summary.getBoundingClientRect().bottom - (viewport - 24)
-  if (overflow > 0) sheet.scrollTo({ top: sheet.scrollTop + overflow, behavior: reducedMotion.matches ? 'instant' : 'smooth' })
+  if (overflow > 0) sheet.scrollTo({ top: sheet.scrollTop + overflow, behavior: reduceMotion() ? 'instant' : 'smooth' })
 }
 
 function openSearch() {
@@ -204,7 +204,7 @@ function settleSheet() {
     return
   }
 
-  returningToPeek = !reducedMotion.matches
+  returningToPeek = !reduceMotion()
   sheet.scrollTo({ top: peek, behavior: returningToPeek ? 'smooth' : 'instant' })
 }
 
@@ -525,9 +525,7 @@ onBeforeUnmount(() => {
 }
 .mode-icon-enter-from, .mode-icon-leave-to { opacity: 0; transform: translateX(0.3rem); }
 
-@media (prefers-reduced-motion: reduce) {
-  .mode-icon-enter-active, .mode-icon-leave-active, .panel-container, .moving-dock .nav-dock { transition: none; }
-}
+html.reduce-motion .mode-icon-enter-active, html.reduce-motion .mode-icon-leave-active, html.reduce-motion .panel-container, html.reduce-motion .moving-dock .nav-dock { transition: none; }
 
 .pill-avatar {
   height: 3em;
