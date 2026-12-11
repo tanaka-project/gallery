@@ -37,7 +37,7 @@ import actualSizeIcon from '@/assets/gallery/actual-size.svg'
 import TagWiki from '@/components/tagWiki.vue'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
-import { infoColumnWidth, infoSide, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
+import { factsMode, infoColumnWidth, infoSide, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
 import PostColumnHandle from '@/components/postColumnHandle.vue'
 import PostInfoTools from '@/components/postInfoTools.vue'
 import PostFavoriteFloat from '@/components/postFavoriteFloat.vue'
@@ -927,7 +927,7 @@ useShortcuts({
             <ArtistCommentary v-if="board" :board="board" :post-id="post.id" />
             <PostInfoOrigin :post-id="post.id" :created-at="post.createdAt" :board-name="boardName" :post-url="board?.postUrl(post.id)" />
             <PostInfoStatus :post="post" :board="board" :board-key="boardKey" :board-name="boardName" />
-            <PostInfoFacts :post="post" :board="board" :source="source" />
+            <PostInfoFacts :post="post" :board="board" :source="source" :mode="factsMode" />
           </div>
 
           <div v-else-if="block.id === 'relations' && (post.parent !== undefined || post.hasChildren)" v-show="!relationsEmpty" class="info-block">

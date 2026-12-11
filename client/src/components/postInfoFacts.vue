@@ -5,9 +5,12 @@ import type { Post, PostComments } from '@/modules/safebooru'
 import { commentsVersion, knownComments, loadComments, visibleCount } from '@/modules/postComments'
 import PostCommentList from '@/components/postCommentList.vue'
 
-const props = defineProps<{ post: Post; board?: Board; source?: URL }>()
+const props = withDefaults(defineProps<{ post: Post; board?: Board; source?: URL; mode?: 'collapsed' | 'always' }>(), { mode: 'collapsed' })
 
 const factsOpen = ref(false)
+// Always visible: no pill, and the card stays open without animating.
+const flat = computed(() => props.mode === 'always')
+const open = computed(() => flat.value || factsOpen.value)
 const factsId = useId()
 const ratingName = computed(() => props.post.rating ? props.post.rating[0].toUpperCase() + props.post.rating.slice(1) : '')
 // The comments were asked for beside the post; a count that arrives later still shows.
@@ -37,8 +40,9 @@ const factsLabel = computed(() => {
 </script>
 
 <template>
-  <div class="post-facts">
+  <div v-if="!flat || source" class="post-facts" :class="{ 'is-flat': flat }">
     <button
+      v-if="!flat"
       class="button glass button-small facts-pill"
       type="button"
       :aria-expanded="factsOpen"
@@ -62,10 +66,14 @@ const factsLabel = computed(() => {
       <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><span class="mark mark-source" role="img" aria-label="Source" />
     </a>
   </div>
-  <div :id="factsId" class="facts-detail" :class="{ 'is-open': factsOpen }" :inert="!factsOpen">
+  <div :id="factsId" class="facts-detail" :class="{ 'is-open': open, 'is-flat': flat }" :inert="!open">
     <div class="facts-clip">
     <div class="facts-card">
     <dl class="facts-list">
+      <div v-if="flat && Number.isFinite(post.votes.score)" class="facts-row">
+        <dt>Score</dt>
+        <dd class="fact-score"><span class="mark mark-score" aria-hidden="true" />{{ post.votes.score }}</dd>
+      </div>
       <div v-if="post.rating" class="facts-row">
         <dt>Rating</dt>
         <dd :class="`rating-${post.rating}`"><Icon :name="`rating-${post.rating}`" size="1.45rem" thickness="1.6" />{{ ratingName }}</dd>
@@ -175,4 +183,7 @@ const factsLabel = computed(() => {
 .facts-source:is(:hover, :focus-visible) .facts-source-text { text-decoration: underline; }
 /* Right-to-left puts the ellipsis at the start; bdi keeps the domain itself in order. */
 .facts-source-text { min-width: 0; overflow: hidden; direction: rtl; text-overflow: ellipsis; white-space: nowrap; }
+.post-facts.is-flat { justify-content: flex-end; }
+.facts-detail.is-flat, .facts-detail.is-flat .facts-card { transition: none; }
+.facts-detail.is-flat .facts-card { padding-block-start: 0.5rem; }
 </style>

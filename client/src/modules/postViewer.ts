@@ -26,6 +26,9 @@ export type InfoSide = 'left' | 'right' | 'below'
 /** `auto` zooms with the plain wheel where the stage stays in place and scrolls elsewhere. */
 export type WheelZoom = 'auto' | 'on' | 'off'
 
+/** Facts: a pill that opens a card, or the card always open under the board line. */
+export type FactsMode = 'collapsed' | 'always'
+
 export const infoWidth = { min: 18, max: 40, default: 24 } as const
 
 interface PostViewerConfig {
@@ -35,6 +38,7 @@ interface PostViewerConfig {
   /** Width of the side column, in rem. */
   width: number
   wheelZoom: WheelZoom
+  options: { factsMode?: FactsMode }
 }
 
 const config = useLocalStorage<PostViewerConfig>('tanaka-post-viewer', {
@@ -42,7 +46,8 @@ const config = useLocalStorage<PostViewerConfig>('tanaka-post-viewer', {
   blocks: defaultInfoBlocks.map((block) => ({ ...block })),
   side: 'right',
   width: infoWidth.default,
-  wheelZoom: 'auto'
+  wheelZoom: 'auto',
+  options: {}
 }, { mergeDefaults: true })
 
 export const infoSide = computed<InfoSide>({
@@ -87,3 +92,8 @@ export function mergeInfoBlocks(saved: unknown): InfoBlock[] {
 
 /** The blocks to draw, in order. */
 export const visibleInfoBlocks = computed(() => mergeInfoBlocks(config.value?.blocks).filter((block) => block.visible))
+
+export const factsMode = computed<FactsMode>({
+  get: () => config.value.options?.factsMode === 'always' ? 'always' : 'collapsed',
+  set: (mode) => { config.value.options = { ...config.value.options, factsMode: mode } }
+})

@@ -1993,3 +1993,14 @@ the information starting at 1424; `right` and `left` put the grip in the gap
 (x 1906–1926 and 494–514), 570 px tall, and it stays at the same place at scroll
 800; a synthetic drag, ArrowRight and a double click changed the width as
 meant (30 → 20 → 21 → 24). Not checked: a real mouse drag, a phone, Safari.
+
+**Step 3: facts mode (2026-12-11).** `options.factsMode` in `tanaka-post-viewer`
+(`collapsed` default, `always`; `factsMode` in `modules/postViewer.ts`). `always`
+draws no pill: the source link sits alone on its row (right-aligned, absent
+without a source), and the card is open from the start with no height or fade
+animation and no `inert`; it gains a Score row, since the pill that showed the
+score is gone. The comments stay the card's last section, as before.
+**Checked in Yab** (a deleted Danbooru post and a live one): both modes, the
+open card at 99 px, no pill, rows Score, Rating, Votes. **Not checked:** a post
+with comments in `always` (neither post had any for a guest), a phone, the
+comment composer's glow at the card edge.
