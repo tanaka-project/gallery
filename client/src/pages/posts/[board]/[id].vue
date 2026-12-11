@@ -58,6 +58,7 @@ const actions = ref<InstanceType<typeof PostInfoActions>>()
 const inDetails = ref(false)
 const mediaImage = ref<HTMLImageElement>()
 const mediaVideo = ref<HTMLVideoElement>()
+const mediaMessage = ref<{ $el: HTMLElement }>()
 const sharp = ref<string>()
 const shareResult = ref('')
 const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPath } }))
@@ -720,8 +721,9 @@ let slideX = 0
 let sliding = false
 // While the route changes under a finished slide nothing may be caught.
 let committing = false
-const mainElement = () => mediaImage.value ?? mediaVideo.value
-const ghostElements = () => Array.from(stage.value?.querySelectorAll<HTMLElement>(':scope > img.stage-ghost') ?? [])
+// What the stage shows now: the picture, the video, or the "unavailable" mark.
+const mainElement = (): HTMLElement | undefined => mediaImage.value ?? mediaVideo.value ?? mediaMessage.value?.$el
+const ghostElements = () => Array.from(stage.value?.querySelectorAll<HTMLElement>(':scope > .stage-ghost') ?? [])
 function paint(x: number) {
   slideX = x
   const travel = slideTravel()
@@ -753,22 +755,32 @@ function release() {
   for (const element of ghostElements()) element.style.translate = `${Number(element.dataset.side) * travel}px`
 }
 const motionReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-function stageSource(item: Post) {
-  const files = item.files
-  const isVideo = /\.(mp4|webm)(?:[?#]|$)/i.test(files.full ?? '')
-  return files.sample || (isVideo ? undefined : files.full) || files.preview
+const isVideoFile = (file?: string) => /\.(mp4|webm)(?:[?#]|$)/i.test(file ?? '')
+interface Ghost {
+  /** The picture to draw; none for a post without one. */
+  src?: string
+  /** A post with nothing to show at all (a hidden post), drawn as the stage draws it. */
+  unavailable?: boolean
+}
+// What the stage draws for a neighbour: its sample, else the original of a
+// non-video, else its preview. Posts with none of them still take a slot, so
+// the carousel moves past (and out of) them like any other.
+function ghostOf(item?: { post: Post }): Ghost | undefined {
+  if (!item) return undefined
+  const files = item.post.files
+  const video = isVideoFile(files.full)
+  const src = files.sample || (video ? undefined : files.full) || files.preview
+  return src ? { src } : { unavailable: !video }
 }
 // The pictures beside this one. They load once this post's own picture is
 // there, so they never compete with it.
-const ghosts = computed<{ prev?: string; next?: string }>(() => {
+const ghosts = computed<{ prev?: Ghost; next?: Ghost }>(() => {
   const position = listPosition.value
   const sequence = gallerySequence.value
   if (!position || !sequence || !stageWidth.value || zoomed.value || motionReduced()) return {}
   if (!(video.value || mediaFailed.value || !displayedLoading.value)) return {}
   const list = sequence.posts()
-  const previous = list[position.index - 1]
-  const next = list[position.index + 1]
-  return { prev: previous && stageSource(previous.post), next: next && stageSource(next.post) }
+  return { prev: ghostOf(list[position.index - 1]), next: ghostOf(list[position.index + 1]) }
 })
 // Where a ghost waits at rest. After one is drawn anew, `paint` puts it back where it belongs.
 const ghostStyle = (side: 1 | -1) => ({ translate: `${side * (stageWidth.value + slideGap)}px` })
@@ -1178,10 +1190,10 @@ useShortcuts({
         </template>
         <div v-if="stageGlow" class="post-grain" :class="{ 'is-lit': ambient && !mediaFailed }" aria-hidden="true" />
         <img
-          v-if="ghosts.prev"
+          v-if="ghosts.prev?.src"
           class="stage-ghost"
-          :src="ghosts.prev"
-          :referrerpolicy="mediaReferrer(ghosts.prev)"
+          :src="ghosts.prev.src"
+          :referrerpolicy="mediaReferrer(ghosts.prev.src)"
           :style="ghostStyle(-1)"
           data-side="-1"
           alt=""
@@ -1189,11 +1201,14 @@ useShortcuts({
           draggable="false"
           decoding="async"
         >
+        <div v-else-if="ghosts.prev" class="stage-ghost stage-ghost-empty" :style="ghostStyle(-1)" data-side="-1" aria-hidden="true">
+          <LoaderStatus v-if="ghosts.prev.unavailable" failed size="3.5rem" message="Media unavailable." class="stage-message" />
+        </div>
         <img
-          v-if="ghosts.next"
+          v-if="ghosts.next?.src"
           class="stage-ghost"
-          :src="ghosts.next"
-          :referrerpolicy="mediaReferrer(ghosts.next)"
+          :src="ghosts.next.src"
+          :referrerpolicy="mediaReferrer(ghosts.next.src)"
           :style="ghostStyle(1)"
           data-side="1"
           alt=""
@@ -1201,11 +1216,15 @@ useShortcuts({
           draggable="false"
           decoding="async"
         >
+        <div v-else-if="ghosts.next" class="stage-ghost stage-ghost-empty" :style="ghostStyle(1)" data-side="1" aria-hidden="true">
+          <LoaderStatus v-if="ghosts.next.unavailable" failed size="3.5rem" message="Media unavailable." class="stage-message" />
+        </div>
         <Transition name="progress">
           <div v-if="fetching" class="stage-progress" aria-hidden="true" />
         </Transition>
         <LoaderStatus
           v-if="mediaFailed || (!video && !image)"
+          ref="mediaMessage"
           class="stage-message"
           failed
           size="3.5rem"
@@ -1431,7 +1450,10 @@ useShortcuts({
    centred and sized as it is, and wait a stage's width away. They move with
    the picture: by hand while dragging, with the tiles' keyboard curve on a
    step. */
-.post-stage > img.stage-ghost { pointer-events: none; user-select: none; transition: none; }
+.post-stage > .stage-ghost { pointer-events: none; user-select: none; transition: none; }
+/* A neighbour without a picture takes the picture's cell too. */
+.post-stage > .stage-ghost-empty { grid-area: 1 / 1; display: grid; place-items: center; }
+.post-stage > .stage-message { grid-area: 1 / 1; }
 /* The cursor names the next click: full size, zoom in, or fit. */
 .post-stage > img.next-native { cursor: url('../../../assets/gallery/cursor-actual-size.svg') 14 14, zoom-in; }
 .post-stage > img.next-magnify { cursor: zoom-in; }

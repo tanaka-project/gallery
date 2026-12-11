@@ -2230,6 +2230,16 @@ loaded so they never compete with it. No ghosts while zoomed or with reduced mot
   flashes. A post that had to be loaded from the next page (`sequence.more()`)
   has no ghost yet and simply replaces the picture. `stepping` now covers the
   whole step, so a second swipe or key during a slide is ignored.
+- **Posts that cannot be shown.** A neighbour with no picture at all (a post
+  hidden behind a Gold account) is still a slot: `ghostOf` gives it
+  `{ unavailable: true }` and the stage draws the same "Media unavailable." mark
+  it draws for such a post (`.stage-ghost-empty`, a grid cell of its own); a video
+  without a preview is an empty slot. The stage's own message (that mark) is
+  the `mainElement()` too (`ref="mediaMessage"`), so it can be dragged and glided
+  away like a picture. Before, no ghost meant the drag resisted like the end of
+  the list and nothing moved when stepping from such a post. `.stage-message`
+  now has `grid-area: 1 / 1` as the picture has, or it would have fallen to a
+  second row beside the ghosts.
 - **Original first.** While a step slides, `deferOriginal` keeps the sample on
   the stage (`originalAtOnce` is empty); `releaseOriginal` then decodes the
   original in an `Image` (with `originalLoading`, so the progress line and the
