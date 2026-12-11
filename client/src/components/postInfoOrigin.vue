@@ -1,0 +1,41 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { ageOf } from '@/modules/age'
+import boardIcon from '@/assets/gallery/board.svg'
+
+const props = defineProps<{ postId: number; createdAt?: string; boardName: string; postUrl?: string }>()
+const age = computed(() => ageOf(props.createdAt))
+const createdLabel = computed(() => props.createdAt ? new Date(props.createdAt).toLocaleString() : undefined)
+</script>
+
+<template>
+  <div class="post-origin">
+    <a class="origin-board" :href="postUrl" target="_blank" rel="noopener noreferrer" :title="`Open on ${boardName}`">
+      <img :src="boardIcon" alt=""><span class="origin-name">{{ boardName }}</span><span class="origin-id">#{{ postId }}</span>
+    </a>
+    <time v-if="age" class="origin-age" :datetime="createdAt" :title="createdLabel">{{ age }}</time>
+  </div>
+</template>
+
+<style scoped>
+.post-origin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+.origin-board {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  min-width: 0;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+.origin-board img { align-self: center; width: 1.3rem; flex: none; }
+.origin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.origin-id { flex: none; color: hsl(var(--text-muted) / 70%); font-size: 0.8rem; font-weight: 700; }
+.origin-board:is(:hover, :focus-visible) .origin-name { text-decoration: underline; }
+.origin-age { flex: none; color: hsl(var(--neutral-light)); font-size: 0.85rem; font-weight: 600; }
+</style>

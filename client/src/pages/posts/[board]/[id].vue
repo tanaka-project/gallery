@@ -7,21 +7,17 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { BoardHttpError, BoardNetworkError, type PostStatusDetail } from 'zen-bridge'
-import { computed, inject, nextTick, onBeforeUnmount, provide, ref, shallowRef, useId, watch } from 'vue'
+import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
+import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import PostRelations from '@/components/postRelations.vue'
-import { ensureBoard, galleryLink, needsSignInToRead, postLink, resolveBoard, wikiTitle } from '@/modules/boards'
-import DText from '@/components/dtext.vue'
+import { ensureBoard, needsSignInToRead, postLink, resolveBoard, wikiTitle } from '@/modules/boards'
 import ArtistCommentary from '@/components/artistCommentary.vue'
-import PostCommentList from '@/components/postCommentList.vue'
-import { parseDText } from '@/modules/dtext'
 import { loadCommentary } from '@/modules/artistCommentary'
-import { commentsVersion, knownComments, loadComments, visibleCount } from '@/modules/postComments'
-import type { PostComments } from '@/modules/safebooru'
+import { loadComments } from '@/modules/postComments'
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
@@ -32,32 +28,29 @@ import { activePostTransition, galleryHandoff, gallerySequence, returnToGallery 
 import { announce, ariaKeys, lastInput, titled, useShortcuts } from '@/modules/shortcuts'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumsApi } from '@/modules/albums'
-import { displayTag } from '@/modules/searchQuery'
 import { tagCategories } from '@/modules/tagCategories'
 import { isMobileKey } from '@/types/symbols'
 import moreIcon from '@/assets/search/more.svg'
 import zoomIcon from '@/assets/gallery/zoom.svg'
 import zoomOutIcon from '@/assets/gallery/zoom-out.svg'
 import actualSizeIcon from '@/assets/gallery/actual-size.svg'
-import downloadIcon from '@/assets/gallery/download.svg'
-import shareIcon from '@/assets/gallery/share.svg'
-import albumIcon from '@/assets/gallery/album.svg'
-import boardIcon from '@/assets/gallery/board.svg'
-import { ageOf } from '@/modules/age'
-import heartIcon from '@/assets/favorite-heart.svg'
-import compactHeart from '@/assets/gallery/favorite-compact.svg'
 import TagWiki from '@/components/tagWiki.vue'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
-import TagGlyph from '@/components/tagGlyph.vue'
-import { useTagSearchLinks } from '@/modules/tagSearchLinks'
+import { visibleInfoBlocks } from '@/modules/postViewer'
+import PostInfoTools from '@/components/postInfoTools.vue'
+import PostInfoActions from '@/components/postInfoActions.vue'
+import PostInfoOrigin from '@/components/postInfoOrigin.vue'
+import PostInfoStatus from '@/components/postInfoStatus.vue'
+import PostInfoFacts from '@/components/postInfoFacts.vue'
+import PostInfoTags from '@/components/postInfoTags.vue'
 
 const route = useRoute()
 const router = useRouter()
 const mobile = inject(isMobileKey)
 const stage = ref<HTMLElement>()
 const info = ref<HTMLElement>()
-const favoriteDock = ref<HTMLElement>()
+const actions = ref<InstanceType<typeof PostInfoActions>>()
 const inDetails = ref(false)
 const mediaImage = ref<HTMLImageElement>()
 const sharp = ref<string>()
@@ -70,7 +63,6 @@ const board = computed(() => {
   const found = resolveBoard(boardKey.value)
   return found && !found.aggregate ? found : undefined
 })
-const tagSearch = useTagSearchLinks(boardKey)
 const tagWiki = ref<InstanceType<typeof TagWiki>>()
 // Wiki links in the commentary, comments and status reason open the same card as a tag's "?".
 function openWiki(title: string, from: HTMLElement) {
@@ -79,15 +71,10 @@ function openWiki(title: string, from: HTMLElement) {
 }
 provide(openWikiKey, openWiki)
 
-function searchLabel(tag: string, excluded: boolean) {
-  const state = tagSearch.state(tag)
-  if (excluded) return state === -1 ? 'Stop excluding from search' : 'Exclude from search'
-  return state === 1 ? 'Remove from search' : 'Add to search'
-}
-
 const boardName = computed(() => board.value?.label ?? boardKey.value.replaceAll('~', '/'))
 const post = ref<Post>()
 const relationsEmpty = ref(false)
+const infoBlocks = visibleInfoBlocks
 const loading = ref(false)
 const error = ref('')
 // Set when the load failed on the network: the failed loader replaces the Oops tag.
@@ -115,8 +102,6 @@ const image = computed(() => {
   if (!files) return undefined
   return files.sample || (video.value ? undefined : files.full) || files.preview
 })
-const favoriteControl = ref<{ set: (wanted: boolean) => Promise<void> }>()
-const albumControl = ref<{ openPicker: () => Promise<void>; addToIndex: (number: number) => Promise<void> }>()
 // v shows the sample again over a loaded original, until pressed again.
 const preferSample = ref(false)
 const zoom = usePinchZoom(stage, mediaImage, () => post.value?.dimensions.width)
@@ -426,59 +411,6 @@ const tagGroups = computed(() => {
   return groups.filter((group) => group.tags.length)
 })
 
-const age = computed(() => ageOf(post.value?.createdAt))
-// Why a deleted or removed post is gone, from the board. The board may send the
-// reason with the post or only on request, which can cost a request.
-const statusDetail = ref<PostStatusDetail>()
-const statusCard = computed(() => {
-  const name = boardName.value
-  switch (post.value?.state) {
-    case 'deleted': return { title: 'Deleted', fallback: `This post was deleted from ${name}. The board gave no reason.` }
-    case 'banned': return { title: 'Removed', fallback: `This post was taken down from ${name}, for example at an artist's request. The board gave no reason.` }
-    case 'hidden': return { title: 'Hidden', fallback: `${name} does not show this post to you.` }
-    default: return undefined
-  }
-})
-const statusBlocks = computed(() => {
-  const reason = statusDetail.value?.reason?.trim()
-  return reason && board.value ? parseDText(reason, board.value.base, board.value.family) : []
-})
-const statusAge = computed(() => ageOf(statusDetail.value?.createdAt))
-const statusAgeLabel = computed(() => statusDetail.value?.createdAt ? new Date(statusDetail.value.createdAt).toLocaleString() : undefined)
-watch(post, async (value) => {
-  statusDetail.value = value?.statusDetail
-  if (!value || !board.value || value.statusDetail || (value.state !== 'deleted' && value.state !== 'banned')) return
-  const detail = await board.value.statusDetail(value).catch(() => undefined)
-  if (post.value === value) statusDetail.value = detail
-}, { immediate: true })
-const factsOpen = ref(false)
-const factsId = useId()
-const ratingName = computed(() => post.value?.rating ? post.value.rating[0].toUpperCase() + post.value.rating.slice(1) : '')
-// The comments were asked for beside the post; a count that arrives later still shows.
-const comments = shallowRef<PostComments>()
-watch(() => [board.value, post.value?.id, commentsVersion.value] as const, ([selected, id], _, onCleanup) => {
-  let current = true
-  onCleanup(() => { current = false })
-  if (!selected || id === undefined) {
-    comments.value = undefined
-    return
-  }
-  const known = knownComments(selected, id)
-  comments.value = known.value
-  if (!known.known) void loadComments(selected, id).then((value) => { if (current) comments.value = value })
-}, { immediate: true })
-const commentCount = computed(() => visibleCount(comments.value))
-const commentCountText = computed(() => comments.value?.capped ? `${commentCount.value}+` : String(commentCount.value))
-const factsLabel = computed(() => {
-  const value = post.value
-  const parts = [
-    Number.isFinite(value?.votes.score) ? `Score ${value?.votes.score}` : '',
-    commentCount.value ? `${commentCountText.value} ${commentCount.value === 1 ? 'comment' : 'comments'}` : '',
-    value?.rating ? `${value.rating} rating` : ''
-  ].filter(Boolean)
-  return `${parts.join(', ') || 'Details'}. ${factsOpen.value ? 'Hide details' : 'Show details'}`
-})
-const createdLabel = computed(() => post.value?.createdAt ? new Date(post.value.createdAt).toLocaleString() : undefined)
 
 const source = computed(() => {
   try {
@@ -509,7 +441,7 @@ function showInfo() {
 }
 
 watch(compactFavorite, async () => {
-  const element = favoriteDock.value
+  const element = actions.value?.favoriteDock
   if (!element || matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const before = element.getBoundingClientRect()
   element.getAnimations().forEach((animation) => animation.cancel())
@@ -831,10 +763,10 @@ useShortcuts({
     if (!zoomed.value || event.target instanceof HTMLVideoElement) return false
     pan(event)
   },
-  'post-favorite': { when: ready, run: () => { if (!signInFirst()) void favoriteControl.value?.set(true) } },
-  'post-unfavorite': { when: ready, run: () => { if (!signInFirst()) void favoriteControl.value?.set(false) } },
-  'post-album': { when: ready, run: () => { if (!signInFirst()) void albumControl.value?.openPicker() } },
-  'post-album-index': { when: ready, run: (_, digit) => { if (digit && !signInFirst()) void albumControl.value?.addToIndex(digit) } },
+  'post-favorite': { when: ready, run: () => { if (!signInFirst()) void actions.value?.favoriteControl?.set(true) } },
+  'post-unfavorite': { when: ready, run: () => { if (!signInFirst()) void actions.value?.favoriteControl?.set(false) } },
+  'post-album': { when: ready, run: () => { if (!signInFirst()) void actions.value?.albumControl?.openPicker() } },
+  'post-album-index': { when: ready, run: (_, digit) => { if (digit && !signInFirst()) void actions.value?.albumControl?.addToIndex(digit) } },
   'post-album-remove': { when: ready, run: removeFromAlbum },
   'post-native': { when: ready, run: toggleNative },
   'post-original': { when: ready, run: toggleOriginal },
@@ -961,170 +893,50 @@ useShortcuts({
       </Transition>
       <section ref="info" class="post-info" aria-label="Post information" tabindex="-1">
         <h1 class="visually-hidden">Post #{{ post.id }}</h1>
-        <div class="post-tools">
-          <div class="post-size">
-            <button v-if="image && !video" type="button" :aria-label="`${stepAction.label}, ${post.dimensions.width} × ${post.dimensions.height}`" :title="stepAction.label" @click="zoomFromInfo">
-              <img :src="stepAction.icon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
-            </button>
-            <span v-else>{{ post.dimensions.width }} × {{ post.dimensions.height }}</span>
-            <component
-              :is="qualityToggle ? 'button' : 'p'"
-              v-if="quality"
-              class="post-quality"
-              :class="`is-${quality.state}`"
-              :type="qualityToggle ? 'button' : undefined"
-              :role="qualityToggle ? undefined : 'status'"
-              :aria-label="qualityToggle ? `${quality.label}. ${quality.state === 'original' ? 'Show the sample' : 'Show the original'}` : undefined"
-              :title="qualityToggle ? (quality.state === 'original' ? 'Show the sample' : 'Show the original') : undefined"
-              @click="qualityToggle && toggleOriginal()"
-            >
-              <Loader v-if="quality.state === 'loading'" size="0.95rem" />
-              <span v-else class="quality-mark" aria-hidden="true" />
-              {{ quality.label }}
-            </component>
-          </div>
-          <a v-if="full" :href="full" target="_blank" rel="noopener noreferrer">Original file <img :src="downloadIcon" alt=""></a>
-        </div>
-
-        <div class="post-actions" data-spotlight>
-          <button type="button" class="tile-action" :title="titled('Share', 'post-link')" :aria-keyshortcuts="ariaKeys('post-link')" @click="share"><img :src="shareIcon" alt=""> Share</button>
-          <AddToAlbum
-            v-if="auth.user"
-            ref="albumControl"
-            :key="`${auth.user.id}:${boardKey}:${post.id}`"
-            :board="boardKey"
-            :post-id="post.id"
-            visual
-          />
-          <RouterLink v-else :to="signIn" class="tile-action"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
-          <div ref="favoriteDock" class="favorite-dock" :class="{ 'favorite-compact': compactFavorite, 'favorite-hidden': compactFavorite && zoomed }">
-            <ProfileFavorite
-              v-if="auth.user"
-              ref="favoriteControl"
-              :key="`favorite:${auth.user.id}:${boardKey}:${post.id}`"
-              :board="boardKey"
-              :post-id="post.id"
-              :compact="compactFavorite"
-              :synced="Boolean(board?.account?.syncFavorites)"
-              :board-name="boardName"
+        <template v-for="block in infoBlocks" :key="block.id">
+          <template v-if="block.id === 'actions'">
+            <PostInfoTools
+              :post="post"
+              :full="full"
+              :image="image"
+              :video="video"
+              :step-action="stepAction"
+              :quality="quality"
+              :quality-toggle="qualityToggle"
+              @zoom="zoomFromInfo"
+              @toggle-original="toggleOriginal"
             />
-            <RouterLink v-else :to="signIn" :class="compactFavorite ? 'button glass button-icon' : 'tile-action'" aria-label="Sign in to favorite">
-              <img :src="compactFavorite ? compactHeart : heartIcon" alt=""><span v-show="!compactFavorite">Favorite</span>
-            </RouterLink>
-          </div>
-        </div>
-        <p v-if="shareResult" class="share-result" role="status">{{ shareResult }}</p>
+            <PostInfoActions
+              ref="actions"
+              :post-id="post.id"
+              :board-key="boardKey"
+              :board-name="boardName"
+              :sync-favorites="Boolean(board?.account?.syncFavorites)"
+              :compact-favorite="compactFavorite"
+              :zoomed="zoomed"
+              @share="share"
+            />
+            <p v-if="shareResult" class="share-result" role="status">{{ shareResult }}</p>
+          </template>
 
-        <h2 class="grad-type">Information</h2>
-        <ArtistCommentary v-if="board" :board="board" :post-id="post.id" />
-        <div class="post-origin">
-          <a class="origin-board" :href="board?.postUrl(post.id)" target="_blank" rel="noopener noreferrer" :title="`Open on ${boardName}`">
-            <img :src="boardIcon" alt=""><span class="origin-name">{{ boardName }}</span><span class="origin-id">#{{ post.id }}</span>
-          </a>
-          <time v-if="age" class="origin-age" :datetime="post.createdAt" :title="createdLabel">{{ age }}</time>
-        </div>
+          <template v-else-if="block.id === 'information'">
+            <h2 class="grad-type">Information</h2>
+            <ArtistCommentary v-if="board" :board="board" :post-id="post.id" />
+            <PostInfoOrigin :post-id="post.id" :created-at="post.createdAt" :board-name="boardName" :post-url="board?.postUrl(post.id)" />
+            <PostInfoStatus :post="post" :board="board" :board-key="boardKey" :board-name="boardName" />
+            <PostInfoFacts :post="post" :board="board" :source="source" />
+          </template>
 
-        <aside v-if="statusCard" class="status-card" :class="`is-${post.state}`" role="status">
-          <header>
-            <strong>{{ statusCard.title }}</strong>
-            <time v-if="statusAge" :datetime="statusDetail?.createdAt" :title="statusAgeLabel">{{ statusAge }}</time>
-          </header>
-          <DText
-            v-if="statusBlocks.length"
-            class="status-reason"
-            :blocks="statusBlocks"
-            :board="boardKey"
-            :board-base="board?.base"
-            :wiki-href="(title) => board?.wikiUrl(wikiTitle(title)) ?? '#'"
-            @wiki="openWiki"
-          />
-          <p v-else>{{ statusCard.fallback }}</p>
-        </aside>
+          <template v-else-if="block.id === 'relations' && (post.parent !== undefined || post.hasChildren)">
+            <h2 v-show="!relationsEmpty" class="grad-type">Related posts</h2>
+            <PostRelations v-show="!relationsEmpty" :post="post" :board-key="boardKey" :board="board" @empty="relationsEmpty = $event" />
+          </template>
 
-        <div class="post-facts">
-          <button
-            class="button glass button-small facts-pill"
-            type="button"
-            :aria-expanded="factsOpen"
-            :aria-controls="factsId"
-            :aria-label="factsLabel"
-            :title="factsOpen ? 'Hide details' : 'Show details'"
-            @click="factsOpen = !factsOpen"
-          >
-            <span v-if="Number.isFinite(post.votes.score)" class="fact fact-score">
-              <span class="mark mark-score" aria-hidden="true" /><span>{{ post.votes.score }}</span>
-            </span>
-            <span v-if="commentCount" class="fact fact-comments">
-              <span class="mark mark-comment" aria-hidden="true" /><span>{{ commentCountText }}</span>
-            </span>
-            <span v-if="post.rating" class="fact fact-rating" :class="`rating-${post.rating}`">
-              <Icon :name="`rating-${post.rating}`" size="1.65rem" thickness="1.6" />
-            </span>
-            <svg class="facts-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-          </button>
-          <a v-if="source" class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :title="source.href">
-            <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><span class="mark mark-source" role="img" aria-label="Source" />
-          </a>
-        </div>
-        <div :id="factsId" class="facts-detail" :class="{ 'is-open': factsOpen }" :inert="!factsOpen">
-          <div class="facts-clip">
-          <div class="facts-card">
-          <dl class="facts-list">
-            <div v-if="post.rating" class="facts-row">
-              <dt>Rating</dt>
-              <dd :class="`rating-${post.rating}`"><Icon :name="`rating-${post.rating}`" size="1.45rem" thickness="1.6" />{{ ratingName }}</dd>
-            </div>
-            <div v-if="Number.isFinite(post.votes.up) && Number.isFinite(post.votes.down)" class="facts-row">
-              <dt>Votes</dt>
-              <dd>
-                <span class="fact-up" title="Upvotes"><span class="mark mark-score" aria-hidden="true" />{{ post.votes.up }}</span>
-                <span class="fact-down" title="Downvotes"><span class="mark mark-score is-down" aria-hidden="true" />{{ Math.abs(post.votes.down) }}</span>
-              </dd>
-            </div>
-          </dl>
-          <PostCommentList v-if="board && comments" :board="board" :post-id="post.id" :comments="comments" />
-          </div>
-          </div>
-        </div>
-
-        <template v-if="post.parent !== undefined || post.hasChildren">
-          <h2 v-show="!relationsEmpty" class="grad-type">Related posts</h2>
-          <PostRelations v-show="!relationsEmpty" :post="post" :board-key="boardKey" :board="board" @empty="relationsEmpty = $event" />
+          <template v-else-if="block.id === 'tags'">
+            <h2 v-if="tagGroups.length" class="grad-type">Tags</h2>
+            <PostInfoTags :groups="tagGroups" :board-key="boardKey" @wiki="(tag, category, from) => tagWiki?.show(tag, category, from)" />
+          </template>
         </template>
-
-        <h2 v-if="tagGroups.length" class="grad-type">Tags</h2>
-        <section v-for="group in tagGroups" :key="group.key" class="tag-group" :aria-labelledby="`tags-${group.key}`">
-          <h3 :id="`tags-${group.key}`" class="tag-category-title">{{ group.label }}</h3>
-          <ul class="post-tags">
-            <li v-for="tag in group.tags" :key="tag" :class="`tag-${group.key}`">
-              <button
-                class="tag-tool tag-wiki-open"
-                type="button"
-                :aria-label="`${group.key === 'artist' ? 'Artist info' : 'Wiki'}: ${displayTag(tag)}`"
-                :title="group.key === 'artist' ? 'Artist info' : 'Wiki'"
-                aria-haspopup="dialog"
-                @click="tagWiki?.show(tag, group.key, $event.currentTarget as HTMLElement)"
-              ><TagGlyph :name="group.key === 'artist' ? 'info' : 'wiki'" /></button>
-              <RouterLink class="tag-name" :to="galleryLink(boardKey, { tags: tag })">{{ displayTag(tag) }}</RouterLink>
-              <span class="tag-tools">
-                <RouterLink
-                  class="tag-tool"
-                  :class="{ 'is-on': tagSearch.state(tag) === 1 }"
-                  :to="tagSearch.link(tag, false)"
-                  :aria-label="`${searchLabel(tag, false)}: ${displayTag(tag)}`"
-                  :title="searchLabel(tag, false)"
-                ><TagGlyph name="add" /></RouterLink>
-                <RouterLink
-                  class="tag-tool"
-                  :class="{ 'is-on': tagSearch.state(tag) === -1 }"
-                  :to="tagSearch.link(tag, true)"
-                  :aria-label="`${searchLabel(tag, true)}: ${displayTag(tag)}`"
-                  :title="searchLabel(tag, true)"
-                ><TagGlyph name="exclude" /></RouterLink>
-              </span>
-            </li>
-          </ul>
-        </section>
       </section>
       <TagWiki ref="tagWiki" :board="board" :board-key="boardKey" />
     </template>
@@ -1304,11 +1116,6 @@ useShortcuts({
 }
 .fit-enter-active, .fit-leave-active { transition: opacity 260ms var(--gallery-ease); }
 .fit-enter-from, .fit-leave-to { opacity: 0; }
-.favorite-hidden {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
 .stage-message {
   display: grid;
   justify-items: center;
@@ -1334,231 +1141,13 @@ useShortcuts({
   margin-block: 1.65rem 0.9rem;
   font-size: clamp(1.55rem, 5vw, 1.85rem);
 }
-.post-tools {
-  display: flex;
-  justify-content: space-between;
-  align-items: start;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-.post-tools { color: hsl(var(--primary-light)); }
-.post-size { display: grid; gap: 0.3rem; }
-.post-quality {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 1rem;
-  margin: 0;
-  color: hsl(var(--text-muted));
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-.post-quality.is-original { color: hsl(var(--primary-text)); }
-/* A hollow ring for a reduced version, a lit dot for the original. */
-.quality-mark {
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-inline: 0.225rem;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px currentColor;
-  flex: none;
-}
-.is-original .quality-mark {
-  background: radial-gradient(circle at 50% 35%, hsl(var(--lux)), hsl(var(--primary-dark)));
-  box-shadow: 0 0 0.45rem 0.05rem hsl(var(--primary-dark) / 65%);
-}
-.post-tools button, .post-tools a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  background: transparent;
-  border: 0;
-  color: inherit;
-  font-weight: 700;
-  padding: 0;
-  text-decoration: none;
-}
-.post-tools a:hover, .post-tags a:hover { text-decoration: underline; }
-/* The quality line as a button keeps its paragraph type, not the button's. */
-.post-tools button.post-quality { gap: 0.45rem; margin: 0; color: hsl(var(--text-muted)); font-size: 0.78rem; font-weight: 600; cursor: pointer; }
-.post-tools button.post-quality.is-original { color: hsl(var(--primary-text)); }
-.post-tools button.post-quality:is(:hover, :focus-visible) { text-decoration: underline; }
-.post-actions {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  justify-items: center;
-  align-items: start;
-  gap: 0.5rem;
-  margin-block-start: 1.25rem;
-}
-.post-actions .tile-action { text-align: center; }
-.post-actions :deep(input), .post-actions :deep(select) { max-width: 100%; }
-.favorite-dock, .post-actions :deep(.add-to-album) { min-width: 0; }
-.post-tags {
-  padding: 0;
-  list-style: none;
-}
-/* Where the post lives, then its standing and source, in two lines. */
-.post-origin, .post-facts {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.9rem;
-}
-.post-facts { margin-block-start: 0.75rem; }
-.origin-board {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.55rem;
-  min-width: 0;
-  color: inherit;
-  font-weight: 700;
-  text-decoration: none;
-}
-.origin-board img { align-self: center; width: 1.3rem; flex: none; }
-.origin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.origin-id { flex: none; color: hsl(var(--text-muted) / 70%); font-size: 0.8rem; font-weight: 700; }
-.origin-board:is(:hover, :focus-visible) .origin-name { text-decoration: underline; }
-.origin-age { flex: none; color: hsl(var(--neutral-light)); font-size: 0.85rem; font-weight: 600; }
-/* Why the board no longer shows this post. */
-.status-card {
-  --_ink: hsl(var(--neutral-light));
-  margin-block-start: 0.75rem;
-  padding: 0.7rem 0.9rem;
-  border-radius: var(--radius-s);
-  background: rgb(233 101 113 / 20%);
-  color: var(--_ink);
-  font-size: 0.88rem;
-}
-.status-card header { display: flex; align-items: baseline; gap: 0.45rem; }
-.status-card strong { color: hsl(var(--primary-text)); font-size: 0.95rem; }
-.status-card time { color: #fff; font-size: 0.95rem; font-weight: 600; }
-.status-card p, .status-card .status-reason { margin: 0.3rem 0 0; }
-/* The glass pill keeps its width; the source gives way and loses the start of its domain. */
-.facts-pill { --_fill: hsl(var(--compl) / 45%); flex: none; gap: 0.9rem; padding-inline: 0.9rem 0.7rem; }
-.fact { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; }
-.fact-score { color: var(--tag-character); }
-.fact-rating { --chip: var(--rating-safe); color: hsl(var(--chip)); }
-/* The button's icon rule would shrink the glyph to the text size. */
-.fact-rating svg { width: 1.35rem; height: 1.35rem; }
-.fact-rating.rating-sensitive, .facts-card .rating-sensitive { --chip: var(--rating-sensitive); }
-.fact-rating.rating-questionable, .facts-card .rating-questionable { --chip: var(--rating-questionable); }
-.fact-rating.rating-explicit, .facts-card .rating-explicit { --chip: var(--rating-explicit); }
-.facts-chevron {
-  width: 1.1rem;
-  height: 1.1rem;
-  margin-inline-start: -0.35rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform var(--dur-snap, 0.15s);
-}
-.facts-pill[aria-expanded='true'] .facts-chevron { transform: rotate(180deg); }
-/* An icon painted in the surrounding text colour. */
-.mark {
-  display: inline-block;
-  width: 1.1rem;
-  height: 1.1rem;
-  flex: none;
-  background: currentColor;
-  -webkit-mask: var(--mark) center / contain no-repeat;
-  mask: var(--mark) center / contain no-repeat;
-}
-.mark-score { --mark: url('@/assets/gallery/score.svg'); }
-.mark-source { --mark: url('@/assets/gallery/source.svg'); }
-.mark-comment { --mark: url('@/assets/gallery/comment.svg'); }
-.mark.is-down { transform: scaleY(-1); }
-/* The card grows below the pill so the source link stays in view. The height
-   animates as a grid row; the padding lives inside the clip so it grows with it,
-   and the rows fade and rise in a beat after the space opens, and fade out first. */
-.facts-detail {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--dur-glide) var(--ease-out-soft);
-}
-.facts-detail.is-open { grid-template-rows: 1fr; }
-/* The clip reaches 0.75rem past the column on each side, with the content
-   padded back in, so the glow of a lit control at the edge (the comment send
-   button) is not cut off while the text stays aligned. */
-.facts-clip { min-height: 0; margin-inline: -0.75rem; padding-inline: 0.75rem; overflow: hidden; contain: layout; }
-.facts-list { margin: 0; }
-.facts-card {
-  margin: 0;
-  padding-block-start: 0.75rem;
-  opacity: 0;
-  transform: translateY(-0.3rem);
-  transition: opacity var(--dur-snap) linear, transform var(--dur-snap) linear;
-}
-.facts-detail.is-open .facts-card {
-  opacity: 1;
-  transform: none;
-  transition: opacity var(--dur-glide) var(--ease-out-soft) 60ms, transform var(--dur-glide) var(--ease-out-soft) 60ms;
-}
-.facts-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.3rem; font-size: 0.85rem; }
-.facts-row dt { color: hsl(var(--text-muted)); font-weight: 600; }
-.facts-row dd { display: inline-flex; align-items: center; gap: 1rem; margin: 0; font-weight: 700; }
-.facts-row dd[class*='rating-'] { gap: 0.4rem; color: hsl(var(--chip, var(--rating-safe))); }
-.fact-up, .fact-down { display: inline-flex; align-items: center; gap: 0.3rem; }
-.fact-up { color: var(--tag-character); }
-.fact-down { color: hsl(var(--primary-dark)); }
-@media (prefers-reduced-motion: reduce) { .facts-detail, .facts-card, .facts-detail.is-open .facts-card { transition: none; } }
-.facts-source {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex: 0 1 auto;
-  min-width: 0;
-  color: hsl(var(--primary-light));
-  font-weight: 600;
-  text-decoration: none;
-}
-.facts-source:is(:hover, :focus-visible) .facts-source-text { text-decoration: underline; }
-/* Right-to-left puts the ellipsis at the start; bdi keeps the domain itself in order. */
-.facts-source-text { min-width: 0; overflow: hidden; direction: rtl; text-overflow: ellipsis; white-space: nowrap; }
-.tag-group + .tag-group { margin-block-start: 1rem; }
-.tag-group .tag-category-title { margin-block-end: 0.2rem; }
-.post-tags { margin: 0; }
-.post-tags li { display: flex; align-items: center; gap: 0.35rem; margin-block: 0.15rem; }
-.post-tags .tag-name { flex: 1; min-width: 0; padding-block: 0.25rem; text-decoration: none; font-weight: 700; overflow-wrap: anywhere; }
-/* Wiki before the name, add and exclude after it: quiet beside the tag,
-   clear on its row's hover. */
-.tag-tools { display: flex; flex: none; gap: 0.1rem; }
-.tag-tool {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 1.7rem;
-  height: 1.7rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: hsl(var(--neutral-light) / 72%);
-  font-size: 1.05rem;
-  text-decoration: none;
-  opacity: 0.8;
-  cursor: pointer;
-  transition: opacity 150ms, background-color 150ms, color 150ms;
-}
-.tag-wiki-open { margin-inline-start: -0.35rem; }
-/* A finger-sized target without spacing the rows apart. */
-.tag-tool::before { content: ''; position: absolute; inset: -0.3rem -0.05rem; }
-.post-tags li:is(:hover, :focus-within) .tag-tool { opacity: 1; }
-.tag-tool:is(:hover, :focus-visible) { background: var(--layer-hover); color: hsl(var(--neutral-light)); }
-.tag-tool.is-on { opacity: 1; background: var(--fill-tint); color: hsl(var(--primary-text)); }
-@media (hover: none) { .tag-tool { opacity: 1; } }
 a { color: inherit; }
-.detail-more, .favorite-compact {
+.detail-more {
   position: fixed;
   z-index: 980;
   bottom: calc(var(--safe-bottom) + 2.625rem);
+  left: max(1.375rem, env(safe-area-inset-left));
 }
-.detail-more { left: max(1.375rem, env(safe-area-inset-left)); }
-.favorite-compact { right: max(1.375rem, env(safe-area-inset-right)); }
 .dock-action-enter-active, .dock-action-leave-active {
   transition: opacity 210ms var(--gallery-ease), transform 260ms var(--gallery-ease);
 }

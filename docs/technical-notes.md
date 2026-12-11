@@ -1878,7 +1878,7 @@ button.
 
 ## Post viewer customization (plan)
 
-**Status (2026-12-11): agreed scope, nothing built.** The post page
+**Status (2026-12-11): agreed scope; step 1 built (branch `viewer-blocks`).** The post page
 (`pages/posts/[board]/[id].vue`, ~1600 lines) becomes a set of movable blocks
 with one saved configuration. How it looks in settings is decided separately,
 in the preferences overhaul. This entry fixes what the viewer supports.
@@ -1930,3 +1930,17 @@ image.
 
 **Possible upgrade, not planned now.** Group general tags by taxonomy. The
 taxonomy exists only on the experimental branch; revisit when it lands.
+
+**Step 1: blocks (2026-12-11).** `[id].vue` (1600 → ~1190 lines) draws the
+information column from `modules/postViewer.ts` (`visibleInfoBlocks`: ids
+`actions`, `information`, `relations`, `tags`, saved as `tanaka-post-viewer`
+in localStorage, merged with the known blocks on read). The parts are
+`postInfoTools`, `postInfoActions` (exposes the album and favorite controls and
+the dock for the page's shortcuts), `postInfoOrigin`, `postInfoStatus`,
+`postInfoFacts` (owns the comments read and the open state) and `postInfoTags`
+(emits `wiki`), each with its own scoped CSS moved unchanged. Headings stay in
+the page, so a block moves together with its heading. No user interface and no
+change in what is drawn at the default order. **Verified:** typecheck and
+build. **Not checked in a browser:** that the column looks and behaves as
+before (facts card open/close, comment glows at the clip edge, favorite dock
+on a phone, tag tools, status card on a deleted post).
