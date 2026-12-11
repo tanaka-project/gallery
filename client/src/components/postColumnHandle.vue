@@ -80,11 +80,12 @@ function key(event: KeyboardEvent) {
 
 <style scoped>
 /* A grid item over the gap beside the column. It is sticky and only part of
-   the window tall, so it stays in reach however long the information gets;
+   the window tall, so it stays in reach however long the information gets, and nine tenths
+   of the window under the header, so its ends are not mistaken for gaps;
    the line shows on hover, focus and drag. */
 .column-handle {
   --_grip: 1.25rem;
-  --_height: 40svh;
+  --_height: calc((100svh - var(--header-height)) * 0.9);
   position: sticky;
   top: calc(var(--header-height) + (100svh - var(--header-height) - var(--_height)) / 2);
   grid-row: 1;

@@ -1979,7 +1979,7 @@ reload. Not checked in a browser: the grid and the grip, `below` under the
 header, whether the zoomed image follows a column resize, and Cmd+wheel.
 
 **Step 2 follow-up (2026-12-11).** The grip is a sticky grid item over the gap
-(40svh tall, centred in the window under the header, its own row and column
+(90% of the window under the header tall, centred in it, its own row and column
 placed by hand next to the stage and the information), so it stays in reach
 beside a long column. The stage under `below` is pulled up by the header's
 height (cancelling the page's top padding), with the same height as padding
