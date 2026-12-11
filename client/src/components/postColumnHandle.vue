@@ -71,22 +71,29 @@ function key(event: KeyboardEvent) {
 </template>
 
 <style scoped>
-/* Sits in the gap between the columns; the line shows on hover, focus and drag. */
+/* A grid item over the gap beside the column. It is sticky and only part of
+   the window tall, so it stays in reach however long the information gets;
+   the line shows on hover, focus and drag. */
 .column-handle {
   --_grip: 1.25rem;
-  position: absolute;
-  inset-block: 0;
+  --_height: 40svh;
+  position: sticky;
+  top: calc(var(--header-height) + (100svh - var(--header-height) - var(--_height)) / 2);
+  grid-row: 1;
+  align-self: start;
   width: var(--_grip);
+  height: var(--_height);
+  z-index: 2;
   cursor: col-resize;
   touch-action: none;
   outline: none;
 }
-.column-handle.is-right { right: calc(1rem + var(--info-width) + 0.5rem - var(--_grip) / 2); }
-.column-handle.is-left { left: calc(1rem + var(--info-width) + 0.5rem - var(--_grip) / 2); }
+.column-handle.is-right { grid-column: 2; justify-self: start; margin-inline-start: calc(-0.5rem - var(--_grip) / 2); }
+.column-handle.is-left { grid-column: 1; justify-self: end; margin-inline-end: calc(-0.5rem - var(--_grip) / 2); }
 .column-handle::after {
   content: '';
   position: absolute;
-  inset-block: 0.5rem;
+  inset-block: 0;
   inset-inline: calc(50% - 1.5px);
   border-radius: 1.5px;
   background: hsl(var(--primary-light) / 70%);
@@ -94,6 +101,5 @@ function key(event: KeyboardEvent) {
   transition: opacity 150ms;
 }
 .column-handle:is(:hover, :focus-visible, .is-dragging)::after { opacity: 1; }
-@media (hover: none) { .column-handle { display: none; } }
-@media (max-width: 1024px) { .column-handle { display: none; } }
+@media (hover: none), (max-width: 1024px) { .column-handle { display: none; } }
 </style>

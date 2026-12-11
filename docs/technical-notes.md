@@ -1977,3 +1977,13 @@ cannot scroll from over the stage. No user interface yet; try it with
 `localStorage['tanaka-post-viewer']` (`side`, `width`, `wheelZoom`) and a
 reload. Not checked in a browser: the grid and the grip, `below` under the
 header, whether the zoomed image follows a column resize, and Cmd+wheel.
+
+**Step 2 follow-up (2026-12-11).** The grip is a sticky grid item over the gap
+(40svh tall, centred in the window under the header, its own row and column
+placed by hand next to the stage and the information), so it stays in reach
+beside a long column. The stage under `below` is pulled up by the header's
+height (cancelling the page's top padding), with the same height as padding
+inside, so the black and the glow run under the header while the picture keeps
+to the part below it. The Yab tab could not open the self-signed LAN dev server
+(no answer), so neither change was seen rendered; the cause of the earlier gap
+and of the stage covering the information was not found by looking at it.

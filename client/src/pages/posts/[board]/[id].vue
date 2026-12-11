@@ -1170,8 +1170,11 @@ a { color: inherit; }
     padding-inline: 1rem;
   }
   .post-detail.layout-left { grid-template-columns: var(--info-width) minmax(0, 1fr); }
-  .layout-left .post-stage { grid-column: 2; grid-row: 1; }
-  .layout-left .post-info { grid-column: 1; grid-row: 1; }
+  /* Placed by hand, so the grip can share their row without moving them. */
+  .post-stage { grid-column: 1; grid-row: 1; }
+  .post-info { grid-column: 2; grid-row: 1; }
+  .layout-left .post-stage { grid-column: 2; }
+  .layout-left .post-info { grid-column: 1; }
   .post-stage {
     align-self: start;
     position: sticky;
@@ -1184,9 +1187,16 @@ a { color: inherit; }
   .post-info { scroll-margin-top: calc(var(--header-height) + 1rem); }
   /* The information under the stage, which fills the window's width. */
   .post-detail.layout-below { display: block; padding-inline: 0; }
+  .layout-below .post-stage, .layout-below .post-info { grid-column: auto; grid-row: auto; }
+  /* Pulled up under the header (cancelling the page's padding for it), so the
+     black and the glow run to the top edge; the picture keeps to the part
+     below the header. */
   .layout-below .post-stage {
+    box-sizing: border-box;
     position: relative;
-    min-height: calc(100svh - var(--header-height));
+    margin-block-start: calc(-1 * (var(--header-height) + var(--safe-top)));
+    padding-block-start: var(--header-height);
+    min-height: 100svh;
     border-radius: 0;
   }
   .layout-below .post-stage > img, .layout-below .post-stage > video { max-height: calc(100svh - var(--header-height)); }
