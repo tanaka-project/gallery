@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { preferences } from '@/modules/interfaceSettings'
 
-const switches = ['system', 'on', 'off'] as const
-const motionOptions = ['system', 'full', 'reduced', 'none'] as const
+const switches = ['off', 'system', 'on'] as const
+const motionOptions = ['none', 'reduced', 'system', 'full'] as const
 const motions = {
   system: 'Follow the motion preference on this device.',
   full: 'Show transitions, springs and animated effects.',
@@ -32,7 +32,7 @@ const effects = [
           <strong>{{ effect.label }}</strong>
           <p>{{ effect.help }}</p>
         </div>
-        <PreferenceChoice v-model="preferences[effect.key]" :label="effect.label" :options="[true, false]" />
+        <PreferenceChoice v-model="preferences[effect.key]" :label="effect.label" :options="[false, true]" />
       </div>
     </div>
     <h3>Motion</h3>
