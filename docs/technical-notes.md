@@ -1880,17 +1880,18 @@ button.
 
 The profile popout and mobile Home sheet now open Preferences for both guests
 and members. A guest can open the desktop popout even when sync needs no
-attention. Preferences no longer appears in the main route list. The four
-sections use URL fragments so existing account and storage links still select
-the right panel.
+attention. Preferences no longer appears in the main route list. The vertical category list sits beside the content above 1024 px.
+On smaller screens the bare route shows the list and each fragment opens
+a detail with a Preferences link back. Gallery controls remain in the gallery.
+Checked in Chrome at 1025 and 1360 px (mouse and Enter) and 320 px
+(simulated touch), including the mobile search pill and return to gallery
+with the query intact. No physical device check.
 
-- Post viewer (default, #viewer) pairs a clickable desktop schematic with
+- Post viewer (desktop default, #viewer) pairs a clickable desktop schematic with
   Layout, Stage, Blocks, Actions, Information, Related and Tags controls.
   Reordering uses buttons so touch and keyboard have the same options.
   The preview uses the bundled avatar and makes no board requests. Reset
   requires confirmation and only affects the viewer.
-- Gallery (#gallery) reuses GalleryAppearance for session grid size and
-  shape, hover details and rating blur.
 - Boards (#boards) keeps board management, accounts and favorite sync.
 - Offline (#offline) keeps the existing storage and sync controls.
 

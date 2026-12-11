@@ -142,7 +142,8 @@ const paletteRows = computed<Row[]>(() => {
     id: 'square', group: 'Settings and help', label: square.value ? 'Original preview shapes' : 'Square previews', aliases: 'appearance crop',
     run: act(() => { square.value = !square.value })
   })
-  rows.push({ id: 'preferences', group: 'Settings and help', label: 'Preferences', detail: 'Post viewer', aliases: 'settings layout', run: act(() => router.push({ name: 'profile/preference' })) })
+  rows.push({ id: 'preferences', group: 'Settings and help', label: 'Preferences', aliases: 'settings layout', run: act(() => router.push({ name: 'profile/preference' })) })
+  rows.push({ id: 'viewer-settings', group: 'Settings and help', label: 'Post viewer', detail: 'Preferences', aliases: 'settings layout', run: act(() => router.push({ name: 'profile/preference', hash: '#viewer' })) })
   rows.push({ id: 'boards-settings', group: 'Settings and help', label: 'Boards and accounts', detail: 'Preferences', aliases: 'settings', run: act(() => router.push({ name: 'profile/preference', hash: '#boards' })) })
   rows.push({ id: 'help', group: 'Settings and help', label: 'Help', run: act(() => router.push({ name: 'help' })) })
   return rows

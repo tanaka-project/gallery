@@ -7,34 +7,41 @@ meta:
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
+const compact = useMediaQuery('(max-width: 1024px)')
 const sections = [
-  { hash: '#viewer', label: 'Post viewer' },
-  { hash: '#gallery', label: 'Gallery' },
-  { hash: '#boards', label: 'Boards' },
-  { hash: '#offline', label: 'Offline' }
+  { hash: '#viewer', label: 'Post viewer', icon: 'page-posts' },
+  { hash: '#boards', label: 'Boards & accounts', icon: 'page-boards' },
+  { hash: '#offline', label: 'Offline', icon: 'page-storage' }
 ]
-const current = computed(() => sections.find(item => item.hash === route.hash) ?? sections[0])
+const selected = computed(() => sections.find(item => item.hash === route.hash))
+const current = computed(() => selected.value ?? sections[0])
 </script>
 
 <template>
-  <article class="page preferences">
+  <article class="page page-wide preferences">
     <header class="page-header">
-      <h1 class="page-title grad-type">Preferences</h1>
-      <nav v-thumb="'[aria-current=location]'" class="segmented" aria-label="Preferences">
-        <RouterLink v-for="item in sections" :key="item.hash" :to="{ name: 'profile/preference', hash: item.hash }"
-          :aria-current="current === item ? 'location' : undefined">{{ item.label }}</RouterLink>
-      </nav>
+      <RouterLink v-if="compact && selected" class="back-link" :to="{ name: 'profile/preference' }">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M11 3 5 9l6 6" />
+        </svg>
+        Preferences
+      </RouterLink>
+      <h1 v-else class="page-title grad-type">Preferences</h1>
     </header>
-    <ViewerSettings v-if="current.hash === '#viewer'" />
-    <div v-else class="settings-column">
-      <section v-if="current.hash === '#gallery'">
-        <h2 class="section-title">Gallery</h2>
-        <div class="card"><GalleryAppearance /></div>
-        <p class="page-subtitle">Thumbnail size and shape apply to all grids in this tab.</p>
-      </section>
+    <nav v-if="!compact || !selected" aria-label="Preferences" data-spotlight>
+      <RouterLink v-for="item in sections" :key="item.hash" class="nav-link" active-class="" exact-active-class=""
+        :to="{ name: 'profile/preference', hash: item.hash }"
+        :aria-current="!compact && current === item ? 'location' : undefined">
+        <Icon :name="item.icon" thickness="1.6" />
+        {{ item.label }}
+      </RouterLink>
+    </nav>
+    <div v-if="!compact || selected" class="content">
+      <ViewerSettings v-if="current.hash === '#viewer'" />
       <BoardSettings v-else-if="current.hash === '#boards'" />
       <OfflineSettings v-else />
     </div>
@@ -42,10 +49,35 @@ const current = computed(() => sections.find(item => item.hash === route.hash) ?
 </template>
 
 <style scoped>
-.preferences { width: min(100%, 66rem); }
-.page-header { gap: 1.25rem; justify-items: center; grid-template-columns: minmax(0, 1fr); }
-nav { width: min(100%, 36rem); box-sizing: border-box; }
-.preferences nav.segmented > a { padding-inline: 0.15rem; font-size: clamp(0.7rem, 3vw, 0.86rem); }
-.settings-column { max-width: 40rem; margin-inline: auto; }
-.page-subtitle { margin-top: 1rem; }
+.preferences {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  column-gap: 2rem;
+  align-items: start;
+}
+.page-header { grid-column: 1 / -1; }
+nav {
+  display: grid;
+  gap: 0.3rem;
+  position: sticky;
+  top: calc(var(--header-height) + 1rem);
+}
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-inline: 0.8rem;
+  min-height: var(--size-l);
+  font-weight: 700;
+  border-radius: 999px;
+}
+.nav-link[aria-current] { color: hsl(var(--primary-light)); }
+.icon { width: 1.4rem; height: 1.4rem; }
+.content > :is(#boards, #offline) { max-width: 40rem; }
+@media (max-width: 1024px) {
+  .preferences { grid-template-columns: minmax(0, 1fr); }
+  nav { position: static; }
+  .nav-link { min-height: 3.25rem; font-size: 1.1rem; }
+  .back-link { min-height: 2.75rem; }
+}
 </style>
