@@ -46,14 +46,17 @@ watch(() => props.signature, async () => {
 </template>
 
 <style scoped>
-/* Room around the tiles for the current post's frame, which reaches past its tile. */
+/* Room around the tiles for the current post's frame, which reaches past its tile.
+   On the left it is only as much as the frame reaches past the tile's footprint,
+   and the row is pulled out by the same, so the first tile lines up with the text. */
 .cx-scroll {
   --fs: 0px;
   --fe: 0px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  padding: 0.45rem;
+  padding: 0.45rem 0.45rem 0.45rem 0.25rem;
+  margin-inline-start: -0.25rem;
   mask-image: linear-gradient(to right, transparent, #000 var(--fs), #000 calc(100% - var(--fe)), transparent);
 }
 .cx-scroll::-webkit-scrollbar { display: none; }

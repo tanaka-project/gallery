@@ -2043,3 +2043,10 @@ blurred ratings) and a real Danbooru post (a child with one sibling) with the
 option on. **Not checked:** a real post that is both with several siblings and
 children, a phone and touch scrolling, keyboard focus on tiles in a scrolled
 row, the second row's duplicate current post for screen readers.
+
+**Step 5 follow-up (2026-12-11).** The first tile's outer edge lines up with the
+summary text and the section heading (both at x 41 in the dev matrix): the
+box's padding is gone and each row is pulled out by the 0.25 rem it keeps for
+the current post's frame. Where the current post is the first tile, its frame
+reaches about 4 px left of the text; its tile stays in the column of the tiles
+above and below.

@@ -158,7 +158,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
       <button type="button" class="button button-small" @click="load">Try again</button>
     </p>
 
-    <div v-if="!failed && mode === 'compact'" class="rel-box">
+    <div v-if="!failed && mode === 'compact'" class="rel-box cx-box">
       <div class="rel cx" :class="`is-${role}`">
         <RelationRow v-for="row in compactRows" :key="row.key" :label="row.label" :signature="row.items.map((item) => item.key).join()">
           <li v-for="item in row.items" :key="item.key" class="cx-item" :data-current="item.current ? '' : undefined">
@@ -424,6 +424,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
 /* Compact: smaller tiles, each with its role as a thin outline. The current
    post keeps the diagram's frame, on a lighter plate. */
 .cx { --size: 4.5rem; --outline: 2px; }
+.rel-box.cx-box { padding: 0; }
 .cx-item { flex: none; }
 /* The same footprint as an outlined tile, so a row's tiles line up. */
 .cx .rel-current { margin: var(--outline); }
