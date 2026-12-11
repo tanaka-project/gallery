@@ -2240,13 +2240,6 @@ loaded so they never compete with it. No ghosts while zoomed or with reduced mot
   the list and nothing moved when stepping from such a post. `.stage-message`
   now has `grid-area: 1 / 1` as the picture has, or it would have fallen to a
   second row beside the ghosts.
-  The mark's fall plays when a failed `Loader` mounts, so a ghost and the
-  main mark that replaces it after landing would each play it (the heap
-  collapsing and falling again at the landing). `Loader` and `LoaderStatus`
-  have a `still` prop that goes straight to the fallen heap (the reduced
-  motion path); ghosts always use it, and the main mark does while
-  `arrivedByStep` is set (from before the route change until the track is back
-  in the middle). A post opened any other way still plays the fall.
 - **Original first.** While a step slides, `deferOriginal` keeps the sample on
   the stage (`originalAtOnce` is empty); `releaseOriginal` then decodes the
   original in an `Image` (with `originalLoading`, so the progress line and the
