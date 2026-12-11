@@ -8,7 +8,7 @@ meta:
 
 <script setup lang="ts">
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
-import { computed, inject, onBeforeUnmount, provide, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -39,6 +39,8 @@ import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
 import { factsMode, infoColumnWidth, infoSide, originalFirst, relationsMode, stageGlow, tagOrder, tagSearchTools, visibleActions, zoomDial, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
 import PostColumnHandle from '@/components/postColumnHandle.vue'
+// Temporary: a plain form for trying the viewer settings. Only in development; delete with its file.
+const ViewerSettings = import.meta.env.DEV ? defineAsyncComponent(() => import('@/devtools/ViewerSettings.vue')) : undefined
 import PostInfoTools from '@/components/postInfoTools.vue'
 import PostFavoriteFloat from '@/components/postFavoriteFloat.vue'
 import PostInfoActions from '@/components/postInfoActions.vue'
@@ -805,6 +807,7 @@ useShortcuts({
     :class="[`layout-${infoSide}`, { 'is-detail': inDetails }]"
     :style="{ '--info-width': `${infoColumnWidth}rem` }"
   >
+    <component :is="ViewerSettings" v-if="ViewerSettings" />
     <section
       ref="stage"
       class="post-stage"

@@ -200,3 +200,21 @@ export const actions = computed<ActionItem[]>({
 })
 /** The ids to draw, in order. */
 export const visibleActions = computed(() => actions.value.filter((action) => action.visible).map((action) => action.id))
+
+/** All blocks in their saved order, hidden ones included (the settings list them). */
+export const infoBlocks = computed<InfoBlock[]>({
+  get: () => mergeInfoBlocks(config.value.blocks),
+  set: (list) => { config.value.blocks = mergeInfoBlocks(list) }
+})
+
+/** Back to the defaults. */
+export function resetPostViewer() {
+  config.value = {
+    version: 1,
+    blocks: defaultInfoBlocks.map((block) => ({ ...block })),
+    side: 'right',
+    width: infoWidth.default,
+    wheelZoom: 'auto',
+    options: {}
+  }
+}
