@@ -41,7 +41,7 @@ interface PostViewerConfig {
   /** Width of the side column, in rem. */
   width: number
   wheelZoom: WheelZoom
-  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode; tagOrder?: string[]; tagTools?: boolean }
+  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode; tagOrder?: string[]; tagTools?: boolean; zoomDial?: boolean; originalFirst?: boolean; stageGlow?: boolean }
 }
 
 const config = useLocalStorage<PostViewerConfig>('tanaka-post-viewer', {
@@ -137,4 +137,22 @@ export const tagOrder = computed<string[]>({
 export const tagSearchTools = computed<boolean>({
   get: () => config.value.options?.tagTools !== false,
   set: (value) => { config.value.options = { ...config.value.options, tagTools: value } }
+})
+
+/** The dial that appears over the picture while zooming. */
+export const zoomDial = computed<boolean>({
+  get: () => config.value.options?.zoomDial !== false,
+  set: (value) => { config.value.options = { ...config.value.options, zoomDial: value } }
+})
+
+/** Show the original file as soon as the post opens, without the sample first. */
+export const originalFirst = computed<boolean>({
+  get: () => config.value.options?.originalFirst === true,
+  set: (value) => { config.value.options = { ...config.value.options, originalFirst: value } }
+})
+
+/** The soft light of the picture's colours behind it, and its grain. */
+export const stageGlow = computed<boolean>({
+  get: () => config.value.options?.stageGlow !== false,
+  set: (value) => { config.value.options = { ...config.value.options, stageGlow: value } }
 })

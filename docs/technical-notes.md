@@ -2070,3 +2070,22 @@ grouping of the general tags remains a possible upgrade (see the plan).
 with the buttons off (35 wiki buttons, no search buttons) and an order with an
 unknown key. **Not checked:** a phone, `post-tags` shortcut with the buttons off
 (it focuses the first tag link, which is the name).
+
+**Step 7: stage options (2026-12-11).** Three more entries in `options`
+(`modules/postViewer.ts`): `zoomDial` (default on; off stops drawing the dial,
+its shade and its readout, while the zoom itself and the cursor are untouched:
+the cursor hides only under a dial that is drawn), `originalFirst` (default
+off; the stage shows the post's original file at once and the sample is not
+requested; a post without a separate original, or a video, is unchanged; the
+`v` key still switches to the sample and back) and `stageGlow` (default on; off
+leaves out the glow and grain layers). The glow is still computed in the
+background with the layers gone, because `copyImage` uses its result as the
+check that the board sends CORS headers. **Checked in Yab** (Danbooru post
+7942847): with all three set, the image's `src` is the original, only the
+original was fetched (no `sample-` file in the resource timings), the quality
+line says "Original", neither glow nor grain is in the DOM, and a Ctrl+wheel
+zoom zoomed the image with no dial or readout and the cursor left alone; with
+the defaults the sample loads, both layers exist and the dial and readout
+appear. **Not checked:** copying the image with the glow off, an original that
+fails to load (the stage would show the failed state instead of falling back to
+the sample), a very large original on a slow connection, a phone.

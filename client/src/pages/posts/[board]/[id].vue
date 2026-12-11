@@ -37,7 +37,7 @@ import actualSizeIcon from '@/assets/gallery/actual-size.svg'
 import TagWiki from '@/components/tagWiki.vue'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
-import { factsMode, infoColumnWidth, infoSide, relationsMode, tagOrder, tagSearchTools, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
+import { factsMode, infoColumnWidth, infoSide, originalFirst, relationsMode, stageGlow, tagOrder, tagSearchTools, zoomDial, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
 import PostColumnHandle from '@/components/postColumnHandle.vue'
 import PostInfoTools from '@/components/postInfoTools.vue'
 import PostFavoriteFloat from '@/components/postFavoriteFloat.vue'
@@ -186,13 +186,15 @@ function imageDoubleClick(event: MouseEvent) {
 // readout's centre in the stage.
 const dial = ref<{ x: number; y: number; onPointer: boolean; native?: number; max: number; from: number }>()
 const dialVisible = ref(false)
+// Hidden by the viewer's settings, the dial still tracks the zoom; it is just not drawn.
+const dialShown = computed(() => zoomDial.value && dialVisible.value)
 const dialReadout = computed(() => readoutOf(zoom.scale.value, dial.value?.native))
 // The cursor hides at once under the readout but comes back only once the
 // dial's leaving (about 560ms, see .dial-anchor-leave-active) is three
 // quarters done, so it does not pop up over a dial still on screen.
 const cursorHidden = ref(false)
 let cursorTimer: ReturnType<typeof setTimeout> | undefined
-watch(() => dialVisible.value && Boolean(dial.value?.onPointer), (hide) => {
+watch(() => dialShown.value && Boolean(dial.value?.onPointer), (hide) => {
   clearTimeout(cursorTimer)
   if (hide) cursorHidden.value = true
   else cursorTimer = setTimeout(() => { cursorHidden.value = false }, 420)
@@ -302,7 +304,10 @@ watch([() => zoomed.value || originalRequested.value, full, preferSample], async
 
 // Which version the stage shows, for the progress line over the stage and
 // the note under the resolution.
-const displayed = computed(() => preferSample.value ? image.value : sharp.value ?? image.value)
+// With the viewer set to the original first, the stage asks for it at once and
+// the sample is not fetched, unless the post has no separate original.
+const originalAtOnce = computed(() => originalFirst.value && !video.value && Boolean(full.value) && full.value !== image.value ? full.value : undefined)
+const displayed = computed(() => preferSample.value ? image.value : sharp.value ?? originalAtOnce.value ?? image.value)
 const loadedSrc = ref<string>()
 function imageLoaded(event: Event) {
   loadedSrc.value = (event.currentTarget as HTMLImageElement).getAttribute('src') ?? undefined
@@ -811,8 +816,8 @@ useShortcuts({
         <button v-if="error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
       </Oops>
       <template v-else-if="post">
-        <div class="post-ambient" :class="{ 'is-lit': ambient && !mediaFailed }" :style="ambient ? { background: ambient } : undefined" aria-hidden="true" />
-        <div class="post-grain" :class="{ 'is-lit': ambient && !mediaFailed }" aria-hidden="true" />
+        <div v-if="stageGlow" class="post-ambient" :class="{ 'is-lit': ambient && !mediaFailed }" :style="ambient ? { background: ambient } : undefined" aria-hidden="true" />
+        <div v-if="stageGlow" class="post-grain" :class="{ 'is-lit': ambient && !mediaFailed }" aria-hidden="true" />
         <Transition name="progress">
           <div v-if="fetching" class="stage-progress" aria-hidden="true" />
         </Transition>
@@ -842,20 +847,20 @@ useShortcuts({
         >
         <Transition name="dial">
           <div
-            v-if="dial && dialVisible"
+            v-if="dial && dialShown"
             class="zoom-dial-shade"
             :style="{ left: `${dial.x}px`, top: `${dial.y - dialLayout.hub}px`, '--dial-radius': `${dialLayout.radius}px` }"
             aria-hidden="true"
           />
         </Transition>
         <Transition name="dial-anchor">
-          <div v-if="dial && dialVisible" class="zoom-dial-anchor" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }">
+          <div v-if="dial && dialShown" class="zoom-dial-anchor" :style="{ left: `${dial.x}px`, top: `${dial.y}px` }">
             <ZoomDial :scale="zoom.scale.value" :native="dial.native" :max="dial.max" :from="dial.from" />
           </div>
         </Transition>
         <Transition name="dial-readout">
           <output
-            v-if="dial && dialVisible"
+            v-if="dial && dialShown"
             class="glass zoom-dial-readout"
             :class="{ 'is-native': dialReadout.native }"
             :style="{ left: `${dial.x}px`, top: `${dial.y}px` }"
