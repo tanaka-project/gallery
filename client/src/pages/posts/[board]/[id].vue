@@ -37,7 +37,7 @@ import actualSizeIcon from '@/assets/gallery/actual-size.svg'
 import TagWiki from '@/components/tagWiki.vue'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
-import { factsMode, infoColumnWidth, infoSide, originalFirst, relationsMode, stageGlow, tagOrder, tagSearchTools, zoomDial, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
+import { factsMode, infoColumnWidth, infoSide, originalFirst, relationsMode, stageGlow, tagOrder, tagSearchTools, visibleActions, zoomDial, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
 import PostColumnHandle from '@/components/postColumnHandle.vue'
 import PostInfoTools from '@/components/postInfoTools.vue'
 import PostFavoriteFloat from '@/components/postFavoriteFloat.vue'
@@ -714,23 +714,36 @@ function focusTags() {
 // The image goes to the clipboard as PNG, the type every browser accepts.
 // Drawing it needs the board's CORS headers; the ambient glow already found
 // out whether the board sends them, and without them the link is copied.
-async function copyImage(event: KeyboardEvent) {
-  if (window.getSelection()?.toString()) return false
+function note(message: string) {
+  announce(message)
+  shareResult.value = message
+}
+async function copyPostLink() {
+  try {
+    await navigator.clipboard.writeText(postUrl())
+    note('Link copied.')
+  } catch {
+    note('Could not copy.')
+  }
+}
+async function copyImage(event?: KeyboardEvent) {
+  // The keyboard shortcut leaves a selected text to the browser's own copy.
+  if (event && window.getSelection()?.toString()) return false
+  shareResult.value = ''
   const src = displayed.value
   const link = postUrl()
-  const copyLink = async (note: string) => {
+  const copyLink = async (message: string) => {
     try {
       await navigator.clipboard.writeText(link)
-      announce(note)
+      note(message)
     } catch {
-      announce('Could not copy.')
+      note('Could not copy.')
     }
   }
   if (video.value || !src || mediaFailed.value) return copyLink('Link copied')
   if (!ambient.value || typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
     return copyLink(`${boardName.value} does not allow copying its images here. Link copied instead.`)
   }
-  void event
   const png = new Promise<Blob>((resolve, reject) => {
     const loader = new Image()
     loader.crossOrigin = 'anonymous'
@@ -748,7 +761,7 @@ async function copyImage(event: KeyboardEvent) {
   try {
     // Safari requires the item within the key press, with the data to follow.
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
-    announce('Image copied')
+    note('Image copied')
   } catch {
     await copyLink('Could not copy the image. Link copied instead.')
   }
@@ -767,10 +780,10 @@ useShortcuts({
     if (!zoomed.value || event.target instanceof HTMLVideoElement) return false
     pan(event)
   },
-  'post-favorite': { when: ready, run: () => { if (!signInFirst()) void actions.value?.favoriteControl?.set(true) } },
-  'post-unfavorite': { when: ready, run: () => { if (!signInFirst()) void actions.value?.favoriteControl?.set(false) } },
-  'post-album': { when: ready, run: () => { if (!signInFirst()) void actions.value?.albumControl?.openPicker() } },
-  'post-album-index': { when: ready, run: (_, digit) => { if (digit && !signInFirst()) void actions.value?.albumControl?.addToIndex(digit) } },
+  'post-favorite': { when: ready, run: () => { if (!signInFirst()) void actions.value?.setFavorite(true) } },
+  'post-unfavorite': { when: ready, run: () => { if (!signInFirst()) void actions.value?.setFavorite(false) } },
+  'post-album': { when: ready, run: () => { if (!signInFirst()) void actions.value?.openAlbumPicker() } },
+  'post-album-index': { when: ready, run: (_, digit) => { if (digit && !signInFirst()) void actions.value?.addToAlbumIndex(digit) } },
   'post-album-remove': { when: ready, run: removeFromAlbum },
   'post-native': { when: ready, run: toggleNative },
   'post-original': { when: ready, run: toggleOriginal },
@@ -929,7 +942,10 @@ useShortcuts({
               :board-key="boardKey"
               :board-name="boardName"
               :sync-favorites="Boolean(board?.account?.syncFavorites)"
+              :ids="visibleActions"
               @share="share"
+              @copy-image="copyImage()"
+              @copy-link="copyPostLink"
             />
             <p v-if="shareResult" class="share-result" role="status">{{ shareResult }}</p>
           </div>

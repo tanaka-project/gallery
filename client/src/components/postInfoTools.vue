@@ -37,11 +37,15 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
         {{ quality.label }}
       </component>
     </div>
-    <a v-if="full" :href="full" target="_blank" rel="noopener noreferrer">Original file <img :src="downloadIcon" alt=""></a>
+    <a v-if="full" class="tool-original" :href="full" target="_blank" rel="noopener noreferrer" aria-label="Original file" title="Original file"><span class="tool-label">Original file</span> <img :src="downloadIcon" alt=""></a>
   </div>
 </template>
 
 <style scoped>
+/* The row is a container: in a narrow column the link keeps only its icon
+   instead of wrapping to a line of its own. */
+.post-tools { container-type: inline-size; }
+@container (max-width: 19rem) { .tool-label { display: none; } }
 .post-tools {
   display: flex;
   justify-content: space-between;

@@ -41,7 +41,7 @@ interface PostViewerConfig {
   /** Width of the side column, in rem. */
   width: number
   wheelZoom: WheelZoom
-  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode; tagOrder?: string[]; tagTools?: boolean; zoomDial?: boolean; originalFirst?: boolean; stageGlow?: boolean }
+  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode; tagOrder?: string[]; tagTools?: boolean; actions?: ActionItem[]; zoomDial?: boolean; originalFirst?: boolean; stageGlow?: boolean }
 }
 
 const config = useLocalStorage<PostViewerConfig>('tanaka-post-viewer', {
@@ -156,3 +156,47 @@ export const stageGlow = computed<boolean>({
   get: () => config.value.options?.stageGlow !== false,
   set: (value) => { config.value.options = { ...config.value.options, stageGlow: value } }
 })
+
+/**
+ * The big buttons of the actions block. Only what has no other place in the
+ * page is offered here: the board, the source and the original file have
+ * their own links.
+ */
+export type ActionId = 'share' | 'album' | 'favorite' | 'copy-image' | 'copy-link'
+
+export interface ActionItem {
+  id: ActionId
+  visible: boolean
+}
+
+export const defaultActions: readonly ActionItem[] = [
+  { id: 'share', visible: true },
+  { id: 'album', visible: true },
+  { id: 'favorite', visible: true },
+  { id: 'copy-image', visible: false },
+  { id: 'copy-link', visible: false }
+]
+
+/** Saved actions merged with the known ones, as `mergeInfoBlocks` does for the blocks. */
+export function mergeActions(saved: unknown): ActionItem[] {
+  const known = new Map(defaultActions.map((action) => [action.id, action]))
+  const result: ActionItem[] = []
+  if (Array.isArray(saved)) {
+    for (const item of saved) {
+      const id = item?.id as ActionId
+      if (!known.has(id) || result.some((action) => action.id === id)) continue
+      result.push({ id, visible: item.visible === undefined ? known.get(id)!.visible : item.visible === true })
+    }
+  }
+  for (const action of defaultActions) {
+    if (!result.some((item) => item.id === action.id)) result.push({ ...action })
+  }
+  return result
+}
+
+export const actions = computed<ActionItem[]>({
+  get: () => mergeActions(config.value.options?.actions),
+  set: (list) => { config.value.options = { ...config.value.options, actions: mergeActions(list) } }
+})
+/** The ids to draw, in order. */
+export const visibleActions = computed(() => actions.value.filter((action) => action.visible).map((action) => action.id))

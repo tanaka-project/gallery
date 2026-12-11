@@ -1,55 +1,73 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ariaKeys, titled } from '@/modules/shortcuts'
 import shareIcon from '@/assets/gallery/share.svg'
 import albumIcon from '@/assets/gallery/album.svg'
 import heartIcon from '@/assets/favorite-heart.svg'
+import copyImageIcon from '@/assets/gallery/copy-image.svg'
+import copyLinkIcon from '@/assets/gallery/copy-link.svg'
+import type { ActionId } from '@/modules/postViewer'
 
 defineProps<{
+  /** The buttons to draw, in order. */
+  ids: ActionId[]
   postId: number
   boardKey: string
   boardName: string
   syncFavorites: boolean
 }>()
-defineEmits<{ share: [] }>()
+defineEmits<{ share: []; 'copy-image': []; 'copy-link': [] }>()
 
 const route = useRoute()
 const auth = useAuthStore()
 const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPath } }))
-const albumControl = ref<{ openPicker: () => Promise<void>; addToIndex: (number: number) => Promise<void> }>()
-const favoriteControl = ref<{ set: (wanted: boolean) => Promise<void> }>()
-// The page drives these from shortcuts.
-defineExpose({ albumControl, favoriteControl })
+type AlbumControl = { openPicker: () => Promise<void>; addToIndex: (number: number) => Promise<void> }
+type FavoriteControl = { set: (wanted: boolean) => Promise<void> }
+// Plain variables set by function refs: the buttons are drawn from a list.
+let albumControl: AlbumControl | undefined
+let favoriteControl: FavoriteControl | undefined
+// The page drives these from shortcuts. A button that is not drawn gives nothing.
+defineExpose({
+  openAlbumPicker: () => albumControl?.openPicker(),
+  addToAlbumIndex: (number: number) => albumControl?.addToIndex(number),
+  setFavorite: (wanted: boolean) => favoriteControl?.set(wanted)
+})
 </script>
 
 <template>
   <div class="post-actions" data-spotlight>
-    <button type="button" class="tile-action" :title="titled('Share', 'post-link')" :aria-keyshortcuts="ariaKeys('post-link')" @click="$emit('share')"><img :src="shareIcon" alt=""> Share</button>
-    <AddToAlbum
-      v-if="auth.user"
-      ref="albumControl"
-      :key="`${auth.user.id}:${boardKey}:${postId}`"
-      :board="boardKey"
-      :post-id="postId"
-      visual
-    />
-    <RouterLink v-else :to="signIn" class="tile-action"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
-    <div class="favorite-dock">
-      <ProfileFavorite
-        v-if="auth.user"
-        ref="favoriteControl"
-        :key="`favorite:${auth.user.id}:${boardKey}:${postId}`"
-        :board="boardKey"
-        :post-id="postId"
-        :synced="syncFavorites"
-        :board-name="boardName"
-      />
-      <RouterLink v-else :to="signIn" class="tile-action" aria-label="Sign in to favorite">
-        <img :src="heartIcon" alt=""><span>Favorite</span>
-      </RouterLink>
-    </div>
+    <template v-for="action in ids" :key="action">
+      <button v-if="action === 'share'" type="button" class="tile-action" :title="titled('Share', 'post-link')" :aria-keyshortcuts="ariaKeys('post-link')" @click="$emit('share')"><img :src="shareIcon" alt=""> Share</button>
+      <template v-else-if="action === 'album'">
+        <AddToAlbum
+          v-if="auth.user"
+          :ref="(control) => { albumControl = (control ?? undefined) as unknown as AlbumControl | undefined }"
+          :key="`${auth.user.id}:${boardKey}:${postId}`"
+          :board="boardKey"
+          :post-id="postId"
+          visual
+        />
+        <RouterLink v-else :to="signIn" class="tile-action"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
+      </template>
+      <div v-else-if="action === 'favorite'" class="favorite-dock">
+        <ProfileFavorite
+          v-if="auth.user"
+          :ref="(control) => { favoriteControl = (control ?? undefined) as unknown as FavoriteControl | undefined }"
+          :key="`favorite:${auth.user.id}:${boardKey}:${postId}`"
+          :board="boardKey"
+          :post-id="postId"
+          :synced="syncFavorites"
+          :board-name="boardName"
+        />
+        <RouterLink v-else :to="signIn" class="tile-action" aria-label="Sign in to favorite">
+          <img :src="heartIcon" alt=""><span>Favorite</span>
+        </RouterLink>
+      </div>
+      <button v-else-if="action === 'copy-image'" type="button" class="tile-action" :title="titled('Copy image', 'post-copy')" :aria-keyshortcuts="ariaKeys('post-copy')" @click="$emit('copy-image')"><img :src="copyImageIcon" alt=""> Copy image</button>
+      <button v-else-if="action === 'copy-link'" type="button" class="tile-action" @click="$emit('copy-link')"><img :src="copyLinkIcon" alt=""> Copy link</button>
+    </template>
   </div>
 </template>
 

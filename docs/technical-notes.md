@@ -2088,3 +2088,27 @@ zoom zoomed the image with no dial or readout and the cursor left alone; with
 the defaults the sample loads, both layers exist and the dial and readout
 appear. **Not checked:** copying the image with the glow off, an original that
 fails to load (the stage then falls back to the sample; written, not seen), a very large original on a slow connection, a phone.
+
+**Step 8: actions (2026-12-11).** `options.actions` in `tanaka-post-viewer`: a
+list of `{ id, visible }` merged with the known actions (`mergeActions`; unknown
+dropped, unlisted appended with their default). The ids are `share`, `album`,
+`favorite` (shown by default) and `copy-image`, `copy-link` (hidden by default),
+and only what has no other place in the page is offered: the board, the source
+and the original file keep their own links. `postInfoActions` draws the list
+(three columns, rows wrap) and no longer exposes its controls; it exposes
+`openAlbumPicker`, `addToAlbumIndex` and `setFavorite`, which do nothing when
+that button is not drawn. The two copy buttons call the page's `copyImage`
+(now also callable with no key event, in which case a selected text is not
+left to the browser) and a new `copyPostLink`; both report through the line
+under the buttons as well as the live region (the keyboard shortcut now does
+too). New icons `copy-image.svg` and `copy-link.svg` (akar-icons style, drawn
+at the other actions' size). The "Original file" link in the tools row keeps only
+its icon when the row is under 19 rem wide (a container query on
+`.post-tools`), so it no longer wraps onto a line of its own; its label stays as
+`aria-label` and `title`. **Checked in Yab** (Danbooru post 7942847): the default
+three buttons, a custom order with two more (Copy link, Favorite, Share, Copy
+image, Add to Album), a hidden Share, the 24 rem and 18 rem columns (label
+`display: none` at 18 rem with no wrap), and both copy buttons ("Link copied.",
+"Image copied"). **Not checked:** the favorite and album shortcuts and the
+signed-in buttons after this change, Safari's clipboard rules for the image copy
+from a button, a phone, the 19 rem threshold between 18 and 24 rem.
