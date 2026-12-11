@@ -1875,3 +1875,55 @@ the animation in a browser, the layout on a phone, or a physical iPhone.
 **Open:** the blink still uses the fixed palette even when the loader is tinted,
 and the action row's height (`--size-l`) should be checked against the rendered
 button.
+
+## Post viewer customization (plan)
+
+**Status (2026-12-11): agreed scope, nothing built.** The post page
+(`pages/posts/[board]/[id].vue`, ~1600 lines) becomes a set of movable blocks
+with one saved configuration. How it looks in settings is decided separately,
+in the preferences overhaul. This entry fixes what the viewer supports.
+
+**Configuration.** One serializable object, `{ version, layout, width, blocks,
+options }`, kept in `useLocalStorage` like `modules/preferences.ts`. Plain JSON,
+so it can later sync with the Tanaka account on `/tanaka-api`. On load it is
+merged with the block registry: unknown blocks are dropped, new blocks are
+appended, so a saved order never hides a block added later.
+
+**Layout.**
+- Info column on the left or right (desktop).
+- Column width changed by a drag handle on its edge (today fixed at 24 rem).
+- A third layout: info below the stage as on mobile, to give the image the most
+  room. The stage then loses its padding and rounding. Open problem: the page
+  no longer has a way down with the wheel, because the wheel zooms the image.
+  Candidate fix: wheel scrolls, Ctrl/Cmd+wheel zooms. Decide before building.
+- Below 1025 px the info is already under the stage; block order and
+  visibility apply there too, side and width do not.
+
+**Blocks** (order and visibility chosen by the user):
+1. **Tools + actions**, one block. Individual actions (the big buttons) can be
+   hidden and reordered, like an iOS share sheet. The compact favorite dock on
+   mobile is separate and must survive hiding the block.
+2. **Information**: artist commentary, origin, facts. Facts is either
+   collapsed (pill, today's behavior) or always visible: no pill, the card's
+   content (rating, votes, comments) sits under the board and source domain.
+   Commentary: default translated or original, and optionally open by default.
+   The status card (deleted, hidden, taken-down post) is pinned and cannot be
+   hidden.
+3. **Relationships**: the diagram (default) or the compact danbooru.style form,
+   one or two lines (parent, children).
+4. **Tags**: order of categories, and the +/- tag tools can be turned off.
+
+**Other viewer settings to be ready for:** hide the zoom dial; load the
+original at once instead of the sample; turn off the ambient glow behind the
+image.
+
+**Constraints found in the code.**
+- `copyImage` uses `ambient` as the probe for the board's CORS headers (no
+  glow means the link is copied instead). Turning the glow off must keep the
+  probe, or copying an image breaks.
+- `data-spotlight` on the actions, `focusInfo` and the `detail-more` pill
+  depend on where the blocks are. Check them for every order.
+- Comments live inside the facts card; they are not a separate block.
+
+**Possible upgrade, not planned now.** Group general tags by taxonomy. The
+taxonomy exists only on the experimental branch; revisit when it lands.
