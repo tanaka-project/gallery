@@ -55,6 +55,7 @@ function searchLabel(tag: string, excluded: boolean) {
 </template>
 
 <style scoped>
+a { color: inherit; }
 .post-tags {
   padding: 0;
   list-style: none;

@@ -6,16 +6,12 @@ import { ariaKeys, titled } from '@/modules/shortcuts'
 import shareIcon from '@/assets/gallery/share.svg'
 import albumIcon from '@/assets/gallery/album.svg'
 import heartIcon from '@/assets/favorite-heart.svg'
-import compactHeart from '@/assets/gallery/favorite-compact.svg'
 
 defineProps<{
   postId: number
   boardKey: string
   boardName: string
   syncFavorites: boolean
-  /** Phone layout before the information is reached: the favorite button floats. */
-  compactFavorite: boolean
-  zoomed: boolean
 }>()
 defineEmits<{ share: [] }>()
 
@@ -24,9 +20,8 @@ const auth = useAuthStore()
 const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPath } }))
 const albumControl = ref<{ openPicker: () => Promise<void>; addToIndex: (number: number) => Promise<void> }>()
 const favoriteControl = ref<{ set: (wanted: boolean) => Promise<void> }>()
-const favoriteDock = ref<HTMLElement>()
-// The page drives these from shortcuts, and animates the dock when it floats.
-defineExpose({ albumControl, favoriteControl, favoriteDock })
+// The page drives these from shortcuts.
+defineExpose({ albumControl, favoriteControl })
 </script>
 
 <template>
@@ -41,25 +36,25 @@ defineExpose({ albumControl, favoriteControl, favoriteDock })
       visual
     />
     <RouterLink v-else :to="signIn" class="tile-action"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
-    <div ref="favoriteDock" class="favorite-dock" :class="{ 'favorite-compact': compactFavorite, 'favorite-hidden': compactFavorite && zoomed }">
+    <div class="favorite-dock">
       <ProfileFavorite
         v-if="auth.user"
         ref="favoriteControl"
         :key="`favorite:${auth.user.id}:${boardKey}:${postId}`"
         :board="boardKey"
         :post-id="postId"
-        :compact="compactFavorite"
         :synced="syncFavorites"
         :board-name="boardName"
       />
-      <RouterLink v-else :to="signIn" :class="compactFavorite ? 'button glass button-icon' : 'tile-action'" aria-label="Sign in to favorite">
-        <img :src="compactFavorite ? compactHeart : heartIcon" alt=""><span v-show="!compactFavorite">Favorite</span>
+      <RouterLink v-else :to="signIn" class="tile-action" aria-label="Sign in to favorite">
+        <img :src="heartIcon" alt=""><span>Favorite</span>
       </RouterLink>
     </div>
   </div>
 </template>
 
 <style scoped>
+a { color: inherit; }
 .post-actions {
   position: relative;
   display: grid;
@@ -72,15 +67,4 @@ defineExpose({ albumControl, favoriteControl, favoriteDock })
 .post-actions .tile-action { text-align: center; }
 .post-actions :deep(input), .post-actions :deep(select) { max-width: 100%; }
 .favorite-dock, .post-actions :deep(.add-to-album) { min-width: 0; }
-.favorite-hidden {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-.favorite-compact {
-  position: fixed;
-  z-index: 980;
-  bottom: calc(var(--safe-bottom) + 2.625rem);
-  right: max(1.375rem, env(safe-area-inset-right));
-}
 </style>

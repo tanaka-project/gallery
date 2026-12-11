@@ -8,7 +8,7 @@ meta:
 
 <script setup lang="ts">
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
-import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -39,6 +39,7 @@ import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
 import { visibleInfoBlocks } from '@/modules/postViewer'
 import PostInfoTools from '@/components/postInfoTools.vue'
+import PostFavoriteFloat from '@/components/postFavoriteFloat.vue'
 import PostInfoActions from '@/components/postInfoActions.vue'
 import PostInfoOrigin from '@/components/postInfoOrigin.vue'
 import PostInfoStatus from '@/components/postInfoStatus.vue'
@@ -55,7 +56,6 @@ const inDetails = ref(false)
 const mediaImage = ref<HTMLImageElement>()
 const sharp = ref<string>()
 const shareResult = ref('')
-const compactFavorite = computed(() => Boolean(mobile?.value && !inDetails.value))
 const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPath } }))
 const auth = useAuthStore()
 const boardKey = computed(() => String(route.params.board ?? ''))
@@ -439,20 +439,6 @@ function showInfo() {
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
   })
 }
-
-watch(compactFavorite, async () => {
-  const element = actions.value?.favoriteDock
-  if (!element || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  const before = element.getBoundingClientRect()
-  element.getAnimations().forEach((animation) => animation.cancel())
-  await nextTick()
-  const after = element.getBoundingClientRect()
-  if (!after.width || !before.width) return
-  element.animate(
-    [{ transform: `translate(${before.x - after.x}px, ${before.y - after.y}px)` }, { transform: 'none' }],
-    { duration: 300, easing: 'cubic-bezier(0.2, 0.75, 0.22, 1)' }
-  )
-}, { flush: 'pre' })
 
 function back() {
   void returnToGallery(router, route)
@@ -887,6 +873,15 @@ useShortcuts({
     </section>
     <template v-if="post">
       <Transition name="dock-action">
+        <PostFavoriteFloat
+          v-if="mobile && !inDetails && !zoomed"
+          :post-id="post.id"
+          :board-key="boardKey"
+          :board-name="boardName"
+          :sync-favorites="Boolean(board?.account?.syncFavorites)"
+        />
+      </Transition>
+      <Transition name="dock-action">
         <button v-if="mobile && !inDetails && !zoomed" class="button glass button-icon detail-more" type="button" aria-label="Post information" @click="showInfo">
           <img :src="moreIcon" alt="">
         </button>
@@ -894,7 +889,7 @@ useShortcuts({
       <section ref="info" class="post-info" aria-label="Post information" tabindex="-1">
         <h1 class="visually-hidden">Post #{{ post.id }}</h1>
         <template v-for="block in infoBlocks" :key="block.id">
-          <template v-if="block.id === 'actions'">
+          <div v-if="block.id === 'actions'" class="info-block">
             <PostInfoTools
               :post="post"
               :full="full"
@@ -912,30 +907,28 @@ useShortcuts({
               :board-key="boardKey"
               :board-name="boardName"
               :sync-favorites="Boolean(board?.account?.syncFavorites)"
-              :compact-favorite="compactFavorite"
-              :zoomed="zoomed"
               @share="share"
             />
             <p v-if="shareResult" class="share-result" role="status">{{ shareResult }}</p>
-          </template>
+          </div>
 
-          <template v-else-if="block.id === 'information'">
+          <div v-else-if="block.id === 'information'" class="info-block">
             <h2 class="grad-type">Information</h2>
             <ArtistCommentary v-if="board" :board="board" :post-id="post.id" />
             <PostInfoOrigin :post-id="post.id" :created-at="post.createdAt" :board-name="boardName" :post-url="board?.postUrl(post.id)" />
             <PostInfoStatus :post="post" :board="board" :board-key="boardKey" :board-name="boardName" />
             <PostInfoFacts :post="post" :board="board" :source="source" />
-          </template>
+          </div>
 
-          <template v-else-if="block.id === 'relations' && (post.parent !== undefined || post.hasChildren)">
-            <h2 v-show="!relationsEmpty" class="grad-type">Related posts</h2>
-            <PostRelations v-show="!relationsEmpty" :post="post" :board-key="boardKey" :board="board" @empty="relationsEmpty = $event" />
-          </template>
+          <div v-else-if="block.id === 'relations' && (post.parent !== undefined || post.hasChildren)" v-show="!relationsEmpty" class="info-block">
+            <h2 class="grad-type">Related posts</h2>
+            <PostRelations :post="post" :board-key="boardKey" :board="board" @empty="relationsEmpty = $event" />
+          </div>
 
-          <template v-else-if="block.id === 'tags'">
-            <h2 v-if="tagGroups.length" class="grad-type">Tags</h2>
+          <div v-else-if="block.id === 'tags' && tagGroups.length" class="info-block">
+            <h2 class="grad-type">Tags</h2>
             <PostInfoTags :groups="tagGroups" :board-key="boardKey" @wiki="(tag, category, from) => tagWiki?.show(tag, category, from)" />
-          </template>
+          </div>
         </template>
       </section>
       <TagWiki ref="tagWiki" :board="board" :board-key="boardKey" />
@@ -1133,12 +1126,16 @@ useShortcuts({
   text-align: center;
 }
 .post-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
   padding: 0.75rem 1.25rem 1rem;
   scroll-margin-top: calc(var(--safe-top) + 1rem);
 }
+.info-block { min-width: 0; }
 .post-info h2 {
   width: fit-content;
-  margin-block: 1.65rem 0.9rem;
+  margin-block: 0 0.9rem;
   font-size: clamp(1.55rem, 5vw, 1.85rem);
 }
 a { color: inherit; }

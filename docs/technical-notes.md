@@ -1944,3 +1944,17 @@ change in what is drawn at the default order. **Verified:** typecheck and
 build. **Not checked in a browser:** that the column looks and behaves as
 before (facts card open/close, comment glows at the clip edge, favorite dock
 on a phone, tag tools, status card on a deleted post).
+
+**Step 1 follow-up (2026-12-11).** The tag names lost their category colour
+after the split: the global `.tag-artist` colour reaches the link only through
+`a { color: inherit }`, which had lived in the page's scoped CSS; the tags and
+the actions now carry it. The favorite button no longer moves between the
+actions and a floating spot: the actions' heart is always in the row, and on a
+phone the floating one (`postFavoriteFloat`, its own `ProfileFavorite`) leaves
+with the info button as soon as the page scrolls off the stage (same
+`dock-action` transition, also hidden while zoomed). `ProfileFavorite` follows
+`isFavorite` from the account mirror, so the two hearts agree. The `f` and
+`shift+f` shortcuts act on the actions' heart, so they do nothing when that
+block is hidden. Spacing between blocks is the column's `gap` (1.75rem); each
+block is an `.info-block` and a block with nothing to show (empty relations, no
+tags) is not drawn, so it leaves no gap. Not checked in a browser.
