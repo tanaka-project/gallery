@@ -2200,3 +2200,45 @@ in a browser or on a device:** the block's look in either side layout, pool rows
 on a real Danbooru post, the swipe, `replace` between pool posts; Moebooru's pool
 reads are written from its API description and were not run (Konachan refused
 a plain request).
+
+**Step 10: swipe and steps as a carousel (2026-12-11), branch `post-swipe-carousel`.**
+Before, a swipe only called `neighbour()` on release and the new post appeared
+after the route change. Now the stage draws the posts either side of the current
+one (`ghosts` in `pages/posts/[board]/[id].vue`) as two extra `img` elements in
+the picture's own grid cell (`grid-area: 1 / 1` on the stage's `img` and `video`, so
+they are centred and sized as it is), a stage's width plus 16 px away. Their
+source is `stageSource(post)` (sample, else the original of a non-video, else
+preview) of the `Post` the grid already holds in `gallerySequence.posts()`; no
+extra request is made, and they are rendered only once the current picture has
+loaded so they never compete with it. No ghosts while zoomed or with reduced motion.
+- **Drag.** `moveSwipe` has a third mode, `slide`, chosen after 6 px when the
+  drag is more horizontal than vertical, the swipe did not start on a control
+  and `canStep` allows that direction (otherwise the old modes: swipe right
+  with nothing to step to still leaves the post; pull down is unchanged). `slide`
+  (`x`, `mode: idle | drag | glide | snap`) moves the picture and both ghosts with the
+  `translate` property (zoom uses `transform`, pull uses `translate` too but never
+  together with a slide). Past the loaded posts, or with no post that way, the
+  picture follows at a quarter of the finger's distance. Release commits at
+  `min(80 px, a quarter of the stage)` or a fling over 0.45 px/ms (the old ratio
+  of 1.8 is gone since the direction is decided up front); else `settleSlide` springs back.
+- **Steps.** `neighbour()` (the `a`/`d` and arrow keys, the navigation block's
+  buttons, a committed swipe) calls `glide(step)` first: the track moves one
+  slot with `--dur-glide` (280 ms) and `--gallery-ease`, the curve the grid's tiles
+  use for keyboard focus, from wherever the finger let go. Then the handoff and
+  `router.replace` run, and after `nextTick` the track returns to 0 with
+  transitions off (`snap`), so the new post is already in place and nothing
+  flashes. A post that had to be loaded from the next page (`sequence.more()`)
+  has no ghost yet and simply replaces the picture. `stepping` now covers the
+  whole step, so a second swipe or key during a slide is ignored.
+- **Original first.** While a step slides, `deferOriginal` keeps the sample on
+  the stage (`originalAtOnce` is empty); `releaseOriginal` then decodes the
+  original in an `Image` (with `originalLoading`, so the progress line and the
+  "Loading original" label show) and lets it replace the sample.
+- **Glow.** Two layers (`glowLayers`) take turns: a new glow is painted on the idle one and
+  the 500 ms opacity fade crossfades them, started after `whenIdle` as before;
+  the old glow stays until the new one is ready (a board without CORS turns it off).
+**Checked:** typecheck and build. **Not checked in a browser or on a device:** the
+drag, fling and spring-back on a phone, the keyboard and button glides on
+desktop, the first and last post, a step across a page boundary, videos beside
+pictures, original first, the layout below the stage (ghost alignment), the
+glow crossfade and a quick second swipe.

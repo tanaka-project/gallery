@@ -8,8 +8,8 @@ meta:
 
 <script setup lang="ts">
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
-import { computed, inject, onBeforeUnmount, provide, ref, watch } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -87,16 +87,31 @@ const retry = ref(0)
 const mediaFailed = ref(false)
 
 const full = computed(() => post.value?.files.full)
-const ambient = ref('')
+// The glow has two layers. A new glow is painted on the idle one and the two
+// crossfade, so stepping to another post keeps the old glow until the new one
+// is ready instead of going dark in between.
+const glowLayers = ref(['', ''])
+const glowLayer = ref(0)
+const glowOn = ref(false)
+const ambient = computed(() => glowOn.value ? glowLayers.value[glowLayer.value] ?? '' : '')
 watch(() => post.value?.files.preview, (src, _, onCleanup) => {
-  ambient.value = ''
-  if (!src) return
+  if (!src) {
+    glowOn.value = false
+    return
+  }
   let current = true
   onCleanup(() => { current = false })
   whenIdle(() => {
     if (!current) return
-    ambientGlow(src).then((glow) => { if (current) ambient.value = glow }, () => {
+    ambientGlow(src).then((glow) => {
+      if (!current) return
+      const idle = 1 - glowLayer.value
+      glowLayers.value[idle] = glow
+      glowLayer.value = idle
+      glowOn.value = true
+    }, () => {
       // No CORS on this board's CDN: the stage stays plain.
+      if (current) glowOn.value = false
     })
   })
 }, { immediate: true })
@@ -310,7 +325,11 @@ watch([() => zoomed.value || originalRequested.value, full, preferSample], async
 // With the viewer set to the original first, the stage asks for it at once and
 // the sample is not fetched, unless the post has no separate original.
 const originalBroken = ref('')
-const originalAtOnce = computed(() => originalFirst.value && !video.value && Boolean(full.value) && full.value !== image.value && full.value !== originalBroken.value ? full.value : undefined)
+// Stepping to a post with a swipe or a button first slides its sample in; the
+// original is asked for once the slide has settled (see releaseOriginal).
+const deferOriginal = ref(false)
+let deferToken = 0
+const originalAtOnce = computed(() => originalFirst.value && !deferOriginal.value && !video.value && Boolean(full.value) && full.value !== image.value && full.value !== originalBroken.value ? full.value : undefined)
 // An original that cannot be drawn gives way to the sample instead of a failed stage.
 function imageError() {
   if (originalAtOnce.value && displayed.value === originalAtOnce.value) originalBroken.value = originalAtOnce.value
@@ -487,9 +506,12 @@ interface Swipe {
   canPull: boolean
   /** Started on a control or a video, whose own horizontal drags are not ours. */
   onControl: boolean
-  mode?: 'pull' | 'other'
+  mode?: 'pull' | 'slide' | 'other'
   last: { y: number; time: number }
   speed: number
+  /** Horizontal speed in px/ms, positive to the right, for a slide. */
+  vx: number
+  lastX: number
 }
 let swipe: Swipe | undefined
 const pull = ref<{ x: number; y: number; progress: number }>()
@@ -510,7 +532,7 @@ onBeforeUnmount(() => clearTimeout(leaveTimer))
 
 function startSwipe(event: TouchEvent) {
   const finger = event.touches[0]
-  if (event.touches.length !== 1 || zoomed.value || leaving || !finger) {
+  if (event.touches.length !== 1 || zoomed.value || leaving || stepping || !finger) {
     swipe = undefined
     if (!leaving) pull.value = undefined
     return
@@ -524,7 +546,9 @@ function startSwipe(event: TouchEvent) {
     canPull: Boolean(image.value && !video.value && !mediaFailed.value && mediaImage.value &&
       !target?.closest('button, a, video') && (sticky || window.scrollY <= 1)),
     last: { y: finger.clientY, time: event.timeStamp },
-    speed: 0
+    speed: 0,
+    vx: 0,
+    lastX: finger.clientX
   }
 }
 function moveSwipe(event: TouchEvent) {
@@ -539,7 +563,26 @@ function moveSwipe(event: TouchEvent) {
   const dy = finger.clientY - swipe.y
   // Decided after a few pixels; until then a pull keeps the page from
   // starting a scroll or its overscroll bounce.
-  if (!swipe.mode && Math.hypot(dx, dy) >= 6) swipe.mode = swipe.canPull && dy > 0 && dy >= Math.abs(dx) ? 'pull' : 'other'
+  if (!swipe.mode && Math.hypot(dx, dy) >= 6) {
+    // A horizontal drag with a post to go to that way carries the picture
+    // after the finger; elsewhere a swipe right still just leaves the post.
+    if (slidable(dx, dy)) swipe.mode = 'slide'
+    else swipe.mode = swipe.canPull && dy > 0 && dy >= Math.abs(dx) ? 'pull' : 'other'
+  }
+  if (swipe.mode === 'slide') {
+    if (event.cancelable) event.preventDefault()
+    const elapsed = event.timeStamp - swipe.last.time
+    if (elapsed > 0) swipe.vx = (finger.clientX - swipe.lastX) / elapsed
+    swipe.lastX = finger.clientX
+    swipe.last = { y: finger.clientY, time: event.timeStamp }
+    const travel = slideTravel()
+    // Past the loaded posts (the list has another page to fetch) or the
+    // other way, the picture resists instead of following all the way.
+    const available = dx < 0 ? ghosts.value.next : ghosts.value.prev
+    const target = dx < 0 ? canStep(1) : canStep(-1)
+    slide.value = { x: available && target ? Math.max(-travel, Math.min(travel, dx)) : dx * 0.25, mode: 'drag' }
+    return
+  }
   if (swipe.mode === 'other' || !swipe.canPull || (!swipe.mode && dy < 0)) return
   if (event.cancelable) event.preventDefault()
   if (!swipe.mode) return
@@ -564,6 +607,18 @@ function endSwipe(event: TouchEvent) {
   }
   const x = finger.clientX - current.x
   const y = Math.abs(finger.clientY - current.y)
+  if (current.mode === 'slide') {
+    const step = x < 0 ? 1 : -1
+    const far = Math.abs(x) > Math.min(80, stageWidth.value * 0.25)
+    const flung = Math.abs(current.vx) > 0.45 && Math.abs(x) > 24 && Math.sign(current.vx) === Math.sign(x)
+    if ((far || flung) && canStep(step)) {
+      // Without the next post's picture yet the stage settles first; the post
+      // slides in once it has loaded.
+      if (!(step > 0 ? ghosts.value.next : ghosts.value.prev)) settleSlide()
+      void neighbour(step)
+    } else settleSlide()
+    return
+  }
   if (Math.abs(x) <= 80 || Math.abs(x) <= y * 1.8 || current.onControl) return
   // A swipe to the left brings the next post and one to the right the
   // previous. Where there is none that way (or no list), a swipe to the right
@@ -573,6 +628,7 @@ function endSwipe(event: TouchEvent) {
   else if (x > 0) void back()
 }
 function cancelSwipe() {
+  if (swipe?.mode === 'slide') settleSlide()
   swipe = undefined
   if (!leaving) pull.value = undefined
 }
@@ -631,6 +687,83 @@ const canStep = (step: 1 | -1) => {
   return Boolean(position && (step < 0 ? position.index > 0 : position.index + 1 < position.total || position.hasMore))
 }
 
+// --- Carousel ---------------------------------------------------------------
+// The posts either side of this one in the list are drawn beside the picture
+// from what the grid already loaded (their sample, else preview), so a swipe
+// or a step button moves one picture out and the next in, as in a carousel.
+// Only when the slide is done does the route change; the new post's picture
+// is already in place and the detail loads behind it.
+const slide = ref<{ x: number; mode: 'idle' | 'drag' | 'glide' | 'snap' }>({ x: 0, mode: 'idle' })
+const stageWidth = ref(0)
+useResizeObserver(stage, () => { stageWidth.value = stage.value?.clientWidth ?? 0 })
+const slideGap = 16
+const slideTravel = () => (stage.value?.clientWidth ?? stageWidth.value) + slideGap
+const slideStyle = computed(() => {
+  const { x, mode } = slide.value
+  if (mode === 'idle') return undefined
+  return { translate: `${x}px`, ...(mode === 'glide' ? {} : { transition: 'none' }) }
+})
+const motionReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+function stageSource(item: Post) {
+  const files = item.files
+  const isVideo = /\.(mp4|webm)(?:[?#]|$)/i.test(files.full ?? '')
+  return files.sample || (isVideo ? undefined : files.full) || files.preview
+}
+// The pictures beside this one. They load once this post's own picture is
+// there, so they never compete with it.
+const ghosts = computed<{ prev?: string; next?: string }>(() => {
+  const position = listPosition.value
+  const sequence = gallerySequence.value
+  if (!position || !sequence || !stageWidth.value || zoomed.value || motionReduced()) return {}
+  if (!(video.value || mediaFailed.value || !displayedLoading.value)) return {}
+  const list = sequence.posts()
+  const previous = list[position.index - 1]
+  const next = list[position.index + 1]
+  return { prev: previous && stageSource(previous.post), next: next && stageSource(next.post) }
+})
+const ghostStyle = (side: 1 | -1) => ({ translate: `${slide.value.x + side * slideTravel()}px` })
+function slidable(dx: number, dy: number) {
+  if (!swipeNavigation.value || !swipe || swipe.onControl || motionReduced() || Math.abs(dx) <= Math.abs(dy)) return false
+  return canStep(dx < 0 ? 1 : -1)
+}
+let slideTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(slideTimer))
+// A glide that did not lead to another post, or a drag let go short of one.
+function settleSlide() {
+  slide.value = { x: 0, mode: 'glide' }
+  clearTimeout(slideTimer)
+  slideTimer = setTimeout(() => { if (slide.value.mode === 'glide') slide.value = { x: 0, mode: 'idle' } }, 320)
+}
+const slideDone = () => new Promise<void>((done) => { clearTimeout(slideTimer); slideTimer = setTimeout(done, 290) })
+// Slides the neighbour in, from wherever the picture is now. False when there
+// is nothing to slide (no picture beside it yet, zoomed, reduced motion).
+async function glide(step: 1 | -1) {
+  if (zoomed.value || motionReduced() || !(step > 0 ? ghosts.value.next : ghosts.value.prev)) return false
+  slide.value = { x: -step * slideTravel(), mode: 'glide' }
+  await slideDone()
+  return true
+}
+// With the viewer set to the original first, a post stepped to shows its
+// sample until the slide is over, then the original takes its place once decoded.
+async function releaseOriginal(token: number) {
+  await nextTick()
+  const source = full.value
+  const wasPost = post.value?.id
+  if (source && !video.value && source !== image.value) {
+    originalLoading.value = true
+    try {
+      const loader = new Image()
+      loader.referrerPolicy = mediaReferrer(source)
+      loader.src = source
+      await loader.decode()
+    } catch {
+      // The sample stays until the original shows.
+    }
+    if (token === deferToken && post.value?.id === wasPost) originalLoading.value = false
+  }
+  if (token === deferToken) deferOriginal.value = false
+}
+
 async function neighbour(step: 1 | -1) {
   const sequence = gallerySequence.value
   const handoff = galleryHandoff.value
@@ -645,37 +778,63 @@ async function neighbour(step: 1 | -1) {
   }
   let { list, index } = find()
   if (index < 0) return announce('This post is no longer in its list.')
-  if (!list[index + step] && step > 0) {
-    if (!sequence.more()) return announce('This is the last post')
-    stepping = true
-    announce('Loading more posts…')
-    const before = list.length
-    await new Promise<void>((done) => {
-      const stop = watch(() => sequence.posts().length, (length) => {
-        if (length > before) finish()
+  stepping = true
+  let loaded = false
+  try {
+    if (!list[index + step] && step > 0) {
+      if (!sequence.more()) return announce('This is the last post')
+      announce('Loading more posts…')
+      const before = list.length
+      await new Promise<void>((done) => {
+        const stop = watch(() => sequence.posts().length, (length) => {
+          if (length > before) finish()
+        })
+        const timer = setTimeout(finish, 15000)
+        function finish() {
+          stop()
+          clearTimeout(timer)
+          done()
+        }
       })
-      const timer = setTimeout(finish, 15000)
-      function finish() {
-        stop()
-        clearTimeout(timer)
-        done()
-      }
-    })
+      loaded = true
+      ;({ list, index } = find())
+    }
+    const target = list[index + step]
+    if (!target) {
+      settleSlide()
+      return announce(step > 0 ? 'This is the last post' : 'This is the first post')
+    }
+    // A post that had to be fetched has no picture beside this one yet, so it
+    // just replaces it; otherwise it slides in first.
+    const slid = !loaded && await glide(step)
+    if (!slid && slide.value.mode !== 'idle') settleSlide()
+    const token = ++deferToken
+    deferOriginal.value = originalFirst.value
+    galleryHandoff.value = {
+      ...handoff,
+      post: target.post,
+      board: target.board,
+      tileKey: target.key,
+      fromKeyboard: handoff.fromKeyboard || lastInput.value === 'keyboard',
+      scrollTop: sequence.scrollTopFor(target.key) ?? handoff.scrollTop
+    }
+    await router.replace(target.location)
+    if (slid) {
+      // The new post is drawn where the old one was; put the track back to
+      // the middle in the same frame, without a transition.
+      await nextTick()
+      if (Number(route.params.id) === target.post.id) {
+        slide.value = { x: 0, mode: 'snap' }
+        await nextTick()
+        await new Promise((done) => requestAnimationFrame(done))
+        slide.value = { x: 0, mode: 'idle' }
+      } else settleSlide()
+    }
+    void releaseOriginal(token)
+    announce(`Post #${target.post.id}, ${index + step + 1} of ${list.length}`)
+  } finally {
     stepping = false
-    ;({ list, index } = find())
   }
-  const target = list[index + step]
-  if (!target) return announce(step > 0 ? 'This is the last post' : 'This is the first post')
-  galleryHandoff.value = {
-    ...handoff,
-    post: target.post,
-    board: target.board,
-    tileKey: target.key,
-    fromKeyboard: handoff.fromKeyboard || lastInput.value === 'keyboard',
-    scrollTop: sequence.scrollTopFor(target.key) ?? handoff.scrollTop
-  }
-  await router.replace(target.location)
-  announce(`Post #${target.post.id}, ${index + step + 1} of ${list.length}`)
 }
 
 function pan(event: KeyboardEvent) {
@@ -843,7 +1002,7 @@ useShortcuts({
     <section
       ref="stage"
       class="post-stage"
-      :class="{ zoomed, 'is-pulling': pull }"
+      :class="{ zoomed, 'is-pulling': pull, 'is-gliding': slide.mode === 'glide' }"
       :style="pull ? { '--pull': pull.progress } : undefined"
       aria-label="Post media"
       tabindex="0"
@@ -870,8 +1029,39 @@ useShortcuts({
         <button v-if="error.startsWith('Could not')" type="button" class="button button-primary" @click="retry++">Try again</button>
       </Oops>
       <template v-else-if="post">
-        <div v-if="stageGlow" class="post-ambient" :class="{ 'is-lit': ambient && !mediaFailed }" :style="ambient ? { background: ambient } : undefined" aria-hidden="true" />
+        <template v-if="stageGlow">
+          <div
+            v-for="(layer, index) in glowLayers"
+            :key="index"
+            class="post-ambient"
+            :class="{ 'is-lit': glowOn && glowLayer === index && !mediaFailed }"
+            :style="layer ? { background: layer } : undefined"
+            aria-hidden="true"
+          />
+        </template>
         <div v-if="stageGlow" class="post-grain" :class="{ 'is-lit': ambient && !mediaFailed }" aria-hidden="true" />
+        <img
+          v-if="ghosts.prev"
+          class="stage-ghost"
+          :src="ghosts.prev"
+          :referrerpolicy="mediaReferrer(ghosts.prev)"
+          :style="ghostStyle(-1)"
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+          decoding="async"
+        >
+        <img
+          v-if="ghosts.next"
+          class="stage-ghost"
+          :src="ghosts.next"
+          :referrerpolicy="mediaReferrer(ghosts.next)"
+          :style="ghostStyle(1)"
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+          decoding="async"
+        >
         <Transition name="progress">
           <div v-if="fetching" class="stage-progress" aria-hidden="true" />
         </Transition>
@@ -882,14 +1072,14 @@ useShortcuts({
           size="3.5rem"
           message="Media unavailable."
         />
-        <video v-else-if="video" :src="full" :referrerpolicy="mediaReferrer(full)" :poster="post.files.preview" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
+        <video v-else-if="video" :src="full" :referrerpolicy="mediaReferrer(full)" :poster="post.files.preview" :style="{ viewTransitionName: transitionName, ...slideStyle }" controls playsinline preload="metadata" @error="mediaFailed = true" />
         <img
           v-else
           ref="mediaImage"
           :src="displayed"
           :referrerpolicy="mediaReferrer(displayed)"
           :alt="`${boardName} post #${post.id}`"
-          :style="{ viewTransitionName: transitionName, ...zoom.style.value, ...pullStyle }"
+          :style="{ viewTransitionName: transitionName, ...zoom.style.value, ...pullStyle, ...slideStyle }"
           :class="[`next-${nextStep}`, { 'is-zoomed': zoomed, 'is-dragging': dragging, 'is-dialing': cursorHidden }]"
           draggable="false"
           @load="imageLoaded"
@@ -1075,6 +1265,7 @@ useShortcuts({
 .progress-leave-active { transition: opacity 260ms var(--gallery-ease); }
 .progress-enter-from, .progress-leave-to { opacity: 0; }
 .post-stage > img, .post-stage > video {
+  grid-area: 1 / 1;
   position: relative;
   display: block;
   max-width: 100%;
@@ -1097,6 +1288,12 @@ useShortcuts({
 .post-stage.is-pulling > .post-ambient.is-lit { opacity: calc(0.55 * (1 - var(--pull, 0))); }
 .post-stage.is-pulling > .post-grain.is-lit { opacity: calc(0.3 * (1 - var(--pull, 0))); }
 .post-stage > img.is-zoomed { touch-action: none; }
+/* The neighbours of the carousel share the picture's grid cell, so they are
+   centred and sized as it is, and wait a stage's width away. They move with
+   the picture: by hand while dragging, with the tiles' keyboard curve on a
+   step. */
+.post-stage > img.stage-ghost { pointer-events: none; user-select: none; transition: none; }
+.post-stage.is-gliding > img, .post-stage.is-gliding > video { transition: translate var(--dur-glide) var(--gallery-ease); }
 /* The cursor names the next click: full size, zoom in, or fit. */
 .post-stage > img.next-native { cursor: url('../../../assets/gallery/cursor-actual-size.svg') 14 14, zoom-in; }
 .post-stage > img.next-magnify { cursor: zoom-in; }
