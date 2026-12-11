@@ -22,6 +22,7 @@ import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
 import { ambientGlow, whenIdle } from '@/modules/ambient'
+import { settle } from '@/modules/motion'
 import { usePinchZoom } from '@/modules/pinchZoom'
 import { dialLayout, readoutOf } from '@/components/zoomDial.vue'
 import { activePostTransition, galleryHandoff, gallerySequence, returnToGallery } from '@/modules/galleryNavigation'
@@ -609,14 +610,16 @@ function endSwipe(event: TouchEvent) {
   const y = Math.abs(finger.clientY - current.y)
   if (current.mode === 'slide') {
     const step = x < 0 ? 1 : -1
+    // A finger that rested before lifting has no speed to give.
+    const vx = event.timeStamp - current.last.time < 100 ? vx : 0
     const far = Math.abs(x) > Math.min(80, stageWidth.value * 0.25)
-    const flung = Math.abs(current.vx) > 0.45 && Math.abs(x) > 24 && Math.sign(current.vx) === Math.sign(x)
+    const flung = Math.abs(vx) > 0.45 && Math.abs(x) > 24 && Math.sign(vx) === Math.sign(x)
     if ((far || flung) && canStep(step)) {
       // Without the next post's picture yet the stage settles first; the post
       // slides in once it has loaded.
-      if (!(step > 0 ? ghosts.value.next : ghosts.value.prev)) settleSlide()
-      void neighbour(step)
-    } else settleSlide()
+      if (!(step > 0 ? ghosts.value.next : ghosts.value.prev)) settleSlide(vx)
+      void neighbour(step, vx)
+    } else settleSlide(vx)
     return
   }
   if (Math.abs(x) <= 80 || Math.abs(x) <= y * 1.8 || current.onControl) return
@@ -628,7 +631,7 @@ function endSwipe(event: TouchEvent) {
   else if (x > 0) void back()
 }
 function cancelSwipe() {
-  if (swipe?.mode === 'slide') settleSlide()
+  if (swipe?.mode === 'slide') settleSlide(swipe.vx)
   swipe = undefined
   if (!leaving) pull.value = undefined
 }
@@ -693,7 +696,10 @@ const canStep = (step: 1 | -1) => {
 // or a step button moves one picture out and the next in, as in a carousel.
 // Only when the slide is done does the route change; the new post's picture
 // is already in place and the detail loads behind it.
-const slide = ref<{ x: number; mode: 'idle' | 'drag' | 'glide' | 'snap' }>({ x: 0, mode: 'idle' })
+// A glide let go by a finger carries the finger's speed (`motion`, a spring
+// from modules/motion.ts); one from a key or button has none and keeps the CSS curve.
+type SlideMotion = { duration: number; easing: string }
+const slide = ref<{ x: number; mode: 'idle' | 'drag' | 'glide' | 'snap'; motion?: SlideMotion }>({ x: 0, mode: 'idle' })
 const stageWidth = ref(0)
 useResizeObserver(stage, () => { stageWidth.value = stage.value?.clientWidth ?? 0 })
 const slideGap = 16
@@ -701,8 +707,16 @@ const slideTravel = () => (stage.value?.clientWidth ?? stageWidth.value) + slide
 const slideStyle = computed(() => {
   const { x, mode } = slide.value
   if (mode === 'idle') return undefined
-  return { translate: `${x}px`, ...(mode === 'glide' ? {} : { transition: 'none' }) }
+  return { translate: `${x}px`, ...(mode === 'glide' ? glideTransition() : { transition: 'none' }) }
 })
+const glideTransition = () => slide.value.motion ? { transition: `translate ${slide.value.motion.duration}ms ${slide.value.motion.easing}` } : {}
+// The spring for travelling from x to a target with the finger's speed (px/ms).
+function springFrom(x: number, target: number, speed?: number): SlideMotion | undefined {
+  if (speed === undefined) return undefined
+  const distance = Math.abs(target - x)
+  if (distance < 1) return undefined
+  return settle((speed * 1000 * Math.sign(target - x)) / distance)
+}
 const motionReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 function stageSource(item: Post) {
   const files = item.files
@@ -721,7 +735,7 @@ const ghosts = computed<{ prev?: string; next?: string }>(() => {
   const next = list[position.index + 1]
   return { prev: previous && stageSource(previous.post), next: next && stageSource(next.post) }
 })
-const ghostStyle = (side: 1 | -1) => ({ translate: `${slide.value.x + side * slideTravel()}px` })
+const ghostStyle = (side: 1 | -1) => ({ translate: `${slide.value.x + side * slideTravel()}px`, ...(slide.value.mode === 'glide' ? glideTransition() : {}) })
 function slidable(dx: number, dy: number) {
   if (!swipeNavigation.value || !swipe || swipe.onControl || motionReduced() || Math.abs(dx) <= Math.abs(dy)) return false
   return canStep(dx < 0 ? 1 : -1)
@@ -729,18 +743,21 @@ function slidable(dx: number, dy: number) {
 let slideTimer: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => clearTimeout(slideTimer))
 // A glide that did not lead to another post, or a drag let go short of one.
-function settleSlide() {
-  slide.value = { x: 0, mode: 'glide' }
+function settleSlide(speed?: number) {
+  const motion = springFrom(slide.value.x, 0, speed)
+  slide.value = { x: 0, mode: 'glide', motion }
   clearTimeout(slideTimer)
-  slideTimer = setTimeout(() => { if (slide.value.mode === 'glide') slide.value = { x: 0, mode: 'idle' } }, 320)
+  slideTimer = setTimeout(() => { if (slide.value.mode === 'glide') slide.value = { x: 0, mode: 'idle' } }, (motion?.duration ?? 280) + 40)
 }
-const slideDone = () => new Promise<void>((done) => { clearTimeout(slideTimer); slideTimer = setTimeout(done, 290) })
+const slideDone = (ms = 290) => new Promise<void>((done) => { clearTimeout(slideTimer); slideTimer = setTimeout(done, ms) })
 // Slides the neighbour in, from wherever the picture is now. False when there
 // is nothing to slide (no picture beside it yet, zoomed, reduced motion).
-async function glide(step: 1 | -1) {
+async function glide(step: 1 | -1, speed?: number) {
   if (zoomed.value || motionReduced() || !(step > 0 ? ghosts.value.next : ghosts.value.prev)) return false
-  slide.value = { x: -step * slideTravel(), mode: 'glide' }
-  await slideDone()
+  const target = -step * slideTravel()
+  const motion = springFrom(slide.value.x, target, speed)
+  slide.value = { x: target, mode: 'glide', motion }
+  await slideDone(motion?.duration ?? 290)
   return true
 }
 // With the viewer set to the original first, a post stepped to shows its
@@ -764,7 +781,7 @@ async function releaseOriginal(token: number) {
   if (token === deferToken) deferOriginal.value = false
 }
 
-async function neighbour(step: 1 | -1) {
+async function neighbour(step: 1 | -1, speed?: number) {
   const sequence = gallerySequence.value
   const handoff = galleryHandoff.value
   if (!sequence || !handoff || handoff.returnTo !== sequence.returnTo || stepping) {
@@ -806,7 +823,7 @@ async function neighbour(step: 1 | -1) {
     }
     // A post that had to be fetched has no picture beside this one yet, so it
     // just replaces it; otherwise it slides in first.
-    const slid = !loaded && await glide(step)
+    const slid = !loaded && await glide(step, speed)
     if (!slid && slide.value.mode !== 'idle') settleSlide()
     const token = ++deferToken
     deferOriginal.value = originalFirst.value
