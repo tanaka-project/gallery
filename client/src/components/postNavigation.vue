@@ -7,7 +7,7 @@
 import { computed, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { galleryLink, postLink, type AnyBoard } from '@/modules/boards'
-import { loadPool, postPoolIds } from '@/modules/postPools'
+import { loadPostPools } from '@/modules/postPools'
 import { ariaKeys, titled } from '@/modules/shortcuts'
 import type { PoolInfo, Post } from '@/modules/safebooru'
 import chevronIcon from '@/assets/gallery/chevron.svg'
@@ -47,12 +47,11 @@ watch(() => [props.post.id, props.boardKey, props.board] as const, async (_, __,
   pools.value = []
   const board = props.board
   if (!board) return
-  const loaded = await Promise.all(postPoolIds(props.post).map((id) => loadPool(board, props.boardKey, id)))
+  const loaded = await loadPostPools(board, props.boardKey, props.post)
   if (!current) return
-  pools.value = loaded.flatMap((info) => {
-    if (!info) return []
+  pools.value = loaded.map((info) => {
     const index = info.postIds.indexOf(props.post.id)
-    return [{ info, index, previous: index > 0 ? info.postIds[index - 1] : undefined, next: index >= 0 ? info.postIds[index + 1] : undefined }]
+    return { info, index, previous: index > 0 ? info.postIds[index - 1] : undefined, next: index >= 0 ? info.postIds[index + 1] : undefined }
   })
 }, { immediate: true })
 

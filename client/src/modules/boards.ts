@@ -1,6 +1,7 @@
 import { computed, shallowRef, watch } from 'vue'
 import ZenBridge, { BoardHttpError, BoardNetworkError, Danbooru2, Moebooru, type BooruResult } from 'zen-bridge'
 import { gated, type Lane } from '@/modules/boardGate'
+import { postPoolIds } from '@/modules/postPools'
 import { DanbooruBoard, MoebooruBoard, type Post, type PostComments, type PostCursor, type PoolInfo } from '@/modules/safebooru'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
@@ -269,9 +270,14 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
         children: value.children.map(fromRelay)
       }
     },
-    /** A pool of the board with the ids of its posts in order, or undefined when it has none to show. */
-    async pool(id: number) {
-      return (await read((adapter) => adapter.poolInfo(id))).value
+    /** The pools a post belongs to, each with the ids of its posts in order. */
+    async postPools(post: Post) {
+      const { value } = await read(async (adapter) => {
+        if (adapter instanceof DanbooruBoard) return adapter.postPools(post.id)
+        const found = await Promise.all(postPoolIds(post).map((id) => adapter.poolInfo(id).catch(() => undefined)))
+        return found.filter((pool): pool is PoolInfo => Boolean(pool))
+      })
+      return value
     },
     /** Why and when the board deleted or removed a post, when it says. */
     async statusDetail(post: Post) {
@@ -380,7 +386,7 @@ const everywhere = computed(() => {
     post: (): Promise<Post> => Promise.reject(new Error('Open a post from its own board.')),
     posts: async (): Promise<Post[]> => [],
     relations: async () => ({ siblings: [] as Post[], children: [] as Post[], complete: true }),
-    pool: async (): Promise<PoolInfo | undefined> => undefined,
+    postPools: async (): Promise<PoolInfo[]> => [],
     statusDetail: async (): Promise<undefined> => undefined,
     postUrl: () => '',
     wikiUrl: () => '',

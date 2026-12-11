@@ -30,12 +30,11 @@ import (
 const boardProxyLimit = 4 << 20
 
 var danbooruPostPath = regexp.MustCompile(`^/posts/[1-9][0-9]{0,11}\.json$`)
-var danbooruPoolPath = regexp.MustCompile(`^/pools/[1-9][0-9]{0,11}\.json$`)
 
 func allowedBoardPath(family, path string) bool {
 	switch family {
 	case "danbooru2":
-		return path == "/posts.json" || path == "/autocomplete.json" || path == "/wiki_pages.json" || path == "/media_assets.json" || path == "/tags.json" || path == "/artists.json" || path == "/post_flags.json" || path == "/artist_commentaries.json" || path == "/comments.json" || danbooruPostPath.MatchString(path) || danbooruPoolPath.MatchString(path)
+		return path == "/posts.json" || path == "/autocomplete.json" || path == "/wiki_pages.json" || path == "/media_assets.json" || path == "/tags.json" || path == "/artists.json" || path == "/post_flags.json" || path == "/artist_commentaries.json" || path == "/comments.json" || path == "/pools.json" || danbooruPostPath.MatchString(path)
 	case "moebooru":
 		return path == "/post.json" || path == "/wiki.json" || path == "/tag.json" || path == "/artist.json" || path == "/comment.json" || path == "/pool/show.json"
 	}

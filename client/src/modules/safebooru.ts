@@ -263,12 +263,19 @@ export class DanbooruBoard extends Danbooru2 {
     })
   }
 
-  /** A pool and the ids of its posts in order. */
-  async poolInfo(id: number): Promise<PoolInfo | undefined> {
-    const row = await this.fetch(`/pools/${id}.json?` + new URLSearchParams({ only: 'id,name,post_ids,post_count,is_deleted' })) as Record<string, unknown> | null
-    if (!row || typeof row !== 'object' || row.is_deleted === true) return
-    const postIds = (Array.isArray(row.post_ids) ? row.post_ids : []).filter((value: unknown): value is number => typeof value === 'number')
-    return { id, name: commentText(row.name), postIds, postCount: commentNumber(row.post_count) ?? postIds.length }
+  /**
+   * The pools a post belongs to, each with the ids of its posts in order. The
+   * post's own record no longer names its pools, so the board is asked which
+   * pools hold it; one request carries everything.
+   */
+  async postPools(postId: number): Promise<PoolInfo[]> {
+    const query = new URLSearchParams({ 'search[post_ids_include_all]': String(postId), only: 'id,name,post_ids,post_count,is_deleted', limit: '20' })
+    const rows = await this.fetch('/pools.json?' + query)
+    return (Array.isArray(rows) ? rows : []).flatMap((row): PoolInfo[] => {
+      if (!row || row.is_deleted === true || typeof row.id !== 'number') return []
+      const postIds = (Array.isArray(row.post_ids) ? row.post_ids : []).filter((value: unknown): value is number => typeof value === 'number')
+      return [{ id: row.id, name: commentText(row.name), postIds, postCount: commentNumber(row.post_count) ?? postIds.length }]
+    })
   }
 
   async tagCategory(name: string) {

@@ -2178,22 +2178,23 @@ without asking for it): its tags or its page title ("Favorites"), "3 of 40" (wit
 "+" while more can load) and previous/next buttons that call the page's
 `neighbour`, the same step as the `a` and `d` keys. It is absent once the post is
 not in that list. Then one row per pool the post belongs to
-(`modules/postPools.ts` reads `post.pools`: `pool:123` on Danbooru, `123` on
-Moebooru): the pool's name linking to the gallery search `pool:ID`, "n of N" and
+(`board.postPools(post)`): the pool's name linking to the gallery search `pool:ID`, "n of N" and
 two `RouterLink replace` buttons to the neighbouring posts, so back still leads to
-the list. Pools are read through `board.pool(id)` (`poolInfo` on both adapters,
-cached per board and pool): Danbooru `/pools/ID.json` gives `post_ids` in order;
-Moebooru has no id list, so `post.json?tags=pool:ID` is read with a limit of 500
-(a longer pool is cut and a post beyond it shows the name without buttons). The
+the list. Danbooru's post JSON no longer carries `pool_string`
+(observed 2026-12-11 on post 12742596, which is in pool 2181), so one request
+`/pools.json?search[post_ids_include_all]=POST&only=id,name,post_ids,post_count`
+returns every pool of the post with its ordered ids. Moebooru names the pool ids
+in `post.pools`; each is read with `/pool/show.json` and `post.json?tags=pool:ID`
+(limit 500; a longer pool is cut and a post beyond it shows the name without
+buttons). Reads are cached per board and post (`modules/postPools.ts`). The
 block hides itself (`empty`) when it has neither a list nor a pool. Swipe: in
 `endSwipe` a horizontal swipe (80 px, 1.8 times more than vertical) on a
 zoomed-out picture steps to the next (left) or previous (right) post when the
 list has one that way; with no list, or at its first post, a swipe right still
 leaves the post as before. A swipe that starts on a button, link or video is not
 ours. Zoomed pictures never reach this (`startSwipe` ignores them). The post
-page has no keys for pools yet. The board proxy (`server/board_proxy.go`) had to learn the two pool paths
-(`/pools/ID.json`, `/pool/show.json`); until then relayed boards, which is every
-read through Tanaka, never showed a pool. **Checked:** typecheck, build and
+page has no keys for pools yet. The board proxy (`server/board_proxy.go`) had to learn the two reads (`/pools.json` for
+Danbooru, `/pool/show.json` for Moebooru); until then no pool ever showed. **Checked:** typecheck, build and
 `go test`. **Not checked
 in a browser or on a device:** the block's look in either side layout, pool rows
 on a real Danbooru post, the swipe, `replace` between pool posts; Moebooru's pool
