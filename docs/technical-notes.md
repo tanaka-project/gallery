@@ -2171,8 +2171,8 @@ Until that has controls, the settings are edited in
 `localStorage['tanaka-post-viewer']`.
 
 **Step 9: navigation block and swipe (2026-12-11), branch `post-navigation-block`.**
-New block `navigation` (`postNavigation.vue`, heading "Navigation", second in the
-default order). Row 1 is the list the post was opened from (`gallerySequence`,
+New block `navigation` (`postNavigation.vue`, no heading like `actions`, second in the
+default order; `mergeInfoBlocks` now inserts a block a saved list lacks after its default predecessor, so it lands under `actions` for saved configs too). Each row starts with an icon: a magnifier for a search, the page's own icon for favorites, recents and albums, the pools icon for a pool. Row 1 is the list the post was opened from (`gallerySequence`,
 which gained `hasMore()` so the block can tell whether the grid has another page
 without asking for it): its tags or its page title ("Favorites"), "3 of 40" (with
 "+" while more can load) and previous/next buttons that call the page's

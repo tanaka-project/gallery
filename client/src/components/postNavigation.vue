@@ -15,6 +15,8 @@ import chevronIcon from '@/assets/gallery/chevron.svg'
 export interface ListPosition {
   /** What the list is: its tags, or "Favorites". */
   title: string
+  /** The icon of the kind of list: a magnifier for a search, the page's own otherwise. */
+  icon: string
   index: number
   total: number
   /** The list can load more posts at its end. */
@@ -69,6 +71,7 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
 <template>
   <nav class="post-navigation" aria-label="Post navigation">
     <div v-if="list" class="nav-row">
+      <Icon class="nav-icon" :name="list.icon" thickness="1.5" />
       <div class="nav-text">
         <p class="nav-title">{{ list.title }}</p>
         <p class="nav-position">{{ list.index + 1 }} of {{ list.total }}{{ list.hasMore ? '+' : '' }}</p>
@@ -83,6 +86,7 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
       </div>
     </div>
     <div v-for="entry in pools" :key="entry.info.id" class="nav-row">
+      <Icon class="nav-icon" name="page-pools" thickness="1.5" />
       <div class="nav-text">
         <RouterLink class="nav-title" :to="poolSearch(entry.info)">{{ poolName(entry.info) }}</RouterLink>
         <p class="nav-position">
@@ -116,7 +120,8 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
   justify-content: space-between;
   gap: 0.75rem;
 }
-.nav-text { min-width: 0; display: grid; gap: 0.1rem; }
+.nav-icon { flex: none; font-size: 1.4rem; color: hsl(var(--neutral-light) / 65%); }
+.nav-text { min-width: 0; flex: 1; display: grid; gap: 0.1rem; }
 .nav-title {
   margin: 0;
   overflow: hidden;

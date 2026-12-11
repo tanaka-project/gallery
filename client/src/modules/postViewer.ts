@@ -76,7 +76,7 @@ export const wheelZoom = computed<WheelZoom>({
 
 /**
  * Saved blocks merged with the known ones: a block that no longer exists is
- * dropped, a new one is appended, so a saved order never hides a block that
+ * dropped, a new one is inserted after its default predecessor, so a saved order never hides a block that
  * was added later.
  */
 export function mergeInfoBlocks(saved: unknown): InfoBlock[] {
@@ -89,9 +89,13 @@ export function mergeInfoBlocks(saved: unknown): InfoBlock[] {
       result.push({ id, visible: item.visible !== false })
     }
   }
-  for (const block of defaultInfoBlocks) {
-    if (!result.some((item) => item.id === block.id)) result.push({ ...block })
-  }
+  // A block the saved list lacks goes right after the one before it in the
+  // default order, so a new block lands where it belongs, not at the end.
+  defaultInfoBlocks.forEach((block, index) => {
+    if (result.some((item) => item.id === block.id)) return
+    const before = defaultInfoBlocks.slice(0, index).reverse().map((item) => result.findIndex((saved) => saved.id === item.id)).find((at) => at >= 0)
+    result.splice(before === undefined ? 0 : before + 1, 0, { ...block })
+  })
   return result
 }
 

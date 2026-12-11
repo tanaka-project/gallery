@@ -623,7 +623,8 @@ const listPosition = computed<ListPosition | undefined>(() => {
   const target = router.resolve(sequence.returnTo)
   const tags = target.name === 'posts' ? parseTagQuery(target.query.tags).map(displayTag).join(' ') : ''
   const title = tags || (target.name === 'posts' ? 'Latest posts' : String(target.meta.title ?? 'This list'))
-  return { title, index, total: list.length, hasMore: sequence.hasMore() }
+  const icon = tags ? 'mode-search' : target.name === 'album' ? 'page-albums' : String((target.meta.nav as { icon?: string } | undefined)?.icon ?? 'page-posts')
+  return { title, icon, index, total: list.length, hasMore: sequence.hasMore() }
 })
 const canStep = (step: 1 | -1) => {
   const position = listPosition.value
@@ -985,7 +986,6 @@ useShortcuts({
           </div>
 
           <div v-else-if="block.id === 'navigation'" v-show="!navigationEmpty" class="info-block">
-            <h2 class="grad-type">Navigation</h2>
             <PostNavigation :post="post" :board-key="boardKey" :board="board" :list="listPosition" @step="neighbour" @empty="navigationEmpty = $event" />
           </div>
 
