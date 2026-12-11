@@ -2237,6 +2237,16 @@ loaded so they never compete with it. No ghosts while zoomed or with reduced mot
 - **Glow.** Two layers (`glowLayers`) take turns: a new glow is painted on the idle one and
   the 500 ms opacity fade crossfades them, started after `whenIdle` as before;
   the old glow stays until the new one is ready (a board without CORS turns it off).
+- **Spring from the finger's speed.** A glide that starts from a lifted finger
+  (commit or spring-back) gets `settle(velocity)` from `modules/motion.ts`: a
+  critically damped spring (stiffness 420) that starts at the finger's speed,
+  the horizontal speed of the last move (0 when the finger rested 100 ms or more
+  before lifting) divided by the distance left, sampled into a `linear()` easing
+  and set inline as the transition (duration 140 to 600 ms, until within 0.2 % of
+  the end). The picture and both ghosts carry the same transition. Keys and
+  buttons have no finger and keep the 280 ms `--gallery-ease`. Upgrade path if
+  this feels short: a rAF integrator that a new touch can catch mid-flight
+  (a second swipe is ignored while `stepping` today).
 **Checked:** typecheck and build. **Not checked in a browser or on a device:** the
 drag, fling and spring-back on a phone, the keyboard and button glides on
 desktop, the first and last post, a step across a page boundary, videos beside
