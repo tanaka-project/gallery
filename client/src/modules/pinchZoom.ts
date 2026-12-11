@@ -43,7 +43,11 @@ function wheelFactor(event: WheelEvent) {
 export function usePinchZoom(
   stage: Ref<HTMLElement | undefined>,
   image: Ref<HTMLElement | undefined>,
-  nativeWidth: () => number | undefined = () => undefined
+  nativeWidth: () => number | undefined = () => undefined,
+  // `auto` zooms with the plain mouse wheel where the stage stays in place and
+  // lets the page scroll where it does not; `on` and `off` decide it. Ctrl or
+  // Cmd with the wheel always zooms.
+  wheelMode: () => 'auto' | 'on' | 'off' = () => 'auto'
 ) {
   const scale = ref(1)
   const offset = ref<Point>({ x: 0, y: 0 })
@@ -213,10 +217,11 @@ export function usePinchZoom(
     if (!burst || now - burst.at > 200) burst = { mouse: looksLikeMouseWheel(event), at: now }
     burst.at = now
     const sticky = Boolean(stage.value && getComputedStyle(stage.value).position === 'sticky')
-    if (event.ctrlKey) {
+    const mode = wheelMode()
+    if (event.ctrlKey || event.metaKey) {
       event.preventDefault()
       zoomAt({ x: event.clientX, y: event.clientY }, scale.value * Math.exp(-event.deltaY / 100))
-    } else if (burst.mouse && (sticky || zoomed.value || event.deltaY < 0)) {
+    } else if (burst.mouse && mode !== 'off' && (mode === 'on' || sticky || zoomed.value || event.deltaY < 0)) {
       event.preventDefault()
       wheelZoom({ x: event.clientX, y: event.clientY }, wheelFactor(event))
     } else if (zoomed.value) {

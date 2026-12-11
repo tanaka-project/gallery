@@ -38,6 +38,7 @@ declare module 'vue' {
     PinSearch: typeof import('./src/components/pinSearch.vue')['default']
     PopTransition: typeof import('./src/components/popTransition.vue')['default']
     Post: typeof import('./src/components/post.vue')['default']
+    PostColumnHandle: typeof import('./src/components/postColumnHandle.vue')['default']
     PostCommentList: typeof import('./src/components/postCommentList.vue')['default']
     PostFavoriteFloat: typeof import('./src/components/postFavoriteFloat.vue')['default']
     PostInfoActions: typeof import('./src/components/postInfoActions.vue')['default']

@@ -1958,3 +1958,22 @@ with the info button as soon as the page scrolls off the stage (same
 block is hidden. Spacing between blocks is the column's `gap` (1.75rem); each
 block is an `.info-block` and a block with nothing to show (empty relations, no
 tags) is not drawn, so it leaves no gap. Not checked in a browser.
+
+**Step 2: layout and wheel (2026-12-11).** `modules/postViewer.ts` also keeps
+`side` (`right` default, `left`, `below`), `width` (rem, 18–40, default 24) and
+`wheelZoom` (`auto`, `on`, `off`) in the same `tanaka-post-viewer` entry
+(`mergeDefaults`, so an entry saved earlier keeps working). From 1025 px the
+page's grid follows `layout-left|right|below` and `--info-width`; below that the
+phone layout stays whatever the setting says. `below` drops the grid, the stage
+padding and its rounding, makes the stage non-sticky and fills the window under
+the header, and puts the information in a centred 44 rem column. The grip
+(`postColumnHandle.vue`, absolute in the gap, hidden on touch and below
+1025 px) drags the width, steps it with the arrow keys (Shift = 4 rem, the arrow
+points the way the column grows) and resets it with a double click or Enter.
+Wheel: Ctrl or Cmd with the wheel zooms in every layout. The plain mouse wheel
+follows `wheelZoom`: `auto` is the old behavior beside the stage and `off`
+under it (the page scrolls; a zoomed image pans), `on` zooms always, so the page
+cannot scroll from over the stage. No user interface yet; try it with
+`localStorage['tanaka-post-viewer']` (`side`, `width`, `wheelZoom`) and a
+reload. Not checked in a browser: the grid and the grip, `below` under the
+header, whether the zoomed image follows a column resize, and Cmd+wheel.

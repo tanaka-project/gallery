@@ -21,12 +21,48 @@ export const defaultInfoBlocks: readonly InfoBlock[] = [
   { id: 'tags', visible: true }
 ]
 
+/** Where the information column sits: beside the stage, or under it as on a phone. */
+export type InfoSide = 'left' | 'right' | 'below'
+/** `auto` zooms with the plain wheel where the stage stays in place and scrolls elsewhere. */
+export type WheelZoom = 'auto' | 'on' | 'off'
+
+export const infoWidth = { min: 18, max: 40, default: 24 } as const
+
 interface PostViewerConfig {
   version: 1
   blocks: InfoBlock[]
+  side: InfoSide
+  /** Width of the side column, in rem. */
+  width: number
+  wheelZoom: WheelZoom
 }
 
-const config = useLocalStorage<PostViewerConfig>('tanaka-post-viewer', { version: 1, blocks: defaultInfoBlocks.map((block) => ({ ...block })) })
+const config = useLocalStorage<PostViewerConfig>('tanaka-post-viewer', {
+  version: 1,
+  blocks: defaultInfoBlocks.map((block) => ({ ...block })),
+  side: 'right',
+  width: infoWidth.default,
+  wheelZoom: 'auto'
+}, { mergeDefaults: true })
+
+export const infoSide = computed<InfoSide>({
+  get: () => (['left', 'right', 'below'] as const).find((side) => side === config.value.side) ?? 'right',
+  set: (side) => { config.value.side = side }
+})
+
+export function clampInfoWidth(rem: number) {
+  return Number.isFinite(rem) ? Math.min(infoWidth.max, Math.max(infoWidth.min, rem)) : infoWidth.default
+}
+
+export const infoColumnWidth = computed<number>({
+  get: () => clampInfoWidth(config.value.width),
+  set: (rem) => { config.value.width = clampInfoWidth(rem) }
+})
+
+export const wheelZoom = computed<WheelZoom>({
+  get: () => (['auto', 'on', 'off'] as const).find((mode) => mode === config.value.wheelZoom) ?? 'auto',
+  set: (mode) => { config.value.wheelZoom = mode }
+})
 
 /**
  * Saved blocks merged with the known ones: a block that no longer exists is

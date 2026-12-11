@@ -37,7 +37,8 @@ import actualSizeIcon from '@/assets/gallery/actual-size.svg'
 import TagWiki from '@/components/tagWiki.vue'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
-import { visibleInfoBlocks } from '@/modules/postViewer'
+import { infoColumnWidth, infoSide, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
+import PostColumnHandle from '@/components/postColumnHandle.vue'
 import PostInfoTools from '@/components/postInfoTools.vue'
 import PostFavoriteFloat from '@/components/postFavoriteFloat.vue'
 import PostInfoActions from '@/components/postInfoActions.vue'
@@ -104,7 +105,12 @@ const image = computed(() => {
 })
 // v shows the sample again over a loaded original, until pressed again.
 const preferSample = ref(false)
-const zoom = usePinchZoom(stage, mediaImage, () => post.value?.dimensions.width)
+// Under the stage the page scrolls with the wheel, so the plain wheel zooms
+// only when asked to; Ctrl or Cmd with the wheel always zooms.
+const zoom = usePinchZoom(stage, mediaImage, () => post.value?.dimensions.width, () => {
+  if (wheelZoom.value !== 'auto') return wheelZoom.value
+  return infoSide.value === 'below' ? 'off' : 'auto'
+})
 const zoomed = zoom.zoomed
 const uiState = useUiStore()
 
@@ -769,7 +775,11 @@ useShortcuts({
 </script>
 
 <template>
-  <article class="post-detail" :class="{ 'is-detail': inDetails }">
+  <article
+    class="post-detail"
+    :class="[`layout-${infoSide}`, { 'is-detail': inDetails }]"
+    :style="{ '--info-width': `${infoColumnWidth}rem` }"
+  >
     <section
       ref="stage"
       class="post-stage"
@@ -931,6 +941,7 @@ useShortcuts({
           </div>
         </template>
       </section>
+      <PostColumnHandle v-if="infoSide !== 'below'" v-model:width="infoColumnWidth" :side="infoSide" />
       <TagWiki ref="tagWiki" :board="board" :board-key="boardKey" />
     </template>
   </article>
@@ -1151,12 +1162,16 @@ a { color: inherit; }
 .dock-action-enter-from, .dock-action-leave-to { opacity: 0; transform: translateY(0.65rem) scale(0.9); }
 @media (min-width: 1025px) {
   .post-detail {
+    position: relative;
     padding-block-end: 1rem;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 24rem;
+    grid-template-columns: minmax(0, 1fr) var(--info-width);
     gap: 1rem;
     padding-inline: 1rem;
   }
+  .post-detail.layout-left { grid-template-columns: var(--info-width) minmax(0, 1fr); }
+  .layout-left .post-stage { grid-column: 2; grid-row: 1; }
+  .layout-left .post-info { grid-column: 1; grid-row: 1; }
   .post-stage {
     align-self: start;
     position: sticky;
@@ -1167,6 +1182,20 @@ a { color: inherit; }
   }
   .post-stage > img, .post-stage > video { max-height: calc(100svh - var(--header-height) - 1rem); }
   .post-info { scroll-margin-top: calc(var(--header-height) + 1rem); }
+  /* The information under the stage, which fills the window's width. */
+  .post-detail.layout-below { display: block; padding-inline: 0; }
+  .layout-below .post-stage {
+    position: relative;
+    min-height: calc(100svh - var(--header-height));
+    border-radius: 0;
+  }
+  .layout-below .post-stage > img, .layout-below .post-stage > video { max-height: calc(100svh - var(--header-height)); }
+  .layout-below .post-info {
+    box-sizing: border-box;
+    width: min(100%, 44rem);
+    margin-inline: auto;
+    padding-block-start: 1.5rem;
+  }
 }
 @media (max-width: 1024px) {
   .post-info {
