@@ -721,6 +721,9 @@ let slideX = 0
 let sliding = false
 // While the route changes under a finished slide nothing may be caught.
 let committing = false
+// Set while the route changes under a slide that has arrived, so an unavailable
+// mark that appears as the main one is already fallen, like the ghost it replaces.
+const arrivedByStep = ref(false)
 // What the stage shows now: the picture, the video, or the "unavailable" mark.
 const mainElement = (): HTMLElement | undefined => mediaImage.value ?? mediaVideo.value ?? mediaMessage.value?.$el
 const ghostElements = () => Array.from(stage.value?.querySelectorAll<HTMLElement>(':scope > .stage-ghost') ?? [])
@@ -958,6 +961,7 @@ async function neighbour(step: 1 | -1, velocity?: number) {
     if (slid === 'caught') return
     committing = true
     if (slid === 'none') release()
+    arrivedByStep.value = slid === 'done'
     const token = ++deferToken
     deferOriginal.value = originalFirst.value
     galleryHandoff.value = {
@@ -979,6 +983,7 @@ async function neighbour(step: 1 | -1, velocity?: number) {
         settleSlide()
       }
     }
+    arrivedByStep.value = false
     void releaseOriginal(token)
   } finally {
     stepping = false
@@ -1202,7 +1207,7 @@ useShortcuts({
           decoding="async"
         >
         <div v-else-if="ghosts.prev" class="stage-ghost stage-ghost-empty" :style="ghostStyle(-1)" data-side="-1" aria-hidden="true">
-          <LoaderStatus v-if="ghosts.prev.unavailable" failed size="3.5rem" message="Media unavailable." class="stage-message" />
+          <LoaderStatus v-if="ghosts.prev.unavailable" failed still size="3.5rem" message="Media unavailable." class="stage-message" />
         </div>
         <img
           v-if="ghosts.next?.src"
@@ -1217,7 +1222,7 @@ useShortcuts({
           decoding="async"
         >
         <div v-else-if="ghosts.next" class="stage-ghost stage-ghost-empty" :style="ghostStyle(1)" data-side="1" aria-hidden="true">
-          <LoaderStatus v-if="ghosts.next.unavailable" failed size="3.5rem" message="Media unavailable." class="stage-message" />
+          <LoaderStatus v-if="ghosts.next.unavailable" failed still size="3.5rem" message="Media unavailable." class="stage-message" />
         </div>
         <Transition name="progress">
           <div v-if="fetching" class="stage-progress" aria-hidden="true" />
@@ -1227,6 +1232,7 @@ useShortcuts({
           ref="mediaMessage"
           class="stage-message"
           failed
+          :still="arrivedByStep"
           size="3.5rem"
           message="Media unavailable."
         />

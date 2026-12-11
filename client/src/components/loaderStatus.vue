@@ -3,7 +3,7 @@
 // so the mark stays put as the message changes or a button appears: the message
 // line is two lines tall, and the action row is one button tall, whatever the
 // state. failed toggles the same mark in place.
-withDefaults(defineProps<{ size?: string; failed?: boolean; message: string; quiet?: boolean }>(), { failed: false, quiet: false })
+withDefaults(defineProps<{ size?: string; failed?: boolean; message: string; quiet?: boolean; still?: boolean }>(), { failed: false, quiet: false, still: false })
 </script>
 
 <template>
@@ -14,6 +14,7 @@ withDefaults(defineProps<{ size?: string; failed?: boolean; message: string; qui
     <Loader
       :size="size"
       :failed="failed"
+      :still="still"
     />
     <p
       class="loader-status-message"

@@ -6,7 +6,9 @@ import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 // prop sets its size. The mask fades part of the strokes, and the strokes
 // pulse in a wave from the bottom up.
 // failed: the mark falls apart and stays fallen until failed is false.
-const props = withDefaults(defineProps<{ size?: string; color?: string; failed?: boolean }>(), { failed: false })
+// still: it is already fallen when it appears (the heap, without the fall), for a
+// mark that stands in for one already on screen, as in the post carousel.
+const props = withDefaults(defineProps<{ size?: string; color?: string; failed?: boolean; still?: boolean }>(), { failed: false, still: false })
 
 const id = useId().replace(/[^\w-]/g, '')
 const mask = `tanaka-loader-mask-${id}`
@@ -87,7 +89,7 @@ function fail() {
     })
   }
 
-  if (reduced()) {
+  if (reduced() || props.still) {
     segments.forEach((el, i) => {
       const p = FAIL_REST[i]
       if (p) el.style.transform = at(p.x, p.y, p.r)
