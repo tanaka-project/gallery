@@ -1878,10 +1878,57 @@ button.
 
 ## Post viewer customization (plan)
 
-**Status (2026-12-11): agreed scope; step 1 built (branch `viewer-blocks`).** The post page
+**Status (2026-12-11): built and merged into `neoslop` (not pushed). The reference below is the current state; the steps after it are the log of how it came about.** The post page
 (`pages/posts/[board]/[id].vue`, ~1600 lines) becomes a set of movable blocks
 with one saved configuration. How it looks in settings is decided separately,
 in the preferences overhaul. This entry fixes what the viewer supports.
+
+### Reference: every setting (for the preferences overhaul)
+
+All of it lives in one localStorage entry, `tanaka-post-viewer`, owned by
+`modules/postViewer.ts`, which exports a writable `computed` for each setting
+(assign to change it; the page reacts at once). The entry is
+`{ version: 1, blocks, side, width, wheelZoom, options: {…} }`. A missing key
+means its default, so nothing needs migrating when a setting is added; a list
+(`blocks`, `actions`, `tagOrder`) is merged with the known items on every read
+(unknown items dropped, new ones appended with their default), so a saved order
+never hides something added later. `resetPostViewer()` restores everything.
+Until the settings page exists, edit the entry by hand in the console.
+
+| Setting (export) | Saved as | Values, default | What it does | Where |
+|---|---|---|---|---|
+| Column side (`infoSide`) | `side` | `right`, `left`, `below` | The information beside the stage, or under it for the most room. From 1025 px only; below that the phone layout stays. `below` has no stage padding or rounding and runs under the header. | Layout |
+| Column width (`infoColumnWidth`) | `width` | rem, 18–40, 24 | Width of a side column; the grip between the columns drags it (arrow keys too, double click resets). Not used by `below`. | Layout |
+| Wheel (`wheelZoom`) | `wheelZoom` | `auto`, `on`, `off` | The plain mouse wheel over the stage: `auto` zooms beside the stage and scrolls under it, `on` always zooms (the page cannot scroll from over the stage), `off` never zooms (a zoomed picture pans). Ctrl or Cmd with the wheel always zooms. | Layout |
+| Blocks (`infoBlocks`) | `blocks` | `actions`, `information`, `relations`, `tags`, each `{ id, visible }`, in that order | Order and visibility of the column's blocks. `actions` holds the size line, the original-file link and the big buttons. The status card of a deleted, removed or hidden post is part of `information` and is drawn whenever `information` is. | Blocks |
+| Actions (`actions`) | `options.actions` | `share`, `album`, `favorite` visible; `copy-image`, `copy-link` hidden; each `{ id, visible }` | Order and visibility of the big buttons (three columns, rows wrap). Only actions with no other place in the page are offered: the board, the source and the original file keep their links. | Actions |
+| Facts (`factsMode`) | `options.factsMode` | `collapsed`, `always` | A pill that opens a card, or no pill and the card always open (source, score, rating, votes, comments). | Information |
+| Commentary language (`commentaryOriginal`) | `options.commentaryOriginal` | off | The artist's own words first, not the board's translation. | Information |
+| Commentary open (`commentaryOpen`) | `options.commentaryOpen` | off | A long commentary opens in full at once. | Information |
+| Related posts (`relationsMode`) | `options.relationsMode` | `graph`, `compact` | The diagram, or two short rows as on Danbooru (parent and siblings; the post and its children). | Related |
+| Tag order (`tagOrder`) | `options.tagOrder` | category keys, default `artist, copyright, character, general, meta` | Order the tag groups are drawn in. | Tags |
+| Tag buttons (`tagSearchTools`) | `options.tagTools` | on | The add-to-search and exclude buttons beside each tag (the wiki button stays). | Tags |
+| Zoom dial (`zoomDial`) | `options.zoomDial` | on | Off stops drawing the dial and its readout; zooming itself is unchanged. | Stage |
+| Original first (`originalFirst`) | `options.originalFirst` | off | The original file is shown at once and the sample is not fetched; falls back to the sample if the original cannot be drawn. | Stage |
+| Stage glow (`stageGlow`) | `options.stageGlow` | on | Off leaves out the glow and the grain behind the picture. | Stage |
+
+**Things a settings page has to respect.**
+- Hiding the `actions` block or the `favorite` action also removes the target of
+  the `f`, `shift+f`, album and `1`–`9` shortcuts; they then do nothing. On a
+  phone the floating heart stays regardless.
+- The glow is still computed with `stageGlow` off: `copyImage` uses it to learn
+  whether the board sends CORS headers. Do not make it conditional.
+- `side` and `width` only matter from 1025 px; offer them as desktop settings.
+- `wheelZoom: 'on'` in `below` leaves no way to scroll with the wheel over the
+  stage; say so next to the choice.
+- Keep the status card out of any hide control (it says why a post is gone).
+- Group the settings as the "Where" column says; those names are the ones the
+  agreed scope used.
+
+**Not built, by decision or for later.** Grouping the general tags by taxonomy
+(the taxonomy is on the experimental branch). Moving the stage itself. Settings
+per board. Syncing the settings with the Tanaka account (the entry is plain
+JSON, so it can be sent as it is).
 
 **Configuration.** One serializable object, `{ version, layout, width, blocks,
 options }`, kept in `useLocalStorage` like `modules/preferences.ts`. Plain JSON,
