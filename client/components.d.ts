@@ -16,6 +16,7 @@ declare module 'vue' {
     ArtistCommentary: typeof import('./src/components/artistCommentary.vue')['default']
     Auth: typeof import('./src/components/auth.vue')['default']
     Avatar: typeof import('./src/components/avatar.vue')['default']
+    BoardSettings: typeof import('./src/components/boardSettings.vue')['default']
     CommandPalette: typeof import('./src/components/commandPalette.vue')['default']
     CommentComposer: typeof import('./src/components/commentComposer.vue')['default']
     CommentItem: typeof import('./src/components/commentItem.vue')['default']
@@ -52,6 +53,7 @@ declare module 'vue' {
     PostPeek: typeof import('./src/components/postPeek.vue')['default']
     PostRelations: typeof import('./src/components/postRelations.vue')['default']
     ProfileFavorite: typeof import('./src/components/profileFavorite.vue')['default']
+    ProfilePreferences: typeof import('./src/components/profilePreferences.vue')['default']
     RatingPicker: typeof import('./src/components/ratingPicker.vue')['default']
     RatingStateIcon: typeof import('./src/components/ratingStateIcon.vue')['default']
     RelationNode: typeof import('./src/components/relationNode.vue')['default']
@@ -70,6 +72,8 @@ declare module 'vue' {
     UiPanelHome: typeof import('./src/components/panels/uiPanelHome.vue')['default']
     UiPanelSearch: typeof import('./src/components/panels/uiPanelSearch.vue')['default']
     VaultUnlock: typeof import('./src/components/vaultUnlock.vue')['default']
+    ViewerOrder: typeof import('./src/components/viewerOrder.vue')['default']
+    ViewerSettings: typeof import('./src/components/viewerSettings.vue')['default']
     ZoomDial: typeof import('./src/components/zoomDial.vue')['default']
   }
 }

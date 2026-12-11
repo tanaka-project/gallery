@@ -1,0 +1,239 @@
+<script setup lang="ts">
+import { computed, nextTick, ref } from 'vue'
+import {
+  actions, commentaryOpen, commentaryOriginal, factsMode, infoBlocks, infoColumnWidth,
+  infoSide, infoWidth, originalFirst, relationsMode, resetPostViewer, stageGlow,
+  swipeNavigation, tagOrder, tagSearchTools, visibleActions, visibleInfoBlocks,
+  wheelZoom, zoomDial, type InfoBlockId
+} from '@/modules/postViewer'
+import { tagCategories } from '@/modules/tagCategories'
+import ViewerOrder from './viewerOrder.vue'
+
+const panels = {
+  layout: 'Layout', stage: 'Stage', blocks: 'Blocks', actions: 'Actions',
+  information: 'Information', relations: 'Related', tags: 'Tags'
+}
+const labels = { ...panels, navigation: 'Navigation' }
+const actionLabels = { share: 'Share', album: 'Album', favorite: 'Favorite', 'copy-image': 'Copy image', 'copy-link': 'Copy link' }
+const symbols = { share: '↗', album: '＋', favorite: '♥', 'copy-image': '▣', 'copy-link': '∞' }
+const tagLabels = Object.fromEntries(tagCategories.map(tag => [tag.key, tag.label]))
+const groups = computed(() => tagOrder.value.map(id => ({ id })))
+const sides = ['left', 'right', 'below'] as const
+const wheelModes = { auto: 'Auto', on: 'Zoom', off: 'Scroll' }
+const panel = ref<keyof typeof panels>('layout')
+const target = (id: InfoBlockId) => id === 'navigation' ? 'blocks' : id
+const hidden = computed(() => infoBlocks.value.find(item => item.id === panel.value && !item.visible))
+const confirming = ref(false)
+const controls = ref<HTMLElement>()
+
+async function edit(key: keyof typeof panels) {
+  panel.value = key
+  await nextTick()
+  if (window.matchMedia('(max-width: 800px)').matches) {
+    controls.value?.scrollIntoView({ block: 'nearest' })
+  }
+}
+</script>
+
+<template>
+  <section aria-label="Post viewer">
+    <div class="page-title-row">
+      <h2 class="section-title">Post viewer</h2>
+      <button v-if="!confirming" class="button button-small button-quiet" @click="confirming = true">Reset viewer</button>
+      <div v-else class="row">
+        <button class="button button-small" @click="confirming = false">Cancel</button>
+        <button class="button button-small button-danger" @click="resetPostViewer(); confirming = false">Reset</button>
+      </div>
+    </div>
+    <div class="editor">
+      <div>
+        <div class="preview" :class="infoSide" :style="{ '--column': (infoColumnWidth / 80 * 100) + '%' }">
+          <button class="stage" :class="{ glow: stageGlow }" :aria-pressed="panel === 'stage'" @click="edit('stage')">
+            <img src="@/assets/tanaka.webp" alt="">
+            <span>Stage</span>
+            <small v-if="zoomDial">◉ 100%</small>
+          </button>
+          <div class="column">
+            <button v-for="{ id } in visibleInfoBlocks" :key="id" :aria-pressed="panel === target(id)" @click="edit(target(id))">
+              {{ labels[id] }}
+              <span v-if="id === 'actions'" class="actions" aria-hidden="true">
+                <i v-for="action in visibleActions" :key="action">{{ symbols[action] }}</i>
+              </span>
+              <span v-if="id === 'navigation'" aria-hidden="true">‹　3 / 8　›</span>
+              <span v-if="id === 'information'" aria-hidden="true">
+                <i v-for="n in (commentaryOpen ? 4 : 1)" :key="n" class="line" />
+                <i class="facts" :class="{ expanded: factsMode === 'always' }" />
+              </span>
+              <span v-if="id === 'relations'" aria-hidden="true">{{ relationsMode === 'graph' ? '●─◎─●' : '▣ ▣ ▣' }}</span>
+              <span v-if="id === 'tags'" class="tags" aria-hidden="true">
+                <i v-for="key in tagOrder" :key="key" :class="'tag-' + key" />
+                <b v-if="tagSearchTools">±</b>
+              </span>
+            </button>
+            <button v-if="!visibleInfoBlocks.length" @click="edit('blocks')">Show blocks</button>
+          </div>
+        </div>
+        <p class="page-subtitle">Select a part of the preview to edit it. Changes save automatically in this browser.</p>
+      </div>
+      <div class="card" ref="controls">
+        <div class="chips" role="group" aria-label="Viewer settings">
+          <button v-for="(label, key) in panels" :key="key" class="chip" :aria-pressed="panel === key" @click="panel = key">{{ label }}</button>
+        </div>
+        <div :key="panel" class="stack">
+          <p v-if="hidden" class="notice">This block is hidden. <button class="button button-tiny" @click="panel = 'blocks'">Edit blocks</button></p>
+          <template v-if="panel === 'layout'">
+            <h3>Desktop layout</h3>
+            <div v-thumb class="segmented" role="radiogroup" aria-label="Information position">
+              <button v-for="side in sides" :key="side" role="radio" :aria-checked="infoSide === side" @click="infoSide = side">{{ side }}</button>
+            </div>
+            <label v-if="infoSide !== 'below'" class="field">
+              Column width · {{ +infoColumnWidth.toFixed(1) }} rem
+              <input v-model.number="infoColumnWidth" type="range" :min="infoWidth.min" :max="infoWidth.max">
+            </label>
+            <p class="page-subtitle">On screens up to 1024 px wide, information always appears below the image.</p>
+            <h3>Mouse wheel</h3>
+            <div v-thumb class="segmented" role="radiogroup" aria-label="Mouse wheel">
+              <button v-for="(label, mode) in wheelModes" :key="mode" role="radio" :aria-checked="wheelZoom === mode" @click="wheelZoom = mode">{{ label }}</button>
+            </div>
+            <p class="page-subtitle">
+              <template v-if="wheelZoom === 'auto'">Auto zooms with a side column and scrolls when information is below.</template>
+              <template v-else-if="wheelZoom === 'on'">You can’t scroll the page with the wheel over the image, even with information below.</template>
+              <template v-else>The wheel scrolls the page or pans a zoomed image.</template>
+              Ctrl or ⌘ + wheel always zooms.
+            </p>
+          </template>
+          <template v-if="panel === 'stage'">
+            <h3>Image and gestures</h3>
+            <label class="check"><input v-model="stageGlow" type="checkbox"> Ambient glow</label>
+            <label class="check"><input v-model="zoomDial" type="checkbox"> Show zoom dial</label>
+            <label class="check"><input v-model="originalFirst" type="checkbox"> Load original first</label>
+            <p class="page-subtitle">Original files can use more data and take longer to load.</p>
+            <label class="check"><input v-model="swipeNavigation" type="checkbox"> Swipe between posts</label>
+          </template>
+          <template v-if="panel === 'blocks' || panel === 'actions'">
+            <h3>Visible {{ panels[panel].toLowerCase() }} and order</h3>
+            <ViewerOrder v-if="panel === 'blocks'" :items="infoBlocks" :labels="labels" @change="infoBlocks = $event" />
+            <ViewerOrder v-else :items="actions" :labels="actionLabels" @change="actions = $event" />
+            <p class="page-subtitle">Hiding Actions or Favorite disables favorite and album shortcuts. The floating heart stays on mobile.</p>
+          </template>
+          <template v-if="panel === 'information'">
+            <h3>Facts and comments</h3>
+            <div v-thumb class="segmented" role="radiogroup" aria-label="Facts and comments">
+              <button role="radio" :aria-checked="factsMode === 'collapsed'" @click="factsMode = 'collapsed'">Collapsed</button>
+              <button role="radio" :aria-checked="factsMode === 'always'" @click="factsMode = 'always'">Always open</button>
+            </div>
+            <h3>Artist commentary</h3>
+            <label class="check"><input v-model="commentaryOriginal" type="checkbox"> Prefer original language</label>
+            <label class="check"><input v-model="commentaryOpen" type="checkbox"> Expand long commentary</label>
+          </template>
+          <template v-if="panel === 'relations'">
+            <h3>Related posts</h3>
+            <div v-thumb class="segmented" role="radiogroup" aria-label="Related posts">
+              <button role="radio" :aria-checked="relationsMode === 'graph'" @click="relationsMode = 'graph'">Graph</button>
+              <button role="radio" :aria-checked="relationsMode === 'compact'" @click="relationsMode = 'compact'">Compact rows</button>
+            </div>
+          </template>
+          <template v-if="panel === 'tags'">
+            <h3>Tag groups</h3>
+            <ViewerOrder :items="groups" :labels="tagLabels" @change="tagOrder = $event.map(item => item.id)" />
+            <label class="check"><input v-model="tagSearchTools" type="checkbox"> Show add and exclude buttons</label>
+          </template>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.page-title-row { margin-bottom: 1rem; flex-wrap: wrap; }
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.card { display: grid; gap: 1.25rem; }
+.chips { justify-content: start; padding-bottom: 1rem; border-bottom: 1px solid hsl(var(--line)); }
+.chip { padding-inline: 0.75rem; min-height: var(--size-s); }
+h3 { margin: 0; font-size: 1rem; }
+.segmented button { text-transform: capitalize; padding-inline: 0.4rem; }
+input[type=range] { width: 100%; margin: 0; accent-color: hsl(var(--primary-light)); }
+.stack { gap: 0.65rem; }
+h3:not(:first-child) { margin-top: 0.75rem; }
+.preview {
+  display: flex;
+  gap: 0.65rem;
+  padding: 0.65rem;
+  border-radius: calc(var(--radius-s) + 0.65rem);
+  background: hsl(var(--surface-sunken));
+  margin-bottom: 0.8rem;
+}
+.left { flex-direction: row-reverse; }
+.below { flex-direction: column; }
+.preview button {
+  position: relative;
+  color: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: none;
+  border-radius: var(--radius-s);
+  background: hsl(var(--surface));
+  padding: 0.5rem 0.25rem;
+  min-height: 2.75rem;
+}
+.preview button:hover, .preview button[aria-pressed=true] {
+  box-shadow: inset 0 0 0 2px hsl(var(--primary-light));
+}
+.preview .stage {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  background: #100e18;
+  min-height: 13rem;
+  overflow: hidden;
+  isolation: isolate;
+}
+.stage img { width: 68%; max-width: 13rem; border-radius: var(--radius-s); }
+.stage.glow::before {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  background: center / cover url('@/assets/tanaka.webp');
+  filter: blur(2rem);
+  opacity: 0.55;
+  z-index: -1;
+}
+.stage span, .stage small {
+  position: absolute;
+  background: #100e18aa;
+  border-radius: 2rem;
+  padding: 0.15rem 0.5rem;
+}
+.stage span { top: 0.65rem; left: 0.65rem; }
+.stage small { bottom: 0.65rem; right: 0.65rem; }
+.column {
+  width: max(6.25rem, var(--column));
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+}
+.below .column { width: 100%; }
+.below .stage img { max-width: 10rem; }
+.column span { display: block; color: hsl(var(--text-muted)); margin-top: 0.35rem; }
+.column .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.2rem; }
+.actions i, .facts, .line { display: block; background: var(--fill-tonal); border-radius: 0.5rem; font-style: normal; }
+.actions i { color: hsl(var(--primary-light)); }
+.line { height: 0.2rem; margin: 0.2rem auto; width: 80%; background: currentColor; }
+.facts { height: 0.55rem; width: 55%; margin: 0.4rem auto 0; }
+.expanded { width: 85%; height: 1.8rem; }
+.column .tags { display: flex; align-items: center; justify-content: center; gap: 0.2rem; }
+.tags i { width: 12%; height: 0.4rem; background: currentColor; border-radius: 1rem; }
+@media (max-width: 800px) {
+  .editor { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .card { padding: 0.9rem; scroll-margin-bottom: 7rem; }
+  .chip { font-size: 0.75rem; padding-inline: 0.6rem; }
+  .below .stage { min-height: 8rem; }
+  .below .stage img { max-width: 7rem; }
+  .column button { padding-block: 0.3rem; }
+}
+</style>

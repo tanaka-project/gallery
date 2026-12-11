@@ -1309,6 +1309,8 @@ useShortcuts({
       </Transition>
       <section ref="info" class="post-info" aria-label="Post information" tabindex="-1">
         <h1 class="visually-hidden">Post #{{ post.id }}</h1>
+        <PostInfoStatus v-if="!infoBlocks.some(block => block.id === 'information')"
+          :post="post" :board="board" :board-key="boardKey" :board-name="boardName" />
         <template v-for="block in infoBlocks" :key="block.id">
           <div v-if="block.id === 'actions'" class="info-block">
             <PostInfoTools

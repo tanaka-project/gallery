@@ -25,6 +25,7 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
     <h1 v-if="authStore.isLoggedIn" class="username-display grad-type">{{ authStore.username }}</h1>
     <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
+    <ProfilePreferences />
     <Navigation />
 
     <section v-if="authStore.isLoggedIn" class="pins">

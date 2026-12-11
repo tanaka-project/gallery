@@ -108,7 +108,11 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <span class="account-avatar"><Avatar /></span>
         {{ authStore.username }}
       </button>
-      <RouterLink v-else class="button button-primary" :to="{ name: 'signin' }">
+      <button v-if="!authStore.isLoggedIn" class="button button-icon button-quiet account-chip"
+        aria-label="Guest profile and preferences" :aria-expanded="uiState.mode === Mode.Account" @click="toggleUi(Mode.Account)">
+        <Icon name="page-preferences" size="1.4rem" />
+      </button>
+      <RouterLink v-if="!authStore.isLoggedIn" class="button button-primary" :to="{ name: 'signin' }">
         Sign in
       </RouterLink>
     </div>
@@ -132,15 +136,16 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <h2 class="account-name grad-type">{{ authStore.username }}</h2>
         <p class="page-subtitle">{{ authStore.user?.email }}</p>
         <SyncSummary class="account-sync" />
+        <ProfilePreferences />
         <div class="account-actions">
           <RouterLink class="button button-quiet" to="/help">Help</RouterLink>
           <button type="button" class="button button-quiet button-danger" :disabled="signingOut" @click="signOut">Sign out</button>
         </div>
         <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
       </section>
-      <!-- A guest reaches this popout only through the connection icon. -->
       <section v-else class="account-popout" aria-label="Connection">
         <SyncSummary />
+        <ProfilePreferences />
         <RouterLink class="button button-primary button-block account-guest-signin" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
       </section>
     </Modal>
@@ -287,7 +292,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 }
 
 /* The 36px avatar sits 4px inside the 44px chip on every side */
-.account-chip {
+.trigger.account-chip {
   gap: 0.6rem;
   padding: 0.25rem 1rem 0.25rem 0.25rem;
 }

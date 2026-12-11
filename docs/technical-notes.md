@@ -1876,6 +1876,34 @@ the animation in a browser, the layout on a phone, or a physical iPhone.
 and the action row's height (`--size-l`) should be checked against the rendered
 button.
 
+## Preferences (2026-12-11)
+
+The profile popout and mobile Home sheet now open Preferences for both guests
+and members. A guest can open the desktop popout even when sync needs no
+attention. Preferences no longer appears in the main route list. The four
+sections use URL fragments so existing account and storage links still select
+the right panel.
+
+- Post viewer (default, #viewer) pairs a clickable desktop schematic with
+  Layout, Stage, Blocks, Actions, Information, Related and Tags controls.
+  Reordering uses buttons so touch and keyboard have the same options.
+  The preview uses the bundled avatar and makes no board requests. Reset
+  requires confirmation and only affects the viewer.
+- Gallery (#gallery) reuses GalleryAppearance for session grid size and
+  shape, hover details and rating blur.
+- Boards (#boards) keeps board management, accounts and favorite sync.
+- Offline (#offline) keeps the existing storage and sync controls.
+
+Hiding Information previously hid the reason for a removed post as well.
+When that block is hidden, the post page renders PostInfoStatus separately.
+
+Verified in Chrome with a guest profile at 1220 px and simulated touch at
+390 and 320 px. Checked the profile link, section switching, width by keyboard,
+block visibility, action and tag order after reload, search via the mobile
+pill and return from a direct post URL with the search query preserved
+(board requests blocked). No physical phone, signed-in account or live
+removed post check.
+
 ## Post viewer customization (plan)
 
 **Status (2026-12-11): built and merged into `neoslop` (not pushed). The reference below is the current state; the steps after it are the log of how it came about.** The post page
@@ -1893,14 +1921,14 @@ means its default, so nothing needs migrating when a setting is added; a list
 (`blocks`, `actions`, `tagOrder`) is merged with the known items on every read
 (unknown items dropped, new ones appended with their default), so a saved order
 never hides something added later. `resetPostViewer()` restores everything.
-Until the settings page exists, edit the entry by hand in the console.
+Preferences → Post viewer edits these values directly.
 
 | Setting (export) | Saved as | Values, default | What it does | Where |
 |---|---|---|---|---|
 | Column side (`infoSide`) | `side` | `right`, `left`, `below` | The information beside the stage, or under it for the most room. From 1025 px only; below that the phone layout stays. `below` has no stage padding or rounding and runs under the header. | Layout |
 | Column width (`infoColumnWidth`) | `width` | rem, 18–40, 24 | Width of a side column; the grip between the columns drags it (arrow keys too, double click resets). Not used by `below`. | Layout |
 | Wheel (`wheelZoom`) | `wheelZoom` | `auto`, `on`, `off` | The plain mouse wheel over the stage: `auto` zooms beside the stage and scrolls under it, `on` always zooms (the page cannot scroll from over the stage), `off` never zooms (a zoomed picture pans). Ctrl or Cmd with the wheel always zooms. | Layout |
-| Blocks (`infoBlocks`) | `blocks` | `actions`, `navigation`, `information`, `relations`, `tags`, each `{ id, visible }`, in that order | Order and visibility of the column's blocks. `actions` holds the size line, the original-file link and the big buttons; `navigation` the steps through the list and the post's pools (an entry saved before it existed gets it last). The status card of a deleted, removed or hidden post is part of `information` and is drawn whenever `information` is. | Blocks |
+| Blocks (`infoBlocks`) | `blocks` | `actions`, `navigation`, `information`, `relations`, `tags`, each `{ id, visible }`, in that order | Order and visibility of the column's blocks. `actions` holds the size line, the original-file link and the big buttons; `navigation` the steps through the list and the post's pools (an entry saved before it existed gets it last). The status card of a deleted, removed or hidden post is part of `information` and stays visible separately when that block is hidden. | Blocks |
 | Actions (`actions`) | `options.actions` | `share`, `album`, `favorite` visible; `copy-image`, `copy-link` hidden; each `{ id, visible }` | Order and visibility of the big buttons (three columns, rows wrap). Only actions with no other place in the page are offered: the board, the source and the original file keep their links. | Actions |
 | Facts (`factsMode`) | `options.factsMode` | `collapsed`, `always` | A pill that opens a card, or no pill and the card always open (source, score, rating, votes, comments). | Information |
 | Commentary language (`commentaryOriginal`) | `options.commentaryOriginal` | off | The artist's own words first, not the board's translation. | Information |
