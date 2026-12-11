@@ -435,7 +435,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
 .cx { --size: 4.5rem; --outline: 2px; }
 .rel-box.cx-box { padding: 0; }
 .cx-item { flex: none; }
-.cx-caption { margin: 0.35rem 0 0; }
+.cx-caption { margin: 0.35rem 0 0.5rem; }
 /* The same footprint as an outlined tile, so a row's tiles line up. */
 .cx .rel-current { margin: var(--outline); }
 .cx-outline {
