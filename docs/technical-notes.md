@@ -1895,7 +1895,10 @@ appended, so a saved order never hides a block added later.
 - A third layout: info below the stage as on mobile, to give the image the most
   room. The stage then loses its padding and rounding. Open problem: the page
   no longer has a way down with the wheel, because the wheel zooms the image.
-  Candidate fix: wheel scrolls, Ctrl/Cmd+wheel zooms. Decide before building.
+  Decided (2026-12-11): in this layout the wheel scrolls and Ctrl/Cmd+wheel
+  zooms. Zooming with the plain wheel is also an option, since in the side
+  column layouts the column does not scroll with the page; the option applies
+  to all layouts.
 - Below 1025 px the info is already under the stage; block order and
   visibility apply there too, side and width do not.
 
