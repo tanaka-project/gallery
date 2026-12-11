@@ -14,6 +14,7 @@ html.solid-surfaces .on-post .nav-pill {
 }
 html.solid-surfaces .on-post .nav-pill { --default-bg: hsl(var(--accent)); }
 html.solid-surfaces .widescreen-header { background: hsl(var(--compl-background)); }
+html.solid-surfaces body::before { content: none; }
 html.solid-surfaces .header-blur { display: none; }
 html.solid-surfaces .panel-container .panel { background: hsl(var(--compl-dark)); }
 
