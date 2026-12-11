@@ -19,6 +19,8 @@ export interface GallerySequence {
   returnTo: string
   posts: () => { post: Post; board: string; key: string; location: RouteLocationRaw }[]
   more: () => boolean
+  /** Whether the grid has a next page to load, without asking for it. */
+  hasMore: () => boolean
   /** Where the grid should scroll to show a tile when the post view returns. */
   scrollTopFor: (key: string) => number | undefined
 }

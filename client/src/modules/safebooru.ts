@@ -49,6 +49,17 @@ export interface PostComments {
 
 const commentLimit = 1000
 
+/** A pool as the post view needs it: its name and every post in reading order. */
+export interface PoolInfo {
+  id: number
+  name: string
+  postIds: number[]
+  postCount: number
+}
+
+/** The most posts of a Moebooru pool that are read to find a post's neighbours. */
+const moebooruPoolLimit = 500
+
 const commentText = (value: unknown) => typeof value === 'string' ? value : ''
 const commentNumber = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined
 
@@ -156,6 +167,19 @@ export class MoebooruBoard extends Moebooru {
     })
   }
 
+  /**
+   * A pool and its posts in order. Moebooru lists posts only with their full
+   * records, so one request reads up to 500 of them and a longer pool is cut.
+   */
+  async poolInfo(id: number): Promise<PoolInfo | undefined> {
+    const row = await this.fetch('/pool/show.json?' + new URLSearchParams({ id: String(id) })) as Record<string, unknown> | null
+    if (!row || typeof row !== 'object') return
+    const postCount = commentNumber(row.post_count) ?? 0
+    const rows = await this.fetch('/post.json?' + new URLSearchParams({ tags: `pool:${id}`, limit: String(Math.min(Math.max(postCount, 1), moebooruPoolLimit)) }))
+    const postIds = (Array.isArray(rows) ? rows : []).map((item) => commentNumber(item?.id)).filter((value): value is number => value !== undefined)
+    return { id, name: commentText(row.name), postIds, postCount }
+  }
+
   async tagCategory(name: string) {
     const query = new URLSearchParams({ name, limit: '20' })
     const category = categoryOf(await this.fetch('/tag.json?' + query), name, 'type')
@@ -237,6 +261,14 @@ export class DanbooruBoard extends Danbooru2 {
         sticky: row.is_sticky === true
       }
     })
+  }
+
+  /** A pool and the ids of its posts in order. */
+  async poolInfo(id: number): Promise<PoolInfo | undefined> {
+    const row = await this.fetch(`/pools/${id}.json?` + new URLSearchParams({ only: 'id,name,post_ids,post_count,is_deleted' })) as Record<string, unknown> | null
+    if (!row || typeof row !== 'object' || row.is_deleted === true) return
+    const postIds = (Array.isArray(row.post_ids) ? row.post_ids : []).filter((value: unknown): value is number => typeof value === 'number')
+    return { id, name: commentText(row.name), postIds, postCount: commentNumber(row.post_count) ?? postIds.length }
   }
 
   async tagCategory(name: string) {

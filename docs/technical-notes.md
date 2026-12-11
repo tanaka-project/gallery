@@ -1900,7 +1900,7 @@ Until the settings page exists, edit the entry by hand in the console.
 | Column side (`infoSide`) | `side` | `right`, `left`, `below` | The information beside the stage, or under it for the most room. From 1025 px only; below that the phone layout stays. `below` has no stage padding or rounding and runs under the header. | Layout |
 | Column width (`infoColumnWidth`) | `width` | rem, 18–40, 24 | Width of a side column; the grip between the columns drags it (arrow keys too, double click resets). Not used by `below`. | Layout |
 | Wheel (`wheelZoom`) | `wheelZoom` | `auto`, `on`, `off` | The plain mouse wheel over the stage: `auto` zooms beside the stage and scrolls under it, `on` always zooms (the page cannot scroll from over the stage), `off` never zooms (a zoomed picture pans). Ctrl or Cmd with the wheel always zooms. | Layout |
-| Blocks (`infoBlocks`) | `blocks` | `actions`, `information`, `relations`, `tags`, each `{ id, visible }`, in that order | Order and visibility of the column's blocks. `actions` holds the size line, the original-file link and the big buttons. The status card of a deleted, removed or hidden post is part of `information` and is drawn whenever `information` is. | Blocks |
+| Blocks (`infoBlocks`) | `blocks` | `actions`, `navigation`, `information`, `relations`, `tags`, each `{ id, visible }`, in that order | Order and visibility of the column's blocks. `actions` holds the size line, the original-file link and the big buttons; `navigation` the steps through the list and the post's pools (an entry saved before it existed gets it last). The status card of a deleted, removed or hidden post is part of `information` and is drawn whenever `information` is. | Blocks |
 | Actions (`actions`) | `options.actions` | `share`, `album`, `favorite` visible; `copy-image`, `copy-link` hidden; each `{ id, visible }` | Order and visibility of the big buttons (three columns, rows wrap). Only actions with no other place in the page are offered: the board, the source and the original file keep their links. | Actions |
 | Facts (`factsMode`) | `options.factsMode` | `collapsed`, `always` | A pill that opens a card, or no pill and the card always open (source, score, rating, votes, comments). | Information |
 | Commentary language (`commentaryOriginal`) | `options.commentaryOriginal` | off | The artist's own words first, not the board's translation. | Information |
@@ -1911,6 +1911,7 @@ Until the settings page exists, edit the entry by hand in the console.
 | Zoom dial (`zoomDial`) | `options.zoomDial` | on | Off stops drawing the dial and its readout; zooming itself is unchanged. | Stage |
 | Original first (`originalFirst`) | `options.originalFirst` | off | The original file is shown at once and the sample is not fetched; falls back to the sample if the original cannot be drawn. | Stage |
 | Stage glow (`stageGlow`) | `options.stageGlow` | on | Off leaves out the glow and the grain behind the picture. | Stage |
+| Swipe to step (`swipeNavigation`) | `options.swipeNavigation` | on | A horizontal swipe on the zoomed-out picture steps to the next (left) or previous (right) post of the list. Off keeps only the old swipe right = back. | Stage |
 
 **Things a settings page has to respect.**
 - Hiding the `actions` block or the `favorite` action also removes the target of
@@ -2168,3 +2169,30 @@ the merge. `resetPostViewer` and the writable `infoBlocks` in
 `modules/postViewer.ts` were added for it and stay for the preferences overhaul.
 Until that has controls, the settings are edited in
 `localStorage['tanaka-post-viewer']`.
+
+**Step 9: navigation block and swipe (2026-12-11), branch `post-navigation-block`.**
+New block `navigation` (`postNavigation.vue`, heading "Navigation", second in the
+default order). Row 1 is the list the post was opened from (`gallerySequence`,
+which gained `hasMore()` so the block can tell whether the grid has another page
+without asking for it): its tags or its page title ("Favorites"), "3 of 40" (with
+"+" while more can load) and previous/next buttons that call the page's
+`neighbour`, the same step as the `a` and `d` keys. It is absent once the post is
+not in that list. Then one row per pool the post belongs to
+(`modules/postPools.ts` reads `post.pools`: `pool:123` on Danbooru, `123` on
+Moebooru): the pool's name linking to the gallery search `pool:ID`, "n of N" and
+two `RouterLink replace` buttons to the neighbouring posts, so back still leads to
+the list. Pools are read through `board.pool(id)` (`poolInfo` on both adapters,
+cached per board and pool): Danbooru `/pools/ID.json` gives `post_ids` in order;
+Moebooru has no id list, so `post.json?tags=pool:ID` is read with a limit of 500
+(a longer pool is cut and a post beyond it shows the name without buttons). The
+block hides itself (`empty`) when it has neither a list nor a pool. Swipe: in
+`endSwipe` a horizontal swipe (80 px, 1.8 times more than vertical) on a
+zoomed-out picture steps to the next (left) or previous (right) post when the
+list has one that way; with no list, or at its first post, a swipe right still
+leaves the post as before. A swipe that starts on a button, link or video is not
+ours. Zoomed pictures never reach this (`startSwipe` ignores them). The post
+page has no keys for pools yet. **Checked:** typecheck and build. **Not checked
+in a browser or on a device:** the block's look in either side layout, pool rows
+on a real Danbooru post, the swipe, `replace` between pool posts; Moebooru's pool
+reads are written from its API description and were not run (Konachan refused
+a plain request).

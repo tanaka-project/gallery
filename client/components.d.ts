@@ -48,6 +48,7 @@ declare module 'vue' {
     PostInfoTags: typeof import('./src/components/postInfoTags.vue')['default']
     PostInfoTools: typeof import('./src/components/postInfoTools.vue')['default']
     PostList: typeof import('./src/components/postList.vue')['default']
+    PostNavigation: typeof import('./src/components/postNavigation.vue')['default']
     PostPeek: typeof import('./src/components/postPeek.vue')['default']
     PostRelations: typeof import('./src/components/postRelations.vue')['default']
     ProfileFavorite: typeof import('./src/components/profileFavorite.vue')['default']

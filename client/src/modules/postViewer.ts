@@ -5,10 +5,11 @@ import { tagCategories } from '@/modules/tagCategories'
 /**
  * The blocks of the post page's information column, in the order they are
  * saved. `actions` holds the size line, the original file link and the big
- * buttons; `information` the artist's commentary, the board, the status card
- * and the facts.
+ * buttons; `navigation` the steps through the list the post was opened from
+ * and through its pools; `information` the artist's commentary, the board, the
+ * status card and the facts.
  */
-export type InfoBlockId = 'actions' | 'information' | 'relations' | 'tags'
+export type InfoBlockId = 'actions' | 'navigation' | 'information' | 'relations' | 'tags'
 
 export interface InfoBlock {
   id: InfoBlockId
@@ -17,6 +18,7 @@ export interface InfoBlock {
 
 export const defaultInfoBlocks: readonly InfoBlock[] = [
   { id: 'actions', visible: true },
+  { id: 'navigation', visible: true },
   { id: 'information', visible: true },
   { id: 'relations', visible: true },
   { id: 'tags', visible: true }
@@ -41,7 +43,7 @@ interface PostViewerConfig {
   /** Width of the side column, in rem. */
   width: number
   wheelZoom: WheelZoom
-  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode; tagOrder?: string[]; tagTools?: boolean; actions?: ActionItem[]; zoomDial?: boolean; originalFirst?: boolean; stageGlow?: boolean }
+  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode; tagOrder?: string[]; tagTools?: boolean; actions?: ActionItem[]; zoomDial?: boolean; originalFirst?: boolean; stageGlow?: boolean; swipeNavigation?: boolean }
 }
 
 const config = useLocalStorage<PostViewerConfig>('tanaka-post-viewer', {
@@ -155,6 +157,12 @@ export const originalFirst = computed<boolean>({
 export const stageGlow = computed<boolean>({
   get: () => config.value.options?.stageGlow !== false,
   set: (value) => { config.value.options = { ...config.value.options, stageGlow: value } }
+})
+
+/** A horizontal swipe on a fully zoomed-out picture steps to the next or previous post of the list. */
+export const swipeNavigation = computed<boolean>({
+  get: () => config.value.options?.swipeNavigation !== false,
+  set: (value) => { config.value.options = { ...config.value.options, swipeNavigation: value } }
 })
 
 /**

@@ -37,8 +37,10 @@ import actualSizeIcon from '@/assets/gallery/actual-size.svg'
 import TagWiki from '@/components/tagWiki.vue'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
-import { factsMode, infoColumnWidth, infoSide, originalFirst, relationsMode, stageGlow, tagOrder, tagSearchTools, visibleActions, zoomDial, visibleInfoBlocks, wheelZoom } from '@/modules/postViewer'
+import { factsMode, infoColumnWidth, infoSide, originalFirst, relationsMode, stageGlow, tagOrder, tagSearchTools, visibleActions, zoomDial, visibleInfoBlocks, wheelZoom, swipeNavigation } from '@/modules/postViewer'
 import PostColumnHandle from '@/components/postColumnHandle.vue'
+import { displayTag, parseTagQuery } from '@/modules/searchQuery'
+import PostNavigation,{ type ListPosition } from '@/components/postNavigation.vue'
 import PostInfoTools from '@/components/postInfoTools.vue'
 import PostFavoriteFloat from '@/components/postFavoriteFloat.vue'
 import PostInfoActions from '@/components/postInfoActions.vue'
@@ -75,6 +77,7 @@ provide(openWikiKey, openWiki)
 const boardName = computed(() => board.value?.label ?? boardKey.value.replaceAll('~', '/'))
 const post = ref<Post>()
 const relationsEmpty = ref(false)
+const navigationEmpty = ref(true)
 const infoBlocks = visibleInfoBlocks
 const loading = ref(false)
 const error = ref('')
@@ -482,6 +485,8 @@ interface Swipe {
   x: number
   y: number
   canPull: boolean
+  /** Started on a control or a video, whose own horizontal drags are not ours. */
+  onControl: boolean
   mode?: 'pull' | 'other'
   last: { y: number; time: number }
   speed: number
@@ -515,6 +520,7 @@ function startSwipe(event: TouchEvent) {
   swipe = {
     x: finger.clientX,
     y: finger.clientY,
+    onControl: Boolean(target?.closest('button, a, input, select, textarea, video')),
     canPull: Boolean(image.value && !video.value && !mediaFailed.value && mediaImage.value &&
       !target?.closest('button, a, video') && (sticky || window.scrollY <= 1)),
     last: { y: finger.clientY, time: event.timeStamp },
@@ -558,7 +564,13 @@ function endSwipe(event: TouchEvent) {
   }
   const x = finger.clientX - current.x
   const y = Math.abs(finger.clientY - current.y)
-  if (x > 80 && x > y * 1.8) void back()
+  if (Math.abs(x) <= 80 || Math.abs(x) <= y * 1.8 || current.onControl) return
+  // A swipe to the left brings the next post and one to the right the
+  // previous. Where there is none that way (or no list), a swipe to the right
+  // still leaves the post.
+  const step = x < 0 ? 1 : -1
+  if (swipeNavigation.value && canStep(step)) void neighbour(step)
+  else if (x > 0) void back()
 }
 function cancelSwipe() {
   swipe = undefined
@@ -596,6 +608,28 @@ const postUrl = () => post.value ? new URL(router.resolve(postLink(boardKey.valu
 // a and d step through the grid the post was opened from. The grid stays
 // alive behind the post and loads its next page when the end is reached.
 let stepping = false
+
+// Where the post is in the list it was opened from, for the navigation block
+// and the swipe. Nothing when it was not opened from a list, or once it is no
+// longer in it.
+const listPosition = computed<ListPosition | undefined>(() => {
+  const sequence = gallerySequence.value
+  const handoff = galleryHandoff.value
+  if (!sequence || !handoff || handoff.returnTo !== sequence.returnTo) return undefined
+  const id = Number(route.params.id)
+  const list = sequence.posts()
+  const index = list.findIndex((item) => item.post.id === id && item.board === boardKey.value)
+  if (index < 0) return undefined
+  const target = router.resolve(sequence.returnTo)
+  const tags = target.name === 'posts' ? parseTagQuery(target.query.tags).map(displayTag).join(' ') : ''
+  const title = tags || (target.name === 'posts' ? 'Latest posts' : String(target.meta.title ?? 'This list'))
+  return { title, index, total: list.length, hasMore: sequence.hasMore() }
+})
+const canStep = (step: 1 | -1) => {
+  const position = listPosition.value
+  return Boolean(position && (step < 0 ? position.index > 0 : position.index + 1 < position.total || position.hasMore))
+}
+
 async function neighbour(step: 1 | -1) {
   const sequence = gallerySequence.value
   const handoff = galleryHandoff.value
@@ -948,6 +982,11 @@ useShortcuts({
               @copy-link="copyPostLink"
             />
             <p v-if="shareResult" class="share-result" role="status">{{ shareResult }}</p>
+          </div>
+
+          <div v-else-if="block.id === 'navigation'" v-show="!navigationEmpty" class="info-block">
+            <h2 class="grad-type">Navigation</h2>
+            <PostNavigation :post="post" :board-key="boardKey" :board="board" :list="listPosition" @step="neighbour" @empty="navigationEmpty = $event" />
           </div>
 
           <div v-else-if="block.id === 'information'" class="info-block">

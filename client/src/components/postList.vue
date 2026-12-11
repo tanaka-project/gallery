@@ -654,6 +654,7 @@ function publishSequence() {
       emit('more')
       return true
     },
+    hasMore: () => !props.complete,
     scrollTopFor: (key) => {
       const tile = tileByKey.value.get(key)
       if (!tile) return undefined
