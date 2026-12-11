@@ -2221,7 +2221,7 @@ loaded so they never compete with it. No ghosts while zoomed or with reduced mot
   picture follows at a quarter of the finger's distance. Release commits at
   `min(80 px, a quarter of the stage)` or a fling over 0.45 px/ms (the old ratio
   of 1.8 is gone since the direction is decided up front); else `settleSlide` springs back.
-- **Steps.** `neighbour()` (the `a`/`d` and arrow keys, the navigation block's
+- **Steps.** (Stepping no longer toasts "Post #N, M of K": the navigation block shows the position and its "n of N" is a polite live region for screen readers.) `neighbour()` (the `a`/`d` and arrow keys, the navigation block's
   buttons, a committed swipe) calls `glide(step)` first: the track moves one
   slot with `--dur-glide` (280 ms) and `--gallery-ease`, the curve the grid's tiles
   use for keyboard focus, from wherever the finger let go. Then the handoff and

@@ -74,7 +74,7 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
       <Icon class="nav-icon" :name="list.icon" thickness="1.5" />
       <div class="nav-text">
         <p class="nav-title">{{ list.title }}</p>
-        <p class="nav-position">{{ list.index + 1 }} of {{ list.total }}{{ list.hasMore ? '+' : '' }}</p>
+        <p class="nav-position" aria-live="polite">{{ list.index + 1 }} of {{ list.total }}{{ list.hasMore ? '+' : '' }}</p>
       </div>
       <div class="nav-buttons">
         <button type="button" class="button button-icon button-small" :disabled="!hasPrevious" aria-label="Previous post" :title="titled('Previous post', 'post-previous')" :aria-keyshortcuts="ariaKeys('post-previous')" @click="emit('step', -1)">
@@ -89,7 +89,7 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
       <Icon class="nav-icon" name="page-pools" thickness="1.5" />
       <div class="nav-text">
         <RouterLink class="nav-title" :to="poolSearch(entry.info)">{{ poolName(entry.info) }}</RouterLink>
-        <p class="nav-position">
+        <p class="nav-position" aria-live="polite">
           <template v-if="entry.index >= 0">{{ entry.index + 1 }} of {{ entry.info.postCount }}</template>
           <template v-else>Pool, {{ entry.info.postCount }} posts</template>
         </p>
