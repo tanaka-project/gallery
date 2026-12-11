@@ -831,7 +831,6 @@ async function neighbour(step: 1 | -1) {
       } else settleSlide()
     }
     void releaseOriginal(token)
-    announce(`Post #${target.post.id}, ${index + step + 1} of ${list.length}`)
   } finally {
     stepping = false
   }
