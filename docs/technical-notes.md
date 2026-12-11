@@ -2191,7 +2191,10 @@ zoomed-out picture steps to the next (left) or previous (right) post when the
 list has one that way; with no list, or at its first post, a swipe right still
 leaves the post as before. A swipe that starts on a button, link or video is not
 ours. Zoomed pictures never reach this (`startSwipe` ignores them). The post
-page has no keys for pools yet. **Checked:** typecheck and build. **Not checked
+page has no keys for pools yet. The board proxy (`server/board_proxy.go`) had to learn the two pool paths
+(`/pools/ID.json`, `/pool/show.json`); until then relayed boards, which is every
+read through Tanaka, never showed a pool. **Checked:** typecheck, build and
+`go test`. **Not checked
 in a browser or on a device:** the block's look in either side layout, pool rows
 on a real Danbooru post, the swipe, `replace` between pool posts; Moebooru's pool
 reads are written from its API description and were not run (Konachan refused
