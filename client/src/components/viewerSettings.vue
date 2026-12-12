@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 import {
   actions, commentaryOpen, commentaryOriginal, factsMode, infoBlocks, infoColumnWidth,
   infoSide, infoWidth, originalFirst, relationsMode, resetPostViewer, stageGlow,
@@ -41,6 +41,7 @@ async function edit(key: keyof typeof panels) {
     editorPanel.value?.scrollIntoView({ block: 'nearest' })
   }
 }
+const id = useId()
 </script>
 
 <template>
@@ -94,10 +95,16 @@ async function edit(key: keyof typeof panels) {
             <div v-thumb class="segmented" role="radiogroup" aria-label="Information position">
               <button v-for="side in sides" :key="side" role="radio" :aria-checked="infoSide === side" @click="infoSide = side">{{ side }}</button>
             </div>
-            <label v-if="infoSide !== 'below'" class="field">
-              Column width · {{ +infoColumnWidth.toFixed(1) }} rem
-              <input v-model.number="infoColumnWidth" type="range" :min="infoWidth.min" :max="infoWidth.max">
-            </label>
+            <div v-if="infoSide !== 'below'" class="field">
+              <span :id="`${id}-width`">Column width · {{ +infoColumnWidth.toFixed(1) }} rem</span>
+              <RangeSlider
+                v-model="infoColumnWidth"
+                :min="infoWidth.min"
+                :max="infoWidth.max"
+                :labelledby="`${id}-width`"
+                :value-text="`${+infoColumnWidth.toFixed(1)} rem`"
+              />
+            </div>
             <p class="page-subtitle">On screens up to 1024 px wide, information always appears below the image.</p>
             <h3>Controls</h3>
             <SettingLink section="controls" panel="mouse" setting="wheel" label="Mouse wheel" :value="wheelModes[wheelZoom]" />
@@ -162,7 +169,6 @@ async function edit(key: keyof typeof panels) {
 .chip { padding-inline: 0.75rem; min-height: var(--size-s); }
 h3 { margin: 0; font-size: var(--type-heading); }
 .segmented button { text-transform: capitalize; padding-inline: 0.4rem; }
-input[type=range] { width: 100%; margin: 0; accent-color: hsl(var(--primary-light)); }
 .stack { gap: 0.65rem; }
 h3:not(:first-child) { margin-top: 0.75rem; }
 .preview {

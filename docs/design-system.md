@@ -224,17 +224,18 @@ Which control fits which job. All are **D** unless marked **R**.
 - **Segmented selector.** One of several, side by side, with text labels:
   choosing between views or sections (search sections, settings tabs,
   control types, viewer panels). Sliding thumb, arrow keys.
-- **State switch** (`StateSwitch`, new). The state of one thing, where every
+- **State switch** (`StateSwitch`, `components/stateSwitch.vue`). The state of one thing, where every
   option has an icon: compact icons, and the selected one widens into a
   pill that reveals its label (Original/Square, Off/Blur/On, Details on
   hover, every On/Off setting, which gets On and Off icons). It can hold
-  more than two states.
-- **Radios** (new). One of several, stacked, one option per row with room
+  more than two states. Sizes s and m (m in settings rows). A
+  `PreferenceChoice` whose options are only `false` and `true` renders one.
+- **Radios** (`RadioList`, `components/radioList.vue`). One of several, stacked, one option per row with room
   for a description (offline mode, sort order). Rows are core rows; one
   vertical pill track runs along their start, and choosing slides a sunset
   ball to that row. The track and ball sit above the rows' spotlight. Built
   on real inputs through the label.
-- **Checkbox** (new). Round, about 1.35rem, on the track fill; checked fills
+- **Checkbox** (the native input, styled in base.css; `.check` is its label). Round, about 1.35rem, on the track fill; checked fills
   with the sunset and draws a tick. For an item in a list that is in or out
   (show a block, remember me), where a switch would read as a setting. Built
   on real inputs through the label.
@@ -253,7 +254,9 @@ Which control fits which job. All are **D** unless marked **R**.
   line is a pill, a field that grows becomes a rounded rectangle with the
   same radius, so a round button in its corner stays concentric. Text 1rem.
   Inputs, textareas, the palette and the shortcut search all follow it.
-- **Slider** (new, **R** that native ranges are not used). A custom
+- **Slider** (`RangeSlider`, `components/rangeSlider.vue`; **R** that native
+  ranges are not used). `live` reports the value while it moves, for a
+  preview that follows it (the gallery grid). A custom
   `role=slider`: a 1.35rem pill track; a sunset fill grows from the start to
   the value with a round end, and at the minimum it is the radio's ball. No
   visible thumb. Optional step dots on the centre line, lighter under the

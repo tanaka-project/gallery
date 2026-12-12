@@ -24,6 +24,15 @@ const motions = [
   { id: 'light', time: '500ms', ease: 'linear', use: 'Spotlight fade (named exception)' }
 ]
 const played = ref(false)
+
+// The new controls of phase 3, live.
+const shape = ref<'original' | 'square'>('original')
+const rating = ref<'off' | 'blur' | 'on'>('on')
+const flag = ref(true)
+const stepped = ref(4)
+const smooth = ref(30)
+const checked = ref(true)
+const sort = ref<'newest' | 'oldest' | 'score'>('newest')
 </script>
 
 <template>
@@ -116,6 +125,44 @@ const played = ref(false)
         <small>{{ motion.use }}</small>
       </span>
     </button>
+
+    <h3 class="target-label">Controls (phase 3)</h3>
+    <div class="target-grid">
+      <div class="target-card">
+        <code>StateSwitch · s, m, boolean</code>
+        <div class="row">
+          <StateSwitch v-model="shape" :options="[{ value: 'original', label: 'Original' }, { value: 'square', label: 'Square' }]" label="Shape" />
+          <StateSwitch v-model="rating" :options="[{ value: 'off', label: 'Off' }, { value: 'blur', label: 'Blur' }, { value: 'on', label: 'On' }]" label="Rating">
+            <template #icon="{ value }"><RatingStateIcon :state="value" /></template>
+          </StateSwitch>
+          <StateSwitch v-model="flag" :options="[{ value: false, label: 'Off' }, { value: true, label: 'On' }]" label="Flag" size="m" />
+        </div>
+      </div>
+      <div class="target-card">
+        <code>RangeSlider · dots {{ stepped }}, smooth {{ smooth }}</code>
+        <RangeSlider v-model="stepped" :max="8" dots label="Stepped" />
+        <RangeSlider v-model="smooth" :min="10" :max="60" label="Smooth" />
+        <RangeSlider :model-value="3" :max="8" dots disabled label="Disabled" />
+      </div>
+      <div class="target-card">
+        <code>Checkbox</code>
+        <label class="check"><input v-model="checked" type="checkbox"> Remember me</label>
+        <label class="check"><input type="checkbox"> Load original first</label>
+        <label class="check"><input type="checkbox" disabled> Disabled</label>
+      </div>
+      <div class="target-card">
+        <code>RadioList</code>
+        <RadioList
+          v-model="sort"
+          label="Sort"
+          :options="[
+            { value: 'newest', label: 'Newest' },
+            { value: 'oldest', label: 'Oldest', description: 'The first posts on the board.' },
+            { value: 'score', label: 'Highest score' }
+          ]"
+        />
+      </div>
+    </div>
   </section>
 </template>
 

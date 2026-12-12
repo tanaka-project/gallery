@@ -20,9 +20,6 @@ const modes: { value: RatingMode; label: string }[] = [
   { value: 'blur', label: 'Blur' },
   { value: 'on', label: 'On' }
 ]
-// The selected state is as wide as the longest name, so the control keeps
-// one width whichever state is selected.
-const labelChars = Math.max(...modes.map((mode) => mode.label.length))
 const modeNames: Record<RatingMode, string> = { off: 'off', blur: 'blurred', on: 'shown' }
 const nextMode: Record<RatingMode, RatingMode> = { on: 'blur', blur: 'off', off: 'on' }
 
@@ -85,30 +82,17 @@ function onClick(rating: SearchRating) {
 
     <div class="rating-detail" :class="{ 'is-open': open }" :inert="!open">
     <div class="rating-clip">
-    <div :id="`${id}-list`" class="rating-options" role="group" :aria-labelledby="labelledby" :style="{ '--mode-chars': labelChars }">
+    <div :id="`${id}-list`" class="rating-options" role="group" :aria-labelledby="labelledby">
       <div v-for="option in ratingOptions" :key="option.value" class="rating-row" :class="`is-${modeOf(option.value)}`">
         <span :id="`${id}-${option.value}`" class="rating-label">{{ option.label }}</span>
-        <div
-          class="segmented segmented-s has-thumb rating-modes"
-          role="radiogroup"
-          :aria-labelledby="`${id}-${option.value}`"
-          :style="{ '--mode-index': modes.findIndex((mode) => mode.value === modeOf(option.value)) }"
+        <StateSwitch
+          :model-value="modeOf(option.value)"
+          :options="modes.map((mode) => ({ ...mode, disabled: mode.value === 'off' && isLast(option.value) }))"
+          :labelledby="`${id}-${option.value}`"
+          @update:model-value="setMode(option.value, $event)"
         >
-          <span class="seg-thumb is-placed rating-thumb" aria-hidden="true" />
-          <button
-            v-for="mode in modes"
-            :key="mode.value"
-            type="button"
-            role="radio"
-            :aria-checked="modeOf(option.value) === mode.value"
-            :aria-label="mode.label"
-            :disabled="mode.value === 'off' && isLast(option.value)"
-            @click="setMode(option.value, mode.value)"
-          >
-            <RatingStateIcon :state="mode.value" />
-            <span class="mode-label" aria-hidden="true">{{ mode.label }}</span>
-          </button>
-        </div>
+          <template #icon="{ value }"><RatingStateIcon :state="value" /></template>
+        </StateSwitch>
       </div>
     </div>
     </div>
@@ -313,75 +297,6 @@ html.reduce-motion .rating-detail.is-open .rating-options {
   font-weight: 700;
 }
 
-/* Only the selected state carries its name. Every state is an icon-wide
-   button; the selected one widens by the longest name, so the control keeps
-   one width. The selection slides by whole icon widths while the buttons
-   resize with the same spring, which keeps their sum and the icons in
-   step, and the name fades in under it like under a lens. */
-.rating-modes {
-  --mode-narrow: var(--size-s);
-  --mode-gap: 0.2rem;
-  --mode-icon: 1.05em;
-  --mode-wide: calc(var(--mode-narrow) + 0.3rem + var(--mode-chars) * 1ch);
-  gap: var(--mode-gap);
-  font-size: var(--type-control-s);
-}
-
-.rating-modes > .rating-thumb {
-  top: 0.2rem;
-  left: 0.2rem;
-  width: var(--mode-wide);
-  height: var(--mode-narrow);
-  transform: translateX(calc(var(--mode-index) * (var(--mode-narrow) + var(--mode-gap))));
-}
-
-.rating-modes > :not(.seg-thumb) {
-  flex: none;
-  justify-content: center;
-  gap: 0;
-  width: var(--mode-narrow);
-  min-width: 0;
-  min-height: var(--mode-narrow);
-  padding: 0;
-  font-size: inherit;
-  transition: width var(--dur-spring) var(--ease-spring), color var(--dur-snap) var(--ease-out-soft);
-}
-
-.rating-modes > [aria-checked='true'] {
-  width: var(--mode-wide);
-}
-
-.rating-modes .rating-state-icon {
-  flex: none;
-  width: var(--mode-icon);
-  height: var(--mode-icon);
-}
-
-/* The name opens from nothing to at most the longest name with the same
-   spring as its button, so the icon and the name stay centred together:
-   the icon alone in a narrow button, both in the selection. */
-.mode-label {
-  flex: none;
-  max-width: 0;
-  margin-left: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transition:
-    max-width var(--dur-spring) var(--ease-spring),
-    margin-left var(--dur-spring) var(--ease-spring),
-    opacity var(--dur-snap) var(--ease-out-soft);
-}
-
-.rating-modes > [aria-checked='true'] .mode-label {
-  max-width: calc(var(--mode-chars) * 1ch);
-  margin-left: 0.3rem;
-  opacity: 1;
-  transition-duration: var(--dur-spring), var(--dur-spring), var(--dur-glide);
-  transition-delay: 0s, 0s, 120ms;
-}
-
 html.reduce-motion .rating-toggle,
 html.reduce-motion .rating-expand,
 html.reduce-motion .rating-expand .chevron,
@@ -390,9 +305,4 @@ html.reduce-motion .rating-strike {
   transition: none;
 }
 
-html.reduce-motion .rating-modes > :not(.seg-thumb),
-html.reduce-motion .rating-modes > .rating-thumb,
-html.reduce-motion .mode-label {
-  transition: none;
-}
 </style>

@@ -593,19 +593,13 @@ async function search() {
 
     <div v-if="hasFilters && (stacked || selectedSection === 'sorting')" class="search-group">
       <h3 v-if="stacked" :id="`${fieldId}-sort`" class="group-title"><img :src="sortingIcon" alt=""> Sort by</h3>
-      <div class="sort-options" role="radiogroup" :aria-labelledby="stacked ? `${fieldId}-sort` : undefined" :aria-label="stacked ? undefined : 'Sort by'">
-        <button
-          v-for="option in searchSortOptions"
-          :key="option.value"
-          type="button"
-          class="chip"
-          role="radio"
-          :aria-checked="sort === option.value"
-          @click="sort = option.value"
-        >
-          {{ option.label }}
-        </button>
-      </div>
+      <RadioList
+        v-model="sort"
+        class="sort-options"
+        :options="searchSortOptions"
+        :labelledby="stacked ? `${fieldId}-sort` : undefined"
+        :label="stacked ? undefined : 'Sort by'"
+      />
     </div>
 
     <div v-if="hasFilters && (stacked || selectedSection === 'criteria')" class="search-group">
@@ -949,11 +943,6 @@ async function search() {
   gap: 0.75rem;
 }
 
-.sort-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem;
-}
 
 
 .unit-field {

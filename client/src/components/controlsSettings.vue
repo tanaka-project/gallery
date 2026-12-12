@@ -68,10 +68,17 @@ const wheel = computed({
         <PreferenceChoice v-model="wheel" label="Mouse wheel" :options="['scroll', 'auto', 'zoom'] as const" />
       </SettingRow>
       <SettingRow name="sensitivity" label="Wheel zoom sensitivity">
-        <label class="sensitivity">
-          <input v-model.number="controls.sensitivity" type="range" min="50" max="200" step="10" aria-label="Wheel zoom sensitivity">
-          {{ controls.sensitivity }}%
-        </label>
+        <div class="sensitivity">
+          <RangeSlider
+            v-model="controls.sensitivity"
+            :min="50"
+            :max="200"
+            :step="10"
+            label="Wheel zoom sensitivity"
+            :value-text="`${controls.sensitivity}%`"
+          />
+          <span aria-hidden="true">{{ controls.sensitivity }}%</span>
+        </div>
       </SettingRow>
       <SettingRow name="trackpad" label="Trackpad pinch in gallery" help="Pinch to resize thumbnails. Hold Shift to change their shape.">
         <PreferenceChoice v-model="controls.trackpad" label="Trackpad pinch in gallery" :options="toggle" />
@@ -119,7 +126,8 @@ const wheel = computed({
 nav { margin-bottom: 1.25rem; }
 nav.segmented > a { padding-inline: 0.3rem; }
 .card { padding: 0.5rem; border-radius: calc(var(--radius-s) + 0.5rem); }
-.sensitivity { display: flex; align-items: center; gap: 1rem; font-size: var(--type-meta); font-variant-numeric: tabular-nums; }
+.sensitivity > .range-slider { flex: 1; }
+.sensitivity { display: flex; align-items: center; gap: 1rem; min-width: min(100%, 16rem); font-size: var(--type-meta); font-variant-numeric: tabular-nums; }
 input { accent-color: hsl(var(--primary-light)); }
 h3 { font-size: var(--type-heading); margin: 1.5rem 0 0.75rem; }
 @media (max-width: 600px) {

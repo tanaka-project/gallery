@@ -59,16 +59,15 @@ async function clearAll() {
 <template>
   <section id="offline" aria-labelledby="offline-title">
     <h2 id="offline-title" class="section-title">Offline</h2>
-    <fieldset class="offline-modes">
-      <legend class="page-subtitle">What to keep on this device</legend>
-      <label v-for="option in modes" :key="option.value" class="offline-mode">
-        <input type="radio" name="offline-mode" :value="option.value" :checked="mode === option.value" @change="chooseMode(option.value)">
-        <span>
-          <strong>{{ option.label }}</strong>
-          <span class="page-subtitle">{{ option.detail }}</span>
-        </span>
-      </label>
-    </fieldset>
+    <div class="offline-modes">
+      <p id="offline-modes-title" class="page-subtitle">What to keep on this device</p>
+      <RadioList
+        :model-value="mode"
+        :options="modes.map((option) => ({ value: option.value, label: option.label, description: option.detail }))"
+        labelledby="offline-modes-title"
+        @update:model-value="chooseMode"
+      />
+    </div>
 
     <label v-if="mode === 'favorites'" class="offline-mode">
       <input type="checkbox" :checked="originals" @change="chooseOriginals(($event.target as HTMLInputElement).checked)">
@@ -104,17 +103,19 @@ async function clearAll() {
 <style scoped>
 .offline-modes {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-2);
   margin: 0 0 1rem;
-  padding: 0;
-  border: 0;
+}
+.offline-modes > p {
+  margin: 0;
 }
 
 .offline-mode {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.75rem;
+  gap: var(--space-3);
   align-items: start;
+  cursor: pointer;
 }
 
 .offline-mode > span {

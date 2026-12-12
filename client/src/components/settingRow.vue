@@ -37,7 +37,7 @@ watchPostEffect(() => {
 .page-subtitle { margin-top: 0.3rem; font-size: var(--type-meta); }
 @media (max-width: 600px) {
   .setting-row > div:first-child { flex-basis: 100%; }
-  .setting-row :deep(.segmented) { flex: 1 1 100%; }
+  .setting-row :deep(.segmented:not(.state-switch)) { flex: 1 1 100%; }
   .setting-row :deep(.segmented button) { white-space: normal; }
 }
 </style>

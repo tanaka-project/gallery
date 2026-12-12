@@ -1,0 +1,169 @@
+<script setup lang="ts" generic="T extends string">
+import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+
+// Radios (docs/design-system.md, Radios): one of several, stacked, one option
+// per row with room for a description. Rows are core rows on real radio
+// inputs; one vertical pill track runs along their start, and choosing
+// slides the sunset ball to that row.
+export interface RadioOption<V> {
+  value: V
+  label: string
+  description?: string
+}
+
+const props = defineProps<{
+  options: readonly RadioOption<T>[]
+  label?: string
+  labelledby?: string
+}>()
+const model = defineModel<T>({ required: true })
+const name = useId()
+
+const list = ref<HTMLElement>()
+const track = ref({ top: 0, height: 0 })
+const ball = ref(0)
+const placed = ref(false)
+let observer: ResizeObserver | undefined
+
+// The track runs from the first row's centre to the last's, a ball's height
+// longer; the ball sits on the selected row's centre.
+function measure() {
+  const rows = Array.from(list.value?.querySelectorAll<HTMLElement>(':scope > .radio-row') ?? [])
+  if (!rows.length) return
+  const size = list.value!.querySelector<HTMLElement>('.radio-track')!.offsetWidth
+  const centre = (row: HTMLElement) => row.offsetTop + row.offsetHeight / 2
+  const first = centre(rows[0])
+  track.value = { top: first - size / 2, height: centre(rows[rows.length - 1]) - first + size }
+  const selected = rows[props.options.findIndex((option) => option.value === model.value)]
+  if (selected) ball.value = centre(selected) - first
+  // The first placement jumps; later ones glide.
+  if (!placed.value) requestAnimationFrame(() => { placed.value = true })
+}
+
+watch(model, () => nextTick(measure))
+watch(() => props.options, () => nextTick(measure), { deep: true })
+onMounted(() => {
+  measure()
+  observer = new ResizeObserver(measure)
+  observer.observe(list.value!)
+})
+onBeforeUnmount(() => observer?.disconnect())
+</script>
+
+<template>
+  <div
+    ref="list"
+    class="radio-list"
+    role="radiogroup"
+    :aria-label="label"
+    :aria-labelledby="labelledby"
+  >
+    <label
+      v-for="option in options"
+      :key="option.value"
+      class="list-row radio-row"
+    >
+      <input
+        class="radio-input"
+        type="radio"
+        :name="name"
+        :value="option.value"
+        :checked="model === option.value"
+        @change="model = option.value"
+      >
+      <span class="radio-text">
+        <span class="radio-label">{{ option.label }}</span>
+        <span v-if="option.description" class="radio-description">{{ option.description }}</span>
+      </span>
+    </label>
+    <span
+      class="radio-track"
+      :class="{ 'is-placed': placed }"
+      aria-hidden="true"
+      :style="{ top: `${track.top}px`, height: `${track.height}px` }"
+    >
+      <span class="radio-ball" :style="{ transform: `translateY(${ball}px)` }" />
+    </span>
+  </div>
+</template>
+
+<style scoped>
+/* The track sits as far in from a row's start as from its top and bottom,
+   so a one-line row is concentric with the ball on it. */
+.radio-list {
+  --ball: var(--size-xs);
+  --ball-inset: calc((var(--size-m) - var(--ball)) / 2);
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.radio-row {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-m);
+  padding: 0.45rem 0.75rem 0.45rem calc(var(--ball-inset) + var(--ball) + var(--space-3));
+  border-radius: calc(var(--ball) / 2 + var(--ball-inset));
+  cursor: pointer;
+}
+
+/* The input stays real for keys, forms and screen readers, under the row. */
+.radio-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.radio-row:has(> .radio-input:focus-visible) {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: -2px;
+}
+
+.radio-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.radio-label {
+  font-size: var(--type-control-l);
+  font-weight: 700;
+}
+
+.radio-description {
+  color: hsl(var(--text-muted));
+  font-size: var(--type-meta);
+}
+
+/* Above the rows, so their spotlight passes under the track and the ball. */
+.radio-track {
+  position: absolute;
+  inset-inline-start: var(--ball-inset);
+  z-index: 1;
+  width: var(--ball);
+  border-radius: 999px;
+  background: var(--fill-track);
+  pointer-events: none;
+}
+
+.radio-ball {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--ball);
+  border-radius: 50%;
+  background: linear-gradient(to bottom, var(--g-top), var(--g-bot));
+  box-shadow: var(--lit);
+}
+
+.radio-track.is-placed .radio-ball {
+  transition: transform var(--dur-spring) var(--ease-spring);
+}
+
+html.reduce-motion .radio-track.is-placed .radio-ball {
+  transition: none;
+}
+</style>
