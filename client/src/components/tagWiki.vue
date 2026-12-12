@@ -589,6 +589,7 @@ defineExpose({ show })
   transition: background-color var(--dur-snap);
 }
 .artist-links a:is(:hover, :focus-visible) { background: var(--layer-hover); }
+.artist-links a:focus-visible { outline-offset: -2px; }
 .artist-site { font-weight: 700; }
 .artist-handle { overflow: hidden; color: hsl(var(--text-muted)); text-overflow: ellipsis; white-space: nowrap; }
 .artist-links img { width: 0.9rem; height: 0.9rem; opacity: 0.6; }

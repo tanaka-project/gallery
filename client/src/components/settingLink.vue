@@ -26,5 +26,6 @@ defineProps<{ section: string; panel: string; setting: string; label: string; va
   font-size: var(--type-control-l);
   background: var(--fill-tonal);
 }
+.setting-link:focus-visible { outline-offset: -2px; }
 span { margin-left: auto; color: hsl(var(--link)); text-transform: capitalize; }
 </style>

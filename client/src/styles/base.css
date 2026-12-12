@@ -936,6 +936,17 @@ button:disabled {
   text-decoration: none;
 }
 
+/* The row's link takes focus, but the row draws it: inset, in the row's
+   own concentric shape. */
+.list-main:focus-visible {
+  outline: none;
+}
+
+.list-row:has(> .list-main:focus-visible) {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: -2px;
+}
+
 .list-title {
   overflow: hidden;
   font-weight: 700;
