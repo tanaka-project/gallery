@@ -10,6 +10,7 @@ import { knownCommentary, loadCommentary } from '@/modules/artistCommentary'
 import type { ArtistCommentary } from '@/modules/safebooru'
 import { openWikiKey } from '@/types/symbols'
 import { commentaryOpen, commentaryOriginal } from '@/modules/postViewer'
+import { cssEase } from '@/modules/motion'
 
 // What the artist wrote about the post, as the first text of its Information
 // section. It shows nothing until the board has some. The board's translation
@@ -58,7 +59,7 @@ function growIn() {
   element.style.overflow = 'hidden'
   const own = element.animate(
     { height: ['0px', `${height}px`], marginBlockEnd: ['0px', margin], opacity: [0, 1] },
-    { duration: 280, easing: 'var(--ease-out-soft)' }
+    { duration: 280, easing: cssEase('--ease-out-soft') }
   )
   reveal = own
   const settle = () => {

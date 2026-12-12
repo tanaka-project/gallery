@@ -18,6 +18,11 @@ export const easeOutExpo = sampled(outOf(expoIn))
 export const easeInOutExpo = sampled(inOutOf(expoIn))
 export const easeInQuad = 'cubic-bezier(0.11, 0, 0.5, 0)'
 
+// A motion token's curve, for the Web Animations API, which cannot read var().
+export function cssEase(name: '--ease-out-soft' | '--ease-spring'): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease-out'
+}
+
 export function easeOutElastic(amplitude = 1, period = 0.5) {
   const a = Math.min(Math.max(amplitude, 1), 10)
   const p = Math.min(Math.max(period, 0.1), 2)

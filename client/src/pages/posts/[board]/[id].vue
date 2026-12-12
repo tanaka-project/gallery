@@ -50,6 +50,7 @@ import PostInfoOrigin from '@/components/postInfoOrigin.vue'
 import PostInfoStatus from '@/components/postInfoStatus.vue'
 import PostInfoFacts from '@/components/postInfoFacts.vue'
 import PostInfoTags from '@/components/postInfoTags.vue'
+import { cssEase } from '@/modules/motion'
 
 const route = useRoute()
 const router = useRouter()
@@ -806,7 +807,7 @@ function slidable(dx: number, dy: number) {
 // fast it was going (px/s); the promise it came with then ends false.
 let flight: { stop: () => { x: number; v: number } } | undefined
 onBeforeUnmount(() => flight?.stop())
-const keyboardCurve = 'var(--ease-out-soft)'
+const keyboardCurve = () => cssEase('--ease-out-soft')
 function fly(target: number, velocity?: number) {
   flight?.stop()
   engage()
@@ -821,7 +822,7 @@ function fly(target: number, velocity?: number) {
       ]
       const animations = parts.map(({ element, offset }) => element.animate(
         { translate: [`${from + offset}px`, `${target + offset}px`] },
-        { duration: 280, easing: keyboardCurve, fill: 'forwards' }
+        { duration: 280, easing: keyboardCurve(), fill: 'forwards' }
       ))
       const current = () => main ? parseFloat(getComputedStyle(main).translate) || 0 : from
       void Promise.all(animations.map((animation) => animation.finished)).then(() => {
