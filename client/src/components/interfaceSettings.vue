@@ -56,7 +56,7 @@ const effects = [
 h3 { font-size: var(--type-heading); margin: 1.6rem 0 0.8rem; }
 .setting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.85rem 1.5rem; }
 .setting > :first-child { flex: 1 1 17rem; }
-.setting + .setting { border-top: 1px solid hsl(var(--line)); margin-top: 1rem; padding-top: 1rem; }
+.setting + .setting { margin-top: var(--space-5); }
 p { color: hsl(var(--text-muted)); font-size: var(--type-meta); margin: 0.4rem 0 0; }
 .segmented + p { margin-top: 0.85rem; }
 @media (max-width: 600px) {

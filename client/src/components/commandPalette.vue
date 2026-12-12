@@ -288,7 +288,7 @@ function cancel(event: Event) {
             :id="`${listId}-${index}`"
             :key="row.id + index"
             role="option"
-            class="palette-row"
+            class="list-row palette-row"
             :class="{ 'is-active': index === active, 'is-unavailable': mode === 'sheet' && !row.available }"
             :aria-selected="index === active"
             :aria-disabled="row.run ? undefined : 'true'"
@@ -351,7 +351,7 @@ function cancel(event: Event) {
 }
 .palette-list {
   overflow-y: auto;
-  padding: 0.35rem 0.5rem 0.6rem;
+  padding: var(--space-2);
   overscroll-behavior: contain;
 }
 .palette-group-name {
@@ -362,17 +362,12 @@ function cancel(event: Event) {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+/* Core rows: the active option takes the hover layer through aria-selected. */
 .palette-row {
-  display: flex;
-  align-items: center;
   gap: 0.6rem;
-  min-height: 2.4rem;
   padding: 0.3rem 0.65rem;
-  border-radius: var(--radius-s);
+  border-radius: calc(var(--radius-m) - var(--space-2));
   cursor: pointer;
-}
-.palette-row.is-active {
-  background: var(--layer-press);
 }
 .palette-row.is-unavailable {
   color: hsl(var(--text-muted));

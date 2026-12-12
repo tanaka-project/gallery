@@ -413,7 +413,7 @@ defineExpose({ show })
               <p v-if="artist.group" class="artist-group">Group <strong>{{ artist.group }}</strong></p>
               <ul v-if="activeLinks.length" class="artist-links">
                 <li v-for="link in activeLinks" :key="link.href">
-                  <a :href="link.href" target="_blank" rel="noopener noreferrer nofollow">
+                  <a class="list-row" :href="link.href" target="_blank" rel="noopener noreferrer nofollow">
                     <span class="artist-site">{{ link.site }}</span>
                     <span class="artist-handle">{{ link.handle }}</span>
                     <img :src="sourceIcon" alt="">
@@ -425,7 +425,7 @@ defineExpose({ show })
                 <summary class="trigger trigger-s">Old links ({{ oldLinks.length }})<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
                 <ul class="artist-links">
                   <li v-for="link in oldLinks" :key="link.href">
-                    <a :href="link.href" target="_blank" rel="noopener noreferrer nofollow">
+                    <a class="list-row" :href="link.href" target="_blank" rel="noopener noreferrer nofollow">
                       <span class="artist-site">{{ link.site }}</span>
                       <span class="artist-handle">{{ link.handle }}</span>
                       <img :src="sourceIcon" alt="">
@@ -586,10 +586,7 @@ defineExpose({ show })
   border-radius: var(--radius-s);
   color: inherit;
   text-decoration: none;
-  transition: background-color var(--dur-snap);
 }
-.artist-links a:is(:hover, :focus-visible) { background: var(--layer-hover); }
-.artist-links a:focus-visible { outline-offset: -2px; }
 .artist-site { font-weight: 700; }
 .artist-handle { overflow: hidden; color: hsl(var(--text-muted)); text-overflow: ellipsis; white-space: nowrap; }
 .artist-links img { width: 0.9rem; height: 0.9rem; opacity: 0.6; }

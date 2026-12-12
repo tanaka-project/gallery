@@ -35,13 +35,6 @@ watchPostEffect(() => {
 .setting-row:focus { border-radius: var(--radius-s); outline: 2px solid hsl(var(--primary-light)); outline-offset: -2px; }
 .setting-row > div:first-child { flex: 1 1 15rem; }
 .page-subtitle { margin-top: 0.3rem; font-size: var(--type-meta); }
-.setting-row + .setting-row::before {
-  content: '';
-  position: absolute;
-  inset: 0 1rem auto;
-  height: 1px;
-  background: hsl(var(--line));
-}
 @media (max-width: 600px) {
   .setting-row > div:first-child { flex-basis: 100%; }
   .setting-row :deep(.segmented) { flex: 1 1 100%; }

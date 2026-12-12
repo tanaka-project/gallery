@@ -689,6 +689,7 @@ async function search() {
         <li v-for="(item, index) in historyOptions" :key="searchKey(item)" role="presentation">
           <button
             :id="listId + '-' + index"
+            class="list-row"
             type="button"
             role="option"
             tabindex="-1"
@@ -716,6 +717,7 @@ async function search() {
           role="option"
           tabindex="-1"
           :aria-selected="suggestion === activeOption"
+          class="list-row"
           :class="`tag-${group.key}`"
           @mousedown.prevent
           @click="chooseSuggestion(suggestion)"
@@ -1109,8 +1111,8 @@ html.reduce-motion .tag-input.is-stale {
 .tag-suggestions {
   max-height: min(15rem, 40vh);
   overflow-y: auto;
-  border-radius: var(--radius-s);
-  padding: 0.4rem;
+  border-radius: var(--radius-m);
+  padding: var(--space-2);
   background: hsl(var(--compl-background) / 70%);
   text-align: start;
 }
@@ -1149,26 +1151,15 @@ html.reduce-motion .tag-input.is-stale {
   padding: 0.5rem 0.6rem 0.2rem;
 }
 
-.tag-suggestions button {
+/* Core rows, concentric with the list; the active option takes the hover
+   layer through aria-selected. */
+.tag-suggestions .list-row {
+  display: block;
   width: 100%;
   padding: 0.45rem 0.6rem;
-  min-height: var(--size-m);
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
+  border-radius: calc(var(--radius-m) - var(--space-2));
   font-weight: 600;
   text-align: start;
-  transition: box-shadow var(--dur-snap);
-}
-
-.tag-suggestions button[aria-selected='true'] {
-  box-shadow: inset 0 0 0 100vmax var(--layer-hover);
-}
-
-@media (hover: hover) {
-  .tag-suggestions button:hover {
-    box-shadow: inset 0 0 0 100vmax var(--layer-hover);
-  }
 }
 
 .search-status {

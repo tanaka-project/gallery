@@ -966,7 +966,7 @@ summary::-webkit-details-marker {
   gap: 0.6rem;
 }
 
-/* Lists: a surface with rows divided by straight inset rules */
+/* Lists: a surface of rows, separated by space and hover only (no dividers) */
 
 .list {
   display: grid;
@@ -982,25 +982,12 @@ summary::-webkit-details-marker {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  min-height: var(--size-m);
   padding-inline-end: 0.6rem;
   /* Concentric with the list: its radius less its padding */
   border-radius: calc(var(--radius-m) - 0.35rem);
 }
 
-.list-row + .list-row::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  inset-inline: 0.75rem;
-  height: 1px;
-  background: hsl(var(--line));
-  transition: opacity var(--dur-snap);
-}
-
-.list-row:hover::before,
-.list-row:hover + .list-row::before {
-  opacity: 0;
-}
 
 .list-main {
   display: grid;

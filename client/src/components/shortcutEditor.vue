@@ -260,7 +260,6 @@ h3 { font-size: var(--type-heading); margin: 0; }
   font-size: var(--type-control-l);
   font-weight: 600;
 }
-.binding + .binding { border-top: 1px solid hsl(var(--line)); }
 .changed > span { color: hsl(var(--link)); }
 .keys { margin-left: auto; flex-wrap: wrap; justify-content: end; }
 .key, .capture { background: none; border: 0; color: inherit; padding: 0; gap: 0.2rem; }
