@@ -265,7 +265,7 @@ h3 { font-size: 1rem; margin: 0; }
 .keys { margin-left: auto; flex-wrap: wrap; justify-content: end; }
 .key, .capture { background: none; border: 0; color: inherit; padding: 0; gap: 0.2rem; }
 .key { min-height: 2.1rem; border-radius: 0.45rem; }
-kbd { height: 1.85rem; min-width: 1.85rem; font-size: 0.8rem; }
+kbd { --key-size: 1.85rem; font-size: 0.8rem; }
 small, .lock, .key:disabled { color: hsl(var(--text-muted)); }
 small { padding-inline: 0.2rem; }
 .key:hover:enabled kbd { color: hsl(var(--primary-light)); }
@@ -275,7 +275,7 @@ dialog { width: min(26rem, calc(100vw - 2rem)); border: 0; padding: 1.35rem; col
 dialog::backdrop { background: hsl(var(--surface-sunken) / 65%); }
 dialog h3 { margin: 0.3rem 0 0.85rem; font-size: 1.35rem; }
 .capture { justify-content: center; flex-wrap: wrap; width: 100%; margin: 1rem 0; min-height: 5rem; border-radius: var(--radius-s); background: var(--fill-track); color: hsl(var(--primary-text)); }
-.capture kbd { min-width: 2.4rem; height: 2.4rem; font-size: 1.1rem; }
+.capture kbd { --key-size: 2.4rem; font-size: 1.1rem; }
 [role=alert] { color: hsl(var(--primary-text)); font-size: 0.85rem; }
 .actions { margin-top: 1.25rem; justify-content: end; flex-wrap: wrap; }
 .button-danger { margin-right: auto; }

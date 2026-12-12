@@ -1021,13 +1021,15 @@ html.reduce-motion .seg-thumb { transition: opacity var(--dur-snap) !important; 
 
 /* Key labels in the shortcut hint, the palette and the sheet */
 kbd {
+  --key-size: max(1.5em, 1.25rem);
   display: inline-grid;
   place-items: center;
   box-sizing: border-box;
-  height: 1.5em;
+  height: var(--key-size);
+  min-width: var(--key-size);
+  width: max-content;
   white-space: nowrap;
   font: inherit;
-  min-width: 1.25rem;
   padding-inline: 0.25rem;
   border-radius: 0.35rem;
   background: hsl(var(--neutral-light) / 0.14);
