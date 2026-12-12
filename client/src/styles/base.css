@@ -167,7 +167,8 @@ button:disabled {
   border-radius: 50%;
   appearance: none;
   background: var(--tick) center / 0 no-repeat, linear-gradient(var(--fill-track), var(--fill-track));
-  box-shadow: var(--sunk);
+  /* Pressed in, with a light rim so an empty box reads on a dark page. */
+  box-shadow: var(--sunk), inset 0 0 0 1.5px hsl(var(--neutral-light) / 22%);
   cursor: pointer;
   transition: background-size var(--dur-spring) var(--ease-spring), box-shadow var(--dur-snap);
 }
@@ -178,7 +179,25 @@ button:disabled {
 }
 
 :where(input[type='checkbox']):hover:not(:checked, :disabled) {
-  box-shadow: var(--sunk), inset 0 0 0.6em hsl(var(--neutral-light) / 12%);
+  box-shadow: var(--sunk), inset 0 0 0 1.5px hsl(var(--neutral-light) / 22%), inset 0 0 0.6em hsl(var(--neutral-light) / 12%);
+}
+
+/* A faint tick fades in on hover to show what a click does. It is its own
+   layer, so it fades in and out without the checked tick's spring. */
+:where(input[type='checkbox'])::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  -webkit-mask: var(--tick) center / 72% no-repeat;
+  mask: var(--tick) center / 72% no-repeat;
+  opacity: 0;
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
+}
+
+:where(input[type='checkbox']):hover:not(:checked, :disabled)::after {
+  opacity: 0.2;
 }
 
 :where(input[type='checkbox']):disabled {

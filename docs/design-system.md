@@ -239,7 +239,9 @@ Which control fits which job. All are **D** unless marked **R**.
   vertical pill track runs along their start, and choosing slides a sunset
   ball to that row. The track and ball sit above the rows' spotlight. Built
   on real inputs through the label.
-- **Checkbox** (the native input, styled in base.css; `.check` is its label). Round, about 1.35rem, on the track fill, sunk (`--sunk`); checked fills
+- **Checkbox** (the native input, styled in base.css; `.check` is its label). Round, about 1.35rem, on the track fill, sunk (`--sunk`) with a light
+  rim so an empty box reads on a dark page; a faint tick fades in on hover.
+  Checked fills
   with the sunset and draws a tick. For an item in a list that is in or out
   (show a block, remember me), where a switch would read as a setting. Built
   on real inputs through the label.
