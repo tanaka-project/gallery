@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, useId } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 import { useEventListener, useMutationObserver, useResizeObserver } from '@vueuse/core'
 import { activeIds, keyCaps, shortcut } from '@/modules/shortcuts'
 import { controls } from '@/modules/controls'
@@ -42,17 +42,31 @@ useResizeObserver(anchor, place)
 useResizeObserver(tip, () => { if (anchor.value) place() })
 
 function read() {
-  label.value = anchor.value?.dataset.tip ?? ''
-  action.value = anchor.value?.dataset.shortcut ?? ''
-  if (!label.value) hide()
+  const el = anchor.value
+  if (!el?.dataset.tip) return hide()
+  // Compare rendered text only. An icon's accessible name isn't a visible label.
+  const normalize = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase()
+  label.value = normalize(el.innerText) === normalize(el.dataset.tip) ? '' : el.dataset.tip
+  action.value = el.dataset.shortcut ?? ''
 }
-useMutationObserver(anchor, read, { attributes: true, attributeFilter: ['data-tip', 'data-shortcut'] })
+useMutationObserver(anchor, read, {
+  attributes: true, attributeFilter: ['data-tip', 'data-shortcut'],
+  childList: true, characterData: true, subtree: true
+})
+const hasContent = computed(() => Boolean(label.value || keys.value.length))
+watch(hasContent, visible => {
+  if (!visible && anchor.value) hide()
+})
 
 function show(el: HTMLElement, transient = false) {
   hide()
   if (!el.isConnected || !el.dataset.tip || !tip.value?.showPopover) return
   anchor.value = el
   read()
+  if (!hasContent.value) {
+    anchor.value = undefined
+    return
+  }
   el.setAttribute('aria-describedby', [el.getAttribute('aria-describedby'), id].filter(Boolean).join(' '))
   tip.value.showPopover()
   place()
@@ -96,7 +110,7 @@ onBeforeUnmount(hide)
 
 <template>
   <div :id="id" ref="tip" popover="manual" role="tooltip" class="app-tooltip">
-    <span>{{ label }}</span>
+    <span v-if="label">{{ label }}</span>
     <span v-for="(key, index) in keys" :key="key" class="binding">
       <span v-if="index" class="or">or</span>
       <template v-for="(stroke, step) in key.split(' ')" :key="step">
