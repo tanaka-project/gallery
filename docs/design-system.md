@@ -264,7 +264,10 @@ Which control fits which job. All are **D** unless marked **R**.
 - **Rows** (**R**). One row for every list: core `.list-row`, size m, a
   radius concentric with its list, press without scale. The keyboard's
   active option in a listbox gets the hover layer, so mouse and keyboard
-  look the same. No dividers anywhere.
+  look the same. No dividers anywhere. Rows stand `--space-1` apart, so
+  each lights on its own under the pointer rather than one surface. A list
+  of suggestions or results floating over content is glass (the popout
+  surface), never a bare translucent fill.
 - **Navigation links.** The shape follows the context (a pill in a bar, a
   tile in the mobile sheet, a row in a list). The current place is always
   marked with the sun, at the start of the row in a vertical list; its text

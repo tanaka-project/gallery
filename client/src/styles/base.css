@@ -971,6 +971,7 @@ summary::-webkit-details-marker {
 
 .list {
   display: grid;
+  gap: var(--space-1);
   margin: 0;
   padding: 0.35rem;
   list-style: none;

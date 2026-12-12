@@ -575,7 +575,7 @@ defineExpose({ show })
 .artist { display: grid; gap: 0.6rem; margin-block-end: 1rem; }
 .artist-note, .artist-group { margin: 0; color: hsl(var(--text-muted)); font-size: var(--type-meta); }
 .artist-group strong { color: hsl(var(--neutral-light)); }
-.artist-links { display: grid; gap: 0.15rem; margin: 0; padding: 0; list-style: none; }
+.artist-links { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .artist-links a {
   display: grid;
   grid-template-columns: 6.5rem minmax(0, 1fr) auto;

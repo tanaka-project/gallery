@@ -354,6 +354,10 @@ function cancel(event: Event) {
   padding: var(--space-2);
   overscroll-behavior: contain;
 }
+.palette-group {
+  display: grid;
+  gap: var(--space-1);
+}
 .palette-group-name {
   margin: 0.6rem 0.65rem 0.25rem;
   color: hsl(var(--text-muted));

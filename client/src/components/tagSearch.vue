@@ -842,9 +842,6 @@ async function search() {
   inset-inline: 0;
   inset-block-start: calc(100% + 0.4rem);
   max-height: min(20rem, 55vh);
-  background: var(--fill-glass);
-  -webkit-backdrop-filter: var(--popout-filter);
-  backdrop-filter: var(--popout-filter);
   box-shadow: var(--popout-shadow);
 }
 
@@ -1130,7 +1127,9 @@ html.reduce-motion .tag-input.is-stale {
   overflow-y: auto;
   border-radius: var(--radius-m);
   padding: var(--space-2);
-  background: hsl(var(--compl-background) / 70%);
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
   text-align: start;
 }
 
@@ -1158,6 +1157,13 @@ html.reduce-motion .tag-input.is-stale {
   list-style: none;
 }
 
+/* Rows stand apart, so each lights on its own under the pointer. */
+.tag-suggestions > ul,
+.tag-suggestions > li {
+  display: grid;
+  gap: var(--space-1);
+}
+
 .tag-suggestions small {
   display: block;
   color: hsl(var(--text-muted));
@@ -1178,6 +1184,7 @@ html.reduce-motion .tag-input.is-stale {
   border-radius: calc(var(--radius-m) - var(--space-2));
   font-weight: 600;
   text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .search-status {
