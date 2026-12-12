@@ -103,7 +103,7 @@
   --dur-snap: 150ms;
   --dur-glide: 280ms;
   --dur-spring: 520ms;
-  --ease-out-soft: var(--ease-out-soft);
+  --ease-out-soft: cubic-bezier(0.2, 0.75, 0.22, 1);
   --ease-spring: linear(0, 0.06 2%, 0.24 5%, 0.53 10%, 0.82 16%, 0.99 22%, 1.06 28%, 1.07 33%, 1.05 40%, 1.01 52%, 0.995 65%, 1);
 
   /* App background: a cool indigo depth with a warm veil behind the header */
