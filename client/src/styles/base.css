@@ -391,6 +391,11 @@ button:disabled {
   color: hsl(var(--primary-dark));
 }
 
+/* The focus outline turns ink on the sunset, where primary-light vanishes. */
+.on-gradient :focus-visible {
+  outline-color: hsl(var(--neutral-light));
+}
+
 .on-gradient > .seg-thumb {
   background: hsl(var(--neutral-light));
   box-shadow: var(--lit-inverted);

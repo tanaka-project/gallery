@@ -274,7 +274,7 @@ Which control fits which job. All are **D** unless marked **R**.
 | Place | What differs | Why |
 |---|---|---|
 | Search field | the one light surface: a neutral-light pill whose buttons use an inverted (dark on light) set of layers and a darker spotlight | the main input of the app, and its signature |
-| Mode pill | buttons on the sunset gradient; the open mode is the white inverted thumb (`.on-gradient`) | the header's and mobile pill's identity |
+| Mode pill | buttons on the sunset gradient; the open mode is the white inverted thumb, and the focus outline is ink (`.on-gradient`) | the header's and mobile pill's identity |
 | Rating picker | cycle toggles that show each rating's state by its colour, dots and a strike; the divider hides while the chevron is hovered | four ratings at a glance in one pill |
 | Stage | gestures, cursors and the zoom dial instead of controls; the dial's ticks and readout keep their own type | direct manipulation of the picture |
 | Tag ghost | the tag names drawn over a blurred tile scale with the tile (`cqh`) | they are part of the picture, not text to read |
