@@ -77,12 +77,12 @@ watch(
     <OfflineNotice v-if="waiting" :state="offlineStatus.online ? 'unreachable' : 'offline'">
       Your favorites load once you are connected.
       <template v-if="offlineStatus.online" #actions>
-        <button type="button" class="button button-small" @click="load">Try again</button>
+        <button type="button" class="button button-m" @click="load">Try again</button>
       </template>
     </OfflineNotice>
     <p v-else-if="error" class="notice notice-error" role="alert">
       {{ error }}
-      <button type="button" class="button button-small" @click="load">Try again</button>
+      <button type="button" class="button button-m" @click="load">Try again</button>
     </p>
     <AlbumItems v-else-if="items" :items="items" empty="No favorites yet" />
     <p v-else class="loading-state loading-state-initial" role="status"><Loader /> Loading favorites…</p>

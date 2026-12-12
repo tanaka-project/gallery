@@ -84,12 +84,12 @@ button:disabled {
   color: hsl(var(--neutral-light));
   font: inherit;
   font-size: var(--type-field);
-  transition: border-color var(--dur-snap), background-color var(--dur-snap);
+  transition: background-color var(--dur-snap);
 }
 
 :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea):focus {
-  outline: none;
-  border-color: hsl(var(--primary-light));
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 2px;
   background-color: hsl(var(--surface-sunken) / 80%);
 }
 
@@ -200,9 +200,6 @@ button:disabled {
   --_layer: transparent;
   --_halo: transparent;
   --_drop: transparent;
-  --_gap: transparent;
-  --_ring: transparent;
-  --_ring-glow: transparent;
   --_glow: linear-gradient(#0000, #0000);
   --sunset: linear-gradient(to bottom, var(--g-top), var(--g-bot));
   position: relative;
@@ -214,10 +211,7 @@ button:disabled {
     inset 0 0 0 1px var(--_rim),
     inset 0 0 0 100vmax var(--_layer),
     inset 0 0 1em var(--_halo),
-    0 0.45rem 1.1rem -0.35rem var(--_drop),
-    0 0 0 2px var(--_gap),
-    0 0 0 4px var(--_ring),
-    0 0 1rem 0.3rem var(--_ring-glow);
+    0 0.45rem 1.1rem -0.35rem var(--_drop);
   -webkit-tap-highlight-color: transparent;
   transition:
     box-shadow var(--dur-glide) var(--ease-out-soft), color var(--dur-snap), opacity var(--dur-snap),
@@ -286,11 +280,10 @@ button:disabled {
   to { --ripple: 140%; --ripple-a: 0; }
 }
 
-:where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link):focus-visible {
-  outline: none;
-  --_gap: var(--ring-gap);
-  --_ring: hsl(var(--primary-light));
-  --_ring-glow: hsl(var(--primary-dark) / 45%);
+/* Focus is the global outline on every control (design system, control
+   core). Rows in scrolling lists draw it inset so the list does not clip it. */
+:where(.list-row, [role='option']):focus-visible {
+  outline-offset: -2px;
 }
 
 :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link):disabled {
@@ -468,7 +461,7 @@ button:disabled {
   }
 }
 
-.button-small {
+.button-m {
   min-height: var(--size-m);
   padding: 0.35rem 0.9rem;
   font-size: var(--type-control-m);
@@ -485,26 +478,45 @@ button:disabled {
   border-radius: 50%;
 }
 
-.button-icon.button-small {
+.button-icon.button-m {
   width: var(--size-m);
 }
 
-/* The smallest button (--size-s), for a control inside a field such as the
+/* A small button (--size-s), for a control inside a field such as the
    comment composer's send. Its hit area still reaches the 44px touch target. */
-.button-tiny {
+.button-s {
   min-height: var(--size-s);
   padding: 0.2rem 0.65rem;
   font-size: var(--type-control-s);
 }
 
-.button-icon.button-tiny {
+.button-icon.button-s {
   width: var(--size-s);
 }
 
-.button-tiny::before {
+.button-s::before {
   content: '';
   position: absolute;
   inset: calc((var(--size-l) - var(--size-s)) / -2);
+  border-radius: 50%;
+}
+
+/* The smallest button (--size-xs), for a control inside a chip or a line of
+   text, such as a reply chip's cancel. */
+.button-xs {
+  min-height: var(--size-xs);
+  padding: 0.1rem 0.5rem;
+  font-size: var(--type-control-s);
+}
+
+.button-icon.button-xs {
+  width: var(--size-xs);
+}
+
+.button-xs::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--size-l) - var(--size-xs)) / -2);
   border-radius: 50%;
 }
 
@@ -621,12 +633,12 @@ button:disabled {
 
 /* Compact rows, such as a rating's Off, Blur and On. The hit area still
    reaches the 44px touch target. */
-.segmented-small {
+.segmented-s {
   flex: none;
   padding: 0.2rem;
 }
 
-.segmented-small > :not(.seg-thumb) {
+.segmented-s > :not(.seg-thumb) {
   gap: 0.25rem;
   min-height: var(--size-s);
   min-width: 3.1rem;
@@ -634,7 +646,7 @@ button:disabled {
   font-size: var(--type-control-s);
 }
 
-.segmented-small > :not(.seg-thumb)::before {
+.segmented-s > :not(.seg-thumb)::before {
   content: '';
   position: absolute;
   inset: calc((var(--size-l) - var(--size-s)) / -2) 0;
@@ -845,7 +857,6 @@ button:disabled {
 }
 
 .card {
-  --ring-gap: hsl(var(--surface));
   box-sizing: border-box;
   padding: 1.25rem;
   border-radius: var(--radius-m);
@@ -877,7 +888,6 @@ button:disabled {
 /* Lists: a surface with rows divided by straight inset rules */
 
 .list {
-  --ring-gap: hsl(var(--surface));
   display: grid;
   margin: 0;
   padding: 0.35rem;

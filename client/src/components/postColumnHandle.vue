@@ -95,7 +95,6 @@ function key(event: KeyboardEvent) {
   z-index: 2;
   cursor: col-resize;
   touch-action: none;
-  outline: none;
 }
 .column-handle.is-right { grid-column: 2; justify-self: start; margin-inline-start: calc(-0.5rem - var(--_grip) / 2); }
 .column-handle.is-left { grid-column: 1; justify-self: end; margin-inline-end: calc(-0.5rem - var(--_grip) / 2); }

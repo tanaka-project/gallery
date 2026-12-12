@@ -52,8 +52,8 @@ const played = ref(false)
       <div class="target-card" data-spotlight>
         <code>--danger · 1deg 78% 66%</code>
         <div class="row">
-          <button type="button" class="button button-quiet button-small t-danger">Revoke</button>
-          <button type="button" class="button button-small t-danger-fill">Delete it</button>
+          <button type="button" class="button button-quiet button-m t-danger">Revoke</button>
+          <button type="button" class="button button-m t-danger-fill">Delete it</button>
         </div>
       </div>
     </div>
@@ -68,8 +68,8 @@ const played = ref(false)
           <input class="t-field" placeholder="Username">
         </label>
         <div class="row">
-          <button type="button" class="button button-small">Sync now</button>
-          <button type="button" class="button button-small button-quiet">Disconnect</button>
+          <button type="button" class="button button-m">Sync now</button>
+          <button type="button" class="button button-m button-quiet">Disconnect</button>
         </div>
       </div>
       <div class="level-stack">
@@ -77,7 +77,7 @@ const played = ref(false)
         <div class="level-3 glass-rim">
           <span class="t-tag">3 · float, dialogs too</span>
           <strong class="t-heading">Add to album</strong>
-          <button type="button" class="button button-small button-primary">Add post</button>
+          <button type="button" class="button button-m button-primary">Add post</button>
         </div>
       </div>
     </div>
@@ -87,8 +87,8 @@ const played = ref(false)
       <div class="target-card">
         <code>full · controls and fields</code>
         <div class="row">
-          <button type="button" class="button button-small">Pill</button>
-          <button type="button" class="button button-icon button-small" aria-label="Close">×</button>
+          <button type="button" class="button button-m">Pill</button>
+          <button type="button" class="button button-icon button-m" aria-label="Close">×</button>
           <input class="t-field t-short" placeholder="Field" aria-label="Field">
         </div>
       </div>

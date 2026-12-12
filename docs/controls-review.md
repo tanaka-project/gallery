@@ -230,3 +230,8 @@ consistency matters and leaves room for layouts that are one of a kind.
     spotlight's 500ms fade, the favorite's ignition, the stale search pulse
     and the touch ripple. `--gallery-ease` (the same curve) merges into
     `--ease-out-soft`. Reduced and no motion stay global in interface.css.
+
+## Follow-ups
+
+- After the type roles (phase 1), some elements read a little oversized.
+  Review sizes once every phase is in (2026-12-12).

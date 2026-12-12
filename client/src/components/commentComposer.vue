@@ -107,7 +107,7 @@ defineExpose({ focus })
     />
     <!-- Inside the field, as in chat apps; it lights up once there is something to send. -->
     <button
-      class="button button-icon button-tiny composer-send"
+      class="button button-icon button-s composer-send"
       :class="{ 'button-primary': canSend, 'is-sending': sending }"
       type="submit"
       :disabled="!canSend"

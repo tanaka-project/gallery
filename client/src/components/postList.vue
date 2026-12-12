@@ -1069,8 +1069,7 @@ function describe(tile: Tile) {
 
 .post-masonry > .tile-item > :deep(.post-tile:focus-visible) {
   z-index: 1;
-  outline: 3px solid hsl(var(--accent));
-  outline-offset: -3px;
+  outline-offset: -2px;
 }
 
 html.reduce-motion .post-masonry > .tile-item > :deep(.post-tile), html.reduce-motion .tile-overlay { transition: none; }

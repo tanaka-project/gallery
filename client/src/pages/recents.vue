@@ -86,7 +86,7 @@ onActivated(async () => {
     </header>
     <p v-if="error" class="notice notice-error" role="alert">
       {{ error }}
-      <button type="button" class="button button-small" @click="retry++">Try again</button>
+      <button type="button" class="button button-m" @click="retry++">Try again</button>
     </p>
     <p v-else-if="!activity" class="loading-state loading-state-initial" role="status"><Loader /> Loading your activity…</p>
     <div v-if="activity" class="recents">

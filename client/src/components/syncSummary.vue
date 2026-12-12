@@ -125,13 +125,13 @@ async function unlock() {
                 <p class="sync-failed-label">{{ item.label }}</p>
                 <p class="sync-row-text">{{ item.reason }}</p>
               </div>
-              <button type="button" class="button button-quiet button-small" :aria-label="`Dismiss: ${item.label}`" @click="dismissFailed(item.id)">Dismiss</button>
+              <button type="button" class="button button-quiet button-m" :aria-label="`Dismiss: ${item.label}`" @click="dismissFailed(item.id)">Dismiss</button>
             </li>
           </ul>
           <button
             v-if="row.action"
             type="button"
-            class="button button-small sync-row-action"
+            class="button button-m sync-row-action"
             :disabled="row.action.disabled"
             @click="row.action.run()"
           >

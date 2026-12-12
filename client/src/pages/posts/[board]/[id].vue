@@ -1286,7 +1286,7 @@ useShortcuts({
           <button
             v-if="image && !video && zoomed"
             v-show="fitVisible"
-            class="button glass button-icon button-small zoom-reset"
+            class="button glass button-icon button-m zoom-reset"
             type="button"
             aria-label="Fit image"
             data-tip="Fit image" data-shortcut="post-fit"

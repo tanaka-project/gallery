@@ -47,10 +47,10 @@ async function edit(key: keyof typeof panels) {
   <section aria-label="Post viewer">
     <div class="page-title-row">
       <h2 class="section-title">Post viewer</h2>
-      <button v-if="!confirming" class="button button-small button-quiet" @click="confirming = true">Reset viewer</button>
+      <button v-if="!confirming" class="button button-m button-quiet" @click="confirming = true">Reset viewer</button>
       <div v-else class="row">
-        <button class="button button-small" @click="confirming = false">Cancel</button>
-        <button class="button button-small button-danger" @click="resetPostViewer(); confirming = false">Reset</button>
+        <button class="button button-m" @click="confirming = false">Cancel</button>
+        <button class="button button-m button-danger" @click="resetPostViewer(); confirming = false">Reset</button>
       </div>
     </div>
     <div class="editor">
@@ -88,7 +88,7 @@ async function edit(key: keyof typeof panels) {
           <button v-for="(label, key) in panels" :key="key" class="chip" :aria-pressed="panel === key" @click="panel = key">{{ label }}</button>
         </div>
         <div :key="panel" class="stack">
-          <p v-if="hidden" class="notice">This block is hidden. <button class="button button-tiny" @click="panel = 'blocks'">Edit blocks</button></p>
+          <p v-if="hidden" class="notice">This block is hidden. <button class="button button-s" @click="panel = 'blocks'">Edit blocks</button></p>
           <template v-if="panel === 'layout'">
             <h3>Desktop layout</h3>
             <div v-thumb class="segmented" role="radiogroup" aria-label="Information position">

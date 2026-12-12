@@ -141,38 +141,38 @@ const sections = [
     <div class="kitchen-bar glass-rim">
       <div class="bar-group">
         <span class="bar-label">State</span>
-        <div v-thumb class="segmented segmented-small" role="radiogroup" aria-label="Forced state">
+        <div v-thumb class="segmented segmented-s" role="radiogroup" aria-label="Forced state">
           <button v-for="state in forcedStates" :key="state" type="button" role="radio" :aria-checked="forced === state" @click="forced = state">{{ state }}</button>
         </div>
       </div>
       <div class="bar-group">
         <span class="bar-label">Backdrop</span>
-        <div v-thumb class="segmented segmented-small" role="radiogroup" aria-label="Backdrop">
+        <div v-thumb class="segmented segmented-s" role="radiogroup" aria-label="Backdrop">
           <button v-for="value in backdrops" :key="value" type="button" role="radio" :aria-checked="backdrop === value" @click="backdrop = value">{{ value }}</button>
         </div>
       </div>
       <div class="bar-group">
         <span class="bar-label">Lighting</span>
-        <PreferenceChoice v-model="lighting" class="segmented-small" label="Lighting" :options="([true, false] as const)" />
+        <PreferenceChoice v-model="lighting" class="segmented-s" label="Lighting" :options="([true, false] as const)" />
       </div>
       <div class="bar-group">
         <span class="bar-label">Transparency</span>
-        <PreferenceChoice v-model="transparency" class="segmented-small" label="Transparency" :options="(['system', 'on', 'off'] as const)" />
+        <PreferenceChoice v-model="transparency" class="segmented-s" label="Transparency" :options="(['system', 'on', 'off'] as const)" />
       </div>
       <div class="bar-group">
         <span class="bar-label">Contrast</span>
-        <PreferenceChoice v-model="contrast" class="segmented-small" label="Contrast" :options="(['system', 'on', 'off'] as const)" />
+        <PreferenceChoice v-model="contrast" class="segmented-s" label="Contrast" :options="(['system', 'on', 'off'] as const)" />
       </div>
       <div class="bar-group">
         <span class="bar-label">Motion</span>
-        <PreferenceChoice v-model="motion" class="segmented-small" label="Motion" :options="(['system', 'full', 'reduced', 'none'] as const)" />
+        <PreferenceChoice v-model="motion" class="segmented-s" label="Motion" :options="(['system', 'full', 'reduced', 'none'] as const)" />
       </div>
       <div class="bar-group bar-end">
-        <button type="button" class="button button-small" :aria-pressed="boxes" @click="boxes = !boxes">Boxes</button>
-        <button type="button" class="button button-small button-primary" :disabled="!noteCount" @click="copyNotes">
+        <button type="button" class="button button-m" :aria-pressed="boxes" @click="boxes = !boxes">Boxes</button>
+        <button type="button" class="button button-m button-primary" :disabled="!noteCount" @click="copyNotes">
           {{ copied ? 'Copied' : `Copy notes (${noteCount})` }}
         </button>
-        <button type="button" class="button button-small button-quiet button-danger" :disabled="!noteCount" @click="clearNotes">Clear</button>
+        <button type="button" class="button button-m button-quiet button-danger" :disabled="!noteCount" @click="clearNotes">Clear</button>
       </div>
     </div>
 
@@ -261,20 +261,20 @@ const sections = [
         </KitchenSpec>
         <KitchenSpec id="B2" name="Primary .button-primary" origin="core" :where="['theHeader:116 Sign in', 'index.vue Try again', 'auth submit (block)', 'vaultUnlock Unlock']">
           <button type="button" class="button button-primary">Sign in</button>
-          <button type="button" class="button button-primary button-small">Copy link</button>
+          <button type="button" class="button button-primary button-m">Copy link</button>
         </KitchenSpec>
         <KitchenSpec id="B3" name="Quiet .button-quiet" origin="core" :where="['theHeader:142 Help', 'addToAlbum Cancel', 'vaultUnlock Cancel', 'boardSettings Remove board (no danger)']">
           <button type="button" class="button button-quiet">Cancel</button>
-          <button type="button" class="button button-quiet button-small">Remove board</button>
+          <button type="button" class="button button-quiet button-m">Remove board</button>
         </KitchenSpec>
         <KitchenSpec id="B4" name="Danger: quiet vs tonal" origin="core" issue="Revoke and Remove are danger quiet, viewer Reset is danger tonal; other destructive actions have no danger at all." :where="['albums/[id]:168 Revoke', 'shortcutEditor:207 Remove', 'viewerSettings:53 Reset']">
-          <button type="button" class="button button-quiet button-small button-danger">Revoke</button>
-          <button type="button" class="button button-small button-danger">Reset</button>
+          <button type="button" class="button button-quiet button-m button-danger">Revoke</button>
+          <button type="button" class="button button-m button-danger">Reset</button>
         </KitchenSpec>
         <KitchenSpec id="B5" name="Sizes: default, small, tiny" origin="core" issue="Only one -tiny text button exists (Edit blocks, in a notice); the other buttons in notices are -small." :where="['viewerSettings:91 Edit blocks (tiny)', 'recents, favorites: Try again (small)']">
           <button type="button" class="button">Default</button>
-          <button type="button" class="button button-small">Small</button>
-          <button type="button" class="button button-tiny">Tiny</button>
+          <button type="button" class="button button-m">Small</button>
+          <button type="button" class="button button-s">Tiny</button>
         </KitchenSpec>
         <KitchenSpec id="B6" name="Home sheet top bar actions" origin="replica" issue="size-l height with small-button padding (0.75rem) and font (0.8rem), a 1.5rem icon, and Sign Out without danger (desktop has it)." :where="['panels/uiPanelHome.vue:16 Help', 'panels/uiPanelHome.vue:20 Sign Out']">
           <button type="button" class="button button-quiet kr-topbar-action"><Icon name="page-preferences" />Help</button>
@@ -345,25 +345,25 @@ const sections = [
           <button type="button" class="button button-quiet button-icon" aria-label="Preferences"><Icon name="page-preferences" size="1.4rem" /></button>
           <button type="button" class="button button-quiet button-icon" aria-label="Back"><img :src="backIcon" alt=""></button>
         </KitchenSpec>
-        <KitchenSpec id="I2" name="Tonal .button-icon.button-small" origin="core" :where="['postNavigation.vue:80–107', 'tagWiki.vue:452 search tag', 'shortcutEditor.vue:152 find by shortcut']">
-          <button type="button" class="button button-icon button-small" aria-label="Previous"><img :src="chevronIcon" alt="" class="kc-flip"></button>
-          <button type="button" class="button button-icon button-small" aria-label="Next"><img :src="chevronIcon" alt=""></button>
-          <button type="button" class="button button-icon button-small" aria-label="Search"><img :src="tagIcon" alt=""></button>
+        <KitchenSpec id="I2" name="Tonal .button-icon.button-m" origin="core" :where="['postNavigation.vue:80–107', 'tagWiki.vue:452 search tag', 'shortcutEditor.vue:152 find by shortcut']">
+          <button type="button" class="button button-icon button-m" aria-label="Previous"><img :src="chevronIcon" alt="" class="kc-flip"></button>
+          <button type="button" class="button button-icon button-m" aria-label="Next"><img :src="chevronIcon" alt=""></button>
+          <button type="button" class="button button-icon button-m" aria-label="Search"><img :src="tagIcon" alt=""></button>
         </KitchenSpec>
-        <KitchenSpec id="I3" name="Quiet .button-icon.button-small" origin="core" :where="['tagWiki.vue:386 back, :397 close', 'tagSearch.vue:528 options, :538 remove']">
-          <button type="button" class="button button-quiet button-icon button-small" aria-label="Options"><img :src="moreIcon" alt="" class="kc-1rem"></button>
-          <button type="button" class="button button-quiet button-icon button-small" aria-label="Remove"><img :src="clearIcon" alt="" class="kc-1rem"></button>
+        <KitchenSpec id="I3" name="Quiet .button-icon.button-m" origin="core" :where="['tagWiki.vue:386 back, :397 close', 'tagSearch.vue:528 options, :538 remove']">
+          <button type="button" class="button button-quiet button-icon button-m" aria-label="Options"><img :src="moreIcon" alt="" class="kc-1rem"></button>
+          <button type="button" class="button button-quiet button-icon button-m" aria-label="Remove"><img :src="clearIcon" alt="" class="kc-1rem"></button>
         </KitchenSpec>
         <KitchenSpec id="I4" name="Tiny send inside the comment field" origin="replica" issue="Disabled dims the icon twice (opacity 0.45 on the button and 0.5 on the icon)." :where="['commentComposer.vue:109 .composer-send']">
-          <button type="button" class="button button-icon button-tiny kr-send" aria-label="Send" disabled><img :src="sendIcon" alt=""></button>
-          <button type="button" class="button button-icon button-tiny button-primary kr-send" aria-label="Send"><img :src="sendIcon" alt=""></button>
+          <button type="button" class="button button-icon button-s kr-send" aria-label="Send" disabled><img :src="sendIcon" alt=""></button>
+          <button type="button" class="button button-icon button-s button-primary kr-send" aria-label="Send"><img :src="sendIcon" alt=""></button>
         </KitchenSpec>
         <KitchenSpec id="I5" name="Glass icon buttons over a picture" origin="core" stage="photo" :where="['[id].vue:1318 Post information (l)', '[id].vue:1286 Fit image (m)', 'postFavoriteFloat.vue:29 (l)']">
           <button type="button" class="button glass button-icon" aria-label="Information"><img :src="moreIcon" alt=""></button>
-          <button type="button" class="button glass button-icon button-small" aria-label="Fit image"><img :src="actualSizeIcon" alt="" class="kc-zoom-icon"></button>
+          <button type="button" class="button glass button-icon button-m" aria-label="Fit image"><img :src="actualSizeIcon" alt="" class="kc-zoom-icon"></button>
         </KitchenSpec>
         <KitchenSpec id="I6" name="Glass toggle (translation, favorite)" origin="core" stage="photo" :where="['artistCommentary.vue:103 .commentary-switch', 'profileFavorite.vue:83 compact']">
-          <button type="button" class="button glass button-icon button-small" :aria-pressed="translated" aria-label="Translation" @click="translated = !translated"><img :src="languageIcon" alt=""></button>
+          <button type="button" class="button glass button-icon button-m" :aria-pressed="translated" aria-label="Translation" @click="translated = !translated"><img :src="languageIcon" alt=""></button>
           <button type="button" class="button glass button-icon" :aria-pressed="favorite" aria-label="Favorite" @click="favorite = !favorite">
             <svg viewBox="0 0 18 18" class="kc-heart" aria-hidden="true"><path class="heart-fill" :d="compactHeartPath" /><path :d="compactHeartPath" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
@@ -409,7 +409,7 @@ const sections = [
         </KitchenSpec>
         <KitchenSpec id="I13" name="Album tile remove" origin="replica" stage="photo" issue="Bug: the hit area ::before (inset −0.4rem) is also the glass rim ring, so with lighting on the ring draws outside the button." :where="['albumItems.vue:112 .remove-item']">
           <div class="kr-album-tile">
-            <button type="button" class="button glass button-icon button-small kr-remove-item" aria-label="Remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg></button>
+            <button type="button" class="button glass button-icon button-m kr-remove-item" aria-label="Remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg></button>
           </div>
         </KitchenSpec>
       </div>
@@ -461,12 +461,12 @@ const sections = [
       <p class="kind-intro">One thing switched on or off. Core uses aria-pressed and the wine tint (sunset on glass); the rest invent their own.</p>
       <div class="specs">
         <KitchenSpec id="G1" name="Core aria-pressed button and chip" origin="core" :where="['pinSearch.vue:71 Pin this search', 'shortcutEditor.vue:156 Modified']">
-          <button type="button" class="button button-small" :aria-pressed="pinned" @click="pinned = !pinned"><Icon name="mode-pin" />Pinned</button>
+          <button type="button" class="button button-m" :aria-pressed="pinned" @click="pinned = !pinned"><Icon name="mode-pin" />Pinned</button>
           <button type="button" class="chip" :aria-pressed="pinned" @click="pinned = !pinned">Modified</button>
         </KitchenSpec>
         <KitchenSpec id="G2" name="Class .is-on without aria-pressed" origin="replica" issue="Wiki footer: --_fill tint with primary-text (core uses --ink-tint). The state is only in the label." :where="['tagWiki.vue:458 add, :465 exclude']">
-          <button type="button" class="button button-icon button-small kr-wiki-on">+</button>
-          <button type="button" class="button button-icon button-small">−</button>
+          <button type="button" class="button button-icon button-m kr-wiki-on">+</button>
+          <button type="button" class="button button-icon button-m">−</button>
         </KitchenSpec>
         <KitchenSpec id="G3" name="Viewer preview blocks" origin="replica" stage="surface" issue="Hover and pressed are the same inset 2px ring; no press, spotlight or ripple." :where="['viewerSettings.vue:59 stage, :65 blocks, :81 Show blocks']">
           <div class="kr-preview">
@@ -493,11 +493,11 @@ const sections = [
           <PreferenceChoice v-model="choice" label="Example" :options="(['system', 'on', 'off'] as const)" />
         </KitchenSpec>
         <KitchenSpec id="S2" name="Segmented small with glyphs" origin="core" issue="Own min-width 2.4rem instead of 3.1rem." :where="['galleryAppearance.vue:51 shape', ':88 details, :97 blur']">
-          <div v-thumb class="segmented segmented-small kr-shape-choice" role="radiogroup" aria-label="Shape">
+          <div v-thumb class="segmented segmented-s kr-shape-choice" role="radiogroup" aria-label="Shape">
             <button type="button" role="radio" :aria-checked="shape === 'original'" aria-label="Original" @click="shape = 'original'"><span class="kr-glyph-original" /></button>
             <button type="button" role="radio" :aria-checked="shape === 'square'" aria-label="Square" @click="shape = 'square'"><span class="kr-glyph-square" /></button>
           </div>
-          <div v-thumb class="segmented segmented-small" role="radiogroup" aria-label="Questionable">
+          <div v-thumb class="segmented segmented-s" role="radiogroup" aria-label="Questionable">
             <button v-for="value in (['off', 'blur', 'on'] as const)" :key="value" type="button" role="radio" :aria-checked="mode === value" @click="mode = value"><RatingStateIcon :state="value" /> {{ value }}</button>
           </div>
         </KitchenSpec>
@@ -568,7 +568,7 @@ const sections = [
           <button type="button" class="trigger glass" aria-expanded="false"><img :src="layoutIcon" alt="" class="kc-11">5</button>
         </KitchenSpec>
         <KitchenSpec id="D3" name="Facts pill" origin="replica" stage="photo" issue="Glass with its own compl/45% fill, gap 0.9rem; chevron 1.1rem turned by transform." :where="['postInfoFacts.vue:44']">
-          <button type="button" class="button glass button-small kr-facts-pill" :aria-expanded="factsOpen" @click="factsOpen = !factsOpen">
+          <button type="button" class="button glass button-m kr-facts-pill" :aria-expanded="factsOpen" @click="factsOpen = !factsOpen">
             <span>★ 128</span><span>💬 4</span>
             <svg class="kr-facts-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
@@ -686,12 +686,12 @@ const sections = [
         </KitchenSpec>
         <KitchenSpec id="F3" name="Album name pill and share link" origin="replica" issue="Pill radius on one, compact 2.25rem on the other; both base fields otherwise." :where="['albums/index.vue:80', 'albums/[id].vue:164']">
           <form class="kr-create-album kc-column" @submit.prevent><input placeholder="New album" aria-label="Album name"><button type="button" class="button button-primary">Create</button></form>
-          <div class="row kc-column"><input class="kr-share-link" readonly value="https://tanaka.example/a/3f9c" aria-label="Share link"><button type="button" class="button button-primary button-small">Copy link</button></div>
+          <div class="row kc-column"><input class="kr-share-link" readonly value="https://tanaka.example/a/3f9c" aria-label="Share link"><button type="button" class="button button-primary button-m">Copy link</button></div>
         </KitchenSpec>
         <KitchenSpec id="F4" name="Comment field with send" origin="replica" :where="['commentComposer.vue:97']">
           <div class="kr-composer kc-column">
             <textarea class="kr-composer-field" rows="1" placeholder="Write a comment" aria-label="Comment" />
-            <button type="button" class="button button-icon button-tiny button-primary kr-send kr-composer-send" aria-label="Send"><img :src="sendIcon" alt=""></button>
+            <button type="button" class="button button-icon button-s button-primary kr-send kr-composer-send" aria-label="Send"><img :src="sendIcon" alt=""></button>
           </div>
         </KitchenSpec>
         <KitchenSpec id="F5" name="Search field (see I8)" origin="replica" stage="surface" issue="Light pill, 30px radius, hard-coded #893637 text; the stripped input keeps the global outline on focus." :where="['tagSearch.vue:629, :640']">
@@ -709,10 +709,10 @@ const sections = [
             <div class="kr-search">
               <input type="search" placeholder="Search actions or keys" aria-label="Search actions">
               <button type="button" class="chip kr-chip-s">Ctrl K ×</button>
-              <button type="button" class="button button-small button-icon" aria-label="Find by shortcut"><kbd>⌘</kbd></button>
+              <button type="button" class="button button-m button-icon" aria-label="Find by shortcut"><kbd>⌘</kbd></button>
             </div>
             <button type="button" class="chip" aria-pressed="false">Modified</button>
-            <button type="button" class="button button-quiet button-small">Reset all</button>
+            <button type="button" class="button button-quiet button-m">Reset all</button>
           </div>
         </KitchenSpec>
         <KitchenSpec id="F8" name="Key capture" origin="replica" issue="Own button: no hover, press or disabled look; global focus outline." :where="['shortcutEditor.vue:192']">
@@ -766,7 +766,7 @@ const sections = [
           <div class="kr-keys">
             <button type="button" class="kr-key"><kbd>G</kbd><kbd>A</kbd></button>
             <button type="button" class="kr-key" disabled><kbd>Esc</kbd></button>
-            <button type="button" class="button button-icon button-small button-quiet kr-add" aria-label="Add">+</button>
+            <button type="button" class="button button-icon button-m button-quiet kr-add" aria-label="Add">+</button>
           </div>
         </KitchenSpec>
       </div>
@@ -2225,11 +2225,14 @@ const sections = [
   --_layer: var(--layer-press);
 }
 
-.spec-stage :is(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link).kc-focus {
-  outline: none;
-  --_gap: var(--ring-gap);
-  --_ring: hsl(var(--primary-light));
-  --_ring-glow: hsl(var(--primary-dark) / 45%);
+/* Forced focus draws the global outline, inset on rows as in base.css */
+.spec-stage .kc-focus {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 2px;
+}
+
+.spec-stage :is(.list-row, [role='option']).kc-focus {
+  outline-offset: -2px;
 }
 
 .spec-stage :is([aria-checked='true'], [role='tab'][aria-selected='true'], [aria-current]:not([aria-current='false'])):is(.kc-hover, .kc-press) {
@@ -2243,14 +2246,9 @@ const sections = [
   --g-bot: hsl(4deg 80% 64%);
 }
 
-/* Base fields focus with their border and the global outline */
+/* Base fields focus with the outline only */
 .spec-stage :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea).kc-focus {
-  border-color: hsl(var(--primary-light));
   background-color: hsl(var(--surface-sunken) / 80%);
-}
-
-html.no-lighting .spec-stage :is(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row).kc-focus {
-  --_ring-glow: transparent;
 }
 
 /* Boxes: every control's border box */

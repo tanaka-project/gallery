@@ -385,7 +385,7 @@ defineExpose({ show })
       <header class="wiki-head">
         <button
           v-if="previous"
-          class="button button-quiet button-icon button-small"
+          class="button button-quiet button-icon button-m"
           type="button"
           :aria-label="`Back to ${displayTag(previous.title)}`"
           :data-tip="`Back to ${displayTag(previous.title)}`"
@@ -394,7 +394,7 @@ defineExpose({ show })
           <img :src="backIcon" alt="">
         </button>
         <h2 :id="titleId" :key="current.key" class="wiki-title" :class="category && `tag-${category}`">{{ displayTag(current.title) }}</h2>
-        <button class="button button-quiet button-icon button-small" type="button" aria-label="Close" data-tip="Close" data-shortcut="close" @click="close">
+        <button class="button button-quiet button-icon button-m" type="button" aria-label="Close" data-tip="Close" data-shortcut="close" @click="close">
           <img :src="closeIcon" alt="">
         </button>
       </header>
@@ -404,7 +404,7 @@ defineExpose({ show })
           <p v-if="status === 'loading'" class="wiki-status" role="status"><Loader size="1.6rem" /><span class="visually-hidden">Loading the wiki page…</span></p>
           <p v-else-if="status === 'error'" class="wiki-status" role="alert">
             Could not load the wiki from {{ boardName }}.
-            <button class="button button-small" type="button" @click="retry++">Try again</button>
+            <button class="button button-m" type="button" @click="retry++">Try again</button>
           </p>
           <p v-else-if="status === 'missing'" class="wiki-status" role="status">{{ boardName }} has no wiki page for this tag.</p>
           <template v-else>
@@ -450,20 +450,20 @@ defineExpose({ show })
       </div>
       <footer class="wiki-actions">
         <RouterLink
-          class="button button-icon button-small"
+          class="button button-icon button-m"
           :to="galleryLink(boardKey, { tags: current.title })"
           aria-label="Search this tag"
           data-tip="Search this tag"
         ><TagGlyph name="search" /></RouterLink>
         <RouterLink
-          class="button button-icon button-small"
+          class="button button-icon button-m"
           :class="{ 'is-on': state === 1 }"
           :to="links.link(current.title, false)"
           :aria-label="state === 1 ? 'Remove from search' : 'Add to search'"
           :data-tip="state === 1 ? 'Remove from search' : 'Add to search'"
         ><TagGlyph name="add" /></RouterLink>
         <RouterLink
-          class="button button-icon button-small"
+          class="button button-icon button-m"
           :class="{ 'is-on': state === -1 }"
           :to="links.link(current.title, true)"
           :aria-label="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
@@ -471,7 +471,7 @@ defineExpose({ show })
         ><TagGlyph name="exclude" /></RouterLink>
         <a
           v-if="viewUrl"
-          class="button button-small wiki-external"
+          class="button button-m wiki-external"
           :href="viewUrl"
           target="_blank"
           rel="noopener noreferrer"

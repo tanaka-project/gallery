@@ -527,7 +527,7 @@ async function search() {
         <div class="term-actions">
           <button
             type="button"
-            class="button button-quiet button-small button-icon"
+            class="button button-quiet button-m button-icon"
             tabindex="-1"
             :aria-label="`Options for ${displayTag(term)}`"
             :aria-expanded="openMenu === term"
@@ -537,7 +537,7 @@ async function search() {
           </button>
           <button
             type="button"
-            class="button button-quiet button-small button-icon"
+            class="button button-quiet button-m button-icon"
             tabindex="-1"
             :aria-label="`Remove ${displayTag(term)}`"
             @click="removeTag(term)"
@@ -546,7 +546,7 @@ async function search() {
           </button>
           <PopTransition origin="100% 0%">
             <div v-if="openMenu === term" class="term-menu glass-rim">
-              <button type="button" class="button button-quiet button-small" @click="changePolarity(term)">
+              <button type="button" class="button button-quiet button-m" @click="changePolarity(term)">
                 {{ term.startsWith('-') ? 'Include tag' : 'Exclude tag' }}
               </button>
             </div>
@@ -554,7 +554,7 @@ async function search() {
         </div>
       </li>
     </ul>
-    <button v-if="terms.length > 1" type="button" class="button button-quiet button-small terms-clear" @click="clearTags">
+    <button v-if="terms.length > 1" type="button" class="button button-quiet button-m terms-clear" @click="clearTags">
       Clear all
       <img :src="clearIcon" alt="">
     </button>
@@ -789,11 +789,6 @@ async function search() {
   }
 }
 
-.board-select select:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--ring-gap), 0 0 0 4px hsl(var(--primary-light)), 0 0 1rem 0.3rem hsl(var(--primary-dark) / 45%);
-}
-
 .board-select option {
   background: hsl(var(--surface-raised));
   color: hsl(var(--neutral-light));
@@ -856,10 +851,6 @@ async function search() {
   background-color: hsl(var(--neutral-light) / 16%);
 }
 
-.group-head > .blur-paused:focus-visible {
-  outline: 2px solid hsl(var(--primary-light));
-  outline-offset: 0;
-}
 
 .group-title img {
   width: 0.9rem;

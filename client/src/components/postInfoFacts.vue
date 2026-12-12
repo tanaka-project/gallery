@@ -42,7 +42,7 @@ const factsLabel = computed(() => {
 <template>
   <div v-if="!flat" class="post-facts">
     <button
-      class="button glass button-small facts-pill"
+      class="button glass button-m facts-pill"
       type="button"
       :aria-expanded="factsOpen"
       :aria-controls="factsId"

@@ -374,7 +374,7 @@ useShortcuts({
       <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
         Not searched: {{ everywhereFailures.join(', ') }}
       </p>
-      <button v-if="canLoadEarlier" type="button" class="earlier-button button button-small" :disabled="Boolean(loading)" @click="load('earlier')">Load earlier results</button>
+      <button v-if="canLoadEarlier" type="button" class="earlier-button button button-m" :disabled="Boolean(loading)" @click="load('earlier')">Load earlier results</button>
       <PostList
         v-if="entries.length"
         ref="postList"

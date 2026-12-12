@@ -159,14 +159,14 @@ function importedText(count: number) {
             <button
               v-if="auth.user"
               type="button"
-              class="button button-small button-quiet"
+              class="button button-m button-quiet"
               :aria-expanded="opened === board.key"
               :aria-controls="`account-${board.key}`"
               @click="toggleAccount(board)"
             >
               Account
             </button>
-            <button type="button" class="button button-small button-quiet" :disabled="busy === board.key" @click="remove(board)">Remove</button>
+            <button type="button" class="button button-m button-quiet" :disabled="busy === board.key" @click="remove(board)">Remove</button>
           </div>
           <div v-if="opened === board.key" :id="`account-${board.key}`" class="account-panel stack">
             <template v-if="!canConnectAccount(board)">
@@ -174,7 +174,7 @@ function importedText(count: number) {
             </template>
             <div v-else-if="vaultState === 'locked'" class="locked-accounts">
               <p>Board accounts are locked in this browser.</p>
-              <button type="button" class="button button-primary button-small" @click="requestUnlock()">Unlock</button>
+              <button type="button" class="button button-primary button-m" @click="requestUnlock()">Unlock</button>
             </div>
             <template v-else-if="board.account">
               <p>Signed in as <strong>{{ board.account.username }}</strong>.</p>
@@ -188,8 +188,8 @@ function importedText(count: number) {
                 Sync favorites
               </label>
               <div class="row">
-                <button v-if="board.account.syncFavorites" type="button" class="button button-small" :disabled="busy === board.key" @click="syncNow(board)">Sync now</button>
-                <button type="button" class="button button-small button-quiet" :disabled="busy === board.key" @click="run(board.key, () => disconnectBoardAccount(board.key))">Disconnect</button>
+                <button v-if="board.account.syncFavorites" type="button" class="button button-m" :disabled="busy === board.key" @click="syncNow(board)">Sync now</button>
+                <button type="button" class="button button-m button-quiet" :disabled="busy === board.key" @click="run(board.key, () => disconnectBoardAccount(board.key))">Disconnect</button>
               </div>
             </template>
             <form v-else class="stack" @submit.prevent="connect(board)">
@@ -209,9 +209,9 @@ function importedText(count: number) {
                     <dd><code v-for="permission in group.permissions" :key="permission">{{ permission }}</code></dd>
                   </template>
                 </dl>
-                <button type="button" class="button button-small button-quiet" @click="copyPermissions">{{ copied ? 'Copied' : 'Copy list' }}</button>
+                <button type="button" class="button button-m button-quiet" @click="copyPermissions">{{ copied ? 'Copied' : 'Copy list' }}</button>
               </details>
-              <button type="submit" class="button button-primary button-small" :disabled="busy === board.key">
+              <button type="submit" class="button button-primary button-m" :disabled="busy === board.key">
                 {{ busy === board.key ? 'Checking…' : 'Connect account' }}
               </button>
             </form>
@@ -259,7 +259,7 @@ function importedText(count: number) {
       </div>
       <div v-if="!auth.user" class="notice signin-note">
         <p>Sign in to connect board accounts.</p>
-        <RouterLink class="button button-primary button-small" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
+        <RouterLink class="button button-primary button-m" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
       </div>
     </section>
 </template>

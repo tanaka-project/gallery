@@ -48,7 +48,7 @@ function step(event: KeyboardEvent) {
       <div class="appearance-head">
         <label :for="`${id}-size`" class="appearance-title">Thumbnails</label>
         <span class="appearance-count" aria-hidden="true">{{ valueText }}</span>
-        <div v-thumb class="segmented segmented-small appearance-shape" role="radiogroup" aria-label="Preview shape">
+        <div v-thumb class="segmented segmented-s appearance-shape" role="radiogroup" aria-label="Preview shape">
           <button type="button" role="radio" aria-label="Original" data-tip="Original shape" :aria-checked="!square" @click="square = false">
             <span class="shape-glyph" aria-hidden="true" />
           </button>
@@ -85,7 +85,7 @@ function step(event: KeyboardEvent) {
     </div>
     <div class="appearance-rating appearance-peek">
       <span :id="`${id}-peek`" class="appearance-title">Details on hover</span>
-      <div v-thumb class="segmented segmented-small" role="radiogroup" :aria-labelledby="`${id}-peek`">
+      <div v-thumb class="segmented segmented-s" role="radiogroup" :aria-labelledby="`${id}-peek`">
         <button type="button" role="radio" :aria-checked="!postPeekEnabled" @click="postPeekEnabled = false">Off</button>
         <button type="button" role="radio" :aria-checked="postPeekEnabled" @click="postPeekEnabled = true">On</button>
       </div>
@@ -94,7 +94,7 @@ function step(event: KeyboardEvent) {
       <span :id="`${id}-blur`" class="appearance-title">Blur previews</span>
       <div v-for="option in ratingOptions" :key="option.value" class="appearance-rating">
         <span :id="`${id}-${option.value}`">{{ option.label }}</span>
-        <div v-thumb class="segmented segmented-small" role="radiogroup" :aria-labelledby="`${id}-${option.value}`">
+        <div v-thumb class="segmented segmented-s" role="radiogroup" :aria-labelledby="`${id}-${option.value}`">
           <button
             type="button"
             role="radio"

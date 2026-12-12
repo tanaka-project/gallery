@@ -89,7 +89,7 @@ function onClick(rating: SearchRating) {
       <div v-for="option in ratingOptions" :key="option.value" class="rating-row" :class="`is-${modeOf(option.value)}`">
         <span :id="`${id}-${option.value}`" class="rating-label">{{ option.label }}</span>
         <div
-          class="segmented segmented-small has-thumb rating-modes"
+          class="segmented segmented-s has-thumb rating-modes"
           role="radiogroup"
           :aria-labelledby="`${id}-${option.value}`"
           :style="{ '--mode-index': modes.findIndex((mode) => mode.value === modeOf(option.value)) }"

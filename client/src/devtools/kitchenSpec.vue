@@ -136,7 +136,7 @@ watch(kitchen.forced, applyForced)
       <li v-for="place in where" :key="place"><code>{{ place }}</code></li>
     </ul>
     <div class="spec-review">
-      <button type="button" class="button button-quiet button-tiny" :aria-expanded="open" @click="open = !open">
+      <button type="button" class="button button-quiet button-s" :aria-expanded="open" @click="open = !open">
         {{ kitchen.notes.value[id] ? 'Edit note' : 'Note' }}
       </button>
       <p v-if="!open && kitchen.notes.value[id]" class="spec-saved">{{ kitchen.notes.value[id] }}</p>

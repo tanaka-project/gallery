@@ -102,7 +102,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
     </div>
     <button
       v-if="canSwitch"
-      class="button glass button-icon button-small commentary-switch"
+      class="button glass button-icon button-m commentary-switch"
       type="button"
       :aria-pressed="translated"
       aria-label="Translation"
@@ -168,7 +168,6 @@ const collapsed = computed(() => overflows.value && !expanded.value)
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.commentary-more:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; border-radius: var(--radius-s); }
 .commentary-less {
   margin-block-start: 0.25rem;
   padding: 0.2rem 0;

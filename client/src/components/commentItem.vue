@@ -186,7 +186,6 @@ const score = computed(() => comment.value.score ?? 0)
   transition: background-color var(--dur-snap), color var(--dur-snap);
 }
 .comment-quote summary:is(:hover, :focus-visible) { background: hsl(var(--compl) / 60%); color: #fff; }
-.comment-quote summary:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
 .comment-quote-chevron {
   width: 0.95rem;
   height: 0.95rem;
@@ -229,7 +228,6 @@ html.reduce-motion .comment-quote summary, html.reduce-motion .comment-quote-che
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.comment-more:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; border-radius: var(--radius-s); }
 .comment-less {
   margin-block-start: 0.15rem;
   padding: 0.2rem 0;

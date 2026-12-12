@@ -14,7 +14,7 @@ const ShortcutEditor = defineAsyncComponent({
   },
   errorComponent: () => h('div', { class: 'notice', role: 'alert' }, [
     h('p', 'Keyboard shortcuts are unavailable. Connect and reload to download the editor for offline use.'),
-    h('button', { class: 'button button-small', onClick: () => location.reload() }, 'Reload')
+    h('button', { class: 'button button-m', onClick: () => location.reload() }, 'Reload')
   ])
 })
 

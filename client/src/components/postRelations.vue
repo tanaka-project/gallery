@@ -161,7 +161,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
     <p v-if="summary" class="rel-summary" role="status">{{ summary }}</p>
     <p v-if="failed" class="rel-summary" role="status">
       Related posts could not be loaded.
-      <button type="button" class="button button-small" @click="load">Try again</button>
+      <button type="button" class="button button-m" @click="load">Try again</button>
     </p>
 
     <div v-if="!failed && mode === 'compact'" class="rel-box cx-box">

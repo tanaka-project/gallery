@@ -31,14 +31,14 @@ const rows: Row[] = [
   { name: '.button-primary', classes: 'button button-primary', label: 'Save' },
   { name: '.button-quiet', classes: 'button button-quiet', label: 'Quiet' },
   { name: '.button-danger', classes: 'button button-quiet button-danger', label: 'Sign out' },
-  { name: '.glass', classes: 'button glass button-small', label: 'Glass', wrap: 'matrix-photo', selected: { 'aria-pressed': 'true' } },
+  { name: '.glass', classes: 'button glass button-m', label: 'Glass', wrap: 'matrix-photo', selected: { 'aria-pressed': 'true' } },
   { name: '.segmented > *', classes: 'matrix-seg-item', label: 'Square', wrap: 'segmented', selected: { role: 'radio', 'aria-checked': 'true' } },
-  { name: '.segmented-small', classes: 'matrix-seg-item', label: 'Blur', wrap: 'segmented segmented-small', selected: { role: 'radio', 'aria-checked': 'true' } },
+  { name: '.segmented-s', classes: 'matrix-seg-item', label: 'Blur', wrap: 'segmented segmented-s', selected: { role: 'radio', 'aria-checked': 'true' } },
   { name: '.chip', classes: 'chip', label: 'Score', selected: { role: 'radio', 'aria-checked': 'true' } },
   { name: '.tile-action', classes: 'tile-action', label: 'Album', open: true, selected: { 'aria-pressed': 'true' } },
   { name: '.trigger', classes: 'trigger', label: 'Layout', open: true },
   { name: '.nav-link', classes: 'nav-link matrix-nav', label: 'Albums', selected: { 'aria-current': 'page' } },
-  { name: '.on-gradient', classes: 'button button-quiet button-small', label: 'Mode', wrap: 'tanaka-floating-pill on-gradient matrix-pill', selected: { role: 'radio', 'aria-checked': 'true' } },
+  { name: '.on-gradient', classes: 'button button-quiet button-m', label: 'Mode', wrap: 'tanaka-floating-pill on-gradient matrix-pill', selected: { role: 'radio', 'aria-checked': 'true' } },
 ]
 
 const segmented = ref<'original' | 'square'>('square')
@@ -82,12 +82,12 @@ const pinned = ref(true)
         <button type="button" role="radio" :aria-checked="segmented === 'square'" @click="segmented = 'square'">Square</button>
       </div>
       <div class="row">
-        <div v-thumb class="segmented segmented-small" role="radiogroup" aria-label="Questionable">
+        <div v-thumb class="segmented segmented-s" role="radiogroup" aria-label="Questionable">
           <button v-for="mode in (['off', 'blur', 'on'] as const)" :key="mode" type="button" role="radio" :aria-checked="rating === mode" @click="rating = mode">
             <RatingStateIcon :state="mode" /> {{ mode }}
           </button>
         </div>
-        <button type="button" class="button button-small" :aria-pressed="pinned" @click="pinned = !pinned">Pinned</button>
+        <button type="button" class="button button-m" :aria-pressed="pinned" @click="pinned = !pinned">Pinned</button>
         <button type="button" class="button button-primary">Primary</button>
         <button type="button" class="trigger">Trigger</button>
       </div>

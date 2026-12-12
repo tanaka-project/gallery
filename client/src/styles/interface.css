@@ -27,7 +27,6 @@ html.no-lighting {
 }
 html.no-lighting :is(.button, .segmented > button, .chip, .tile-action, .trigger, .nav-link, .list-row) {
   --_halo: transparent;
-  --_ring-glow: transparent;
 }
 html.no-lighting .tanaka-floating-pill { box-shadow: var(--lit); }
 html.no-lighting :is(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row)::after {

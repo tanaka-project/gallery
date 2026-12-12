@@ -149,25 +149,25 @@ function apply(remove = false) {
         <Icon name="mode-search" size="1.15rem" />
         <input v-if="!lookup" v-model="query" type="search" placeholder="Search actions or keys" aria-label="Search actions or keys">
         <button v-else class="chip" @click="lookup = ''">{{ keyLabel(lookup) }} ×</button>
-        <button class="button button-small button-icon" aria-label="Find by shortcut" data-tip="Find by shortcut" @click="open()">
+        <button class="button button-m button-icon" aria-label="Find by shortcut" data-tip="Find by shortcut" @click="open()">
           <Icon name="preferences-controls" size="1.25rem" />
         </button>
       </div>
       <button class="chip" :aria-pressed="modified" @click="modified = !modified">Modified ({{ changes.size }})</button>
-      <button class="button button-quiet button-small" :disabled="!changes.size" @click="open(undefined, '', '*')">Reset all</button>
+      <button class="button button-quiet button-m" :disabled="!changes.size" @click="open(undefined, '', '*')">Reset all</button>
     </div>
     <p v-if="resetError" role="alert">{{ resetError }}</p>
-    <p v-if="!groups.length" class="notice">No matching shortcuts. <button class="button button-small" @click="query = lookup = ''; modified = false">Show all</button></p>
+    <p v-if="!groups.length" class="notice">No matching shortcuts. <button class="button button-m" @click="query = lookup = ''; modified = false">Show all</button></p>
     <section v-for="[group, rows] in groups" :key="group">
       <div class="page-title-row">
         <h3>{{ group }}</h3>
-        <button v-if="catalog.some(item => item.group === group && changes.has(item.id))" class="button button-small button-quiet" @click="open(undefined, '', group)">Reset group</button>
+        <button v-if="catalog.some(item => item.group === group && changes.has(item.id))" class="button button-m button-quiet" @click="open(undefined, '', group)">Reset group</button>
       </div>
       <ul class="list">
         <li v-for="action in rows" :key="action.id" class="binding" :class="{ changed: changes.has(action.id) }">
           <span>{{ action.label }}</span>
           <div class="keys">
-            <button v-if="changes.has(action.id)" class="button button-quiet button-small" :aria-label="'Reset ' + action.label" @click="restore([action])">Reset</button>
+            <button v-if="changes.has(action.id)" class="button button-quiet button-m" :aria-label="'Reset ' + action.label" @click="restore([action])">Reset</button>
             <span v-if="!keys(action).length" class="page-subtitle">Unassigned</span>
             <button v-for="key in keys(action)" :key="key" class="key" :disabled="locked(action)"
               :aria-label="(locked(action) ? 'Fixed ' : 'Edit ') + action.label + ' ' + keyLabel(key)" @click="open(action, key)">
@@ -176,7 +176,7 @@ function apply(remove = false) {
                 <kbd v-for="(cap, n) in keyCaps(stroke)" :key="n">{{ cap }}</kbd>
               </template>
             </button>
-            <button v-if="!locked(action)" class="button button-icon button-small button-quiet add" :aria-label="'Add shortcut for ' + action.label" @click="open(action)">+</button>
+            <button v-if="!locked(action)" class="button button-icon button-m button-quiet add" :aria-label="'Add shortcut for ' + action.label" @click="open(action)">+</button>
             <svg v-else class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" role="img" aria-label="Fixed shortcut">
               <rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
             </svg>
@@ -204,9 +204,9 @@ function apply(remove = false) {
         <p v-else-if="original" class="page-subtitle">Current shortcut · {{ keyLabel(original) }}</p>
       </template>
       <div class="actions">
-        <button v-if="original" class="button button-small button-danger button-quiet" @click="apply(true)">Remove</button>
-        <button class="button button-small" @click="close()">Cancel</button>
-        <button class="button button-small button-primary" :disabled="!resetGroup && (!draft || !!conflict || !!error)" @click="apply()">
+        <button v-if="original" class="button button-m button-danger button-quiet" @click="apply(true)">Remove</button>
+        <button class="button button-m" @click="close()">Cancel</button>
+        <button class="button button-m button-primary" :disabled="!resetGroup && (!draft || !!conflict || !!error)" @click="apply()">
           {{ resetGroup ? 'Reset' : entry ? 'Apply' : 'Find' }}
         </button>
       </div>
