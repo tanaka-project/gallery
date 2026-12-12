@@ -827,6 +827,9 @@ async function search() {
    blurs them again. */
 .group-head > .blur-paused {
   gap: var(--space-1);
+  margin-block: -0.25rem;
+  /* Deviation: the negative block margins keep the heading's row from
+     growing when the toggle appears. */
   margin-inline-start: auto;
 }
 

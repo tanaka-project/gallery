@@ -17,7 +17,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
 <template>
   <div class="post-tools">
     <div class="post-size">
-      <button v-if="image && !video" class="button button-quiet button-s button-hang" type="button" :aria-label="`${stepAction.label}, ${post.dimensions.width} × ${post.dimensions.height}`" :data-tip="stepAction.label" :data-shortcut="stepAction.shortcut" @click="$emit('zoom')">
+      <button v-if="image && !video" class="button button-quiet button-m button-hang" type="button" :aria-label="`${stepAction.label}, ${post.dimensions.width} × ${post.dimensions.height}`" :data-tip="stepAction.label" :data-shortcut="stepAction.shortcut" @click="$emit('zoom')">
         <img :src="stepAction.icon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
       </button>
       <span v-else>{{ post.dimensions.width }} × {{ post.dimensions.height }}</span>
@@ -25,7 +25,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
         :is="qualityToggle ? 'button' : 'p'"
         v-if="quality"
         class="post-quality"
-        :class="[`is-${quality.state}`, qualityToggle && 'button button-quiet button-s button-hang']"
+        :class="[`is-${quality.state}`, qualityToggle && 'button button-quiet button-m button-hang']"
         :type="qualityToggle ? 'button' : undefined"
         :role="qualityToggle ? undefined : 'status'"
         :aria-label="qualityToggle ? `${quality.label}. ${quality.state === 'original' ? 'Show the sample' : 'Show the original'}` : undefined"

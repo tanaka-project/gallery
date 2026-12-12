@@ -123,7 +123,7 @@ One family, Sora (variable, 400–800). Nine roles:
   `.button-xs` (they replace `.button-small` and `.button-tiny`). The same
   suffixes apply to segmented controls and chips.
 - **R** Glyphs in controls are sized as a ratio of the control's font size
-  (about 1.25em), not fixed; icon-only buttons keep their size class's font
+  (1.25em), not fixed; icon-only buttons keep their size class's font
   size so the glyph follows. Tile actions use their own larger ratio.
   Components do not override glyph sizes. The hand-drawn icons in
   `client/src/icons` stay as drawn.
@@ -266,7 +266,8 @@ Which control fits which job. All are **D** unless marked **R**.
   marked with the sun, at the start of the row in a vertical list; its text
   stays ink.
 - **Keycaps.** `kbd` is an inert label in three sizes: inline (1.5em of its
-  text), s in lists, l in the key-capture field. A button that holds keys is
+  text), s in lists, l in the key-capture field. A key inside a button
+  (a shortcut hint) is 1.4em at 0.9em text, inside the button's padding. A button that holds keys is
   a core size-s button.
 - **Tile actions.** An icon over a short label, `--size-tile`, in a grid
   with `data-spotlight`.
