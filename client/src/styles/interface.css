@@ -18,29 +18,18 @@ html.solid-surfaces body::before { content: none; }
 html.solid-surfaces .header-blur { display: none; }
 html.solid-surfaces .panel-container .panel { background: hsl(var(--compl-dark)); }
 
-html.no-lighting,
-html.no-lighting .glass-rim {
-  --static-edge: inset 0 1px 0 hsl(0deg 0% 100% / 14%);
+html.no-lighting {
   --lit-lip: transparent;
   --lit-drop: transparent;
   --lit-inverted-lip: transparent;
   --lit-inverted-drop: transparent;
-  --lit: inset 0 1px 0 var(--lit-hi);
-  --lit-inverted: var(--static-edge);
-  --glass-edge: var(--static-edge);
-  --popout-shadow: var(--glass-edge), var(--shadow-float);
+  --lit-inverted: var(--glass-highlight);
 }
 html.no-lighting :is(.button, .segmented > button, .chip, .tile-action, .trigger, .nav-link, .list-row) {
   --_halo: transparent;
   --_ring-glow: transparent;
 }
-html.no-lighting .glass:not([aria-pressed=true]) {
-  --_hi: hsl(0deg 0% 100% / 14%);
-  --_rim: transparent;
-}
 html.no-lighting .tanaka-floating-pill { box-shadow: var(--lit); }
-html.no-lighting .glass::before,
-html.no-lighting .glass-rim::after,
 html.no-lighting :is(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row)::after {
   content: none;
 }

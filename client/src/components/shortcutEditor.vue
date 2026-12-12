@@ -265,10 +265,10 @@ h3 { font-size: 1rem; margin: 0; }
 .keys { margin-left: auto; flex-wrap: wrap; justify-content: end; }
 .key, .capture { background: none; border: 0; color: inherit; padding: 0; gap: 0.2rem; }
 .key { min-height: 2.1rem; border-radius: 0.45rem; }
-kbd { height: 1.85rem; min-width: 1.85rem; color: inherit; background: hsl(var(--surface-raised)); border-color: hsl(var(--line)); border-bottom-width: 2px; font-size: 0.8rem; }
+kbd { height: 1.85rem; min-width: 1.85rem; font-size: 0.8rem; }
 small, .lock, .key:disabled { color: hsl(var(--text-muted)); }
 small { padding-inline: 0.2rem; }
-.key:hover:enabled kbd { border-color: hsl(var(--primary-light)); }
+.key:hover:enabled kbd { color: hsl(var(--primary-light)); }
 .add { font-size: 1.2rem; }
 .lock { width: 1rem; padding-inline: calc((var(--size-s) - 1rem) / 2); }
 dialog { width: min(26rem, calc(100vw - 2rem)); border: 0; padding: 1.35rem; color: inherit; }

@@ -299,8 +299,8 @@ button:disabled {
 /* Glass: anything floating over pictures or content */
 .glass {
   --_fill: var(--fill-glass);
-  --_hi: hsl(0deg 0% 100% / 14%);
-  --_rim: hsl(0deg 0% 100% / 6%);
+  --_hi: var(--glass-hi);
+  --_rim: var(--glass-rim-color);
   color: hsl(var(--neutral-light));
   -webkit-backdrop-filter: blur(14px) saturate(1.6);
   backdrop-filter: blur(14px) saturate(1.6);
@@ -318,17 +318,17 @@ button:disabled {
  * with their content (the modal scrolls an inner box for this reason), and
  * so do small badges that repeat across the grid. */
 @media (hover: hover) and (pointer: fine) {
-  .glass:not([aria-pressed='true']) {
+  :where(html:not(.no-lighting)) .glass:not([aria-pressed='true']) {
     --_hi: transparent;
   }
 
-  .glass-rim {
-    --glass-edge: inset 0 0 0 1px hsl(0deg 0% 100% / 6%);
+  :where(html:not(.no-lighting)) .glass-rim {
+    --glass-edge: var(--glass-outline);
     --popout-shadow: var(--glass-edge), var(--shadow-float);
   }
 
-  .glass:not([aria-pressed='true'])::before,
-  .glass-rim::after {
+  :where(html:not(.no-lighting)) .glass:not([aria-pressed='true'])::before,
+  :where(html:not(.no-lighting)) .glass-rim::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -1024,15 +1024,14 @@ kbd {
   display: inline-grid;
   place-items: center;
   box-sizing: border-box;
-  min-width: 1.5em;
   height: 1.5em;
-  padding: 0 0.35em;
-  border: 1px solid hsl(var(--text-muted) / 45%);
-  border-radius: 0.4em;
-  color: hsl(var(--text-muted));
-  font: 600 0.75rem/1 inherit;
-  font-family: inherit;
   white-space: nowrap;
+  font: inherit;
+  min-width: 1.25rem;
+  padding-inline: 0.25rem;
+  border-radius: 0.35rem;
+  background: hsl(var(--neutral-light) / 0.14);
+  box-shadow: inset 0 -1px hsl(var(--neutral-light) / 0.18);
 }
 
 /* Hidden until focused: the first stop of the Tab order */

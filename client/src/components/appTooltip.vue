@@ -166,12 +166,4 @@ onBeforeUnmount(hide)
   gap: 0.18rem;
 }
 .or { opacity: 0.7; margin-right: 0.2rem; }
-kbd {
-  font: inherit;
-  min-width: 1.25rem;
-  padding-inline: 0.25rem;
-  border-radius: 0.35rem;
-  background: hsl(var(--neutral-light) / 0.14);
-  box-shadow: inset 0 -1px hsl(var(--neutral-light) / 0.18);
-}
 </style>

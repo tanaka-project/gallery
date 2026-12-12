@@ -36,7 +36,11 @@
      and more saturated */
   --rim-core: 222deg 85% 90%;
   --rim-blue: 224deg 72% 70%;
-  --glass-edge: inset 0 1px 0 hsl(0deg 0% 100% / 14%), inset 0 0 0 1px hsl(0deg 0% 100% / 6%);
+  --glass-hi: hsl(0deg 0% 100% / 14%);
+  --glass-rim-color: hsl(0deg 0% 100% / 6%);
+  --glass-highlight: inset 0 1px 0 var(--glass-hi);
+  --glass-outline: inset 0 0 0 1px var(--glass-rim-color);
+  --glass-edge: var(--glass-highlight), var(--glass-outline);
   /* The selected and primary gradient is lit from above and glows in its own
      colour. The colours feed the control core's shadow slots; --lit is the
      same light as one shadow, for surfaces outside the core. */
