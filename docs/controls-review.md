@@ -81,7 +81,7 @@ consistency matters and leaves room for layouts that are one of a kind.
 8. **Selects and disclosures.** Every select looks like a trigger: a tonal
    pill with the chevron and the core hover and light, since it picks rather
    than takes typing. One chevron for every trigger, select and disclosure:
-   the same icon at 1em, turned with `rotate` over 200ms. `<details>` loses
+   the same icon at 1em, turned with `rotate` over `--dur-glide`. `<details>` loses
    the native marker; its summary gets the chevron and a control shape (2).
 9. **Destructive actions.** Every action that removes or revokes something
    for good is `button-danger` quiet (Revoke, Remove, Delete, Remove board,

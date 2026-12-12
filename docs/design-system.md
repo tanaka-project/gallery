@@ -1,0 +1,250 @@
+# Tanaka design system
+
+The binding reference for how Tanaka's interface looks and behaves. It comes
+from the controls review of 2026-12-12 (`docs/controls-review.md`, which
+records each decision and why). `/kitchen/controls` shows every control as
+it is today next to its target, with an id per variant.
+
+**Status (2026-12-12).** Agreed, not yet implemented. Until a section is
+implemented, the code may still differ from it; new work follows this
+document, not the code around it.
+
+## How binding
+
+The document has three levels. It is strict where consistency matters and
+leaves room for layouts that are one of a kind.
+
+- **Rules (must).** Marked **R**. Code that breaks a rule is a bug.
+- **Defaults (should).** Marked **D**. Which control fits which job. A
+  component may deviate when its layout needs it, and says why in a comment
+  beside the deviation.
+- **Exceptions (named).** Listed at the end with their reason. A place that
+  needs to break a rule becomes an exception here first; an unlisted
+  exception is a bug.
+
+Every value below lives in a token in `client/src/styles/color.css` (or the
+type roles in `base.css`). Components use tokens and derived `calc()`
+values, never literal sizes, colours, radii or durations.
+
+## Foundations
+
+### Colour
+
+Palette tokens stay as they are (`--primary-*`, `--compl-*`, `--neutral-light`,
+the Sunset Orange accents). On top of them:
+
+| Token | Value | Use |
+|---|---|---|
+| ink | `--neutral-light` | default text |
+| `--text-muted` | 224deg 18% 74% | secondary text, meta, labels |
+| `--link` (new) | 6deg 92% 80% | every link and accent text: inline links, tag names, the facts source, post tools, the sync link, dtext |
+| `--danger` (new) | 1deg 78% 66% | destructive actions; the fill of the button that confirms one |
+| `--primary-light` | 6deg 84% 75% | graphic accents only: the focus outline, the sun, step dots |
+
+`--link` replaces `--primary-text` and `--primary-light` wherever they colour
+text. Fills for controls: `--fill-tonal`, `--fill-tint` (a toggle that is
+on), the sunset gradient (selected, primary), `--fill-glass`, and
+`--fill-track` (tracks and fields).
+
+### Type
+
+One family, Sora (variable, 400–800). Nine roles:
+
+| Role | Size / weight | Use |
+|---|---|---|
+| display | clamp(2rem, 8vw, 2.6rem) / 800, −0.01em | page titles |
+| title | 1.5rem / 800 | page sections, dialog titles |
+| heading | 1.1rem / 700 | cards, popouts, setting groups |
+| body | 0.9rem / 400 | prose, comments, wiki, descriptions |
+| control-l | 0.9rem / 700 | size-l controls, row titles |
+| control-m | 0.8rem / 700 | size-m controls, chips, segmented |
+| control-s | 0.75rem / 700 | size-s and xs controls, tooltips |
+| meta | 0.8rem / 600, muted | secondary text, help, counts |
+| label | 0.7rem / 700, uppercase, 0.06em | small group labels |
+
+- **R** Every text takes a role. Weights mean one thing each: 400 body, 600
+  secondary, 700 controls and emphasis, 800 titles only.
+- **R** Field text is 1rem, the one deviation from body: an iPhone zooms in
+  on a focused field below 16px.
+- **R** No `text-transform` outside the label role. Labels are written in
+  sentence case in the source, not capitalized from values.
+
+### Spacing
+
+| Token | Value | Use |
+|---|---|---|
+| `--space-1` | 0.25rem | inside a wrapper: between segments, a pill's or track's padding around its buttons, between icon buttons in a cluster |
+| `--space-2` | 0.5rem | between neighbouring controls in a row: text buttons, chips, dialog actions, a button under a notice |
+| `--space-3` | 0.75rem | between a control and the text beside it; between rows of controls |
+| `--space-5` | 1.5rem | between groups |
+
+- **R** Gaps between controls come from this scale. No other values.
+- **R** Two round highlights never touch. Quiet icon buttons may sit tight,
+  but then they form a **button group**: one shared pill with no fill, which
+  shows only through hover and the spotlight, as one shape (move up and
+  down, previous and next). Filled buttons (tonal, glass) are always spaced
+  by the scale.
+- **R** Different kinds of control side by side keep a gap from the scale:
+  an icon button beside a text button, a filled control beside a quiet one.
+
+### Sizes
+
+| Token | Value | Use |
+|---|---|---|
+| `--size-l` | 2.75rem | default controls, the touch target |
+| `--size-m` | 2.25rem | compact controls, rows |
+| `--size-s` | 1.85rem | controls inside fields and dense rows |
+| `--size-xs` (new) | about 1.35rem | buttons inside a chip or a line of text |
+| `--size-tile` | 4.65rem | tile actions |
+
+- **R** Every control is one of these sizes. Controls below l keep a 44px
+  hit area through `::before`.
+- **R** Size classes are named after the tokens: `.button-m`, `.button-s`,
+  `.button-xs` (they replace `.button-small` and `.button-tiny`). The same
+  suffixes apply to segmented controls and chips.
+- **R** Glyphs in controls are sized as a ratio of the control's font size
+  (about 1.25em), not fixed; icon-only buttons keep their size class's font
+  size so the glyph follows. Tile actions use their own larger ratio.
+  Components do not override glyph sizes. The hand-drawn icons in
+  `client/src/icons` stay as drawn.
+
+### Radii
+
+- **R** Four sources only:
+  - full: controls are pills or circles, and fields take half their
+    single-line height;
+  - `--radius-m` (1.25rem): surfaces (cards, lists, popouts, dialogs);
+  - `--radius-s` (0.75rem): tiles, thumbnails, pictures;
+  - `--radius-xs` (0.35rem, new): keycaps and small marks.
+- **R** Anything nested is concentric: the outer radius is the inner radius
+  plus the gap, computed with `calc()`, and the gap is even on every side.
+  When a control does not fit, use a smaller size rather than growing the
+  container.
+
+### Surfaces
+
+- **R** Four levels, and no other container backgrounds:
+  0. Page: the sky (`--sky`) with grain.
+  1. Surface: cards, lists, settings panels. `--surface`, no border,
+     `--radius-m`.
+  2. Sunken, inside a surface: tracks, fields, nested panels. `--fill-track`.
+  3. Float: popouts, dialogs, menus, the palette, floating controls. Glass
+     (`--fill-glass`, the popout blur, the rim light), `--radius-m`.
+- **D** Glass is for what floats over scrolling content or a picture: the
+  header (signed in or not), floating buttons, controls over the grid,
+  popouts and dialogs. Nothing else is glass, and glass has one fill.
+
+### Motion
+
+| Token | Curve | Use |
+|---|---|---|
+| `--dur-snap` 150ms | `--ease-out-soft` | colour, opacity, hover, small state changes |
+| `--dur-glide` 280ms | `--ease-out-soft` | size, position, chevrons, a popout's entry |
+| `--dur-spring` 520ms | `--ease-spring` | thumbs, toggles, settling, sliders |
+
+- **R** Components use these tokens, never literal durations or curves.
+  `--gallery-ease` merges into `--ease-out-soft`.
+- **R** Reduced and no motion are handled globally in `interface.css`;
+  anything animated by script (springs) checks `reduceMotion()` and snaps.
+
+## The control core
+
+Every control shares one state machine in `base.css`.
+
+- **R** Every button, segmented item, chip, tile action, trigger, nav link,
+  row and listbox option uses the core classes. No control styles its own
+  hover, press, focus or selected state.
+- **R** Hover and press change only the translucent layer over the fill.
+  Press scales to 0.95 (rows do not scale). Disabled is opacity 0.45.
+- **R** Pointer light: the spotlight spills across the hovered group, a tap
+  gives a ripple, and the glass rim follows the pointer. Every control gets
+  it, including quiet buttons that read as text. Lighting off removes the
+  light, not the states.
+- **R** Focus is a 2px outline in `--primary-light` at offset 2px, the same
+  on every element, with no glow. Rows in scrolling lists and tiles in a
+  grid without gaps draw it inset (offset −2px). Fields show focus with the
+  outline only.
+- **R** State lives in ARIA, never in a class:
+  - one of several (`role=radio` with `aria-checked`, `role=tab` with
+    `aria-selected`, `aria-current`) is lit with the sunset, with the sliding
+    thumb in a group, and ignores hover;
+  - a single toggle (`aria-pressed`) is the wine tint, and the sunset on
+    glass, where a tint is unreadable;
+  - an open trigger (`aria-expanded`) holds the hover layer.
+- **R** A button does something; a link goes somewhere. Links that navigate
+  have no shape and underline on hover and focus, in `--link`. Buttons
+  always have a shape, even quiet ones that read as text, and it lights on
+  hover.
+
+## Controls
+
+Which control fits which job. All are **D** unless marked **R**.
+
+- **Buttons.** Tonal by default, primary for the main action of a view,
+  quiet where several actions sit together. Sizes l, m, s, xs.
+- **Destructive actions** (**R**). An action that removes or revokes
+  something for good is quiet danger (text in `--danger`). The button that
+  confirms it, in a dialog or as a second click, is danger with a fill,
+  the strongest in its row.
+- **Icon buttons.** Round, tonal, quiet or glass, sizes l to xs. Tight
+  clusters of quiet ones form a button group.
+- **Toggle.** A button with `aria-pressed`: one thing on or off.
+- **Segmented selector.** One of several, side by side, with text labels:
+  choosing between views or sections (search sections, settings tabs,
+  control types, viewer panels). Sliding thumb, arrow keys.
+- **State switch** (`StateSwitch`, new). The state of one thing, where every
+  option has an icon: compact icons, and the selected one widens into a
+  pill that reveals its label (Original/Square, Off/Blur/On, Details on
+  hover, every On/Off setting, which gets On and Off icons). It can hold
+  more than two states.
+- **Radios** (new). One of several, stacked, one option per row with room
+  for a description (offline mode, sort order). Rows are core rows; one
+  vertical pill track runs along their start, and choosing slides a sunset
+  ball to that row. The track and ball sit above the rows' spotlight. Built
+  on real inputs through the label.
+- **Checkbox** (new). Round, about 1.35rem, on the track fill; checked fills
+  with the sunset and draws a tick. For an item in a list that is in or out
+  (show a block, remember me), where a switch would read as a setting. Built
+  on real inputs through the label.
+- **Chips.** Tokens only: a filter, a label, a quick suggestion, or a filter
+  toggle. Never one of several.
+- **Triggers and selects.** A trigger opens a popout or expands in place.
+  Every select is a trigger: a tonal pill with the chevron, since it picks
+  rather than takes typing. One chevron everywhere, at 1em, turned with
+  `rotate` over `--dur-glide`. `<details>` has no native marker; its
+  summary is a trigger.
+- **Fields** (**R** for the shape). Radius half the single-line height: one
+  line is a pill, a field that grows becomes a rounded rectangle with the
+  same radius, so a round button in its corner stays concentric. Text 1rem.
+  Inputs, textareas, the palette and the shortcut search all follow it.
+- **Slider** (new, **R** that native ranges are not used). A custom
+  `role=slider`: a 1.35rem pill track; a sunset fill grows from the start to
+  the value with a round end, and at the minimum it is the radio's ball. No
+  visible thumb. Optional step dots on the centre line, lighter under the
+  fill; the dot at the value stays visible, white and 1.6× larger. Dragging
+  follows the pointer with a gentle pull toward the nearest step and settles
+  on it with a spring on release; arrows, Page, Home and End step with the
+  same spring.
+- **Rows** (**R**). One row for every list: core `.list-row`, size m, a
+  radius concentric with its list, press without scale. The keyboard's
+  active option in a listbox gets the hover layer, so mouse and keyboard
+  look the same. No dividers anywhere.
+- **Navigation links.** The shape follows the context (a pill in a bar, a
+  tile in the mobile sheet, a row in a list). The current place is always
+  marked with the sun, at the start of the row in a vertical list; its text
+  stays ink.
+- **Keycaps.** `kbd` is an inert label in three sizes: inline (1.5em of its
+  text), s in lists, l in the key-capture field. A button that holds keys is
+  a core size-s button.
+- **Tile actions.** An icon over a short label, `--size-tile`, in a grid
+  with `data-spotlight`.
+
+## Named exceptions
+
+| Place | What differs | Why |
+|---|---|---|
+| Search field | the one light surface: a neutral-light pill whose buttons use an inverted (dark on light) set of layers and a darker spotlight | the main input of the app, and its signature |
+| Mode pill | buttons on the sunset gradient; the open mode is the white inverted thumb (`.on-gradient`) | the header's and mobile pill's identity |
+| Rating picker | cycle toggles that show each rating's state by its colour, dots and a strike; the divider hides while the chevron is hovered | four ratings at a glance in one pill |
+| Stage | gestures, cursors and the zoom dial instead of controls | direct manipulation of the picture |
+| Long effects | the spotlight's 500ms fade, the favorite's ignition, the stale search pulse, the touch ripple | effects, not state changes |

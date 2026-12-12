@@ -23,6 +23,7 @@ meta:
 import { computed, provide, ref } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import KitchenSpec from '@/devtools/kitchenSpec.vue'
+import KitchenTarget from '@/devtools/kitchenTarget.vue'
 import { kitchenKey, type Backdrop, type ForcedState } from '@/devtools/kitchenState'
 import { preferences } from '@/modules/interfaceSettings'
 import type { SearchRating } from '@/modules/searchQuery'
@@ -117,7 +118,7 @@ const heartPath = 'M9.30996 3.98996C5.63783 3.98996 2.65996 6.93724 2.65996 10.5
 const compactHeartPath = 'M5.25 2.25C3.17925 2.25 1.5 3.912 1.5 5.9625C1.5 7.61775 2.15625 11.5463 8.616 15.5175C8.73171 15.5879 8.86455 15.6251 9 15.6251C9.13545 15.6251 9.26829 15.5879 9.384 15.5175C15.8438 11.5463 16.5 7.61775 16.5 5.9625C16.5 3.912 14.8207 2.25 12.75 2.25C10.6793 2.25 9 4.5 9 4.5C9 4.5 7.32075 2.25 5.25 2.25Z'
 
 const sections = [
-  ['problems', 'Problems'], ['buttons', 'Text buttons'], ['text', 'Text actions'], ['icons', 'Icon buttons'],
+  ['target', 'Target'], ['problems', 'Problems'], ['buttons', 'Text buttons'], ['text', 'Text actions'], ['icons', 'Icon buttons'],
   ['modes', 'Mode pill'], ['toggles', 'Toggles'], ['choices', 'Choices'], ['chips', 'Chips'],
   ['triggers', 'Triggers'], ['tiles', 'Tiles'], ['nav', 'Navigation'], ['rows', 'Rows'],
   ['fields', 'Fields'], ['checks', 'Checks'], ['sliders', 'Sliders'], ['keys', 'Keycaps'], ['focus', 'Focus']
@@ -180,6 +181,8 @@ const sections = [
     <nav class="kitchen-toc" aria-label="Kinds">
       <a v-for="[key, label] in sections" :key="key" :href="`#${key}`">{{ label }}</a>
     </nav>
+
+    <KitchenTarget />
 
     <!-- Problems -->
     <section id="problems" class="kind">
