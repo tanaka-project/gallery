@@ -988,7 +988,7 @@ const sections = [
   font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 160ms var(--gallery-ease);
+  transition: background-color 160ms var(--ease-out-soft);
 }
 
 .kr-blur-paused:is(:hover, .kc-hover) {
@@ -1129,7 +1129,7 @@ const sections = [
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: translate var(--dur-snap) var(--gallery-ease);
+  transition: translate var(--dur-snap) var(--ease-out-soft);
 }
 
 .kr-sync-link:is(:hover, .kc-hover) svg {
@@ -1406,7 +1406,7 @@ const sections = [
   width: 1.6rem;
   height: 1.6rem;
   filter: drop-shadow(0 1px 0.35rem hsl(var(--compl-background) / 85%));
-  transition: scale var(--dur-snap) var(--gallery-ease);
+  transition: scale var(--dur-snap) var(--ease-out-soft);
 }
 
 .kr-sync-indicator:is(:hover, .kc-hover) :deep(.sync-glyph) {

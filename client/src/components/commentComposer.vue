@@ -174,7 +174,7 @@ defineExpose({ focus })
   resize: none;
   field-sizing: content;
 }
-.composer-error { margin: 0; color: hsl(var(--primary-text)); font-size: 0.8rem; }
+.composer-error { margin: 0; color: hsl(var(--danger)); font-size: 0.8rem; }
 .composer-send { position: absolute; inset-block-end: var(--send-inset); inset-inline-end: var(--send-inset); }
 .composer-send img { width: 0.9rem; height: 0.9rem; transform: translateX(0.05rem); }
 .composer-send:disabled img { opacity: 0.5; }

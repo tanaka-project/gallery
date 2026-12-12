@@ -296,7 +296,7 @@ async function unlock() {
   justify-self: start;
   gap: 0.15rem;
   margin-block-start: var(--space-2);
-  color: hsl(var(--primary-text));
+  color: hsl(var(--link));
   font-weight: 700;
   text-decoration: none;
 }
@@ -309,7 +309,7 @@ async function unlock() {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: translate var(--dur-snap) var(--gallery-ease);
+  transition: translate var(--dur-snap) var(--ease-out-soft);
 }
 
 @media (hover: hover) {

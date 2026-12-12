@@ -1006,7 +1006,7 @@ function describe(tile: Tile) {
   inset: var(--origin, 0px) auto auto 0;
   border-radius: var(--tile-radius, 0);
   transform: translate(var(--tile-x), var(--tile-y));
-  transition: transform 280ms var(--gallery-ease), width 280ms var(--gallery-ease), height 280ms var(--gallery-ease);
+  transition: transform var(--dur-glide) var(--ease-out-soft), width var(--dur-glide) var(--ease-out-soft), height var(--dur-glide) var(--ease-out-soft);
 }
 
 /* Tiles with gaps lift toward the viewer under the pointer: a rise, a scale
@@ -1051,12 +1051,12 @@ function describe(tile: Tile) {
   position: absolute;
   inset: var(--origin, 0px) auto auto 0;
   pointer-events: none;
-  transition: transform 280ms var(--gallery-ease), width 280ms var(--gallery-ease), height 280ms var(--gallery-ease);
+  transition: transform var(--dur-glide) var(--ease-out-soft), width var(--dur-glide) var(--ease-out-soft), height var(--dur-glide) var(--ease-out-soft);
 }
 
 /* Tiles that were off screen before a new count fade in at their place. */
 .post-masonry > .tile-item > :deep(.post-tile.is-arriving) {
-  animation: tile-arrive 280ms var(--gallery-ease) both;
+  animation: tile-arrive 280ms var(--ease-out-soft) both;
 }
 
 @keyframes tile-arrive {

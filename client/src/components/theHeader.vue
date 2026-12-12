@@ -234,7 +234,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 
 .header-back-enter-active,
 .header-back-leave-active {
-  transition: opacity 160ms var(--gallery-ease), transform 220ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-glide) var(--ease-out-soft);
 }
 
 .header-back-enter-from,
@@ -245,7 +245,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 
 html.reduce-motion .header-back-enter-active,
 html.reduce-motion .header-back-leave-active {
-  transition: opacity 120ms linear;
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 
 html.reduce-motion .header-back-enter-from,

@@ -40,7 +40,7 @@ useResizeObserver(activeElement, measure)
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  transition: width var(--pill-duration) var(--gallery-ease);
+  transition: width var(--pill-duration) var(--ease-out-soft);
   isolation: isolate;
 }
 

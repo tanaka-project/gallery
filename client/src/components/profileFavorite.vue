@@ -122,7 +122,7 @@ defineExpose({
 .favorite-error {
   max-width: 8rem;
   margin: 0;
-  color: hsl(var(--primary-text));
+  color: hsl(var(--danger));
   font-size: 0.75rem;
   text-align: center;
 }

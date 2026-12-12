@@ -100,10 +100,10 @@ const played = ref(false)
         </div>
       </div>
       <div class="target-card">
-        <code>xs (new) · keycaps, marks</code>
+        <code>xs · keycaps, inline code, spoilers</code>
         <div class="row">
           <kbd class="t-kbd">Ctrl</kbd><kbd class="t-kbd">K</kbd>
-          <span class="t-mark" />
+          <code class="t-code">read</code>
         </div>
       </div>
     </div>
@@ -299,15 +299,14 @@ const played = ref(false)
   background: hsl(var(--compl));
 }
 
-.t-kbd {
-  border-radius: 0.35rem;
+.t-kbd,
+.t-code {
+  border-radius: var(--radius-xs);
 }
 
-.t-mark {
-  width: 0.7rem;
-  height: 0.7rem;
-  border: 2px solid currentColor;
-  border-radius: 0.35rem;
+.t-code {
+  padding: 0.1rem 0.4rem;
+  background: hsl(var(--neutral-light) / 8%);
 }
 
 .motion {

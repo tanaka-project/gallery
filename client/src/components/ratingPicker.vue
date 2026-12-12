@@ -141,7 +141,7 @@ function onClick(rating: SearchRating) {
   background-color: transparent;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color 160ms var(--gallery-ease), background-color 160ms var(--gallery-ease);
+  transition: color var(--dur-snap) var(--ease-out-soft), background-color var(--dur-snap) var(--ease-out-soft);
 }
 
 .rating-toggle {
@@ -186,7 +186,7 @@ function onClick(rating: SearchRating) {
   position: relative;
   display: grid;
   flex: none;
-  transition: --strike 220ms var(--gallery-ease);
+  transition: --strike var(--dur-glide) var(--ease-out-soft);
 }
 
 .rating-glyph .icon {
@@ -217,7 +217,7 @@ function onClick(rating: SearchRating) {
   stroke-linecap: round;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  transition: stroke-dashoffset 220ms var(--gallery-ease);
+  transition: stroke-dashoffset var(--dur-glide) var(--ease-out-soft);
 }
 
 .is-off .rating-strike {
@@ -250,7 +250,7 @@ function onClick(rating: SearchRating) {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: rotate 200ms var(--gallery-ease);
+  transition: rotate var(--dur-snap) var(--ease-out-soft);
 }
 
 .rating-expand[aria-expanded='true'] svg {
@@ -300,7 +300,7 @@ function onClick(rating: SearchRating) {
   padding-block-start: 0.5rem;
   opacity: 0;
   transform: translateY(-0.3rem);
-  transition: opacity var(--dur-snap) linear, transform var(--dur-snap) linear;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft);
 }
 
 .rating-detail.is-open .rating-options {
@@ -359,7 +359,7 @@ html.reduce-motion .rating-detail.is-open .rating-options {
   min-height: var(--mode-narrow);
   padding: 0;
   font-size: inherit;
-  transition: width var(--dur-spring) var(--ease-spring), color 160ms var(--gallery-ease);
+  transition: width var(--dur-spring) var(--ease-spring), color var(--dur-snap) var(--ease-out-soft);
 }
 
 .rating-modes > [aria-checked='true'] {
@@ -386,14 +386,14 @@ html.reduce-motion .rating-detail.is-open .rating-options {
   transition:
     max-width var(--dur-spring) var(--ease-spring),
     margin-left var(--dur-spring) var(--ease-spring),
-    opacity 140ms var(--gallery-ease);
+    opacity var(--dur-snap) var(--ease-out-soft);
 }
 
 .rating-modes > [aria-checked='true'] .mode-label {
   max-width: calc(var(--mode-chars) * 1ch);
   margin-left: 0.3rem;
   opacity: 1;
-  transition-duration: var(--dur-spring), var(--dur-spring), 260ms;
+  transition-duration: var(--dur-spring), var(--dur-spring), var(--dur-glide);
   transition-delay: 0s, 0s, 120ms;
 }
 

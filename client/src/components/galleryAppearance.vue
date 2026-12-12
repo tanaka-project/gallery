@@ -182,7 +182,7 @@ function step(event: KeyboardEvent) {
   margin-left: -0.15rem;
   border-radius: 50%;
   background: hsl(var(--neutral-light) / 28%);
-  transition: background-color var(--dur-snap, 150ms), scale var(--dur-snap, 150ms);
+  transition: background-color var(--dur-snap, var(--dur-snap)), scale var(--dur-snap, var(--dur-snap));
 }
 
 .appearance-stops i.is-current {

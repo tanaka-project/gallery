@@ -806,7 +806,7 @@ function slidable(dx: number, dy: number) {
 // fast it was going (px/s); the promise it came with then ends false.
 let flight: { stop: () => { x: number; v: number } } | undefined
 onBeforeUnmount(() => flight?.stop())
-const keyboardCurve = 'cubic-bezier(0.2, 0.75, 0.22, 1)'
+const keyboardCurve = 'var(--ease-out-soft)'
 function fly(target: number, velocity?: number) {
   flight?.stop()
   engage()
@@ -1397,7 +1397,7 @@ useShortcuts({
   inset: 0;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 500ms var(--gallery-ease);
+  transition: opacity 500ms var(--ease-out-soft);
 }
 .post-ambient.is-lit { opacity: 0.55; }
 /* Grain over the glow breaks up its banding. A sibling layer, so it blends
@@ -1410,7 +1410,7 @@ useShortcuts({
   mix-blend-mode: soft-light;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 500ms var(--gallery-ease);
+  transition: opacity 500ms var(--ease-out-soft);
 }
 .post-grain.is-lit { opacity: 0.3; }
 /* An indeterminate line over the stage while the shown picture or the
@@ -1430,14 +1430,14 @@ useShortcuts({
   width: 45%;
   background: linear-gradient(90deg, transparent, hsl(var(--primary-light)), hsl(var(--primary-dark)), transparent);
   box-shadow: 0 0 0.5rem hsl(var(--primary-dark) / 60%);
-  animation: stage-progress 1.15s var(--gallery-ease) infinite;
+  animation: stage-progress 1.15s var(--ease-out-soft) infinite;
 }
 @keyframes stage-progress {
   from { transform: translateX(-100%); }
   to { transform: translateX(230%); }
 }
 .progress-enter-active { transition: opacity 200ms 160ms; }
-.progress-leave-active { transition: opacity 260ms var(--gallery-ease); }
+.progress-leave-active { transition: opacity var(--dur-glide) var(--ease-out-soft); }
 .progress-enter-from, .progress-leave-to { opacity: 0; }
 .post-stage > img, .post-stage > video {
   grid-area: 1 / 1;
@@ -1451,13 +1451,13 @@ useShortcuts({
 .post-stage > img {
   touch-action: pan-y;
   transform-origin: 0 0;
-  transition: transform 260ms cubic-bezier(0.2, 0.75, 0.22, 1),
-    translate 320ms cubic-bezier(0.2, 0.75, 0.22, 1), scale 320ms cubic-bezier(0.2, 0.75, 0.22, 1);
+  transition: transform var(--dur-glide) var(--ease-out-soft),
+    translate var(--dur-glide) var(--ease-out-soft), scale var(--dur-glide) var(--ease-out-soft);
   /*will-change: transform;*/
 }
 /* Pulling the picture down follows the finger and dims the stage toward the
    page behind it; letting go short of leaving springs both back. */
-.post-stage { transition: background-color 320ms var(--gallery-ease); }
+.post-stage { transition: background-color var(--dur-glide) var(--ease-out-soft); }
 .post-stage.is-pulling { background-color: rgb(8 8 8 / calc(1 - 0.75 * var(--pull, 0))); }
 .post-stage.is-pulling > img, .post-stage.is-pulling > .post-ambient, .post-stage.is-pulling > .post-grain { transition: none; }
 .post-stage.is-pulling > .post-ambient.is-lit { opacity: calc(0.55 * (1 - var(--pull, 0))); }
@@ -1470,7 +1470,7 @@ useShortcuts({
 .post-stage > .stage-ghost { pointer-events: none; user-select: none; transition: none; }
 /* A neighbour without a picture takes the picture's cell too. */
 .post-stage > .stage-ghost-empty { grid-area: 1 / 1; display: grid; place-items: center; }
-.post-stage > .stage-message { grid-area: 1 / 1; transition: translate 320ms var(--gallery-ease), scale 320ms var(--gallery-ease); }
+.post-stage > .stage-message { grid-area: 1 / 1; transition: translate var(--dur-glide) var(--ease-out-soft), scale var(--dur-glide) var(--ease-out-soft); }
 .post-stage.is-pulling > .stage-message { transition: none; }
 /* The cursor names the next click: full size, zoom in, or fit. */
 .post-stage > img.next-native { cursor: url('../../../assets/gallery/cursor-actual-size.svg') 14 14, zoom-in; }
@@ -1543,14 +1543,14 @@ useShortcuts({
   pointer-events: none;
 }
 .zoom-dial-readout.is-native { color: hsl(48deg 100% 88%); }
-.dial-readout-enter-active { transition: opacity 160ms var(--gallery-ease), scale 220ms var(--gallery-ease); }
+.dial-readout-enter-active { transition: opacity var(--dur-snap) var(--ease-out-soft), scale var(--dur-glide) var(--ease-out-soft); }
 .dial-readout-leave-active { transition: opacity 200ms ease-in 250ms, scale 200ms ease-in 250ms; }
 .dial-readout-enter-from, .dial-readout-leave-to { opacity: 0; scale: 0.8; }
 /* The shade fades in slowly and out after the dial's strokes have gone; the
    dial animates its own parts (zoomDial.vue), and its anchor only waits for
    them on leaving. */
-.dial-enter-active { transition: opacity 180ms var(--gallery-ease); }
-.dial-leave-active { transition: opacity 380ms var(--gallery-ease) 200ms; }
+.dial-enter-active { transition: opacity var(--dur-snap) var(--ease-out-soft); }
+.dial-leave-active { transition: opacity 380ms var(--ease-out-soft) 200ms; }
 .dial-enter-from, .dial-leave-to { opacity: 0; }
 .dial-anchor-leave-active { transition: opacity 100ms linear 460ms; }
 .dial-anchor-leave-to { opacity: 0; }
@@ -1558,7 +1558,7 @@ html.reduce-motion .dial-leave-active { transition-delay: 0ms; }
 html.reduce-motion .dial-anchor-leave-active { transition: opacity 200ms; }
 html.reduce-motion .dial-readout-enter-active, html.reduce-motion .dial-readout-leave-active { transition: opacity 200ms; }
 html.reduce-motion .dial-readout-enter-from, html.reduce-motion .dial-readout-leave-to { scale: none; }
-.fit-enter-active, .fit-leave-active { transition: opacity 260ms var(--gallery-ease); }
+.fit-enter-active, .fit-leave-active { transition: opacity var(--dur-glide) var(--ease-out-soft); }
 .fit-enter-from, .fit-leave-to { opacity: 0; }
 .stage-message {
   display: grid;
@@ -1597,7 +1597,7 @@ a { color: inherit; }
   left: max(1.375rem, env(safe-area-inset-left));
 }
 .dock-action-enter-active, .dock-action-leave-active {
-  transition: opacity 210ms var(--gallery-ease), transform 260ms var(--gallery-ease);
+  transition: opacity var(--dur-glide) var(--ease-out-soft), transform var(--dur-glide) var(--ease-out-soft);
 }
 .dock-action-enter-from, .dock-action-leave-to { opacity: 0; transform: translateY(0.65rem) scale(0.9); }
 @media (min-width: 1025px) {

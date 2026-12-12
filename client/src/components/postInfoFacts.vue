@@ -126,7 +126,7 @@ const factsLabel = computed(() => {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform var(--dur-snap, 0.15s);
+  transition: transform var(--dur-snap, var(--dur-snap));
 }
 .facts-pill[aria-expanded='true'] .facts-chevron { transform: rotate(180deg); }
 /* An icon painted in the surrounding text colour. */
@@ -162,7 +162,7 @@ const factsLabel = computed(() => {
   padding-block-start: 0.75rem;
   opacity: 0;
   transform: translateY(-0.3rem);
-  transition: opacity var(--dur-snap) linear, transform var(--dur-snap) linear;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft);
 }
 .facts-detail.is-open .facts-card {
   opacity: 1;
@@ -183,7 +183,7 @@ html.reduce-motion .facts-detail, html.reduce-motion .facts-card, html.reduce-mo
   gap: 0.45rem;
   flex: 0 1 auto;
   min-width: 0;
-  color: hsl(var(--primary-light));
+  color: hsl(var(--link));
   font-weight: 600;
   text-decoration: none;
 }

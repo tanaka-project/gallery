@@ -334,7 +334,7 @@ function importedText(count: number) {
 
 .key-permissions code {
   padding: 0.1rem 0.4rem;
-  border-radius: 0.35rem;
+  border-radius: var(--radius-xs);
   background: hsl(var(--neutral-light) / 8%);
   font-size: 0.75rem;
 }

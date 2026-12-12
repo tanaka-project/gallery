@@ -51,7 +51,7 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
   display: flex;
   justify-content: space-between;
   align-items: center;
-  transition: opacity 200ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 
 .home-topbar-floating {

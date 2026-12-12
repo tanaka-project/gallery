@@ -58,7 +58,7 @@ function growIn() {
   element.style.overflow = 'hidden'
   const own = element.animate(
     { height: ['0px', `${height}px`], marginBlockEnd: ['0px', margin], opacity: [0, 1] },
-    { duration: 280, easing: 'cubic-bezier(0.2, 0.75, 0.22, 1)' }
+    { duration: 280, easing: 'var(--ease-out-soft)' }
   )
   reveal = own
   const settle = () => {
@@ -152,7 +152,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
   margin: 0 0 0.2rem 0.6rem;
   shape-outside: circle(50%);
 }
-.commentary-title { display: block; color: hsl(var(--primary-text)); }
+.commentary-title { display: block; color: hsl(var(--link)); }
 /* The reader lays its blocks out as a grid, which would take the whole column
    away from the float. Plain blocks wrap around it. Paragraph gaps would make
    the three lines uneven, so they return once it is open. */
@@ -168,7 +168,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.commentary-more:focus-visible { outline: 2px solid hsl(var(--primary-text)); outline-offset: 2px; border-radius: var(--radius-s); }
+.commentary-more:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; border-radius: var(--radius-s); }
 .commentary-less {
   margin-block-start: 0.25rem;
   padding: 0.2rem 0;

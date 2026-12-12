@@ -37,8 +37,8 @@ the Sunset Orange accents). On top of them:
 |---|---|---|
 | ink | `--neutral-light` | default text |
 | `--text-muted` | 224deg 18% 74% | secondary text, meta, labels |
-| `--link` (new) | 6deg 92% 80% | every link and accent text: inline links, tag names, the facts source, post tools, the sync link, dtext |
-| `--danger` (new) | 1deg 78% 66% | destructive actions; the fill of the button that confirms one |
+| `--link` | 6deg 92% 80% | every link and accent text: inline links, tag names, the facts source, post tools, the sync link, dtext |
+| `--danger` | 1deg 78% 66% | destructive actions, error text and notices; the fill of the button that confirms a destructive action |
 | `--primary-light` | 6deg 84% 75% | graphic accents only: the focus outline, the sun, step dots |
 
 `--link` replaces `--primary-text` and `--primary-light` wherever they colour
@@ -132,7 +132,9 @@ One family, Sora (variable, 400–800). Nine roles:
     single-line height;
   - `--radius-m` (1.25rem): surfaces (cards, lists, popouts, dialogs);
   - `--radius-s` (0.75rem): tiles, thumbnails, pictures;
-  - `--radius-xs` (0.35rem, new): keycaps and small marks.
+  - `--radius-xs` (0.35rem): keycaps, inline code, spoilers.
+  Tiny glyphs drawn in CSS (the preview shape glyphs, relation diamonds) are
+  drawings, not containers, and keep radii in proportion to themselves.
 - **R** What sits in a corner decides that corner:
   - a control close to the corner (gap up to `--space-3`): the container is
     concentric with it, the outer radius being the inner radius plus the
@@ -165,8 +167,10 @@ One family, Sora (variable, 400–800). Nine roles:
 | `--dur-glide` 280ms | `--ease-out-soft` | size, position, chevrons, a popout's entry |
 | `--dur-spring` 520ms | `--ease-spring` | thumbs, toggles, settling, sliders |
 
-- **R** Components use these tokens, never literal durations or curves.
-  `--gallery-ease` merges into `--ease-out-soft`.
+- **R** Transitions use these tokens, never literal durations or curves.
+  Choreographed effects (keyframe animations, staged reveals with delays)
+  keep their own timing and are named exceptions below; a delay may be
+  literal when it sequences steps.
 - **R** Reduced and no motion are handled globally in `interface.css`;
   anything animated by script (springs) checks `reduceMotion()` and snaps.
 
@@ -270,4 +274,5 @@ Which control fits which job. All are **D** unless marked **R**.
 | Mode pill | buttons on the sunset gradient; the open mode is the white inverted thumb (`.on-gradient`) | the header's and mobile pill's identity |
 | Rating picker | cycle toggles that show each rating's state by its colour, dots and a strike; the divider hides while the chevron is hovered | four ratings at a glance in one pill |
 | Stage | gestures, cursors and the zoom dial instead of controls | direct manipulation of the picture |
-| Long effects | the spotlight's 500ms fade, the favorite's ignition, the stale search pulse, the touch ripple | effects, not state changes |
+| Effects | keyframe animations (touch ripple, the favorite's ignition, sheens, loaders, the stale search pulse, the fresh comment, tile arrival), the spotlight's 500ms fade, the blur reveal of censored pictures and pins, the zoom dial's and stage's choreography | effects, not state changes; their timing is the design |
+| Press | the press scale settles in 90ms | feedback has to be immediate, under `--dur-snap` |

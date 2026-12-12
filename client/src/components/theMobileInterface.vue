@@ -367,13 +367,13 @@ onBeforeUnmount(() => {
   overflow-anchor: none;
   overscroll-behavior-y: contain;
   transform: translate3d(0, 100%, 0);
-  transition: transform 230ms var(--gallery-ease);
+  transition: transform var(--dur-glide) var(--ease-out-soft);
 }
 
 .is-open .panel-container {
   pointer-events: auto;
   transform: translate3d(0, 0, 0);
-  transition-duration: 360ms;
+  transition-duration: var(--dur-glide);
 }
 
 .panel-pad {
@@ -427,7 +427,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(hsl(var(--compl-dark)) 55%, hsl(var(--compl-dark) / 0%));
   opacity: 0;
   pointer-events: none;
-  transition: opacity 200ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 
 .is-open.is-scrolled:not(.is-searching) .sheet-shade {
@@ -443,7 +443,7 @@ onBeforeUnmount(() => {
 .chrome-wrapper:not(.is-expanded) :deep(.home-topbar-floating) {
   opacity: 0;
   visibility: hidden;
-  transition: opacity 120ms, visibility 0s 120ms;
+  transition: opacity var(--dur-snap), visibility 0s var(--dur-snap);
 }
 
 .nav-dock {
@@ -456,7 +456,7 @@ onBeforeUnmount(() => {
   transform: translate3d(0, calc(-1 * var(--dock-lift, 0px)), 0);
 }
 .moving-dock .nav-dock {
-  transition: transform 320ms var(--gallery-ease);
+  transition: transform var(--dur-glide) var(--ease-out-soft);
 }
 
 /* The connection icon floats centred above the dock. The sheet it opens
@@ -480,8 +480,8 @@ onBeforeUnmount(() => {
 
 .nav-dock {
   transition-property: opacity, translate;
-  transition-duration: 220ms;
-  transition-timing-function: var(--gallery-ease);
+  transition-duration: var(--dur-glide);
+  transition-timing-function: var(--ease-out-soft);
 }
 .is-immersive .nav-dock {
   opacity: 0;
@@ -523,7 +523,7 @@ onBeforeUnmount(() => {
 .tanaka-mode-toggles button :deep(svg) { height: 1.25rem; }
 
 .mode-icon-enter-active, .mode-icon-leave-active {
-  transition: opacity 140ms var(--gallery-ease), transform 170ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft);
 }
 .mode-icon-enter-from, .mode-icon-leave-to { opacity: 0; transform: translateX(0.3rem); }
 

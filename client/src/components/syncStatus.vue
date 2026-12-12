@@ -55,7 +55,7 @@ const label = computed(() => `Connection and sync: ${syncHeadline(syncState.valu
   width: 1.6rem;
   height: 1.6rem;
   filter: drop-shadow(0 1px 0.35rem hsl(var(--compl-background) / 85%));
-  transition: scale var(--dur-snap) var(--gallery-ease);
+  transition: scale var(--dur-snap) var(--ease-out-soft);
 }
 
 @media (hover: hover) {
@@ -70,7 +70,7 @@ const label = computed(() => `Connection and sync: ${syncHeadline(syncState.valu
 
 .sync-indicator-enter-active,
 .sync-indicator-leave-active {
-  transition: opacity 180ms var(--gallery-ease), scale 220ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft), scale var(--dur-glide) var(--ease-out-soft);
 }
 
 .sync-indicator-enter-from,
@@ -81,7 +81,7 @@ const label = computed(() => `Connection and sync: ${syncHeadline(syncState.valu
 
 html.reduce-motion .sync-indicator-enter-active,
 html.reduce-motion .sync-indicator-leave-active {
-  transition: opacity 120ms linear;
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 
 html.reduce-motion .sync-indicator-enter-from,

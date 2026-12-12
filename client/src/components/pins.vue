@@ -203,7 +203,7 @@ async function unpin(pin: Pin, position: number) {
   height: 6.25rem;
   object-fit: cover;
   background: hsl(var(--surface));
-  transition: transform 200ms, filter 200ms;
+  transition: transform var(--dur-snap), filter var(--dur-snap);
 }
 
 .pin-strip a:hover img {
@@ -231,7 +231,7 @@ async function unpin(pin: Pin, position: number) {
 .pin-strip a:focus-visible .blurred {
   filter: none;
   transform: scale(1.04);
-  transition-duration: 200ms;
+  transition-duration: var(--dur-snap);
   transition-timing-function: ease;
   transition-delay: 520ms;
 }

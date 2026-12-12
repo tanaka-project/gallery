@@ -551,7 +551,7 @@ defineExpose({ show })
 .wiki-head .button:first-child { margin-inline-start: -0.75rem; }
 .wiki-title {
   flex: 1;
-  transition: color 450ms var(--ease-out-soft);
+  transition: color var(--dur-glide) var(--ease-out-soft);
   min-width: 0;
   margin: 0;
   font-size: 1.35rem;
@@ -586,7 +586,7 @@ defineExpose({ show })
   border-radius: var(--radius-s);
   color: inherit;
   text-decoration: none;
-  transition: background-color 150ms;
+  transition: background-color var(--dur-snap);
 }
 .artist-links a:is(:hover, :focus-visible) { background: var(--layer-hover); }
 .artist-site { font-weight: 700; }
@@ -612,7 +612,7 @@ defineExpose({ show })
   border-block-start: 1px solid hsl(var(--neutral-light) / 9%);
 }
 .wiki-actions .button-icon { font-size: 1.15rem; }
-.wiki-actions .is-on { --_fill: var(--fill-tint); color: hsl(var(--primary-text)); }
+.wiki-actions .is-on { --_fill: var(--fill-tint); color: hsl(var(--link)); }
 .wiki-external { min-width: 0; margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis; }
 .tag-wiki.is-floating .wiki-actions { padding-block-end: 1rem; }
 

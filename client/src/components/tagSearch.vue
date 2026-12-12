@@ -838,12 +838,12 @@ async function search() {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: hsl(var(--primary-light));
+  color: hsl(var(--link));
   font: inherit;
   font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 160ms var(--gallery-ease);
+  transition: background-color var(--dur-snap) var(--ease-out-soft);
 }
 
 @media (hover: hover) {
@@ -942,7 +942,7 @@ async function search() {
 }
 
 .excluded {
-  color: hsl(var(--primary-light));
+  color: hsl(var(--link));
 }
 
 .term-actions {

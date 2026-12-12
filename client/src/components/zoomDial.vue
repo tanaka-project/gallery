@@ -278,10 +278,10 @@ svg {
 /* Appearing and leaving; see the script. */
 .dial-tick { stroke-dasharray: 1 1; }
 .dial-pointer { transform-box: fill-box; transform-origin: center; }
-.is-entering .dial-tick { animation: tick-draw 180ms var(--gallery-ease) var(--in) both; }
-.is-entering .dial-label, .is-entering .dial-gem { animation: fade-in 150ms var(--gallery-ease) calc(var(--in) + 40ms) both; }
-.is-entering .dial-track { animation: fade-in 220ms var(--gallery-ease) both; }
-.is-entering .dial-pointer { animation: pointer-in 160ms var(--gallery-ease) both; }
+.is-entering .dial-tick { animation: tick-draw 180ms var(--ease-out-soft) var(--in) both; }
+.is-entering .dial-label, .is-entering .dial-gem { animation: fade-in 150ms var(--ease-out-soft) calc(var(--in) + 40ms) both; }
+.is-entering .dial-track { animation: fade-in 220ms var(--ease-out-soft) both; }
+.is-entering .dial-pointer { animation: pointer-in 160ms var(--ease-out-soft) both; }
 .dial-anchor-leave-active .dial-tick { animation: tick-draw 220ms ease-in var(--out) reverse both; }
 .dial-anchor-leave-active .dial-label,
 .dial-anchor-leave-active .dial-gem { animation: fade-in 160ms ease-in var(--out) reverse both; }

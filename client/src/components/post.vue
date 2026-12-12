@@ -245,7 +245,7 @@ const aspect = computed(() => {
   transform-origin: var(--tile-lift-origin, 50%) 50%;
   view-transition-name: var(--tile-transition-name, none);
   box-shadow: var(--tile-shadow, 0 0 #0000);
-  transition: transform 280ms var(--gallery-ease), box-shadow 220ms var(--ease-out-soft);
+  transition: transform var(--dur-glide) var(--ease-out-soft), box-shadow var(--dur-glide) var(--ease-out-soft);
 }
 
 .post-image {
@@ -254,7 +254,7 @@ const aspect = computed(() => {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 200ms var(--gallery-ease), filter 200ms, transform 200ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft), filter var(--dur-snap), transform var(--dur-snap) var(--ease-out-soft);
 }
 .post-image.is-fit { position: relative; object-fit: contain; }
 .post-image.ready { opacity: 1; }
@@ -266,7 +266,7 @@ const aspect = computed(() => {
   transform: scale(1.2);
   /* Blurring again starts at once and settles slowly. */
   transition-duration: 200ms, 420ms, 720ms;
-  transition-timing-function: var(--gallery-ease), var(--ease-out-soft), cubic-bezier(0.16, 1, 0.3, 1);
+  transition-timing-function: var(--ease-out-soft), var(--ease-out-soft), cubic-bezier(0.16, 1, 0.3, 1);
 }
 /* A blurred preview clears only once the pointer rests on it, with the same
    wait as the post details card, so sweeping across the grid reveals
@@ -277,8 +277,8 @@ const aspect = computed(() => {
     filter: none;
     transform: none;
     /* The reveal itself is quick once the wait is over. */
-    transition-duration: 200ms;
-    transition-timing-function: var(--gallery-ease);
+    transition-duration: var(--dur-snap);
+    transition-timing-function: var(--ease-out-soft);
   }
 }
 
@@ -304,7 +304,7 @@ const aspect = computed(() => {
   mix-blend-mode: overlay;
 }
 
-.censor-tone::before, .censor-badge { transition: opacity 200ms var(--gallery-ease); }
+.censor-tone::before, .censor-badge { transition: opacity var(--dur-snap) var(--ease-out-soft); }
 
 @media (hover: hover) {
   .post-container.reveal-hover .censor-tone::before,

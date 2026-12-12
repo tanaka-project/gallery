@@ -107,7 +107,7 @@ function key(event: KeyboardEvent) {
   border-radius: 1.5px;
   background: hsl(var(--primary-light) / 70%);
   opacity: 0;
-  transition: opacity 150ms;
+  transition: opacity var(--dur-snap);
 }
 .column-handle:is(:hover, :focus-visible, .is-dragging)::after { opacity: 1; }
 @media (hover: none), (max-width: 1024px) { .column-handle { display: none; } }

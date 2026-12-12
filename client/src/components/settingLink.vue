@@ -26,5 +26,5 @@ defineProps<{ section: string; panel: string; setting: string; label: string; va
   font-size: 0.85rem;
   background: var(--fill-tonal);
 }
-span { margin-left: auto; color: hsl(var(--primary-text)); text-transform: capitalize; }
+span { margin-left: auto; color: hsl(var(--link)); text-transform: capitalize; }
 </style>

@@ -191,7 +191,7 @@ watch(paletteRequest, (mode) => {
   transform: translate(-50%, 0.75rem);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 160ms ease, transform 200ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft);
 }
 .shortcut-toast.is-shown {
   opacity: 1;
@@ -242,6 +242,6 @@ watch(paletteRequest, (mode) => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.goto-enter-active, .goto-leave-active { transition: opacity 140ms ease, transform 180ms var(--gallery-ease); }
+.goto-enter-active, .goto-leave-active { transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft); }
 .goto-enter-from, .goto-leave-to { opacity: 0; transform: translate(-50%, 0.5rem); }
 </style>

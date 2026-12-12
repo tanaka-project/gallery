@@ -87,13 +87,13 @@ a { color: inherit; }
   text-decoration: none;
   opacity: 0.8;
   cursor: pointer;
-  transition: opacity 150ms, background-color 150ms, color 150ms;
+  transition: opacity var(--dur-snap), background-color var(--dur-snap), color var(--dur-snap);
 }
 .tag-wiki-open { margin-inline-start: -0.35rem; }
 /* A finger-sized target without spacing the rows apart. */
 .tag-tool::before { content: ''; position: absolute; inset: -0.3rem -0.05rem; }
 .post-tags li:is(:hover, :focus-within) .tag-tool { opacity: 1; }
 .tag-tool:is(:hover, :focus-visible) { background: var(--layer-hover); color: hsl(var(--neutral-light)); }
-.tag-tool.is-on { opacity: 1; background: var(--fill-tint); color: hsl(var(--primary-text)); }
+.tag-tool.is-on { opacity: 1; background: var(--fill-tint); color: hsl(var(--link)); }
 @media (hover: none) { .tag-tool { opacity: 1; } }
 </style>

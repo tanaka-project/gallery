@@ -43,6 +43,8 @@ html.high-contrast {
   --text-muted: 224deg 25% 94%;
   --line: 0deg 0% 100% / 48%;
   --primary-text: 6deg 100% 93%;
+  --link: 6deg 100% 90%;
+  --danger: 1deg 95% 80%;
 }
 html.high-contrast :is(.button, .trigger, .segmented, .chip, .tile-action, .glass) {
   --_rim: hsl(var(--line));

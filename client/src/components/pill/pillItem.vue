@@ -42,9 +42,9 @@ onBeforeUnmount(() => {
   transform: translateX(0.35rem);
   pointer-events: none;
   transition:
-    opacity calc(var(--pill-duration, 300ms) * 0.55) var(--gallery-ease),
-    transform var(--pill-duration, 300ms) var(--gallery-ease),
-    visibility 0s linear var(--pill-duration, 300ms);
+    opacity calc(var(--pill-duration, var(--dur-glide)) * 0.55) var(--ease-out-soft),
+    transform var(--pill-duration, var(--dur-glide)) var(--ease-out-soft),
+    visibility 0s linear var(--pill-duration, var(--dur-glide));
 }
 
 .pill-item::before {

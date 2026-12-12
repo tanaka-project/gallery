@@ -261,22 +261,22 @@ h3 { font-size: 1rem; margin: 0; }
   font-weight: 600;
 }
 .binding + .binding { border-top: 1px solid hsl(var(--line)); }
-.changed > span { color: hsl(var(--primary-text)); }
+.changed > span { color: hsl(var(--link)); }
 .keys { margin-left: auto; flex-wrap: wrap; justify-content: end; }
 .key, .capture { background: none; border: 0; color: inherit; padding: 0; gap: 0.2rem; }
 .key { min-height: 2.1rem; border-radius: 0.45rem; }
 kbd { --key-size: 1.85rem; font-size: 0.8rem; }
 small, .lock, .key:disabled { color: hsl(var(--text-muted)); }
 small { padding-inline: 0.2rem; }
-.key:hover:enabled kbd { color: hsl(var(--primary-light)); }
+.key:hover:enabled kbd { color: hsl(var(--link)); }
 .add { font-size: 1.2rem; }
 .lock { width: 1rem; padding-inline: calc((var(--size-s) - 1rem) / 2); }
 dialog { width: min(26rem, calc(100vw - 2rem)); border: 0; padding: 1.35rem; color: inherit; }
 dialog::backdrop { background: hsl(var(--surface-sunken) / 65%); }
 dialog h3 { margin: 0.3rem 0 0.85rem; font-size: 1.35rem; }
-.capture { justify-content: center; flex-wrap: wrap; width: 100%; margin: 1rem 0; min-height: 5rem; border-radius: var(--radius-s); background: var(--fill-track); color: hsl(var(--primary-text)); }
+.capture { justify-content: center; flex-wrap: wrap; width: 100%; margin: 1rem 0; min-height: 5rem; border-radius: var(--radius-s); background: var(--fill-track); color: hsl(var(--link)); }
 .capture kbd { --key-size: 2.4rem; font-size: 1.1rem; }
-[role=alert] { color: hsl(var(--primary-text)); font-size: 0.85rem; }
+[role=alert] { color: hsl(var(--danger)); font-size: 0.85rem; }
 .actions { margin-top: 1.25rem; justify-content: end; flex-wrap: wrap; }
 .button-danger { margin-right: auto; }
 @media (max-width: 1024px) {

@@ -168,7 +168,7 @@ function covers(album: Album) {
   border-radius: var(--radius-s);
   background: hsl(var(--surface));
   box-shadow: 0 0.4rem 1.1rem hsl(var(--surface-sunken) / 70%);
-  transition: transform 260ms var(--gallery-ease);
+  transition: transform var(--dur-glide) var(--ease-out-soft);
 }
 
 .album-cover > .cover-1 { z-index: 3; transform: rotate(7deg) translate(7%, -5%); }
@@ -206,7 +206,7 @@ function covers(album: Album) {
 }
 
 .album-cover-enter-active, .album-cover-leave-active {
-  transition: opacity 200ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 .album-cover-enter-from, .album-cover-leave-to { opacity: 0; }
 html.reduce-motion .album-cover-enter-active, html.reduce-motion .album-cover-leave-active, html.reduce-motion .album-cover > img { transition: none; }

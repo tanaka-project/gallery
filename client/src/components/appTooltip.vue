@@ -142,7 +142,7 @@ onBeforeUnmount(hide)
   text-align: center;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 120ms ease, display 120ms allow-discrete, overlay 120ms allow-discrete;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), display var(--dur-snap) allow-discrete, overlay var(--dur-snap) allow-discrete;
 }
 
 .app-tooltip:popover-open {

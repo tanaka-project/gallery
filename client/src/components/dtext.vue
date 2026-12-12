@@ -161,10 +161,10 @@ const DTextBody = () => blocks(props.blocks)
 .dtext :deep(a) { text-underline-offset: 0.2em; }
 /* Links without a known tag category keep the link colour; the others take
    the global .tag-* colour, as on Danbooru. */
-.dtext :deep(a:not([class*='tag-'])) { color: hsl(var(--primary-text)); }
+.dtext :deep(a:not([class*='tag-'])) { color: hsl(var(--link)); }
 .dtext :deep(.dtext-wiki) {
   text-decoration-style: dotted;
-  transition: color 450ms var(--ease-out-soft);
+  transition: color var(--dur-glide) var(--ease-out-soft);
 }
 .dtext :deep(blockquote) {
   display: grid;
@@ -221,10 +221,10 @@ const DTextBody = () => blocks(props.blocks)
 .dtext :deep(th) { background: hsl(var(--surface-sunken) / 55%); font-weight: 700; }
 .dtext :deep(.dtext-note) { color: hsl(var(--text-muted)); }
 .dtext :deep(.dtext-spoiler) {
-  border-radius: 0.25rem;
+  border-radius: var(--radius-xs);
   background: hsl(var(--neutral-light) / 85%);
   color: transparent;
-  transition: color 150ms, background-color 150ms;
+  transition: color var(--dur-snap), background-color var(--dur-snap);
 }
 .dtext :deep(.dtext-spoiler:is(:hover, :focus)) { background: transparent; color: inherit; }
 /* Links and pictures inside carry colours of their own (tag categories, link

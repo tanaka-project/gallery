@@ -78,7 +78,6 @@ function skipToContent() {
 
 <style>
 :root {
-  --gallery-ease: cubic-bezier(0.2, 0.75, 0.22, 1);
 }
 
 @media (min-width: 1025px) {
@@ -97,7 +96,7 @@ function skipToContent() {
 
 ::view-transition-group(tanaka-post-image) {
   animation-duration: 330ms;
-  animation-timing-function: var(--gallery-ease);
+  animation-timing-function: var(--ease-out-soft);
 }
 
 ::view-transition-old(tanaka-post-image),

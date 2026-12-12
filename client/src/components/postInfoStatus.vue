@@ -67,7 +67,7 @@ watch(() => props.post, async (value) => {
   font-size: 0.88rem;
 }
 .status-card header { display: flex; align-items: baseline; gap: 0.45rem; }
-.status-card strong { color: hsl(var(--primary-text)); font-size: 0.95rem; }
+.status-card strong { color: hsl(var(--link)); font-size: 0.95rem; }
 .status-card time { color: #fff; font-size: 0.95rem; font-weight: 600; }
 .status-card p, .status-card .status-reason { margin: 0.3rem 0 0; }
 </style>

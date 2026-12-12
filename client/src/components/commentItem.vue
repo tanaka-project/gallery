@@ -139,7 +139,7 @@ const score = computed(() => comment.value.score ?? 0)
 .comment-author:is(.level-builder, .level-contributor, .level-approver) { color: var(--tag-copyright); }
 .comment-author.level-moderator { color: var(--tag-character); }
 .comment-author:is(.level-admin, .level-owner) { color: var(--tag-artist); }
-.comment-answers { color: hsl(var(--primary-light)); font-size: 0.8rem; font-weight: 600; }
+.comment-answers { color: hsl(var(--link)); font-size: 0.8rem; font-weight: 600; }
 .comment-sticky { color: var(--tag-meta); font-size: 0.75rem; font-weight: 700; }
 .comment-meta {
   display: inline-flex;
@@ -186,7 +186,7 @@ const score = computed(() => comment.value.score ?? 0)
   transition: background-color var(--dur-snap), color var(--dur-snap);
 }
 .comment-quote summary:is(:hover, :focus-visible) { background: hsl(var(--compl) / 60%); color: #fff; }
-.comment-quote summary:focus-visible { outline: 2px solid hsl(var(--primary-text)); outline-offset: 2px; }
+.comment-quote summary:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
 .comment-quote-chevron {
   width: 0.95rem;
   height: 0.95rem;
@@ -229,7 +229,7 @@ html.reduce-motion .comment-quote summary, html.reduce-motion .comment-quote-che
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.comment-more:focus-visible { outline: 2px solid hsl(var(--primary-text)); outline-offset: 2px; border-radius: var(--radius-s); }
+.comment-more:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; border-radius: var(--radius-s); }
 .comment-less {
   margin-block-start: 0.15rem;
   padding: 0.2rem 0;
@@ -255,10 +255,10 @@ html.reduce-motion .comment-body.is-fadable { transition: none; }
   cursor: pointer;
 }
 .comment-action:is(:hover, :focus-visible) { color: #fff; text-decoration: underline; }
-.comment-action.is-danger { color: hsl(var(--primary-text)); }
+.comment-action.is-danger { color: hsl(var(--danger)); }
 .comment-action:disabled { opacity: 0.55; cursor: default; text-decoration: none; }
-.comment-confirm { color: hsl(var(--primary-text)); font-size: 0.75rem; font-weight: 600; }
-.comment-error { margin: 0.2rem 0 0; color: hsl(var(--primary-text)); font-size: 0.8rem; }
+.comment-confirm { color: hsl(var(--danger)); font-size: 0.75rem; font-weight: 600; }
+.comment-error { margin: 0.2rem 0 0; color: hsl(var(--danger)); font-size: 0.8rem; }
 /* A comment just sent glows once, so the eye finds where it landed. */
 .comment.is-fresh { border-radius: var(--radius-s); animation: comment-fresh 1.6s var(--ease-out-soft); }
 @keyframes comment-fresh {

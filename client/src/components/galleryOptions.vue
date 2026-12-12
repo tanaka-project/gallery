@@ -80,7 +80,7 @@ watch(() => route.fullPath, () => close())
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  transition: width 200ms var(--gallery-ease), height 200ms var(--gallery-ease);
+  transition: width var(--dur-snap) var(--ease-out-soft), height var(--dur-snap) var(--ease-out-soft);
 }
 
 .options-shape-square {

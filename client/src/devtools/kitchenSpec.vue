@@ -266,7 +266,7 @@ watch(kitchen.forced, applyForced)
 }
 
 .spec-note {
-  color: hsl(var(--primary-text));
+  color: hsl(var(--link));
   line-height: 1.45;
 }
 

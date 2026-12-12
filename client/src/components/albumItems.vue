@@ -143,7 +143,7 @@ function itemOf(entry: GalleryEntry) {
   position: absolute;
   top: 0.35rem;
   right: 0.35rem;
-  color: hsl(var(--primary-text));
+  color: hsl(var(--link));
 }
 
 .remove-item::before {

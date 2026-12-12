@@ -3,6 +3,12 @@
   --primary-dark: 355deg 75% 66%;
   --primary-light: 6deg 84% 75%;
   --primary-text: 6deg 100% 85%;
+
+  /* Text colours beyond ink and muted (design system, Colour). --link is every
+     link and accent text; primary-light stays for graphic accents. --danger
+     is destructive actions and errors. */
+  --link: 6deg 92% 80%;
+  --danger: 1deg 78% 66%;
   --accent: 359deg 44% 38%;
   --neutral-light: 34deg 16% 96%;
   --compl: 223deg 31% 44%;
@@ -19,6 +25,7 @@
   --line: 0deg 0% 100% / 9%;
 
   /* Shape */
+  --radius-xs: 0.35rem;
   --radius-s: 0.75rem;
   --radius-m: 1.25rem;
   --shadow-float: 0 0.75rem 2.5rem hsl(225deg 40% 4% / 55%);
@@ -31,7 +38,7 @@
   --fill-track: hsl(var(--surface-sunken) / 55%);
   --fill-glass: hsl(var(--compl-background) / 72%);
   --fill-tint: hsl(var(--primary-dark) / 20%);
-  --ink-tint: hsl(var(--primary-text));
+  --ink-tint: hsl(var(--link));
   /* The light on a glass edge: the glass hue (compl-background), lighter
      and more saturated */
   --rim-core: 222deg 85% 90%;
@@ -58,6 +65,7 @@
   --size-l: 2.75rem;
   --size-m: 2.25rem;
   --size-s: 1.85rem;
+  --size-xs: 1.35rem;
   --size-tile: 4.65rem;
 
   /* From a pill control's outer edge to its text, per control size. Text
@@ -82,7 +90,7 @@
   --dur-snap: 150ms;
   --dur-glide: 280ms;
   --dur-spring: 520ms;
-  --ease-out-soft: cubic-bezier(0.2, 0.75, 0.22, 1);
+  --ease-out-soft: var(--ease-out-soft);
   --ease-spring: linear(0, 0.06 2%, 0.24 5%, 0.53 10%, 0.82 16%, 0.99 22%, 1.06 28%, 1.07 33%, 1.05 40%, 1.01 52%, 0.995 65%, 1);
 
   /* App background: a cool indigo depth with a warm veil behind the header */
