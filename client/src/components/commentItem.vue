@@ -109,7 +109,6 @@ const score = computed(() => comment.value.score ?? 0)
           class="button button-quiet button-s button-hang comment-less"
           type="button"
           :aria-controls="bodyId"
-          :aria-expanded="true"
           @click="setOpen(false)"
         >Show less</button>
         <div v-if="canWrite || mine" class="comment-actions">

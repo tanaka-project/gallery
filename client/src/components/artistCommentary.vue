@@ -115,7 +115,6 @@ const collapsed = computed(() => overflows.value && !expanded.value)
       class="button button-quiet button-s button-hang commentary-less"
       type="button"
       :aria-controls="bodyId"
-      :aria-expanded="true"
       @click="setOpen(false)"
     >Show less</button>
   </section>
