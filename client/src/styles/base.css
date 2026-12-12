@@ -103,31 +103,52 @@ button:disabled {
 }
 
 :where(select) {
-  /* A select picks rather than takes typing, so it is a trigger: a tonal
-     pill with the chevron and the hover layer (design system, Controls). Its
-     text stays 1rem so an iPhone does not zoom in on it. */
   appearance: none;
-  padding-inline: var(--inset-l) calc(var(--inset-l) + 1.5em);
-  border: 0;
-  border-radius: 999px;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ece9e5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
-    no-repeat right var(--inset-l) center / 1em,
-    var(--fill-tonal);
-  font-weight: 700;
-  text-overflow: ellipsis;
   cursor: pointer;
-  transition: box-shadow var(--dur-snap);
 }
 
-@media (hover: hover) {
-  :where(select):not(:disabled):hover {
-    box-shadow: inset 0 0 0 100vmax var(--layer-hover);
-  }
+/* A select picks rather than takes typing, so it is a trigger (design
+   system, Controls). The native select cannot carry the pointer light, so a
+   .trigger.select wraps it: the wrapper has the fill, light, ripple and
+   focus; the select inside is transparent and keeps the platform picker.
+   Its text stays 1rem so an iPhone does not zoom in on it.
+     <span class="trigger select"><select>…</select><svg class="chevron">…</svg></span> */
+.trigger.select {
+  min-height: var(--size-l);
+  padding: 0;
+  font-size: var(--type-field);
 }
 
-:where(select):focus {
-  background-color: var(--fill-tonal);
+.select > select {
+  width: 100%;
+  min-height: var(--size-l);
+  padding: 0 calc(var(--inset-l) + 1.5em) 0 var(--inset-l);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.select > select:focus {
+  outline: none;
+  background: none;
+}
+
+.select > .chevron {
+  position: absolute;
+  inset-inline-end: var(--inset-l);
+  pointer-events: none;
+}
+
+.select:has(> select:focus-visible) {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 2px;
+}
+
+.select:has(> select:disabled) {
+  opacity: 0.45;
 }
 
 :where(input[type='checkbox'], input[type='radio'], input[type='range']) {
@@ -159,11 +180,11 @@ button:disabled {
 /* The label sits at the text inset of its control's size; the control
    itself reaches back to the edge. A wrapper around a field (a unit suffix)
    takes .field-box. .field-m and .field-s hold controls of those sizes. */
-.field:has(> :where(input:not([type='checkbox'], [type='radio']), select, textarea, .field-box, .segmented)) {
+.field:has(> :where(input:not([type='checkbox'], [type='radio']), select, textarea, .field-box, .segmented, .select)) {
   padding-inline: var(--field-inset);
 }
 
-.field > :where(input:not([type='checkbox'], [type='radio']), select, textarea, .field-box, .segmented) {
+.field > :where(input:not([type='checkbox'], [type='radio']), select, textarea, .field-box, .segmented, .select) {
   width: auto;
   margin-inline: calc(-1 * var(--field-inset));
 }

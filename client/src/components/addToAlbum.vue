@@ -103,10 +103,13 @@ async function add() {
         <h2 class="album-form-title">Add to album</h2>
         <label v-if="albums.length" class="field">
           Album
-          <select v-model="selected" :disabled="pending">
-            <option v-for="(album, index) in albums" :key="album.id" :value="album.id">{{ index < 9 ? `${index + 1} · ` : '' }}{{ album.title }}</option>
-            <option :value="undefined">New album…</option>
-          </select>
+          <span class="trigger select">
+            <select v-model="selected" :disabled="pending">
+              <option v-for="(album, index) in albums" :key="album.id" :value="album.id">{{ index < 9 ? `${index + 1} · ` : '' }}{{ album.title }}</option>
+              <option :value="undefined">New album…</option>
+            </select>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </span>
         </label>
         <label v-if="selected === undefined" class="field">
           New album name

@@ -500,12 +500,15 @@ async function search() {
 
     <div class="board-select">
       <label :for="`${fieldId}-board`" class="visually-hidden">Board</label>
-      <select :id="`${fieldId}-board`" :value="selectedBoard" @change="chooseBoard">
-        <option v-if="!board" value="" disabled>Choose a board</option>
-        <option v-for="choice in boardChoices" :key="choice.key" :value="choice.key">{{ choice.label }}</option>
-        <option disabled>──────────</option>
-        <option :value="manageBoards">Manage boards…</option>
-      </select>
+      <span class="trigger select">
+        <select :id="`${fieldId}-board`" :value="selectedBoard" @change="chooseBoard">
+          <option v-if="!board" value="" disabled>Choose a board</option>
+          <option v-for="choice in boardChoices" :key="choice.key" :value="choice.key">{{ choice.label }}</option>
+          <option disabled>──────────</option>
+          <option :value="manageBoards">Manage boards…</option>
+        </select>
+        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </span>
     </div>
 
     <p :id="`${fieldId}-term-keys`" class="visually-hidden">Delete removes the tag. {{ titled('Exclude or include', 'search-exclude') }}. Enter edits it.</p>
@@ -764,8 +767,7 @@ async function search() {
 
 /* The board select is the core select (a trigger), at least wide enough for a
    board's name. */
-.board-select select {
-  width: auto;
+.board-select .select {
   min-width: 11rem;
   max-width: 100%;
 }
@@ -826,7 +828,7 @@ async function search() {
 
 /* Desktop column: board, then the field, then the chosen tags and options. */
 .tag-search-panel > .board-select { order: 1; justify-content: stretch; }
-.tag-search-panel > .board-select select { flex: 1; }
+.tag-search-panel > .board-select .select { flex: 1; }
 .tag-search-panel > .tag-entry { order: 2; position: relative; z-index: 3; }
 .tag-search-panel > .search-terms,
 .tag-search-panel > .terms-clear { order: 3; }

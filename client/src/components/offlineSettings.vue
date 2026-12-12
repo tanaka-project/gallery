@@ -80,9 +80,12 @@ async function clearAll() {
 
     <label class="offline-budget">
       <span>Storage limit</span>
-      <select :value="budgetIndex" :disabled="mode === 'off'" @change="chooseBudget(Number(($event.target as HTMLSelectElement).value))">
-        <option v-for="(option, index) in budgetOptions" :key="option.label" :value="index">{{ option.label }}</option>
-      </select>
+      <span class="trigger select">
+        <select :value="budgetIndex" :disabled="mode === 'off'" @change="chooseBudget(Number(($event.target as HTMLSelectElement).value))">
+          <option v-for="(option, index) in budgetOptions" :key="option.label" :value="index">{{ option.label }}</option>
+        </select>
+        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </span>
     </label>
     <p class="page-subtitle">
       Using {{ formatBytes(offlineStatus.media.used) }} for {{ offlineStatus.media.entries }} images.
@@ -126,4 +129,5 @@ async function clearAll() {
   gap: 1rem;
   margin: 0 0 0.75rem;
 }
+.offline-budget .select { flex: 1; }
 </style>
