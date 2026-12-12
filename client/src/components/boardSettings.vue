@@ -202,7 +202,7 @@ function importedText(count: number) {
                 <input v-model="secret" type="password" autocomplete="off" required :disabled="busy === board.key">
               </label>
               <details v-if="board.family === 'danbooru2'" class="key-permissions">
-                <summary>Permissions for the API key</summary>
+                <summary class="trigger trigger-s">Permissions for the API key<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
                 <dl>
                   <template v-for="group in danbooruPermissions" :key="group.purpose">
                     <dt>{{ group.purpose }}</dt>
@@ -308,10 +308,8 @@ function importedText(count: number) {
   font-size: var(--type-meta);
 }
 
-.key-permissions summary {
-  cursor: pointer;
-  color: hsl(var(--text-muted));
-  font-weight: 700;
+.key-permissions[open] summary {
+  margin-block-end: var(--space-2);
 }
 
 .key-permissions dl {

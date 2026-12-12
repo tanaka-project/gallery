@@ -59,7 +59,7 @@ const factsLabel = computed(() => {
       <span v-if="post.rating" class="fact fact-rating" :class="`rating-${post.rating}`">
         <Icon :name="`rating-${post.rating}`" size="1.65rem" thickness="1.6" />
       </span>
-      <svg class="facts-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      <svg class="chevron facts-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
     <a v-if="source" class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :data-tip="source.href" data-shortcut="post-source">
       <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><span class="mark mark-source" role="img" aria-label="Source" />
@@ -117,18 +117,7 @@ const factsLabel = computed(() => {
 .fact-rating.rating-sensitive, .facts-card .rating-sensitive { --chip: var(--rating-sensitive); }
 .fact-rating.rating-questionable, .facts-card .rating-questionable { --chip: var(--rating-questionable); }
 .fact-rating.rating-explicit, .facts-card .rating-explicit { --chip: var(--rating-explicit); }
-.facts-chevron {
-  width: 1.1rem;
-  height: 1.1rem;
-  margin-inline-start: -0.35rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform var(--dur-snap, var(--dur-snap));
-}
-.facts-pill[aria-expanded='true'] .facts-chevron { transform: rotate(180deg); }
+.facts-chevron { margin-inline-start: -0.35rem; }
 /* An icon painted in the surrounding text colour. */
 .mark {
   display: inline-block;

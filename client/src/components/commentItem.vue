@@ -88,7 +88,7 @@ const score = computed(() => comment.value.score ?? 0)
       </button>
       <template v-else>
         <details v-if="item.quote" class="comment-quote">
-          <summary>Quoting {{ item.quote.author }}<svg class="comment-quote-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
+          <summary class="trigger trigger-s">Quoting {{ item.quote.author }}<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
           <DText :blocks="quoteBlocks" :board="board.key" :board-base="board.base" :wiki-href="wikiHref" @wiki="readWiki" />
         </details>
         <div :id="bodyId" ref="body" class="comment-body" :class="{ 'is-clamped': overflows && !expanded, 'is-fadable': overflows }">
@@ -171,37 +171,11 @@ const score = computed(() => comment.value.score ?? 0)
 }
 .comment-fold { justify-self: start; color: hsl(var(--text-muted)); font-style: italic; white-space: normal; text-align: start; }
 .comment-quote { margin-block: 0.15rem 0.3rem; color: hsl(var(--text-muted)); }
-.comment-quote summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.05rem 0.4rem 0.05rem 0.6rem;
-  border-radius: 999px;
-  background: hsl(var(--compl) / 35%);
-  font-size: var(--type-control-s);
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-  transition: background-color var(--dur-snap), color var(--dur-snap);
-}
-.comment-quote summary:is(:hover, :focus-visible) { background: hsl(var(--compl) / 60%); color: #fff; }
-.comment-quote-chevron {
-  width: 0.95rem;
-  height: 0.95rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform var(--dur-snap);
-}
-.comment-quote[open] .comment-quote-chevron { transform: rotate(180deg); }
-html.reduce-motion .comment-quote summary, html.reduce-motion .comment-quote-chevron { transition: none; }
-.comment-quote summary::-webkit-details-marker { display: none; }
-.comment-quote[open] summary { margin-block-end: 0.3rem; }
+.comment-quote summary { gap: var(--space-1); }
+.comment-quote[open] summary { margin-block-end: var(--space-1); }
 .comment-quote > :deep(.dtext) {
   padding-inline-start: 0.7rem;
-  border-inline-start: 2px solid hsl(var(--compl) / 60%);
+  border-inline-start: 2px solid hsl(var(--line));
 }
 .comment-body { position: relative; }
 .comment-body.is-clamped { max-height: calc(3 * 1.55em); overflow: hidden; }

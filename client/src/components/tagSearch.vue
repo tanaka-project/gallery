@@ -762,32 +762,12 @@ async function search() {
   justify-content: center;
 }
 
-/* Styled as a large trigger; the native select keeps the platform picker. */
+/* The board select is the core select (a trigger), at least wide enough for a
+   board's name. */
 .board-select select {
-  appearance: none;
+  width: auto;
   min-width: 11rem;
   max-width: 100%;
-  min-height: var(--size-l);
-  padding: 0.45rem 2.6rem 0.45rem 1.1rem;
-  border: 0;
-  border-radius: 999px;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2e9e9' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
-    no-repeat right 0.9rem center / 0.95rem,
-    var(--fill-tonal);
-  color: hsl(var(--neutral-light));
-  font: inherit;
-  font-size: var(--type-control-l);
-  font-weight: 700;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  transition: box-shadow var(--dur-snap);
-}
-
-@media (hover: hover) {
-  .board-select select:hover {
-    box-shadow: inset 0 0 0 100vmax var(--layer-hover), inset 0 0 1em hsl(var(--neutral-light) / 12%);
-  }
 }
 
 .board-select option {

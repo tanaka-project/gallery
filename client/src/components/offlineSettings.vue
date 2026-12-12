@@ -92,7 +92,7 @@ async function clearAll() {
       Copying favorites: {{ offlineStatus.prefetch.done }} of {{ offlineStatus.prefetch.total }}
       <span v-if="!offlineStatus.online">(paused while offline)</span>
     </p>
-    <button type="button" class="button button-quiet" :disabled="clearing" @click="clearAll">
+    <button type="button" class="button button-quiet button-danger button-hang" :disabled="clearing" @click="clearAll">
       Remove saved images
     </button>
   </section>

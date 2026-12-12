@@ -78,7 +78,7 @@ function onClick(rating: SearchRating) {
         aria-label="All rating options"
         @click="open = !open"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
     </div>
 
@@ -242,21 +242,6 @@ function onClick(rating: SearchRating) {
   background: hsl(var(--neutral-light) / 14%);
 }
 
-.rating-expand svg {
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: rotate var(--dur-snap) var(--ease-out-soft);
-}
-
-.rating-expand[aria-expanded='true'] svg {
-  rotate: 180deg;
-}
-
 @media (hover: hover) {
   .rating-toggle:hover,
   .rating-expand:hover {
@@ -399,7 +384,7 @@ html.reduce-motion .rating-detail.is-open .rating-options {
 
 html.reduce-motion .rating-toggle,
 html.reduce-motion .rating-expand,
-html.reduce-motion .rating-expand svg,
+html.reduce-motion .rating-expand .chevron,
 html.reduce-motion .rating-glyph,
 html.reduce-motion .rating-strike {
   transition: none;

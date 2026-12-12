@@ -242,9 +242,11 @@ Which control fits which job. All are **D** unless marked **R**.
   toggle. Never one of several.
 - **Triggers and selects.** A trigger opens a popout or expands in place.
   Every select is a trigger: a tonal pill with the chevron, since it picks
-  rather than takes typing. One chevron everywhere, at 1em, turned with
-  `rotate` over `--dur-glide`. `<details>` has no native marker; its
-  summary is a trigger.
+  rather than takes typing. Its text stays 1rem (an iPhone zooms in on a smaller
+  one). One chevron everywhere, at 1em, turned with
+  `rotate` over `--dur-glide` (`.chevron`, turned by `aria-expanded` or an
+  open `<details>`). `<details>` has no native marker; its summary is a
+  trigger (`.trigger-s` beside text).
 - **Fields** (**R** for the shape). Radius half the single-line height: one
   line is a pill, a field that grows becomes a rounded rectangle with the
   same radius, so a round button in its corner stays concentric. Text 1rem.
