@@ -2365,3 +2365,21 @@ drag, fling and spring-back on a phone, the keyboard and button glides on
 desktop, the first and last post, a step across a page boundary, videos beside
 pictures, original first, the layout below the stage (ghost alignment), the
 glow crossfade and a quick second swipe.
+
+## Selects on iOS (2026-12-12)
+
+**Observed (physical iPhone):** a `<select>` keeps focus after its picker
+closes, and the next tap on it only takes the focus away; the picker opens on
+the tap after that. A bare select on `/kitchen/controls` (F1) does the same,
+so it is Safari's behaviour, not the `.trigger.select` wrapper. Removing the
+wrapper's press scale and touch ripple did not change it.
+
+**Implementation:** `modules/selectTouch.ts`. On touch, a select blurs once a
+value is chosen (`change`), and a pointerdown on a select that still holds
+focus (the picker was dismissed without a choice) blurs it first, so the same
+tap opens the picker. Mouse and keyboard are untouched.
+
+**Verified on the iPhone:** choosing a value and tapping again reopens the
+picker. **Remaining:** choosing the same value or tapping beside the picker
+releases the focus only after a short delay, and a tap inside that delay is
+lost. Accepted for now.
