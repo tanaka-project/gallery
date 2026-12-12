@@ -86,7 +86,9 @@ One family, Sora (variable, 400–800). Nine roles:
   but then they form a **button group**: one shared pill with no fill, which
   shows only through hover and the spotlight, as one shape (move up and
   down, the add and exclude tools of a tag). Markup: `.button-group`
-  around `.button`s; only the group's ends are round, so neighbours join.
+  around `.button`s; the group takes the hover layer and the spotlight as
+  one pill, a button keeps only its own states, and hit areas grow only
+  up and down so neighbours never overlap.
   Filled buttons (tonal, glass) are always spaced by the scale, at least
   `--space-1` (previous and next in post navigation, the wiki footer).
 - **R** Different kinds of control side by side keep a gap from the scale:
@@ -159,7 +161,7 @@ One family, Sora (variable, 400–800). Nine roles:
      `--radius-m`.
   2. Sunken, inside a surface: tracks, fields, nested panels. `--fill-track`;
      every track and field is pressed in with `--sunk` (segmented, StateSwitch,
-     slider, radio track, checkbox, fields).
+     slider, radio track, checkbox); fields are not.
      Wells that hold a value (the checkbox, the radio and slider tracks)
      are also pressed in with `--sunk`, the opposite of raised glass.
   3. Float: popouts, dialogs, menus, the palette, floating controls. Glass
@@ -272,7 +274,7 @@ Which control fits which job. All are **D** unless marked **R**.
 - **Fields** (**R** for the shape). Radius half the single-line height: one
   line is a pill, a field that grows becomes a rounded rectangle with the
   same radius, so a round button in its corner stays concentric. Text 1rem.
-  A field is a well: track fill and `--sunk`. Inputs, textareas, the
+  Fields are not sunk. Inputs, textareas, the
   palette (a pill set in the panel by `--space-2`, the panel concentric
   with it) and the shortcut search all follow it.
 - **Slider** (`RangeSlider`, `components/rangeSlider.vue`; **R** that native

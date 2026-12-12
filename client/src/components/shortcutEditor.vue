@@ -241,7 +241,7 @@ function apply(remove = false) {
   min-width: 0;
   border-radius: 999px;
   background: hsl(var(--surface-sunken) / 55%);
-  box-shadow: var(--sunk), inset 0 0 0 1px hsl(var(--line));
+  box-shadow: inset 0 0 0 1px hsl(var(--line));
   padding: 0.375rem 0.375rem 0.375rem 0.9rem;
 }
 .search:focus-within { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }

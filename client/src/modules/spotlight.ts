@@ -8,18 +8,20 @@ import { reduceMotion, lightingEnabled } from '@/modules/interfaceSettings'
 // instead.
 
 export const CONTROL = '.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row'
+// Shapes that take the light without being controls themselves
+const LIT = `${CONTROL}, .button-group`
 
 function controlsAround(target: Element): Set<HTMLElement> {
   const controls = new Set<HTMLElement>()
   const addChildren = (group: Element) => {
     for (const child of Array.from(group.children)) {
-      if (child instanceof HTMLElement && child.matches(CONTROL)) controls.add(child)
+      if (child instanceof HTMLElement && child.matches(LIT)) controls.add(child)
     }
   }
   for (let el: Element | null = target; el && el !== document.body; el = el.parentElement) {
     if (el.hasAttribute('data-spotlight')) {
-      el.querySelectorAll<HTMLElement>(CONTROL).forEach((control) => controls.add(control))
-    } else if (el.matches(CONTROL) && el.parentElement) {
+      el.querySelectorAll<HTMLElement>(LIT).forEach((control) => controls.add(control))
+    } else if (el.matches(LIT) && el.parentElement) {
       addChildren(el.parentElement)
     } else {
       addChildren(el)

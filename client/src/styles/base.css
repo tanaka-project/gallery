@@ -81,10 +81,9 @@ button:disabled {
   border: 1px solid hsl(var(--line));
   /* Half the one-line height: one line is a pill, a field that grows is a
      rounded rectangle with the same radius, so a round button in its corner
-     stays concentric. A field is a well, pressed in like the tracks. */
+     stays concentric. */
   border-radius: calc(var(--size-l) / 2);
   background-color: hsl(var(--surface-sunken) / 55%);
-  box-shadow: var(--sunk);
   color: hsl(var(--neutral-light));
   font: inherit;
   font-size: var(--type-field);
@@ -403,27 +402,59 @@ button:disabled {
   color: var(--ink-tint);
 }
 
-/* A button group: quiet buttons that sit tight merge into one pill, so two
-   round highlights never touch. Each keeps its own light, but only the
-   group's ends are round, so neighbours join into one shape. */
+/* A button group: quiet buttons that sit tight share one pill, so two round
+   highlights never touch. The group, not each button, takes the hover layer
+   and the spotlight; a button keeps only its own states (on, press, focus).
+   Hit areas grow only up and down, so neighbours never overlap and the
+   pointer is always over exactly one of them. */
 .button-group {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   flex: none;
   border-radius: 999px;
+  transition: box-shadow var(--dur-glide) var(--ease-out-soft);
 }
 
-.button-group > :where(.button) {
-  border-radius: 0;
+.button-group::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle var(--light-r) at var(--mx, -100vmax) var(--my, -100vmax), hsl(var(--neutral-light) / 22%), hsl(var(--neutral-light) / 0%));
+  opacity: 0;
+  transition: opacity 500ms;
 }
 
-.button-group > :where(.button):first-child {
-  border-start-start-radius: 999px;
-  border-end-start-radius: 999px;
+.button-group > .button::after {
+  display: none;
 }
 
-.button-group > :where(.button):last-child {
-  border-start-end-radius: 999px;
-  border-end-end-radius: 999px;
+.button-group > :where(.button-s, .button-xs)::before {
+  inset-inline: 0;
+}
+
+@media (hover: hover) {
+  .button-group > .button:hover {
+    --_layer: transparent;
+    --_halo: transparent;
+  }
+
+  .button-group:has(> .button:not(:disabled):hover) {
+    box-shadow: inset 0 0 0 100vmax var(--layer-hover), inset 0 0 1em hsl(var(--neutral-light) / 12%);
+  }
+
+  :hover > .button-group::after,
+  :where([data-spotlight]:hover) .button-group::after {
+    opacity: 0.5;
+  }
+
+  .button-group:hover::after {
+    opacity: 1;
+    transition: opacity var(--dur-glide) var(--ease-out-soft);
+  }
 }
 
 /* Glass: anything floating over pictures or content */
@@ -565,7 +596,7 @@ button:disabled {
 /* a:where() repeats each colour at (0,0,1) so it beats the global link colour
    but still yields to every state rule. */
 :where(.button), a:where(.button) { --_fill: var(--fill-tonal); color: hsl(var(--neutral-light)); }
-:where(.button-quiet) { --_fill: transparent; }
+:where(.button-quiet), a:where(.button-quiet) { --_fill: transparent; }
 :where(.button-primary), a:where(.button-primary) {
   --_fill: var(--sunset);
   --_hi: var(--lit-hi);
