@@ -87,14 +87,14 @@ async function unlock() {
 
 .vault-unlock h2 {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: var(--type-title);
   font-weight: 800;
 }
 
 .vault-unlock p {
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.88rem;
+  font-size: var(--type-body);
   line-height: 1.45;
 }
 

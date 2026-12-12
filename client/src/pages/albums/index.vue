@@ -202,7 +202,7 @@ function covers(album: Album) {
 
 .album-meta {
   color: hsl(var(--text-muted));
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
 }
 
 .album-cover-enter-active, .album-cover-leave-active {

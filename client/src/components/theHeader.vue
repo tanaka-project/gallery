@@ -303,7 +303,7 @@ html.reduce-motion .header-back-leave-to {
 
 .popout-title {
   margin: 0 0 1rem;
-  font-size: 1.6rem;
+  font-size: var(--type-title);
   font-weight: 800;
 }
 
@@ -330,7 +330,7 @@ html.reduce-motion .header-back-leave-to {
 
 .account-name {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: var(--type-title);
   font-weight: 800;
 }
 

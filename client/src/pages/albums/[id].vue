@@ -189,7 +189,7 @@ function remove(item: AlbumItem) {
   flex: 1 1 14rem;
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
 }
 
 .share-blocked {
@@ -202,6 +202,6 @@ function remove(item: AlbumItem) {
   flex: 1 1 14rem;
   min-height: 2.25rem;
   padding-block: 0.4rem;
-  font-size: 0.85rem;
+  font-size: var(--type-body);
 }
 </style>

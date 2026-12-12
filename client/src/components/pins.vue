@@ -121,7 +121,7 @@ async function unpin(pin: Pin, position: number) {
   margin: 0 auto;
   max-width: 20rem;
   color: hsl(var(--text-muted));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
 }
 
 .pin-list {
@@ -157,7 +157,7 @@ async function unpin(pin: Pin, position: number) {
 
 .pin-title {
   overflow: hidden;
-  font-size: 1.05rem;
+  font-size: var(--type-heading);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -165,7 +165,7 @@ async function unpin(pin: Pin, position: number) {
 
 .pin-board {
   color: hsl(var(--text-muted));
-  font-size: 0.75rem;
+  font-size: var(--type-meta);
 }
 
 .pin-strip {
@@ -240,7 +240,7 @@ async function unpin(pin: Pin, position: number) {
   margin: 0;
   padding-inline: 1.25rem;
   color: hsl(var(--text-muted));
-  font-size: 0.85rem;
+  font-size: var(--type-meta);
 }
 
 </style>

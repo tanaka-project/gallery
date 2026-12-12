@@ -206,7 +206,7 @@ async function unlock() {
 
 .sync-row-title {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--type-control-l);
   font-weight: 700;
   line-height: 1.3;
 }
@@ -214,7 +214,7 @@ async function unlock() {
 .sync-row-text {
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
   line-height: 1.4;
   text-wrap: pretty;
 }
@@ -244,7 +244,7 @@ async function unlock() {
 .sync-failed-label {
   margin: 0;
   overflow: hidden;
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -254,7 +254,7 @@ async function unlock() {
   display: grid;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-3) 0;
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
 }
 
 .sync-meter-line {

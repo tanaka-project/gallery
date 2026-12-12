@@ -34,7 +34,7 @@ watchPostEffect(() => {
 }
 .setting-row:focus { border-radius: var(--radius-s); outline: 2px solid hsl(var(--primary-light)); outline-offset: -2px; }
 .setting-row > div:first-child { flex: 1 1 15rem; }
-.page-subtitle { margin-top: 0.3rem; font-size: 0.83rem; }
+.page-subtitle { margin-top: 0.3rem; font-size: var(--type-meta); }
 .setting-row + .setting-row::before {
   content: '';
   position: absolute;

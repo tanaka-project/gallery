@@ -85,7 +85,7 @@ nav {
 @media (max-width: 1024px) {
   .preferences { grid-template-columns: minmax(0, 1fr); }
   nav { position: static; }
-  .nav-link { min-height: 3.25rem; font-size: 1.1rem; }
+  .nav-link { min-height: 3.25rem; font-size: var(--type-heading); }
   .back-link { min-height: 2.75rem; }
 }
 </style>

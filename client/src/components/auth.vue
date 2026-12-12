@@ -119,14 +119,14 @@ async function submit() {
 
 .auth-title {
   margin: 0;
-  font-size: 2rem;
+  font-size: var(--type-display);
   font-weight: 800;
 }
 
 .auth-switch {
   margin: 0.25rem 0 0;
   color: hsl(var(--text-muted));
-  font-size: 0.85rem;
+  font-size: var(--type-body);
   text-align: center;
 }
 

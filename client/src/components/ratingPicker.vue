@@ -324,7 +324,7 @@ html.reduce-motion .rating-detail.is-open .rating-options {
 
 .rating-label {
   min-width: 0;
-  font-size: 0.78rem;
+  font-size: var(--type-control-m);
   font-weight: 700;
 }
 
@@ -339,7 +339,7 @@ html.reduce-motion .rating-detail.is-open .rating-options {
   --mode-icon: 1.05em;
   --mode-wide: calc(var(--mode-narrow) + 0.3rem + var(--mode-chars) * 1ch);
   gap: var(--mode-gap);
-  font-size: 0.7rem;
+  font-size: var(--type-control-s);
 }
 
 .rating-modes > .rating-thumb {

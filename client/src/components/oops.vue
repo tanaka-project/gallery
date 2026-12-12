@@ -178,7 +178,7 @@ onBeforeUnmount(() => observer?.disconnect())
   max-width: 32rem;
   margin: 1.75rem 0 0;
   color: hsl(var(--neutral-light));
-  font-size: 1rem;
+  font-size: var(--type-body);
   text-align: center;
   text-wrap: balance;
 }

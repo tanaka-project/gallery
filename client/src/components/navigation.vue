@@ -128,7 +128,7 @@ const navigableRoutes = computed(() =>
 }
 
 .stack .label {
-  font-size: 0.95rem;
+  font-size: var(--type-control-l);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -160,7 +160,7 @@ const navigableRoutes = computed(() =>
 }
 
 .linear .label {
-  font-size: 0.9rem;
+  font-size: var(--type-control-l);
   font-weight: 600;
 }
 </style>

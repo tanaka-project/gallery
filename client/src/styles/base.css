@@ -83,7 +83,7 @@ button:disabled {
   background-color: hsl(var(--surface-sunken) / 55%);
   color: hsl(var(--neutral-light));
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--type-field);
   transition: border-color var(--dur-snap), background-color var(--dur-snap);
 }
 
@@ -132,7 +132,7 @@ button:disabled {
   gap: var(--space-1);
   min-width: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
   font-weight: 600;
   text-align: start;
 }
@@ -162,7 +162,7 @@ button:disabled {
   align-items: center;
   gap: 0.6rem;
   min-height: 2.75rem;
-  font-size: 0.9rem;
+  font-size: var(--type-body);
 }
 
 /*
@@ -440,7 +440,7 @@ button:disabled {
   padding: 0.55rem 1.15rem;
   border: 0;
   border-radius: 999px;
-  font-size: 0.9rem;
+  font-size: var(--type-control-l);
   font-weight: 700;
   line-height: 1.2;
   text-decoration: none;
@@ -471,7 +471,7 @@ button:disabled {
 .button-small {
   min-height: var(--size-m);
   padding: 0.35rem 0.9rem;
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
 }
 
 .button-block {
@@ -494,7 +494,7 @@ button:disabled {
 .button-tiny {
   min-height: var(--size-s);
   padding: 0.2rem 0.65rem;
-  font-size: 0.75rem;
+  font-size: var(--type-control-s);
 }
 
 .button-icon.button-tiny {
@@ -528,7 +528,7 @@ button:disabled {
   padding: 0.5rem;
   border: 0;
   border-radius: var(--radius-s);
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
   font-weight: 700;
   text-decoration: none;
 }
@@ -549,7 +549,7 @@ button:disabled {
   padding: 0 0.9rem;
   border: 0;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -559,7 +559,7 @@ button:disabled {
 .trigger-large {
   min-height: var(--size-l);
   padding-inline: 1.1rem;
-  font-size: 0.9rem;
+  font-size: var(--type-control-l);
 }
 
 .trigger .chevron {
@@ -601,7 +601,7 @@ button:disabled {
   padding: 0.4rem 0.9rem;
   border: 0;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
   font-weight: 700;
   text-align: center;
   text-decoration: none;
@@ -631,7 +631,7 @@ button:disabled {
   min-height: var(--size-s);
   min-width: 3.1rem;
   padding: 0.2rem 0.55rem;
-  font-size: 0.7rem;
+  font-size: var(--type-control-s);
 }
 
 .segmented-small > :not(.seg-thumb)::before {
@@ -806,14 +806,14 @@ button:disabled {
 .page-title {
   width: fit-content;
   margin: 0;
-  font-size: clamp(2rem, 8vw, 2.6rem);
+  font-size: var(--type-display);
   font-weight: 800;
 }
 
 .page-subtitle {
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
 }
 
 .back-link {
@@ -822,7 +822,7 @@ button:disabled {
   gap: 0.35rem;
   width: fit-content;
   color: hsl(var(--text-muted));
-  font-size: 0.85rem;
+  font-size: var(--type-control-l);
   font-weight: 700;
   text-decoration: none;
 }
@@ -840,7 +840,7 @@ button:disabled {
 .section-title {
   width: fit-content;
   margin: 2.25rem 0 0.85rem;
-  font-size: 1.45rem;
+  font-size: var(--type-title);
   font-weight: 800;
 }
 
@@ -930,7 +930,7 @@ button:disabled {
 
 .list-meta {
   color: hsl(var(--text-muted));
-  font-size: 0.78rem;
+  font-size: var(--type-meta);
 }
 
 /* Feedback */
@@ -941,7 +941,7 @@ button:disabled {
   border-radius: var(--radius-s);
   background: hsl(var(--neutral-light) / 6%);
   color: hsl(var(--text-muted));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
   text-align: center;
 }
 
@@ -962,7 +962,7 @@ button:disabled {
   margin: 0;
   padding: 1.25rem;
   color: hsl(var(--text-muted));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
   text-align: center;
 }
 
@@ -999,7 +999,7 @@ button:disabled {
 .empty-state h2 {
   margin: 0;
   color: hsl(var(--neutral-light));
-  font-size: 1.2rem;
+  font-size: var(--type-heading);
 }
 
 .empty-state p {
@@ -1034,7 +1034,7 @@ html.reduce-motion .seg-thumb { transition: opacity var(--dur-snap) !important; 
 .tag-category-title {
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.7rem;
+  font-size: var(--type-label);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;

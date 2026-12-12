@@ -444,7 +444,7 @@ useShortcuts({
   color: hsl(var(--neutral-light));
 }
 .gallery-results { position: relative; overflow-anchor: none; }
-.everywhere-notice { margin: 0.75rem; font-size: 0.8rem; }
+.everywhere-notice { margin: 0.75rem; font-size: var(--type-meta); }
 .earlier-button {
   position: absolute;
   z-index: 1;
@@ -465,7 +465,7 @@ useShortcuts({
   gap: 0.25rem;
   padding: 1.25rem;
   color: hsl(var(--text-muted));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
   text-align: center;
 }
 .gallery-feedback p { margin: 0; }
@@ -528,6 +528,6 @@ p.gallery-feedback-initial { flex-direction: column; }
   }
   /* A surface in the column here, not glass: no glass rim */
   .gallery-settings::after { content: none; }
-  .gallery-settings :deep(.search-title) { justify-self: start; font-size: 1.55rem; }
+  .gallery-settings :deep(.search-title) { justify-self: start; font-size: var(--type-title); }
 }
 </style>

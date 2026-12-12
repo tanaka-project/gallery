@@ -160,7 +160,7 @@ async function edit(key: keyof typeof panels) {
 .card { display: grid; gap: 1.25rem; }
 .chips { justify-content: start; padding-bottom: 1rem; border-bottom: 1px solid hsl(var(--line)); }
 .chip { padding-inline: 0.75rem; min-height: var(--size-s); }
-h3 { margin: 0; font-size: 1rem; }
+h3 { margin: 0; font-size: var(--type-heading); }
 .segmented button { text-transform: capitalize; padding-inline: 0.4rem; }
 input[type=range] { width: 100%; margin: 0; accent-color: hsl(var(--primary-light)); }
 .stack { gap: 0.65rem; }
@@ -178,7 +178,7 @@ h3:not(:first-child) { margin-top: 0.75rem; }
 .preview button {
   position: relative;
   color: inherit;
-  font-size: 0.75rem;
+  font-size: var(--type-control-s);
   font-weight: 700;
   border: none;
   border-radius: var(--radius-s);
@@ -236,7 +236,7 @@ h3:not(:first-child) { margin-top: 0.75rem; }
 @media (max-width: 800px) {
   .editor { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .card { padding: 0.9rem; scroll-margin-bottom: 7rem; }
-  .chip { font-size: 0.75rem; padding-inline: 0.6rem; }
+  .chip { font-size: var(--type-control-s); padding-inline: 0.6rem; }
   .below .stage { min-height: 8rem; }
   .below .stage img { max-width: 7rem; }
   .column button { padding-block: 0.3rem; }

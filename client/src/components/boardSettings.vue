@@ -296,7 +296,7 @@ function importedText(count: number) {
 .account-panel .check small {
   display: block;
   color: hsl(var(--text-muted));
-  font-size: 0.78rem;
+  font-size: var(--type-meta);
 }
 
 .account-panel form > .button,
@@ -305,7 +305,7 @@ function importedText(count: number) {
 }
 
 .key-permissions {
-  font-size: 0.82rem;
+  font-size: var(--type-meta);
 }
 
 .key-permissions summary {
@@ -336,7 +336,7 @@ function importedText(count: number) {
   padding: 0.1rem 0.4rem;
   border-radius: var(--radius-xs);
   background: hsl(var(--neutral-light) / 8%);
-  font-size: 0.75rem;
+  font-size: var(--type-control-s);
 }
 
 .locked-accounts {
@@ -349,7 +349,7 @@ function importedText(count: number) {
 
 .board-form h3 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: var(--type-heading);
   font-weight: 800;
 }
 
@@ -359,7 +359,7 @@ function importedText(count: number) {
 
 .board-form .segmented > button {
   padding-inline: 0.25rem;
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
 }
 
 .signin-note {

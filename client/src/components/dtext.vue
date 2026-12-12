@@ -155,7 +155,7 @@ const DTextBody = () => blocks(props.blocks)
 <style scoped>
 .dtext { display: grid; gap: 0.6rem; line-height: 1.55; overflow-wrap: anywhere; }
 .dtext :deep(p) { margin: 0; }
-.dtext :deep(.dtext-heading) { margin: 0.6rem 0 0; font-size: 0.95rem; font-weight: 800; }
+.dtext :deep(.dtext-heading) { margin: 0.6rem 0 0; font-size: var(--type-heading); font-weight: 800; }
 .dtext :deep(ul) { display: grid; gap: 0.15rem; margin: 0; padding-inline-start: 1.1rem; }
 .dtext :deep(li::marker) { color: hsl(var(--primary-light)); }
 .dtext :deep(a) { text-underline-offset: 0.2em; }
@@ -182,7 +182,7 @@ const DTextBody = () => blocks(props.blocks)
   overflow-x: auto;
   border-radius: var(--radius-s);
   background: hsl(var(--surface-sunken) / 55%);
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
 }
 .dtext :deep(.dtext-runs) { display: grid; gap: 0.6rem; }
 .dtext :deep(.dtext-gallery) {
@@ -193,7 +193,7 @@ const DTextBody = () => blocks(props.blocks)
   list-style: none;
 }
 .dtext :deep(.dtext-gallery li) { display: grid; align-content: start; gap: 0.3rem; min-width: 0; }
-.dtext :deep(.dtext-caption) { color: hsl(var(--text-muted)); font-size: 0.75rem; line-height: 1.35; }
+.dtext :deep(.dtext-caption) { color: hsl(var(--text-muted)); font-size: var(--type-meta); line-height: 1.35; }
 .dtext :deep(.dtext-example) {
   border-radius: var(--radius-s);
   --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
@@ -211,7 +211,7 @@ const DTextBody = () => blocks(props.blocks)
 .dtext :deep(hr) { width: 100%; margin: 0.3rem 0; border: 0; border-top: 1px solid hsl(var(--neutral-light) / 18%); }
 .dtext :deep(.dtext-figure) { display: grid; gap: 0.3rem; width: min(100%, 12rem); margin: 0; }
 .dtext :deep(.dtext-table) { max-width: 100%; overflow-x: auto; }
-.dtext :deep(table) { border-collapse: collapse; font-size: 0.85rem; }
+.dtext :deep(table) { border-collapse: collapse; font-size: var(--type-body); }
 .dtext :deep(th), .dtext :deep(td) {
   padding: 0.3rem 0.6rem;
   border: 1px solid hsl(var(--neutral-light) / 18%);

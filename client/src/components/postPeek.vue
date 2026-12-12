@@ -275,7 +275,7 @@ useEventListener(window, 'resize', follow, { passive: true })
   backdrop-filter: var(--popout-filter);
   box-shadow: var(--popout-shadow);
   color: hsl(var(--neutral-light));
-  font-size: 0.78rem;
+  font-size: var(--type-meta);
   line-height: 1.4;
   pointer-events: none;
   isolation: isolate;
@@ -330,7 +330,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 }
 
 .peek-id {
-  font-size: 0.95rem;
+  font-size: var(--type-heading);
   font-weight: 800;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
@@ -353,7 +353,7 @@ useEventListener(window, 'resize', follow, { passive: true })
   border-radius: 999px;
   background: hsl(var(--chip) / 18%);
   color: hsl(var(--chip));
-  font-size: 0.66rem;
+  font-size: var(--type-label);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -432,7 +432,7 @@ useEventListener(window, 'resize', follow, { passive: true })
   padding-top: var(--space-2);
   border-top: 1px solid hsl(var(--line));
   color: hsl(var(--text-muted));
-  font-size: 0.72rem;
+  font-size: var(--type-meta);
   font-weight: 600;
 }
 .peek-source {

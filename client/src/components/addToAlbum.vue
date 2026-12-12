@@ -137,7 +137,7 @@ async function add() {
 .album-status {
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.75rem;
+  font-size: var(--type-meta);
   text-align: center;
 }
 
@@ -163,7 +163,7 @@ async function add() {
 
 .album-form-title {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--type-heading);
   font-weight: 800;
 }
 

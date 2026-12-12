@@ -245,10 +245,10 @@ function apply(remove = false) {
 }
 .search:focus-within { outline: 2px solid hsl(var(--primary-light)); }
 .search .icon { width: 1.15rem; flex: none; }
-.search input { min-width: 0; min-height: var(--size-s); background: none; padding: 0; border: 0; outline: none; box-shadow: none; font-size: 0.9rem; }
+.search input { min-width: 0; min-height: var(--size-s); background: none; padding: 0; border: 0; outline: none; box-shadow: none; font-size: var(--type-field); }
 .search .chip { max-width: calc(100% - 4rem); overflow: hidden; min-height: var(--size-s); }
 .search > :last-child { margin-left: auto; flex: none; }
-h3 { font-size: 1rem; margin: 0; }
+h3 { font-size: var(--type-heading); margin: 0; }
 .page-title-row { min-height: 2.6rem; margin-top: 1rem; }
 .binding {
   display: flex;
@@ -257,7 +257,7 @@ h3 { font-size: 1rem; margin: 0; }
   flex-wrap: wrap;
   padding: 0.5rem 0.6rem 0.5rem 0.9rem;
   gap: 0.35rem 1rem;
-  font-size: 0.9rem;
+  font-size: var(--type-control-l);
   font-weight: 600;
 }
 .binding + .binding { border-top: 1px solid hsl(var(--line)); }
@@ -273,14 +273,14 @@ small { padding-inline: 0.2rem; }
 .lock { width: 1rem; padding-inline: calc((var(--size-s) - 1rem) / 2); }
 dialog { width: min(26rem, calc(100vw - 2rem)); border: 0; padding: 1.35rem; color: inherit; }
 dialog::backdrop { background: hsl(var(--surface-sunken) / 65%); }
-dialog h3 { margin: 0.3rem 0 0.85rem; font-size: 1.35rem; }
+dialog h3 { margin: 0.3rem 0 0.85rem; font-size: var(--type-title); }
 .capture { justify-content: center; flex-wrap: wrap; width: 100%; margin: 1rem 0; min-height: 5rem; border-radius: var(--radius-s); background: var(--fill-track); color: hsl(var(--link)); }
 .capture kbd { --key-size: 2.4rem; font-size: 1.1rem; }
-[role=alert] { color: hsl(var(--danger)); font-size: 0.85rem; }
+[role=alert] { color: hsl(var(--danger)); font-size: var(--type-meta); }
 .actions { margin-top: 1.25rem; justify-content: end; flex-wrap: wrap; }
 .button-danger { margin-right: auto; }
 @media (max-width: 1024px) {
   .tools { top: 0; gap: 0.35rem; }
-  .search input { font-size: 1rem; }
+  .search input { font-size: var(--type-field); }
 }
 </style>

@@ -136,7 +136,7 @@ onActivated(async () => {
 }
 
 .recent-searches .list-main time {
-  font-size: 0.72rem;
+  font-size: var(--type-meta);
 }
 
 @media (min-width: 900px) {

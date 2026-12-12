@@ -35,6 +35,6 @@ function navigate(event: KeyboardEvent) {
 button { text-transform: capitalize; min-width: 4rem; }
 @media (max-width: 600px) {
   .segmented { flex: 1 1 100%; }
-  .segmented button { min-width: 0; padding-inline: 0.15rem; font-size: 0.72rem; }
+  .segmented button { min-width: 0; padding-inline: 0.15rem; font-size: var(--type-control-s); }
 }
 </style>

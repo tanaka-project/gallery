@@ -346,7 +346,7 @@ function cancel(event: Event) {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 1.05rem;
+  font-size: var(--type-field);
   outline: none;
 }
 .palette-list {
@@ -357,7 +357,7 @@ function cancel(event: Event) {
 .palette-group-name {
   margin: 0.6rem 0.65rem 0.25rem;
   color: hsl(var(--text-muted));
-  font-size: 0.72rem;
+  font-size: var(--type-label);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -389,7 +389,7 @@ function cancel(event: Event) {
   min-width: 0;
   overflow: hidden;
   color: hsl(var(--text-muted));
-  font-size: 0.85rem;
+  font-size: var(--type-meta);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -403,7 +403,7 @@ function cancel(event: Event) {
 .palette-or {
   margin-inline: 0.2rem;
   color: hsl(var(--text-muted));
-  font-size: 0.75rem;
+  font-size: var(--type-meta);
 }
 .palette-empty {
   margin: 1rem;
@@ -414,7 +414,7 @@ function cancel(event: Event) {
   padding: 0.55rem 1rem;
   border-top: 1px solid hsl(var(--line));
   color: hsl(var(--text-muted));
-  font-size: 0.78rem;
+  font-size: var(--type-meta);
 }
 .palette-footer kbd {
   margin-inline: 0.1rem;

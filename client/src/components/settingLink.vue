@@ -23,7 +23,7 @@ defineProps<{ section: string; panel: string; setting: string; label: string; va
   border-radius: var(--radius-s);
   min-height: var(--size-l);
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: var(--type-control-l);
   background: var(--fill-tonal);
 }
 span { margin-left: auto; color: hsl(var(--link)); text-transform: capitalize; }

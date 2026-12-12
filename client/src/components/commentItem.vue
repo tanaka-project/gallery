@@ -130,7 +130,7 @@ const score = computed(() => comment.value.score ?? 0)
 </template>
 
 <style scoped>
-.comment { font-size: 0.85rem; line-height: 1.55; overflow-wrap: anywhere; }
+.comment { font-size: var(--type-body); line-height: 1.55; overflow-wrap: anywhere; }
 .comment-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.45rem; margin-block-end: 0.1rem; }
 .comment-author { font-weight: 700; color: #fff; }
 /* Danbooru's level colours, in the app's tag colours. */
@@ -139,15 +139,15 @@ const score = computed(() => comment.value.score ?? 0)
 .comment-author:is(.level-builder, .level-contributor, .level-approver) { color: var(--tag-copyright); }
 .comment-author.level-moderator { color: var(--tag-character); }
 .comment-author:is(.level-admin, .level-owner) { color: var(--tag-artist); }
-.comment-answers { color: hsl(var(--link)); font-size: 0.8rem; font-weight: 600; }
-.comment-sticky { color: var(--tag-meta); font-size: 0.75rem; font-weight: 700; }
+.comment-answers { color: hsl(var(--link)); font-size: var(--type-control-m); font-weight: 600; }
+.comment-sticky { color: var(--tag-meta); font-size: var(--type-control-s); font-weight: 700; }
 .comment-meta {
   display: inline-flex;
   align-items: baseline;
   gap: 0.6rem;
   margin-inline-start: auto;
   color: hsl(var(--text-muted));
-  font-size: 0.75rem;
+  font-size: var(--type-meta);
   white-space: nowrap;
 }
 .comment-score { display: inline-flex; align-items: center; gap: 0.2rem; align-self: center; color: var(--tag-character); font-weight: 700; }
@@ -179,7 +179,7 @@ const score = computed(() => comment.value.score ?? 0)
   padding: 0.05rem 0.4rem 0.05rem 0.6rem;
   border-radius: 999px;
   background: hsl(var(--compl) / 35%);
-  font-size: 0.75rem;
+  font-size: var(--type-control-s);
   font-weight: 600;
   cursor: pointer;
   list-style: none;
@@ -237,7 +237,7 @@ html.reduce-motion .comment-quote summary, html.reduce-motion .comment-quote-che
   background: none;
   color: hsl(var(--text-muted));
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
   font-weight: 600;
   cursor: pointer;
 }
@@ -250,15 +250,15 @@ html.reduce-motion .comment-body.is-fadable { transition: none; }
   background: none;
   color: hsl(var(--text-muted));
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--type-control-s);
   font-weight: 600;
   cursor: pointer;
 }
 .comment-action:is(:hover, :focus-visible) { color: #fff; text-decoration: underline; }
 .comment-action.is-danger { color: hsl(var(--danger)); }
 .comment-action:disabled { opacity: 0.55; cursor: default; text-decoration: none; }
-.comment-confirm { color: hsl(var(--danger)); font-size: 0.75rem; font-weight: 600; }
-.comment-error { margin: 0.2rem 0 0; color: hsl(var(--danger)); font-size: 0.8rem; }
+.comment-confirm { color: hsl(var(--danger)); font-size: var(--type-control-s); font-weight: 600; }
+.comment-error { margin: 0.2rem 0 0; color: hsl(var(--danger)); font-size: var(--type-meta); }
 /* A comment just sent glows once, so the eye finds where it landed. */
 .comment.is-fresh { border-radius: var(--radius-s); animation: comment-fresh 1.6s var(--ease-out-soft); }
 @keyframes comment-fresh {

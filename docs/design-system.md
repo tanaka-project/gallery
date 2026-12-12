@@ -62,7 +62,10 @@ One family, Sora (variable, 400–800). Nine roles:
 | meta | 0.8rem / 600, muted | secondary text, help, counts |
 | label | 0.7rem / 700, uppercase, 0.06em | small group labels |
 
-- **R** Every text takes a role. Weights mean one thing each: 400 body, 600
+- **R** Every text takes a role through its token (`--type-display` to
+  `--type-label`, and `--type-field`). Glyph sizes follow the control
+  (see Sizes), not a role.
+- **R** Weights mean one thing each: 400 body, 600
   secondary, 700 controls and emphasis, 800 titles only.
 - **R** Field text is 1rem, the one deviation from body: an iPhone zooms in
   on a focused field below 16px.
@@ -273,6 +276,7 @@ Which control fits which job. All are **D** unless marked **R**.
 | Search field | the one light surface: a neutral-light pill whose buttons use an inverted (dark on light) set of layers and a darker spotlight | the main input of the app, and its signature |
 | Mode pill | buttons on the sunset gradient; the open mode is the white inverted thumb (`.on-gradient`) | the header's and mobile pill's identity |
 | Rating picker | cycle toggles that show each rating's state by its colour, dots and a strike; the divider hides while the chevron is hovered | four ratings at a glance in one pill |
-| Stage | gestures, cursors and the zoom dial instead of controls | direct manipulation of the picture |
+| Stage | gestures, cursors and the zoom dial instead of controls; the dial's ticks and readout keep their own type | direct manipulation of the picture |
+| Tag ghost | the tag names drawn over a blurred tile scale with the tile (`cqh`) | they are part of the picture, not text to read |
 | Effects | keyframe animations (touch ripple, the favorite's ignition, sheens, loaders, the stale search pulse, the fresh comment, tile arrival), the spotlight's 500ms fade, the blur reveal of censored pictures and pins, the zoom dial's and stage's choreography | effects, not state changes; their timing is the design |
 | Press | the press scale settles in 90ms | feedback has to be immediate, under `--dur-snap` |

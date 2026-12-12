@@ -63,7 +63,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
   min-height: 1rem;
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.78rem;
+  font-size: var(--type-control-m);
   font-weight: 600;
 }
 .post-quality.is-original { color: hsl(var(--link)); }
@@ -93,7 +93,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
 }
 .post-tools a:hover { text-decoration: underline; }
 /* The quality line as a button keeps its paragraph type, not the button's. */
-.post-tools button.post-quality { gap: 0.45rem; margin: 0; color: hsl(var(--text-muted)); font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.post-tools button.post-quality { gap: 0.45rem; margin: 0; color: hsl(var(--text-muted)); font-size: var(--type-control-m); font-weight: 600; cursor: pointer; }
 .post-tools button.post-quality.is-original { color: hsl(var(--link)); }
 .post-tools button.post-quality:is(:hover, :focus-visible) { text-decoration: underline; }
 </style>

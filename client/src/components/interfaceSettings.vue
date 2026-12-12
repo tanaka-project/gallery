@@ -53,11 +53,11 @@ const effects = [
 
 <style scoped>
 .interface { max-width: 44rem; }
-h3 { font-size: 1rem; margin: 1.6rem 0 0.8rem; }
+h3 { font-size: var(--type-heading); margin: 1.6rem 0 0.8rem; }
 .setting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.85rem 1.5rem; }
 .setting > :first-child { flex: 1 1 17rem; }
 .setting + .setting { border-top: 1px solid hsl(var(--line)); margin-top: 1rem; padding-top: 1rem; }
-p { color: hsl(var(--text-muted)); font-size: 0.84rem; margin: 0.4rem 0 0; }
+p { color: hsl(var(--text-muted)); font-size: var(--type-meta); margin: 0.4rem 0 0; }
 .segmented + p { margin-top: 0.85rem; }
 @media (max-width: 600px) {
   .card { padding: 1rem; }

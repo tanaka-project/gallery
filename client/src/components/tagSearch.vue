@@ -751,7 +751,7 @@ async function search() {
 .search-title {
   justify-self: center;
   margin: 0 0 0.25rem;
-  font-size: 1.85rem;
+  font-size: var(--type-title);
   font-weight: 800;
 }
 
@@ -776,7 +776,7 @@ async function search() {
     var(--fill-tonal);
   color: hsl(var(--neutral-light));
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--type-control-l);
   font-weight: 700;
   text-overflow: ellipsis;
   cursor: pointer;
@@ -810,7 +810,7 @@ async function search() {
   gap: 0.4rem;
   margin: 0.3rem 0 0;
   color: hsl(var(--text-muted));
-  font-size: 0.72rem;
+  font-size: var(--type-label);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -840,7 +840,7 @@ async function search() {
   background: transparent;
   color: hsl(var(--link));
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--type-control-s);
   font-weight: 700;
   cursor: pointer;
   transition: background-color var(--dur-snap) var(--ease-out-soft);
@@ -1025,7 +1025,7 @@ async function search() {
   display: grid;
   place-items: center;
   color: hsl(var(--text-muted));
-  font-size: 0.85rem;
+  font-size: var(--type-field);
   pointer-events: none;
 }
 
@@ -1050,7 +1050,7 @@ async function search() {
   border: 0;
   background: transparent;
   color: inherit;
-  font-size: 1rem;
+  font-size: var(--type-field);
 }
 
 .tag-input input::placeholder {
@@ -1220,6 +1220,6 @@ html.reduce-motion .tag-input.is-stale {
   margin: 0;
   color: hsl(var(--text-muted));
   text-align: center;
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
 }
 </style>

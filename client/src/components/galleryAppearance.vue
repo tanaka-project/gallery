@@ -136,7 +136,7 @@ function step(event: KeyboardEvent) {
 
 .appearance-count {
   flex: 1;
-  font-size: 0.78rem;
+  font-size: var(--type-control-m);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -201,7 +201,7 @@ function step(event: KeyboardEvent) {
 
 .appearance-title {
   color: hsl(var(--text-muted));
-  font-size: 0.72rem;
+  font-size: var(--type-label);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -212,7 +212,7 @@ function step(event: KeyboardEvent) {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  font-size: 0.78rem;
+  font-size: var(--type-control-m);
   font-weight: 700;
 }
 </style>

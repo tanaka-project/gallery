@@ -187,7 +187,7 @@ watch(paletteRequest, (mode) => {
   backdrop-filter: var(--popout-filter);
   box-shadow: var(--popout-shadow);
   color: hsl(var(--neutral-light));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
   transform: translate(-50%, 0.75rem);
   opacity: 0;
   pointer-events: none;
@@ -220,7 +220,7 @@ watch(paletteRequest, (mode) => {
 .goto-note {
   margin-inline-start: 0.4rem;
   font-weight: 400;
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
   color: hsl(var(--text-muted));
 }
 .goto-list {

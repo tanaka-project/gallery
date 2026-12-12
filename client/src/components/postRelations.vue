@@ -262,7 +262,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
 
 .rel-summary {
   margin: 0 0 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
   color: hsl(var(--neutral-light) / 68%);
 }
 

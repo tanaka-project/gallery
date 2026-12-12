@@ -554,7 +554,7 @@ defineExpose({ show })
   transition: color var(--dur-glide) var(--ease-out-soft);
   min-width: 0;
   margin: 0;
-  font-size: 1.35rem;
+  font-size: var(--type-title);
   font-weight: 800;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -565,15 +565,15 @@ defineExpose({ show })
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0.25rem 1.25rem 1rem;
-  font-size: 0.9rem;
+  font-size: var(--type-body);
 }
 .wiki-aliases {
   margin: 0 0 0.75rem;
   color: hsl(var(--text-muted));
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
 }
 .artist { display: grid; gap: 0.6rem; margin-block-end: 1rem; }
-.artist-note, .artist-group { margin: 0; color: hsl(var(--text-muted)); font-size: 0.82rem; }
+.artist-note, .artist-group { margin: 0; color: hsl(var(--text-muted)); font-size: var(--type-meta); }
 .artist-group strong { color: hsl(var(--neutral-light)); }
 .artist-links { display: grid; gap: 0.15rem; margin: 0; padding: 0; list-style: none; }
 .artist-links a {
@@ -593,7 +593,7 @@ defineExpose({ show })
 .artist-handle { overflow: hidden; color: hsl(var(--text-muted)); text-overflow: ellipsis; white-space: nowrap; }
 .artist-links img { width: 0.9rem; height: 0.9rem; opacity: 0.6; }
 .artist-old { display: grid; gap: 0.4rem; }
-.artist-old summary { cursor: pointer; color: hsl(var(--text-muted)); font-size: 0.82rem; font-weight: 700; }
+.artist-old summary { cursor: pointer; color: hsl(var(--text-muted)); font-size: var(--type-control-m); font-weight: 700; }
 .artist-old .artist-links a { opacity: 0.7; }
 .wiki-status {
   display: grid;

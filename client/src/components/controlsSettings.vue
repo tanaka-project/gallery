@@ -119,11 +119,11 @@ const wheel = computed({
 nav { margin-bottom: 1.25rem; }
 nav.segmented > a { padding-inline: 0.3rem; }
 .card { padding: 0.5rem; border-radius: calc(var(--radius-s) + 0.5rem); }
-.sensitivity { display: flex; align-items: center; gap: 1rem; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.sensitivity { display: flex; align-items: center; gap: 1rem; font-size: var(--type-meta); font-variant-numeric: tabular-nums; }
 input { accent-color: hsl(var(--primary-light)); }
-h3 { font-size: 1rem; margin: 1.5rem 0 0.75rem; }
+h3 { font-size: var(--type-heading); margin: 1.5rem 0 0.75rem; }
 @media (max-width: 600px) {
-  nav.segmented > a { font-size: 0.72rem; white-space: normal; }
+  nav.segmented > a { font-size: var(--type-control-s); white-space: normal; }
   nav.segmented > a:nth-of-type(2) { flex: 1.7; }
   .card :deep(.setting-row) { padding: 0.85rem 0.5rem; }
 }

@@ -126,7 +126,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
   /* Keeps the switch's z-index inside the section, below flyouts and the header. */
   isolation: isolate;
   margin-block-end: 0.9rem;
-  font-size: 0.9rem;
+  font-size: var(--type-body);
   line-height: 1.55;
 }
 .commentary-body { position: relative; overflow-wrap: anywhere; }
@@ -176,7 +176,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
   background: none;
   color: hsl(var(--text-muted));
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
   font-weight: 600;
   cursor: pointer;
 }

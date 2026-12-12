@@ -134,7 +134,7 @@ onBeforeUnmount(hide)
   backdrop-filter: var(--popout-filter);
   box-shadow: var(--popout-shadow);
   color: hsl(var(--neutral-light));
-  font-size: 0.75rem;
+  font-size: var(--type-control-s);
   font-weight: 700;
   max-width: min(28rem, calc(100vw - 8px));
   box-sizing: border-box;

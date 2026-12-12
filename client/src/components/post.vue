@@ -321,7 +321,7 @@ const aspect = computed(() => {
   background: hsl(var(--compl-background) / 72%);
   box-shadow: var(--glass-edge);
   color: hsl(var(--neutral-light));
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
 }
 
 /* A deleted post keeps its picture, drawn quieter with a small label. */
@@ -335,7 +335,7 @@ const aspect = computed(() => {
   background: hsl(var(--compl-background) / 72%);
   box-shadow: var(--glass-edge);
   color: hsl(var(--neutral-light));
-  font-size: 0.7rem;
+  font-size: var(--type-control-s);
   line-height: 1.4;
   pointer-events: none;
 }
@@ -358,7 +358,7 @@ const aspect = computed(() => {
   place-items: center;
   height: 100%;
   padding: 0.6rem;
-  font-size: 0.75rem;
+  font-size: var(--type-meta);
   text-align: center;
   overflow: hidden;
 }

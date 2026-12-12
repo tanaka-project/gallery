@@ -108,7 +108,7 @@ function open(event: MouseEvent) {
   padding: 0.4rem;
   border: 1px dashed hsl(var(--neutral-light) / 32%);
   border-radius: var(--node-radius);
-  font-size: 0.7rem;
+  font-size: var(--type-control-s);
   line-height: 1.25;
   text-align: center;
   color: hsl(var(--neutral-light) / 62%);

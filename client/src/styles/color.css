@@ -75,6 +75,19 @@
   --inset-m: calc(var(--inset-l) * 2.25 / 2.75);
   --inset-s: calc(var(--inset-l) * 1.85 / 2.75);
   --field-inset: var(--inset-l);
+
+  /* Type roles (design system, Type). Sizes only: each role's weight is set
+     where it is used. Fields stay at 1rem so an iPhone does not zoom in. */
+  --type-display: clamp(2rem, 8vw, 2.6rem);
+  --type-title: 1.5rem;
+  --type-heading: 1.1rem;
+  --type-body: 0.9rem;
+  --type-field: 1rem;
+  --type-control-l: 0.9rem;
+  --type-control-m: 0.8rem;
+  --type-control-s: 0.75rem;
+  --type-meta: 0.8rem;
+  --type-label: 0.7rem;
   --light-r: 6rem;
 
   /* Spacing rhythm: 4 to 12px inside a group, 24 to 48px between groups */

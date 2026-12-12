@@ -123,7 +123,7 @@ defineExpose({
   max-width: 8rem;
   margin: 0;
   color: hsl(var(--danger));
-  font-size: 0.75rem;
+  font-size: var(--type-meta);
   text-align: center;
 }
 

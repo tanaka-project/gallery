@@ -1573,7 +1573,7 @@ html.reduce-motion .dial-readout-enter-from, html.reduce-motion .dial-readout-le
 .share-result {
   margin: 0.25rem 0 0;
   color: hsl(var(--text-muted));
-  font-size: 0.85rem;
+  font-size: var(--type-body);
   text-align: center;
 }
 .post-info {
@@ -1587,7 +1587,7 @@ html.reduce-motion .dial-readout-enter-from, html.reduce-motion .dial-readout-le
 .post-info h2 {
   width: fit-content;
   margin-block: 0 0.9rem;
-  font-size: clamp(1.55rem, 5vw, 1.85rem);
+  font-size: var(--type-title);
 }
 a { color: inherit; }
 .detail-more {

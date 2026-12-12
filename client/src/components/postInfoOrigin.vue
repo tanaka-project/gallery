@@ -35,7 +35,7 @@ const createdLabel = computed(() => props.createdAt ? new Date(props.createdAt).
 }
 .origin-board img { align-self: center; width: 1.3rem; flex: none; }
 .origin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.origin-id { flex: none; color: hsl(var(--text-muted) / 70%); font-size: 0.8rem; font-weight: 700; }
+.origin-id { flex: none; color: hsl(var(--text-muted) / 70%); font-size: var(--type-meta); font-weight: 700; }
 .origin-board:is(:hover, :focus-visible) .origin-name { text-decoration: underline; }
-.origin-age { flex: none; color: hsl(var(--neutral-light)); font-size: 0.85rem; font-weight: 600; }
+.origin-age { flex: none; color: hsl(var(--neutral-light)); font-size: var(--type-meta); font-weight: 600; }
 </style>
