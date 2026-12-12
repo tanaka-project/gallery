@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import { reduceMotion, noMotion, lightingEnabled } from '@/modules/interfaceSettings'
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { computed, nextTick, onUnmounted, ref, shallowRef, toRef, useId, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { useEventListener, useMediaQuery } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 import DText from '@/components/dtext.vue'
 import Loader from '@/components/loader.vue'
 import TagGlyph from '@/components/tagGlyph.vue'
 import { galleryLink, wikiTitle, type AnyBoard } from '@/modules/boards'
 import { embeddedPosts, parseDText, wikiLinks, type Block } from '@/modules/dtext'
-import { easeInQuad, easeOutExpo, spring } from '@/modules/motion'
+import { easeInQuad } from '@/modules/motion'
 import type { Post } from '@/modules/safebooru'
 import { displayTag } from '@/modules/searchQuery'
-import { suspended } from '@/modules/shortcuts'
+import FloatingCard from './floatingCard.vue'
+import { glide } from '@/modules/floatingCard'
 import { isTagCategoryKnown, rememberTagCategory, tagCategoryKey } from '@/modules/tagCategories'
 import { useTagSearchLinks } from '@/modules/tagSearchLinks'
 import type { Artist } from '@/modules/artistLinks'
@@ -33,11 +34,13 @@ interface Loaded { page?: WikiPage; blocks: Block[]; posts: Map<number, Post>; a
 const pages = new Map<string, Promise<Loaded>>()
 const exampleLimit = 30
 
-const dialog = ref<HTMLDialogElement>()
+const surface = ref<InstanceType<typeof FloatingCard>>()
+const dialog = computed(() => surface.value?.element)
+const close = () => surface.value?.close()
 const titleId = useId()
 const route = useRoute()
 const links = useTagSearchLinks(toRef(props, 'boardKey'))
-const floating = useMediaQuery('(min-width: 1025px)')
+const floating = computed(() => surface.value?.floating)
 
 /** The tags read in this card, the shown one last; back steps down the list. */
 const trail = ref<{ title: string; category?: string; key: number }[]>([])
@@ -47,8 +50,6 @@ const status = ref<'loading' | 'ready' | 'missing' | 'error'>('loading')
 const loaded = shallowRef<Loaded>()
 const retry = ref(0)
 let open = false
-let closing = false
-let anchor: HTMLElement | undefined
 let entries = 0
 
 const aliases = computed(() => {
@@ -136,47 +137,7 @@ watch([current, retry], async ([entry]) => {
   }
 })
 
-// --- Placement --------------------------------------------------------------
-
-const margin = 12
-const gap = 14
-
-function area() {
-  const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 72
-  return { top: header + margin, bottom: window.innerHeight - margin, left: margin, right: window.innerWidth - margin }
-}
-
-/** Beside the tag column, level with the ?, kept inside the window. */
-function place() {
-  const element = dialog.value
-  if (!element) return
-  if (!floating.value || !anchor?.isConnected) {
-    element.style.removeProperty('left')
-    element.style.removeProperty('top')
-    element.style.removeProperty('max-height')
-    element.style.removeProperty('transform-origin')
-    return
-  }
-  const bounds = area()
-  element.style.maxHeight = `${bounds.bottom - bounds.top}px`
-  const mark = anchor.getBoundingClientRect()
-  const column = (anchor.closest('.post-info') ?? anchor).getBoundingClientRect()
-  const width = element.offsetWidth
-  const height = element.offsetHeight
-  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(Math.max(min, max), value))
-  const x = clamp(column.left - gap - width, bounds.left, bounds.right - width)
-  const markY = mark.top + mark.height / 2
-  // The title sits level with the tag; a tall page moves up to stay in view.
-  const y = clamp(markY - 36, bounds.top, bounds.bottom - height)
-  element.style.left = `${Math.round(x)}px`
-  element.style.top = `${Math.round(y)}px`
-  element.style.transformOrigin = `${Math.round(Math.min(width, mark.left - x))}px ${Math.round(clamp(markY - y, 16, height - 16))}px`
-}
-
-// --- Motion -----------------------------------------------------------------
-
-const arrive = spring(1, 170, 20, 0)
-const glide = spring(1, 220, 26, 0)
+const place = () => surface.value?.place()
 
 // Size and position changes animate `top` and `height`, read from layout:
 // the computed top and offsetHeight ignore the enter motion's scale and
@@ -193,7 +154,7 @@ function box(element: HTMLElement) {
 
 function settle() {
   const element = dialog.value
-  if (!element?.open || closing) return
+  if (!element?.open || surface.value?.closing()) return
   const moving = resizing && (resizing.playState === 'running' || resizing.playState === 'paused')
   const from = moving || !settled ? box(element) : settled
   resizing?.cancel()
@@ -256,80 +217,26 @@ async function go(direction: 1 | -1, update: () => void) {
   }, direction)
 }
 
-// The backdrop dims slowly behind the card and clears quicker than it came.
-function fadeBackdrop(element: HTMLElement, show: boolean) {
-  return element.animate({ opacity: show ? [0, 1] : [1, 0] }, {
-    duration: reduceMotion() ? 120 : show ? 420 : 180,
-    easing: show ? 'cubic-bezier(0.25, 0.1, 0.25, 1)' : easeInQuad,
-    fill: show ? 'none' : 'forwards',
-    pseudoElement: '::backdrop'
-  })
-}
-
-function enter() {
-  const element = dialog.value
-  if (!element) return
-  if (!noMotion()) fadeBackdrop(element, true)
-  place()
-  settled = box(element)
-  watchPage()
-  if (noMotion()) return
-  if (reduceMotion()) {
-    element.animate({ opacity: [0, 1] }, { duration: 140, easing: 'linear' })
-    return
-  }
-  if (floating.value) {
-    // Out of the ?, as the post details card comes out of its picture.
-    element.animate({ opacity: [0, 1] }, { duration: 260, easing: easeOutExpo })
-    element.animate({ translate: ['28px 0px', '0px 0px'], scale: [0.6, 1] }, arrive)
-    element.classList.remove('is-lit')
-    void element.offsetWidth
-    if (lightingEnabled()) element.classList.add('is-lit')
-  } else {
-    element.animate({ translate: ['0px 100%', '0px 0px'] }, glide)
-  }
-}
-
-async function close() {
-  const element = dialog.value
-  if (!element?.open || closing) return
-  closing = true
-  element.getAnimations({ subtree: true }).forEach((animation) => animation.cancel())
-  const motions = noMotion() ? [] : [fadeBackdrop(element, false)]
-  if (!reduceMotion()) {
-    const keyframes: PropertyIndexedKeyframes = floating.value
-      ? { opacity: [1, 0], translate: ['0px 0px', '18px 0px'], scale: [1, 0.8] }
-      : { translate: ['0px 0px', '0px 100%'] }
-    motions.push(element.animate(keyframes, { duration: floating.value ? 170 : 220, easing: easeInQuad, fill: 'forwards' }))
-  }
-  await Promise.all(motions.map((motion) => motion.finished.catch(() => {})))
-  element.close()
-}
-
 function closed() {
-  closing = false
   resizing = undefined
   settled = undefined
   dialog.value?.getAnimations({ subtree: true }).forEach((animation) => animation.cancel())
-  if (!open) return
   open = false
-  suspended.value--
 }
 
 // --- Opening and moving between pages ---------------------------------------
 
 async function show(tag: string, tagCategory: string | undefined, from: HTMLElement) {
-  anchor = from
   trail.value = [{ title: tag, category: tagCategory, key: ++entries }]
   const element = dialog.value
   if (!element || element.open || open) return
   open = true
-  suspended.value++
   // Placed once its content is drawn, so the first size is the real one.
   await nextTick()
   if (!open) return
-  element.showModal()
-  enter()
+  surface.value?.show(from, from.closest('.post-info'))
+  settled = box(element)
+  watchPage()
 }
 
 function readLinked(title: string) {
@@ -340,22 +247,6 @@ function back() {
   void go(-1, () => { trail.value = trail.value.slice(0, -1) })
 }
 
-// Esc and a click outside ask the dialog to close; it leaves with its motion.
-function cancel(event: Event) {
-  event.preventDefault()
-  void close()
-}
-
-// Safari has no closedby yet: a click on the backdrop lands on the dialog itself.
-function backdropClick(event: MouseEvent) {
-  const element = dialog.value
-  if (!element || event.target !== element || 'closedBy' in HTMLDialogElement.prototype) return
-  const rect = element.getBoundingClientRect()
-  const inside = rect.top <= event.clientY && event.clientY <= rect.bottom &&
-    rect.left <= event.clientX && event.clientX <= rect.right
-  if (!inside) void close()
-}
-
 useEventListener(window, 'resize', () => settle(), { passive: true })
 watch(floating, () => { settled = undefined; settle() })
 
@@ -363,7 +254,6 @@ watch(floating, () => { settled = undefined; settle() })
 watch(() => route.fullPath, () => dialog.value?.close())
 onUnmounted(() => {
   observer?.disconnect()
-  if (open) suspended.value--
   open = false
 })
 
@@ -371,16 +261,7 @@ defineExpose({ show })
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
-    class="tag-wiki glass-rim"
-    :class="{ 'is-floating': floating }"
-    closedby="any"
-    :aria-labelledby="titleId"
-    @cancel="cancel"
-    @close="closed"
-    @click="backdropClick"
-  >
+  <FloatingCard ref="surface" class="tag-wiki" :aria-labelledby="titleId" @dismissed="closed">
     <template v-if="current">
       <header class="wiki-head">
         <button
@@ -478,70 +359,10 @@ defineExpose({ show })
         ><img :src="boardIcon" alt="">View on {{ boardName }}</a>
       </footer>
     </template>
-  </dialog>
+  </FloatingCard>
 </template>
 
 <style scoped>
-.tag-wiki {
-  box-sizing: border-box;
-  width: min(40rem, 100vw);
-  max-width: none;
-  max-height: 88svh;
-  margin: auto auto 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-m) var(--radius-m) 0 0;
-  background: var(--fill-glass);
-  -webkit-backdrop-filter: var(--popout-filter);
-  backdrop-filter: var(--popout-filter);
-  box-shadow: var(--popout-shadow);
-  color: hsl(var(--neutral-light));
-  overflow: hidden;
-  overscroll-behavior: contain;
-  isolation: isolate;
-}
-.tag-wiki[open] { display: flex; flex-direction: column; }
-.tag-wiki::backdrop {
-  background: hsl(var(--compl-background) / 58%);
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-
-/* Desktop: a card beside the tag column, placed by script. */
-.tag-wiki.is-floating {
-  position: fixed;
-  inset: auto;
-  width: 30rem;
-  margin: 0;
-  border-radius: var(--radius-m);
-  will-change: translate, scale, opacity;
-}
-.tag-wiki.is-floating::backdrop { background: hsl(var(--compl-background) / 42%); }
-
-/* Light runs once across the glass from the side facing the ?, as on the
-   post details card. */
-.tag-wiki.is-floating::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: linear-gradient(270deg, hsl(var(--lux) / 0%) 30%, hsl(var(--lux) / 16%) 48%, hsl(var(--primary-light) / 10%) 54%, hsl(var(--lux) / 0%) 70%) no-repeat;
-  background-size: 260% 100%;
-  background-position: 100% 50%;
-  opacity: 0;
-  pointer-events: none;
-}
-.tag-wiki.is-floating.is-lit::before { animation: wiki-sheen 900ms var(--ease-out-soft) 80ms; }
-/* From the ? side leftward, starting and ending wholly outside the card;
-   the fade at both ends hides any rest. */
-@keyframes wiki-sheen {
-  0% { opacity: 0; background-position: -20% 50%; }
-  12% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { opacity: 0; background-position: 120% 50%; }
-}
-
 .wiki-head {
   display: flex;
   align-items: center;
@@ -614,5 +435,5 @@ defineExpose({ show })
 .wiki-external { min-width: 0; margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis; }
 .tag-wiki.is-floating .wiki-actions { padding-block-end: 1rem; }
 
-html.reduce-motion .tag-wiki.is-floating.is-lit::before { animation: none; }
+
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reduceMotion, noMotion, lightingEnabled } from '@/modules/interfaceSettings'
+import { reduceMotion, noMotion } from '@/modules/interfaceSettings'
 import { ageOf } from '@/modules/age'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
@@ -7,7 +7,9 @@ import type { PeekTarget } from '@/modules/postPeek'
 import { boardLabel } from '@/modules/boards'
 import { tagCategories } from '@/modules/tagCategories'
 import { displayTag } from '@/modules/searchQuery'
-import { easeInQuad, easeOutExpo, spring, stopMotion } from '@/modules/motion'
+import { easeInQuad, easeOutExpo, stopMotion } from '@/modules/motion'
+import FloatingCard from './floatingCard.vue'
+import { cardEnter, glide, placeFor, pushes, type Placement, type Side } from '@/modules/floatingCard'
 import scoreIcon from '@/assets/gallery/score.svg'
 import sourceIcon from '@/assets/gallery/source.svg'
 
@@ -17,9 +19,9 @@ import sourceIcon from '@/assets/gallery/source.svg'
 // the next tile. Screen readers hear the tile's own description instead.
 const props = defineProps<{ target?: PeekTarget }>()
 
-const card = ref<HTMLElement>()
+const surface = ref<InstanceType<typeof FloatingCard>>()
+const card = computed(() => surface.value?.peekElement)
 const shown = ref<PeekTarget>()
-type Side = 'below' | 'above' | 'right' | 'left'
 const side = ref<Side>('below')
 
 // --- Content ----------------------------------------------------------------
@@ -78,43 +80,9 @@ const family = computed(() => {
 
 // --- Placement --------------------------------------------------------------
 
-const margin = 12
-const gap = 10
-
-function bounds() {
-  // The desktop header is fixed over the top of the page.
-  return { top: window.innerWidth > 1024 ? 84 : margin, bottom: window.innerHeight - margin, left: margin, right: window.innerWidth - margin }
-}
-
 /** The tile's picture as drawn, lift included. */
 function anchorRect(element: HTMLElement) {
   return (element.querySelector('.post-frame') ?? element).getBoundingClientRect()
-}
-
-interface Placement { x: number; y: number; side: Side; originX: number; originY: number }
-
-function placeFor(element: HTMLElement, width: number, height: number, touch = false): Placement {
-  const tile = anchorRect(element)
-  const area = bounds()
-  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(Math.max(min, max), value))
-  const centreX = clamp(tile.left + tile.width / 2 - width / 2, area.left, area.right - width)
-  const alongY = clamp(tile.top, area.top, area.bottom - height)
-  const options = ([
-    { side: 'below', x: centreX, y: tile.bottom + gap, room: area.bottom - tile.bottom - gap - height },
-    { side: 'above', x: centreX, y: tile.top - gap - height, room: tile.top - gap - height - area.top },
-    { side: 'right', x: tile.right + gap, y: alongY, room: area.right - tile.right - gap - width },
-    { side: 'left', x: tile.left - gap - width, y: alongY, room: tile.left - gap - width - area.left }
-  ] as const).map((option) => ({ ...option, side: option.side as Side }))
-  // Under a finger the hand covers what lies below the tile: above comes first.
-  if (touch) options.unshift(...options.splice(1, 1))
-  const fitting = options.find((option) => option.room >= 0)
-  const best = fitting ?? options.reduce((a, b) => (b.room > a.room ? b : a))
-  const x = clamp(best.x, area.left, area.right - width)
-  const y = clamp(best.y, area.top, area.bottom - height)
-  // The card grows from the point of its edge nearest the picture.
-  const originX = best.side === 'right' ? 0 : best.side === 'left' ? width : clamp(tile.left + tile.width / 2 - x, 16, width - 16)
-  const originY = best.side === 'below' ? 0 : best.side === 'above' ? height : clamp(tile.top + tile.height / 2 - y, 16, height - 16)
-  return { x, y, side: best.side, originX, originY }
 }
 
 let placed: Placement | undefined
@@ -133,15 +101,11 @@ function place(element: HTMLElement, target: PeekTarget) {
   // An anchor out of the page measures as an empty box at 0,0; the card keeps
   // its place and goes with it instead (see modules/postPeek.ts).
   if (!target.element.isConnected) return
-  apply(element, placeFor(target.element, element.offsetWidth, element.offsetHeight, target.source === 'touch'))
+  apply(element, placeFor(anchorRect(target.element), element.offsetWidth, element.offsetHeight, target.source === 'touch' ? 'touch' : 'mouse'))
 }
 
 // --- Motion -----------------------------------------------------------------
 
-const arrive = spring(1, 170, 20, 0)
-const glide = spring(1, 220, 26, 0)
-const pushes: Record<Side, [number, number]> = { below: [0, -1], above: [0, 1], right: [-1, 0], left: [1, 0] }
-/** Toward the picture, in pixels. */
 function towardTile(distance: number) {
   const [x, y] = pushes[side.value]
   return `${x * distance}px ${y * distance}px`
@@ -154,18 +118,7 @@ function enter(el: Element, done: () => void) {
   if (!element.matches(':popover-open')) element.showPopover?.()
   if (shown.value) place(element, shown.value)
   stopMotion(element)
-  if (noMotion()) return done()
-  if (reduceMotion()) {
-    element.animate({ opacity: [0, 1] }, { duration: 140, easing: 'linear' }).finished.then(done, done)
-    return
-  }
-  // Out of the picture's edge: a short travel and a spring in scale, with a
-  // pass of light across the glass once it lands.
-  element.animate({ opacity: [0, 1] }, { duration: 260, easing: easeOutExpo })
-  element.animate({ translate: [towardTile(28), '0px 0px'], scale: [0.6, 1] }, arrive).finished.then(done, done)
-  element.classList.remove('is-lit')
-  void element.offsetWidth
-  if (lightingEnabled()) element.classList.add('is-lit')
+  cardEnter(element, towardTile(28), done)
 }
 
 function leave(el: Element, done: () => void) {
@@ -215,7 +168,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 <template>
   <Teleport to="body">
     <Transition :css="false" @enter="enter" @leave="leave">
-      <div v-if="post" ref="card" class="post-peek glass-rim" :class="`from-${side}`" popover="manual" aria-hidden="true">
+      <FloatingCard v-if="post" ref="surface" peek class="post-peek" :class="`from-${side}`">
         <div class="peek-body">
           <header class="peek-head">
             <strong class="peek-id">#{{ post.id }}</strong>
@@ -251,7 +204,7 @@ useEventListener(window, 'resize', follow, { passive: true })
             <span v-if="source" class="peek-source">{{ source }}<img :src="sourceIcon" alt=""></span>
           </footer>
         </div>
-      </div>
+      </FloatingCard>
     </Transition>
   </Teleport>
 </template>
@@ -269,52 +222,12 @@ useEventListener(window, 'resize', follow, { passive: true })
   height: auto;
   width: min(19rem, calc(100vw - 24px));
   padding: var(--space-3) var(--space-4) var(--space-3);
-  border-radius: var(--radius-m);
-  background: var(--fill-glass);
-  -webkit-backdrop-filter: var(--popout-filter);
-  backdrop-filter: var(--popout-filter);
-  box-shadow: var(--popout-shadow);
-  color: hsl(var(--neutral-light));
   font-size: var(--type-meta);
   line-height: 1.4;
   pointer-events: none;
   isolation: isolate;
   overflow: hidden;
   will-change: translate, scale, opacity;
-}
-
-/* Light runs once along the glass as the card lands, from the side facing
-   the picture: the light of the hour, not a line. */
-.post-peek::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: linear-gradient(var(--sheen-angle, 180deg), hsl(var(--lux) / 0%) 30%, hsl(var(--lux) / 16%) 48%, hsl(var(--primary-light) / 10%) 54%, hsl(var(--lux) / 0%) 70%) no-repeat;
-  background-size: 100% 260%;
-  background-position: 50% 100%;
-  opacity: 0;
-  pointer-events: none;
-}
-.post-peek.from-above { --sheen-angle: 0deg; }
-.post-peek.from-right { --sheen-angle: 90deg; }
-.post-peek.from-left { --sheen-angle: 270deg; }
-.post-peek.from-right::before, .post-peek.from-left::before { background-size: 260% 100%; background-position: 100% 50%; }
-/* The band travels away from the picture and starts and ends wholly outside
-   the card (at 260 %, 120 % and -20 % put it past either edge); the fade at
-   both ends hides any rest. */
-.post-peek { --sheen-from: 50% 120%; --sheen-to: 50% -20%; }
-.post-peek.from-above { --sheen-from: 50% -20%; --sheen-to: 50% 120%; }
-.post-peek.from-right { --sheen-from: 120% 50%; --sheen-to: -20% 50%; }
-.post-peek.from-left { --sheen-from: -20% 50%; --sheen-to: 120% 50%; }
-.post-peek.is-lit::before { animation: peek-sheen 900ms var(--ease-out-soft) 80ms; }
-
-@keyframes peek-sheen {
-  0% { opacity: 0; background-position: var(--sheen-from); }
-  12% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { opacity: 0; background-position: var(--sheen-to); }
 }
 
 .peek-body {
@@ -441,5 +354,5 @@ useEventListener(window, 'resize', follow, { passive: true })
   margin-inline-start: auto;
 }
 
-html.reduce-motion .post-peek.is-lit::before { animation: none; }
+
 </style>

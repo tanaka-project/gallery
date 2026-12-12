@@ -13,6 +13,7 @@ import type { ActionId } from '@/modules/postViewer'
 defineProps<{
   /** The buttons to draw, in order. */
   ids: ActionId[]
+  preview?: boolean
   postId: number
   boardKey: string
   boardName: string
@@ -42,7 +43,7 @@ defineExpose({
       <button v-if="action === 'share'" type="button" class="tile-action" data-tip="Share" data-shortcut="post-link" :aria-keyshortcuts="ariaKeys('post-link')" @click="$emit('share')"><img :src="shareIcon" alt=""> Share</button>
       <template v-else-if="action === 'album'">
         <AddToAlbum
-          v-if="auth.user"
+          v-if="auth.user && !preview"
           :ref="(control) => { albumControl = (control ?? undefined) as unknown as AlbumControl | undefined }"
           :key="`${auth.user.id}:${boardKey}:${postId}`"
           :board="boardKey"
@@ -53,7 +54,7 @@ defineExpose({
       </template>
       <div v-else-if="action === 'favorite'" class="favorite-dock">
         <ProfileFavorite
-          v-if="auth.user"
+          v-if="auth.user && !preview"
           :ref="(control) => { favoriteControl = (control ?? undefined) as unknown as FavoriteControl | undefined }"
           :key="`favorite:${auth.user.id}:${boardKey}:${postId}`"
           :board="boardKey"

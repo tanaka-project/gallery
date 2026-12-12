@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   actions, commentaryOpen, commentaryOriginal, factsMode, infoBlocks,
   infoSide, originalFirst, relationsMode, resetPostViewer, stageGlow,
-  swipeNavigation, tagOrder, tagSearchTools, visibleActions,
+  swipeNavigation, tagOrder, tagSearchTools,
   wheelZoom, zoomDial
 } from '@/modules/postViewer'
 import { controls } from '@/modules/controls'
@@ -13,17 +13,9 @@ import { tagCategories } from '@/modules/tagCategories'
 import ViewerOrder from './viewerOrder.vue'
 import sample from '@/assets/tanaka.webp'
 import { ambientGlow } from '@/modules/ambient'
-import { useMediaQuery } from '@vueuse/core'
-import { springEnter, springLeave, stopMotion } from '@/modules/motion'
-import { suspended } from '@/modules/shortcuts'
-import share from '@/assets/gallery/share.svg'
-import album from '@/assets/gallery/album.svg'
-import favorite from '@/assets/favorite-heart.svg'
-import copyImage from '@/assets/gallery/copy-image.svg'
-import copyLink from '@/assets/gallery/copy-link.svg'
-import arrow from '@/assets/gallery/chevron.svg'
+import { useMediaQuery, useResizeObserver } from '@vueuse/core'
+import FloatingCard from './floatingCard.vue'
 
-const icons = { share, album, favorite, 'copy-image': copyImage, 'copy-link': copyLink }
 const labels = {
   stage: 'Stage', actions: 'Actions', navigation: 'Navigation',
   information: 'Information', relations: 'Related', tags: 'Tags'
@@ -44,35 +36,36 @@ watch(stageGlow, enabled => {
 }, { immediate: true })
 const mobile = ref(useMediaQuery('(max-width: 800px)').value)
 const confirming = ref(false)
-const dialog = ref<HTMLDialogElement>()
+const card = ref<InstanceType<typeof FloatingCard>>()
+const preview = ref<HTMLElement>()
 type Panel = keyof typeof labels
 const panel = computed(() => Object.hasOwn(labels, path.panel.value) ? path.panel.value as Panel : undefined)
 const edit = (key?: Panel) => router.replace(settingsLink('viewer', key))
-let opened = false
-function release() {
-  if (opened) suspended.value--
-  opened = false
+const selectedBlock = ref<HTMLElement>()
+function revealBlock() {
+  const block = selectedBlock.value
+  const surface = card.value
+  if (!block || !surface?.element?.open || surface.closing()) return
+  if (surface.floating) return surface.place()
+
+  // Leave the selected block above the sheet, including the last block.
+  const rect = block.getBoundingClientRect()
+  const space = innerHeight - surface.element.offsetHeight - 16
+  const top = Math.max(12, Math.min(rect.top, space - rect.height))
+  window.scrollBy({ top: rect.top - top, behavior: 'instant' })
 }
-watch([dialog, panel], ([el, key]) => {
-  if (!el) return
-  if (key && !opened) {
-    opened = true
-    suspended.value++
-    el.showModal()
-    springEnter(el, () => {})
-  } else if (!key && opened) {
-    stopMotion(el)
-    el.close()
-    release()
-  }
+watch([card, panel], ([surface, key]) => {
+  if (!surface) return
+  selectedBlock.value = preview.value?.querySelector<HTMLElement>('[data-block="' + key + '"]') ?? undefined
+  if (!key) return surface.element?.close()
+  const block = selectedBlock.value
+  if (surface.floating) block?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  surface.show(block)
+  revealBlock()
 }, { flush: 'post' })
-onBeforeUnmount(() => {
-  if (dialog.value) stopMotion(dialog.value)
-  release()
-})
-function close() {
-  if (dialog.value) springLeave(dialog.value, () => { void edit() })
-}
+useResizeObserver(selectedBlock, revealBlock)
+useResizeObserver(() => card.value?.element, revealBlock)
+const close = () => card.value?.close()
 function hideBlock() {
   infoBlocks.value = infoBlocks.value.map(item => item.id === panel.value ? { ...item, visible: false } : item)
   close()
@@ -80,7 +73,7 @@ function hideBlock() {
 </script>
 
 <template>
-  <section aria-label="Post viewer">
+  <section aria-label="Post viewer" :class="{ editing: panel }">
     <div class="page-title-row">
       <h2 class="section-title">Post viewer</h2>
       <button v-if="!confirming" class="button button-m button-quiet" @click="confirming = true">Reset viewer</button>
@@ -99,42 +92,17 @@ function hideBlock() {
       </div>
     </div>
     <p class="page-subtitle">Select a block to edit it. Drag the handles to reorder blocks on both devices.</p>
-    <div class="preview" :class="[mobile ? 'below' : infoSide, { mobile }]">
-      <button class="stage" aria-label="Edit Stage" @click="edit('stage')">
+    <div ref="preview" class="preview" :class="[mobile ? 'below' : infoSide, { mobile }]">
+      <button class="stage" data-block="stage" :class="{ selected: panel === 'stage' }" aria-label="Edit Stage" @click="edit('stage')">
         <i v-if="stageGlow" class="ambient" :style="{ background: ambient }" />
         <img :src="sample" alt="">
         <span>Stage <Icon name="page-preferences" size="1rem" /></span>
         <small v-if="zoomDial">100%</small>
       </button>
-      <ViewerBlockList :labels="labels" @edit="edit">
-        <template #default="{ id }">
-          <span v-if="id === 'actions'" class="tiles">
-            <span v-for="action in visibleActions" :key="action" class="tile">
-              <img :src="icons[action]" alt="">{{ actionLabels[action] }}
-            </span>
-            <span v-if="!visibleActions.length">No actions shown</span>
-          </span>
-          <span v-else-if="id === 'navigation'" class="steps">
-            <img :src="arrow" alt=""><i class="line" /> 3 / 8 <img :src="arrow" alt="">
-          </span>
-          <span v-else-if="id === 'information'" class="copy">
-            <i class="line heading" />
-            <i v-for="n in commentaryOpen ? 5 : 2" :key="n" class="line" />
-            <i class="facts" :class="{ expanded: factsMode === 'always' }" />
-          </span>
-          <span v-else-if="id === 'relations'" class="related" :class="relationsMode">
-            <i v-for="n in 4" :key="n" />
-          </span>
-          <span v-else class="tags">
-            <span v-for="(key, n) in tagOrder" :key="key" :class="'tag-' + key">
-              <i :style="{ width: (2.5 + n * 1.7 % 3) + 'rem' }" /><b v-if="tagSearchTools">±</b>
-            </span>
-          </span>
-        </template>
-      </ViewerBlockList>
+      <ViewerBlockList :labels="labels" :selected="panel" @edit="edit" />
     </div>
-    <dialog ref="dialog" class="popover" aria-labelledby="block-title" @cancel.prevent="close"
-      @click.self="close" @keydown.stop>
+    <FloatingCard ref="card" class="viewer-card" aria-labelledby="block-title"
+      @dismissed="panel && edit()" @keydown.stop>
       <div v-if="panel" class="body">
         <header class="row">
           <h2 id="block-title" class="section-title">{{ labels[panel] }}</h2>
@@ -189,7 +157,7 @@ function hideBlock() {
           <button v-if="panel !== 'stage'" class="button button-quiet button-danger" @click="hideBlock">Hide {{ labels[panel] }}</button>
         </div>
       </div>
-    </dialog>
+    </FloatingCard>
   </section>
 </template>
 
@@ -224,7 +192,7 @@ function hideBlock() {
   overflow: hidden;
   isolation: isolate;
 }
-.stage:hover { outline: 2px solid hsl(var(--primary-light)); }
+.stage:is(:hover, .selected) { outline: 2px solid hsl(var(--primary-light)); }
 .stage img { width: 90%; max-height: 32rem; object-fit: contain; }
 .below .stage img { max-height: 20rem; }
 .ambient {
@@ -250,30 +218,23 @@ function hideBlock() {
 }
 .stage span { top: 0.65rem; left: 0.65rem; }
 .stage small { bottom: 0.65rem; right: 0.65rem; }
-.tiles, .steps, .related, .tags { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-.tile, .steps img, .related i, .facts, .line {
-  background: var(--fill-tonal);
-  border-radius: 0.55rem;
+.preview:not(.below) .stage {
+  position: sticky;
+  top: calc(var(--header-height) + 1rem);
+  align-self: start;
+  height: min(65vh, 36rem);
 }
-.tile { display: grid; justify-items: center; gap: 0.3rem; padding: 0.55rem 0.2rem; flex: 1 1 4rem; font-size: 0.72rem; font-weight: 700; }
-.tile img { height: 1.25rem; width: 1.25rem; }
-.steps { font-size: 0.8rem; font-weight: 700; }
-.steps img { width: 2rem; height: 2rem; padding: 0.55rem; border-radius: 50%; }
-.steps img:last-child { transform: rotate(180deg); }
-.copy { display: grid; gap: 0.45rem; }
-.line { height: 0.4rem; flex: 1; }
-.line.heading { height: 0.75rem; width: 60%; margin-bottom: 0.25rem; }
-.line:nth-last-child(2) { width: 72%; }
-.facts { height: 1.25rem; width: 40%; margin-top: 0.25rem; }
-.expanded { width: 100%; height: 3rem; }
-.related i { width: 2.5rem; aspect-ratio: 1; }
-.graph i:first-child { margin-right: 1.2rem; position: relative; }
-.graph i:first-child::after { content: ''; position: absolute; top: 50%; left: 100%; width: 1.6rem; height: 2px; background: var(--fill-tonal); }
-.tags span { display: flex; align-items: center; gap: 0.2rem; font-size: 0.8rem; }
-.tags i { background: currentColor; height: 0.48rem; opacity: 0.72; border-radius: 1rem; }
-dialog { width: min(28rem, calc(100vw - 2rem)); max-height: 85dvh; padding: 0; border: 0; color: inherit; }
-dialog::backdrop { background: hsl(var(--surface-sunken) / 48%); }
-.body { padding: 1.25rem; }
+.viewer-card { --card-width: 25rem; --card-dim: 12%; --sheet-height: 53dvh; }
+@media (max-width: 1024px) {
+  .editing { padding-bottom: 55dvh; }
+  .preview:not(.below) .stage { position: relative; top: auto; height: 38dvh; }
+}
+.body {
+  padding: 1.25rem;
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 header { margin-bottom: 1rem; }
 h2, h3 { margin: 0; }
 h3 { font-size: 1rem; }

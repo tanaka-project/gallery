@@ -4,7 +4,7 @@ import { useEventListener } from '@vueuse/core'
 import { infoBlocks, visibleInfoBlocks, type InfoBlockId } from '@/modules/postViewer'
 import { announce } from '@/modules/shortcuts'
 
-const props = defineProps<{ labels: Record<InfoBlockId, string> }>()
+const props = defineProps<{ labels: Record<InfoBlockId, string>; selected?: string }>()
 const emit = defineEmits<{ edit: [id: InfoBlockId] }>()
 const list = ref<HTMLElement>()
 const blocks = visibleInfoBlocks
@@ -86,12 +86,12 @@ onBeforeUnmount(cancel)
 <template>
   <div class="column">
     <div ref="list" class="blocks" :class="{ dragging: drag }">
-      <div v-for="({ id }, i) in blocks" :key="id" class="block" :class="{ lifted: drag?.from === i }"
+      <div v-for="({ id }, i) in blocks" :key="id" class="block" :data-block="id" :class="{ lifted: drag?.from === i, selected: selected === id }"
         :style="{ translate: '0 ' + (shift(i) || 0) + 'px' }">
         <button class="edit" :aria-label="'Edit ' + labels[id]" @click="emit('edit', id)">
-          <span class="caption">{{ labels[id] }} <Icon name="page-preferences" size="1rem" /></span>
-          <slot :id="id" />
+          <span class="caption"><span :class="{ 'grad-type': !['actions', 'navigation'].includes(id) }">{{ id === 'relations' ? 'Related posts' : labels[id] }}</span> <Icon name="page-preferences" size="1rem" /></span>
         </button>
+        <ViewerBlockSample :id="id" />
         <button v-if="blocks.length > 1" class="grip" :aria-label="'Move ' + labels[id]"
           data-tip="Drag or use the up and down arrows"
           @pointerdown="start($event, i)" @pointermove="drag && drag.pointer === $event.pointerId && (drag.y = $event.clientY)"
@@ -116,17 +116,20 @@ onBeforeUnmount(cancel)
 <style scoped>
 .column { min-width: 0; }
 .blocks { display: grid; position: relative; gap: 0.5rem; }
-.block { position: relative; border-radius: var(--radius-s); background: hsl(var(--surface)); }
+.block { position: relative; border-radius: var(--radius-s); padding: 0.95rem; background: hsl(var(--surface) / 35%); }
 .dragging .block:not(.lifted) { transition: translate 180ms ease; }
 .lifted { z-index: 2; box-shadow: var(--shadow-float); }
 .edit, .grip {
   display: grid; background: none; border: 0; color: inherit; border-radius: inherit;
 }
-.edit { width: 100%; gap: 0.6rem; padding: 0.75rem; text-align: left; }
+.edit { width: 100%; padding: 0; text-align: left; margin-bottom: 0.85rem; }
+.edit::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 .caption { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; font-weight: 700; color: hsl(var(--text-muted)); }
-.grip { position: absolute; right: 0; top: 0; width: 2.75rem; height: 2.75rem; place-items: center; touch-action: none; cursor: grab; }
+.caption .grad-type { font-size: 1.4rem; }
+.grip { z-index: 2; position: absolute; right: 0; top: 0; width: 2.75rem; height: 2.75rem; place-items: center; touch-action: none; cursor: grab; }
 .grip:active { cursor: grabbing; }
-.block:is(:hover,:focus-within,.lifted) { outline: 2px solid hsl(var(--primary-light)); }
-.block:is(:hover,:focus-within,.lifted) .caption { color: hsl(var(--primary-text)); }
+.block:is(:hover,:focus-within,.lifted,.selected) { outline: 2px solid hsl(var(--primary-light)); }
+.block:is(:hover,:focus-within,.lifted,.selected) .edit::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.caption { color: hsl(var(--primary-text)); }
 .restore { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; font-size: 0.8rem; }
 </style>
