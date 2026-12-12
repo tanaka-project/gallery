@@ -150,6 +150,16 @@ const sort = ref<'newest' | 'oldest' | 'score'>('newest')
         <label class="check"><input type="checkbox"> Load original first</label>
         <label class="check"><input type="checkbox" disabled> Disabled</label>
       </div>
+      <div class="target-card cb-compare">
+        <code>Checkbox off: 0 today · 1 rim · 2 tonal · 3 ghost tick · 4 rim + tick on hover</code>
+        <div v-for="ground in ['page', 'panel']" :key="ground" class="cb-ground" :class="`cb-on-${ground}`">
+          <small>{{ ground }}</small>
+          <label v-for="variant in [0, 1, 2, 3, 4]" :key="variant" class="check" :class="`cb-${variant}`">
+            <input type="checkbox"> {{ variant }}
+          </label>
+          <label class="check cb-4"><input type="checkbox" checked> on</label>
+        </div>
+      </div>
       <div class="target-card">
         <code>RadioList</code>
         <RadioList
@@ -167,6 +177,33 @@ const sort = ref<'newest' | 'oldest' | 'score'>('newest')
 </template>
 
 <style scoped>
+/* Checkbox variants for the unchecked box (review 2026-12-13). */
+.cb-compare { grid-column: 1 / -1; }
+.cb-ground { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); padding: var(--space-3) var(--space-4); border-radius: var(--radius-m); }
+.cb-ground small { min-width: 3rem; color: hsl(var(--text-muted)); }
+.cb-on-page { background: var(--sky); }
+.cb-on-panel { background: hsl(var(--surface)); }
+.cb-1 input:not(:checked),
+.cb-4 input:not(:checked) {
+  box-shadow: var(--sunk), inset 0 0 0 1.5px hsl(var(--neutral-light) / 22%);
+}
+.cb-2 input:not(:checked) {
+  background: var(--tick) center / 0 no-repeat, linear-gradient(var(--fill-tonal), var(--fill-tonal));
+}
+.cb-3 input:not(:checked) {
+  background: var(--tick) center / 72% no-repeat, linear-gradient(var(--fill-track), var(--fill-track));
+  background-blend-mode: normal;
+}
+.cb-3 input:not(:checked),
+.cb-4 input:not(:checked):hover {
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.18)' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
+}
+.cb-3 input:not(:checked):hover {
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.4)' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
+}
+.cb-4 input:not(:checked):hover {
+  background: var(--tick) center / 72% no-repeat, linear-gradient(var(--fill-track), var(--fill-track));
+}
 .target {
   margin-block-end: 3rem;
   scroll-margin-top: 12rem;
