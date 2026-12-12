@@ -237,7 +237,9 @@ Which control fits which job. All are **D** unless marked **R**.
   for a description (offline mode, sort order). Size m for rows with a
   description, s for one-line options in a dense panel (the search sort). Rows are core rows; one
   vertical pill track runs along their start, and choosing slides a sunset
-  ball to that row. The track and ball sit above the rows' spotlight. Built
+  ball to that row. The rows are plain text, not lit rows: unchosen labels
+  are muted, the chosen one ink, and hovering a row shows where the ball
+  would go (a ghost ball, or the ball stretching toward it; under review). Built
   on real inputs through the label.
 - **Checkbox** (the native input, styled in base.css; `.check` is its label). Round, about 1.35rem, on the track fill, sunk (`--sunk`) with a light
   rim so an empty box reads on a dark page; a faint tick fades in on hover.
