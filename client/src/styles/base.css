@@ -126,9 +126,10 @@ button:disabled {
   margin: 0;
 }
 
+/* A label sits closer to its field than to anything else around it. */
 .field {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-1);
   min-width: 0;
   color: hsl(var(--text-muted));
   font-size: 0.8rem;

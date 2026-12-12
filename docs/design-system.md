@@ -93,6 +93,9 @@ One family, Sora (variable, 400–800). Nine roles:
   indents its label by it, and a hint under a field uses it as its margin.
   A wrapper around a field inside `.field` (a unit suffix) takes
   `.field-box`.
+- **R** A label belongs to its control by proximity: it sits `--space-1`
+  from the control, and the control's group keeps at least `--space-3` from
+  anything else, so the label never reads as loose text in the layout.
 - **D** A sunken panel that holds only fields and buttons gets its label
   above it, outside, so every corner holds a control and stays concentric.
   A panel that mixes text and controls is fine; its text follows the two
