@@ -137,15 +137,24 @@ button:disabled {
   text-align: start;
 }
 
-/* The label sits at the field's text inset; the field itself reaches back to
-   the edge. A wrapper around a field (a unit suffix) takes .field-box. */
-.field:has(> :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea, .field-box)) {
+/* The label sits at the text inset of its control's size; the control
+   itself reaches back to the edge. A wrapper around a field (a unit suffix)
+   takes .field-box. .field-m and .field-s hold controls of those sizes. */
+.field:has(> :where(input:not([type='checkbox'], [type='radio']), select, textarea, .field-box, .segmented)) {
   padding-inline: var(--field-inset);
 }
 
-.field > :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea, .field-box) {
+.field > :where(input:not([type='checkbox'], [type='radio']), select, textarea, .field-box, .segmented) {
   width: auto;
   margin-inline: calc(-1 * var(--field-inset));
+}
+
+.field-m {
+  --field-inset: var(--inset-m);
+}
+
+.field-s {
+  --field-inset: var(--inset-s);
 }
 
 .check {

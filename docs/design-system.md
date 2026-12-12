@@ -88,11 +88,14 @@ One family, Sora (variable, 400–800). Nine roles:
   an icon button beside a text button, a filled control beside a quiet one.
 - **R** Text lines up with text. Text that belongs to a control (a field's
   label, help, hint or error, a group's label) starts where the text inside
-  the control starts, not at the control's edge. For fields that inset is
-  `--field-inset` (0.9rem from the outer edge): fields pad by it, `.field`
-  indents its label by it, and a hint under a field uses it as its margin.
-  A wrapper around a field inside `.field` (a unit suffix) takes
-  `.field-box`.
+  the control starts, not at the control's edge. That inset belongs to the
+  control's size: `--inset-l` 0.9rem, `--inset-m` and `--inset-s` scaled by
+  height. Fields pad by it; `.field` indents the label of any control it
+  holds (field, segmented, slider) by it, so every label in a form shares
+  one line; a hint under a field uses it as its margin. `.field-m` and
+  `.field-s` hold smaller controls; a wrapper around a field inside
+  `.field` (a unit suffix) takes `.field-box`. Buttons keep their own
+  padding: their text is centred.
 - **R** A label belongs to its control by proximity: it sits `--space-1`
   from the control, and the control's group keeps at least `--space-3` from
   anything else, so the label never reads as loose text in the layout.

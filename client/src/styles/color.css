@@ -60,10 +60,13 @@
   --size-s: 1.85rem;
   --size-tile: 4.65rem;
 
-  /* From a field's outer edge to its text. Text that belongs to a field (its
-     label, help, error) starts at the same inset, so it lines up with the
-     text inside the field, not with the field's edge. */
-  --field-inset: 0.9rem;
+  /* From a pill control's outer edge to its text, per control size. Text
+     that belongs to a control (its label, help, error) starts at the same
+     inset, so it lines up with the text inside a field, not with its edge. */
+  --inset-l: 0.9rem;
+  --inset-m: calc(var(--inset-l) * 2.25 / 2.75);
+  --inset-s: calc(var(--inset-l) * 1.85 / 2.75);
+  --field-inset: var(--inset-l);
   --light-r: 6rem;
 
   /* Spacing rhythm: 4 to 12px inside a group, 24 to 48px between groups */
