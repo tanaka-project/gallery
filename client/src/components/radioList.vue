@@ -162,7 +162,8 @@ onBeforeUnmount(() => observer?.disconnect())
   z-index: 1;
   width: var(--ball);
   border-radius: 999px;
-  background: var(--fill-tint);
+  background: var(--fill-track);
+  box-shadow: var(--sunk);
   pointer-events: none;
 }
 

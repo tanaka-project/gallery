@@ -54,6 +54,9 @@
   --lit-hi: hsl(0deg 0% 100% / 38%);
   --lit-lip: hsl(355deg 55% 38% / 30%);
   --lit-drop: hsl(var(--primary-dark) / 70%);
+  /* Sunk: the opposite of a raised glass card. A well pressed into the
+     surface, shaded along its top and lit along its bottom edge. */
+  --sunk: inset 0 1px 2px hsl(0deg 0% 0% / 38%), inset 0 0.15rem 0.4rem hsl(0deg 0% 0% / 18%), inset 0 -1px 0 hsl(var(--neutral-light) / 9%);
   --lit: inset 0 1px 0 var(--lit-hi), inset 0 -1px 0 var(--lit-lip), 0 0.45rem 1.1rem -0.35rem var(--lit-drop);
   --lit-inverted-lip: hsl(30deg 20% 70% / 60%);
   --lit-inverted-drop: hsl(355deg 60% 30% / 45%);

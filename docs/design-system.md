@@ -156,6 +156,8 @@ One family, Sora (variable, 400–800). Nine roles:
   1. Surface: cards, lists, settings panels. `--surface`, no border,
      `--radius-m`.
   2. Sunken, inside a surface: tracks, fields, nested panels. `--fill-track`.
+     Wells that hold a value (the checkbox, the radio and slider tracks)
+     are also pressed in with `--sunk`, the opposite of raised glass.
   3. Float: popouts, dialogs, menus, the palette, floating controls. Glass
      (`--fill-glass`, the popout blur, the rim light), `--radius-m`.
 - **D** Glass is for what floats over scrolling content or a picture: the
@@ -237,7 +239,7 @@ Which control fits which job. All are **D** unless marked **R**.
   vertical pill track runs along their start, and choosing slides a sunset
   ball to that row. The track and ball sit above the rows' spotlight. Built
   on real inputs through the label.
-- **Checkbox** (the native input, styled in base.css; `.check` is its label). Round, about 1.35rem, on the wine tint (`--fill-tint`); checked fills
+- **Checkbox** (the native input, styled in base.css; `.check` is its label). Round, about 1.35rem, on the track fill, sunk (`--sunk`); checked fills
   with the sunset and draws a tick. For an item in a list that is in or out
   (show a block, remember me), where a switch would read as a setting. Built
   on real inputs through the label.
@@ -259,7 +261,7 @@ Which control fits which job. All are **D** unless marked **R**.
 - **Slider** (`RangeSlider`, `components/rangeSlider.vue`; **R** that native
   ranges are not used). `live` reports the value while it moves, for a
   preview that follows it (the gallery grid). A custom
-  `role=slider`: a 1.35rem pill track on the wine tint, like the radios' track; a sunset fill grows from the start to
+  `role=slider`: a 1.35rem pill track, sunk like the radios' track; a sunset fill grows from the start to
   the value with a round end, and at the minimum it is the radio's ball. No
   visible thumb. Optional step dots on the centre line, lighter under the
   fill; the dot at the value stays visible, white and 1.6× larger. Dragging

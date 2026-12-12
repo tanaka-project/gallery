@@ -189,7 +189,8 @@ onBeforeUnmount(stop)
   position: relative;
   height: var(--end);
   border-radius: 999px;
-  background: var(--fill-tint);
+  background: var(--fill-track);
+  box-shadow: var(--sunk);
   cursor: pointer;
   touch-action: none;
   user-select: none;
