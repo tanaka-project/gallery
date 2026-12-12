@@ -58,11 +58,10 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
     </div>
     <div class="header-start">
     <div class="tanaka-floating-pill tanaka-floating-pill-flex-layout">
-      <div v-thumb="'.mode-toggle-active'" class="tanaka-mode-toggles on-gradient">
+      <div v-thumb="'[aria-expanded=true], [aria-pressed=true]'" class="tanaka-mode-toggles on-gradient">
         <button
           type="button"
-          class="button button-quiet mode-toggle-activatable"
-          :class="{ 'mode-toggle-active': uiState.mode == Mode.Home }"
+          class="button button-quiet button-icon"
           aria-label="Pinned searches"
           data-tip="Pinned searches"
           :aria-expanded="uiState.mode == Mode.Home"
@@ -72,9 +71,9 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         </button>
         <button
           type="button"
-          class="button button-quiet mode-toggle-activatable"
-          :class="{ 'mode-toggle-active': searchVisible }"
+          class="button button-quiet button-icon"
           :aria-expanded="route.name === 'posts' ? undefined : uiState.mode == Mode.Search"
+          :aria-pressed="route.name === 'posts' ? searchVisible : undefined"
           aria-label="Open search"
           data-tip="Search" data-shortcut="search"
           @click="toggleUi(Mode.Search)"
@@ -254,33 +253,10 @@ html.reduce-motion .header-back-leave-to {
 }
 
 .tanaka-mode-toggles {
-  gap: 0.15rem;
+  gap: var(--space-1);
   margin: 0.3rem;
   flex-wrap: nowrap;
   min-width: max-content;
-}
-
-.mode-toggle-activatable {
-  padding-inline: 0.85rem;
-}
-
-/* The open mode inverts on the pill, like a selection */
-.mode-toggle-active {
-  --_fill: hsl(var(--neutral-light));
-  --_layer: transparent;
-  --_lip: var(--lit-inverted-lip);
-  --_drop: var(--lit-inverted-drop);
-  color: hsl(var(--primary-dark));
-}
-
-.has-thumb > .mode-toggle-active {
-  --_fill: transparent;
-  --_lip: transparent;
-  --_drop: transparent;
-}
-
-.mode-toggle-active :deep(svg) {
-  filter: none;
 }
 
 .auth {

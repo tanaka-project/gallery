@@ -538,6 +538,30 @@ button:disabled {
   color: hsl(var(--primary-dark));
 }
 
+/* The open mode (a held-open popout, or the search panel shown in place) is
+   the inverted thumb too. It is the place you are, so it takes no hover
+   layer and no spotlight. */
+.on-gradient > :where(.button):is([aria-expanded='true'], [aria-pressed='true']) {
+  --_fill: hsl(var(--neutral-light));
+  --_hi: transparent;
+  --_layer: transparent;
+  --_halo: transparent;
+  --_lip: var(--lit-inverted-lip);
+  --_drop: var(--lit-inverted-drop);
+  --light-r: 0px;
+  color: hsl(var(--primary-dark));
+}
+
+.on-gradient.has-thumb > :where(.button):is([aria-expanded='true'], [aria-pressed='true']) {
+  --_fill: transparent;
+  --_lip: transparent;
+  --_drop: transparent;
+}
+
+.on-gradient > :where(.button):is([aria-expanded='true'], [aria-pressed='true']) svg {
+  filter: none;
+}
+
 /* The focus outline turns ink on the sunset, where primary-light vanishes. */
 .on-gradient :focus-visible {
   outline-color: hsl(var(--neutral-light));

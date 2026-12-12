@@ -318,7 +318,7 @@ onBeforeUnmount(() => {
       <PillContainer class="nav-pill" :active="dockMode">
         <PillItem :mode="Mode.Closed" class="pill-modes">
           <div class="tanaka-mode-toggles on-gradient">
-            <button type="button" class="button button-quiet button-icon" aria-label="Home menu" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
+            <button type="button" class="button button-quiet button-icon" aria-label="Home menu" :aria-expanded="uiState.mode === Mode.Home" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
               <Icon name="mode-home" />
             </button>
             <button
