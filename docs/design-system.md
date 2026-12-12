@@ -85,8 +85,10 @@ One family, Sora (variable, 400–800). Nine roles:
 - **R** Two round highlights never touch. Quiet icon buttons may sit tight,
   but then they form a **button group**: one shared pill with no fill, which
   shows only through hover and the spotlight, as one shape (move up and
-  down, previous and next). Filled buttons (tonal, glass) are always spaced
-  by the scale.
+  down, the add and exclude tools of a tag). Markup: `.button-group`
+  around `.button`s; only the group's ends are round, so neighbours join.
+  Filled buttons (tonal, glass) are always spaced by the scale, at least
+  `--space-1` (previous and next in post navigation, the wiki footer).
 - **R** Different kinds of control side by side keep a gap from the scale:
   an icon button beside a text button, a filled control beside a quiet one.
 - **R** Text lines up with text. Text that belongs to a control (a field's
@@ -155,7 +157,9 @@ One family, Sora (variable, 400–800). Nine roles:
   0. Page: the sky (`--sky`) with grain.
   1. Surface: cards, lists, settings panels. `--surface`, no border,
      `--radius-m`.
-  2. Sunken, inside a surface: tracks, fields, nested panels. `--fill-track`.
+  2. Sunken, inside a surface: tracks, fields, nested panels. `--fill-track`;
+     every track and field is pressed in with `--sunk` (segmented, StateSwitch,
+     slider, radio track, checkbox, fields).
      Wells that hold a value (the checkbox, the radio and slider tracks)
      are also pressed in with `--sunk`, the opposite of raised glass.
   3. Float: popouts, dialogs, menus, the palette, floating controls. Glass
@@ -268,7 +272,9 @@ Which control fits which job. All are **D** unless marked **R**.
 - **Fields** (**R** for the shape). Radius half the single-line height: one
   line is a pill, a field that grows becomes a rounded rectangle with the
   same radius, so a round button in its corner stays concentric. Text 1rem.
-  Inputs, textareas, the palette and the shortcut search all follow it.
+  A field is a well: track fill and `--sunk`. Inputs, textareas, the
+  palette (a pill set in the panel by `--space-2`, the panel concentric
+  with it) and the shortcut search all follow it.
 - **Slider** (`RangeSlider`, `components/rangeSlider.vue`; **R** that native
   ranges are not used). `live` reports the value while it moves, for a
   preview that follows it (the gallery grid). A custom

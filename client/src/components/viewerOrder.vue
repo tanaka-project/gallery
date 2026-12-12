@@ -21,13 +21,15 @@ function toggle(item: T) {
         {{ labels[item.id] }}
       </label>
       <span v-else :class="'tag-' + item.id">{{ labels[item.id] }}</span>
-      <button v-for="step in [-1, 1]" :key="step" class="button button-quiet button-icon"
-        :disabled="!items[i + step]" :aria-label="'Move ' + labels[item.id] + (step < 0 ? ' up' : ' down')"
-        @click="move(i, step)">
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <path :d="step < 0 ? 'M4 11l5-5 5 5' : 'M4 7l5 5 5-5'" />
-        </svg>
-      </button>
+<span class="button-group">
+        <button v-for="step in [-1, 1]" :key="step" class="button button-quiet button-icon"
+          :disabled="!items[i + step]" :aria-label="'Move ' + labels[item.id] + (step < 0 ? ' up' : ' down')"
+          @click="move(i, step)">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path :d="step < 0 ? 'M4 11l5-5 5 5' : 'M4 7l5 5 5-5'" />
+          </svg>
+        </button>
+      </span>
     </li>
   </ol>
 </template>

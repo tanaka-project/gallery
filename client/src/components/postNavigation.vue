@@ -133,6 +133,6 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
 }
 a.nav-title:hover { text-decoration: underline; }
 .nav-position { margin: 0; font-size: var(--type-meta); color: hsl(var(--neutral-light) / 65%); font-variant-numeric: tabular-nums; }
-.nav-buttons { display: flex; flex: none; gap: 0.5rem; }
+.nav-buttons { display: flex; flex: none; gap: var(--space-1); }
 .is-next img { transform: scaleX(-1); }
 </style>

@@ -76,11 +76,15 @@ button:disabled {
 :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) {
   box-sizing: border-box;
   width: 100%;
-  min-height: 2.75rem;
+  min-height: var(--size-l);
   padding: 0.65rem calc(var(--field-inset) - 1px);
   border: 1px solid hsl(var(--line));
-  border-radius: var(--radius-s);
+  /* Half the one-line height: one line is a pill, a field that grows is a
+     rounded rectangle with the same radius, so a round button in its corner
+     stays concentric. A field is a well, pressed in like the tracks. */
+  border-radius: calc(var(--size-l) / 2);
   background-color: hsl(var(--surface-sunken) / 55%);
+  box-shadow: var(--sunk);
   color: hsl(var(--neutral-light));
   font: inherit;
   font-size: var(--type-field);
@@ -391,10 +395,35 @@ button:disabled {
   transform: none;
 }
 
-/* A single toggle */
-:where(.button, .chip, .tile-action, .trigger)[aria-pressed='true'] {
+/* A single toggle. A link that shows an on state (add or exclude a tag in
+   the search, which navigates) marks it with .is-on, since a link cannot be
+   aria-pressed. */
+:where(.button, .chip, .tile-action, .trigger):where([aria-pressed='true'], .is-on) {
   --_fill: var(--fill-tint);
   color: var(--ink-tint);
+}
+
+/* A button group: quiet buttons that sit tight merge into one pill, so two
+   round highlights never touch. Each keeps its own light, but only the
+   group's ends are round, so neighbours join into one shape. */
+.button-group {
+  display: inline-flex;
+  flex: none;
+  border-radius: 999px;
+}
+
+.button-group > :where(.button) {
+  border-radius: 0;
+}
+
+.button-group > :where(.button):first-child {
+  border-start-start-radius: 999px;
+  border-end-start-radius: 999px;
+}
+
+.button-group > :where(.button):last-child {
+  border-start-end-radius: 999px;
+  border-end-end-radius: 999px;
 }
 
 /* Glass: anything floating over pictures or content */
@@ -728,6 +757,7 @@ summary::-webkit-details-marker {
   padding: 0.25rem;
   border-radius: 999px;
   background: var(--fill-track);
+  box-shadow: var(--sunk);
 }
 
 .segmented > :not(.seg-thumb),

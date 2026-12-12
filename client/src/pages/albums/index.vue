@@ -127,8 +127,6 @@ function covers(album: Album) {
 .create-album input {
   flex: 1;
   min-width: 0;
-  border-radius: 999px;
-  padding-inline: 1.15rem;
 }
 
 .album-cards {

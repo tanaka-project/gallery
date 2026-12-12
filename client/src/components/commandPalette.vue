@@ -321,7 +321,7 @@ function cancel(event: Event) {
   margin: 12svh auto auto;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-m);
+  border-radius: calc(var(--size-l) / 2 + var(--space-2));
   background: var(--fill-glass);
   -webkit-backdrop-filter: var(--popout-filter);
   backdrop-filter: var(--popout-filter);
@@ -337,17 +337,12 @@ function cancel(event: Event) {
   grid-template-rows: auto minmax(0, 1fr) auto;
   max-height: inherit;
 }
+/* The field is a core pill field set in the panel by --space-2; the panel's
+   corner is concentric with it. It always holds focus while the palette is
+   open, so its outline is where typing goes. */
 .palette-field {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 1rem 1.15rem;
-  border: 0;
-  border-bottom: 1px solid hsl(var(--line));
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: var(--type-field);
-  outline: none;
+  width: auto;
+  margin: var(--space-2) var(--space-2) 0;
 }
 .palette-list {
   overflow-y: auto;

@@ -605,7 +605,7 @@ defineExpose({ show })
 .wiki-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-1);
   padding: 0.75rem 1.25rem max(1rem, env(safe-area-inset-bottom));
   border-block-start: 1px solid hsl(var(--neutral-light) / 9%);
 }

@@ -240,10 +240,11 @@ function apply(remove = false) {
   flex: 1 1 16rem;
   min-width: 0;
   border-radius: 999px;
-  background: hsl(var(--surface));
+  background: hsl(var(--surface-sunken) / 55%);
+  box-shadow: var(--sunk), inset 0 0 0 1px hsl(var(--line));
   padding: 0.375rem 0.375rem 0.375rem 0.9rem;
 }
-.search:focus-within { outline: 2px solid hsl(var(--primary-light)); }
+.search:focus-within { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
 .search .icon { width: 1.15rem; flex: none; }
 .search input { min-width: 0; min-height: var(--size-s); background: none; padding: 0; border: 0; outline: none; box-shadow: none; font-size: var(--type-field); }
 .search .chip { max-width: calc(100% - 4rem); overflow: hidden; min-height: var(--size-s); }
