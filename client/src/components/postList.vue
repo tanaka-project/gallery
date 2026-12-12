@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { controls, holdDelay } from '@/modules/controls'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
@@ -392,6 +393,8 @@ function startPinch(event: TouchEvent) {
   if (event.touches.length !== 2 || !grid.value) return
   const start = fingerDistance(event.touches)
   if (start.distance < 12) return
+  if (start.vertical && !controls.value.reshape) start.vertical = false
+  if (!start.vertical && !controls.value.resize) return
   const rect = grid.value.getBoundingClientRect()
   focal.value = {
     x: (event.touches[0].clientX + event.touches[1].clientX) / 2 - rect.left,
@@ -584,7 +587,7 @@ useEventListener(window, 'pointermove', (event: PointerEvent) => {
 let trackpad: { from: number; shape: number } | undefined
 let trackpadTimer = 0
 useEventListener(window, 'wheel', (event: WheelEvent) => {
-  if (!event.ctrlKey || !enabled) return
+  if (!event.ctrlKey || !enabled || !controls.value.trackpad) return
   if (!trackpad) {
     const point = gridPoint(event.clientX, event.clientY)
     if (!point) return
@@ -613,7 +616,7 @@ useEventListener(window, 'wheel', (event: WheelEvent) => {
 type Gesture = Event & { scale: number; shiftKey?: boolean; clientX?: number; clientY?: number }
 let gesture: { from: number } | undefined
 useEventListener(window, 'gesturestart', (event: Event) => {
-  if (!enabled) return
+  if (!enabled || !controls.value.trackpad) return
   const { clientX = pointer.x, clientY = pointer.y } = event as Gesture
   const point = gridPoint(clientX, clientY)
   if (!point) return
@@ -822,13 +825,11 @@ function focusPeek(event: FocusEvent, tile: Tile) {
 // Resizing the grid moves every tile out from under its card.
 watch(() => Boolean(zoom.value || glide.value), (busy) => { if (busy) peek.dismiss() })
 
-// On a touch screen a long press stands in for resting the pointer: it opens
-// the tile's card at once and clears a blurred preview while the finger
-// stays. Sliding the finger moves both to the tile under it, and the page
+// In preview mode a long press opens the card and optionally reveals
+// a blurred thumbnail while the finger stays. Sliding the finger moves both to the tile under it, and the page
 // holds still. Lifting it opens nothing. The system's link preview, text
 // selection and drag of the tile are off (see the style), so the press is
 // the grid's own. A finger that moves before the hold is a scroll.
-const holdDelay = 420
 const holdSlop = 10
 const pressed = ref<string>()
 let hold: { x: number; y: number; timer: number } | undefined
@@ -858,6 +859,7 @@ function cancelHold() {
 function startHold(event: TouchEvent) {
   cancelHold()
   if (holding) return endHold()
+  if (controls.value.hold === 'system menu') return
   if (event.touches.length !== 1 || zoom.value || glide.value) return
   const found = tileFrom(event.target as Element)
   if (!found) return
@@ -867,9 +869,11 @@ function startHold(event: TouchEvent) {
     timer: window.setTimeout(() => {
       hold = undefined
       holding = true
-      pressTile(found)
-      navigator.vibrate?.(8)
-    }, holdDelay)
+      if (controls.value.hold === 'preview') {
+        pressTile(found)
+        navigator.vibrate?.(8)
+      }
+    }, controls.value.hold === 'preview' ? holdDelay.value : 420)
   }
 }
 
@@ -881,7 +885,7 @@ function moveHold(event: TouchEvent) {
   if (event.touches.length > 1) return endHold()
   if (event.cancelable) event.preventDefault()
   const found = tileFrom(document.elementFromPoint(finger.clientX, finger.clientY))
-  if (found) pressTile(found)
+  if (found && controls.value.hold === 'preview') pressTile(found)
 }
 
 function endHold() {
@@ -918,7 +922,7 @@ function describe(tile: Tile) {
   <div
     ref="grid"
     class="post-masonry"
-    :class="{ 'is-live': zoom || glide }"
+    :class="{ 'is-live': zoom || glide, 'own-hold': controls.hold !== 'system menu' }"
     role="list"
     :aria-label="label ?? 'Posts'"
     :style="{
@@ -955,7 +959,7 @@ function describe(tile: Tile) {
         :data-page="tile.page"
         :navigate="(event: MouseEvent) => openPost(event, tile)"
         :censor="{ ratings: shownBlurredRatings }"
-        :revealed="pressed === tileKey(tile)"
+        :revealed="controls.reveal && pressed === tileKey(tile)"
         class="post-tile"
         :class="{ 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
         @focus="focused = tile.index; focusPeek($event, tile)"
@@ -988,13 +992,13 @@ function describe(tile: Tile) {
 
 /* A long press belongs to the grid (see the script): no link preview, no
    selection, and on touch screens no dragging the tile away. */
-.post-masonry > .tile-item > :deep(.post-tile) {
+.post-masonry.own-hold > .tile-item > :deep(.post-tile) {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
 @media (any-pointer: coarse) {
-  .post-masonry > .tile-item > :deep(.post-tile) { -webkit-user-drag: none; }
+  .post-masonry.own-hold > .tile-item > :deep(.post-tile) { -webkit-user-drag: none; }
 }
 
 .post-masonry > .tile-item > :deep(.post-tile) {

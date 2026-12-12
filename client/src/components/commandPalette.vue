@@ -9,7 +9,7 @@ import { boardLabel, boards, everywhereId, galleryLink, resolveBoard } from '@/m
 import { useGalleryLayout } from '@/modules/galleryLayout'
 import { canonicalTag, displayTag, parseTagQuery } from '@/modules/searchQuery'
 import { focusResults } from '@/modules/galleryNavigation'
-import { activeIds, catalog, keyCaps, runShortcut, suspended, type ShortcutGroup } from '@/modules/shortcuts'
+import { shortcut, activeIds, catalog, keyCaps, runShortcut, suspended, type ShortcutGroup } from '@/modules/shortcuts'
 
 // The command palette (ctrl/⌘+K) and, in its reference view, the shortcut
 // sheet (?). Both list rows with the keys that do the same, so using either
@@ -109,7 +109,7 @@ const paletteRows = computed<Row[]>(() => {
   }))
   pins.value.forEach((pin, index) => rows.push({
     id: `pin-${index}`, group: 'Pinned searches', label: searchLabel(pin), detail: boardLabel(pin.board),
-    keys: index < 9 ? [`g ${index + 1}`] : undefined, aliases: 'pin',
+    keys: index < 9 && shortcut('go-pin').keys.length ? [`g ${index + 1}`] : undefined, aliases: 'pin',
     run: act(() => router.push(searchLink(pin)))
   }))
   for (const entry of catalog) {
@@ -122,7 +122,7 @@ const paletteRows = computed<Row[]>(() => {
     if (onPost) {
       rows.push({
         id: `album-add-${album.id}`, group: 'Albums', label: `Add to “${album.title}”`, aliases: 'album',
-        keys: index < 9 ? [String(index + 1)] : undefined, run: act(() => runShortcut('post-album-index', index + 1))
+        keys: index < 9 && shortcut('post-album-index').keys.length ? [String(index + 1)] : undefined, run: act(() => runShortcut('post-album-index', index + 1))
       })
     }
   })
@@ -143,6 +143,7 @@ const paletteRows = computed<Row[]>(() => {
     run: act(() => { square.value = !square.value })
   })
   rows.push({ id: 'preferences', group: 'Settings and help', label: 'Preferences', aliases: 'settings layout', run: act(() => router.push({ name: 'profile/preference' })) })
+  rows.push({ id: 'keyboard-settings', group: 'Settings and help', label: 'Customize keyboard shortcuts', detail: 'Controls', aliases: 'settings keys', run: act(() => router.push({ name: 'profile/preference', hash: '#controls/keyboard' })) })
   rows.push({ id: 'viewer-settings', group: 'Settings and help', label: 'Post viewer', detail: 'Preferences', aliases: 'settings layout', run: act(() => router.push({ name: 'profile/preference', hash: '#viewer' })) })
   rows.push({ id: 'boards-settings', group: 'Settings and help', label: 'Boards and accounts', detail: 'Preferences', aliases: 'settings', run: act(() => router.push({ name: 'profile/preference', hash: '#boards' })) })
   rows.push({ id: 'help', group: 'Settings and help', label: 'Help', run: act(() => router.push({ name: 'help' })) })

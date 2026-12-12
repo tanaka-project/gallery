@@ -9,7 +9,7 @@ import { galleryHandoff } from '@/modules/galleryNavigation'
 import { revealBlurred } from '@/modules/preferences'
 import {
   announce, announcement, cancelSequence, catalog, installShortcuts, keyCaps, lastInput, paletteRequest,
-  reducedMotion, sequenceHint, useShortcuts
+  reducedMotion, sequenceHint, pendingSequence, activeIds, useShortcuts
 } from '@/modules/shortcuts'
 
 const route = useRoute()
@@ -117,8 +117,13 @@ useShortcuts({
 
 // --- The Go to hint ---------------------------------------------------------
 
-const goTargets = computed(() => catalog.filter((entry) => entry.group === 'Go to' && !entry.keyOnly))
-watch(sequenceHint, (shown) => { if (shown) void loadPins() })
+const goTargets = computed(() => catalog.flatMap(entry => {
+  if (!activeIds.value.has(entry.id) || entry.id === 'go-pin') return []
+  return entry.keys.filter(key => key.startsWith(pendingSequence.value + ' '))
+    .map(key => ({ label: entry.label, key, caps: keyCaps(key.split(' ')[1]) }))
+}))
+const showPins = computed(() => pendingSequence.value === 'g')
+watch(sequenceHint, (shown) => { if (shown && showPins.value) void loadPins() })
 
 // --- Route focus ----------------------------------------------------------
 
@@ -151,14 +156,14 @@ watch(paletteRequest, (mode) => {
 <template>
   <div class="shortcut-toast glass-rim" :class="{ 'is-shown': announcement }" role="status" aria-live="polite">{{ announcement }}</div>
   <Transition name="goto">
-    <section v-if="sequenceHint" class="goto-hint glass-rim" aria-label="Go to" @pointerdown.prevent="cancelSequence">
-      <p class="goto-title">Go to <span class="goto-note">press a key · Space for all commands · Esc to cancel</span></p>
+    <section v-if="sequenceHint" class="goto-hint glass-rim" aria-label="Shortcut sequence" @pointerdown.prevent="cancelSequence">
+      <p class="goto-title">{{ showPins ? 'Go to' : 'Shortcuts' }} <span class="goto-note">press a key · Space for all commands · Esc to cancel</span></p>
       <ul class="goto-list">
-        <li v-for="entry in goTargets" :key="entry.id">
-          <kbd v-for="cap in keyCaps(entry.keys[0]).slice(1)" :key="cap">{{ cap }}</kbd>
+        <li v-for="entry in goTargets" :key="entry.key">
+          <kbd v-for="cap in entry.caps" :key="cap">{{ cap }}</kbd>
           {{ entry.label }}
         </li>
-        <li v-for="(pin, index) in (pins ?? []).slice(0, 9)" :key="index">
+        <li v-for="(pin, index) in (showPins ? pins ?? [] : []).slice(0, 9)" :key="index">
           <kbd>{{ index + 1 }}</kbd>
           <span class="goto-pin">{{ searchLabel(pin) }}</span>
         </li>

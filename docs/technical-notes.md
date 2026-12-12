@@ -225,6 +225,15 @@ only by their content.
 
 ## Keyboard shortcuts and focus
 
+**Controls (2026-12-12).** The catalog combines defaults with per-action
+overrides stored in `tanaka-shortcuts`. An empty list explicitly unbinds
+an action. Removing the override restores the default. The dispatcher,
+sheet, palette, sequence hints and shortcut titles all use effective keys.
+The editor still shows assignments when dispatch is disabled. Pins and tag
+polarity use the same dispatcher while their respective controls have focus.
+Single-key suppression checks the first stroke. Number keys use physical
+positions to match Czech layouts. See [the editor rules](keyboard-shortcuts.md#customization).
+
 **Implemented (2026-12-06).** The key set of
 [Keyboard shortcuts](keyboard-shortcuts.md), Danbooru's keys where Tanaka has
 the same action. `modules/shortcuts.ts` holds the catalog (keys, label,
@@ -1878,10 +1887,16 @@ button.
 
 ## Preferences (2026-12-11)
 
-**Controls prototype (2026-12-12, shortcut-editor-prototype).** Each section
-has an async import. #controls edits a temporary copy of shortcut assignments
-by action ID. Leaving the section discards it. Context conflicts are estimated
-from catalog groups. The dispatcher, viewer interactions and help stay unchanged.
+**Controls (2026-12-12).** The live editor replaces the temporary prototype.
+Desktop opens Keyboard and mobile opens Touch. Mouse & trackpad and Touch
+load independently of the editor. The shared link format is
+`#section/panel/setting`. For example, `#controls/mouse/wheel` selects
+the panel, scrolls the row into view and focuses it after mount. Viewer
+panels replace the fragment so Back from a linked row restores the panel.
+The wheel and swipe options keep their existing storage keys but are now
+edited in Controls and excluded from Reset viewer. Other interaction options
+live in `tanaka-controls`. Hover and touch preview have separate choices.
+A JS timer gates blur reveal even when motion settings suppress CSS delays.
 
 Dynamic imports alone still fetched every section during worker installation.
 The production worker now skips shortcutEditor JS and CSS at install and
@@ -1894,8 +1909,12 @@ Checked with Vite preview in Chrome at 1340 px and simulated touch at 375 px:
 zero editor files cached at install, two after use, offline reload including
 a direct first visit, offline first-use message and recovery, recording,
 conflicts, sequence prefixes, alternate keys, removal, lookup and reset.
-Build and typecheck passed. No physical phone or Safari test.
-
+Also checked real dispatch after reload, modified tag polarity and post
+navigation, disabling single keys, timeout, digit conflicts, viewer links and
+reset. At 320 and 1025 px all three tabs fit. With local fixture posts in
+Chrome, tested mouse click, simulated trackpad, mobile long press, double tap
+and pull down to the original search. Build, typecheck and Go tests passed.
+No physical phone, Safari native link menu or signed-in favorite write test.
 
 The profile popout and mobile Home sheet now open Preferences for both guests
 and members. A guest can open the desktop popout even when sync needs no
@@ -1923,6 +1942,7 @@ with the query intact. No physical device check.
   Reordering uses buttons so touch and keyboard have the same options.
   The preview uses the bundled avatar and makes no board requests. Reset
   requires confirmation and only affects the viewer.
+- Controls (#controls) groups Keyboard, Mouse & trackpad and Touch.
 - Boards (#boards) keeps board management, accounts and favorite sync.
 - Offline (#offline) keeps the existing storage and sync controls.
 
@@ -1952,14 +1972,14 @@ All of it lives in one localStorage entry, `tanaka-post-viewer`, owned by
 means its default, so nothing needs migrating when a setting is added; a list
 (`blocks`, `actions`, `tagOrder`) is merged with the known items on every read
 (unknown items dropped, new ones appended with their default), so a saved order
-never hides something added later. `resetPostViewer()` restores everything.
+never hides something added later. `resetPostViewer()` preserves the two options owned by Controls.
 Preferences → Post viewer edits these values directly.
 
 | Setting (export) | Saved as | Values, default | What it does | Where |
 |---|---|---|---|---|
 | Column side (`infoSide`) | `side` | `right`, `left`, `below` | The information beside the stage, or under it for the most room. From 1025 px only; below that the phone layout stays. `below` has no stage padding or rounding and runs under the header. | Layout |
 | Column width (`infoColumnWidth`) | `width` | rem, 18–40, 24 | Width of a side column; the grip between the columns drags it (arrow keys too, double click resets). Not used by `below`. | Layout |
-| Wheel (`wheelZoom`) | `wheelZoom` | `auto`, `on`, `off` | The plain mouse wheel over the stage: `auto` zooms beside the stage and scrolls under it, `on` always zooms (the page cannot scroll from over the stage), `off` never zooms (a zoomed picture pans). Ctrl or Cmd with the wheel always zooms. | Layout |
+| Wheel (`wheelZoom`) | `wheelZoom` | `auto`, `on`, `off` | The plain mouse wheel over the stage: `auto` zooms beside the stage and scrolls under it, `on` always zooms (the page cannot scroll from over the stage), `off` never zooms (a zoomed picture pans). Ctrl or Cmd with the wheel always zooms. | Controls → Mouse & trackpad |
 | Blocks (`infoBlocks`) | `blocks` | `actions`, `navigation`, `information`, `relations`, `tags`, each `{ id, visible }`, in that order | Order and visibility of the column's blocks. `actions` holds the size line, the original-file link and the big buttons; `navigation` the steps through the list and the post's pools (an entry saved before it existed gets it last). The status card of a deleted, removed or hidden post is part of `information` and stays visible separately when that block is hidden. | Blocks |
 | Actions (`actions`) | `options.actions` | `share`, `album`, `favorite` visible; `copy-image`, `copy-link` hidden; each `{ id, visible }` | Order and visibility of the big buttons (three columns, rows wrap). Only actions with no other place in the page are offered: the board, the source and the original file keep their links. | Actions |
 | Facts (`factsMode`) | `options.factsMode` | `collapsed`, `always` | A pill that opens a card, or no pill and the card always open (source, score, rating, votes, comments). | Information |
@@ -1971,7 +1991,7 @@ Preferences → Post viewer edits these values directly.
 | Zoom dial (`zoomDial`) | `options.zoomDial` | on | Off stops drawing the dial and its readout; zooming itself is unchanged. | Stage |
 | Original first (`originalFirst`) | `options.originalFirst` | off | The original file is shown at once and the sample is not fetched; falls back to the sample if the original cannot be drawn. | Stage |
 | Stage glow (`stageGlow`) | `options.stageGlow` | on | Off leaves out the glow and the grain behind the picture. | Stage |
-| Swipe to step (`swipeNavigation`) | `options.swipeNavigation` | on | A horizontal swipe on the zoomed-out picture steps to the next (left) or previous (right) post of the list. Off keeps only the old swipe right = back. | Stage |
+| Swipe to step (`swipeNavigation`) | `options.swipeNavigation` | on | A horizontal swipe on the zoomed-out picture steps to the next (left) or previous (right) post of the list. Off keeps only the old swipe right = back. | Controls → Touch |
 
 **Things a settings page has to respect.**
 - Hiding the `actions` block or the `favorite` action also removes the target of

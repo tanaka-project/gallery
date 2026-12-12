@@ -7,6 +7,7 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { controls } from '@/modules/controls'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
@@ -187,15 +188,24 @@ function imagePointerMove(event: PointerEvent) {
   if (press?.type === 'mouse' && event.buttons === 1 && zoomed.value &&
       Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5) dragging.value = true
 }
+const floatingHeart = ref<InstanceType<typeof PostFavoriteFloat>>()
+const clickCursor = computed(() => controls.value.click === 'nothing' ? 'idle'
+  : controls.value.click === 'full size' ? (zoomed.value ? 'fit' : 'native') : nextStep.value)
+function activateImage(action: typeof controls.value.doubleTap, event: MouseEvent) {
+  if (action === 'favorite') {
+    if (!signInFirst()) void floatingHeart.value?.favorite()
+  } else if (action === 'full size') toggleNative()
+  else if (action === 'zoom') step({ x: event.clientX, y: event.clientY })
+}
 function imageClick(event: MouseEvent) {
   const wasDrag = dragging.value
   dragging.value = false
   if (event.button !== 0 || press?.type !== 'mouse' || wasDrag) return
-  step({ x: event.clientX, y: event.clientY })
+  activateImage(controls.value.click, event)
 }
 function imageDoubleClick(event: MouseEvent) {
   if (press?.type === 'mouse') return
-  step({ x: event.clientX, y: event.clientY })
+  activateImage(controls.value.doubleTap, event)
 }
 
 // The zoom dial appears at the point a zoom goes to and fades 0.8 s after the
@@ -558,7 +568,7 @@ function startSwipe(event: TouchEvent) {
     x: finger.clientX,
     y: finger.clientY,
     onControl: Boolean(target?.closest('button, a, input, select, textarea, video')),
-    canPull: Boolean(!video.value && (mediaImage.value || mediaMessage.value) &&
+    canPull: Boolean(controls.value.pull && !video.value && (mediaImage.value || mediaMessage.value) &&
       !target?.closest('button, a, video') && (sticky || window.scrollY <= 1)),
     last: { y: finger.clientY, time: event.timeStamp },
     speed: 0,
@@ -1241,7 +1251,7 @@ useShortcuts({
           :referrerpolicy="mediaReferrer(displayed)"
           :alt="`${boardName} post #${post.id}`"
           :style="{ viewTransitionName: transitionName, ...zoom.style.value, ...pullStyle }"
-          :class="[`next-${nextStep}`, { 'is-zoomed': zoomed, 'is-dragging': dragging, 'is-dialing': cursorHidden }]"
+          :class="[`next-${clickCursor}`, { 'is-zoomed': zoomed, 'is-dragging': dragging, 'is-dialing': cursorHidden }]"
           draggable="false"
           @load="imageLoaded"
           @error="imageError"
@@ -1295,7 +1305,9 @@ useShortcuts({
     <template v-if="post">
       <Transition name="dock-action">
         <PostFavoriteFloat
-          v-if="mobile && !inDetails && !zoomed"
+          v-if="mobile || controls.doubleTap === 'favorite'"
+          v-show="mobile && !inDetails && !zoomed"
+          ref="floatingHeart"
           :post-id="post.id"
           :board-key="boardKey"
           :board-name="boardName"

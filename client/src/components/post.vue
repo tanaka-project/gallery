@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hoverDelay } from '@/modules/controls'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { Fidelity, CensorCriteria } from '@/types/common'
@@ -56,6 +57,8 @@ const error = ref(false)
 // sample has been fetched in the background, the tile swaps to it.
 const sampleReady = ref(false)
 const restingOn = ref(false)
+const revealHover = ref(false)
+let revealTimer: ReturnType<typeof setTimeout> | undefined
 let restTimer: ReturnType<typeof setTimeout> | undefined
 const preferred = computed(() => {
   const url = props.data.files[props.fidelity]
@@ -69,7 +72,7 @@ const source = computed(() => {
 watch(() => props.data, () => {
   sampleFailed.value = false
   sampleReady.value = false
-  restingOn.value = false
+  restEnd()
 })
 watch(source, (next) => {
   error.value = false
@@ -80,7 +83,7 @@ watch(source, (next) => {
 })
 
 // Fetch the sample into the browser cache while the pointer rests here; the
-// reveal's own 520ms wait then covers most of the download.
+// reveal's own wait then covers most of the download.
 watch(restingOn, (resting) => {
   const url = preferred.value
   if (!resting || !isCensored.value || !url || url === props.data.files.preview) return
@@ -91,15 +94,19 @@ watch(restingOn, (resting) => {
   image.src = url
   image.decode().then(() => { if (preferred.value === url) sampleReady.value = true }, () => {})
 })
-function restStart() {
-  clearTimeout(restTimer)
+function restStart(event: PointerEvent) {
+  restEnd()
+  if (event.pointerType === 'touch' || !isCensored.value) return
+  revealTimer = setTimeout(() => { revealHover.value = true }, hoverDelay.value)
   restTimer = setTimeout(() => { restingOn.value = true }, 250)
 }
 function restEnd() {
+  clearTimeout(revealTimer)
+  revealHover.value = false
   clearTimeout(restTimer)
   restingOn.value = false
 }
-onBeforeUnmount(() => clearTimeout(restTimer))
+onBeforeUnmount(restEnd)
 
 /** Once the sample has shown, a blurred tile keeps it rather than dropping back to the preview. */
 function onLoad() {
@@ -175,6 +182,7 @@ const aspect = computed(() => {
       :rel="props.href ? 'noopener noreferrer' : undefined"
       :aria-label="description"
       class="post-container"
+      :class="{ 'reveal-hover': revealHover }"
       :style="{ aspectRatio: aspect }"
       @click="props.href ? undefined : props.navigate ? props.navigate($event) : navigate($event)"
       @pointerenter="restStart"
@@ -265,13 +273,12 @@ const aspect = computed(() => {
    nothing. Leaving blurs it again at once. Touch screens keep :hover on the
    last tile tapped, so there the grid's long press reveals it instead. */
 @media (hover: hover) {
-  .post-container:hover .post-image-censored {
+  .post-container.reveal-hover .post-image-censored {
     filter: none;
     transform: none;
     /* The reveal itself is quick once the wait is over. */
     transition-duration: 200ms;
     transition-timing-function: var(--gallery-ease);
-    transition-delay: 0s, 520ms, 520ms;
   }
 }
 
@@ -300,8 +307,8 @@ const aspect = computed(() => {
 .censor-tone::before, .censor-badge { transition: opacity 200ms var(--gallery-ease); }
 
 @media (hover: hover) {
-  .post-container:hover .censor-tone::before,
-  .post-container:hover .censor-badge { opacity: 0; transition-delay: 520ms; }
+  .post-container.reveal-hover .censor-tone::before,
+  .post-container.reveal-hover .censor-badge { opacity: 0; }
 }
 
 .censor-badge {
@@ -398,7 +405,7 @@ const aspect = computed(() => {
 
 /* No fade, but a blurred preview still waits before it clears. */
 
-html.reduce-motion .post-image, html.reduce-motion .post-image-censored, html.reduce-motion .post-container:hover .post-image-censored, html.reduce-motion .censor-tone::before, html.reduce-motion .censor-badge { transition-duration: 0s; }
+html.reduce-motion .post-image, html.reduce-motion .post-image-censored, html.reduce-motion .post-container.reveal-hover .post-image-censored, html.reduce-motion .censor-tone::before, html.reduce-motion .censor-badge { transition-duration: 0s; }
 
 html.reduce-motion .post-frame { transition: none; }
 </style>

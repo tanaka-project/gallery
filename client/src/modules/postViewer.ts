@@ -219,14 +219,14 @@ export const infoBlocks = computed<InfoBlock[]>({
   set: (list) => { config.value.blocks = mergeInfoBlocks(list) }
 })
 
-/** Back to the defaults. */
+/** Wheel and swipe belong to Controls but keep their original storage keys. */
 export function resetPostViewer() {
   config.value = {
     version: 1,
     blocks: defaultInfoBlocks.map((block) => ({ ...block })),
     side: 'right',
     width: infoWidth.default,
-    wheelZoom: 'auto',
-    options: {}
+    wheelZoom: wheelZoom.value,
+    options: { swipeNavigation: swipeNavigation.value }
   }
 }

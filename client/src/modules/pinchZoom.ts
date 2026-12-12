@@ -1,3 +1,4 @@
+import { controls } from '@/modules/controls'
 import { computed, ref, watch, type Ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 
@@ -37,7 +38,7 @@ function looksLikeMouseWheel(event: WheelEvent) {
 function wheelFactor(event: WheelEvent) {
   const pixels = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * 33 : event.deltaY
   const notches = Math.min(1.5, Math.max(0.5, Math.abs(pixels) / 100))
-  return Math.exp(-Math.sign(pixels) * notches * 0.35)
+  return Math.exp(-Math.sign(pixels) * notches * 0.35 * controls.value.sensitivity / 100)
 }
 
 export function usePinchZoom(

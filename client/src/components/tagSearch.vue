@@ -16,7 +16,7 @@ import { useUiStore } from '@/stores/ui'
 import moreIcon from '@/assets/search/more.svg'
 import removeIcon from '@/assets/search/remove.svg'
 import { focusResults } from '@/modules/galleryNavigation'
-import { apple } from '@/modules/shortcuts'
+import { apple, ariaKeys, titled, useShortcuts } from '@/modules/shortcuts'
 import clearIcon from '@/assets/search/clear.svg'
 import tagIcon from '@/assets/search/tag.svg'
 import criteriaIcon from '@/assets/search/criteria.svg'
@@ -334,6 +334,17 @@ function focusTerm(index: number) {
   void nextTick(() => termList.value?.querySelectorAll<HTMLElement>('.search-term')[tagFocus.value]?.focus())
 }
 
+useShortcuts({
+  'search-exclude': {
+    when: () => document.activeElement?.parentElement === termList.value && document.activeElement?.classList.contains('search-term') === true,
+    run: () => {
+      const index = tagFocus.value
+      changePolarity(terms.value[index])
+      focusTerm(index)
+    }
+  }
+})
+
 function termKeydown(event: KeyboardEvent, term: string, index: number) {
   if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.target !== event.currentTarget) return
   const last = terms.value.length - 1
@@ -348,10 +359,6 @@ function termKeydown(event: KeyboardEvent, term: string, index: number) {
     event.preventDefault()
     removeTag(term)
     focusTerm(Math.min(index, terms.value.length - 1))
-  } else if (event.key.toLowerCase() === 'e' && !event.shiftKey) {
-    event.preventDefault()
-    changePolarity(term)
-    focusTerm(index)
   } else if (event.key === 'Enter') {
     event.preventDefault()
     clearInput()
@@ -500,7 +507,7 @@ async function search() {
       </select>
     </div>
 
-    <p :id="`${fieldId}-term-keys`" class="visually-hidden">Delete removes the tag, E excludes or includes it, Enter edits it.</p>
+    <p :id="`${fieldId}-term-keys`" class="visually-hidden">Delete removes the tag. {{ titled('Exclude or include', 'search-exclude') }}. Enter edits it.</p>
     <ul v-if="terms.length" ref="termList" class="search-terms" aria-label="Search tags">
       <li
         v-for="(term, index) in terms"
@@ -509,7 +516,7 @@ async function search() {
         :tabindex="index === Math.min(tagFocus, terms.length - 1) ? 0 : -1"
         :aria-label="(term.startsWith('-') ? 'not ' : '') + displayTag(term)"
         :aria-describedby="`${fieldId}-term-keys`"
-        aria-keyshortcuts="Delete Backspace E Enter"
+        :aria-keyshortcuts="`Delete Backspace ${ariaKeys('search-exclude')} Enter`"
         @focus="tagFocus = index"
         @keydown="termKeydown($event, term, index)"
       >

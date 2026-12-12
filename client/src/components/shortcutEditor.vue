@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref } from 'vue'
-import { apple, cancelSequence, catalog, keyCaps, keyLabel, type ShortcutEntry } from '@/modules/shortcuts'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { assigned as keys, cancelSequence, defaults as catalog, overrides, overlaps, recordedStroke, keyCaps, keyLabel, type ShortcutEntry } from '@/modules/shortcuts'
+import { springEnter, springLeave, stopMotion } from '@/modules/motion'
+import { controls } from '@/modules/controls'
 
-// A sandbox for trying the interaction. Never write into the app's catalog.
-const changes = reactive(new Map<string, string[]>())
-const keys = (entry: ShortcutEntry) => changes.get(entry.id) ?? entry.keys
+const changes = computed(() => new Set(Object.keys(overrides.value)))
 const locked = (entry: ShortcutEntry) => ['close', 'submit', 'grid-enter', 'grid-screen', 'grid-ends', 'post-pan'].includes(entry.id)
   || entry.keys.some(key => key.includes('digit')) || (entry.group === 'Search' && entry.id !== 'search-exclude')
 const query = ref('')
@@ -14,7 +14,7 @@ const groups = computed(() => {
   const rows = new Map<string, ShortcutEntry[]>()
   const text = query.value.trim().toLowerCase()
   for (const entry of catalog) {
-    if (modified.value && !changes.has(entry.id)) continue
+    if (modified.value && !changes.value.has(entry.id)) continue
     if (lookup.value && !keys(entry).some(key => overlaps(key, lookup.value))) continue
     const terms = [entry.label, entry.group, ...keys(entry), ...keys(entry).map(keyLabel)]
     if (!terms.some(term => term.toLowerCase().includes(text))) continue
@@ -34,6 +34,18 @@ const title = computed(() => resetGroup.value
   ? (resetGroup.value === '*' ? 'Reset all shortcuts?' : 'Reset ' + resetGroup.value + ' shortcuts?')
   : entry.value?.label ?? 'Find by shortcut')
 
+let closing = false
+function close() {
+  const el = dialog.value
+  if (!el?.open || closing) return
+  closing = true
+  springLeave(el, () => {
+    el.close()
+    closing = false
+  })
+}
+onBeforeUnmount(() => { if (dialog.value) stopMotion(dialog.value) })
+
 async function open(action?: ShortcutEntry, key = '', reset = '') {
   cancelSequence()
   entry.value = action
@@ -41,49 +53,40 @@ async function open(action?: ShortcutEntry, key = '', reset = '') {
   resetGroup.value = reset
   draft.value = error.value = ''
   await nextTick()
-  dialog.value?.showModal()
+  if (dialog.value) {
+    dialog.value.showModal()
+    springEnter(dialog.value, () => {})
+  }
 }
 
 function capture(event: KeyboardEvent) {
-  if (event.target !== dialog.value?.querySelector('.capture') || event.key === 'Escape' || event.key === 'Tab') return
+  if (closing || event.target !== dialog.value?.querySelector('.capture') || event.key === 'Escape' || event.key === 'Tab') return
   event.preventDefault()
   event.stopPropagation()
   if (event.repeat || ['Shift', 'Alt', 'Meta', 'Control'].includes(event.key)) return
-  if (event.isComposing || ['Dead', 'Unidentified'].includes(event.key)) {
-    error.value = 'Try a different key.'
+  const stroke = recordedStroke(event)
+  if (!stroke) {
+    error.value = 'This key cannot be recorded. Try a different one.'
     return
   }
   if (event.key === 'Enter' && draft.value && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
     if (!conflict.value && !error.value) apply()
     return
   }
-  const modifiers = [event.metaKey && (apple ? 'mod' : 'Meta'), event.ctrlKey && (apple ? 'Ctrl' : 'mod'),
-    event.altKey && 'alt', event.shiftKey && 'shift'].filter(Boolean)
-  const physical = ['Minus', 'Equal', 'Digit0', 'BracketLeft', 'BracketRight'].includes(event.code)
-  let key = physical ? event.code : event.key === ' ' ? 'Space' : event.key
-  if (key.length === 1) key = key.toLowerCase()
-  if (key === '+' && !physical) key = 'Equal'
-  if (key === '?' && event.shiftKey) modifiers.pop()
-  const stroke = [...modifiers, key].join('+')
   error.value = ''
   draft.value = draft.value && (!conflict.value || prefix.value) && !draft.value.includes(' ') ? draft.value + ' ' + stroke : stroke
 }
 
-function overlaps(a: string, b: string) {
-  const left = a.split(' ')
-  const right = b.split(' ')
-  return left.slice(0, right.length).every((part, i) => part === right[i]
-    || (part === 'digit' && /^[1-9]$/.test(right[i])) || (right[i] === 'digit' && /^[1-9]$/.test(part)))
+// Search and pins can be open over a grid or a post. Albums contain a grid.
+function simultaneous(a: ShortcutEntry, b: ShortcutEntry) {
+  const local = ['Grid', 'Album', 'Post']
+  return !local.includes(a.group) || !local.includes(b.group) || (a.group === 'Post') === (b.group === 'Post')
 }
-
-// Approximate context overlap until the real dispatcher owns conflict checks.
 const conflict = computed(() => {
   const target = entry.value
   if (!target || !draft.value) return
   return catalog.find(other => {
-    const shared = ['Global', 'Go to']
-    if (target.group !== other.group && !shared.includes(target.group) && !shared.includes(other.group)
-      && ![target.group, other.group].every(group => group === 'Grid' || group === 'Album')) return false
+    if (!simultaneous(target, other)) return false
     return keys(other).some(key => !(other.id === target.id && key === original.value) && overlaps(key, draft.value))
   })
 })
@@ -91,15 +94,39 @@ const conflict = computed(() => {
 const prefix = computed(() => conflict.value && keys(conflict.value).some(key => key.startsWith(draft.value + ' ')))
 
 function update(action: ShortcutEntry, next: string[]) {
-  if (next.length === action.keys.length && next.every((key, index) => key === action.keys[index])) changes.delete(action.id)
-  else changes.set(action.id, next)
+  if (next.length === action.keys.length && next.every((key, index) => key === action.keys[index])) delete overrides.value[action.id]
+  else overrides.value[action.id] = next
+}
+
+const resetError = ref('')
+function restore(actions: ShortcutEntry[]) {
+  resetError.value = ''
+  if (actions.length === catalog.length) {
+    overrides.value = {}
+    return
+  }
+  for (const action of actions) {
+    const collision = catalog.find(other => !actions.includes(other) && simultaneous(action, other)
+      && keys(other).some(key => action.keys.some(original => overlaps(original, key))))
+    if (collision) {
+      resetError.value = 'Reset blocked. Reassign ' + collision.group + ' · ' + collision.label + ' first.'
+      return
+    }
+  }
+  for (const action of actions) delete overrides.value[action.id]
 }
 
 function apply(remove = false) {
+  if (closing || (!remove && !resetGroup.value && (!draft.value || conflict.value || error.value))) return
+  resetError.value = ''
   if (resetGroup.value) {
-    for (const action of catalog) if (resetGroup.value === '*' || action.group === resetGroup.value) changes.delete(action.id)
+    restore(catalog.filter(action => resetGroup.value === '*' || action.group === resetGroup.value))
   } else if (entry.value) {
     const next = [...keys(entry.value)]
+    if (original.value && !next.includes(original.value)) {
+      error.value = 'This shortcut changed in another tab. Close and reopen the editor.'
+      return
+    }
     if (!original.value) next.push(draft.value)
     else if (remove) next.splice(next.indexOf(original.value), 1)
     else next[next.indexOf(original.value)] = draft.value
@@ -109,14 +136,14 @@ function apply(remove = false) {
     query.value = ''
     modified.value = false
   }
-  dialog.value?.close()
+  close()
 }
 </script>
 
 <template>
   <section class="editor">
-    <h2 class="section-title">Keyboard shortcuts</h2>
-    <p class="page-subtitle">Preview only. Changes stay here until you leave Controls. Your shortcuts still work as before.</p>
+    <h3>Shortcut assignments</h3>
+    <p class="page-subtitle">{{ !controls.keyboard ? 'Keyboard shortcuts are off. You can still edit assignments.' : 'Select a key to edit it or use + to add another shortcut.' }}</p>
     <div class="tools">
       <div class="search">
         <Icon name="mode-search" size="1.15rem" />
@@ -129,6 +156,7 @@ function apply(remove = false) {
       <button class="chip" :aria-pressed="modified" @click="modified = !modified">Modified ({{ changes.size }})</button>
       <button class="button button-quiet button-small" :disabled="!changes.size" @click="open(undefined, '', '*')">Reset all</button>
     </div>
+    <p v-if="resetError" role="alert">{{ resetError }}</p>
     <p v-if="!groups.length" class="notice">No matching shortcuts. <button class="button button-small" @click="query = lookup = ''; modified = false">Show all</button></p>
     <section v-for="[group, rows] in groups" :key="group">
       <div class="page-title-row">
@@ -139,7 +167,7 @@ function apply(remove = false) {
         <li v-for="action in rows" :key="action.id" class="binding" :class="{ changed: changes.has(action.id) }">
           <span>{{ action.label }}</span>
           <div class="keys">
-            <button v-if="changes.has(action.id)" class="button button-quiet button-small" :aria-label="'Reset ' + action.label" @click="changes.delete(action.id)">Reset</button>
+            <button v-if="changes.has(action.id)" class="button button-quiet button-small" :aria-label="'Reset ' + action.label" @click="restore([action])">Reset</button>
             <span v-if="!keys(action).length" class="page-subtitle">Unassigned</span>
             <button v-for="key in keys(action)" :key="key" class="key" :disabled="locked(action)"
               :aria-label="(locked(action) ? 'Fixed ' : 'Edit ') + action.label + ' ' + keyLabel(key)" @click="open(action, key)">
@@ -156,12 +184,12 @@ function apply(remove = false) {
         </li>
       </ul>
     </section>
-    <dialog ref="dialog" class="popover" aria-labelledby="edit-title" @keydown.stop="capture" @keydown.esc.prevent="dialog?.close()">
+    <dialog ref="dialog" class="popover" aria-labelledby="edit-title" @keydown.stop="capture" @cancel.prevent="close">
       <p class="page-subtitle">{{ entry?.group ?? 'Keyboard shortcuts' }}</p>
       <h3 id="edit-title">{{ title }}</h3>
       <template v-if="!resetGroup">
         <p class="page-subtitle">Press a shortcut or two keys in sequence. Enter confirms, Esc cancels.</p>
-        <button class="capture" title="Click to record again" autofocus @click="draft = error = ''" aria-live="polite">
+        <button class="capture" aria-label="Record shortcut" title="Click to record again" autofocus @click="draft = error = ''" aria-live="polite">
           <template v-if="draft">
             <template v-for="(stroke, i) in draft.split(' ')" :key="i">
               <small v-if="i">then</small>
@@ -177,7 +205,7 @@ function apply(remove = false) {
       </template>
       <div class="actions">
         <button v-if="original" class="button button-small button-danger button-quiet" @click="apply(true)">Remove</button>
-        <button class="button button-small" @click="dialog?.close()">Cancel</button>
+        <button class="button button-small" @click="close()">Cancel</button>
         <button class="button button-small button-primary" :disabled="!resetGroup && (!draft || !!conflict || !!error)" @click="apply()">
           {{ resetGroup ? 'Reset' : entry ? 'Apply' : 'Find' }}
         </button>
@@ -187,7 +215,9 @@ function apply(remove = false) {
 </template>
 
 <style scoped>
-.editor { max-width: 48rem; }
+.editor { max-width: 48rem; margin-top: 1.6rem; }
+.editor > h3 { margin-bottom: 0.5rem; }
+.binding { scroll-margin-block: calc(var(--header-height) + 8rem) 8rem; }
 .tools, .keys, .search, .capture, .key, .actions {
   display: flex;
   align-items: center;
@@ -195,26 +225,28 @@ function apply(remove = false) {
 }
 .tools {
   flex-wrap: wrap;
-  margin: 1.25rem 0;
+  margin: 0.6rem -0.75rem 0.5rem;
   position: sticky;
   top: var(--header-height);
   z-index: 2;
-  padding-block: 0.6rem;
+  padding-block: 0.75rem;
   background: var(--fill-glass);
   backdrop-filter: var(--popout-filter);
-  border-radius: calc(var(--size-l) / 2 + 0.6rem);
-  padding-inline: 0.6rem;
+  border-radius: calc(var(--size-l) / 2 + 0.75rem);
+  padding-inline: 0.75rem;
+  -webkit-backdrop-filter: var(--popout-filter);
 }
 .search {
   flex: 1 1 16rem;
   min-width: 0;
-  border-radius: calc(var(--size-s) / 2 + 0.35rem);
+  border-radius: 999px;
   background: hsl(var(--surface));
-  padding: 0.35rem 0.35rem 0.35rem 0.9rem;
+  padding: 0.375rem 0.375rem 0.375rem 0.9rem;
 }
 .search:focus-within { outline: 2px solid hsl(var(--primary-light)); }
 .search .icon { width: 1.15rem; flex: none; }
 .search input { min-width: 0; min-height: var(--size-s); background: none; padding: 0; border: 0; outline: none; box-shadow: none; font-size: 0.9rem; }
+.search .chip { max-width: calc(100% - 4rem); overflow: hidden; min-height: var(--size-s); }
 .search > :last-child { margin-left: auto; flex: none; }
 h3 { font-size: 1rem; margin: 0; }
 .page-title-row { min-height: 2.6rem; margin-top: 1rem; }
@@ -248,7 +280,7 @@ dialog h3 { margin: 0.3rem 0 0.85rem; font-size: 1.35rem; }
 .actions { margin-top: 1.25rem; justify-content: end; flex-wrap: wrap; }
 .button-danger { margin-right: auto; }
 @media (max-width: 1024px) {
-  .tools { top: 0; border-radius: var(--radius-m); }
+  .tools { top: 0; gap: 0.35rem; }
   .search input { font-size: 1rem; }
 }
 </style>

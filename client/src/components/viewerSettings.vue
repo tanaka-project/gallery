@@ -6,6 +6,9 @@ import {
   swipeNavigation, tagOrder, tagSearchTools, visibleActions, visibleInfoBlocks,
   wheelZoom, zoomDial, type InfoBlockId
 } from '@/modules/postViewer'
+import { controls } from '@/modules/controls'
+import { settingsLink, useSettingsPath } from '@/modules/settingsNavigation'
+import { useRouter } from 'vue-router'
 import { tagCategories } from '@/modules/tagCategories'
 import ViewerOrder from './viewerOrder.vue'
 
@@ -20,17 +23,22 @@ const tagLabels = Object.fromEntries(tagCategories.map(tag => [tag.key, tag.labe
 const groups = computed(() => tagOrder.value.map(id => ({ id })))
 const sides = ['left', 'right', 'below'] as const
 const wheelModes = { auto: 'Auto', on: 'Zoom', off: 'Scroll' }
-const panel = ref<keyof typeof panels>('layout')
+const router = useRouter()
+const path = useSettingsPath()
+const panel = computed<keyof typeof panels>({
+  get: () => Object.hasOwn(panels, path.panel.value) ? path.panel.value as keyof typeof panels : 'layout',
+  set: key => { void router.replace(settingsLink('viewer', key)) }
+})
 const target = (id: InfoBlockId) => id === 'navigation' ? 'blocks' : id
 const hidden = computed(() => infoBlocks.value.find(item => item.id === panel.value && !item.visible))
 const confirming = ref(false)
-const controls = ref<HTMLElement>()
+const editorPanel = ref<HTMLElement>()
 
 async function edit(key: keyof typeof panels) {
-  panel.value = key
+  await router.replace(settingsLink('viewer', key))
   await nextTick()
   if (window.matchMedia('(max-width: 800px)').matches) {
-    controls.value?.scrollIntoView({ block: 'nearest' })
+    editorPanel.value?.scrollIntoView({ block: 'nearest' })
   }
 }
 </script>
@@ -75,7 +83,7 @@ async function edit(key: keyof typeof panels) {
         </div>
         <p class="page-subtitle">Select a part of the preview to edit it. Changes save automatically in this browser.</p>
       </div>
-      <div class="card" ref="controls">
+      <div class="card" ref="editorPanel">
         <div class="chips" role="group" aria-label="Viewer settings">
           <button v-for="(label, key) in panels" :key="key" class="chip" :aria-pressed="panel === key" @click="panel = key">{{ label }}</button>
         </div>
@@ -91,24 +99,21 @@ async function edit(key: keyof typeof panels) {
               <input v-model.number="infoColumnWidth" type="range" :min="infoWidth.min" :max="infoWidth.max">
             </label>
             <p class="page-subtitle">On screens up to 1024 px wide, information always appears below the image.</p>
-            <h3>Mouse wheel</h3>
-            <div v-thumb class="segmented" role="radiogroup" aria-label="Mouse wheel">
-              <button v-for="(label, mode) in wheelModes" :key="mode" role="radio" :aria-checked="wheelZoom === mode" @click="wheelZoom = mode">{{ label }}</button>
-            </div>
-            <p class="page-subtitle">
-              <template v-if="wheelZoom === 'auto'">Auto zooms with a side column and scrolls when information is below.</template>
-              <template v-else-if="wheelZoom === 'on'">You can’t scroll the page with the wheel over the image, even with information below.</template>
-              <template v-else>The wheel scrolls the page or pans a zoomed image.</template>
-              Ctrl or ⌘ + wheel always zooms.
-            </p>
+            <h3>Controls</h3>
+            <SettingLink section="controls" panel="mouse" setting="wheel" label="Mouse wheel" :value="wheelModes[wheelZoom]" />
           </template>
           <template v-if="panel === 'stage'">
-            <h3>Image and gestures</h3>
+            <h3>Image</h3>
             <label class="check"><input v-model="stageGlow" type="checkbox"> Ambient glow</label>
             <label class="check"><input v-model="zoomDial" type="checkbox"> Show zoom dial</label>
             <label class="check"><input v-model="originalFirst" type="checkbox"> Load original first</label>
             <p class="page-subtitle">Original files can use more data and take longer to load.</p>
-            <label class="check"><input v-model="swipeNavigation" type="checkbox"> Swipe between posts</label>
+            <h3>Controls</h3>
+            <SettingLink section="controls" panel="mouse" setting="click" label="Click image" :value="controls.click" />
+            <SettingLink section="controls" panel="mouse" setting="sensitivity" label="Wheel sensitivity" :value="controls.sensitivity + '%'" />
+            <SettingLink section="controls" panel="touch" setting="double-tap" label="Double tap image" :value="controls.doubleTap" />
+            <SettingLink section="controls" panel="touch" setting="swipe" label="Swipe between posts" :value="swipeNavigation ? 'On' : 'Off'" />
+            <SettingLink section="controls" panel="touch" setting="pull" label="Pull down to close" :value="controls.pull ? 'On' : 'Off'" />
           </template>
           <template v-if="panel === 'blocks' || panel === 'actions'">
             <h3>Visible {{ panels[panel].toLowerCase() }} and order</h3>
