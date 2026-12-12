@@ -54,6 +54,9 @@ export function installSpotlight() {
     if (!lightingEnabled() || reduceMotion() || event.pointerType === 'mouse' || !(event.target instanceof Element)) return
     const control = event.target.closest<HTMLElement>(CONTROL)
     if (!control || control.matches(':disabled')) return
+    // A select's wrapper gets no ripple: the forced reflow on a tap keeps iOS
+    // from reopening the picker of a select that is still focused.
+    if (control.classList.contains('select')) return
     aim(control, event.clientX, event.clientY)
     control.classList.remove('is-ripple')
     void control.offsetWidth
