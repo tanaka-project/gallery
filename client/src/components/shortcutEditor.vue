@@ -149,7 +149,7 @@ function apply(remove = false) {
         <Icon name="mode-search" size="1.15rem" />
         <input v-if="!lookup" v-model="query" type="search" placeholder="Search actions or keys" aria-label="Search actions or keys">
         <button v-else class="chip" @click="lookup = ''">{{ keyLabel(lookup) }} ×</button>
-        <button class="button button-small button-icon" aria-label="Find by shortcut" title="Find by shortcut" @click="open()">
+        <button class="button button-small button-icon" aria-label="Find by shortcut" data-tip="Find by shortcut" @click="open()">
           <Icon name="preferences-controls" size="1.25rem" />
         </button>
       </div>
@@ -189,7 +189,7 @@ function apply(remove = false) {
       <h3 id="edit-title">{{ title }}</h3>
       <template v-if="!resetGroup">
         <p class="page-subtitle">Press a shortcut or two keys in sequence. Enter confirms, Esc cancels.</p>
-        <button class="capture" aria-label="Record shortcut" title="Click to record again" autofocus @click="draft = error = ''" aria-live="polite">
+        <button class="capture" aria-label="Record shortcut" data-tip="Click to record again" autofocus @click="draft = error = ''" aria-live="polite">
           <template v-if="draft">
             <template v-for="(stroke, i) in draft.split(' ')" :key="i">
               <small v-if="i">then</small>

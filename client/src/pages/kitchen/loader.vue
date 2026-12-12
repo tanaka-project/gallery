@@ -51,7 +51,7 @@ const swatches = ['--primary-dark', '--primary-light', '--accent', '--neutral-li
           type="button"
           class="tint"
           :aria-pressed="tint === token"
-          :title="token"
+          :data-tip="token"
           @click="tint = token"
         >
           <span

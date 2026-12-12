@@ -64,7 +64,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
           class="button button-quiet mode-toggle-activatable"
           :class="{ 'mode-toggle-active': uiState.mode == Mode.Home }"
           aria-label="Pinned searches"
-          title="Pinned searches"
+          data-tip="Pinned searches"
           :aria-expanded="uiState.mode == Mode.Home"
           @click="toggleUi(Mode.Home)"
         >
@@ -76,7 +76,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
           :class="{ 'mode-toggle-active': searchVisible }"
           :aria-expanded="route.name === 'posts' ? undefined : uiState.mode == Mode.Search"
           aria-label="Open search"
-          title="Search"
+          data-tip="Search" data-shortcut="search"
           @click="toggleUi(Mode.Search)"
         >
           <Icon name="mode-search" />
@@ -87,7 +87,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
       <div v-if="onPost" class="tanaka-floating-pill header-back">
         <div class="tanaka-mode-toggles on-gradient">
           <RouterLink v-slot="{ href }" :to="galleryLink" custom>
-            <a class="button button-quiet button-icon" :href="href" aria-label="Back to posts" title="Back to posts" @click="backToGallery">
+            <a class="button button-quiet button-icon" :href="href" aria-label="Back to posts" data-tip="Back to posts" data-shortcut="close" @click="backToGallery">
               <img :src="backIcon" alt="">
             </a>
           </RouterLink>
@@ -102,6 +102,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         v-if="authStore.isLoggedIn"
         type="button"
         class="trigger trigger-large glass account-chip"
+        data-tip="Account" data-shortcut="go-account"
         :aria-expanded="uiState.mode == Mode.Account"
         @click="toggleUi(Mode.Account)"
       >
@@ -112,7 +113,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         aria-label="Guest profile and preferences" :aria-expanded="uiState.mode === Mode.Account" @click="toggleUi(Mode.Account)">
         <Icon name="page-preferences" size="1.4rem" />
       </button>
-      <RouterLink v-if="!authStore.isLoggedIn" class="button button-primary" :to="{ name: 'signin' }">
+      <RouterLink v-if="!authStore.isLoggedIn" class="button button-primary" data-tip="Sign in" data-shortcut="go-account" :to="{ name: 'signin' }">
         Sign in
       </RouterLink>
     </div>
@@ -123,7 +124,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <Pins v-if="authStore.isLoggedIn" />
         <div v-else class="pins-signin">
           <p class="page-subtitle">Sign in to pin searches.</p>
-          <RouterLink class="button button-primary" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
+          <RouterLink class="button button-primary" data-tip="Sign in" data-shortcut="go-account" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
         </div>
       </section>
     </Modal>

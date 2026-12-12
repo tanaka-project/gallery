@@ -231,7 +231,7 @@ function importedText(count: number) {
             :key="preset.key"
             type="button"
             class="chip"
-            :title="preset.note"
+            :data-tip="preset.note"
             :disabled="busy === preset.key"
             @click="addPreset(preset)"
           >

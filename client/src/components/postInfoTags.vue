@@ -30,7 +30,7 @@ function searchLabel(tag: string, excluded: boolean) {
           class="tag-tool tag-wiki-open"
           type="button"
           :aria-label="`${group.key === 'artist' ? 'Artist info' : 'Wiki'}: ${displayTag(tag)}`"
-          :title="group.key === 'artist' ? 'Artist info' : 'Wiki'"
+          :data-tip="group.key === 'artist' ? 'Artist info' : 'Wiki'"
           aria-haspopup="dialog"
           @click="emit('wiki', tag, group.key, $event.currentTarget as HTMLElement)"
         ><TagGlyph :name="group.key === 'artist' ? 'info' : 'wiki'" /></button>
@@ -41,14 +41,14 @@ function searchLabel(tag: string, excluded: boolean) {
             :class="{ 'is-on': tagSearch.state(tag) === 1 }"
             :to="tagSearch.link(tag, false)"
             :aria-label="`${searchLabel(tag, false)}: ${displayTag(tag)}`"
-            :title="searchLabel(tag, false)"
+            :data-tip="searchLabel(tag, false)"
           ><TagGlyph name="add" /></RouterLink>
           <RouterLink
             class="tag-tool"
             :class="{ 'is-on': tagSearch.state(tag) === -1 }"
             :to="tagSearch.link(tag, true)"
             :aria-label="`${searchLabel(tag, true)}: ${displayTag(tag)}`"
-            :title="searchLabel(tag, true)"
+            :data-tip="searchLabel(tag, true)"
           ><TagGlyph name="exclude" /></RouterLink>
         </span>
       </li>

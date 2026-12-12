@@ -16,7 +16,8 @@ import { useUiStore } from '@/stores/ui'
 import moreIcon from '@/assets/search/more.svg'
 import removeIcon from '@/assets/search/remove.svg'
 import { focusResults } from '@/modules/galleryNavigation'
-import { apple, ariaKeys, titled, useShortcuts } from '@/modules/shortcuts'
+import { controls } from '@/modules/controls'
+import { apple, ariaKeys, keyLabel, shortcut, titled, useShortcuts } from '@/modules/shortcuts'
 import clearIcon from '@/assets/search/clear.svg'
 import tagIcon from '@/assets/search/tag.svg'
 import criteriaIcon from '@/assets/search/criteria.svg'
@@ -578,9 +579,9 @@ async function search() {
           v-if="revealBlurred"
           type="button"
           class="blur-paused"
-          title="Blur again"
+          data-tip="Blur again" data-shortcut="reveal"
           @click="revealBlurred = false"
-        >Unblurred <kbd>B</kbd></button>
+        >Unblurred <kbd v-if="controls.hints && shortcut('reveal').keys.length">{{ keyLabel(shortcut('reveal').keys[0]) }}</kbd></button>
       </div>
       <span v-if="!stacked" :id="`${fieldId}-rating`" class="visually-hidden">Rating</span>
       <RatingPicker v-model="ratings" :labelledby="`${fieldId}-rating`" />
@@ -630,7 +631,7 @@ async function search() {
         class="icon-button exclude-toggle"
         type="button"
         aria-label="Exclude tags"
-        title="Add tags as excluded"
+        data-tip="Add tags as excluded"
         :aria-pressed="excludeNext"
         @click="excludeNext = !excludeNext; field?.focus()"
       >
@@ -663,7 +664,7 @@ async function search() {
         type="button"
         class="search-history icon-button"
         aria-label="Recent searches"
-        title="Recent searches"
+        data-tip="Recent searches"
         :aria-expanded="historyOpen"
         :aria-controls="historyOpen ? listId : undefined"
         @mousedown.prevent
@@ -673,7 +674,7 @@ async function search() {
           <path d="M3 4v5h5m-5 0a9 9 0 1 1 .5 7m8.5-9v5l3 2" />
         </svg>
       </button>
-      <button type="submit" :form="formId" class="search-submit icon-button" aria-label="Search" title="Search">
+      <button type="submit" :form="formId" class="search-submit icon-button" aria-label="Search" data-tip="Search" data-shortcut="submit">
         <img :src="submitIcon" alt="">
       </button>
     </div>

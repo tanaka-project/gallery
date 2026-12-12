@@ -106,7 +106,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
       type="button"
       :aria-pressed="translated"
       aria-label="Translation"
-      :title="translated ? 'Show the original text' : 'Show the translation'"
+      :data-tip="translated ? 'Show the original text' : 'Show the translation'"
       @click="translated = !translated"
     ><img :src="languageIcon" alt=""></button>
     <button

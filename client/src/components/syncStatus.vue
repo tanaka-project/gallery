@@ -26,7 +26,7 @@ const label = computed(() => `Connection and sync: ${syncHeadline(syncState.valu
       :aria-expanded="expanded"
       aria-haspopup="dialog"
       :aria-label="label"
-      :title="label"
+      :data-tip="label"
       @click="$emit('open')"
     >
       <SyncGlyph :state="syncState" :busy="offlineStatus.syncing" />

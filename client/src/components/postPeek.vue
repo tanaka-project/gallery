@@ -227,7 +227,7 @@ useEventListener(window, 'resize', follow, { passive: true })
             <li v-if="Number.isFinite(post.votes?.score)" class="peek-score"><img :src="scoreIcon" alt="">{{ post.votes.score }}</li>
             <li v-if="post.dimensions.width">{{ post.dimensions.width }} × {{ post.dimensions.height }}</li>
             <li v-if="kind" :class="{ 'peek-moving': moving }">{{ kind }}</li>
-            <li v-if="age" :title="date">{{ age }}</li>
+            <li v-if="age" :data-tip="date">{{ age }}</li>
           </ul>
 
           <dl v-if="named.length" class="peek-named">

@@ -50,6 +50,8 @@ const navigableRoutes = computed(() =>
       >
         <router-link
           class="nav-link"
+          :data-tip="route.meta.title"
+          :data-shortcut="'go-' + String(route.name)"
           :to="route.path"
           @click="uiState.close"
         >

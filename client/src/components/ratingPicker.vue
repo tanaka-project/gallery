@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import { ref, useId } from 'vue'
 import { blurredRatings, setRatingBlur } from '@/modules/preferences'
 import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
 
@@ -45,80 +44,16 @@ function stateLabel(rating: SearchRating) {
   return `${option.label}: ${modeNames[modeOf(rating)]}`
 }
 
-// One tooltip for the pill, in the top layer so the scrolling search panel
-// cannot clip it. Hover (mouse) and keyboard focus show it; a tap shows the
-// new state for a moment, since touch has no hover.
-const tip = ref<HTMLElement>()
-const tipFor = ref<SearchRating>()
-const tipText = computed(() => tipFor.value ? stateLabel(tipFor.value) : '')
-let anchor: HTMLElement | undefined
-let timer: ReturnType<typeof setTimeout> | undefined
-
-const tipOpen = () => Boolean(tip.value?.matches(':popover-open'))
-
-function place() {
-  if (!tip.value || !anchor || !tipOpen()) return
-  const target = anchor.getBoundingClientRect()
-  const box = tip.value.getBoundingClientRect()
-  const gap = 6
-  const above = target.top - box.height - gap
-  const top = above >= 4 ? above : target.bottom + gap
-  const left = Math.min(Math.max(4, target.left + target.width / 2 - box.width / 2), window.innerWidth - box.width - 4)
-  tip.value.style.top = `${top}px`
-  tip.value.style.left = `${left}px`
-}
-
-function showTip(rating: SearchRating, element: HTMLElement, linger = false) {
-  clearTimeout(timer)
-  tipFor.value = rating
-  anchor = element
-  if (!tip.value || !('showPopover' in tip.value)) return
-  if (!tipOpen()) tip.value.showPopover()
-  void nextTick(place)
-  if (linger) timer = setTimeout(hideTip, 1400)
-}
-
-function hideTip() {
-  clearTimeout(timer)
-  if (tipOpen()) tip.value!.hidePopover()
-  anchor = undefined
-}
-
-function onEnter(event: PointerEvent, rating: SearchRating) {
-  if (event.pointerType !== 'mouse') return
-  const element = event.currentTarget as HTMLElement
-  clearTimeout(timer)
-  // The first tooltip waits a moment; moving along the pill switches at once.
-  if (tipOpen()) showTip(rating, element)
-  else timer = setTimeout(() => showTip(rating, element), 350)
-}
-
-function onLeave(event: PointerEvent) {
-  if (event.pointerType === 'mouse') hideTip()
-}
-
-function onFocus(event: FocusEvent, rating: SearchRating) {
-  const element = event.currentTarget as HTMLElement
-  if (element.matches(':focus-visible')) showTip(rating, element)
-}
-
-function onClick(event: MouseEvent, rating: SearchRating) {
+function onClick(rating: SearchRating) {
   let mode = nextMode[modeOf(rating)]
   if (mode === 'off' && isLast(rating)) mode = nextMode[mode]
   setMode(rating, mode)
-  const pointer = (event as PointerEvent).pointerType
-  showTip(rating, event.currentTarget as HTMLElement, pointer === 'touch' || pointer === 'pen')
 }
-
-watch(tipText, () => nextTick(place))
-useEventListener(window, 'scroll', hideTip, { capture: true, passive: true })
-useEventListener(window, 'resize', hideTip, { passive: true })
-onBeforeUnmount(hideTip)
 </script>
 
 <template>
   <div class="rating-picker">
-    <div class="rating-pill" role="group" :aria-labelledby="labelledby" @keydown.esc="hideTip">
+    <div class="rating-pill" role="group" :aria-labelledby="labelledby">
       <button
         v-for="option in ratingOptions"
         :key="option.value"
@@ -126,11 +61,9 @@ onBeforeUnmount(hideTip)
         class="rating-toggle"
         :class="[`is-${modeOf(option.value)}`, `rating-${option.value}`]"
         :aria-label="stateLabel(option.value)"
-        @pointerenter="onEnter($event, option.value)"
-        @pointerleave="onLeave"
-        @focus="onFocus($event, option.value)"
-        @blur="hideTip"
-        @click="onClick($event, option.value)"
+        :data-tip="stateLabel(option.value)"
+        data-tip-feedback
+        @click="onClick(option.value)"
       >
         <span class="rating-glyph">
           <Icon :name="`rating-${option.value}`" size="1.5rem" />
@@ -149,7 +82,6 @@ onBeforeUnmount(hideTip)
       </button>
     </div>
 
-    <div ref="tip" popover="manual" class="rating-tip" aria-hidden="true">{{ tipText }}</div>
 
     <div class="rating-detail" :class="{ 'is-open': open }" :inert="!open">
     <div class="rating-clip">
@@ -343,36 +275,6 @@ onBeforeUnmount(hideTip)
   outline-offset: -2px;
 }
 
-.rating-tip {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  padding: 0.3rem 0.65rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--fill-glass);
-  -webkit-backdrop-filter: var(--popout-filter);
-  backdrop-filter: var(--popout-filter);
-  box-shadow: var(--popout-shadow);
-  color: hsl(var(--neutral-light));
-  font-size: 0.75rem;
-  font-weight: 700;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 120ms ease, display 120ms allow-discrete, overlay 120ms allow-discrete;
-}
-
-.rating-tip:popover-open {
-  opacity: 1;
-}
-
-@starting-style {
-  .rating-tip:popover-open {
-    opacity: 0;
-  }
-}
-
 /* The list opens like the post page's information card: the height grows as a
    grid row, the gap above it sits inside the clip so it grows with it, and the
    rows fade and rise a beat after the space opens and fade out first. */
@@ -498,7 +400,6 @@ html.reduce-motion .rating-detail.is-open .rating-options {
 html.reduce-motion .rating-toggle,
 html.reduce-motion .rating-expand,
 html.reduce-motion .rating-expand svg,
-html.reduce-motion .rating-tip,
 html.reduce-motion .rating-glyph,
 html.reduce-motion .rating-strike {
   transition: none;

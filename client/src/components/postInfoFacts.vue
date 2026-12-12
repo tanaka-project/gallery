@@ -47,7 +47,7 @@ const factsLabel = computed(() => {
       :aria-expanded="factsOpen"
       :aria-controls="factsId"
       :aria-label="factsLabel"
-      :title="factsOpen ? 'Hide details' : 'Show details'"
+      :data-tip="factsOpen ? 'Hide details' : 'Show details'"
       @click="factsOpen = !factsOpen"
     >
       <span v-if="Number.isFinite(post.votes.score)" class="fact fact-score">
@@ -61,7 +61,7 @@ const factsLabel = computed(() => {
       </span>
       <svg class="facts-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
-    <a v-if="source" class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :title="source.href">
+    <a v-if="source" class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :data-tip="source.href" data-shortcut="post-source">
       <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><span class="mark mark-source" role="img" aria-label="Source" />
     </a>
   </div>
@@ -72,7 +72,7 @@ const factsLabel = computed(() => {
       <div v-if="flat && source" class="facts-row">
         <dt>Source</dt>
         <dd class="fact-source">
-          <a class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :title="source.href">
+          <a class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :data-tip="source.href" data-shortcut="post-source">
             <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><span class="mark mark-source" role="img" aria-label="Source" />
           </a>
         </dd>
@@ -88,8 +88,8 @@ const factsLabel = computed(() => {
       <div v-if="Number.isFinite(post.votes.up) && Number.isFinite(post.votes.down)" class="facts-row">
         <dt>Votes</dt>
         <dd>
-          <span class="fact-up" title="Upvotes"><span class="mark mark-score" aria-hidden="true" />{{ post.votes.up }}</span>
-          <span class="fact-down" title="Downvotes"><span class="mark mark-score is-down" aria-hidden="true" />{{ Math.abs(post.votes.down) }}</span>
+          <span class="fact-up" data-tip="Upvotes"><span class="mark mark-score" aria-hidden="true" />{{ post.votes.up }}</span>
+          <span class="fact-down" data-tip="Downvotes"><span class="mark mark-score is-down" aria-hidden="true" />{{ Math.abs(post.votes.down) }}</span>
         </dd>
       </div>
     </dl>

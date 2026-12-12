@@ -49,10 +49,10 @@ function step(event: KeyboardEvent) {
         <label :for="`${id}-size`" class="appearance-title">Thumbnails</label>
         <span class="appearance-count" aria-hidden="true">{{ valueText }}</span>
         <div v-thumb class="segmented segmented-small appearance-shape" role="radiogroup" aria-label="Preview shape">
-          <button type="button" role="radio" aria-label="Original" title="Original shape" :aria-checked="!square" @click="square = false">
+          <button type="button" role="radio" aria-label="Original" data-tip="Original shape" :aria-checked="!square" @click="square = false">
             <span class="shape-glyph" aria-hidden="true" />
           </button>
-          <button type="button" role="radio" aria-label="Square" title="Square" :aria-checked="square" @click="square = true">
+          <button type="button" role="radio" aria-label="Square" data-tip="Square" :aria-checked="square" @click="square = true">
             <span class="shape-glyph shape-glyph-square" aria-hidden="true" />
           </button>
         </div>

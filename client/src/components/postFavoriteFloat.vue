@@ -26,7 +26,7 @@ const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPa
       :synced="syncFavorites"
       :board-name="boardName"
     />
-    <RouterLink v-else :to="signIn" class="button glass button-icon" aria-label="Sign in to favorite">
+    <RouterLink v-else :to="signIn" class="button glass button-icon" aria-label="Sign in to favorite" data-tip="Sign in to favorite" data-shortcut="post-favorite">
       <img :src="compactHeart" alt="">
     </RouterLink>
   </div>

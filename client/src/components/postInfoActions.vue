@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { ariaKeys, titled } from '@/modules/shortcuts'
+import { ariaKeys } from '@/modules/shortcuts'
 import shareIcon from '@/assets/gallery/share.svg'
 import albumIcon from '@/assets/gallery/album.svg'
 import heartIcon from '@/assets/favorite-heart.svg'
@@ -39,7 +39,7 @@ defineExpose({
 <template>
   <div class="post-actions" data-spotlight>
     <template v-for="action in ids" :key="action">
-      <button v-if="action === 'share'" type="button" class="tile-action" :title="titled('Share', 'post-link')" :aria-keyshortcuts="ariaKeys('post-link')" @click="$emit('share')"><img :src="shareIcon" alt=""> Share</button>
+      <button v-if="action === 'share'" type="button" class="tile-action" data-tip="Share" data-shortcut="post-link" :aria-keyshortcuts="ariaKeys('post-link')" @click="$emit('share')"><img :src="shareIcon" alt=""> Share</button>
       <template v-else-if="action === 'album'">
         <AddToAlbum
           v-if="auth.user"
@@ -49,7 +49,7 @@ defineExpose({
           :post-id="postId"
           visual
         />
-        <RouterLink v-else :to="signIn" class="tile-action"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
+        <RouterLink v-else :to="signIn" class="tile-action" data-tip="Sign in to add to album" data-shortcut="post-album"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
       </template>
       <div v-else-if="action === 'favorite'" class="favorite-dock">
         <ProfileFavorite
@@ -61,11 +61,11 @@ defineExpose({
           :synced="syncFavorites"
           :board-name="boardName"
         />
-        <RouterLink v-else :to="signIn" class="tile-action" aria-label="Sign in to favorite">
+        <RouterLink v-else :to="signIn" class="tile-action" aria-label="Sign in to favorite" data-tip="Sign in to favorite" data-shortcut="post-favorite">
           <img :src="heartIcon" alt=""><span>Favorite</span>
         </RouterLink>
       </div>
-      <button v-else-if="action === 'copy-image'" type="button" class="tile-action" :title="titled('Copy image', 'post-copy')" :aria-keyshortcuts="ariaKeys('post-copy')" @click="$emit('copy-image')"><img :src="copyImageIcon" alt=""> Copy image</button>
+      <button v-else-if="action === 'copy-image'" type="button" class="tile-action" data-tip="Copy image" data-shortcut="post-copy" :aria-keyshortcuts="ariaKeys('post-copy')" @click="$emit('copy-image')"><img :src="copyImageIcon" alt=""> Copy image</button>
       <button v-else-if="action === 'copy-link'" type="button" class="tile-action" @click="$emit('copy-link')"><img :src="copyLinkIcon" alt=""> Copy link</button>
     </template>
   </div>

@@ -388,13 +388,13 @@ defineExpose({ show })
           class="button button-quiet button-icon button-small"
           type="button"
           :aria-label="`Back to ${displayTag(previous.title)}`"
-          :title="`Back to ${displayTag(previous.title)}`"
+          :data-tip="`Back to ${displayTag(previous.title)}`"
           @click="back"
         >
           <img :src="backIcon" alt="">
         </button>
         <h2 :id="titleId" :key="current.key" class="wiki-title" :class="category && `tag-${category}`">{{ displayTag(current.title) }}</h2>
-        <button class="button button-quiet button-icon button-small" type="button" aria-label="Close" title="Close" @click="close">
+        <button class="button button-quiet button-icon button-small" type="button" aria-label="Close" data-tip="Close" data-shortcut="close" @click="close">
           <img :src="closeIcon" alt="">
         </button>
       </header>
@@ -453,21 +453,21 @@ defineExpose({ show })
           class="button button-icon button-small"
           :to="galleryLink(boardKey, { tags: current.title })"
           aria-label="Search this tag"
-          title="Search this tag"
+          data-tip="Search this tag"
         ><TagGlyph name="search" /></RouterLink>
         <RouterLink
           class="button button-icon button-small"
           :class="{ 'is-on': state === 1 }"
           :to="links.link(current.title, false)"
           :aria-label="state === 1 ? 'Remove from search' : 'Add to search'"
-          :title="state === 1 ? 'Remove from search' : 'Add to search'"
+          :data-tip="state === 1 ? 'Remove from search' : 'Add to search'"
         ><TagGlyph name="add" /></RouterLink>
         <RouterLink
           class="button button-icon button-small"
           :class="{ 'is-on': state === -1 }"
           :to="links.link(current.title, true)"
           :aria-label="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
-          :title="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
+          :data-tip="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
         ><TagGlyph name="exclude" /></RouterLink>
         <a
           v-if="viewUrl"

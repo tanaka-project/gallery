@@ -41,7 +41,7 @@ watch(() => props.post, async (value) => {
   <aside v-if="statusCard" class="status-card" :class="`is-${post.state}`" role="status">
     <header>
       <strong>{{ statusCard.title }}</strong>
-      <time v-if="statusAge" :datetime="statusDetail?.createdAt" :title="statusAgeLabel">{{ statusAge }}</time>
+      <time v-if="statusAge" :datetime="statusDetail?.createdAt" :data-tip="statusAgeLabel">{{ statusAge }}</time>
     </header>
     <DText
       v-if="statusBlocks.length"

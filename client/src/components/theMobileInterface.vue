@@ -326,6 +326,8 @@ onBeforeUnmount(() => {
               type="button"
               class="button button-quiet button-icon"
               :aria-label="onPost ? 'Back to posts' : 'Open search'"
+              :data-tip="onPost ? 'Back to posts' : 'Open search'"
+              :data-shortcut="onPost ? 'close' : 'search'"
               @click="onPost ? backToGallery() : openSearch()"
             >
               <Transition name="mode-icon" mode="out-in">

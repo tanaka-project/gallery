@@ -8,7 +8,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { galleryLink, postLink, type AnyBoard } from '@/modules/boards'
 import { loadPostPools } from '@/modules/postPools'
-import { ariaKeys, titled } from '@/modules/shortcuts'
+import { ariaKeys } from '@/modules/shortcuts'
 import type { PoolInfo, Post } from '@/modules/safebooru'
 import chevronIcon from '@/assets/gallery/chevron.svg'
 
@@ -77,10 +77,10 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
         <p class="nav-position" aria-live="polite">{{ list.index + 1 }} of {{ list.total }}{{ list.hasMore ? '+' : '' }}</p>
       </div>
       <div class="nav-buttons">
-        <button type="button" class="button button-icon button-small" :disabled="!hasPrevious" aria-label="Previous post" :title="titled('Previous post', 'post-previous')" :aria-keyshortcuts="ariaKeys('post-previous')" @click="emit('step', -1)">
+        <button type="button" class="button button-icon button-small" :disabled="!hasPrevious" aria-label="Previous post" data-tip="Previous post" data-shortcut="post-previous" :aria-keyshortcuts="ariaKeys('post-previous')" @click="emit('step', -1)">
           <img :src="chevronIcon" alt="">
         </button>
-        <button type="button" class="button button-icon button-small is-next" :disabled="!hasNext" aria-label="Next post" :title="titled('Next post', 'post-next')" :aria-keyshortcuts="ariaKeys('post-next')" @click="emit('step', 1)">
+        <button type="button" class="button button-icon button-small is-next" :disabled="!hasNext" aria-label="Next post" data-tip="Next post" data-shortcut="post-next" :aria-keyshortcuts="ariaKeys('post-next')" @click="emit('step', 1)">
           <img :src="chevronIcon" alt="">
         </button>
       </div>
@@ -95,13 +95,13 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
         </p>
       </div>
       <div v-if="entry.index >= 0" class="nav-buttons">
-        <RouterLink v-if="entry.previous" replace class="button button-icon button-small" :to="poolStep(entry.previous)" :aria-label="`Previous post in ${poolName(entry.info)}`" title="Previous in the pool">
+        <RouterLink v-if="entry.previous" replace class="button button-icon button-small" :to="poolStep(entry.previous)" :aria-label="`Previous post in ${poolName(entry.info)}`" data-tip="Previous in the pool">
           <img :src="chevronIcon" alt="">
         </RouterLink>
         <button v-else type="button" class="button button-icon button-small" disabled :aria-label="`Previous post in ${poolName(entry.info)}`">
           <img :src="chevronIcon" alt="">
         </button>
-        <RouterLink v-if="entry.next" replace class="button button-icon button-small is-next" :to="poolStep(entry.next)" :aria-label="`Next post in ${poolName(entry.info)}`" title="Next in the pool">
+        <RouterLink v-if="entry.next" replace class="button button-icon button-small is-next" :to="poolStep(entry.next)" :aria-label="`Next post in ${poolName(entry.info)}`" data-tip="Next in the pool">
           <img :src="chevronIcon" alt="">
         </RouterLink>
         <button v-else type="button" class="button button-icon button-small is-next" disabled :aria-label="`Next post in ${poolName(entry.info)}`">

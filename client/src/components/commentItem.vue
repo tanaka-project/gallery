@@ -73,14 +73,14 @@ const score = computed(() => comment.value.score ?? 0)
     <p v-if="comment.deleted" class="comment-deleted">Deleted comment</p>
     <template v-else>
       <header class="comment-head">
-        <span class="comment-author" :class="level && `level-${level}`" :title="comment.authorLevel">{{ comment.author || 'Anonymous' }}</span>
-        <span v-if="item.answers" class="comment-answers" :title="`Replying to ${item.answers}`">@{{ item.answers }}</span>
+        <span class="comment-author" :class="level && `level-${level}`" :data-tip="comment.authorLevel">{{ comment.author || 'Anonymous' }}</span>
+        <span v-if="item.answers" class="comment-answers" :data-tip="`Replying to ${item.answers}`">@{{ item.answers }}</span>
         <span v-if="comment.sticky" class="comment-sticky">Pinned</span>
         <span class="comment-meta">
-          <span v-if="score" class="comment-score" :class="{ 'is-down': score < 0 }" :title="`Score ${score}`">
+          <span v-if="score" class="comment-score" :class="{ 'is-down': score < 0 }" :data-tip="`Score ${score}`">
             <span class="comment-mark" aria-hidden="true" />{{ Math.abs(score) }}
           </span>
-          <time v-if="age" :datetime="comment.createdAt" :title="exact">{{ age }}</time>
+          <time v-if="age" :datetime="comment.createdAt" :data-tip="exact">{{ age }}</time>
         </span>
       </header>
       <button v-if="folded" class="comment-fold" type="button" @click="unfolded = true">

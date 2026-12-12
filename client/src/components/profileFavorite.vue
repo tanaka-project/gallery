@@ -79,12 +79,13 @@ defineExpose({
     class="profile-favorite"
     :class="{ 'favorite-is-compact': compact }"
     aria-label="Favorite"
-    :title="synced ? `Also saved to your ${boardName ?? 'board'} favorites` : undefined"
   >
     <button
       ref="button"
       type="button"
       class="favorite-button"
+      :data-tip="synced ? `${favorite ? 'Unfavorite' : 'Favorite'} · Also saved to your ${boardName ?? 'board'} favorites` : favorite ? 'Unfavorite' : 'Favorite'"
+      :data-shortcut="favorite ? 'post-unfavorite' : 'post-favorite'"
       :class="compact ? 'button glass button-icon' : 'tile-action'"
       :aria-pressed="favorite"
       :aria-keyshortcuts="`${ariaKeys('post-favorite')} ${ariaKeys('post-unfavorite')}`"

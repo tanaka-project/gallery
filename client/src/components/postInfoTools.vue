@@ -7,7 +7,7 @@ defineProps<{
   full?: string
   image?: string
   video: boolean
-  stepAction: { label: string; icon: string }
+  stepAction: { label: string; icon: string; shortcut: string }
   quality?: { state: string; label: string }
   qualityToggle: boolean
 }>()
@@ -17,7 +17,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
 <template>
   <div class="post-tools">
     <div class="post-size">
-      <button v-if="image && !video" type="button" :aria-label="`${stepAction.label}, ${post.dimensions.width} × ${post.dimensions.height}`" :title="stepAction.label" @click="$emit('zoom')">
+      <button v-if="image && !video" type="button" :aria-label="`${stepAction.label}, ${post.dimensions.width} × ${post.dimensions.height}`" :data-tip="stepAction.label" :data-shortcut="stepAction.shortcut" @click="$emit('zoom')">
         <img :src="stepAction.icon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
       </button>
       <span v-else>{{ post.dimensions.width }} × {{ post.dimensions.height }}</span>
@@ -29,7 +29,8 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
         :type="qualityToggle ? 'button' : undefined"
         :role="qualityToggle ? undefined : 'status'"
         :aria-label="qualityToggle ? `${quality.label}. ${quality.state === 'original' ? 'Show the sample' : 'Show the original'}` : undefined"
-        :title="qualityToggle ? (quality.state === 'original' ? 'Show the sample' : 'Show the original') : undefined"
+        data-shortcut="post-original"
+        :data-tip="qualityToggle ? (quality.state === 'original' ? 'Show the sample' : 'Show the original') : undefined"
         @click="qualityToggle && $emit('toggle-original')"
       >
         <Loader v-if="quality.state === 'loading'" size="0.95rem" />
@@ -37,7 +38,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
         {{ quality.label }}
       </component>
     </div>
-    <a v-if="full" class="tool-original" :href="full" target="_blank" rel="noopener noreferrer" aria-label="Original file" title="Original file"><span class="tool-label">Original file</span> <img :src="downloadIcon" alt=""></a>
+    <a v-if="full" class="tool-original" :href="full" target="_blank" rel="noopener noreferrer" aria-label="Original file" data-tip="Original file"><span class="tool-label">Original file</span> <img :src="downloadIcon" alt=""></a>
   </div>
 </template>
 

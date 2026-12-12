@@ -87,6 +87,7 @@ async function add() {
   <section class="add-to-album" :class="{ 'visual-album': visual }" @keydown.esc.stop="close">
     <button
       ref="trigger"
+      data-tip="Add to album" data-shortcut="post-album"
       type="button"
       :aria-keyshortcuts="ariaKeys('post-album')"
       :class="visual ? 'tile-action' : 'button'"

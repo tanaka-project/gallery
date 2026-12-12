@@ -114,7 +114,7 @@ function itemOf(entry: GalleryEntry) {
           class="button glass button-icon button-small remove-item"
           :disabled="busy"
           :aria-label="`Remove ${albumBoardName(entry.board ?? '')} #${entry.post.id} from album`"
-          title="Remove from album"
+          data-tip="Remove from album"
           @click="emit('remove', itemOf(entry))"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>

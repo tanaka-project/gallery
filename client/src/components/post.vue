@@ -200,7 +200,7 @@ const aspect = computed(() => {
         @load="onLoad"
         @error="failed"
       >
-      <span v-else class="unavailable" :class="{ 'has-ghost': ghostRows.length }" :title="placeholder.hint">
+      <span v-else class="unavailable" :class="{ 'has-ghost': ghostRows.length }" :data-tip="placeholder.hint">
         <span v-if="ghostRows.length" class="tag-ghost" aria-hidden="true">
           <span v-for="(row, rowIndex) in ghostRows" :key="rowIndex" class="ghost-row" :style="{ '--ghost-x': row.offset }">
             <span

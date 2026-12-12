@@ -10,10 +10,10 @@ const createdLabel = computed(() => props.createdAt ? new Date(props.createdAt).
 
 <template>
   <div class="post-origin">
-    <a class="origin-board" :href="postUrl" target="_blank" rel="noopener noreferrer" :title="`Open on ${boardName}`">
+    <a class="origin-board" data-shortcut="post-board" :href="postUrl" target="_blank" rel="noopener noreferrer" :data-tip="`Open on ${boardName}`">
       <img :src="boardIcon" alt=""><span class="origin-name">{{ boardName }}</span><span class="origin-id">#{{ postId }}</span>
     </a>
-    <time v-if="age" class="origin-age" :datetime="createdAt" :title="createdLabel">{{ age }}</time>
+    <time v-if="age" class="origin-age" :datetime="createdAt" :data-tip="createdLabel">{{ age }}</time>
   </div>
 </template>
 

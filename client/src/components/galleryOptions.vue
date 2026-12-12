@@ -36,7 +36,7 @@ watch(() => route.fullPath, () => close())
       class="trigger glass options-trigger"
       :aria-expanded="open"
       :aria-label="label"
-      :title="label"
+      :data-tip="label"
       @click="open = !open"
     >
       <img :src="layoutIcon" alt="">

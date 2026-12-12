@@ -6,6 +6,7 @@ import { addComment } from '@/modules/postComments'
 import { replyQuote } from '@/modules/commentThreads'
 import type { Board } from '@/modules/boards'
 import type { PostComment } from '@/modules/safebooru'
+import { controls } from '@/modules/controls'
 import { keyCaps } from '@/modules/shortcuts'
 import sendIcon from '@/assets/gallery/send.svg'
 
@@ -88,7 +89,7 @@ defineExpose({ focus })
     <label :for="fieldId" class="visually-hidden">{{ replyTo ? `Reply to ${replyTo.author}` : 'Add a comment' }}</label>
     <p v-if="replyTo" class="composer-reply">
       <span>Replying to <strong>{{ replyTo.author }}</strong></span>
-      <button class="composer-reply-cancel" type="button" aria-label="Cancel the reply" title="Cancel the reply" @click="emit('cancelReply')">
+      <button class="composer-reply-cancel" type="button" aria-label="Cancel the reply" data-tip="Cancel the reply" @click="emit('cancelReply')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>
     </p>
@@ -111,11 +112,12 @@ defineExpose({ focus })
       type="submit"
       :disabled="!canSend"
       :aria-label="replyTo ? 'Send the reply' : 'Send the comment'"
-      :title="sending ? 'Sending…' : replyTo ? 'Send the reply' : 'Send the comment'"
+      data-shortcut="submit"
+      :data-tip="sending ? 'Sending…' : replyTo ? 'Send the reply' : 'Send the comment'"
     ><img :src="sendIcon" alt=""></button>
     </div>
     <p v-if="error" :id="errorId" class="composer-error" role="alert">{{ error }}</p>
-    <p class="composer-hint"><kbd v-for="cap in sendKeys" :key="cap">{{ cap }}</kbd> to send · DText formatting</p>
+    <p class="composer-hint"><template v-if="controls.hints && controls.keyboard"><kbd v-for="cap in sendKeys" :key="cap">{{ cap }}</kbd> to send · </template>DText formatting</p>
   </form>
 </template>
 

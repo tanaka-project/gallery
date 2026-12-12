@@ -27,7 +27,7 @@ import { ambientGlow, whenIdle } from '@/modules/ambient'
 import { usePinchZoom } from '@/modules/pinchZoom'
 import { dialLayout, readoutOf } from '@/components/zoomDial.vue'
 import { activePostTransition, galleryHandoff, gallerySequence, returnToGallery } from '@/modules/galleryNavigation'
-import { announce, ariaKeys, lastInput, titled, useShortcuts } from '@/modules/shortcuts'
+import { announce, ariaKeys, lastInput, useShortcuts } from '@/modules/shortcuts'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumsApi } from '@/modules/albums'
 import { tagCategories } from '@/modules/tagCategories'
@@ -309,9 +309,9 @@ function step(point?: { x: number; y: number }) {
   if (native > 1.01) zoom.zoomTo(native, point)
 }
 const stepAction = computed(() => ({
-  native: { label: 'Show at full size', icon: actualSizeIcon },
-  magnify: { label: 'Zoom in', icon: zoomIcon },
-  fit: { label: 'Fit image', icon: zoomOutIcon }
+  native: { shortcut: 'post-native', label: 'Show at full size', icon: actualSizeIcon },
+  magnify: { shortcut: 'post-zoom-in', label: 'Zoom in', icon: zoomIcon },
+  fit: { shortcut: 'post-fit', label: 'Fit image', icon: zoomOutIcon }
 })[nextStep.value])
 
 // Zooming in, or asking for full size, swaps the sample for the original once
@@ -1289,7 +1289,7 @@ useShortcuts({
             class="button glass button-icon button-small zoom-reset"
             type="button"
             aria-label="Fit image"
-            :title="titled('Fit image', 'post-fit')"
+            data-tip="Fit image" data-shortcut="post-fit"
             :aria-keyshortcuts="ariaKeys('post-fit')"
             @click="zoom.reset(true)"
             @pointerenter="holdFit(true)"
@@ -1315,7 +1315,7 @@ useShortcuts({
         />
       </Transition>
       <Transition name="dock-action">
-        <button v-if="mobile && !inDetails && !zoomed" class="button glass button-icon detail-more" type="button" aria-label="Post information" @click="showInfo">
+        <button v-if="mobile && !inDetails && !zoomed" class="button glass button-icon detail-more" data-tip="Post information" data-shortcut="post-info" type="button" aria-label="Post information" @click="showInfo">
           <img :src="moreIcon" alt="">
         </button>
       </Transition>
