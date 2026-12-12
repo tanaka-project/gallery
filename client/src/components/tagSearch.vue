@@ -1010,6 +1010,23 @@ async function search() {
   font-size: var(--type-field);
 }
 
+/* The pill is the field: it draws the focus, not the bare input inside. */
+.tag-input input:focus {
+  outline: none;
+  background: transparent;
+}
+
+.tag-input:has(> input:focus) {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 2px;
+}
+
+/* In the mobile pill the field is the pill's inside; the open sheet already
+   shows where typing goes. */
+.tag-input-dock:has(> input:focus) {
+  outline: none;
+}
+
 .tag-input input::placeholder {
   color: inherit;
 }
@@ -1156,6 +1173,7 @@ html.reduce-motion .tag-input.is-stale {
 .tag-suggestions .list-row {
   display: block;
   width: 100%;
+  border: 0;
   padding: 0.45rem 0.6rem;
   border-radius: calc(var(--radius-m) - var(--space-2));
   font-weight: 600;

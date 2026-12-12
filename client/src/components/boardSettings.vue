@@ -273,15 +273,6 @@ function importedText(count: number) {
   position: relative;
 }
 
-.board-entry + .board-entry::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  inset-inline: 0.75rem;
-  height: 1px;
-  background: hsl(var(--line));
-}
-
 .account-panel {
   margin: 0 0.75rem 0.85rem;
   padding: 0.9rem;

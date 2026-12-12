@@ -292,6 +292,7 @@ button:disabled {
 /* Held open, or the keyboard's active option in a listbox */
 :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row):where([aria-expanded='true'], [role='option'][aria-selected='true']) {
   --_layer: var(--layer-hover);
+  --_halo: hsl(var(--neutral-light) / 12%);
 }
 
 :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link):not(:disabled):active {
