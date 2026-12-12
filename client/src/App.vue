@@ -105,8 +105,10 @@ function skipToContent() {
   object-fit: cover;
 }
 
+/* Every z-index in the page content stays inside it (see --z-popout). */
 main {
   position: relative;
+  isolation: isolate;
   min-height: 100svh;
 }
 
@@ -126,6 +128,7 @@ main {
 .modal-mount {
   pointer-events: none;
   position: fixed;
+  z-index: var(--z-popout);
   inset: 0;
   inset-block-start: var(--header-height);
   inset-block-start: var(--safe-top);

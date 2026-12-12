@@ -24,6 +24,14 @@
   --text-muted: 224deg 18% 74%;
   --line: 0deg 0% 100% / 9%;
 
+  /* Layers. The page content is one isolated stacking context, so no z-index
+     inside it, however high, can rise over these. Order, low to high:
+     content, popouts, toasts, header and mobile chrome. Tooltips, the post
+     peek and dialogs use the top layer and sit above all of them. */
+  --z-popout: 900;
+  --z-toast: 950;
+  --z-chrome: 999;
+
   /* Shape */
   --radius-xs: 0.35rem;
   --radius-s: 0.75rem;

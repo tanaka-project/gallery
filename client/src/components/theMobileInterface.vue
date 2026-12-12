@@ -355,7 +355,7 @@ onBeforeUnmount(() => {
   width: var(--viewport-width, 100vw);
   height: var(--viewport-height, 100dvh);
   transform: translate3d(var(--viewport-x, 0px), var(--viewport-y, 0px), 0);
-  z-index: 999;
+  z-index: var(--z-chrome);
   pointer-events: none;
   --dock-gap: max(2.125rem, calc(var(--safe-bottom) + 0.5rem));
 }

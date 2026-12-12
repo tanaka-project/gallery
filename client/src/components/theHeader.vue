@@ -156,7 +156,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 <style scoped>
 .widescreen-header {
   position: fixed;
-  z-index: 999;
+  z-index: var(--z-chrome);
   width: 100%;
   height: var(--header-height);
   display: grid;

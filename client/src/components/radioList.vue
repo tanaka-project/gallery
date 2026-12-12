@@ -5,8 +5,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 // per row with room for a description, on real radio inputs. The rows are
 // plain text, not lit rows: the track answers instead. One vertical pill
 // track runs along their start, and choosing slides the sunset ball there.
-// Hovering a row shows where the ball would go: a faint ghost ball on the
-// track (`ghost`), or the ball stretching toward the row (`stretch`).
+// Hovering a row shows where the ball would go: a small ghost ball glides
+// out of it along the track to that row.
 export interface RadioOption<V> {
   value: V
   label: string
@@ -18,7 +18,6 @@ const props = defineProps<{
   label?: string
   labelledby?: string
   size?: 's' | 'm'
-  hint?: 'ghost' | 'stretch'
 }>()
 const model = defineModel<T>({ required: true })
 const name = useId()
@@ -37,7 +36,6 @@ function measure() {
   const rows = Array.from(list.value?.querySelectorAll<HTMLElement>(':scope > .radio-row') ?? [])
   if (!rows.length) return
   const size = list.value!.querySelector<HTMLElement>('.radio-track')!.offsetWidth
-  ballSize.value = size
   const centre = (row: HTMLElement) => row.offsetTop + row.offsetHeight / 2
   const first = centre(rows[0])
   track.value = { top: first - size / 2, height: centre(rows[rows.length - 1]) - first + size }
@@ -51,14 +49,6 @@ function measure() {
 const selectedIndex = computed(() => props.options.findIndex((option) => option.value === model.value))
 // Where the pointer points, other than the chosen row.
 const aim = computed(() => hovered.value >= 0 && hovered.value !== selectedIndex.value ? centres.value[hovered.value] : undefined)
-// The ball leans toward the hovered row by a share of the way, at most most
-// of its own size, so it reads as a pull rather than a move.
-const lean = computed(() => {
-  if (props.hint !== 'stretch' || aim.value === undefined) return 0
-  const way = aim.value - ball.value
-  return Math.sign(way) * Math.min(Math.abs(way) * 0.35, ballSize.value * 0.8)
-})
-const ballSize = ref(0)
 
 function enter(index: number, event: PointerEvent) {
   if (event.pointerType === 'mouse') hovered.value = index
@@ -111,18 +101,11 @@ onBeforeUnmount(() => observer?.disconnect())
       :style="{ top: `${track.top}px`, height: `${track.height}px` }"
     >
       <span
-        v-if="hint !== 'stretch'"
         class="radio-ghost"
         :class="{ 'is-shown': aim !== undefined }"
-        :style="aim !== undefined ? { transform: `translateY(${aim}px)` } : undefined"
+        :style="{ transform: `translateY(${aim ?? ball}px)` }"
       />
-      <span
-        class="radio-ball"
-        :style="{
-          transform: `translateY(${ball + Math.min(0, lean)}px)`,
-          height: `${ballSize + Math.abs(lean)}px`
-        }"
-      />
+      <span class="radio-ball" :style="{ transform: `translateY(${ball}px)` }" />
     </span>
   </div>
 </template>
@@ -132,6 +115,7 @@ onBeforeUnmount(() => observer?.disconnect())
    so a one-line row is concentric with the ball on it. */
 .radio-list {
   --row: var(--size-m);
+  isolation: isolate;
   --ball: var(--size-xs);
   --ball-inset: calc((var(--row) - var(--ball)) / 2);
   position: relative;
@@ -218,18 +202,29 @@ onBeforeUnmount(() => observer?.disconnect())
   pointer-events: none;
 }
 
+/* The ghost rests under the ball, smaller so it sits inside the track. On
+   hover it glides out of the ball to the aimed row; when the pointer leaves it
+   fades, and only then slips back under the ball unseen. */
 .radio-ghost {
+  --ghost: calc(var(--ball) * 0.62);
   position: absolute;
   inset: 0 0 auto;
   height: var(--ball);
-  border-radius: 999px;
-  background: hsl(0deg 0% 100% / 18%);
   opacity: 0;
-  transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-glide) var(--ease-out-soft);
+  transition: opacity var(--dur-snap) var(--ease-out-soft), transform 0s linear var(--dur-snap);
+}
+
+.radio-ghost::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--ball) - var(--ghost)) / 2);
+  border-radius: 50%;
+  background: hsl(0deg 0% 100% / 20%);
 }
 
 .radio-ghost.is-shown {
   opacity: 1;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-glide) var(--ease-out-soft);
 }
 
 .radio-ball {
@@ -242,7 +237,7 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 
 .radio-track.is-placed .radio-ball {
-  transition: transform var(--dur-spring) var(--ease-spring), height var(--dur-spring) var(--ease-spring);
+  transition: transform var(--dur-spring) var(--ease-spring);
 }
 
 html.reduce-motion .radio-track.is-placed .radio-ball {

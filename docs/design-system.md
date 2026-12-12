@@ -208,6 +208,13 @@ Every control shares one state machine in `base.css`.
   always have a shape, even quiet ones that read as text, and it lights on
   hover.
 
+- **R** Layers. The page content (`main`) is one isolated stacking
+  context: a z-index inside it only orders things within the page and can
+  never rise over popouts or chrome. Above it, in order: popouts
+  (`--z-popout`), toasts (`--z-toast`), the header and mobile chrome
+  (`--z-chrome`). Tooltips, the post peek and dialogs use the top layer.
+  Never add a z-index outside these to win over a popout.
+
 ## Controls
 
 Which control fits which job. All are **D** unless marked **R**.
@@ -239,7 +246,7 @@ Which control fits which job. All are **D** unless marked **R**.
   vertical pill track runs along their start, and choosing slides a sunset
   ball to that row. The rows are plain text, not lit rows: unchosen labels
   are muted, the chosen one ink, and hovering a row shows where the ball
-  would go (a ghost ball, or the ball stretching toward it; under review). Built
+  would go: a small ghost ball glides out of the chosen one to that row. Built
   on real inputs through the label.
 - **Checkbox** (the native input, styled in base.css; `.check` is its label). Round, about 1.35rem, on the track fill, sunk (`--sunk`) with a light
   rim so an empty box reads on a dark page; a faint tick fades in on hover.

@@ -176,7 +176,7 @@ watch(paletteRequest, (mode) => {
 <style scoped>
 .shortcut-toast {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-toast);
   left: 50%;
   bottom: calc(var(--safe-bottom, 0px) + 1.5rem);
   max-width: min(28rem, calc(100vw - 2rem));
@@ -200,7 +200,7 @@ watch(paletteRequest, (mode) => {
 
 .goto-hint {
   position: fixed;
-  z-index: 61;
+  z-index: calc(var(--z-toast) + 1);
   left: 50%;
   bottom: calc(var(--safe-bottom, 0px) + 1.25rem);
   width: min(30rem, calc(100vw - 2rem));

@@ -150,11 +150,10 @@ const sort = ref<'newest' | 'oldest' | 'score'>('newest')
         <label class="check"><input type="checkbox"> Load original first</label>
         <label class="check"><input type="checkbox" disabled> Disabled</label>
       </div>
-      <div v-for="hint in ['ghost', 'stretch'] as const" :key="hint" class="target-card">
-        <code>RadioList · {{ hint === 'ghost' ? 'A ghost ball' : 'B stretching ball' }}</code>
+      <div class="target-card">
+        <code>RadioList · m, s</code>
         <RadioList
           v-model="sort"
-          :hint="hint"
           label="Sort"
           :options="[
             { value: 'newest', label: 'Newest' },
@@ -164,7 +163,6 @@ const sort = ref<'newest' | 'oldest' | 'score'>('newest')
         />
         <RadioList
           v-model="sort"
-          :hint="hint"
           size="s"
           label="Sort compact"
           :options="[{ value: 'newest', label: 'Newest' }, { value: 'oldest', label: 'Oldest' }, { value: 'score', label: 'Highest score' }]"
