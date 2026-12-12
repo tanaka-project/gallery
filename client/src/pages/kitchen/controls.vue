@@ -682,7 +682,7 @@ const sections = [
           </div>
         </KitchenSpec>
         <KitchenSpec id="F2" name="Number with a unit" origin="replica" :where="['tagSearch.vue:613, :620']">
-          <label class="field kc-column">Minimum width<span class="kr-unit-field"><input type="number" value="1920"><span>px</span></span></label>
+          <label class="field kc-column">Minimum width<span class="kr-unit-field field-box"><input type="number" value="1920"><span>px</span></span></label>
         </KitchenSpec>
         <KitchenSpec id="F3" name="Album name pill and share link" origin="replica" issue="Pill radius on one, compact 2.25rem on the other; both base fields otherwise." :where="['albums/index.vue:80', 'albums/[id].vue:164']">
           <form class="kr-create-album kc-column" @submit.prevent><input placeholder="New album" aria-label="Album name"><button type="button" class="button button-primary">Create</button></form>

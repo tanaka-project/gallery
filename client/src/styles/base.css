@@ -77,7 +77,7 @@ button:disabled {
   box-sizing: border-box;
   width: 100%;
   min-height: 2.75rem;
-  padding: 0.65rem 0.95rem;
+  padding: 0.65rem calc(var(--field-inset) - 1px);
   border: 1px solid hsl(var(--line));
   border-radius: var(--radius-s);
   background-color: hsl(var(--surface-sunken) / 55%);
@@ -134,6 +134,17 @@ button:disabled {
   font-size: 0.8rem;
   font-weight: 600;
   text-align: start;
+}
+
+/* The label sits at the field's text inset; the field itself reaches back to
+   the edge. A wrapper around a field (a unit suffix) takes .field-box. */
+.field:has(> :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea, .field-box)) {
+  padding-inline: var(--field-inset);
+}
+
+.field > :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea, .field-box) {
+  width: auto;
+  margin-inline: calc(-1 * var(--field-inset));
 }
 
 .check {

@@ -63,10 +63,10 @@ const played = ref(false)
       <div class="level-1">
         <span class="t-tag">1 · surface</span>
         <strong class="t-heading">Danbooru</strong>
-        <div class="level-2">
+        <label class="level-2 field">
           <span class="t-tag">2 · sunken</span>
-          <input class="t-field" placeholder="Username" aria-label="Username">
-        </div>
+          <input class="t-field" placeholder="Username">
+        </label>
         <div class="row">
           <button type="button" class="button button-small">Sync now</button>
           <button type="button" class="button button-small button-quiet">Disconnect</button>
@@ -240,11 +240,14 @@ const played = ref(false)
   background: hsl(var(--surface));
 }
 
+/* The field sits in the corners, so the panel is concentric with it. The
+   label lines up with the field's text, so it clears the corner's curve. */
 .level-2 {
+  --_gap: var(--space-3);
   display: grid;
   gap: 0.5rem;
-  padding: 0.75rem;
-  border-radius: calc(1.375rem + 0.75rem);
+  padding: var(--_gap) calc(var(--_gap) + var(--field-inset));
+  border-radius: calc(1.375rem + var(--_gap));
   background: var(--fill-track);
 }
 

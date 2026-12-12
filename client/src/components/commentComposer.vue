@@ -167,7 +167,7 @@ defineExpose({ focus })
   min-height: calc(var(--size-s) + 2 * var(--send-inset));
   max-height: 14rem;
   padding-block: calc((var(--size-s) + 2 * var(--send-inset) - 2px - 1.5em) / 2);
-  padding-inline: 0.85rem calc(var(--size-s) + var(--send-inset) + 0.5rem);
+  padding-inline: calc(var(--field-inset) - 1px) calc(var(--size-s) + var(--send-inset) + 0.5rem);
   border-radius: calc(var(--size-s) / 2 + var(--send-inset));
   font-size: 0.85rem;
   line-height: 1.5;
@@ -180,7 +180,7 @@ defineExpose({ focus })
 .composer-send:disabled img { opacity: 0.5; }
 .composer-send.is-sending img { animation: composer-sending 0.9s ease-in-out infinite alternate; }
 @keyframes composer-sending { to { transform: translateX(0.3rem); opacity: 0.4; } }
-.composer-hint { display: flex; align-items: center; gap: 0.25rem; margin: 0 1rem; color: hsl(var(--text-muted) / 80%); font-size: 0.72rem; }
+.composer-hint { display: flex; align-items: center; gap: 0.25rem; margin: 0 var(--field-inset); color: hsl(var(--text-muted) / 80%); font-size: 0.72rem; }
 .composer-hint kbd { font-size: 0.68rem; }
 html.reduce-motion .composer-reply-cancel { transition: none; }
 html.reduce-motion .composer-send.is-sending img { animation: none; opacity: 0.5; }

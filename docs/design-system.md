@@ -86,6 +86,17 @@ One family, Sora (variable, 400–800). Nine roles:
   by the scale.
 - **R** Different kinds of control side by side keep a gap from the scale:
   an icon button beside a text button, a filled control beside a quiet one.
+- **R** Text lines up with text. Text that belongs to a control (a field's
+  label, help, hint or error, a group's label) starts where the text inside
+  the control starts, not at the control's edge. For fields that inset is
+  `--field-inset` (0.9rem from the outer edge): fields pad by it, `.field`
+  indents its label by it, and a hint under a field uses it as its margin.
+  A wrapper around a field inside `.field` (a unit suffix) takes
+  `.field-box`.
+- **D** A sunken panel that holds only fields and buttons gets its label
+  above it, outside, so every corner holds a control and stays concentric.
+  A panel that mixes text and controls is fine; its text follows the two
+  rules above.
 
 ### Sizes
 
@@ -116,10 +127,16 @@ One family, Sora (variable, 400–800). Nine roles:
   - `--radius-m` (1.25rem): surfaces (cards, lists, popouts, dialogs);
   - `--radius-s` (0.75rem): tiles, thumbnails, pictures;
   - `--radius-xs` (0.35rem, new): keycaps and small marks.
-- **R** Anything nested is concentric: the outer radius is the inner radius
-  plus the gap, computed with `calc()`, and the gap is even on every side.
-  When a control does not fit, use a smaller size rather than growing the
-  container.
+- **R** What sits in a corner decides that corner:
+  - a control close to the corner (gap up to `--space-3`): the container is
+    concentric with it, the outer radius being the inner radius plus the
+    gap, computed with `calc()`, with the gap even on every side. When a
+    control does not fit, use a smaller size rather than growing the
+    container;
+  - text in the corner: its inset is at least the corner's radius, or it
+    follows the text alignment rule below and clears the curve that way;
+  - anything farther from the corner than its radius: the container keeps
+    its level's radius and nothing needs to be concentric.
 
 ### Surfaces
 

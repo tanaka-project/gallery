@@ -609,14 +609,14 @@ async function search() {
       <div class="search-filters">
         <label class="field">
           {{ stacked ? 'Width' : 'Minimum width' }}
-          <span class="unit-field">
+          <span class="unit-field field-box">
             <input v-model="width" type="number" min="1" step="1" inputmode="numeric" placeholder="Any">
             <span aria-hidden="true">px</span>
           </span>
         </label>
         <label class="field">
           {{ stacked ? 'Height' : 'Minimum height' }}
-          <span class="unit-field">
+          <span class="unit-field field-box">
             <input v-model="height" type="number" min="1" step="1" inputmode="numeric" placeholder="Any">
             <span aria-hidden="true">px</span>
           </span>
