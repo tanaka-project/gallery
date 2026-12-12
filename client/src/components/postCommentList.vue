@@ -76,7 +76,7 @@ const earlier = computed(() => total.value - shown.value.reduce((sum, thread) =>
 <template>
   <section v-if="threads.length || account || couldConnect" class="comments" aria-label="Comments">
     <h3 class="comments-title">Comments</h3>
-    <button v-if="earlier > 0" class="comments-earlier" type="button" @click="showAll = true">
+    <button v-if="earlier > 0" class="button button-quiet button-s button-hang comments-earlier" type="button" @click="showAll = true">
       Show {{ earlier }} earlier {{ earlier === 1 ? 'comment' : 'comments' }}
     </button>
     <ol class="comments-threads">
@@ -133,18 +133,7 @@ const earlier = computed(() => total.value - shown.value.reduce((sum, thread) =>
   padding-inline-start: 0.75rem;
   border-inline-start: 2px solid hsl(var(--compl) / 55%);
 }
-.comments-earlier, .comments-capped {
-  margin: 0 0 0.6rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: hsl(var(--text-muted));
-  font: inherit;
-  font-size: var(--type-control-m);
-  font-weight: 600;
-}
-.comments-earlier { cursor: pointer; }
-.comments-earlier:is(:hover, :focus-visible) { text-decoration: underline; }
-.comments-capped { margin: 0.6rem 0 0; font-weight: 400; }
+.comments-earlier { margin-block-end: var(--space-2); }
+.comments-capped { margin: 0.6rem 0 0; color: hsl(var(--text-muted)); font-size: var(--type-meta); }
 .comments-connect { margin: 0.7rem 0 0; color: hsl(var(--text-muted)); font-size: var(--type-meta); }
 </style>

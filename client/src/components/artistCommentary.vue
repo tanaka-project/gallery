@@ -111,7 +111,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
     ><img :src="languageIcon" alt=""></button>
     <button
       v-if="overflows && expanded"
-      class="commentary-less"
+      class="button button-quiet button-s button-hang commentary-less"
       type="button"
       :aria-controls="bodyId"
       :aria-expanded="true"
@@ -169,17 +169,8 @@ const collapsed = computed(() => overflows.value && !expanded.value)
   -webkit-tap-highlight-color: transparent;
 }
 .commentary-less {
-  margin-block-start: 0.25rem;
-  padding: 0.2rem 0;
-  border: 0;
-  background: none;
-  color: hsl(var(--text-muted));
-  font: inherit;
-  font-size: var(--type-control-m);
-  font-weight: 600;
-  cursor: pointer;
+  margin-block-start: var(--space-1);
 }
-.commentary-less:is(:hover, :focus-visible) { text-decoration: underline; }
 html.reduce-motion .commentary-body.is-fadable { transition: none; }
 </style>
 

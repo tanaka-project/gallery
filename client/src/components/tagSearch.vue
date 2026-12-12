@@ -578,7 +578,8 @@ async function search() {
         <button
           v-if="revealBlurred"
           type="button"
-          class="blur-paused"
+          class="button button-xs blur-paused"
+          aria-pressed="true"
           data-tip="Blur again" data-shortcut="reveal"
           @click="revealBlurred = false"
         >Unblurred <kbd v-if="controls.hints && shortcut('reveal').keys.length">{{ keyLabel(shortcut('reveal').keys[0]) }}</kbd></button>
@@ -822,33 +823,11 @@ async function search() {
   min-height: 1.75rem;
 }
 
-/* The key cap is taller than the heading's line; the negative block margins
-   keep the label from changing the row's height when it appears. */
+/* Unblurred is a toggle that is on while blurred ratings show; pressing it
+   blurs them again. */
 .group-head > .blur-paused {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin: calc(0.3rem - 1rem) -0.4rem -1rem auto;
-  padding: 0.2rem 0.4rem;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: hsl(var(--link));
-  font: inherit;
-  font-size: var(--type-control-s);
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color var(--dur-snap) var(--ease-out-soft);
-}
-
-@media (hover: hover) {
-  .group-head > .blur-paused:hover {
-    background-color: hsl(var(--neutral-light) / 10%);
-  }
-}
-
-.group-head > .blur-paused:active {
-  background-color: hsl(var(--neutral-light) / 16%);
+  gap: var(--space-1);
+  margin-inline-start: auto;
 }
 
 

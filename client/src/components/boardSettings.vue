@@ -166,7 +166,7 @@ function importedText(count: number) {
             >
               Account
             </button>
-            <button type="button" class="button button-m button-quiet" :disabled="busy === board.key" @click="remove(board)">Remove</button>
+            <button type="button" class="button button-m button-quiet button-danger" :disabled="busy === board.key" @click="remove(board)">Remove</button>
           </div>
           <div v-if="opened === board.key" :id="`account-${board.key}`" class="account-panel stack">
             <template v-if="!canConnectAccount(board)">
@@ -189,7 +189,7 @@ function importedText(count: number) {
               </label>
               <div class="row">
                 <button v-if="board.account.syncFavorites" type="button" class="button button-m" :disabled="busy === board.key" @click="syncNow(board)">Sync now</button>
-                <button type="button" class="button button-m button-quiet" :disabled="busy === board.key" @click="run(board.key, () => disconnectBoardAccount(board.key))">Disconnect</button>
+                <button type="button" class="button button-m button-quiet button-danger" :disabled="busy === board.key" @click="run(board.key, () => disconnectBoardAccount(board.key))">Disconnect</button>
               </div>
             </template>
             <form v-else class="stack" @submit.prevent="connect(board)">

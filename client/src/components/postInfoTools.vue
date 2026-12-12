@@ -17,7 +17,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
 <template>
   <div class="post-tools">
     <div class="post-size">
-      <button v-if="image && !video" type="button" :aria-label="`${stepAction.label}, ${post.dimensions.width} × ${post.dimensions.height}`" :data-tip="stepAction.label" :data-shortcut="stepAction.shortcut" @click="$emit('zoom')">
+      <button v-if="image && !video" class="button button-quiet button-s button-hang" type="button" :aria-label="`${stepAction.label}, ${post.dimensions.width} × ${post.dimensions.height}`" :data-tip="stepAction.label" :data-shortcut="stepAction.shortcut" @click="$emit('zoom')">
         <img :src="stepAction.icon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
       </button>
       <span v-else>{{ post.dimensions.width }} × {{ post.dimensions.height }}</span>
@@ -25,7 +25,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
         :is="qualityToggle ? 'button' : 'p'"
         v-if="quality"
         class="post-quality"
-        :class="`is-${quality.state}`"
+        :class="[`is-${quality.state}`, qualityToggle && 'button button-quiet button-s button-hang']"
         :type="qualityToggle ? 'button' : undefined"
         :role="qualityToggle ? undefined : 'status'"
         :aria-label="qualityToggle ? `${quality.label}. ${quality.state === 'original' ? 'Show the sample' : 'Show the original'}` : undefined"
@@ -55,7 +55,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
   gap: 1rem;
 }
 .post-tools { color: hsl(var(--link)); }
-.post-size { display: grid; gap: 0.3rem; }
+.post-size { display: grid; justify-items: start; gap: var(--space-1); }
 .post-quality {
   display: inline-flex;
   align-items: center;
@@ -80,20 +80,15 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
   background: radial-gradient(circle at 50% 35%, hsl(var(--lux)), hsl(var(--primary-dark)));
   box-shadow: 0 0 0.45rem 0.05rem hsl(var(--primary-dark) / 65%);
 }
-.post-tools button, .post-tools a {
+.post-tools a {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  background: transparent;
-  border: 0;
-  color: inherit;
   font-weight: 700;
-  padding: 0;
   text-decoration: none;
 }
-.post-tools a:hover { text-decoration: underline; }
-/* The quality line as a button keeps its paragraph type, not the button's. */
-.post-tools button.post-quality { gap: 0.45rem; margin: 0; color: hsl(var(--text-muted)); font-size: var(--type-control-m); font-weight: 600; cursor: pointer; }
+.post-tools a:is(:hover, :focus-visible) { text-decoration: underline; }
+/* The quality line keeps its state colour: muted for a sample, link for the original. */
+.post-tools button.post-quality { gap: 0.45rem; color: hsl(var(--text-muted)); }
 .post-tools button.post-quality.is-original { color: hsl(var(--link)); }
-.post-tools button.post-quality:is(:hover, :focus-visible) { text-decoration: underline; }
 </style>

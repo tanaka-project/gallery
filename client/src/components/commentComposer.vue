@@ -89,7 +89,7 @@ defineExpose({ focus })
     <label :for="fieldId" class="visually-hidden">{{ replyTo ? `Reply to ${replyTo.author}` : 'Add a comment' }}</label>
     <p v-if="replyTo" class="composer-reply">
       <span>Replying to <strong>{{ replyTo.author }}</strong></span>
-      <button class="composer-reply-cancel" type="button" aria-label="Cancel the reply" data-tip="Cancel the reply" @click="emit('cancelReply')">
+      <button class="button button-quiet button-icon button-xs composer-reply-cancel" type="button" aria-label="Cancel the reply" data-tip="Cancel the reply" @click="emit('cancelReply')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>
     </p>
@@ -127,30 +127,17 @@ defineExpose({ focus })
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  gap: 0.25rem;
+  gap: var(--space-1);
   margin: 0;
-  padding: 0.05rem 0.2rem 0.05rem 0.6rem;
+  /* The cancel sits --space-1 in on every side, so the pill stays concentric. */
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
   border-radius: 999px;
-  background: hsl(var(--compl) / 35%);
+  background: var(--fill-tonal);
   color: hsl(var(--text-muted));
   font-size: var(--type-control-s);
   font-weight: 600;
 }
 .composer-reply strong { color: #fff; }
-.composer-reply-cancel {
-  display: inline-grid;
-  place-items: center;
-  width: 1.3rem;
-  height: 1.3rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  transition: background-color var(--dur-snap), color var(--dur-snap);
-}
-.composer-reply-cancel:is(:hover, :focus-visible) { background: hsl(var(--compl) / 60%); color: #fff; }
 .composer-reply-cancel svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .composer-box {
   /* The send button sits this far inside the field's edge, and the field's
@@ -182,6 +169,5 @@ defineExpose({ focus })
 @keyframes composer-sending { to { transform: translateX(0.3rem); opacity: 0.4; } }
 .composer-hint { display: flex; align-items: center; gap: 0.25rem; margin: 0 var(--field-inset); color: hsl(var(--text-muted) / 80%); font-size: var(--type-meta); }
 .composer-hint kbd { font-size: 0.68rem; }
-html.reduce-motion .composer-reply-cancel { transition: none; }
 html.reduce-motion .composer-send.is-sending img { animation: none; opacity: 0.5; }
 </style>

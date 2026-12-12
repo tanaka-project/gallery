@@ -434,8 +434,9 @@ button:disabled {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  --_pad-x: 1.15rem;
   min-height: var(--size-l);
-  padding: 0.55rem 1.15rem;
+  padding: 0.55rem var(--_pad-x);
   border: 0;
   border-radius: 999px;
   font-size: var(--type-control-l);
@@ -457,6 +458,14 @@ button:disabled {
   color: #fff;
 }
 :where(.button-danger), a:where(.button-danger) { color: hsl(var(--danger)); }
+/* The button that confirms a destructive action is danger with a fill. */
+:where(.button-danger:not(.button-quiet)) {
+  --_fill: hsl(var(--danger));
+  --_hi: var(--lit-hi);
+  --_lip: var(--lit-lip);
+  --_drop: var(--lit-drop);
+  color: #fff;
+}
 
 /* Hover warms the primary gradient toward lux */
 @media (hover: hover) {
@@ -467,13 +476,20 @@ button:disabled {
 }
 
 .button-m {
+  --_pad-x: 0.9rem;
   min-height: var(--size-m);
-  padding: 0.35rem 0.9rem;
+  padding: 0.35rem var(--_pad-x);
   font-size: var(--type-control-m);
 }
 
 .button-block {
   width: 100%;
+}
+
+/* A quiet button under or beside text hangs its shape into the margin, so
+   its label lines up with the text (design system, text lines up with text). */
+.button-hang {
+  margin-inline-start: calc(-1 * var(--_pad-x));
 }
 
 .button-icon {
@@ -490,8 +506,9 @@ button:disabled {
 /* A small button (--size-s), for a control inside a field such as the
    comment composer's send. Its hit area still reaches the 44px touch target. */
 .button-s {
+  --_pad-x: 0.65rem;
   min-height: var(--size-s);
-  padding: 0.2rem 0.65rem;
+  padding: 0.2rem var(--_pad-x);
   font-size: var(--type-control-s);
 }
 
@@ -509,8 +526,9 @@ button:disabled {
 /* The smallest button (--size-xs), for a control inside a chip or a line of
    text, such as a reply chip's cancel. */
 .button-xs {
+  --_pad-x: 0.5rem;
   min-height: var(--size-xs);
-  padding: 0.1rem 0.5rem;
+  padding: 0.1rem var(--_pad-x);
   font-size: var(--type-control-s);
 }
 

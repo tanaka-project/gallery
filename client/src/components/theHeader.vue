@@ -140,7 +140,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <ProfilePreferences />
         <div class="account-actions">
           <RouterLink class="button button-quiet" to="/help">Help</RouterLink>
-          <button type="button" class="button button-quiet button-danger" :disabled="signingOut" @click="signOut">Sign out</button>
+          <button type="button" class="button button-quiet" :disabled="signingOut" @click="signOut">Sign out</button>
         </div>
         <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
       </section>

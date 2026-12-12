@@ -83,7 +83,7 @@ const score = computed(() => comment.value.score ?? 0)
           <time v-if="age" :datetime="comment.createdAt" :data-tip="exact">{{ age }}</time>
         </span>
       </header>
-      <button v-if="folded" class="comment-fold" type="button" @click="unfolded = true">
+      <button v-if="folded" class="button button-quiet button-s button-hang comment-fold" type="button" @click="unfolded = true">
         Hidden for its low score. Show it
       </button>
       <template v-else>
@@ -106,7 +106,7 @@ const score = computed(() => comment.value.score ?? 0)
         </div>
         <button
           v-if="overflows && expanded"
-          class="comment-less"
+          class="button button-quiet button-s button-hang comment-less"
           type="button"
           :aria-controls="bodyId"
           :aria-expanded="true"
@@ -115,12 +115,12 @@ const score = computed(() => comment.value.score ?? 0)
         <div v-if="canWrite || mine" class="comment-actions">
           <template v-if="confirming">
             <span class="comment-confirm">Delete this comment?</span>
-            <button class="comment-action is-danger" type="button" :disabled="deleting" @click="remove">{{ deleting ? 'Deleting…' : 'Delete' }}</button>
-            <button class="comment-action" type="button" :disabled="deleting" @click="confirming = false">Keep</button>
+            <button class="button button-danger button-s" type="button" :disabled="deleting" @click="remove">{{ deleting ? 'Deleting…' : 'Delete' }}</button>
+            <button class="button button-quiet button-s" type="button" :disabled="deleting" @click="confirming = false">Keep</button>
           </template>
           <template v-else>
-            <button v-if="canWrite" class="comment-action" type="button" @click="emit('reply', comment)">Reply</button>
-            <button v-if="mine" class="comment-action" type="button" @click="confirming = true">Delete</button>
+            <button v-if="canWrite" class="button button-quiet button-s comment-action" type="button" @click="emit('reply', comment)">Reply</button>
+            <button v-if="mine" class="button button-quiet button-s button-danger comment-action" type="button" @click="confirming = true">Delete</button>
           </template>
         </div>
         <p v-if="deleteError" class="comment-error" role="alert">{{ deleteError }}</p>
@@ -160,7 +160,7 @@ const score = computed(() => comment.value.score ?? 0)
   mask: url('@/assets/gallery/score.svg') center / contain no-repeat;
 }
 .comment-score.is-down .comment-mark { transform: scaleY(-1); }
-.comment-deleted, .comment-fold {
+.comment-deleted {
   margin: 0;
   padding: 0;
   border: 0;
@@ -169,8 +169,7 @@ const score = computed(() => comment.value.score ?? 0)
   font: inherit;
   font-style: italic;
 }
-.comment-fold { cursor: pointer; text-align: start; }
-.comment-fold:is(:hover, :focus-visible) { text-decoration: underline; }
+.comment-fold { justify-self: start; color: hsl(var(--text-muted)); font-style: italic; white-space: normal; text-align: start; }
 .comment-quote { margin-block: 0.15rem 0.3rem; color: hsl(var(--text-muted)); }
 .comment-quote summary {
   display: inline-flex;
@@ -228,34 +227,12 @@ html.reduce-motion .comment-quote summary, html.reduce-motion .comment-quote-che
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.comment-less {
-  margin-block-start: 0.15rem;
-  padding: 0.2rem 0;
-  border: 0;
-  background: none;
-  color: hsl(var(--text-muted));
-  font: inherit;
-  font-size: var(--type-control-m);
-  font-weight: 600;
-  cursor: pointer;
-}
-.comment-less:is(:hover, :focus-visible) { text-decoration: underline; }
+.comment-less { justify-self: start; margin-block-start: var(--space-1); }
 html.reduce-motion .comment-body.is-fadable { transition: none; }
-.comment-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin-block-start: 0.15rem; }
-.comment-action {
-  padding: 0.15rem 0;
-  border: 0;
-  background: none;
-  color: hsl(var(--text-muted));
-  font: inherit;
-  font-size: var(--type-control-s);
-  font-weight: 600;
-  cursor: pointer;
-}
-.comment-action:is(:hover, :focus-visible) { color: #fff; text-decoration: underline; }
-.comment-action.is-danger { color: hsl(var(--danger)); }
-.comment-action:disabled { opacity: 0.55; cursor: default; text-decoration: none; }
-.comment-confirm { color: hsl(var(--danger)); font-size: var(--type-control-s); font-weight: 600; }
+.comment-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin-block-start: var(--space-1); }
+/* The first action lines up with the comment's text. */
+.comment-actions > :first-child { margin-inline-start: calc(-1 * var(--_pad-x, 0px)); }
+.comment-confirm { color: hsl(var(--danger)); font-size: var(--type-control-s); font-weight: 700; }
 .comment-error { margin: 0.2rem 0 0; color: hsl(var(--danger)); font-size: var(--type-meta); }
 /* A comment just sent glows once, so the eye finds where it landed. */
 .comment.is-fresh { border-radius: var(--radius-s); animation: comment-fresh 1.6s var(--ease-out-soft); }

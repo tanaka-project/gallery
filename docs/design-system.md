@@ -212,6 +212,8 @@ Which control fits which job. All are **D** unless marked **R**.
 
 - **Buttons.** Tonal by default, primary for the main action of a view,
   quiet where several actions sit together. Sizes l, m, s, xs.
+  A quiet button under or beside text takes `.button-hang`: its shape
+  hangs into the margin and its label lines up with the text.
 - **Destructive actions** (**R**). An action that removes or revokes
   something for good is quiet danger (text in `--danger`). The button that
   confirms it, in a dialog or as a second click, is danger with a fill,
