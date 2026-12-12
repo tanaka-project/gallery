@@ -235,3 +235,8 @@ consistency matters and leaves room for layouts that are one of a kind.
 
 - After the type roles (phase 1), some elements read a little oversized.
   Review sizes once every phase is in (2026-12-12).
+- The tag suggestion list shows a sharp copy of the content under it beside
+  the blurred one ("Oldest" of the sort control, like a misted window). Seen
+  by the user in Yab's Chromium tab at 100% on the MacBook display; not
+  reproduced in an agent tab of the same browser, even with the glass fill
+  removed. Parked by the user on 2026-12-12.
