@@ -147,12 +147,6 @@ button:disabled {
   outline-offset: 2px;
 }
 
-/* No press scale: on iOS a select whose box moves under the finger does not
-   reopen its picker on the next tap. */
-.trigger.select:active {
-  transform: none;
-}
-
 .select:has(> select:disabled) {
   opacity: 0.45;
 }

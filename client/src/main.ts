@@ -7,6 +7,7 @@ import { installHistoryTransitions } from '@/modules/galleryNavigation'
 import { installSpotlight } from '@/modules/spotlight'
 import { installGlassLight } from '@/modules/glassLight'
 import { installNoPageZoom } from '@/modules/pageZoom'
+import { installSelectTouch } from '@/modules/selectTouch'
 import { vThumb } from '@/directives/thumb'
 import { startOutboxSync } from '@/modules/outbox'
 import { startMediaCache } from '@/modules/mediaCache'
@@ -29,6 +30,7 @@ app.mount('#app')
 installSpotlight()
 installGlassLight()
 installNoPageZoom()
+installSelectTouch()
 
 startOutboxSync()
 void startMediaCache()
