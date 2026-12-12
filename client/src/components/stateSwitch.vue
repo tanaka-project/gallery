@@ -24,8 +24,13 @@ const index = computed(() => Math.max(0, props.options.findIndex((option) => opt
 // width whichever state is selected.
 const chars = computed(() => Math.max(...props.options.map((option) => option.label.length)))
 
+// With two states a tap anywhere flips it, the selected half included.
 function choose(option: StateOption<T>) {
-  if (!option.disabled) model.value = option.value
+  if (option.disabled) return
+  const other = props.options.length === 2 && option.value === model.value
+    ? props.options.find((item) => item.value !== option.value && !item.disabled)
+    : undefined
+  model.value = (other ?? option).value
 }
 
 function navigate(event: KeyboardEvent) {

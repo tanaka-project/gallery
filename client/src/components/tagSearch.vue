@@ -596,6 +596,7 @@ async function search() {
       <RadioList
         v-model="sort"
         class="sort-options"
+        size="s"
         :options="searchSortOptions"
         :labelledby="stacked ? `${fieldId}-sort` : undefined"
         :label="stacked ? undefined : 'Sort by'"

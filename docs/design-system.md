@@ -230,12 +230,14 @@ Which control fits which job. All are **D** unless marked **R**.
   hover, every On/Off setting, which gets On and Off icons). It can hold
   more than two states. Sizes s and m (m in settings rows). A
   `PreferenceChoice` whose options are only `false` and `true` renders one.
+  With two states, a tap anywhere on it flips it, the selected half included.
 - **Radios** (`RadioList`, `components/radioList.vue`). One of several, stacked, one option per row with room
-  for a description (offline mode, sort order). Rows are core rows; one
+  for a description (offline mode, sort order). Size m for rows with a
+  description, s for one-line options in a dense panel (the search sort). Rows are core rows; one
   vertical pill track runs along their start, and choosing slides a sunset
   ball to that row. The track and ball sit above the rows' spotlight. Built
   on real inputs through the label.
-- **Checkbox** (the native input, styled in base.css; `.check` is its label). Round, about 1.35rem, on the track fill; checked fills
+- **Checkbox** (the native input, styled in base.css; `.check` is its label). Round, about 1.35rem, on the wine tint (`--fill-tint`); checked fills
   with the sunset and draws a tick. For an item in a list that is in or out
   (show a block, remember me), where a switch would read as a setting. Built
   on real inputs through the label.
@@ -257,7 +259,7 @@ Which control fits which job. All are **D** unless marked **R**.
 - **Slider** (`RangeSlider`, `components/rangeSlider.vue`; **R** that native
   ranges are not used). `live` reports the value while it moves, for a
   preview that follows it (the gallery grid). A custom
-  `role=slider`: a 1.35rem pill track; a sunset fill grows from the start to
+  `role=slider`: a 1.35rem pill track on the wine tint, like the radios' track; a sunset fill grows from the start to
   the value with a round end, and at the minimum it is the radio's ball. No
   visible thumb. Optional step dots on the centre line, lighter under the
   fill; the dot at the value stays visible, white and 1.6× larger. Dragging

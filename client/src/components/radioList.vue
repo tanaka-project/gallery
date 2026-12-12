@@ -15,6 +15,7 @@ const props = defineProps<{
   options: readonly RadioOption<T>[]
   label?: string
   labelledby?: string
+  size?: 's' | 'm'
 }>()
 const model = defineModel<T>({ required: true })
 const name = useId()
@@ -54,6 +55,7 @@ onBeforeUnmount(() => observer?.disconnect())
   <div
     ref="list"
     class="radio-list"
+    :class="`radio-list-${size ?? 'm'}`"
     role="radiogroup"
     :aria-label="label"
     :aria-labelledby="labelledby"
@@ -91,8 +93,9 @@ onBeforeUnmount(() => observer?.disconnect())
 /* The track sits as far in from a row's start as from its top and bottom,
    so a one-line row is concentric with the ball on it. */
 .radio-list {
+  --row: var(--size-m);
   --ball: var(--size-xs);
-  --ball-inset: calc((var(--size-m) - var(--ball)) / 2);
+  --ball-inset: calc((var(--row) - var(--ball)) / 2);
   position: relative;
   display: grid;
   gap: var(--space-1);
@@ -101,8 +104,8 @@ onBeforeUnmount(() => observer?.disconnect())
 .radio-row {
   display: flex;
   align-items: center;
-  min-height: var(--size-m);
-  padding: 0.45rem 0.75rem 0.45rem calc(var(--ball-inset) + var(--ball) + var(--space-3));
+  min-height: var(--row);
+  padding: var(--ball-inset) 0.75rem var(--ball-inset) calc(var(--ball-inset) + var(--ball) + var(--space-3));
   border-radius: calc(var(--ball) / 2 + var(--ball-inset));
   cursor: pointer;
 }
@@ -121,6 +124,19 @@ onBeforeUnmount(() => observer?.disconnect())
 .radio-row:has(> .radio-input:focus-visible) {
   outline: 2px solid hsl(var(--primary-light));
   outline-offset: -2px;
+}
+
+/* Compact: one-line options in a dense panel, such as the search sort. */
+.radio-list-s {
+  --row: var(--size-s);
+}
+
+.radio-list-s .radio-row {
+  padding-inline-start: calc(var(--ball-inset) + var(--ball) + var(--space-2));
+}
+
+.radio-list-s .radio-label {
+  font-size: var(--type-control-m);
 }
 
 .radio-text {
@@ -146,7 +162,7 @@ onBeforeUnmount(() => observer?.disconnect())
   z-index: 1;
   width: var(--ball);
   border-radius: 999px;
-  background: var(--fill-track);
+  background: var(--fill-tint);
   pointer-events: none;
 }
 
