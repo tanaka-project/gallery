@@ -109,6 +109,7 @@ func registerAccount(r *web.Request) *web.Response {
 	if err := auth.Login(r, &user, false); err != nil {
 		return problem(http.StatusInternalServerError, "The account was created. Sign in to continue.")
 	}
+	markConfirmed(r)
 	return currentAccount(r).WithStatus(http.StatusCreated)
 }
 
@@ -159,6 +160,7 @@ func loginAccount(r *web.Request) *web.Response {
 	if err := auth.Login(r, user, input.Remember); err != nil {
 		return problem(http.StatusInternalServerError, "Could not sign in.")
 	}
+	markConfirmed(r)
 	return currentAccount(r)
 }
 
@@ -186,8 +188,9 @@ func logoutAccount(r *web.Request) *web.Response {
 	return currentAccount(r)
 }
 
-// confirmPassword lets a signed-in browser re-derive its vault key after the
-// session was restored without a password.
+// confirmPassword proves again that the owner is at this device (see
+// recentAuth). The browser also uses the password to re-derive its vault key
+// after the session was restored without one.
 func confirmPassword(r *web.Request) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
@@ -203,5 +206,6 @@ func confirmPassword(r *web.Request) *web.Response {
 	if !hash.Check(input.Password, user.Password) {
 		return problem(http.StatusUnauthorized, "The password is incorrect.")
 	}
+	markConfirmed(r)
 	return web.JSON(map[string]bool{"confirmed": true})
 }

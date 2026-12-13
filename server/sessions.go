@@ -29,8 +29,10 @@ const rememberCookie = "remember_web"
 func registerSessionRoutes(route *routing.Router) {
 	sessions := route.Prefix(accountPrefix + "/sessions").JSON()
 	sessions.Get("", listSessions)
-	sessions.Delete("/others", signOutOtherSessions)
-	sessions.Delete("/{session}", signOutSession)
+	// Signing devices out needs a recent proof, so a stolen session cannot
+	// sign the owner out everywhere else.
+	sessions.Middleware(recentAuth).Delete("/others", signOutOtherSessions)
+	sessions.Middleware(recentAuth).Delete("/{session}", signOutSession)
 }
 
 type sessionRow struct {

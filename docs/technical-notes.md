@@ -776,6 +776,25 @@ security.md).
 
 **Open.** A Moebooru favorite vote on a real board, with the user's approval.
 
+## Account security: confirming it's the owner
+
+Step 4 of [security.md](security.md).
+
+**Implemented.** Sign-in, registration and `confirm-password` record
+`auth.confirmed_at` in the session (`server/reauth.go`). Routes behind
+`recentAuth` refuse with 403 and `reauthenticate: true` once the proof is
+older than 10 minutes. Signing devices out is behind it. The client's
+`withConfirmation` opens the password dialog (the vault unlock dialog in a
+"Confirm it's you" mode, which also unlocks board accounts) and retries once.
+
+**Verified.** `go test ./...` on the Neon `dev` branch: a session restored
+from a remember cookie gets 403 with `reauthenticate`, a wrong password keeps
+it refused, the right one lets it sign devices out, and the proof survives
+the session that signing out issues again. `npm run typecheck` and
+`npm run build` pass.
+
+**Open.** UI check of the dialog in confirm mode.
+
 ## Board requests, challenges, and authentication
 
 **Observed.** A fresh browser visiting Safebooru can get a response without

@@ -92,6 +92,15 @@ export const useAuthStore = defineStore('auth', {
       // Board accounts stay locked if this fails; Preferences offers to retry.
       await unlockVault(this.user.id, password, this.csrfToken).catch(() => {})
     },
+    /**
+     * Proves to the server that the owner is here, for actions that need a
+     * recent proof. The same password unlocks board accounts when it can.
+     */
+    async confirmIdentity(password: string) {
+      if (!this.user) throw new Error('Sign in first.')
+      await tanakaRequest(accountPath + '/confirm-password', 'POST', { password }, this.csrfToken)
+      await unlockVault(this.user.id, password, this.csrfToken).catch(() => {})
+    },
     /** Confirms the password with the server, then unlocks board accounts on this device. */
     async unlockBoardAccounts(password: string) {
       if (!this.user) throw new Error('Sign in first.')

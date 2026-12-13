@@ -309,15 +309,21 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
    - Connecting an account on an `http://` board shows a note that its
      details travel unencrypted.
 
-4. **Multi-step sign-in and re-authentication** (F5, F6)
-   - Refactor `loginAccount` to `auth.Validate` + `auth.Login` and route it
-     through `login.pending` (no second factor yet).
-   - Add `auth.confirmed_at` and `recentAuth`.
-   - Split `confirm-password` so it sets the stamp only; the client still
-     unlocks the vault.
-   - Done when tests cover: an expired `pending`, the attempt limit, the
-     remember cookie issued only after the final step, and `recentAuth`
-     refusing an old stamp.
+4. **Re-authentication** (F6). *Implemented on `account-security`.*
+   - `server/reauth.go`: `auth.confirmed_at` in the session, set by sign-in,
+     registration and `confirm-password`. The `recentAuth` middleware
+     (10 minutes) answers 403 with `reauthenticate: true`.
+   - Signing devices out needs it, so a stolen session cannot sign the owner
+     out everywhere else. Every later credential route uses it too.
+   - The client's `withConfirmation` asks for the password in the vault
+     dialog, which also unlocks board accounts, and retries once.
+   - Sign-in already goes through `auth.Validate` + `auth.Login` (step 1).
+     `login.pending` moved to step 8: without a second factor nothing would
+     use it or could test it.
+   - Done when a test shows that a session restored from a remember cookie
+     must confirm the password before signing devices out, that a wrong
+     password does not count, and that the proof survives the session issued
+     again. The test passes.
 5. **Passkeys** (server + client)
    - `webauthn_credentials`, `webauthn_handle`, nullable `email`/`password`.
    - Register a passkey with a name, add one to an existing account, sign in
@@ -341,13 +347,15 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
      passkey.
    - Done when a test shows a used code fails a second time, and recovery
      restores the vault.
-8. **TOTP**
+8. **TOTP** (F5)
    - Enable it with a QR code and one confirming code, disable it with
      `recentAuth`.
-   - A second step after the password, with a recovery code as the
-     alternative.
-   - Done when tests cover a replayed step, clock drift of ±1 step, and the
-     throttle.
+   - `login.pending`: after `auth.Validate`, an account with TOTP gets the
+     pending state instead of `auth.Login`. The second step (TOTP or a
+     recovery code) signs in and issues the remember cookie.
+   - Done when tests cover a replayed step, clock drift of ±1 step, the
+     throttle, an expired `pending`, the attempt limit, and a remember cookie
+     issued only after the second step.
 9. **Vault password and removing the login password**
    - Add or change the vault password independently of sign-in.
    - Remove the login password, under the lockout guards and with

@@ -125,6 +125,23 @@ func TestSignOutOtherDevices(t *testing.T) {
 	if !signedIn(keeper) {
 		t.Fatal("this device's remember cookie was not issued again")
 	}
+
+	// A session restored from a remember cookie has no recent proof, so
+	// signing devices out asks for the password first.
+	device(false)
+	if refused := call(keeper, "DELETE", accountPrefix+"/sessions/others", "", http.StatusForbidden); refused["reauthenticate"] != true {
+		t.Fatalf("the refusal does not ask to reauthenticate: %v", refused)
+	}
+	call(keeper, "POST", accountPrefix+"/confirm-password", `{"password":"wrong"}`, http.StatusUnauthorized)
+	call(keeper, "DELETE", accountPrefix+"/sessions/others", "", http.StatusForbidden)
+	confirm, _ := json.Marshal(map[string]string{"password": password})
+	call(keeper, "POST", accountPrefix+"/confirm-password", string(confirm), http.StatusOK)
+	call(keeper, "DELETE", accountPrefix+"/sessions/others", "", http.StatusOK)
+	// The proof survives the session that signing out issued again.
+	call(keeper, "DELETE", accountPrefix+"/sessions/others", "", http.StatusOK)
+	if len(sessions(keeper)) != 1 {
+		t.Fatal("another device is still signed in")
+	}
 	if !signedIn(stranger) {
 		t.Fatal("another account was signed out")
 	}

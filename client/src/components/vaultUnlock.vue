@@ -2,39 +2,53 @@
 import { nextTick, ref, watch } from 'vue'
 import { springEnter } from '@/modules/motion'
 import { unlockRequest } from '@/modules/vault'
+import { confirmRequest } from '@/modules/confirmIdentity'
 import { useAuthStore } from '@/stores/auth'
 
+// One dialog asks for the Tanaka password for both reasons: to unlock board
+// accounts, and to confirm it's the owner before a sensitive change. A
+// confirmation unlocks board accounts too when the password opens them.
 const auth = useAuthStore()
 const dialog = ref<HTMLDialogElement>()
 const field = ref<HTMLInputElement>()
 const password = ref('')
 const pending = ref(false)
 const error = ref('')
+const mode = ref<'unlock' | 'confirm'>('unlock')
 
-watch(unlockRequest, async (request) => {
-  if (!request || !dialog.value) return
+async function open(next: 'unlock' | 'confirm') {
+  if (!dialog.value) return
+  mode.value = next
   password.value = ''
   error.value = ''
-  dialog.value.showModal()
-  springEnter(dialog.value, () => {})
+  if (!dialog.value.open) {
+    dialog.value.showModal()
+    springEnter(dialog.value, () => {})
+  }
   await nextTick()
   field.value?.focus()
-})
-
-function finish(unlocked: boolean) {
-  dialog.value?.close()
-  unlockRequest.value?.resolve(unlocked)
 }
 
-async function unlock() {
+watch(unlockRequest, (request) => { if (request) void open('unlock') })
+watch(confirmRequest, (request) => { if (request) void open('confirm') })
+
+function finish(done: boolean) {
+  dialog.value?.close()
+  const request = mode.value === 'confirm' ? confirmRequest.value : unlockRequest.value
+  request?.resolve(done)
+}
+
+async function submit() {
   pending.value = true
   error.value = ''
   try {
-    await auth.unlockBoardAccounts(password.value)
+    if (mode.value === 'confirm') await auth.confirmIdentity(password.value)
+    else await auth.unlockBoardAccounts(password.value)
     password.value = ''
     finish(true)
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : 'Could not unlock board accounts.'
+    error.value = reason instanceof Error ? reason.message
+      : mode.value === 'confirm' ? 'Could not confirm your password.' : 'Could not unlock board accounts.'
   } finally {
     pending.value = false
   }
@@ -43,16 +57,22 @@ async function unlock() {
 
 <template>
   <dialog ref="dialog" class="vault-unlock glass-rim" aria-labelledby="vault-unlock-title" @cancel.prevent="finish(false)">
-    <form class="stack" @submit.prevent="unlock">
+    <form class="stack" @submit.prevent="submit">
       <svg class="vault-lock" viewBox="0 0 24 24" aria-hidden="true">
         <rect x="5" y="11" width="14" height="10" rx="2.5" />
         <path d="M8 11V8a4 4 0 0 1 8 0v3" />
       </svg>
-      <h2 id="vault-unlock-title">Unlock board accounts</h2>
-      <p>
-        Your board API keys and passwords are encrypted with your <strong>Tanaka</strong> password,
-        so not even the Tanaka server can read them. Enter it to use them in this browser.
-      </p>
+      <template v-if="mode === 'confirm'">
+        <h2 id="vault-unlock-title">Confirm it’s you</h2>
+        <p>Enter your <strong>Tanaka</strong> password to continue.</p>
+      </template>
+      <template v-else>
+        <h2 id="vault-unlock-title">Unlock board accounts</h2>
+        <p>
+          Your board API keys and passwords are encrypted with your <strong>Tanaka</strong> password,
+          so not even the Tanaka server can read them. Enter it to use them in this browser.
+        </p>
+      </template>
       <input class="visually-hidden" type="email" autocomplete="username" :value="auth.user?.email" tabindex="-1" aria-hidden="true" readonly>
       <label class="field">
         Tanaka password
@@ -61,7 +81,9 @@ async function unlock() {
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
       <div class="vault-actions">
         <button type="button" class="button button-quiet" :disabled="pending" @click="finish(false)">Cancel</button>
-        <button type="submit" class="button button-primary" :disabled="pending">{{ pending ? 'Unlocking…' : 'Unlock' }}</button>
+        <button type="submit" class="button button-primary" :disabled="pending">
+          {{ mode === 'confirm' ? (pending ? 'Confirming…' : 'Confirm') : (pending ? 'Unlocking…' : 'Unlock') }}
+        </button>
       </div>
     </form>
   </dialog>

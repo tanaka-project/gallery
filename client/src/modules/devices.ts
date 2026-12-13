@@ -1,4 +1,5 @@
 import { tanakaRequest } from '@/modules/tanakaApi'
+import { withConfirmation } from '@/modules/confirmIdentity'
 import { useAuthStore, type AccountSession } from '@/stores/auth'
 
 /** A signed-in device: one of the account's sessions on the server. */
@@ -20,12 +21,14 @@ export async function listDevices() {
 export async function signOutDevice(id: string) {
   const auth = useAuthStore()
   // Signing a device out can issue this device's session again, with a new CSRF token.
-  auth.$patch(await tanakaRequest<AccountSession>(`${sessionsPath}/${encodeURIComponent(id)}`, 'DELETE', undefined, auth.csrfToken))
+  auth.$patch(await withConfirmation(() =>
+    tanakaRequest<AccountSession>(`${sessionsPath}/${encodeURIComponent(id)}`, 'DELETE', undefined, auth.csrfToken)))
 }
 
 export async function signOutOtherDevices() {
   const auth = useAuthStore()
-  auth.$patch(await tanakaRequest<AccountSession>(`${sessionsPath}/others`, 'DELETE', undefined, auth.csrfToken))
+  auth.$patch(await withConfirmation(() =>
+    tanakaRequest<AccountSession>(`${sessionsPath}/others`, 'DELETE', undefined, auth.csrfToken)))
 }
 
 const browsers: [RegExp, string][] = [

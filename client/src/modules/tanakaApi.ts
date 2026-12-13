@@ -29,7 +29,10 @@ export async function tanakaRequest<T>(
   markApi(true)
   const data = await response.json().catch(() => undefined)
   if (!response.ok || !data) {
-    throw Object.assign(new Error(data?.message || 'Could not reach the Tanaka server.'), { status: response.status })
+    throw Object.assign(new Error(data?.message || 'Could not reach the Tanaka server.'), {
+      status: response.status,
+      reauthenticate: data?.reauthenticate === true
+    })
   }
   return data as T
 }
