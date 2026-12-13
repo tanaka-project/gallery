@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -20,14 +21,28 @@ import (
 	"go.laravel.com/web"
 )
 
+// User is a Tanaka account. An account made with a passkey alone has no
+// email and no password (docs/security.md, step 7).
 type User struct {
 	ID            int64     `json:"id"`
 	Name          string    `json:"name"`
-	Email         string    `json:"email"`
-	Password      string    `json:"-"`
+	Email         *string   `json:"email"`
+	Password      *string   `json:"-"`
 	RememberToken *string   `json:"-"`
 	CreatedAt     time.Time `json:"-"`
 	UpdatedAt     time.Time `json:"-"`
+}
+
+func (u User) hasPassword() bool { return u.Password != nil && *u.Password != "" }
+
+// MarshalJSON adds whether the account has a password, which decides how it
+// confirms it's the owner, without the hash.
+func (u User) MarshalJSON() ([]byte, error) {
+	type plain User
+	return json.Marshal(struct {
+		plain
+		HasPassword bool `json:"hasPassword"`
+	}{plain(u), u.hasPassword()})
 }
 
 var migrations = []db.Migration{
@@ -61,6 +76,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_06_000009_favorite_times", Run: migrateFavoriteTimes},
 	{Name: "2026_12_13_000010_passkeys", Run: createPasskeys},
 	{Name: "2026_12_13_000011_vault_wraps", Run: createVaultWraps},
+	{Name: "2026_12_13_000012_recovery_codes", Run: createRecoveryCodes},
 }
 
 type accountInput struct {
@@ -97,7 +113,7 @@ func registerAccount(r *web.Request) *web.Response {
 	if err != nil {
 		return problem(http.StatusInternalServerError, "Could not create the account.")
 	}
-	user := User{Name: input.Name, Email: input.Email, Password: password}
+	user := User{Name: input.Name, Email: &input.Email, Password: &password}
 	if err := model.Create(r.Context(), &user); err != nil {
 		var constraint interface{ SQLState() string }
 		if errors.As(err, &constraint) && constraint.SQLState() == "23505" {
@@ -205,7 +221,10 @@ func confirmPassword(r *web.Request) *web.Response {
 	if err := r.JSONInto(&input); err != nil || input.Password == "" || len(input.Password) > 72 {
 		return problem(http.StatusBadRequest, "Enter your password.")
 	}
-	if !hash.Check(input.Password, user.Password) {
+	if !user.hasPassword() {
+		return problem(http.StatusBadRequest, "This account has no password. Confirm with a passkey.")
+	}
+	if !hash.Check(input.Password, *user.Password) {
 		return problem(http.StatusUnauthorized, "The password is incorrect.")
 	}
 	markConfirmed(r)

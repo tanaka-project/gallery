@@ -97,10 +97,17 @@ func relyingParty(r *web.Request) (*webauthn.WebAuthn, string, error) {
 type ceremony struct {
 	Kind    string               `json:"kind"`
 	Session webauthn.SessionData `json:"session"`
+	// A sign-up keeps the chosen name and the handle it gave the passkey.
+	Name   string `json:"name,omitempty"`
+	Handle []byte `json:"handle,omitempty"`
 }
 
 func beginCeremony(r *web.Request, kind string, session *webauthn.SessionData) error {
-	payload, err := json.Marshal(ceremony{Kind: kind, Session: *session})
+	return keepCeremony(r, ceremony{Kind: kind, Session: *session})
+}
+
+func keepCeremony(r *web.Request, waiting ceremony) error {
+	payload, err := json.Marshal(waiting)
 	if err == nil {
 		r.Session().Put(ceremonyKey, string(payload))
 	}
@@ -109,12 +116,17 @@ func beginCeremony(r *web.Request, kind string, session *webauthn.SessionData) e
 
 // takeCeremony removes the waiting ceremony, so each can finish only once.
 func takeCeremony(r *web.Request, kind string) (webauthn.SessionData, bool) {
+	waiting, ok := takeWholeCeremony(r, kind)
+	return waiting.Session, ok
+}
+
+func takeWholeCeremony(r *web.Request, kind string) (ceremony, bool) {
 	text, _ := r.Session().Pull[string](ceremonyKey)
 	var waiting ceremony
 	if json.Unmarshal([]byte(text), &waiting) != nil || waiting.Kind != kind || time.Now().After(waiting.Session.Expires) {
-		return webauthn.SessionData{}, false
+		return ceremony{}, false
 	}
-	return waiting.Session, true
+	return waiting, true
 }
 
 // passkeyUser is an account as the WebAuthn library sees it.
@@ -124,8 +136,14 @@ type passkeyUser struct {
 	credentials []webauthn.Credential
 }
 
-func (u *passkeyUser) WebAuthnID() []byte                         { return u.handle }
-func (u *passkeyUser) WebAuthnName() string                       { return u.user.Email }
+func (u *passkeyUser) WebAuthnID() []byte { return u.handle }
+func (u *passkeyUser) WebAuthnName() string {
+	// A passkey-only account has no email; the provider shows its name.
+	if u.user.Email != nil {
+		return *u.user.Email
+	}
+	return u.user.Name
+}
 func (u *passkeyUser) WebAuthnDisplayName() string                { return u.user.Name }
 func (u *passkeyUser) WebAuthnCredentials() []webauthn.Credential { return u.credentials }
 
@@ -230,20 +248,7 @@ func passkeyRegistrationOptions(r *web.Request) *web.Response {
 	if err != nil {
 		return passkeyProblem()
 	}
-	var exclude []protocol.CredentialDescriptor
-	for _, credential := range account.credentials {
-		exclude = append(exclude, credential.Descriptor())
-	}
-	creation, session, err := party.BeginRegistration(account,
-		webauthn.WithRegistrationOrigin(origin),
-		webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{
-			ResidentKey:      protocol.ResidentKeyRequirementRequired,
-			UserVerification: protocol.VerificationRequired,
-		}),
-		webauthn.WithConveyancePreference(protocol.PreferNoAttestation),
-		webauthn.WithExclusions(exclude),
-		webauthn.WithExtensions(webauthn.WithExtensionPRFSupport()),
-	)
+	creation, session, err := beginPasskeyCreation(party, origin, account)
 	if err != nil || beginCeremony(r, "register", session) != nil {
 		return passkeyProblem()
 	}
@@ -284,18 +289,9 @@ func registerPasskey(r *web.Request) *web.Response {
 	if err != nil {
 		return problem(http.StatusBadRequest, "The passkey could not be verified. Try again.")
 	}
-	record, err := json.Marshal(credential)
-	if err != nil {
-		return passkeyProblem()
-	}
 	// The browser reports whether the passkey can derive keys (PRF). It only
 	// decides what Tanaka offers, never who may sign in.
-	prf := false
-	if outputs := parsed.ClientExtensionResults.PRF; outputs != nil && outputs.Enabled != nil {
-		prf = *outputs.Enabled
-	}
-	if _, err := db.Exec(r.Context(), `insert into webauthn_credentials (user_id, credential_id, record, name, prf)
-		values (?, ?, ?, ?, ?)`, user.ID, credential.ID, string(record), name, prf); err != nil {
+	if err := storePasskey(r.Context(), user.ID, credential, name, prfEnabled(parsed)); err != nil {
 		var constraint interface{ SQLState() string }
 		if errors.As(err, &constraint) && constraint.SQLState() == "23505" {
 			return problem(http.StatusConflict, "This passkey is already on the account.")
@@ -495,7 +491,7 @@ func removePasskey(r *web.Request) *web.Response {
 	if err != nil {
 		return passkeyProblem()
 	}
-	if user.Password == "" && len(rows) <= 1 {
+	if !user.hasPassword() && len(rows) <= 1 {
 		return problem(http.StatusConflict, "This is the account’s only way to sign in. Add another passkey or a password first.")
 	}
 	result, err := db.Exec(r.Context(), "delete from webauthn_credentials where id = ? and user_id = ?", id, user.ID)

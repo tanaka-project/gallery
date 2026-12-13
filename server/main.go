@@ -67,6 +67,8 @@ func newApp(env *config.Env) (*laravel.App, error) {
 
 				registerSessionRoutes(route)
 				registerPasskeyRoutes(route)
+				registerSignupRoutes(route)
+				registerRecoveryRoutes(route)
 				registerAlbumRoutes(route)
 				registerProfileBoardRoutes(route)
 				registerActivityRoutes(route)
