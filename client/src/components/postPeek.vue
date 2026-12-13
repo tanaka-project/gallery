@@ -400,7 +400,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 .peek-named dd {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.6rem;
+  gap: 0 var(--space-2);
   margin: 0;
 }
 
@@ -413,7 +413,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 .peek-general {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.55rem;
+  gap: 0 var(--space-2);
   max-height: calc(1.4em * 3);
   margin: 0;
   overflow: hidden;
@@ -427,7 +427,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 .peek-foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.15rem var(--space-3);
+  gap: 0 var(--space-3);
   padding-top: var(--space-2);
   border-top: 1px solid hsl(var(--line));
   color: hsl(var(--text-muted));

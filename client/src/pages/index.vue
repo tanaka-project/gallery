@@ -469,7 +469,7 @@ useShortcuts({
   text-align: center;
 }
 .gallery-feedback p { margin: 0; }
-p.gallery-feedback { display: flex; justify-content: center; align-items: center; gap: 0.6rem; }
+p.gallery-feedback { display: flex; justify-content: center; align-items: center; gap: var(--space-2); }
 .gallery-feedback-initial { min-height: 50svh; align-content: center; }
 .gallery-feedback .loader { --loader-size: 1.75rem; color: hsl(var(--primary-light)); }
 .gallery-feedback-initial .loader { --loader-size: 3.5rem; }
@@ -504,7 +504,7 @@ p.gallery-feedback-initial { flex-direction: column; }
   .gallery {
     display: grid;
     grid-template-columns: minmax(16.5rem, 19.5rem) minmax(0, 1fr);
-    gap: 1.05rem;
+    gap: var(--space-4);
     padding-inline: 1rem;
     padding-block-start: var(--header-overhang);
     /* Matches the sticky panel's bottom gap, so an empty gallery fits the window */

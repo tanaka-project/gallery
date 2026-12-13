@@ -140,7 +140,7 @@ async function unpin(pin: Pin, position: number) {
 .pin-card {
   display: grid;
   min-width: 0;
-  gap: 0.35rem;
+  gap: var(--space-2);
   padding-block: 0.35rem 0.9rem;
   border-radius: var(--radius-m);
   background: hsl(var(--surface));
@@ -170,7 +170,7 @@ async function unpin(pin: Pin, position: number) {
 
 .pin-strip {
   display: flex;
-  gap: 0.6rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0 1.25rem;
   list-style: none;

@@ -92,7 +92,7 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
 
 .appearance-size {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-2);
 }
 
 .appearance-head {
@@ -125,7 +125,7 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
 
 .appearance-ratings {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--space-2);
 }
 
 .appearance-title {

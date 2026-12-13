@@ -151,7 +151,7 @@ onBeforeUnmount(hide)
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--space-2);
   opacity: 1;
 }
 
@@ -164,7 +164,7 @@ onBeforeUnmount(hide)
 .binding {
   display: inline-flex;
   align-items: center;
-  gap: 0.18rem;
+  gap: var(--space-1);
 }
 .or { opacity: 0.7; margin-right: 0.2rem; }
 </style>
