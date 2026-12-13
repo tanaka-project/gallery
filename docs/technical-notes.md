@@ -716,8 +716,10 @@ address; only the per-address sign-in limit and the device list rely on it.
 Cloudflare's ranges are copied into `server/main.go` and need refreshing if
 Cloudflare changes them.
 
-**Open.** Confirm on staging that the signed-in devices list shows the public
-address, then on production after the release.
+Verified on staging: the signed-in devices list shows the visitor's public
+address.
+
+**Open.** Repeat both checks on production after the release.
 
 ## Account security: signed-in devices
 

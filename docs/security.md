@@ -248,7 +248,7 @@ Each step can be merged on its own. The checks from AGENTS.md apply to every
 step: `npm run typecheck`, `npm run build` and `go test ./...`.
 
 1. **Proxy, cookie and throttles** (F1, F2, F3). *Implemented on
-   `account-security`; production check open.*
+   `account-security`, verified on staging; production check open.*
    - `m.Proxies` for Render; `cfg.Session.Secure = SecureAlways` in production.
    - Per-account throttles for sign-in; the limiter store stays in memory.
    - Done when `curl -I` against production shows `Secure` on
