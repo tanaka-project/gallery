@@ -875,6 +875,48 @@ not after a lock (simulated, no authenticator).
 Safari and Chromium on localhost, and on a physical iPhone on staging.
 Each device unlocks once after the update, since a v1 key is not restored.
 
+## Account security: mail, and the shape of the users table
+
+Step 10 of [security.md](security.md).
+
+**Constraint found.** `DATABASE_URL` goes through Neon's pooler, which
+keeps prepared statements on its server connections. Laravel Go reads the
+signed-in user with `select "users".* … limit 1`. After a migration added a
+column to `users`, every such query failed with "cached plan must not
+change result type" (SQLSTATE 0A000) until the pooler dropped those
+connections; a new server process did not help. On Render this would sign
+everyone out with a 500 after the deploy. So: **do not add or drop columns
+of `users`** (or of another table read with `select *` through the pooler);
+keep new account data in tables of its own, as `email_verifications` does.
+Changing a column's nullability keeps the result type and is safe (step 7).
+On the Neon `dev` branch the column from the first try of
+`2026_12_13_000013_account_mail` was dropped by hand.
+
+**Implemented.** Resend mail (log without a key). A verification link
+after registration and on "Verify" or a changed email in Preferences ›
+Privacy & security › Email and passwords; a passkey-only account can add or
+remove an email. "Can’t sign in?" on the sign-in card offers a recovery code
+or "Email me a link". `/account/recover` sets a new password (password
+account) or signs in (passkey-only), signs other devices out and opens
+Passkeys. Security notices go to the verified address. "Start over" under
+Board credentials resets a vault nothing opens.
+
+**Verified.** `go test ./...` on the Neon `dev` branch
+(`TestMailVerificationRecoveryAndNotices`, mail captured in memory):
+registration sends a link to the page's origin; an unverified address gets
+no recovery link; the link verifies once, from another browser too; a
+forged origin is refused; unknown and known addresses get the same answer;
+a second link within a minute is not sent; checking a link does not spend
+it; a short password is refused without spending it; recovery signs in,
+signs the other device out, the old password stops working and the new
+one works; a used link fails; a notice goes out; a changed email is
+unverified, the old address hears of it, a link for the old address does
+nothing; a password account keeps its email; the vault reset clears the
+wraps and sends a notice. `npm run typecheck` and `npm run build` pass.
+
+**Open.** Real mail through Resend on staging (delivery, spam folder, the
+links' origin), and the pages in a browser.
+
 ## Account security: no TOTP, removing the password, the vault password
 
 Step 9 of [security.md](security.md); TOTP (step 8) is deferred.

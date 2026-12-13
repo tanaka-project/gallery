@@ -380,6 +380,16 @@ export async function unlockVaultWithRecovery(user: number, code: Uint8Array<Arr
   return true
 }
 
+/**
+ * Starts over when nothing opens the vault: the server forgets its wraps,
+ * the recovery codes and the board accounts sealed in it, and this browser
+ * forgets the key. Board accounts are connected again afterwards.
+ */
+export async function resetVault(user: number, csrfToken: string) {
+  await tanakaRequest(vaultPath, 'DELETE', undefined, csrfToken)
+  await lockVault(user)
+}
+
 export async function lockVault(user?: number) {
   vaultKey = undefined
   forgetRawKey()

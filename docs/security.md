@@ -446,11 +446,36 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
      /profile/vault/wraps` with `replace: true` replaces the password wrap.
      The unlock dialog asks for the vault password; confirming identity
      still asks for the login password.
-10. **Mail**
+10. **Mail**. *Implemented on `account-security`; browser checks open.*
     - Choose a provider and configure `mail`.
     - Email verification, then password reset. A reset does not restore the
       vault unless a wrapper other than the password remains, and the UI says
       so.
+    - As built (`server/mail.go`): Resend from `tanaka@ovi.moe`, chosen when
+      `RESEND_API_KEY` is set, the log otherwise. Mails go out in the
+      background, so a response's timing does not tell whether an account
+      exists, and plain text only.
+    - Links are one-time tokens (SHA-256 in `account_links`, an hour, one a
+      minute per kind) in the fragment of a client page (`/account/verify`,
+      `/account/recover`). Opening the page changes nothing; it posts the
+      token. The link's origin is the page's own, checked against the
+      request's trusted host, so a forged Origin cannot send a token
+      elsewhere (Go's cross-origin protection refuses it first).
+    - Verification lives in `email_verifications` (user, address), not in
+      `users`: see the pooler note in the technical notes. Only a verified
+      address gets a recovery link or notices.
+    - **Decision (2026-12-13): a verified email gets the account back.**
+      People keep their inbox and lose recovery codes. So whoever controls
+      the inbox can take the Tanaka account, but not the board accounts:
+      the email cannot open the vault. Recovery codes stay the stronger way
+      back. A recovery link sets a new password on a password account, or
+      signs a passkey-only account in to add a passkey; either way every
+      other device is signed out and the sign-in counts as a recent proof.
+    - Notices to the verified address: passkey added or removed, password
+      removed, recovery code used, new recovery codes, email changed (to the
+      old address) or removed, account recovered by email, vault reset.
+    - When nothing opens the vault, Preferences › Privacy & security ›
+      "Start over" deletes its wraps, recovery codes and board accounts.
 11. **Cleanup** (F11)
     - Registration that does not reveal a taken email (once verification is
       in place).

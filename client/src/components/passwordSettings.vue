@@ -1,11 +1,48 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { readyToWrap, setVaultPassword, vaultHasPassword } from '@/modules/vault'
+import { changeEmail, removeEmail, sendVerification } from '@/modules/accountMail'
 import { useAuthStore } from '@/stores/auth'
 
-// The login password, which can be removed once passkeys sign in and open
-// the vault, and the vault password, which only opens board accounts.
+// The email, which once verified gets the account back with a link; the
+// login password, which can be removed once passkeys sign in and open the
+// vault; and the vault password, which only opens board accounts.
 const auth = useAuthStore()
+const editingEmail = ref(false)
+const emailDraft = ref('')
+const emailField = ref<HTMLInputElement>()
+const linkSent = ref(false)
+
+const emailHelp = computed(() => {
+  const user = auth.user
+  if (!user?.email) return 'None. Add one to get back in with a link if you lose your passkeys.'
+  if (user.emailVerified) return `${user.email} · Verified`
+  return linkSent.value
+    ? `${user.email} · A link to verify it is on its way.`
+    : `${user.email} · Not verified, so it cannot get the account back yet.`
+})
+
+async function editEmail() {
+  editingEmail.value = true
+  emailDraft.value = auth.user?.email ?? ''
+  await nextTick()
+  emailField.value?.focus()
+}
+
+async function saveEmail() {
+  if (await run('email', () => changeEmail(emailDraft.value.trim()))) {
+    editingEmail.value = false
+    linkSent.value = !auth.user?.emailVerified
+  }
+}
+
+async function verify() {
+  if (await run('verify', sendVerification)) linkSent.value = true
+}
+
+async function dropEmail() {
+  if (await run('drop-email', removeEmail)) linkSent.value = false
+}
 const vaultPassword = ref<boolean>()
 const busy = ref('')
 const error = ref('')
@@ -68,6 +105,47 @@ onMounted(async () => {
 </script>
 
 <template>
+  <SettingRow name="email" label="Email" :help="emailHelp">
+    <form v-if="editingEmail" class="password-actions vault-password-form" @submit.prevent="saveEmail">
+      <input
+        ref="emailField"
+        v-model="emailDraft"
+        type="email"
+        aria-label="Email"
+        autocomplete="email"
+        required
+        maxlength="254"
+        :disabled="busy !== ''"
+        @keydown.esc.prevent="editingEmail = false"
+      >
+      <button type="button" class="button button-m button-quiet" :disabled="busy !== ''" @click="editingEmail = false">Cancel</button>
+      <button type="submit" class="button button-m" :disabled="busy !== ''">{{ busy === 'email' ? 'Saving…' : 'Save' }}</button>
+    </form>
+    <div v-else class="password-actions">
+      <button
+        v-if="auth.user?.email && !auth.user.emailVerified"
+        type="button"
+        class="button button-m"
+        :disabled="busy !== ''"
+        @click="verify"
+      >
+        {{ busy === 'verify' ? 'Sending…' : linkSent ? 'Send again' : 'Verify' }}
+      </button>
+      <button type="button" class="button button-m" :class="{ 'button-quiet': auth.user?.email }" :disabled="busy !== ''" @click="editEmail">
+        {{ auth.user?.email ? 'Change' : 'Add' }}
+      </button>
+      <button
+        v-if="auth.user?.email && !auth.user.hasPassword"
+        type="button"
+        class="button button-m button-quiet button-danger"
+        :disabled="busy !== ''"
+        @click="dropEmail"
+      >
+        Remove
+      </button>
+    </div>
+  </SettingRow>
+
   <SettingRow
     v-if="auth.user?.hasPassword"
     name="password"

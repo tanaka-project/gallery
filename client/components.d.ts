@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AccountCard: typeof import('./src/components/accountCard.vue')['default']
     AddToAlbum: typeof import('./src/components/addToAlbum.vue')['default']
     AlbumItems: typeof import('./src/components/albumItems.vue')['default']
     AppTooltip: typeof import('./src/components/appTooltip.vue')['default']

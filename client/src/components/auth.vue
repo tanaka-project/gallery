@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { canAutofillPasskeys, canCreatePasskeys, canUsePasskeys, signInWithPasskey, signUpWithPasskey, wasCancelled } from '@/modules/passkeys'
 import { signInWithRecoveryCode } from '@/modules/recovery'
+import { sendRecoveryLink } from '@/modules/accountMail'
 import { settingsLink } from '@/modules/settingsNavigation'
 import { signInRedirect, signInRequest } from '@/modules/signInPrompt'
 
@@ -35,6 +36,22 @@ async function signedIn() {
   signInRequest.value = undefined
   emit('done')
   if (redirect && redirect !== route.fullPath) await router.push(redirect)
+}
+
+const linkSent = ref(false)
+
+/** Emails a link that gets the account back, if it has verified the address. */
+async function emailLink() {
+  pending.value = true
+  error.value = ''
+  try {
+    await sendRecoveryLink(email.value.trim())
+    linkSent.value = true
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : 'Could not send the link.'
+  } finally {
+    pending.value = false
+  }
 }
 
 /** Signs in with a recovery code, then opens Passkeys to add a new one. */
@@ -149,13 +166,24 @@ onBeforeUnmount(stopAutofill)
       <template v-if="recovering">
         <label class="field">
           Recovery code
-          <input v-model="code" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-…">
+          <input v-model="code" :required="!linkSent" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-…">
         </label>
-        <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
         <button class="button button-primary button-block" type="submit" :disabled="pending">
           {{ pending ? 'One moment…' : 'Sign in' }}
         </button>
-        <button class="button button-quiet button-block" type="button" :disabled="pending" @click="recovering = false; error = ''">
+        <p class="auth-or">or</p>
+        <label class="field">
+          Email
+          <input v-model="email" type="email" maxlength="254" autocomplete="username">
+        </label>
+        <p v-if="linkSent" class="notice" role="status">
+          If an account has verified this address, a link is on its way. It works once, for an hour.
+        </p>
+        <button class="button button-block" type="button" :disabled="pending || !email" @click="emailLink">
+          {{ linkSent ? 'Send again' : 'Email me a link' }}
+        </button>
+        <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
+        <button class="button button-quiet button-block" type="button" :disabled="pending" @click="recovering = false; linkSent = false; error = ''">
           Back
         </button>
       </template>
@@ -197,7 +225,7 @@ onBeforeUnmount(stopAutofill)
           {{ pending ? 'One moment…' : register ? (passkeys ? 'Create with password' : 'Create account') : passkeys ? 'Sign in with password' : 'Sign in' }}
         </button>
         <button v-if="!register" class="button button-quiet button-block" type="button" :disabled="pending" @click="recovering = true; error = ''">
-          Use a recovery code
+          Can’t sign in?
         </button>
       </template>
 
