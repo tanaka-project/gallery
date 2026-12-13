@@ -105,7 +105,7 @@ watch(() => route.fullPath, () => close())
 .options-blur {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding-inline-start: 0.5rem;
   border-inline-start: 1px solid hsl(var(--neutral-light) / 20%);
   letter-spacing: 0.04em;

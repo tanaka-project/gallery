@@ -283,7 +283,7 @@ html.reduce-motion .rating-detail.is-open .rating-options {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .rating-label {

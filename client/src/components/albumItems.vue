@@ -131,7 +131,7 @@ function itemOf(entry: GalleryEntry) {
 <style scoped>
 .album-items {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   --tile-radius: var(--radius-s);
   --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
   --tile-lift: -4px;

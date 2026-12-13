@@ -126,7 +126,7 @@ async function unpin(pin: Pin, position: number) {
 
 .pin-list {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;

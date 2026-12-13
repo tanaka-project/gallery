@@ -1564,7 +1564,7 @@ html.reduce-motion .dial-readout-enter-from, html.reduce-motion .dial-readout-le
 .stage-message {
   display: grid;
   justify-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   margin: 0;
   padding: 1.5rem;
   color: hsl(var(--text-muted));
@@ -1607,7 +1607,7 @@ a { color: inherit; }
     padding-block-end: 1rem;
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--info-width);
-    gap: 1rem;
+    gap: var(--space-4);
     padding-inline: 1rem;
   }
   .post-detail.layout-left { grid-template-columns: var(--info-width) minmax(0, 1fr); }

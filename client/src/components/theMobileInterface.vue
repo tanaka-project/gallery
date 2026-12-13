@@ -512,7 +512,7 @@ onBeforeUnmount(() => {
   padding: 0.4em;
 }
 .tanaka-mode-toggles {
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 .tanaka-mode-toggles > button {
   display: grid;

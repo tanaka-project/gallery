@@ -127,7 +127,7 @@ async function clearAll() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   margin: 0 0 0.75rem;
 }
 .offline-budget .select { flex: 1; }

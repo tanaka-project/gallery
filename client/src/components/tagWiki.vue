@@ -545,7 +545,7 @@ defineExpose({ show })
 .wiki-head {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding: 0.75rem 0.75rem 0.25rem 1.25rem;
 }
 .wiki-head .button:first-child { margin-inline-start: -0.75rem; }
@@ -580,7 +580,7 @@ defineExpose({ show })
   display: grid;
   grid-template-columns: 6.5rem minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-height: var(--size-m);
   padding-inline: 0.75rem;
   border-radius: var(--radius-s);
@@ -596,7 +596,7 @@ defineExpose({ show })
 .wiki-status {
   display: grid;
   justify-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   margin: 0;
   padding-block: 1.5rem;
   color: hsl(var(--text-muted));

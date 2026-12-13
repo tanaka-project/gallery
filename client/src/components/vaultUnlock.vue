@@ -122,6 +122,6 @@ async function unlock() {
 .vault-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 </style>

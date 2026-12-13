@@ -762,7 +762,7 @@ async function search() {
 }
 
 .tag-search-panel {
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .search-title {
@@ -810,7 +810,7 @@ async function search() {
 .group-head {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 /* Without the heading (the tabbed sheet) the row holds the label alone. */
@@ -836,7 +836,7 @@ async function search() {
 
 .tag-entry {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 /* Desktop column: board, then the field, then the chosen tags and options. */
@@ -892,7 +892,7 @@ async function search() {
 .search-term {
   justify-content: space-between;
   padding-inline: 1rem;
-  gap: 0.5rem;
+  gap: var(--space-2);
   font-weight: 700;
 }
 
@@ -911,7 +911,7 @@ async function search() {
 }
 
 .term-actions {
-  gap: 0.25rem;
+  gap: var(--space-1);
   position: relative;
 }
 
@@ -945,7 +945,7 @@ async function search() {
 .search-filters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 

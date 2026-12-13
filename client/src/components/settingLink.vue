@@ -18,7 +18,7 @@ defineProps<{ section: string; panel: string; setting: string; label: string; va
 .setting-link {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   padding-inline: 0.65rem;
   border-radius: var(--radius-s);
   min-height: var(--size-l);

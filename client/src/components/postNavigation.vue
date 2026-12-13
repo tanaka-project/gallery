@@ -113,12 +113,12 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
 </template>
 
 <style scoped>
-.post-navigation { display: grid; gap: 0.75rem; }
+.post-navigation { display: grid; gap: var(--space-3); }
 .nav-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .nav-icon { flex: none; font-size: 1.4rem; color: hsl(var(--neutral-light) / 65%); }
 .nav-text { min-width: 0; flex: 1; display: grid; gap: 0.1rem; }

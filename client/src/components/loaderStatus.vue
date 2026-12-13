@@ -35,7 +35,7 @@ withDefaults(defineProps<{ size?: string; failed?: boolean; message: string; qui
 .loader-status {
   display: grid;
   justify-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .loader-status-message {
@@ -53,7 +53,7 @@ withDefaults(defineProps<{ size?: string; failed?: boolean; message: string; qui
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-height: var(--size-l);
 }
 </style>

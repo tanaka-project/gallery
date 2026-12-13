@@ -462,7 +462,7 @@ useShortcuts({
 .gallery-feedback {
   display: grid;
   justify-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding: 1.25rem;
   color: hsl(var(--text-muted));
   font-size: var(--type-body);

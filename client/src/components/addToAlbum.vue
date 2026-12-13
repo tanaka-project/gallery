@@ -133,7 +133,7 @@ async function add() {
 .add-to-album {
   display: grid;
   justify-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   margin: 0;
 }
 

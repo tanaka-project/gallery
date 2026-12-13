@@ -180,7 +180,7 @@ function remove(item: AlbumItem) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1rem;
+  gap: var(--space-3) var(--space-4);
   margin-block-end: 1.75rem;
   padding: 1rem 1.1rem;
 }

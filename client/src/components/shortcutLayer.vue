@@ -226,7 +226,7 @@ watch(paletteRequest, (mode) => {
 .goto-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem 1rem;
+  gap: 0.35rem var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -234,7 +234,7 @@ watch(paletteRequest, (mode) => {
 .goto-list li {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-width: 0;
 }
 .goto-pin {

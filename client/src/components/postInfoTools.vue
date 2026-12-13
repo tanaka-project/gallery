@@ -52,7 +52,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
   justify-content: space-between;
   align-items: start;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .post-tools { color: hsl(var(--link)); }
 .post-size { display: grid; justify-items: start; gap: var(--space-1); }

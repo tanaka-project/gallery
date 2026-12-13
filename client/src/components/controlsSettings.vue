@@ -127,7 +127,7 @@ nav { margin-bottom: 1.25rem; }
 nav.segmented > a { padding-inline: 0.3rem; }
 .card { padding: 0.5rem; border-radius: calc(var(--radius-s) + 0.5rem); }
 .sensitivity > .range-slider { flex: 1; }
-.sensitivity { display: flex; align-items: center; gap: 1rem; min-width: min(100%, 16rem); font-size: var(--type-meta); font-variant-numeric: tabular-nums; }
+.sensitivity { display: flex; align-items: center; gap: var(--space-4); min-width: min(100%, 16rem); font-size: var(--type-meta); font-variant-numeric: tabular-nums; }
 input { accent-color: hsl(var(--primary-light)); }
 h3 { font-size: var(--type-heading); margin: 1.5rem 0 0.75rem; }
 @media (max-width: 600px) {

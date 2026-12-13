@@ -79,7 +79,7 @@ a { color: inherit; }
   grid-template-columns: repeat(3, minmax(0, 1fr));
   justify-items: center;
   align-items: start;
-  gap: 0.5rem;
+  gap: var(--space-2);
   margin-block-start: 1.25rem;
 }
 .post-actions .tile-action { text-align: center; }

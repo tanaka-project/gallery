@@ -381,7 +381,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 .peek-score {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   color: hsl(var(--neutral-light));
 }
 .peek-score img, .peek-source img {
@@ -428,7 +428,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 .peek-foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.15rem 0.75rem;
+  gap: 0.15rem var(--space-3);
   padding-top: var(--space-2);
   border-top: 1px solid hsl(var(--line));
   color: hsl(var(--text-muted));
@@ -438,7 +438,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 .peek-source {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   margin-inline-start: auto;
 }
 

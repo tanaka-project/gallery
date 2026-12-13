@@ -77,7 +77,7 @@ defineExpose({
 </template>
 
 <style scoped>
-.pin-search { display: grid; gap: 0.5rem; }
+.pin-search { display: grid; gap: var(--space-2); }
 .pin-search svg {
   fill: none;
   stroke: currentColor;

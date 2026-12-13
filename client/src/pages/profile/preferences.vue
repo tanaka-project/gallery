@@ -59,7 +59,7 @@ const current = computed(() => selected.value ?? sections[0])
 .preferences {
   display: grid;
   grid-template-columns: 15rem minmax(0, 1fr);
-  column-gap: 2rem;
+  column-gap: var(--space-6);
   align-items: start;
 }
 .page-header { grid-column: 1 / -1; }
@@ -72,7 +72,7 @@ nav {
 .nav-link {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   /* Room at the start for the sun of the current section */
   padding-inline: 1.6rem 0.8rem;
   min-height: var(--size-l);

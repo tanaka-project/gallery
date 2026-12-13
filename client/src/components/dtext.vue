@@ -168,13 +168,13 @@ const DTextBody = () => blocks(props.blocks)
 }
 .dtext :deep(blockquote) {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
   margin: 0;
   padding-inline-start: 0.9rem;
   border-inline-start: 2px solid hsl(var(--neutral-light) / 18%);
   color: hsl(var(--text-muted));
 }
-.dtext :deep(details) { display: grid; gap: 0.5rem; }
+.dtext :deep(details) { display: grid; gap: var(--space-2); }
 .dtext :deep(summary) { cursor: pointer; font-weight: 700; color: hsl(var(--text-muted)); }
 .dtext :deep(pre) {
   margin: 0;
@@ -188,7 +188,7 @@ const DTextBody = () => blocks(props.blocks)
 .dtext :deep(.dtext-gallery) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  gap: 0.75rem 0.6rem;
+  gap: var(--space-3) 0.6rem;
   padding: 0;
   list-style: none;
 }

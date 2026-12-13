@@ -158,9 +158,9 @@ const factsLabel = computed(() => {
   transform: none;
   transition: opacity var(--dur-glide) var(--ease-out-soft) 60ms, transform var(--dur-glide) var(--ease-out-soft) 60ms;
 }
-.facts-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.3rem; font-size: var(--type-body); }
+.facts-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-block: 0.3rem; font-size: var(--type-body); }
 .facts-row dt { color: hsl(var(--text-muted)); font-weight: 600; }
-.facts-row dd { display: inline-flex; align-items: center; gap: 1rem; margin: 0; font-weight: 700; }
+.facts-row dd { display: inline-flex; align-items: center; gap: var(--space-4); margin: 0; font-weight: 700; }
 .facts-row dd[class*='rating-'] { gap: 0.4rem; color: hsl(var(--chip, var(--rating-safe))); }
 .fact-up, .fact-down { display: inline-flex; align-items: center; gap: 0.3rem; }
 .fact-up { color: var(--tag-character); }

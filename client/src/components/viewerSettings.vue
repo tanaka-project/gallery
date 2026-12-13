@@ -185,7 +185,7 @@ const id = useId()
 .editor {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: var(--space-5);
   align-items: start;
 }
 .card { display: grid; gap: 1.25rem; }
@@ -295,7 +295,7 @@ h3:not(:first-child) { margin-top: 0.75rem; }
 .column .tags { display: flex; align-items: center; justify-content: center; gap: 0.2rem; }
 .tags i { width: 12%; height: 0.4rem; background: currentColor; border-radius: 999px; }
 @media (max-width: 800px) {
-  .editor { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .editor { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .card { padding: 0.9rem; scroll-margin-bottom: 7rem; }
   .chip { font-size: var(--type-control-s); padding-inline: 0.6rem; }
   .below .stage { min-height: 8rem; }

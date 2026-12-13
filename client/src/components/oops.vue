@@ -187,6 +187,6 @@ onBeforeUnmount(() => observer?.disconnect())
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 </style>

@@ -132,7 +132,7 @@ function covers(album: Album) {
 .album-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
-  gap: 1.25rem 1rem;
+  gap: 1.25rem var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;

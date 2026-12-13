@@ -214,7 +214,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 .header-start {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   justify-self: start;
 }
 
@@ -289,7 +289,7 @@ html.reduce-motion .header-back-leave-to {
 .pins-signin {
   display: grid;
   justify-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .account-popout {
@@ -325,7 +325,7 @@ html.reduce-motion .header-back-leave-to {
 .account-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
+  gap: var(--space-2);
   width: 100%;
   margin-block-start: 1rem;
   padding-block-start: 0.75rem;

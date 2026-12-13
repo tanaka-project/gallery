@@ -44,7 +44,7 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 .home-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .home-topbar {

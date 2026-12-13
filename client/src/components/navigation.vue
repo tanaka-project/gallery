@@ -101,7 +101,7 @@ const navigableRoutes = computed(() =>
   --sun-lift: 9px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: var(--space-2);
   max-width: 24rem;
   margin-inline: auto;
   padding-block: 0.5rem;
@@ -113,7 +113,7 @@ const navigableRoutes = computed(() =>
 
 .stack .navigation-item-content {
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3);
   padding: 1rem 0.25rem;
 }
 
@@ -133,7 +133,7 @@ const navigableRoutes = computed(() =>
 .navigation-list.linear {
   display: flex;
   justify-content: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding-block-end: 0.45rem;
 }
 

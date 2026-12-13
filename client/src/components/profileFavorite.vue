@@ -106,7 +106,7 @@ defineExpose({
 .profile-favorite {
   display: grid;
   justify-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .favorite-heart {

@@ -98,7 +98,7 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
 .appearance-head {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .appearance-count {
@@ -140,7 +140,7 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
   font-size: var(--type-control-m);
   font-weight: 700;
 }
