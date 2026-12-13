@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import {
   actions, commentaryOpen, commentaryOriginal, factsMode, infoBlocks, infoColumnWidth,
   infoSide, infoWidth, originalFirst, relationsMode, resetPostViewer, stageGlow,
@@ -33,6 +33,23 @@ const target = (id: InfoBlockId) => id === 'navigation' ? 'blocks' : id
 const hidden = computed(() => infoBlocks.value.find(item => item.id === panel.value && !item.visible))
 const confirming = ref(false)
 const editorPanel = ref<HTMLElement>()
+const panelTabs = ref<HTMLElement>()
+// A panel chosen from the preview may sit outside the scrolled selector.
+// It scrolls only the selector, never the page, a frame after the route and
+// the thumb settle.
+watch(() => panel.value, async () => {
+  await nextTick()
+  requestAnimationFrame(() => {
+    const box = panelTabs.value
+    const tab = box?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!box || !tab) return
+    const room = 36
+    const start = tab.offsetLeft - room
+    const end = tab.offsetLeft + tab.offsetWidth + room - box.clientWidth
+    if (start < box.scrollLeft) box.scrollLeft = start
+    else if (end > box.scrollLeft) box.scrollLeft = end
+  })
+})
 
 async function edit(key: keyof typeof panels) {
   await router.replace(settingsLink('viewer', key))
@@ -85,8 +102,12 @@ const id = useId()
         <p class="page-subtitle">Select a part of the preview to edit it. Changes save automatically in this browser.</p>
       </div>
       <div class="card" ref="editorPanel">
-        <div class="chips" role="group" aria-label="Viewer settings">
-          <button v-for="(label, key) in panels" :key="key" class="chip" :aria-pressed="panel === key" @click="panel = key">{{ label }}</button>
+        <!-- One of several panels: a segmented selector, not chips (a chip is
+             a token) -->
+        <div ref="panelTabs" class="panel-tabs">
+          <div v-thumb class="segmented" role="tablist" aria-label="Viewer settings">
+            <button v-for="(label, key) in panels" :key="key" type="button" role="tab" :aria-selected="panel === key" @click="panel = key">{{ label }}</button>
+          </div>
         </div>
         <div :key="panel" class="stack">
           <p v-if="hidden" class="notice">This block is hidden. <button class="button button-s" @click="panel = 'blocks'">Edit blocks</button></p>
@@ -165,7 +186,30 @@ const id = useId()
   align-items: start;
 }
 .card { display: grid; gap: 1.25rem; }
-.chips { justify-content: start; padding-bottom: 1rem; border-bottom: 1px solid hsl(var(--line)); }
+/* Seven panels do not fit a narrow card: the selector scrolls sideways, and
+   an edge that hides more fades (a scroll-driven mask; without overflow the
+   timeline is inactive and nothing fades). */
+@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.panel-tabs {
+  margin-block-end: var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 999px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  animation: panel-tabs-fade linear both;
+  animation-timeline: scroll(self inline);
+}
+@keyframes panel-tabs-fade {
+  from { --fade-start: 0px; --fade-end: 2rem; }
+  8% { --fade-start: 2rem; }
+  92% { --fade-end: 2rem; }
+  to { --fade-start: 2rem; --fade-end: 0px; }
+}
+.panel-tabs::-webkit-scrollbar { display: none; }
+.panel-tabs .segmented { width: max-content; min-width: 100%; box-sizing: border-box; }
+.panel-tabs .segmented > button { flex: 1 0 auto; }
 .chip { padding-inline: 0.75rem; min-height: var(--size-s); }
 h3 { margin: 0; font-size: var(--type-heading); }
 .segmented button { text-transform: capitalize; padding-inline: 0.4rem; }
