@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import DeviceSessions from '@/components/deviceSessions.vue'
 import PasskeySettings from '@/components/passkeySettings.vue'
+import RecoverySettings from '@/components/recoverySettings.vue'
 import { historySettings } from '@/modules/activity'
 import { lockVault, requestUnlock, vaultState } from '@/modules/vault'
 import { useAuthStore } from '@/stores/auth'
@@ -31,6 +32,9 @@ const auth = useAuthStore()
     </PreferencePanel>
     <PreferencePanel v-if="auth.user" title="Passkeys">
       <PasskeySettings />
+    </PreferencePanel>
+    <PreferencePanel v-if="auth.user" title="Recovery codes">
+      <RecoverySettings />
     </PreferencePanel>
     <PreferencePanel v-if="auth.user" title="Signed-in devices">
       <DeviceSessions />

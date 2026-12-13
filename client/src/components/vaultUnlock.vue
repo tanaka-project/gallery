@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { springEnter } from '@/modules/motion'
 import { unlockRequest } from '@/modules/vault'
 import { confirmRequest } from '@/modules/confirmIdentity'
@@ -16,6 +16,8 @@ const password = ref('')
 const pending = ref(false)
 const error = ref('')
 const mode = ref<'unlock' | 'confirm'>('unlock')
+// An account made with a passkey alone has no password to enter.
+const withPassword = computed(() => auth.user?.hasPassword !== false)
 // A confirmation accepts any of the account's passkeys; unlocking, one that
 // has a vault wrap.
 const passkey = ref(false)
@@ -95,27 +97,34 @@ async function submit() {
       </svg>
       <template v-if="mode === 'confirm'">
         <h2 id="vault-unlock-title">Confirm it’s you</h2>
-        <p>Enter your <strong>Tanaka</strong> password{{ passkey ? ' or use a passkey' : '' }} to continue.</p>
+        <p v-if="withPassword">Enter your <strong>Tanaka</strong> password{{ passkey ? ' or use a passkey' : '' }} to continue.</p>
+        <p v-else>Use one of your passkeys to continue.</p>
       </template>
       <template v-else>
         <h2 id="vault-unlock-title">Unlock board accounts</h2>
         <p>
           Your board API keys and passwords are encrypted in your browser,
-          so not even the Tanaka server can read them. Enter your <strong>Tanaka</strong> password{{ passkey ? ' or use a passkey' : '' }} to use them here.
+          so not even the Tanaka server can read them.
+          <template v-if="withPassword">Enter your <strong>Tanaka</strong> password{{ passkey ? ' or use a passkey' : '' }} to use them here.</template>
+          <template v-else-if="passkey">Use a passkey to open them here.</template>
+          <template v-else>No passkey on this account opens them yet. Sign out and use a recovery code, or open them on a device where they are unlocked.</template>
         </p>
       </template>
-      <input class="visually-hidden" type="email" autocomplete="username" :value="auth.user?.email" tabindex="-1" aria-hidden="true" readonly>
-      <label class="field">
+      <input v-if="auth.user?.email" class="visually-hidden" type="email" autocomplete="username" :value="auth.user?.email" tabindex="-1" aria-hidden="true" readonly>
+      <label v-if="withPassword" class="field">
         Tanaka password
         <input ref="field" v-model="password" type="password" autocomplete="current-password" required :disabled="pending">
       </label>
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
       <div class="vault-actions">
-        <button v-if="passkey" type="button" class="button button-quiet vault-passkey" :disabled="pending" @click="usePasskey">
+        <button v-if="passkey && withPassword" type="button" class="button button-quiet vault-passkey" :disabled="pending" @click="usePasskey">
           Use a passkey
         </button>
         <button type="button" class="button button-quiet" :disabled="pending" @click="finish(false)">Cancel</button>
-        <button type="submit" class="button button-primary" :disabled="pending">
+        <button v-if="!withPassword && passkey" type="button" class="button button-primary" :disabled="pending" @click="usePasskey">
+          {{ pending ? 'One moment…' : 'Use a passkey' }}
+        </button>
+        <button v-if="withPassword" type="submit" class="button button-primary" :disabled="pending">
           {{ mode === 'confirm' ? (pending ? 'Confirming…' : 'Confirm') : (pending ? 'Unlocking…' : 'Unlock') }}
         </button>
       </div>

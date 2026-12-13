@@ -68,6 +68,8 @@ declare module 'vue' {
     RangeSlider: typeof import('./src/components/rangeSlider.vue')['default']
     RatingPicker: typeof import('./src/components/ratingPicker.vue')['default']
     RatingStateIcon: typeof import('./src/components/ratingStateIcon.vue')['default']
+    RecoveryCodes: typeof import('./src/components/recoveryCodes.vue')['default']
+    RecoverySettings: typeof import('./src/components/recoverySettings.vue')['default']
     RelationNode: typeof import('./src/components/relationNode.vue')['default']
     RelationRow: typeof import('./src/components/relationRow.vue')['default']
     ReorderHandle: typeof import('./src/components/reorderHandle.vue')['default']

@@ -134,7 +134,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
       <section v-if="authStore.isLoggedIn" class="account-popout" aria-label="Account">
         <div class="account-popout-avatar"><Avatar /></div>
         <h2 class="account-name grad-type">{{ authStore.username }}</h2>
-        <p class="page-subtitle">{{ authStore.user?.email }}</p>
+        <p v-if="authStore.user?.email" class="page-subtitle">{{ authStore.user.email }}</p>
         <SyncSummary class="account-sync" :settings-link="false" />
         <ProfilePreferences />
         <div class="account-actions">

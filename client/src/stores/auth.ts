@@ -8,7 +8,9 @@ import type { Credentials } from '@/types/common'
 export interface User {
   id: number
   name: string
-  email: string
+  /** Null for an account made with a passkey alone. */
+  email: string | null
+  hasPassword: boolean
 }
 
 export interface AccountSession {
@@ -30,7 +32,7 @@ async function saveIdentity(user: User | null) {
 
 async function loadIdentity(): Promise<User | null> {
   const row = await dbGet<{ id: number; name: string }>(stores.settings, identityKey).catch(() => undefined)
-  return row ? { id: row.id, name: row.name, email: '' } : null
+  return row ? { id: row.id, name: row.name, email: null, hasPassword: true } : null
 }
 
 export const useAuthStore = defineStore('auth', {

@@ -2,7 +2,8 @@ import { tanakaRequest } from '@/modules/tanakaApi'
 import { withConfirmation } from '@/modules/confirmIdentity'
 import { deviceLabel } from '@/modules/devices'
 import { useAuthStore, type AccountSession } from '@/stores/auth'
-import { addPasskeyWrap, canAddWrap, prfInput, requestUnlock, unlockVaultWithPasskey, vaultState } from '@/modules/vault'
+import { addPasskeyWrap, canAddWrap, prfInput, requestUnlock, startVault, unlockVaultWithPasskey, vaultState } from '@/modules/vault'
+import { createRecoveryCodes, recoveredAccount } from '@/modules/recovery'
 
 // Passkeys sign in to the Tanaka account (docs/security.md, step 5). The
 // server sends the WebAuthn options as JSON and checks every answer; this
@@ -182,7 +183,44 @@ export async function addPasskey(name: string) {
       // The passkey works for sign-in; the vault can be added from its row.
     }
   }
+  recoveredAccount.value = false
   return list.passkeys
+}
+
+/**
+ * Creates an account with a passkey and a name alone. The account gets a
+ * board vault at once, which the passkey opens when it can derive keys, and
+ * ten recovery codes, shown before this returns. Returns false when the
+ * person cancelled the browser's dialog.
+ */
+export async function signUpWithPasskey(name: string, remember: boolean) {
+  const passkeys = api()
+  if (!passkeys) throw new Error('This browser cannot create passkeys.')
+  const token = await csrf()
+  const options = await tanakaRequest<{ publicKey: JSONOptions }>(passkeysPath + '/signup/options', 'POST', { name }, token)
+  const publicKey = askForPrf(passkeys.parseCreationOptionsFromJSON(options.publicKey))
+  let created: ReturnType<typeof read>
+  try {
+    created = read(await navigator.credentials.create({ publicKey }))
+  } catch (reason) {
+    if (wasCancelled(reason)) return false
+    throw browserProblem(reason)
+  }
+  const auth = useAuthStore()
+  let session: AccountSession
+  try {
+    session = await tanakaRequest<AccountSession>(passkeysPath + '/signup', 'POST',
+      { credential: created.json, name: defaultPasskeyName(), remember }, auth.csrfToken)
+  } catch (reason) {
+    await forgetUnknown(publicKey.rp.id, created.json.id)
+    throw reason
+  }
+  auth.$patch({ ...session, loaded: true })
+  const user = session.user!.id
+  await startVault(user)
+  if (created.output) await addPasskeyWrap(user, created.json.id, created.output, auth.csrfToken).catch(() => {})
+  await createRecoveryCodes()
+  return true
 }
 
 /**

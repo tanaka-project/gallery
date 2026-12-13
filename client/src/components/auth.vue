@@ -2,7 +2,9 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { canAutofillPasskeys, canUsePasskeys, signInWithPasskey, wasCancelled } from '@/modules/passkeys'
+import { canAutofillPasskeys, canCreatePasskeys, canUsePasskeys, signInWithPasskey, signUpWithPasskey, wasCancelled } from '@/modules/passkeys'
+import { signInWithRecoveryCode } from '@/modules/recovery'
+import { settingsLink } from '@/modules/settingsNavigation'
 import { signInRedirect, signInRequest } from '@/modules/signInPrompt'
 
 // The sign-in and registration form. On its own page it opens the redirect
@@ -20,6 +22,9 @@ const password = ref('')
 const remember = ref(false)
 const pending = ref(false)
 const error = ref('')
+const recovering = ref(false)
+const code = ref('')
+const nameField = ref<HTMLInputElement>()
 
 async function signedIn() {
   if (!props.embedded) {
@@ -32,7 +37,39 @@ async function signedIn() {
   if (redirect && redirect !== route.fullPath) await router.push(redirect)
 }
 
+/** Signs in with a recovery code, then opens Passkeys to add a new one. */
+async function recover() {
+  stopAutofill()
+  pending.value = true
+  error.value = ''
+  try {
+    await signInWithRecoveryCode(code.value)
+    code.value = ''
+    if (props.embedded) emit('done')
+    await router.replace(settingsLink('privacy', 'account', 'passkeys'))
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : 'Could not sign in.'
+  } finally {
+    pending.value = false
+  }
+}
+
+/** Creates the account with a passkey and the name alone. */
+async function createWithPasskey() {
+  if (!nameField.value?.reportValidity()) return
+  pending.value = true
+  error.value = ''
+  try {
+    if (await signUpWithPasskey(name.value.trim(), remember.value)) await signedIn()
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : 'Could not create the account.'
+  } finally {
+    pending.value = false
+  }
+}
+
 async function submit() {
+  if (recovering.value) return recover()
   stopAutofill()
   pending.value = true
   error.value = ''
@@ -95,7 +132,7 @@ async function usePasskey() {
 }
 
 onMounted(async () => {
-  passkeys.value = !props.register && await canUsePasskeys()
+  passkeys.value = props.register ? await canCreatePasskeys() : await canUsePasskeys()
   void offerAutofill()
 })
 onBeforeUnmount(stopAutofill)
@@ -109,43 +146,61 @@ onBeforeUnmount(stopAutofill)
         <h1 class="auth-title grad-type">{{ register ? 'Create account' : 'Sign in' }}</h1>
       </header>
 
-      <template v-if="!register">
-        <!-- Applies to both ways in below, so it comes before them -->
-        <label class="check auth-remember">
+      <template v-if="recovering">
+        <label class="field">
+          Recovery code
+          <input v-model="code" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-…">
+        </label>
+        <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
+        <button class="button button-primary button-block" type="submit" :disabled="pending">
+          {{ pending ? 'One moment…' : 'Sign in' }}
+        </button>
+        <button class="button button-quiet button-block" type="button" :disabled="pending" @click="recovering = false; error = ''">
+          Back
+        </button>
+      </template>
+
+      <template v-else>
+        <label v-if="register" class="field">
+          Name
+          <input ref="nameField" v-model="name" required maxlength="100" autocomplete="name">
+        </label>
+        <!-- Applies to every way in below, so it comes before them -->
+        <label v-if="!register" class="check auth-remember">
           <input v-model="remember" type="checkbox">
           Keep me signed in
         </label>
         <template v-if="passkeys">
-          <button class="button button-primary button-block" type="button" :disabled="pending" @click="usePasskey">
-            Sign in with a passkey
+          <button class="button button-primary button-block" type="button" :disabled="pending" @click="register ? createWithPasskey() : usePasskey()">
+            {{ register ? 'Create with a passkey' : 'Sign in with a passkey' }}
           </button>
           <p class="auth-or">or</p>
         </template>
+
+        <label class="field">
+          Email
+          <input v-model="email" type="email" required maxlength="254" :autofocus="focus" :autocomplete="register ? 'username' : 'username webauthn'">
+        </label>
+        <label class="field">
+          Password
+          <input
+            v-model="password"
+            type="password"
+            required
+            :minlength="register ? 12 : undefined"
+            :autocomplete="register ? 'new-password' : 'current-password'"
+          >
+        </label>
+
+        <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
+        <button class="button button-block" :class="{ 'button-primary': !passkeys }" type="submit" :disabled="pending">
+          {{ pending ? 'One moment…' : register ? (passkeys ? 'Create with password' : 'Create account') : passkeys ? 'Sign in with password' : 'Sign in' }}
+        </button>
+        <button v-if="!register" class="button button-quiet button-block" type="button" :disabled="pending" @click="recovering = true; error = ''">
+          Use a recovery code
+        </button>
       </template>
 
-      <label v-if="register" class="field">
-        Name
-        <input v-model="name" required maxlength="100" autocomplete="name">
-      </label>
-      <label class="field">
-        Email
-        <input v-model="email" type="email" required maxlength="254" :autofocus="focus" :autocomplete="register ? 'username' : 'username webauthn'">
-      </label>
-      <label class="field">
-        Password
-        <input
-          v-model="password"
-          type="password"
-          required
-          :minlength="register ? 12 : undefined"
-          :autocomplete="register ? 'new-password' : 'current-password'"
-        >
-      </label>
-
-      <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
-      <button class="button button-block" :class="{ 'button-primary': register || !passkeys }" type="submit" :disabled="pending">
-        {{ pending ? 'One moment…' : register ? 'Create account' : passkeys ? 'Sign in with password' : 'Sign in' }}
-      </button>
       <p class="auth-switch">
         {{ register ? 'Already have an account?' : 'New to Tanaka?' }}
         <RouterLink :to="{ name: register ? 'signin' : 'signup', query: route.query }" @click="embedded && emit('done')">

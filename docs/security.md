@@ -387,7 +387,8 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
      prompt. Later, "Unlock board accounts" on the passkey's row asks to
      unlock first. IndexedDB holds only the non-extractable key; a v1 key
      there is not restored, so each device unlocks once after the update.
-7. **Recovery codes and passkey-only accounts**
+7. **Recovery codes and passkey-only accounts**. *Implemented on
+   `account-security`; browser checks open.*
    - `email` and `password` become nullable; registering with a passkey and
      a display name, followed by the recovery codes.
    - Generate 10 codes after a passkey registration and on request
@@ -396,6 +397,22 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
      passkey.
    - Done when a test shows a used code fails a second time, and recovery
      restores the vault.
+   - As built: the browser makes the codes (128 random bits, Crockford
+     base32 in groups of four). HKDF gives each code two keys: a proof, whose
+     SHA-256 the server keeps in `recovery_codes`, and the key that wraps the
+     DEK (`vault_wraps`, kind `recovery`). The server sees only the proof, so
+     it cannot open the vault even while a code is used. A code names its
+     account, so sign-in takes the code alone; it is spent, its wrap is
+     handed back once and deleted, every other device is signed out
+     (`credentialsChanged`), and the sign-in counts as a recent proof.
+   - Passkey sign-up (`server/signup.go`) creates the users row with a name,
+     no email and no password, only after the attestation verifies, and adds
+     the default boards. The browser starts a DEK, wraps it with the passkey
+     when the provider returns PRF at creation, then makes and shows the
+     codes, which must be confirmed as saved.
+   - `User.Email` and `User.Password` are `*string`; the account JSON carries
+     `hasPassword`, and an account without one confirms and unlocks with a
+     passkey only.
 8. **TOTP** (F5)
    - Enable it with a QR code and one confirming code, disable it with
      `recentAuth`.

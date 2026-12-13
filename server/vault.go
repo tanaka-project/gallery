@@ -74,7 +74,7 @@ func userVaultWraps(ctx context.Context, userID int64) ([]vaultWrap, error) {
 		Wrapped      string
 	}](ctx, `select w.id, w.kind, c.credential_id, w.params, w.wrapped from vault_wraps w
 		left join webauthn_credentials c on c.id = w.credential_id
-		where w.user_id = ? and w.kind <> 'recovery' order by w.id`, userID)
+		where w.user_id = ? order by w.id`, userID)
 	if err != nil {
 		return nil, err
 	}

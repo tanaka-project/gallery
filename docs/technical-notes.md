@@ -875,6 +875,36 @@ not after a lock (simulated, no authenticator).
 Safari and Chromium on localhost, and on a physical iPhone on staging.
 Each device unlocks once after the update, since a v1 key is not restored.
 
+## Account security: recovery codes and passkey-only accounts
+
+Step 7 of [security.md](security.md).
+
+**Implemented.** Migration `2026_12_13_000012_recovery_codes`: `users.email`
+and `users.password` nullable, `recovery_codes`, and recovery wraps in
+`vault_wraps`. Sign-up offers "Create with a passkey" with the name alone;
+the account gets a vault, a PRF wrap when the provider returns PRF at
+creation, and ten codes shown once (copy, download, "I saved these codes").
+Sign-in offers "Use a recovery code"; it spends the code, opens the vault
+with the code's wrap, signs other devices out and opens Passkeys with a
+prompt to add one. Preferences › Privacy & security shows how many codes
+are left and makes new ones, which end the old ones. Accounts without a
+password confirm and unlock with a passkey only.
+
+**Verified.** `go test ./...` on the Neon `dev` branch: passkey sign-up with
+a name only (no email, `hasPassword` false, default boards), a second
+sign-up refused while signed in, the only passkey of such an account kept,
+no password confirmation, exactly ten codes, sign-in on a new device with a
+code alone (its wrap returned, nine left, the other device signed out, the
+sign-in counts as a recent proof), a used code refused, new codes ending
+the old ones, and the passkey still signing in. In Yab on localhost the real
+`vault.ts`: ten distinct 26-character codes, a code typed in lower case
+with spaces and "o" for "0" reads back, its proof matches only its own,
+and its wrap opens the vault only for its own account (simulated, no
+authenticator).
+
+**Open.** Passkey sign-up in Safari and Chromium on localhost and on a
+phone on staging; a recovery sign-in that opens board accounts.
+
 ## Board requests, challenges, and authentication
 
 **Observed.** A fresh browser visiting Safebooru can get a response without

@@ -96,9 +96,9 @@ func TestPasskeyOnlyAccountAndRecoveryCodes(t *testing.T) {
 	if left := call(phone, "POST", accountPrefix+"/recovery-codes", `{"codes":[`+strings.Join(codes, ",")+`]}`, http.StatusCreated)["remaining"]; left != float64(10) {
 		t.Fatalf("expected 10 codes, got %v", left)
 	}
-	// The vault list does not show recovery wraps.
-	if wraps := call(phone, "GET", "/tanaka-api/profile/vault", "", http.StatusOK)["wraps"].([]any); len(wraps) != 0 {
-		t.Fatalf("recovery wraps are listed: %v", wraps)
+	// The vault lists the recovery wraps, so a browser knows the vault exists.
+	if wraps := call(phone, "GET", "/tanaka-api/profile/vault", "", http.StatusOK)["wraps"].([]any); len(wraps) != recoveryCodeCount {
+		t.Fatalf("expected the recovery wraps: %v", wraps)
 	}
 
 	// A new device signs in with a code alone and gets that code's wrap.

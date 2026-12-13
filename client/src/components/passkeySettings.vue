@@ -4,6 +4,7 @@ import { ageOf } from '@/modules/age'
 import {
   addPasskey, canCreatePasskeys, defaultPasskeyName, listPasskeys, removePasskey, renamePasskey, usePasskeyForVault, type Passkey
 } from '@/modules/passkeys'
+import { recoveredAccount } from '@/modules/recovery'
 
 const passkeys = ref<Passkey[]>()
 const creatable = ref(false)
@@ -55,6 +56,9 @@ onMounted(async () => {
 </script>
 
 <template>
+  <p v-if="recoveredAccount" class="notice inset" role="status">
+    You signed in with a recovery code, and other devices were signed out. Add a passkey on this device to sign in next time.
+  </p>
   <SettingRow
     v-for="(passkey, index) in passkeys"
     :key="passkey.id"

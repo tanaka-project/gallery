@@ -27,7 +27,7 @@ interface LegacyParameters {
 
 interface VaultWrap {
   id: number
-  kind: 'password' | 'prf'
+  kind: 'password' | 'prf' | 'recovery'
   credential: string | null
   params: string
   wrapped: string
@@ -249,6 +249,119 @@ export async function addPasskeyWrap(user: number, credential: string, output: B
   if (rawKey?.user !== user) throw new VaultLockedError()
   const wrapped = await sealBytes(await prfKey(user, output), rawKey.bytes, prfContext(user, credential))
   await tanakaRequest(vaultPath + '/wraps', 'POST', { kind: 'prf', credential, params: '{}', wrapped }, csrfToken)
+}
+
+/**
+ * Gives a new account a DEK. Only an account without a vault (one made with
+ * a passkey alone) starts one this way; its wraps follow at once.
+ */
+export async function startVault(user: number) {
+  await remember(user, crypto.getRandomValues(new Uint8Array(32)))
+}
+
+/**
+ * Makes sure the DEK's raw bytes are at hand to add wraps: they are while
+ * an unlock is recent. An account with no vault yet and no password starts
+ * one; any other asks to unlock again.
+ */
+export async function readyToWrap(user: number, hasPassword: boolean) {
+  if (canAddWrap(user)) return true
+  if (!hasPassword) {
+    const record = await readRecord()
+    if (!record.vault && !record.wraps.length) {
+      await startVault(user)
+      return true
+    }
+  }
+  return await requestUnlock(true) && canAddWrap(user)
+}
+
+// Recovery codes: 128 random bits, shown in Crockford base32. Two keys come
+// from each: the proof the server checks (it keeps a hash) and the key that
+// wraps the DEK, which the server never gets.
+const crockford = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+
+function formatCode(bytes: Uint8Array) {
+  let bits = 0
+  let value = 0
+  let text = ''
+  for (const byte of bytes) {
+    value = (value << 8) | byte
+    bits += 8
+    while (bits >= 5) {
+      text += crockford[(value >>> (bits - 5)) & 31]
+      bits -= 5
+    }
+  }
+  if (bits > 0) text += crockford[(value << (5 - bits)) & 31]
+  return text.match(/.{1,4}/g)!.join('-')
+}
+
+/** Reads a typed code; undefined when it is not one. */
+export function parseCode(typed: string) {
+  const text = typed.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1')
+  if (text.length !== 26 || [...text].some((character) => !crockford.includes(character))) return undefined
+  const bytes = new Uint8Array(16)
+  let bits = 0
+  let value = 0
+  let index = 0
+  for (const character of text) {
+    value = (value << 5) | crockford.indexOf(character)
+    bits += 5
+    if (bits >= 8 && index < 16) {
+      bytes[index++] = (value >>> (bits - 8)) & 255
+      bits -= 8
+    }
+  }
+  return bytes
+}
+
+async function codeMaterial(code: Uint8Array<ArrayBuffer>) {
+  return subtle().importKey('raw', code, 'HKDF', false, ['deriveBits', 'deriveKey'])
+}
+
+/** What proves a code to the server; it cannot open the vault. */
+export async function recoveryProof(code: Uint8Array<ArrayBuffer>) {
+  const bits = await subtle().deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt: encoder.encode('tanaka-recovery'), info: encoder.encode('proof') },
+    await codeMaterial(code),
+    256
+  )
+  return encode(new Uint8Array(bits))
+}
+
+async function recoveryKey(user: number, code: Uint8Array<ArrayBuffer>) {
+  return subtle().deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: encoder.encode('tanaka-recovery'), info: encoder.encode(`vault:${user}:recovery`) },
+    await codeMaterial(code),
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  )
+}
+
+/** Ten new codes and what the server keeps of them. Needs the DEK at hand. */
+export async function makeRecoveryCodes(user: number) {
+  if (rawKey?.user !== user) throw new VaultLockedError()
+  const codes: string[] = []
+  const stored: { proof: string; wrapped: string }[] = []
+  for (let i = 0; i < 10; i++) {
+    const code = crypto.getRandomValues(new Uint8Array(16))
+    codes.push(formatCode(code))
+    stored.push({
+      proof: await recoveryProof(code),
+      wrapped: await sealBytes(await recoveryKey(user, code), rawKey.bytes, `vault:${user}:recovery`)
+    })
+  }
+  return { codes, stored }
+}
+
+/** Opens the vault with the wrap a recovery sign-in handed back. */
+export async function unlockVaultWithRecovery(user: number, code: Uint8Array<ArrayBuffer>, wrapped: string) {
+  const dek = await openBytes(await recoveryKey(user, code), wrapped, `vault:${user}:recovery`).catch(() => undefined)
+  if (!dek) return false
+  await remember(user, dek)
+  return true
 }
 
 export async function lockVault(user?: number) {
