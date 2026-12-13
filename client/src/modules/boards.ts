@@ -74,9 +74,18 @@ export const moebooruSalts: Record<string, string> = {
   'konachan.net': 'So-I-Heard-You-Like-Mupkids-?--{}--',
   'yande.re': 'choujin-steiner--{}--'
 }
+/** Every board can connect an account: Moebooru with an API key, or a password where Tanaka knows the salt. */
 export function canConnectAccount(board: BoardDefinition) {
-  return board.family === 'danbooru2' || board.key.split('~')[0] in moebooruSalts
+  return board.family === 'danbooru2' || board.family === 'moebooru'
 }
+
+/** Whether Tanaka can sign in to this Moebooru board with a password, which it hashes with the board's salt. */
+export function moebooruPasswordSignIn(board: BoardDefinition) {
+  return board.family === 'moebooru' && board.key.split('~')[0] in moebooruSalts
+}
+
+/** A stored Moebooru secret with this prefix is an API key; any other is the salted password hash. */
+export const moebooruKeyPrefix = 'apikey:'
 
 export function boardLabel(key: string) {
   return boardCatalog.find((board) => board.key === key)?.label ?? key.replaceAll('~', '/')

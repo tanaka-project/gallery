@@ -984,6 +984,31 @@ do not exist yet. A change must re-encrypt the secrets, and a reset loses
 them. Board reordering has no UI. The default board is the first in the
 list.
 
+## Moebooru API keys and boards that refuse the server
+
+**Observed (2026-12-13).** Connecting a Konachan account always failed with
+401 on Render (staging), whatever the password, and worked locally. The
+connection makes one request, the public user lookup, and Konachan refuses
+Render's address for it; the relay to `post.json` is refused too. The
+server reported this as a rejected password. Konachan sends no CORS headers
+for `.json` or `.xml`, so the browser cannot reach it with an account
+either: on Render, Moebooru accounts on such a board cannot work.
+
+**Implemented.** A refused user lookup now says the board refuses requests
+from the Tanaka server. Moebooru accounts can sign in with an API key
+(`username` + `api_key`, upstream `ApplicationController#set_current_user`),
+the default, or with a password where Tanaka knows the board's salt. A key
+is stored sealed with the `apikey:` prefix; older secrets are password
+hashes. Moebooru refuses any request with a wrong key (403), so the server
+checks a key when the account is connected, while a wrong password hash
+still reads as a guest and fails on the first favorite. Any Moebooru board
+can now connect an account with a key.
+
+**Verified.** `go test ./...` with fixtures for a right and a wrong key and a
+vote signed by a key. `npm run typecheck` and `npm run build` pass.
+
+**Open.** A real key on Konachan, locally, where the server is not refused.
+
 ## Rating filter and universal activity
 
 Criteria offer a rating filter on every board, stored as
