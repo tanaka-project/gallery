@@ -25,11 +25,19 @@ const tagLabels = Object.fromEntries(tagCategories.map(tag => [tag.key, tag.labe
 const groups = computed(() => tagOrder.value.map(id => ({ id })))
 const sides = ['left', 'right', 'below'] as const
 const wheelModes = { auto: 'Auto', on: 'Zoom', off: 'Scroll' }
+const imageActions = { nothing: 'Nothing', zoom: 'Zoom', 'full size': 'Full size', favorite: 'Favorite' }
+const qualities = ['Sample', 'Original'] as const
+const preferredQuality = computed<typeof qualities[number]>({
+  get: () => originalFirst.value ? 'Original' : 'Sample',
+  set: value => { originalFirst.value = value === 'Original' }
+})
 const router = useRouter()
 const path = useSettingsPath()
 
 const ambient = ref('')
-watch(stageGlow, enabled => {
+const liveGlow = ref<number>()
+const intensity = computed(() => Math.max(0, Math.min(100, liveGlow.value ?? stageGlow.value)))
+watch(() => intensity.value > 0, enabled => {
   if (enabled && !ambient.value) {
     ambientGlow(sample).then(value => { ambient.value = value }).catch(() => { /* Keep the dark stage. */ })
   }
@@ -94,7 +102,7 @@ function hideBlock() {
     <p class="page-subtitle">Select a block to edit it. Drag the handles to reorder blocks on both devices.</p>
     <div ref="preview" class="preview" :class="[mobile ? 'below' : infoSide, { mobile }]">
       <button class="stage" data-block="stage" :class="{ selected: panel === 'stage' }" aria-label="Edit Stage" @click="edit('stage')">
-        <i v-if="stageGlow" class="ambient" :style="{ background: ambient }" />
+        <i v-if="intensity" class="ambient" :style="{ background: ambient, opacity: intensity / 100 }" />
         <img :src="sample" alt="">
         <span>Stage <Icon name="page-preferences" size="1rem" /></span>
         <small v-if="zoomDial">100%</small>
@@ -113,18 +121,32 @@ function hideBlock() {
             <p class="page-subtitle">Step through the current list and any pools containing the post.</p>
           </template>
           <template v-if="panel === 'stage'">
-            <h3>Image</h3>
-            <label class="check"><input v-model="stageGlow" type="checkbox"> Ambient glow</label>
-            <label class="check"><input v-model="zoomDial" type="checkbox"> Show zoom dial</label>
-            <label class="check"><input v-model="originalFirst" type="checkbox"> Load original first</label>
-            <p class="page-subtitle">Original files can use more data and take longer to load.</p>
-            <h3>Controls</h3>
-            <SettingLink section="controls" panel="mouse" setting="wheel" label="Mouse wheel" :value="wheelModes[wheelZoom]" />
-            <SettingLink section="controls" panel="mouse" setting="click" label="Click image" :value="controls.click" />
-            <SettingLink section="controls" panel="mouse" setting="sensitivity" label="Wheel sensitivity" :value="controls.sensitivity + '%'" />
-            <SettingLink section="controls" panel="touch" setting="double-tap" label="Double tap image" :value="controls.doubleTap" />
-            <SettingLink section="controls" panel="touch" setting="swipe" label="Swipe between posts" :value="swipeNavigation ? 'On' : 'Off'" />
-            <SettingLink section="controls" panel="touch" setting="pull" label="Pull down to close" :value="controls.pull ? 'On' : 'Off'" />
+            <div class="field field-m">
+              <div class="row">
+                Ambient glow
+                <span aria-hidden="true">{{ Math.round(intensity) }}%</span>
+              </div>
+              <RangeSlider v-model="stageGlow" label="Ambient glow" :max="100"
+                :value-text="stageGlow + '%'" @live="liveGlow = $event" />
+            </div>
+            <div class="zoom-choice">
+              Show zoom dial
+              <PreferenceChoice v-model="zoomDial" label="Show zoom dial" :options="[false, true]" />
+            </div>
+            <div class="field field-m">
+              Preferred quality
+              <PreferenceChoice v-model="preferredQuality" label="Preferred quality" :options="qualities" />
+              <span>Original files can use more data and take longer to load.</span>
+            </div>
+            <nav class="related-settings" aria-label="Controls">
+              <h3>Controls</h3>
+              <SettingLink section="controls" panel="mouse" setting="wheel" label="Mouse wheel" :value="wheelModes[wheelZoom]" />
+              <SettingLink section="controls" panel="mouse" setting="click" label="Click image" :value="imageActions[controls.click]" />
+              <SettingLink section="controls" panel="mouse" setting="sensitivity" label="Wheel sensitivity" :value="controls.sensitivity + '%'" />
+              <SettingLink section="controls" panel="touch" setting="double-tap" label="Double tap image" :value="imageActions[controls.doubleTap]" />
+              <SettingLink section="controls" panel="touch" setting="swipe" label="Swipe between posts" :value="swipeNavigation ? 'On' : 'Off'" />
+              <SettingLink section="controls" panel="touch" setting="pull" label="Pull down to close" :value="controls.pull ? 'On' : 'Off'" />
+            </nav>
           </template>
           <template v-if="panel === 'actions'">
             <ViewerOrder :items="actions" :labels="actionLabels" @change="actions = $event" />
@@ -197,7 +219,6 @@ function hideBlock() {
 .ambient {
   position: absolute;
   inset: 0;
-  opacity: 0.55;
   z-index: -1;
 }
 @container (max-width: 30rem) {
@@ -239,5 +260,18 @@ header { margin-bottom: var(--space-4); }
 h2, h3 { margin: 0; }
 h3 { font-size: var(--type-heading); }
 .stack { gap: var(--space-3); }
+.field .row { justify-content: space-between; font-variant-numeric: tabular-nums; }
+.zoom-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-inline-start: var(--inset-m);
+  font-size: var(--type-control-l);
+  font-weight: 700;
+}
+.related-settings { margin-top: var(--space-3); padding-inline: var(--inset-m); }
+.related-settings h3 { margin-bottom: var(--space-1); font-size: var(--type-meta); font-weight: 600; color: hsl(var(--text-muted)); }
 h3:not(:first-child) { margin-top: var(--space-3); }
 </style>

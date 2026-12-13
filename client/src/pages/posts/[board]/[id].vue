@@ -1184,7 +1184,7 @@ useShortcuts({
   <article
     class="post-detail"
     :class="[`layout-${infoSide}`, { 'is-detail': inDetails }]"
-    :style="{ '--info-width': `${infoColumnWidth}rem` }"
+    :style="{ '--info-width': `${infoColumnWidth}rem`, '--ambient-opacity': stageGlow / 100 }"
   >
     <section
       ref="stage"
@@ -1430,7 +1430,7 @@ useShortcuts({
   pointer-events: none;
   transition: opacity 500ms var(--ease-out-soft);
 }
-.post-ambient.is-lit { opacity: 0.55; }
+.post-ambient.is-lit { opacity: var(--ambient-opacity); }
 /* Grain over the glow breaks up its banding. A sibling layer, so it blends
    with the stage under it and not only inside the glow's opacity group. */
 .post-grain {
@@ -1491,7 +1491,7 @@ useShortcuts({
 .post-stage { transition: background-color var(--dur-glide) var(--ease-out-soft); }
 .post-stage.is-pulling { background-color: rgb(8 8 8 / calc(1 - 0.75 * var(--pull, 0))); }
 .post-stage.is-pulling > img, .post-stage.is-pulling > .post-ambient, .post-stage.is-pulling > .post-grain { transition: none; }
-.post-stage.is-pulling > .post-ambient.is-lit { opacity: calc(0.55 * (1 - var(--pull, 0))); }
+.post-stage.is-pulling > .post-ambient.is-lit { opacity: calc(var(--ambient-opacity) * (1 - var(--pull, 0))); }
 .post-stage.is-pulling > .post-grain.is-lit { opacity: calc(0.3 * (1 - var(--pull, 0))); }
 .post-stage > img.is-zoomed { touch-action: none; }
 /* The neighbours of the carousel share the picture's grid cell, so they are
