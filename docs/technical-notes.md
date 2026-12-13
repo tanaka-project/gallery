@@ -702,8 +702,14 @@ Counters stay in the in-memory cache.
 login limits for several addresses behind one trusted proxy (one address is
 locked out, another still signs in, success clears the failures).
 
-**Open.** After the release: `curl -I` the production `/tanaka-api/account`
-for `Secure`, and confirm which address `X-Forwarded-For` yields on Render.
+**Staging (2026-12-13).** On the Render staging service the session cookie
+carries `Secure`, so `RENDER` is set there. Trusting only the calling proxy
+(`*`) showed the visitor as `10.27.102.5`: a request passes several internal
+Render proxies. Tanaka now trusts the private networks on Render, so the
+visitor is the last public address in `X-Forwarded-For`.
+
+**Open.** Confirm on staging that the signed-in devices list shows the public
+address, then on production after the release.
 
 ## Account security: signed-in devices
 

@@ -186,8 +186,9 @@ of the framework's. Revisit this if the trade-off bothers anyone in use.
 
 ### Throttles
 
-- Behind Render, `m.Proxies` trusts the calling proxy, so `r.IP()` comes from
-  `X-Forwarded-For` (F1/F2). `TANAKA_TRUSTED_PROXIES` overrides it.
+- Behind Render, `m.Proxies` trusts the private networks of Render's internal
+  proxies, so `r.IP()` is the last public address in `X-Forwarded-For`
+  (F1/F2). Trusting only the calling proxy (`*`) left an internal address. `TANAKA_TRUSTED_PROXIES` overrides it.
 - Sign-in: per IP as before (route, 10/min), plus failed sign-ins counted in
   the handler, because `Throttle.By` is a fixed string and cannot hold the
   email: `login:<email>|<ip>` 5 per 5 min, cleared by a successful sign-in,
