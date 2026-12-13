@@ -658,7 +658,6 @@ async function search() {
         @input="updateInput"
         @keydown="keydown"
       >
-      <span class="button-group">
       <button
         v-if="auth.user && !input && !recalled"
         type="button"
@@ -677,7 +676,6 @@ async function search() {
       <button type="submit" :form="formId" class="button button-quiet button-icon search-submit" aria-label="Search" data-tip="Search" data-shortcut="submit">
         <img :src="submitIcon" alt="">
       </button>
-      </span>
     </div>
     </Teleport>
 
@@ -1024,12 +1022,39 @@ async function search() {
   inherits: false;
   initial-value: 0;
 }
+@property --aim {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
 .tag-input {
   /* the centre of the 44px search button */
   --stale-x: calc(100% - 24px);
+  /* Search is the app's cornerstone: the button takes no hover fill, which
+     would fight the lens's handle; the glow under it swells instead. */
+  --aim-glow: radial-gradient(
+    circle at var(--stale-x) 50%,
+    hsl(var(--primary-light) / calc(var(--aim) * 0.55)) 0,
+    hsl(var(--primary-light) / calc(var(--aim) * 0.2)) 1.6rem,
+    transparent 3.25rem
+  );
+  background: var(--aim-glow), hsl(var(--neutral-light));
+  transition: --aim var(--dur-glide) var(--ease-out-soft), outline-color var(--dur-snap);
+}
+@media (hover: hover) {
+  .tag-input:has(> .search-submit:hover) { --aim: 1; }
+}
+.tag-input:has(> .search-submit:active) { --aim: 1.5; }
+.tag-input .search-submit {
+  --light-r: 0px;
+}
+.tag-input .search-submit:is(:hover, :active) {
+  --_layer: transparent;
+  --_halo: transparent;
 }
 .tag-input.is-stale {
   background:
+    var(--aim-glow),
     radial-gradient(
       circle at var(--stale-x) 50%,
       hsl(var(--primary-light) / calc(var(--stale-alpha) * 0.6)) 0,

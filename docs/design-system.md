@@ -309,7 +309,7 @@ Which control fits which job. All are **D** unless marked **R**.
 
 | Place | What differs | Why |
 |---|---|---|
-| Search field | the one light surface: a neutral-light pill in `--accent` ink; its buttons are core quiet icon buttons under `.on-light`, an inverted (dark on light) set of layers and a darker, fainter spotlight (`--light-c`, `--light-a`) | the main input of the app, and its signature |
+| Search field | the one light surface: a neutral-light pill in `--accent` ink; its buttons are core quiet icon buttons under `.on-light`, an inverted (dark on light) set of layers and a darker, fainter spotlight (`--light-c`, `--light-a`). The search button alone takes no fill or spotlight: the glow under the lens (the one that pulses when the search would change) swells on hover and press, so search reads as the cornerstone and no fill fights the lens's handle | the main input of the app, and its signature |
 | Mode pill | buttons on the sunset gradient; the open mode is the white inverted thumb, and the focus outline is ink (`.on-gradient`) | the header's and mobile pill's identity |
 | Rating picker | cycle toggles that show each rating's state by its colour, dots and a strike; the divider hides while the chevron is hovered | four ratings at a glance in one pill |
 | Stage | gestures, cursors and the zoom dial instead of controls; the dial's ticks and readout keep their own type | direct manipulation of the picture |
