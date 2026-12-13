@@ -125,7 +125,7 @@ function navigate(event: KeyboardEvent) {
 
 .state-switch > button {
   flex: none;
-  justify-content: center;
+  justify-content: start;
   gap: 0;
   width: var(--state-narrow);
   min-width: 0;
@@ -150,6 +150,18 @@ function navigate(event: KeyboardEvent) {
    with (an svg, a bordered span), so it slides instead of squeezing. */
 .state-switch > button > :deep(*) {
   flex: none;
+}
+
+/* Centred by auto margins, not justify-content: when a narrowing button is
+   for a moment narrower than its glyph and name (Safari steps the width and
+   the name apart), the overflow goes to the end, inside the track, instead
+   of half of it spilling out before the start. */
+.state-switch > button > :deep(:first-child) {
+  margin-inline-start: auto;
+}
+
+.state-switch > button > .state-label {
+  margin-inline-end: auto;
 }
 
 .state-switch :deep(svg) {
