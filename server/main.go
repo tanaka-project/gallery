@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -77,17 +78,34 @@ func behindRender(env *config.Env) bool {
 	return env.String("RENDER", "") != ""
 }
 
-// renderProxies are the addresses of Render's proxies. Render does not
+// renderProxies are the addresses in front of Tanaka on Render, which does not
 // publish them. On staging a request came from a proxy on loopback, which had
-// it from an internal proxy at 10.27.102.5, so trusting only the calling proxy
-// ("*") left the internal address as the visitor's, and trusting only private
-// networks dropped the headers from loopback. With both trusted, the visitor
-// is the last public address in X-Forwarded-For, the one Render's edge added.
-var renderProxies = []string{"127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"}
+// it from an internal proxy at 10.27.102.5, which had it from Cloudflare
+// (172.68.213.200). With all of them trusted, the visitor is the last address
+// in X-Forwarded-For that is none of these: the one Cloudflare added.
+//
+// A request sent through a Cloudflare Worker arrives from Cloudflare with
+// whatever X-Forwarded-For the Worker set, so the address can be forged that
+// way. Only the per-address sign-in limit and the device list rely on it.
+var renderProxies = slices.Concat(
+	[]string{"127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"},
+	cloudflareNetworks,
+)
+
+// cloudflareNetworks is Cloudflare's published list
+// (https://www.cloudflare.com/ips-v4/ and /ips-v6/, read 2026-12-13).
+var cloudflareNetworks = []string{
+	"173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18",
+	"108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17",
+	"162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+	"2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32",
+	"2a06:98c0::/29", "2c0f:f248::/32",
+}
 
 // trustedProxies names the proxies whose X-Forwarded-* headers give the
 // visitor's address and scheme. On Render the service is reachable only
-// through its proxies, so loopback and the private networks are trusted.
+// through its proxies and Cloudflare, so loopback, the private networks and
+// Cloudflare are trusted.
 // TANAKA_TRUSTED_PROXIES (comma-separated addresses or networks) overrides
 // this.
 func trustedProxies(env *config.Env) []string {

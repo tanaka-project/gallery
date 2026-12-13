@@ -129,3 +129,44 @@ func TestSignOutOtherDevices(t *testing.T) {
 		t.Fatal("another account was signed out")
 	}
 }
+
+// The chain seen on Render staging: the visitor's own (forgeable) entries,
+// the visitor as Cloudflare saw them, Cloudflare, an internal proxy, and a
+// proxy on loopback calling Tanaka.
+func TestVisitorAddressBehindRender(t *testing.T) {
+	databaseURL := os.Getenv("TANAKA_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("set TANAKA_TEST_DATABASE_URL to run the Postgres account integration test")
+	}
+	// RENDER itself would make the cookie Secure, which the test client does
+	// not send over plain HTTP, so the same proxies are given explicitly.
+	app, err := newApp(config.NewEnv(map[string]string{
+		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL,
+		"TANAKA_TRUSTED_PROXIES": strings.Join(renderProxies, ","),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(appHandler(app))
+	defer func() { server.Close(); app.Close() }()
+	email := strings.ToLower(rand.Text()) + "@example.invalid"
+	defer cleanUpAccounts(app, email)
+
+	client := newBrowserClient(t)
+	client.http.Transport = forwardedFor{"198.51.100.66, 203.0.113.9, 172.68.213.200, 10.27.102.5"}
+	client.call(t, server.URL, "GET", accountPrefix, "", http.StatusOK)
+	body, _ := json.Marshal(accountInput{Name: "Address demo", Email: email, Password: rand.Text()})
+	client.call(t, server.URL, "POST", accountPrefix+"/register", string(body), http.StatusCreated)
+	list := client.call(t, server.URL, "GET", accountPrefix+"/sessions", "", http.StatusOK)["sessions"].([]any)
+	if got := list[0].(map[string]any)["ipAddress"]; got != "203.0.113.9" {
+		t.Fatalf("visitor address: got %v, want 203.0.113.9", got)
+	}
+}
+
+type forwardedFor struct{ chain string }
+
+func (f forwardedFor) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.Header.Set("X-Forwarded-For", f.chain)
+	return http.DefaultTransport.RoundTrip(req)
+}

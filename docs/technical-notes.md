@@ -707,8 +707,14 @@ carries `Secure`, so `RENDER` is set there. Trusting only the calling proxy
 (`*`) showed the visitor as `10.27.102.5`: a request passes several internal
 Render proxies. Trusting only the private networks then showed `::1`: the
 proxy that calls Tanaka is on loopback inside the service, and its headers
-were dropped. Tanaka now trusts loopback and the private networks on Render,
-so the visitor is the last public address in `X-Forwarded-For`.
+were dropped. Trusting loopback as well showed `172.68.213.200`, a Cloudflare
+address: Cloudflare sits in front of Render. Tanaka now trusts loopback, the
+private networks and Cloudflare's published ranges on Render, so the visitor
+is the last address in `X-Forwarded-For` outside them, the one Cloudflare
+added. A test replays the staging chain. A Cloudflare Worker can forge the
+address; only the per-address sign-in limit and the device list rely on it.
+Cloudflare's ranges are copied into `server/main.go` and need refreshing if
+Cloudflare changes them.
 
 **Open.** Confirm on staging that the signed-in devices list shows the public
 address, then on production after the release.
