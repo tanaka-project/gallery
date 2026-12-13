@@ -136,7 +136,7 @@ One family, Sora (variable, 400–800). Nine roles:
   the slider. A disabled control keeps the arrow, not `not-allowed`; its look
   already says it is off.
 
-## Sizes
+### Sizes
 
 | Token | Value | Use |
 |---|---|---|
