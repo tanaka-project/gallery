@@ -42,8 +42,12 @@ the user's approval.
 - **Recovery codes are mandatory for passkey-only accounts.** Such an account
   has no email, so recovery codes are its only recovery path. Each code also
   wraps the DEK, so a recovery restores the vault as well as the account.
-- **TOTP is a second factor for password sign-in only.** A passkey sign-in
-  with user verification is already strong and skips TOTP.
+- **No TOTP for now (decided 2026-12-13).** Passkeys are the stronger way
+  in, and TOTP would only half-protect the password: it stops a leaked or
+  reused password but not phishing. Instead an account can drop its
+  password (step 9), and a password sign-in offers a passkey. Step 8 and the
+  TOTP parts of this plan (`login.pending`, `totp_*` columns,
+  `pquerna/otp`) are deferred, kept here in case TOTP is asked for later.
 - **HTTP boards stay allowed, at the user's own risk.** Connecting an account
   on an `http://` board shows a one-time warning that the password or key
   travels unencrypted.
@@ -413,7 +417,8 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
    - `User.Email` and `User.Password` are `*string`; the account JSON carries
      `hasPassword`, and an account without one confirms and unlocks with a
      passkey only.
-8. **TOTP** (F5)
+8. **TOTP** (F5). *Deferred (see "No TOTP for now"); F5 is answered by
+   passkeys and a password that can be removed.*
    - Enable it with a QR code and one confirming code, disable it with
      `recentAuth`.
    - `login.pending`: after `auth.Validate`, an account with TOTP gets the

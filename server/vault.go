@@ -105,6 +105,7 @@ func addVaultWrap(r *web.Request) *web.Response {
 	r.Body = http.MaxBytesReader(nil, r.Body, 8<<10)
 	var input struct {
 		Kind       string `json:"kind"`
+		Replace    bool   `json:"replace"`
 		Credential string `json:"credential"`
 		Params     string `json:"params"`
 		Wrapped    string `json:"wrapped"`
@@ -114,10 +115,14 @@ func addVaultWrap(r *web.Request) *web.Response {
 	}
 	switch input.Kind {
 	case "password":
-		// The first password wrap only; changing the vault password comes later
-		// (step 9). Two devices racing agree on the first one.
+		// A first vault password is kept only if none exists, so two devices
+		// racing to make the vault agree on one. Setting a new one replaces it.
+		conflict := "on conflict do nothing"
+		if input.Replace {
+			conflict = "on conflict (user_id) where kind = 'password' do update set params = excluded.params, wrapped = excluded.wrapped"
+		}
 		result, err := db.Exec(r.Context(), `insert into vault_wraps (user_id, kind, params, wrapped)
-			values (?, 'password', ?, ?) on conflict do nothing`, user.ID, input.Params, input.Wrapped)
+			values (?, 'password', ?, ?) `+conflict, user.ID, input.Params, input.Wrapped)
 		if err != nil {
 			return profileBoardProblem()
 		}

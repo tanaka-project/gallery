@@ -494,6 +494,11 @@ func removePasskey(r *web.Request) *web.Response {
 	if !user.hasPassword() && len(rows) <= 1 {
 		return problem(http.StatusConflict, "This is the account’s only way to sign in. Add another passkey or a password first.")
 	}
+	if alone, err := passkeyOpensVaultAlone(r.Context(), user.ID, id); err != nil {
+		return passkeyProblem()
+	} else if alone {
+		return problem(http.StatusConflict, "This passkey is the only one that opens your board accounts. Let another passkey open them or set a vault password first.")
+	}
 	result, err := db.Exec(r.Context(), "delete from webauthn_credentials where id = ? and user_id = ?", id, user.ID)
 	if err != nil {
 		return passkeyProblem()
