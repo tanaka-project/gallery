@@ -24,10 +24,10 @@ defineEmits<{ 'toggle-original': [] }>()
       :data-tip="qualityToggle && quality ? (quality.state === 'original' ? 'Show the sample' : 'Show the original') : undefined"
       @click="qualityToggle && $emit('toggle-original')"
     >
-      <template v-if="quality">
+      <span v-if="quality" class="quality-glyph" aria-hidden="true">
         <Loader v-if="quality.state === 'loading'" size="0.95rem" />
-        <span v-else class="quality-mark" aria-hidden="true" />
-      </template>
+        <span v-else class="quality-mark" />
+      </span>
       <span class="quality-text">
         <span class="quality-size">{{ quality?.size ?? `${post.dimensions.width} × ${post.dimensions.height}` }}</span>
         <span v-if="quality" class="quality-label">{{ quality.label }}</span>
@@ -80,6 +80,17 @@ defineEmits<{ 'toggle-original': [] }>()
   font-size: var(--type-meta);
   font-weight: 700;
 }
+/* The mark and the loader share one fixed box, so switching between them
+   never moves the row or the column under it. */
+.quality-glyph {
+  display: grid;
+  place-items: center start;
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  overflow: hidden;
+}
+.quality-glyph > * { margin: 0; }
 /* A hollow ring for a reduced version, a lit dot for the original. */
 .quality-mark {
   width: 0.5rem;

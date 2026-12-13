@@ -240,3 +240,7 @@ consistency matters and leaves room for layouts that are one of a kind.
   by the user in Yab's Chromium tab at 100% on the MacBook display; not
   reproduced in an agent tab of the same browser, even with the glass fill
   removed. Parked by the user on 2026-12-12.
+- Switching between the sample and the original sometimes moves the picture
+  on the stage: the two files do not always share a framing or aspect ratio,
+  so the fitted image lands elsewhere. Seen by the user on 2026-12-13 while
+  testing the quality control; it belongs to the stage, not to this work.
