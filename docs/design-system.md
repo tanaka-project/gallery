@@ -46,6 +46,11 @@ text. Fills for controls: `--fill-tonal`, `--fill-tint` (a toggle that is
 on), the sunset gradient (selected, primary), `--fill-glass`, and
 `--fill-track` (tracks and fields).
 
+- **R** Text in a tag category colour reads at 4.5:1 or more on its surface.
+  The base colours hold on the page; on the lighter panel and raised
+  surfaces (`.tag-search`: the search panel, its terms and suggestions) they
+  rise in OKLCH lightness, hue and chroma kept.
+
 ### Type
 
 One family, Sora (variable, 400–800). Nine roles:

@@ -1256,6 +1256,16 @@ html.reduce-motion .seg-thumb { transition: opacity var(--dur-snap) !important; 
   --tag-meta: #efb978;
 }
 
+/* On the lighter panel and raised surfaces (the search panel, its terms and
+   suggestions) the category colours rise in lightness, hue and chroma kept
+   (OKLCH), so every category reads at 4.5:1 or more on --surface-raised.
+   Character and general already do. */
+.tag-search {
+  --tag-artist: #fdb1be;
+  --tag-copyright: #9bc8fc;
+  --tag-meta: #f1bb7a;
+}
+
 .tag-artist { color: var(--tag-artist); }
 .tag-copyright { color: var(--tag-copyright); }
 .tag-character { color: var(--tag-character); }
