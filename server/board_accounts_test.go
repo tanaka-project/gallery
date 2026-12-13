@@ -64,11 +64,15 @@ func TestMoebooruAccount(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`[{"id":30,"created_at":1700000300},{"id":20,"created_at":1700000200}]`))
 		case "POST /post/vote.json":
-			if query.Get("login") != "example" || query.Get("password_hash") != "hash" {
+			if query.Has("password_hash") || query.Has("login") {
+				http.Error(w, "credentials in the URL", http.StatusBadRequest)
+				return
+			}
+			if r.PostFormValue("login") != "example" || r.PostFormValue("password_hash") != "hash" {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}
-			votes = append(votes, query.Get("id")+":"+query.Get("score"))
+			votes = append(votes, r.PostFormValue("id")+":"+r.PostFormValue("score"))
 			_, _ = w.Write([]byte(`{"success":true}`))
 		default:
 			http.NotFound(w, r)

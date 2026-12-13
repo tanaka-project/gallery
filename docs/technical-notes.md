@@ -743,6 +743,27 @@ found. `npm run typecheck` and `npm run build` pass.
 **Open.** UI check in two browsers. No test covers the vault locking on a
 lost session.
 
+## Account security: board credentials out of URLs
+
+Step 3 of [security.md](security.md).
+
+**Implemented.** Danbooru favorites and comments are form posts that carry
+`login` and `api_key` in the body instead of the query. The server's Moebooru
+favorite vote sends `id`, `score`, `login` and `password_hash` as a form body.
+Signed reads keep the credentials in the query: a cross-origin
+`Authorization` header needs a preflight, and a preflight carries no cookies,
+so it cannot pass a Cloudflare challenge. The board client on the server
+drops the URL from a transport error. The account form warns on `http://`
+boards.
+
+**Verified.** `go test ./...` on the Neon `dev` branch, with fixtures that
+refuse a vote whose credentials are in the URL. `npm run typecheck` and
+`npm run build` pass.
+
+**Open.** Real writes: a favorite added and removed and a comment posted and
+deleted on Testbooru, and a Moebooru favorite vote. Each is tested with the
+user's approval.
+
 ## Board requests, challenges, and authentication
 
 **Observed.** A fresh browser visiting Safebooru can get a response without

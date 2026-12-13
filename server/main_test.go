@@ -43,7 +43,7 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`[{"id":41}]`))
 		case "POST /post/vote.json":
-			if query.Get("password_hash") != "test-hash" || query.Get("id") != "123" {
+			if query.Has("password_hash") || r.PostFormValue("password_hash") != "test-hash" || r.PostFormValue("id") != "123" {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}

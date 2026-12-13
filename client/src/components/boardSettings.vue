@@ -235,6 +235,10 @@ function importedText(count: number) {
                 </dl>
                 <button type="button" class="button button-m button-quiet" @click="copyPermissions">{{ copied ? 'Copied' : 'Copy list' }}</button>
               </details>
+              <p v-if="board.base.startsWith('http:')" class="notice" role="note">
+                This board does not use HTTPS, so your account details travel unencrypted
+                every time Tanaka uses the account.
+              </p>
               <button type="submit" class="button button-primary button-m" :disabled="busy === board.key">
                 {{ busy === board.key ? 'Checking…' : 'Connect account' }}
               </button>

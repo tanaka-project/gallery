@@ -121,13 +121,15 @@ type boardFetchError struct {
 
 func (e boardFetchError) Error() string { return fmt.Sprintf("board responded with %d", e.status) }
 
-// boardCall describes one request to a board. Username and apiKey, when set,
-// are sent as HTTP basic auth.
+// boardCall describes one request to a board. Body is sent as JSON and form
+// as a form body; set at most one. Username and apiKey, when set, are sent as
+// HTTP basic auth.
 type boardCall struct {
 	method   string
 	path     string
 	query    url.Values
 	body     any
+	form     url.Values
 	username string
 	apiKey   string
 }
@@ -141,12 +143,16 @@ func callBoard(ctx context.Context, base string, call boardCall) (json.RawMessag
 	}
 	target.RawQuery = call.query.Encode()
 	var body io.Reader
-	if call.body != nil {
+	contentType := ""
+	switch {
+	case call.form != nil:
+		body, contentType = strings.NewReader(call.form.Encode()), "application/x-www-form-urlencoded"
+	case call.body != nil:
 		payload, err := json.Marshal(call.body)
 		if err != nil {
 			return nil, err
 		}
-		body = bytes.NewReader(payload)
+		body, contentType = bytes.NewReader(payload), "application/json"
 	}
 	method := call.method
 	if method == "" {
@@ -158,14 +164,19 @@ func callBoard(ctx context.Context, base string, call boardCall) (json.RawMessag
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("User-Agent", "Tanaka/1.0 (image board browser)")
-	if body != nil {
-		request.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		request.Header.Set("Content-Type", contentType)
 	}
 	if call.apiKey != "" {
 		request.SetBasicAuth(call.username, call.apiKey)
 	}
 	response, err := boardProxyClient.Do(request)
 	if err != nil {
+		// A url.Error quotes the whole URL, whose query can hold an account's
+		// credentials, so only the cause is kept.
+		if failure, ok := errors.AsType[*url.Error](err); ok {
+			return nil, failure.Err
+		}
 		return nil, err
 	}
 	defer response.Body.Close()

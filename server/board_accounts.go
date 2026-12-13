@@ -94,12 +94,20 @@ type boardAccount struct {
 
 var errMoebooruVote = errors.New("the board did not accept the vote")
 
+// call signs a request as the account. Moebooru reads the login from the
+// query or the body; a write sends it in a form body, so it stays out of the
+// URL that proxies and the board's access log record. Reads have no body, so
+// theirs stays in the query.
 func (a boardAccount) call(ctx context.Context, call boardCall) (json.RawMessage, error) {
-	if call.query == nil {
-		call.query = url.Values{}
+	params := &call.query
+	if call.method != "" && call.method != http.MethodGet {
+		params = &call.form
 	}
-	call.query.Set("login", a.username)
-	call.query.Set("password_hash", a.secret)
+	if *params == nil {
+		*params = url.Values{}
+	}
+	params.Set("login", a.username)
+	params.Set("password_hash", a.secret)
 	return callBoard(ctx, a.board.Base, call)
 }
 
@@ -133,7 +141,7 @@ func (a boardAccount) setFavorite(ctx context.Context, postID int64, wanted bool
 		score = "3"
 	}
 	body, err := a.call(ctx, boardCall{method: http.MethodPost, path: "/post/vote.json",
-		query: url.Values{"id": {strconv.FormatInt(postID, 10)}, "score": {score}}})
+		form: url.Values{"id": {strconv.FormatInt(postID, 10)}, "score": {score}}})
 	if err != nil {
 		return err
 	}
