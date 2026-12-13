@@ -83,7 +83,7 @@ button:disabled {
      rounded rectangle with the same radius, so a round button in its corner
      stays concentric. */
   border-radius: calc(var(--size-l) / 2);
-  background-color: hsl(var(--surface-sunken) / 55%);
+  background-color: var(--fill-track);
   color: hsl(var(--neutral-light));
   font: inherit;
   font-size: var(--type-field);
@@ -1175,14 +1175,14 @@ summary::-webkit-details-marker {
   margin: 0;
   padding: 0.85rem 1rem;
   border-radius: var(--radius-s);
-  background: hsl(var(--neutral-light) / 6%);
+  background: var(--fill-track);
   color: hsl(var(--text-muted));
   font-size: var(--type-body);
   text-align: center;
 }
 
 .notice-error {
-  background: hsl(var(--primary-dark) / 14%);
+  background: var(--fill-tint);
   color: hsl(var(--danger));
 }
 

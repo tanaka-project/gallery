@@ -143,7 +143,7 @@ async function unpin(pin: Pin, position: number) {
   gap: 0.35rem;
   padding-block: 0.35rem 0.9rem;
   border-radius: var(--radius-m);
-  background: hsl(var(--compl-background));
+  background: hsl(var(--surface));
   color: hsl(var(--neutral-light));
 }
 

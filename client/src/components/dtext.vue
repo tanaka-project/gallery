@@ -181,7 +181,7 @@ const DTextBody = () => blocks(props.blocks)
   padding: 0.6rem 0.8rem;
   overflow-x: auto;
   border-radius: var(--radius-s);
-  background: hsl(var(--surface-sunken) / 55%);
+  background: var(--fill-track);
   font-size: var(--type-meta);
 }
 .dtext :deep(.dtext-runs) { display: grid; gap: 0.6rem; }

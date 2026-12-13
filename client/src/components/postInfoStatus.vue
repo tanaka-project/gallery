@@ -62,12 +62,12 @@ watch(() => props.post, async (value) => {
   margin-block-start: 0.75rem;
   padding: 0.7rem 0.9rem;
   border-radius: var(--radius-s);
-  background: rgb(233 101 113 / 20%);
+  background: var(--fill-tint);
   color: var(--_ink);
   font-size: var(--type-body);
 }
 .status-card header { display: flex; align-items: baseline; gap: 0.45rem; }
 .status-card strong { color: hsl(var(--link)); font-size: var(--type-body); }
-.status-card time { color: #fff; font-size: var(--type-body); font-weight: 600; }
+.status-card time { color: hsl(var(--neutral-light)); font-size: var(--type-body); font-weight: 600; }
 .status-card p, .status-card .status-reason { margin: 0.3rem 0 0; }
 </style>

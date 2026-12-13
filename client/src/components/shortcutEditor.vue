@@ -240,7 +240,7 @@ function apply(remove = false) {
   flex: 1 1 16rem;
   min-width: 0;
   border-radius: 999px;
-  background: hsl(var(--surface-sunken) / 55%);
+  background: var(--fill-track);
   box-shadow: inset 0 0 0 1px hsl(var(--line));
   padding: 0.375rem 0.375rem 0.375rem 0.9rem;
 }

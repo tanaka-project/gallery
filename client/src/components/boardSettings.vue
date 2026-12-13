@@ -277,7 +277,7 @@ function importedText(count: number) {
   margin: 0 0.75rem 0.85rem;
   padding: 0.9rem;
   border-radius: var(--radius-s);
-  background: hsl(var(--surface-sunken));
+  background: var(--fill-track);
 }
 
 .account-panel p {

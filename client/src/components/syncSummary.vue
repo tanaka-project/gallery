@@ -189,7 +189,7 @@ async function unlock() {
   gap: var(--space-3);
   padding: var(--space-3);
   border-radius: var(--radius-s);
-  background: hsl(var(--neutral-light) / 6%);
+  background: var(--fill-track);
 }
 
 .sync-row-glyph {

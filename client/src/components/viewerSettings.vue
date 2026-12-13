@@ -231,7 +231,7 @@ h3:not(:first-child) { margin-top: 0.75rem; }
   gap: 0.65rem;
   padding: 0.65rem;
   border-radius: calc(var(--radius-s) + 0.65rem);
-  background: hsl(var(--surface-sunken));
+  background: var(--fill-track);
   margin-bottom: 0.8rem;
 }
 .left { flex-direction: row-reverse; }

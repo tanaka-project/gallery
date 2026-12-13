@@ -524,7 +524,7 @@ p.gallery-feedback-initial { flex-direction: column; }
     overflow: auto;
     padding: 1.25rem;
     border-radius: var(--radius-m);
-    background: hsl(var(--compl-dark));
+    background: hsl(var(--surface));
   }
   /* A surface in the column here, not glass: no glass rim */
   .gallery-settings::after { content: none; }
