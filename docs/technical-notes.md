@@ -680,6 +680,31 @@ Favorites: from 8 columns to 1 and back at the top of the page the scroll
 stayed at 0 and the first post at the same place; scrolled in, the post at
 the header line kept the same point at that line.
 
+## Account security: proxy, cookie and sign-in limits
+
+The plan and decisions live in [security.md](security.md); this records step 1.
+
+**Observed (in the code).** The server trusted no proxy, so Laravel Go stripped
+`X-Forwarded-*`. On Render, TLS ends at the proxy, so `SecureAuto` saw plain
+HTTP and the session cookie most likely went out without `Secure`. Every
+route throttle keyed on the proxy's address, which made the sign-in limit of
+10 per minute shared by all visitors.
+
+**Implemented.** `server/main.go` trusts the calling proxy when `RENDER` is
+set (`TANAKA_TRUSTED_PROXIES` overrides it) and then always marks the session
+cookie `Secure`. `loginAccount` uses `auth.Validate` and `auth.Login` and
+counts failed sign-ins per email and address (5 per 5 minutes, cleared on
+success) and per email (50 per hour). A refusal is a 429 with `Retry-After`.
+Counters stay in the in-memory cache.
+
+**Verified.** `go test ./...` with `TANAKA_TEST_DATABASE_URL` on the Neon
+`dev` branch: proxy configuration, `Secure` with and without `RENDER`, and
+login limits for several addresses behind one trusted proxy (one address is
+locked out, another still signs in, success clears the failures).
+
+**Open.** After the release: `curl -I` the production `/tanaka-api/account`
+for `Secure`, and confirm which address `X-Forwarded-For` yields on Render.
+
 ## Board requests, challenges, and authentication
 
 **Observed.** A fresh browser visiting Safebooru can get a response without

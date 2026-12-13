@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
 	"go.laravel.com/schema"
 	"go.laravel.com/session"
 	"go.laravel.com/web"
@@ -109,19 +112,71 @@ func registerAccount(r *web.Request) *web.Response {
 	return currentAccount(r).WithStatus(http.StatusCreated)
 }
 
+// Failed sign-ins are limited per account, on top of the route's limit per
+// address. The first limit stops one address guessing one account's password
+// and is cleared by a successful sign-in. The second stops many addresses
+// sharing the guessing for one account. It can keep the owner from signing in
+// with a password for up to an hour, which a passkey sign-in avoids. Counters
+// live in the in-memory cache: Tanaka runs one instance, and a deploy that
+// resets them is not something a visitor can trigger.
+var (
+	loginFailuresPerClient  = rate.Per(5, 5*time.Minute)
+	loginFailuresPerAccount = rate.PerHour(50)
+)
+
 func loginAccount(r *web.Request) *web.Response {
 	input, err := decodeAccount(r)
 	if err != nil || input.Email == "" || input.Password == "" || len(input.Email) > 254 || len(input.Password) > 72 {
 		return problem(http.StatusBadRequest, "Enter your email and password.")
 	}
-	if err := auth.Attempt(r, input.Email, input.Password, input.Remember); err != nil {
-		var invalid *web.InputError
-		if errors.As(err, &invalid) {
-			return problem(http.StatusUnauthorized, "Email or password is incorrect.")
+	limits := []struct {
+		key   string
+		limit rate.Limit
+	}{
+		{"login:" + input.Email + "|" + r.IP(), loginFailuresPerClient},
+		{"login:" + input.Email, loginFailuresPerAccount},
+	}
+	for _, limit := range limits {
+		if _, err := rate.Check(r, limit.key, limit.limit); err != nil {
+			return tooManySignIns(err)
 		}
+	}
+	user, err := auth.Validate[User](r, input.Email, input.Password)
+	if err != nil {
+		return problem(http.StatusInternalServerError, "Could not sign in.")
+	}
+	if user == nil {
+		for _, limit := range limits {
+			if err := rate.Hit(r, limit.key, limit.limit); err != nil {
+				return problem(http.StatusInternalServerError, "Could not sign in.")
+			}
+		}
+		return problem(http.StatusUnauthorized, "Email or password is incorrect.")
+	}
+	if err := rate.Clear(r, limits[0].key); err != nil {
+		return problem(http.StatusInternalServerError, "Could not sign in.")
+	}
+	if err := auth.Login(r, user, input.Remember); err != nil {
 		return problem(http.StatusInternalServerError, "Could not sign in.")
 	}
 	return currentAccount(r)
+}
+
+func tooManySignIns(err error) *web.Response {
+	tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err)
+	if !ok {
+		return problem(http.StatusInternalServerError, "Could not sign in.")
+	}
+	minutes := int(math.Ceil(tooMany.RetryAfter.Minutes()))
+	wait := "1 minute"
+	if minutes > 1 {
+		wait = fmt.Sprintf("%d minutes", minutes)
+	}
+	response := problem(http.StatusTooManyRequests, "Too many failed sign-ins for this account. Try again in "+wait+".")
+	for name, values := range tooMany.Header() {
+		response = response.WithHeader(name, values[0])
+	}
+	return response
 }
 
 func logoutAccount(r *web.Request) *web.Response {

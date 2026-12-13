@@ -56,7 +56,7 @@ addresses each one.
 |---|---------|-------|------|
 | F1 | No proxy is trusted, so `X-Forwarded-*` is stripped. Behind Render's TLS termination, `SecureAuto` probably leaves the session cookie without `Secure` (not yet checked on production). | `server/main.go` `newApp`; framework `web/proxy.go`, `config.Secure` | 1 |
 | F2 | Throttles key on `r.IP()`, which is Render's proxy, so `login 10/min` is shared by all users. Limiters are in memory (`CACHE_STORE=memory`) and a deploy resets them. | `server/main.go` routes | 1 |
-| F3 | Neither sign-in nor `confirm-password` has a per-account throttle. | `server/main.go` | 1 |
+| F3 | Sign-in has no per-account throttle. (`confirm-password` already has one: a route throttle keys on the user ID once signed in.) | `server/main.go` | 1 |
 | F4 | The vault key is derived from the login password with PBKDF2, so a passkey sign-in cannot open it. | `client/src/modules/vault.ts` | 6 |
 | F5 | The 400-day remember cookie starts a session straight from `guard.load`. If 2FA were only checked in `loginAccount`, the cookie would skip it. | framework `auth/guard.go` | 4 |
 | F6 | No re-authentication window: `confirmPassword` answers `{confirmed: true}` and records nothing. | `server/accounts.go` | 4 |
@@ -179,13 +179,20 @@ fingerprint. No separate security stamp is needed.
 
 ### Throttles
 
-- Behind Render, set `m.Proxies` so that `r.IP()` is the client (F1/F2).
-- Sign-in: per IP as today, plus `.WithKey("login:" + email)`.
+- Behind Render, `m.Proxies` trusts the calling proxy, so `r.IP()` comes from
+  `X-Forwarded-For` (F1/F2). `TANAKA_TRUSTED_PROXIES` overrides it.
+- Sign-in: per IP as before (route, 10/min), plus failed sign-ins counted in
+  the handler, because `Throttle.By` is a fixed string and cannot hold the
+  email: `login:<email>|<ip>` 5 per 5 min, cleared by a successful sign-in,
+  and `login:<email>` 50 per hour. The second limit can keep the owner from
+  signing in with a password for up to an hour; a passkey sign-in avoids it.
 - Second factor: `.WithKey("2fa:" + userID)`, together with the attempt count
   in `login.pending`.
 - WebAuthn options endpoints: per IP, so a client cannot drain challenges.
-- A shared store (`CACHE_STORE=database` or Redis) keeps counters across
-  deploys. Decide this in step 1.
+- Counters stay in the in-memory cache. Tanaka runs one instance, a deploy
+  that resets them is not something a visitor can trigger, and the database
+  store would add a write to every throttled request, including the board
+  proxy (decided in step 1).
 
 ### Relying party and hosts
 
@@ -229,13 +236,16 @@ fingerprint. No separate security stamp is needed.
 Each step can be merged on its own. The checks from AGENTS.md apply to every
 step: `npm run typecheck`, `npm run build` and `go test ./...`.
 
-1. **Proxy, cookie and throttles** (F1, F2, F3)
+1. **Proxy, cookie and throttles** (F1, F2, F3). *Implemented on
+   `account-security`; production check open.*
    - `m.Proxies` for Render; `cfg.Session.Secure = SecureAlways` in production.
-   - Per-account throttles for sign-in and `confirm-password`; choose the
-     limiter store.
+   - Per-account throttles for sign-in; the limiter store stays in memory.
    - Done when `curl -I` against production shows `Secure` on
      `tanaka_session`, and a test shows two clients behind one proxy have
-     separate limits.
+     separate limits. The tests pass; the production check waits for the
+     release. After it, also confirm which address Render's
+     `X-Forwarded-For` yields (Render does not document the chain, and a
+     Cloudflare edge in front of it could appear as the last entry).
 2. **Sign out other devices, lock the vault on a lost session** (F7 in part,
    F10)
    - `credentialsChanged`, `POST /account/sessions/others`, and a list of
@@ -315,5 +325,4 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
 - Is the display name of a passkey-only account unique, or just a label?
   Sign-in is usernameless, so uniqueness is not required.
 - Which dev hostname for passkeys on a phone: mkcert and `.local`, or a tunnel?
-- Where do throttle counters live: the database or Redis?
 - Which mail provider?

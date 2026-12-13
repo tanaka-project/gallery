@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -27,7 +28,7 @@ const accountPrefix = "/tanaka-api/account"
 func newApp(env *config.Env) (*laravel.App, error) {
 	return laravel.New(laravel.Options{
 		Env: env,
-		Configure: func(cfg *config.Config, _ *config.Env) {
+		Configure: func(cfg *config.Config, env *config.Env) {
 			cfg.App.Cipher = crypt.AES256GCM
 			cfg.Session.Driver = "database"
 			if cfg.Database.URL == "" {
@@ -39,12 +40,17 @@ func newApp(env *config.Env) (*laravel.App, error) {
 			cfg.Session.SameSite = http.SameSiteLaxMode
 			cfg.Session.Lifetime = 8 * time.Hour
 			cfg.Session.Encrypt = true
+			if behindRender(env) {
+				// Render terminates TLS, so every visitor arrives over HTTPS.
+				cfg.Session.Secure = config.SecureAlways
+			}
 		},
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations,
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
 			m.Replace(middleware.TrustHosts{Hosts: trustedHosts(env)})
 			m.Web.Append(auth.Session[User]{})
+			m.Proxies = trustedProxies(env)
 		},
 		Routes: laravel.Routes{
 			Web: func(route *routing.Router, _ *config.Config) {
@@ -61,6 +67,31 @@ func newApp(env *config.Env) (*laravel.App, error) {
 			},
 		},
 	})
+}
+
+func behindRender(env *config.Env) bool {
+	return env.String("RENDER", "") != ""
+}
+
+// trustedProxies names the proxies whose X-Forwarded-* headers give the
+// visitor's address and scheme. On Render the service is reachable only
+// through its proxy, whose addresses are not published, so the calling proxy
+// is trusted. TANAKA_TRUSTED_PROXIES (comma-separated addresses or networks)
+// overrides this.
+func trustedProxies(env *config.Env) []string {
+	if list := env.String("TANAKA_TRUSTED_PROXIES", ""); list != "" {
+		var proxies []string
+		for _, proxy := range strings.Split(list, ",") {
+			if proxy = strings.TrimSpace(proxy); proxy != "" {
+				proxies = append(proxies, proxy)
+			}
+		}
+		return proxies
+	}
+	if behindRender(env) {
+		return []string{"*"}
+	}
+	return nil
 }
 
 func appHandler(app *laravel.App) http.Handler {
