@@ -146,6 +146,12 @@ function navigate(event: KeyboardEvent) {
   width: var(--state-wide);
 }
 
+/* A glyph from the slot never shrinks with its button, whatever it is drawn
+   with (an svg, a bordered span), so it slides instead of squeezing. */
+.state-switch > button > :deep(*) {
+  flex: none;
+}
+
 .state-switch :deep(svg) {
   flex: none;
   width: 1.05em;
