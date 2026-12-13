@@ -115,21 +115,21 @@ onBeforeUnmount(cancel)
 
 <style scoped>
 .column { min-width: 0; }
-.blocks { display: grid; position: relative; gap: 0.5rem; }
-.block { position: relative; border-radius: var(--radius-s); padding: 0.95rem; background: hsl(var(--surface) / 35%); }
-.dragging .block:not(.lifted) { transition: translate 180ms ease; }
+.blocks { display: grid; position: relative; gap: var(--space-2); }
+.block { position: relative; border-radius: var(--radius-s); padding: var(--space-4); background: hsl(var(--surface) / 35%); }
+.dragging .block:not(.lifted) { transition: translate var(--dur-snap) var(--ease-out-soft); }
 .lifted { z-index: 2; box-shadow: var(--shadow-float); }
 .edit, .grip {
   display: grid; background: none; border: 0; color: inherit; border-radius: inherit;
 }
-.edit { width: 100%; padding: 0; text-align: left; margin-bottom: 0.85rem; }
+.edit { width: 100%; padding: 0; text-align: left; margin-bottom: var(--space-3); }
 .edit::after { content: ""; position: absolute; inset: 0; z-index: 1; }
-.caption { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; font-weight: 700; color: hsl(var(--text-muted)); }
-.caption .grad-type { font-size: 1.4rem; }
+.caption { display: flex; align-items: center; gap: var(--space-2); font-size: var(--type-meta); font-weight: 700; color: hsl(var(--text-muted)); }
+.caption .grad-type { font-size: var(--type-title); }
 .grip { z-index: 2; position: absolute; right: 0; top: 0; width: 2.75rem; height: 2.75rem; place-items: center; touch-action: none; cursor: grab; }
 .grip:active { cursor: grabbing; }
 .block:is(:hover,:focus-within,.lifted,.selected) { outline: 2px solid hsl(var(--primary-light)); }
 .block:is(:hover,:focus-within,.lifted,.selected) .edit::after { content: ""; position: absolute; inset: 0; z-index: 1; }
-.caption { color: hsl(var(--primary-text)); }
-.restore { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; font-size: 0.8rem; }
+.caption { color: hsl(var(--link)); }
+.restore { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); font-size: var(--type-meta); }
 </style>

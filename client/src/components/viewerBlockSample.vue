@@ -53,6 +53,8 @@ const groups = computed(() => tagOrder.value.map((key, index) => ({
 </template>
 
 <style scoped>
+/* A miniature of the real blocks, scaled down: its gaps are part of the
+   drawing, not the spacing scale. */
 .sample { pointer-events: none; user-select: none; zoom: 0.8; }
 .commentary-ghost { display: grid; gap: 0.75rem; margin-bottom: 1.25rem; }
 .commentary-ghost i, .sample :deep(:is(.nav-title, .origin-name, .tag-name)::before) {

@@ -162,17 +162,18 @@ function hideBlock() {
 </template>
 
 <style scoped>
-.page-title-row, .toolbar, header { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
-.page-title-row { margin-bottom: 1rem; }
+.page-title-row, .toolbar, header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.page-title-row { margin-bottom: var(--space-4); }
 .segmented button { text-transform: capitalize; }
-.page-subtitle { margin: 0.8rem 0; }
+.page-subtitle { margin: var(--space-3) 0; }
 .preview {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(42%, 16rem, 61%);
-  gap: 0.7rem;
-  padding: 0.7rem;
-  background: hsl(var(--surface-sunken) / 70%);
-  border-radius: calc(var(--radius-s) + 0.7rem);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--fill-track);
+  /* Concentric with the blocks and the stage inside it */
+  border-radius: calc(var(--radius-s) + var(--space-3));
   container-type: inline-size;
   min-width: 0;
 }
@@ -209,11 +210,11 @@ function hideBlock() {
   position: absolute;
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
   background: #100e18aa;
-  border-radius: 2rem;
-  padding: 0.35rem 0.65rem;
-  font-size: 0.8rem;
+  border-radius: 999px;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--type-meta);
   font-weight: 700;
 }
 .stage span { top: 0.65rem; left: 0.65rem; }
@@ -230,14 +231,15 @@ function hideBlock() {
   .preview:not(.below) .stage { position: relative; top: auto; height: 38dvh; }
 }
 .body {
-  padding: 1.25rem;
-  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  /* Text in the card's corner: the padding is at least its radius */
+  padding: var(--radius-m);
+  padding-bottom: max(var(--radius-m), env(safe-area-inset-bottom));
   overflow: auto;
   overscroll-behavior: contain;
 }
-header { margin-bottom: 1rem; }
+header { margin-bottom: var(--space-4); }
 h2, h3 { margin: 0; }
-h3 { font-size: 1rem; }
-.stack { gap: 0.65rem; }
-h3:not(:first-child) { margin-top: 0.75rem; }
+h3 { font-size: var(--type-heading); }
+.stack { gap: var(--space-3); }
+h3:not(:first-child) { margin-top: var(--space-3); }
 </style>
