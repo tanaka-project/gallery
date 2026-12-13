@@ -705,8 +705,10 @@ locked out, another still signs in, success clears the failures).
 **Staging (2026-12-13).** On the Render staging service the session cookie
 carries `Secure`, so `RENDER` is set there. Trusting only the calling proxy
 (`*`) showed the visitor as `10.27.102.5`: a request passes several internal
-Render proxies. Tanaka now trusts the private networks on Render, so the
-visitor is the last public address in `X-Forwarded-For`.
+Render proxies. Trusting only the private networks then showed `::1`: the
+proxy that calls Tanaka is on loopback inside the service, and its headers
+were dropped. Tanaka now trusts loopback and the private networks on Render,
+so the visitor is the last public address in `X-Forwarded-For`.
 
 **Open.** Confirm on staging that the signed-in devices list shows the public
 address, then on production after the release.

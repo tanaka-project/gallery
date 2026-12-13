@@ -24,7 +24,7 @@ func TestTrustedProxies(t *testing.T) {
 		want []string
 	}{
 		{"local", nil, nil},
-		{"render", map[string]string{"RENDER": "true"}, privateNetworks},
+		{"render", map[string]string{"RENDER": "true"}, renderProxies},
 		{"override", map[string]string{"RENDER": "true", "TANAKA_TRUSTED_PROXIES": " 10.0.0.0/8, ,127.0.0.1"}, []string{"10.0.0.0/8", "127.0.0.1"}},
 	} {
 		got := trustedProxies(config.NewEnv(tc.env))

@@ -77,16 +77,17 @@ func behindRender(env *config.Env) bool {
 	return env.String("RENDER", "") != ""
 }
 
-// privateNetworks are the addresses of Render's internal proxies. Render does
-// not publish them, and a request passes several before it reaches Tanaka, so
-// trusting only the calling proxy ("*") left an internal address as the
-// visitor's (10.27.102.5 on staging). With these trusted, the visitor is the
-// last public address in X-Forwarded-For, the one Render's edge added.
-var privateNetworks = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"}
+// renderProxies are the addresses of Render's proxies. Render does not
+// publish them. On staging a request came from a proxy on loopback, which had
+// it from an internal proxy at 10.27.102.5, so trusting only the calling proxy
+// ("*") left the internal address as the visitor's, and trusting only private
+// networks dropped the headers from loopback. With both trusted, the visitor
+// is the last public address in X-Forwarded-For, the one Render's edge added.
+var renderProxies = []string{"127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"}
 
 // trustedProxies names the proxies whose X-Forwarded-* headers give the
 // visitor's address and scheme. On Render the service is reachable only
-// through its proxies, so their private networks are trusted.
+// through its proxies, so loopback and the private networks are trusted.
 // TANAKA_TRUSTED_PROXIES (comma-separated addresses or networks) overrides
 // this.
 func trustedProxies(env *config.Env) []string {
@@ -100,7 +101,7 @@ func trustedProxies(env *config.Env) []string {
 		return proxies
 	}
 	if behindRender(env) {
-		return privateNetworks
+		return renderProxies
 	}
 	return nil
 }
