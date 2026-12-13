@@ -108,7 +108,7 @@ const factsLabel = computed(() => {
   margin-block-start: 0.75rem;
 }
 /* The glass pill keeps its width; the source gives way and loses the start of its domain. */
-.facts-pill { --_fill: hsl(var(--compl) / 45%); flex: none; gap: 0.9rem; padding-inline: 0.9rem 0.7rem; }
+.facts-pill { flex: none; gap: 0.9rem; padding-inline: 0.9rem 0.7rem; }
 .fact { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; }
 .fact-score { color: var(--tag-character); }
 .fact-rating { --chip: var(--rating-safe); color: hsl(var(--chip)); }

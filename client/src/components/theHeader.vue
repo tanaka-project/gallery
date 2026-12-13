@@ -108,7 +108,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <span class="account-avatar"><Avatar /></span>
         {{ authStore.username }}
       </button>
-      <button v-if="!authStore.isLoggedIn" class="button button-icon button-quiet account-chip"
+      <button v-if="!authStore.isLoggedIn" class="button glass button-icon account-chip"
         aria-label="Guest profile and preferences" :aria-expanded="uiState.mode === Mode.Account" @click="toggleUi(Mode.Account)">
         <Icon name="page-preferences" size="1.4rem" />
       </button>
@@ -264,6 +264,9 @@ html.reduce-motion .header-back-leave-to {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
+  /* Neighbours keep a gap from the scale (the guest's glass button beside
+     Sign in) */
+  gap: var(--space-2);
 }
 
 /* The 36px avatar sits 4px inside the 44px chip on every side */
@@ -318,10 +321,6 @@ html.reduce-motion .header-back-leave-to {
   margin-block-start: 0.75rem;
 }
 
-/* The connection icon sits just left of the account, a little apart */
-.auth :deep(.header-sync) {
-  margin-inline-end: 0.35rem;
-}
 
 .account-actions {
   display: grid;
