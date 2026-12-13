@@ -88,7 +88,6 @@ defineEmits<{ 'toggle-original': [] }>()
   width: 1rem;
   height: 1rem;
   flex: none;
-  overflow: hidden;
 }
 .quality-glyph > * { margin: 0; }
 /* A hollow ring for a reduced version, a lit dot for the original. */

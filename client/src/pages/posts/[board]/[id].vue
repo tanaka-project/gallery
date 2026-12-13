@@ -375,10 +375,11 @@ const quality = computed(() => {
   return { state: 'sample', label: 'Preview', size: size(shown?.width, shown?.height) }
 })
 // The label switches between the sample and the original, as the v key does,
-// once the post has an original file of its own.
+// once the post has an original file of its own. It stays a button while a
+// version loads, so the row keeps its size and a click can turn back.
 const qualityToggle = computed(() => {
   const files = post.value?.files
-  return Boolean(quality.value && quality.value.state !== 'loading' && files?.full && files.full !== image.value)
+  return Boolean(quality.value && files?.full && files.full !== image.value)
 })
 
 // The resolution button zooms the stage. Scroll to it only when the picture
