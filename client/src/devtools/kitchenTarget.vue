@@ -1,20 +1,19 @@
 <script setup lang="ts">
-// The target foundations from docs/design-system.md, drawn on the controls
-// kitchen page: type roles, text colours, surface levels, radii and motion.
-// Values are written out here because the new tokens (--link, --danger,
-// --radius-xs) do not exist yet; once they do, this reads the tokens.
+// The foundations from docs/design-system.md, drawn on the controls kitchen
+// page from their tokens: type roles, text colours, surface levels, radii,
+// motion and the newer components.
 import { ref } from 'vue'
 
 const roles = [
-  { id: 'display', sample: 'Page title', size: 'clamp(2rem, 8vw, 2.6rem)', weight: 800, spacing: '-0.01em', spec: '2–2.6rem / 800', use: 'Page titles' },
-  { id: 'title', sample: 'Section title', size: '1.5rem', weight: 800, spec: '1.5rem / 800', use: 'Page sections, dialog titles' },
-  { id: 'heading', sample: 'Card heading', size: '1.1rem', weight: 700, spec: '1.1rem / 700', use: 'Cards, popouts, setting groups' },
-  { id: 'body', sample: 'Body text for comments, wiki and descriptions.', size: '0.9rem', weight: 400, spec: '0.9rem / 400', use: 'Prose (fields stay 1rem)' },
-  { id: 'control-l', sample: 'Button l', size: '0.9rem', weight: 700, spec: '0.9rem / 700', use: 'Size-l controls, row titles' },
-  { id: 'control-m', sample: 'Button m', size: '0.8rem', weight: 700, spec: '0.8rem / 700', use: 'Size-m controls, chips, segmented' },
-  { id: 'control-s', sample: 'Button s', size: '0.75rem', weight: 700, spec: '0.75rem / 700', use: 'Size-s and xs controls, tooltips' },
-  { id: 'meta', sample: 'Meta and help text, 2 hours ago', size: '0.8rem', weight: 600, muted: true, spec: '0.8rem / 600', use: 'Secondary text, help, counts' },
-  { id: 'label', sample: 'Group label', size: '0.7rem', weight: 700, spacing: '0.06em', upper: true, muted: true, spec: '0.7rem / 700 / 0.06em', use: 'Small group labels' }
+  { id: 'display', sample: 'Page title', size: 'var(--type-display)', weight: 800, spacing: '-0.01em', spec: '2–2.6rem / 800', use: 'Page titles' },
+  { id: 'title', sample: 'Section title', size: 'var(--type-title)', weight: 800, spec: '1.5rem / 800', use: 'Page sections, dialog titles' },
+  { id: 'heading', sample: 'Card heading', size: 'var(--type-heading)', weight: 700, spec: '1.1rem / 700', use: 'Cards, popouts, setting groups' },
+  { id: 'body', sample: 'Body text for comments, wiki and descriptions.', size: 'var(--type-body)', weight: 400, spec: '0.9rem / 400', use: 'Prose (fields stay 1rem)' },
+  { id: 'control-l', sample: 'Button l', size: 'var(--type-control-l)', weight: 700, spec: '0.9rem / 700', use: 'Size-l controls, row titles' },
+  { id: 'control-m', sample: 'Button m', size: 'var(--type-control-m)', weight: 700, spec: '0.8rem / 700', use: 'Size-m controls, chips, segmented' },
+  { id: 'control-s', sample: 'Button s', size: 'var(--type-control-s)', weight: 700, spec: '0.75rem / 700', use: 'Size-s and xs controls, tooltips' },
+  { id: 'meta', sample: 'Meta and help text, 2 hours ago', size: 'var(--type-meta)', weight: 600, muted: true, spec: '0.8rem / 600', use: 'Secondary text, help, counts' },
+  { id: 'label', sample: 'Group label', size: 'var(--type-label)', weight: 700, spacing: '0.06em', upper: true, muted: true, spec: '0.7rem / 700 / 0.06em', use: 'Small group labels' }
 ]
 
 const motions = [
@@ -25,7 +24,7 @@ const motions = [
 ]
 const played = ref(false)
 
-// The new controls of phase 3, live.
+// The newer components, live.
 const shape = ref<'original' | 'square'>('original')
 const rating = ref<'off' | 'blur' | 'on'>('on')
 const flag = ref(true)
@@ -37,10 +36,10 @@ const sort = ref<'newest' | 'oldest' | 'score'>('newest')
 
 <template>
   <section id="target" class="target">
-    <h2 class="section-title">Target foundations</h2>
+    <h2 class="section-title">Foundations</h2>
     <p class="target-intro">
-      From docs/design-system.md, agreed in the review of 2026-12-12 and not yet in the app.
-      The controls below this section still show today's state.
+      From docs/design-system.md, drawn from the tokens the app uses. The controls below are the real classes and
+      components.
     </p>
 
     <h3 class="target-label">Type roles</h3>
@@ -55,11 +54,11 @@ const sort = ref<'newest' | 'oldest' | 'score'>('newest')
     <h3 class="target-label">Text colours</h3>
     <div class="target-grid">
       <div class="target-card">
-        <code>--link · 6deg 92% 80%</code>
+        <code>--link</code>
         <p class="sample">Read the <a href="#target" class="t-link">help</a> or open <a href="#target" class="t-link t-underline">Original file</a>.</p>
       </div>
       <div class="target-card" data-spotlight>
-        <code>--danger · 1deg 78% 66%</code>
+        <code>--danger</code>
         <div class="row">
           <button type="button" class="button button-quiet button-m t-danger">Revoke</button>
           <button type="button" class="button button-m t-danger-fill">Delete it</button>
@@ -126,7 +125,7 @@ const sort = ref<'newest' | 'oldest' | 'score'>('newest')
       </span>
     </button>
 
-    <h3 class="target-label">Controls (phase 3)</h3>
+    <h3 class="target-label">Components</h3>
     <div class="target-grid">
       <div class="target-card">
         <code>StateSwitch · s, m, boolean</code>
@@ -240,7 +239,7 @@ const sort = ref<'newest' | 'oldest' | 'score'>('newest')
 }
 
 .t-link {
-  color: hsl(6deg 92% 80%);
+  color: hsl(var(--link));
   font-weight: 700;
   text-decoration: none;
 }
@@ -251,11 +250,11 @@ const sort = ref<'newest' | 'oldest' | 'score'>('newest')
 }
 
 .t-danger {
-  color: hsl(1deg 78% 66%);
+  color: hsl(var(--danger));
 }
 
 .t-danger-fill {
-  --_fill: hsl(1deg 78% 66%);
+  --_fill: hsl(var(--danger));
   color: #fff;
 }
 

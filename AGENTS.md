@@ -51,7 +51,7 @@
 - Follow [docs/design-system.md](docs/design-system.md) for every control,
   colour, type size, spacing, radius, surface and motion in the client. Its
   rules are binding; a place that must break one becomes a named exception
-  there first. `/kitchen/controls` shows each control today and its target.
+  there first. `/kitchen/controls` shows each control as the system defines it, drawn from the real classes and components.
 - Keep nested rounded shapes concentric. An outer shape's corner radius is the
   inner shape's radius plus the gap between them (a field around a 1.85rem
   round button set 0.25rem in has a radius of 0.925rem + 0.25rem), and the gap
