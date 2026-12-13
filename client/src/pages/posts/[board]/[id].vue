@@ -1410,6 +1410,7 @@ useShortcuts({
   </article>
 </template>
 
+<style scoped src="@/components/zoomDialOverlay.css"></style>
 <style scoped>
 .post-detail {
   overflow-anchor: none;
@@ -1534,60 +1535,6 @@ useShortcuts({
   font-variant-numeric: tabular-nums;
 }
 .zoom-readout.is-native { color: hsl(48deg 100% 88%); }
-/* The dial's shade is a sibling of the image, not part of the dial: blend
-   modes only mix within the nearest stacking context, and the dial's anchor
-   makes its own (translate, and scale and opacity while it fades). Here the
-   shade multiplies the picture darker, keeping its texture and hue, and the
-   lit strokes screen onto it like light. The shade is a soft band along the
-   arc only: a ring around the arc's centre, strongest on the arc and cut off
-   there, so nothing inside the arc's circle darkens, fading outward past the
-   labels; a conic mask trims it to the dial's ±52° window and fades it toward
-   its ends. The glass readout needs none. */
-.zoom-dial-shade {
-  --_shade: var(--compl-background);
-  position: absolute;
-  z-index: 2;
-  width: calc(var(--dial-radius) * 2 + 170px);
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  background: radial-gradient(circle closest-side,
-    transparent calc(var(--dial-radius) - 0.5px),
-    hsl(var(--_shade) / 78%) var(--dial-radius),
-    hsl(var(--_shade) / 64%) calc(var(--dial-radius) + 14px),
-    hsl(var(--_shade) / 40%) calc(var(--dial-radius) + 34px),
-    hsl(var(--_shade) / 17%) calc(var(--dial-radius) + 56px),
-    hsl(var(--_shade) / 5%) calc(var(--dial-radius) + 72px),
-    transparent calc(var(--dial-radius) + 82px));
-  -webkit-mask: conic-gradient(from 116deg, transparent, #000 30deg, #000 98deg, transparent 128deg);
-  mask: conic-gradient(from 116deg, transparent, #000 30deg, #000 98deg, transparent 128deg);
-  mix-blend-mode: multiply;
-  pointer-events: none;
-}
-.zoom-dial-anchor {
-  position: absolute;
-  z-index: 2;
-  translate: -50% 0;
-  mix-blend-mode: screen;
-  pointer-events: none;
-}
-/* The readout is ordinary glass over the picture, outside the HUD's blend. */
-.zoom-dial-readout {
-  position: absolute;
-  z-index: 2;
-  translate: -50% -50%;
-  min-width: 3.1rem;
-  padding: 0.15rem 0.45rem;
-  border-radius: 999px;
-  background: var(--_fill);
-  box-shadow: inset 0 1px 0 var(--_hi), inset 0 0 0 1px var(--_rim);
-  font-size: 0.9rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  pointer-events: none;
-}
-.zoom-dial-readout.is-native { color: hsl(48deg 100% 88%); }
 .dial-readout-enter-active { transition: opacity var(--dur-snap) var(--ease-out-soft), scale var(--dur-glide) var(--ease-out-soft); }
 .dial-readout-leave-active { transition: opacity 200ms ease-in 250ms, scale 200ms ease-in 250ms; }
 .dial-readout-enter-from, .dial-readout-leave-to { opacity: 0; scale: 0.8; }

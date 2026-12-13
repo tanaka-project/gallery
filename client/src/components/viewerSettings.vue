@@ -10,6 +10,7 @@ import { controls } from '@/modules/controls'
 import { settingsLink, useSettingsPath } from '@/modules/settingsNavigation'
 import { useRouter } from 'vue-router'
 import { tagCategories } from '@/modules/tagCategories'
+import ZoomDial, { dialLayout, readoutOf } from './zoomDial.vue'
 import ViewerOrder from './viewerOrder.vue'
 import sample from '@/assets/tanaka.webp'
 import { ambientGlow } from '@/modules/ambient'
@@ -47,7 +48,14 @@ watch(() => intensity.value > 0, enabled => {
     ambientGlow(sample).then(value => { ambient.value = value }).catch(() => { /* Keep the dark stage. */ })
   }
 }, { immediate: true })
-const mobile = ref(useMediaQuery('(max-width: 800px)').value)
+const device = ref<'Mobile' | 'Desktop'>(useMediaQuery('(max-width: 800px)').value ? 'Mobile' : 'Desktop')
+const mobile = computed(() => device.value === 'Mobile')
+const dialScale = 1.5
+const dialPosition = {
+  '--dial-radius': dialLayout.radius + 'px',
+  '--dial-hub': dialLayout.hub + 'px',
+  '--dial-width': dialLayout.width + 'px'
+}
 const confirming = ref(false)
 const card = ref<InstanceType<typeof FloatingCard>>()
 const preview = ref<HTMLElement>()
@@ -89,28 +97,34 @@ function hideBlock() {
   <section aria-label="Post viewer" :class="{ editing: panel }">
     <div class="page-title-row">
       <h2 class="section-title">Post viewer</h2>
-      <button v-if="!confirming" class="button button-m button-quiet" @click="confirming = true">Reset viewer</button>
+      <div class="field field-m">
+        Preview for
+        <PreferenceChoice v-model="device" label="Preview for" :options="['Desktop', 'Mobile'] as const" />
+      </div>
+    </div>
+    <div class="toolbar">
+      <div v-if="!mobile" class="field field-m">
+        Information panel position
+        <PreferenceChoice v-model="infoSide" label="Information panel position" :options="sides"
+          :labels="{ left: 'Left', right: 'Right', below: 'Below' }" />
+      </div>
+      <p class="page-subtitle">Select to edit. Drag to reorder.</p>
+      <button v-if="!confirming" class="button button-m button-quiet button-danger" @click="confirming = true">Reset viewer</button>
       <div v-else class="row">
         <button class="button button-m" @click="confirming = false">Cancel</button>
         <button class="button button-m button-danger" @click="resetPostViewer(); confirming = false">Reset</button>
       </div>
     </div>
-
-    <div class="toolbar">
-      <div v-thumb class="segmented segmented-s" role="radiogroup" aria-label="Preview device">
-        <button v-for="name in ['Desktop', 'Mobile']" :key="name" role="radio" :aria-checked="mobile === (name === 'Mobile')" @click="mobile = name === 'Mobile'">{{ name }}</button>
-      </div>
-      <div v-if="!mobile" v-thumb class="segmented segmented-s" role="radiogroup" aria-label="Information position">
-        <button v-for="side in sides" :key="side" role="radio" :aria-checked="infoSide === side" @click="infoSide = side">{{ side }}</button>
-      </div>
-    </div>
-    <p class="page-subtitle">Select a block to edit it. Drag the handles to reorder blocks on both devices.</p>
     <div ref="preview" class="preview" :class="[mobile ? 'below' : infoSide, { mobile }]">
       <button class="stage" data-block="stage" :class="{ selected: panel === 'stage' }" aria-label="Edit Stage" @click="edit('stage')">
         <i v-if="intensity" class="ambient" :style="{ background: ambient, opacity: intensity / 100 }" />
         <img :src="sample" alt="">
-        <span>Stage <Icon name="page-preferences" size="1rem" /></span>
-        <small v-if="zoomDial">100%</small>
+        <span class="stage-label">Stage <Icon name="page-preferences" size="1rem" /></span>
+        <span v-if="zoomDial" class="sample-dial" :style="dialPosition" aria-hidden="true">
+          <span class="zoom-dial-shade" />
+          <span class="zoom-dial-anchor"><ZoomDial :scale="dialScale" :max="8" /></span>
+          <span class="glass zoom-dial-readout">{{ readoutOf(dialScale).text }}</span>
+        </span>
       </button>
       <ViewerBlockList :labels="labels" :selected="panel" @edit="edit" />
     </div>
@@ -194,11 +208,15 @@ function hideBlock() {
   </section>
 </template>
 
+<style scoped src="./zoomDialOverlay.css"></style>
 <style scoped>
 .page-title-row, .toolbar, header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
 .page-title-row { margin-bottom: var(--space-4); }
-.segmented button { text-transform: capitalize; }
-.page-subtitle { margin: var(--space-3) 0; }
+.toolbar { align-items: center; margin-bottom: var(--space-3); }
+.toolbar > :last-child { margin-left: auto; }
+.page-subtitle { margin: 0; flex: 1 1 9rem; }
+.toolbar:has(.field) .page-subtitle { order: 1; flex-basis: 100%; }
+.toolbar:has(.field) > :last-child { align-self: end; }
 .preview {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(42%, 16rem, 61%);
@@ -215,6 +233,7 @@ function hideBlock() {
 .below { grid-template-columns: minmax(0, 1fr); }
 .mobile { max-width: 25rem; margin-inline: auto; }
 .stage {
+  container-type: inline-size;
   display: grid;
   place-items: center;
   position: relative;
@@ -235,10 +254,10 @@ function hideBlock() {
   z-index: -1;
 }
 @container (max-width: 30rem) {
-  .preview:not(.mobile, .below) .stage span { font-size: 0; gap: 0; }
+  .preview:not(.mobile, .below) .stage-label { font-size: 0; gap: 0; }
   .preview:not(.mobile, .below) .stage { min-width: 0; padding: 0; }
 }
-.stage span, .stage small {
+.stage-label {
   position: absolute;
   display: flex;
   align-items: center;
@@ -249,8 +268,16 @@ function hideBlock() {
   font-size: var(--type-meta);
   font-weight: 700;
 }
-.stage span { top: 0.65rem; left: 0.65rem; }
-.stage small { bottom: 0.65rem; right: 0.65rem; }
+.stage-label { top: 0.65rem; left: 0.65rem; }
+.sample-dial {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  scale: min(1, 100cqi / var(--dial-width));
+}
+.sample-dial > span { left: 0; top: 0; }
+.sample-dial > .zoom-dial-shade { top: calc(-1 * var(--dial-hub)); }
 .preview:not(.below) .stage {
   position: sticky;
   top: calc(var(--header-height) + 1rem);

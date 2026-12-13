@@ -16,6 +16,10 @@ const post: Post = {
   dimensions: { width: 1200, height: 1200 },
   tagCount: { all: 0 }, tags: { all: [] }
 }
+// The expanded sample shows the vote breakdown in place of the total.
+const factsPost = computed(() => factsMode.value === 'always'
+  ? { ...post, votes: { ...post.votes, score: Number.NaN } }
+  : post)
 const family = {
   complete: true, siblings: [],
   children: [1, 2, 3].map(offset => ({ ...post, id: post.id + offset, hasChildren: false }))
@@ -41,7 +45,7 @@ const groups = computed(() => tagOrder.value.map((key, index) => ({
         <i v-for="line in commentaryOpen ? 7 : 4" :key="line" />
       </div>
       <PostInfoOrigin :post-id="post.id" board-name="Example board" />
-      <PostInfoFacts :post="post" :mode="factsMode" />
+      <PostInfoFacts :post="factsPost" :mode="factsMode" />
     </template>
     <template v-else-if="id === 'relations'">
       <PostRelations :post="post" board-key="preview" :preset="family" :mode="relationsMode" />
