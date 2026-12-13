@@ -87,9 +87,23 @@ nav {
   border-radius: 999px;
 }
 .icon { width: 1.4rem; height: 1.4rem; }
-.content :deep(section > .section-title:first-child) { margin-top: 0.5rem; }
+/* The sun identifies the section beside the menu. Keep its heading for
+   screen readers and leave nested dialog and card headings visible. */
+@media (width > 1024px) {
+  .content > section :deep(> .section-title),
+  .content > section :deep(> .page-title-row > .section-title) {
+    position: absolute;
+    clip-path: inset(50%);
+    margin: 0;
+  }
+  .content > section :deep(> .page-title-row),
+  .content > section :deep(> .section-title + :is(h3, .panel)) {
+    margin-top: var(--space-2);
+  }
+}
 
 @media (max-width: 1024px) {
+  .content :deep(section > .section-title:first-child) { margin-top: var(--space-2); }
   .preferences { grid-template-columns: minmax(0, 1fr); }
   nav { position: relative; top: 0; }
   .nav-link { min-height: 3.25rem; font-size: var(--type-heading); }
