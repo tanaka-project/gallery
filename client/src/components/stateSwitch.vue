@@ -60,7 +60,7 @@ function navigate(event: KeyboardEvent) {
     role="radiogroup"
     :aria-label="label"
     :aria-labelledby="labelledby"
-    :style="{ '--state-index': index, '--state-chars': chars }"
+    :style="{ '--state-index': index, '--state-chars': chars, '--state-count': options.length }"
     @keydown="navigate"
   >
     <span class="seg-thumb is-placed state-thumb" aria-hidden="true" />
@@ -96,9 +96,17 @@ function navigate(event: KeyboardEvent) {
   --state-gap: var(--space-1);
   --state-wide: calc(var(--state-narrow) + 0.3rem + var(--state-chars) * 1ch);
   flex: none;
+  /* The track's width is fixed by the count, not summed from the resizing
+     buttons: Safari does not always step the growing and the shrinking
+     button in the same frame, and the track would twitch with them. */
+  box-sizing: border-box;
+  width: calc(var(--state-count) * var(--state-narrow) + var(--state-wide) - var(--state-narrow) + (var(--state-count) + 1) * var(--state-gap));
   gap: var(--state-gap);
   padding: var(--state-gap);
   font-size: var(--type-control-s);
+  /* The buttons' weight, so 1ch is one width for the track, the thumb and
+     the buttons alike. */
+  font-weight: 700;
 }
 
 .state-switch-m {
