@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { hoverDelay } from '@/modules/controls'
+import { controls, holdDelay, hoverDelay } from '@/modules/controls'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { Fidelity, CensorCriteria } from '@/types/common'
@@ -97,8 +97,24 @@ watch(restingOn, (resting) => {
 function restStart(event: PointerEvent) {
   restEnd()
   if (event.pointerType === 'touch' || !isCensored.value) return
+  if (controls.value.mouseReveal !== 'Hover') return
   revealTimer = setTimeout(() => { revealHover.value = true }, hoverDelay.value)
   restTimer = setTimeout(() => { restingOn.value = true }, 250)
+}
+let suppressClick = false
+function holdStart(event: PointerEvent) {
+  suppressClick = false
+  if (controls.value.mouseReveal !== 'Hold' || event.button !== 0 || event.pointerType !== 'mouse' || !isCensored.value) return
+  restEnd()
+  revealTimer = setTimeout(() => {
+    restingOn.value = revealHover.value = suppressClick = true
+  }, holdDelay.value)
+}
+function guardHold(event: MouseEvent) {
+  if (!suppressClick || !event.detail) return
+  suppressClick = false
+  event.preventDefault()
+  event.stopImmediatePropagation()
 }
 function restEnd() {
   clearTimeout(revealTimer)
@@ -143,7 +159,7 @@ const GHOST_ROWS = 14
 const GHOST_ITEMS = 12
 const ghostRows = computed(() => {
   const tags = props.data.tags
-  if (!tags) return []
+  if (!controls.value.tagBackdrop || !tags) return []
   const seen = new Set<string>()
   const pool: { name: string; kind: 'artist' | 'copyright' | 'character' | 'general' }[] = []
   for (const kind of ['artist', 'copyright', 'character', 'general'] as const) {
@@ -185,6 +201,10 @@ const aspect = computed(() => {
       :class="{ 'reveal-hover': revealHover }"
       :style="{ aspectRatio: aspect }"
       @click="props.href ? undefined : props.navigate ? props.navigate($event) : navigate($event)"
+      @click.capture="guardHold"
+      @pointerdown="holdStart"
+      @pointerup="controls.mouseReveal === 'Hold' && restEnd()"
+      @pointercancel="restEnd"
       @pointerenter="restStart"
       @pointerleave="restEnd"
     >

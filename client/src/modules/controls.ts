@@ -16,6 +16,8 @@ interface Controls {
   doubleTap: ImageAction | 'favorite'
   hold: 'nothing' | 'preview' | 'system menu'
   holdTime: Duration
+  mouseReveal: 'Off' | 'Hold' | 'Hover'
+  tagBackdrop: boolean
   reveal: boolean
   resize: boolean
   reshape: boolean
@@ -25,7 +27,7 @@ export const controls = useLocalStorage<Controls>('tanaka-controls', {
   keyboard: true, singleKeys: true, hints: true, timeout: 'normal',
   hover: 'normal', click: 'zoom', sensitivity: 100, trackpad: true,
   pull: true, doubleTap: 'zoom', hold: 'preview', holdTime: 'normal',
-  reveal: true, resize: true, reshape: true
+  mouseReveal: 'Hover', tagBackdrop: true, reveal: true, resize: true, reshape: true
 }, { mergeDefaults: true })
 
 export const hoverDelay = computed(() => ({ short: 250, normal: 520, long: 900 })[controls.value.hover])

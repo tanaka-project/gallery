@@ -1,3 +1,4 @@
+import { useLocalStorage } from '@vueuse/core'
 import { boardLabel as labelFor, defaultBoard, everywhereId, galleryLink, postLink, validBoardKey } from '@/modules/boards'
 import { useAuthStore } from '@/stores/auth'
 import { displayTag, parseRatings, parseTagQuery, ratingOptions, searchFilterParams, searchFilters, searchSortOptions } from '@/modules/searchQuery'
@@ -85,11 +86,14 @@ export async function loadActivity() {
   return tanakaRequest<Activity>('/activity')
 }
 
+export const historySettings = useLocalStorage('tanaka-recents', { post: true, search: true }, { mergeDefaults: true })
+
 export function recordActivity(activity: SavedSearch | ViewedPost) {
+  if (!historySettings.value[activity.kind]) return
   const auth = useAuthStore()
   const originalUser = auth.user?.id
   const pending = auth.ensureSession().then(async () => {
-    if (!auth.user || (originalUser !== undefined && originalUser !== auth.user.id)) return
+    if (!historySettings.value[activity.kind] || !auth.user || (originalUser !== undefined && originalUser !== auth.user.id)) return
     await tanakaRequest('/activity', 'POST', activity, auth.csrfToken).catch(() => {})
   }).finally(() => { pendingActivity.delete(pending) })
   pendingActivity.add(pending)

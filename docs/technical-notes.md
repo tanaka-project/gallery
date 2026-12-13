@@ -1888,6 +1888,24 @@ button.
 
 ## Preferences (2026-12-11)
 
+**Preferences overview (2026-12-13).** Content and Privacy load separately.
+Data & storage keeps the old `#offline` link and media store. The existing
+offline modes still govern media copies only. Clearing images now asks for
+confirmation. Adding a board uses a native dialog and the existing catalog
+and detection flow. The first configured board remains the search default.
+Sections marked Planned contain no working controls.
+
+Mouse reveal defaults to Hover. Hold reuses the long-press duration,
+temporarily reveals a blurred tile and consumes the click on release.
+Touch reveal remains in Controls. Disabling the missing-image tag background
+skips generation of its rows. The two device-local Recents choices gate
+automatic activity writes for all accounts in this browser. They leave
+previous history, explicit pins, browser history and media storage alone.
+
+Tested the settings layouts at 1340 px and simulated touch at 390 and 320 px
+in Chrome, plus mouse hold on fixture tiles. No signed-in board, vault or
+activity writes, physical device or Safari checks.
+
 **Controls (2026-12-12).** The live editor replaces the temporary prototype.
 Desktop opens Keyboard and mobile opens Touch. Mouse & trackpad and Touch
 load independently of the editor. The shared link format is

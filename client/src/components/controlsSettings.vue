@@ -56,7 +56,7 @@ const wheel = computed({
       <ShortcutEditor />
     </template>
     <div v-else-if="active === 'mouse'" class="card">
-      <SettingRow name="hover" label="Hover delay" :help="'Wait ' + hoverDelay + ' ms before showing details or revealing blurred previews.'">
+      <SettingRow name="hover" label="Hover delay" :help="'Wait ' + hoverDelay + ' ms before showing details or revealing thumbnails on hover.'">
         <PreferenceChoice v-model="controls.hover" label="Hover delay" :options="durations" />
       </SettingRow>
       <SettingRow name="click" label="Click image" help="Zoom cycles through original size, magnification and fit. Full size toggles between original size and fit.">

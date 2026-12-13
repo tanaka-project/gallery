@@ -44,7 +44,7 @@ function navigate(event: KeyboardEvent) {
 <template>
   <StateSwitch v-if="onOff" v-model="model" :options="onOff" :label="label" size="m" />
   <div v-else v-thumb class="segmented" role="radiogroup" :aria-label="label" @keydown="navigate">
-    <button v-for="value in options" :key="String(value)" role="radio" :aria-checked="model === value"
+    <button v-for="value in options" type="button" :key="String(value)" role="radio" :aria-checked="model === value"
       :tabindex="model === value ? 0 : -1" @click="model = value">
       {{ caption(value) }}
     </button>

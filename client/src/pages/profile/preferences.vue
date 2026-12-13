@@ -12,6 +12,8 @@ import { useRoute } from 'vue-router'
 
 const InterfaceSettings = defineAsyncComponent(() => import('@/components/interfaceSettings.vue'))
 const ViewerSettings = defineAsyncComponent(() => import('@/components/viewerSettings.vue'))
+const ContentSettings = defineAsyncComponent(() => import('@/components/contentSettings.vue'))
+const PrivacySettings = defineAsyncComponent(() => import('@/components/privacySettings.vue'))
 const BoardSettings = defineAsyncComponent(() => import('@/components/boardSettings.vue'))
 const OfflineSettings = defineAsyncComponent(() => import('@/components/offlineSettings.vue'))
 const ControlsSettings = defineAsyncComponent(() => import('@/components/controlsSettings.vue'))
@@ -22,8 +24,10 @@ const sections = [
   { hash: '#interface', label: 'Interface', icon: 'preferences-interface' },
   { hash: '#controls', label: 'Controls', icon: 'preferences-controls' },
   { hash: '#viewer', label: 'Post viewer', icon: 'page-posts' },
+  { hash: '#content', label: 'Content & filters', icon: 'preferences-content' },
   { hash: '#boards', label: 'Boards & accounts', icon: 'page-boards' },
-  { hash: '#offline', label: 'Offline', icon: 'page-storage' }
+  { hash: '#offline', label: 'Data & storage', icon: 'page-storage' },
+  { hash: '#privacy', label: 'Privacy & security', icon: 'preferences-privacy' }
 ]
 const selected = computed(() => sections.find(item => item.hash === route.hash.split('/')[0]))
 const current = computed(() => selected.value ?? sections[0])
@@ -49,6 +53,8 @@ const current = computed(() => selected.value ?? sections[0])
       <InterfaceSettings v-if="current.hash === '#interface'" />
       <ControlsSettings v-else-if="current.hash === '#controls'" />
       <ViewerSettings v-else-if="current.hash === '#viewer'" />
+      <ContentSettings v-else-if="current.hash === '#content'" />
+      <PrivacySettings v-else-if="current.hash === '#privacy'" />
       <BoardSettings v-else-if="current.hash === '#boards'" />
       <OfflineSettings v-else />
     </div>
@@ -62,6 +68,7 @@ const current = computed(() => selected.value ?? sections[0])
   column-gap: var(--space-6);
   align-items: start;
 }
+.content > :is(#boards, #offline, .preferences-panel) { max-width: 48rem; }
 .page-header { grid-column: 1 / -1; }
 nav {
   display: grid;
@@ -81,7 +88,7 @@ nav {
 }
 .icon { width: 1.4rem; height: 1.4rem; }
 .content :deep(section > .section-title:first-child) { margin-top: 0.5rem; }
-.content > :is(#boards, #offline) { max-width: 40rem; }
+
 @media (max-width: 1024px) {
   .preferences { grid-template-columns: minmax(0, 1fr); }
   nav { position: relative; top: 0; }
