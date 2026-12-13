@@ -41,11 +41,27 @@ the user's approval.
 - **HTTP boards stay allowed, at the user's own risk.** Connecting an account
   on an `http://` board shows a one-time warning that the password or key
   travels unencrypted.
-- **Board credentials in URLs.** The board receives these credentials anyway.
-  A query string mostly exposes them to logs along the way and to the client's
-  own surfaces. Writes move the credentials into a form body. Reads keep them
-  in the query because of CORS (Danbooru's Cloudflare protection rules out the
-  relay), and an audit makes sure those URLs never leak (see step 3).
+- **Board credentials in URLs (decided 2026-12-13).** Danbooru requests keep
+  `login`/`api_key` in the query, reads and writes, sent straight from the
+  browser. This is an accepted risk:
+  - Cloudflare ends TLS and the board is the credential's owner, so an
+    `Authorization` header would hide the key only from their access logs,
+    from parties who receive it anyway.
+  - The client's own surfaces are audited (step 3).
+  - The alternatives cost more. Danbooru reads credentials only from the query
+    or the header, and a cross-origin header needs a preflight that fails
+    under a Cloudflare challenge.
+  - Sending account requests through the server with Basic auth would work
+    for danbooru and testbooru from Render (checked on staging), but not for
+    safebooru, which challenges every non-browser client. It would let the
+    server see every key in plaintext, against the vault's model. It would
+    break keys restricted to the user's IP addresses, share Render's address
+    for Danbooru's rate limits, and leave two request modes.
+  - The user's lever is the key itself: only the permissions Tanaka lists,
+    and an IP restriction where it suits them.
+
+  Moebooru account requests already go through the server, which sends
+  writes as a form body.
 
 ## Findings in the current code
 
@@ -61,7 +77,7 @@ addresses each one.
 | F5 | The 400-day remember cookie starts a session straight from `guard.load`. If 2FA were only checked in `loginAccount`, the cookie would skip it. | framework `auth/guard.go` | 4 |
 | F6 | No re-authentication window: `confirmPassword` answers `{confirmed: true}` and records nothing. | `server/accounts.go` | 4 |
 | F7 | No way to sign out other devices, change or reset the password, or verify an email. | — | 2, 11 |
-| F8 | The Danbooru `api_key` goes in the query string on every signed read and write. | `client/src/modules/boardAccounts.ts` `danbooruUrl`, `safebooru.ts` `DanbooruBoard.requestPath` | 3 |
+| F8 | The Danbooru `api_key` goes in the query string on every signed read and write. Accepted; see Decisions. | `client/src/modules/boardAccounts.ts` `danbooruUrl`, `safebooru.ts` `DanbooruBoard.requestPath` | 3 |
 | F9 | The Moebooru `password_hash` goes in the query string, on the server and on the client. It is SHA-1 with the board's static salt, so it works like the password. | `server/board_accounts.go` `boardAccount.call`, `safebooru.ts` `MoebooruBoard.requestPath` | 3 |
 | F10 | The vault key stays in IndexedDB after the session expires or the server invalidates it. Only an explicit sign-out deletes it. | `client/src/modules/vault.ts`, `stores/auth.ts` | 2 |
 | F11 | Registration reveals whether an email is taken (409). | `server/accounts.go` | 11 |

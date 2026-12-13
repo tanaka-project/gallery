@@ -764,6 +764,16 @@ boards.
 refuse a vote whose credentials are in the URL. `npm run typecheck` and
 `npm run build` pass.
 
+**Relay and User-Agent (2026-12-13).** Danbooru answers API clients with a
+custom User-Agent (danbooru/danbooru#5455). Tanaka's server sends
+`Tanaka/1.0 (image board browser)`. From a residential address, `/posts.json`
+returned JSON on danbooru and testbooru for that agent and for
+`Go-http-client`, a challenge for a browser agent on danbooru, and a
+challenge on safebooru for every agent. On Render staging the relay returned
+JSON for danbooru and testbooru and was refused by safebooru. Account
+requests still go straight from the browser (see the decision in
+security.md).
+
 **Open.** A Moebooru favorite vote on a real board, with the user's approval.
 
 ## Board requests, challenges, and authentication
