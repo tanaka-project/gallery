@@ -30,6 +30,7 @@ const router = useRouter()
 const uiState = useUiStore()
 const auth = useAuthStore()
 const fieldId = useId()
+const shineId = `${useId()}-shine`
 const formId = fieldId + '-form'
 const listId = fieldId + '-suggestions'
 const field = ref<HTMLInputElement>()
@@ -675,7 +676,19 @@ async function search() {
       <button type="submit" :form="formId" class="button button-quiet button-icon search-submit" aria-label="Search" data-tip="Search" data-shortcut="submit">
         <!-- The lens of assets/search/submit.svg, one flat colour so it can
              turn white with the glow -->
-        <svg width="36.7" height="36.7" viewBox="0 0 36.7077 36.7065" fill="none" aria-hidden="true">
+        <svg width="36.7" height="36.7" viewBox="0 0 36.7077 36.7065" fill="none" aria-hidden="true" :style="{ '--shine': `url(#${shineId})` }">
+          <!-- While the search would change, a diagonal glint runs through
+               the lens in a loop, with the glow's pulse -->
+          <defs>
+            <linearGradient :id="shineId" gradientUnits="userSpaceOnUse" x1="4" y1="4" x2="30" y2="30">
+              <stop offset="0" stop-color="currentColor" />
+              <stop offset="0.38" stop-color="currentColor" />
+              <stop offset="0.5" stop-color="#fff" />
+              <stop offset="0.62" stop-color="currentColor" />
+              <stop offset="1" stop-color="currentColor" />
+              <animateTransform attributeName="gradientTransform" type="translate" values="-30 -30; 30 30" dur="2.4s" repeatCount="indefinite" />
+            </linearGradient>
+          </defs>
           <path d="M28 24L23.514 19.506L28 24ZM26 13.5C26 15.7543 25.1045 17.9163 23.5104 19.5104C21.9163 21.1045 19.7543 22 17.5 22C15.2457 22 13.0837 21.1045 11.4896 19.5104C9.89553 17.9163 9 15.7543 9 13.5C9 11.2457 9.89553 9.08365 11.4896 7.48959C13.0837 5.89553 15.2457 5 17.5 5C19.7543 5 21.9163 5.89553 23.5104 7.48959C25.1045 9.08365 26 11.2457 26 13.5V13.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
         </svg>
       </button>
@@ -1068,6 +1081,8 @@ async function search() {
   .tag-input .search-submit:hover { color: #fff; }
 }
 .tag-input .search-submit:active { color: #fff; }
+.tag-input.is-stale .search-submit:not(:hover, :active) path { stroke: var(--shine); }
+html.reduce-motion .tag-input.is-stale .search-submit path { stroke: currentColor; }
 .tag-input.is-stale {
   background:
     var(--aim-glow),
