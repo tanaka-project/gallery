@@ -37,8 +37,9 @@ function aim(el: HTMLElement, x: number, y: number) {
 }
 
 // Elements marked [data-near] learn how close the pointer is, as --near from
-// 0 (NEAR_REACH away or more) to 1 (on it), measured to the centre of the
-// descendant the attribute names, or of the element itself. The search
+// 0 (NEAR_REACH away or more) to 1 (on its edge), measured to the round
+// descendant the attribute names, or to the element itself. The curve is
+// cubic, so most of the rise comes only close in. The search
 // button's glow swells by it as the pointer comes.
 const NEAR_REACH = 180
 let nearFrom: HTMLElement[] = []
@@ -48,8 +49,8 @@ function approach(x: number, y: number) {
     const centre = (el.dataset.near && el.querySelector(el.dataset.near)) || el
     const rect = centre.getBoundingClientRect()
     if (!rect.width) continue
-    const distance = Math.hypot(x - (rect.left + rect.width / 2), y - (rect.top + rect.height / 2))
-    const near = Math.max(0, 1 - distance / NEAR_REACH) ** 2
+    const distance = Math.max(0, Math.hypot(x - (rect.left + rect.width / 2), y - (rect.top + rect.height / 2)) - rect.width / 2)
+    const near = Math.max(0, 1 - distance / NEAR_REACH) ** 3
     el.style.setProperty('--near', near.toFixed(3))
     if (!nearFrom.includes(el)) nearFrom.push(el)
   }

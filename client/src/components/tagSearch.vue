@@ -1034,20 +1034,21 @@ async function search() {
      would fight the lens's handle; the glow under it swells instead. */
   --aim-glow: radial-gradient(
     circle at var(--stale-x) 50%,
-    hsl(var(--primary-light) / calc(var(--aim) * 0.55)) 0,
-    hsl(var(--primary-light) / calc(var(--aim) * 0.2)) 1.6rem,
-    transparent 3.25rem
+    hsl(var(--primary-light) / var(--aim)) 0,
+    hsl(var(--primary-light) / calc(var(--aim) * 0.85)) 1.1rem,
+    hsl(var(--primary-light) / calc(var(--aim) * 0.3)) 2.2rem,
+    transparent 3.75rem
   );
   background: var(--aim-glow), hsl(var(--neutral-light));
   /* The glow grows with the pointer's approach (--near, set by the
      spotlight) up to most of its hover strength. */
-  --aim: calc(var(--near, 0) * 0.7);
+  --aim: var(--near, 0);
   transition: --aim var(--dur-snap) var(--ease-out-soft), outline-color var(--dur-snap);
 }
 @media (hover: hover) {
   .tag-input:has(> .search-submit:hover) { --aim: 1; }
 }
-.tag-input:has(> .search-submit:active) { --aim: 1.5; }
+.tag-input:has(> .search-submit:active) { --aim: 1; }
 .tag-input .search-submit {
   --light-r: 0px;
 }
@@ -1055,6 +1056,14 @@ async function search() {
   --_layer: transparent;
   --_halo: transparent;
 }
+/* At full glow the lens turns white on the orange. */
+.search-submit img {
+  transition: filter var(--dur-snap) var(--ease-out-soft);
+}
+@media (hover: hover) {
+  .search-submit:hover img { filter: brightness(0) invert(1); }
+}
+.search-submit:active img { filter: brightness(0) invert(1); }
 .tag-input.is-stale {
   background:
     var(--aim-glow),
