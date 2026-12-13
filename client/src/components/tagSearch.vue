@@ -695,9 +695,8 @@ async function search() {
     </div>
     </Teleport>
 
-    <!-- The glass sits on a box that does not scroll; the list scrolls inside
-         it. A scroller that carries its own backdrop filter can paint the
-         sharp content under it beside the blurred copy. -->
+    <!-- The surface sits on a box that does not scroll; the list scrolls
+         inside it, clipped to its corners. -->
     <div v-if="historyOpen || expanded" class="suggestion-glass">
     <div v-if="historyOpen" ref="historyList" class="tag-suggestions">
       <ul :id="listId" role="listbox" aria-label="Recent searches">
@@ -1163,9 +1162,10 @@ html.reduce-motion .tag-input.is-stale {
   max-height: min(15rem, 40vh);
   overflow: hidden;
   border-radius: var(--radius-m);
-  background: var(--fill-glass);
-  -webkit-backdrop-filter: var(--popout-filter);
-  backdrop-filter: var(--popout-filter);
+  /* Solid, a named exception to "floating is glass": the blur here painted a
+     sharp copy of the controls under it in Chromium, and over the search
+     panel's own controls glass adds nothing. */
+  background: hsl(var(--surface-raised));
 }
 
 .tag-suggestions {

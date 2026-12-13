@@ -244,7 +244,8 @@ consistency matters and leaves room for layouts that are one of a kind.
   removed. Parked by the user on 2026-12-12.
   Tried on 2026-12-13: the glass moved to a box that does not scroll
   (`.suggestion-glass`), the list scrolls inside it. Waiting for the user's
-  check, since it never reproduced here.
+  check, since it never reproduced here. It did not help (Chrome and
+  Canary); the list is now solid `--surface-raised`, a named exception.
 - Switching between the sample and the original sometimes moves the picture
   on the stage: the two files do not always share a framing or aspect ratio,
   so the fitted image lands elsewhere. Seen by the user on 2026-12-13 while
