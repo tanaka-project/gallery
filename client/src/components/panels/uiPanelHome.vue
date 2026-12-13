@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAuthStore } from '@/stores/auth'
-import { useUiStore } from '@/stores/ui'
+import { Mode, useUiStore } from '@/stores/ui'
 import { useSignOut } from '@/modules/signOut'
 import { attention } from '@/modules/offlineStatus'
 
@@ -12,7 +12,11 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
 <template>
   <div class="home-panel">
-    <div v-if="authStore.isLoggedIn" class="home-topbar home-topbar-floating">
+    <!-- Help and Sign Out flank the avatar parked at the top of the expanded
+         sheet. They live in the chrome beside it, so they stay there while
+         the sheet scrolls under them. -->
+    <Teleport defer to="#mobile-sheet-topbar">
+    <div v-if="authStore.isLoggedIn && uiState.mode === Mode.Home" class="home-topbar home-topbar-floating">
       <RouterLink class="button button-quiet topbar-action" to="/help" @click="uiState.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><circle cx="12" cy="12" r="4" /><path d="m5.3 5.3 3.9 3.9m5.6 0 3.9-3.9m0 13.4-3.9-3.9m-5.6 0-3.9 3.9" /></svg>
         Help
@@ -22,10 +26,10 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 12h9m-3 3 3-3-3-3M19 5V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1" /></svg>
       </button>
     </div>
+    </Teleport>
 
     <h1 v-if="authStore.isLoggedIn" class="username-display grad-type">{{ authStore.username }}</h1>
     <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
-    <ProfilePreferences />
     <Navigation />
 
     <section v-if="authStore.isLoggedIn" class="pins">
@@ -33,7 +37,7 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
       <Pins />
     </section>
     <section v-else class="signin">
-      <Auth embedded />
+      <Auth embedded @done="uiState.close" />
     </section>
 
     <SyncSummary v-if="authStore.isLoggedIn || attention" class="home-sync" />
@@ -55,12 +59,8 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 }
 
 .home-topbar-floating {
-  /* Lines up with the avatar parked at the top of the expanded sheet. */
-  position: absolute;
-  z-index: 1;
-  inset-inline: 0;
-  top: -4.75rem;
-  height: 3.75rem;
+  height: 100%;
+  pointer-events: auto;
 }
 
 .topbar-action {

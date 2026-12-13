@@ -3,8 +3,14 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { canAutofillPasskeys, canUsePasskeys, signInWithPasskey, wasCancelled } from '@/modules/passkeys'
+import { signInRedirect, signInRequest } from '@/modules/signInPrompt'
 
-const props = defineProps<{ register?: boolean; embedded?: boolean }>()
+// The sign-in and registration form. On its own page it opens the redirect
+// (or the posts) when the account is in. Over a page (`embedded`, in the
+// sign-in dialog or the Home sheet) the page stays, and a redirect the
+// request named opens.
+const props = defineProps<{ register?: boolean; embedded?: boolean; focus?: boolean }>()
+const emit = defineEmits<{ done: [] }>()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
@@ -16,9 +22,14 @@ const pending = ref(false)
 const error = ref('')
 
 async function signedIn() {
-  const redirect = route.query.redirect
-  const localPath = typeof redirect === 'string' && /^\/[a-z0-9]/i.test(redirect)
-  await router.replace(localPath ? redirect : { name: 'posts' })
+  if (!props.embedded) {
+    await router.replace(signInRedirect(route.query.redirect) ?? { name: 'posts' })
+    return
+  }
+  const redirect = signInRequest.value?.redirect
+  signInRequest.value = undefined
+  emit('done')
+  if (redirect && redirect !== route.fullPath) await router.push(redirect)
 }
 
 async function submit() {
@@ -98,13 +109,27 @@ onBeforeUnmount(stopAutofill)
         <h1 class="auth-title grad-type">{{ register ? 'Create account' : 'Sign in' }}</h1>
       </header>
 
+      <template v-if="!register">
+        <!-- Applies to both ways in below, so it comes before them -->
+        <label class="check auth-remember">
+          <input v-model="remember" type="checkbox">
+          Keep me signed in
+        </label>
+        <template v-if="passkeys">
+          <button class="button button-primary button-block" type="button" :disabled="pending" @click="usePasskey">
+            Sign in with a passkey
+          </button>
+          <p class="auth-or">or</p>
+        </template>
+      </template>
+
       <label v-if="register" class="field">
         Name
         <input v-model="name" required maxlength="100" autocomplete="name">
       </label>
       <label class="field">
         Email
-        <input v-model="email" type="email" required maxlength="254" :autocomplete="register ? 'username' : 'username webauthn'">
+        <input v-model="email" type="email" required maxlength="254" :autofocus="focus" :autocomplete="register ? 'username' : 'username webauthn'">
       </label>
       <label class="field">
         Password
@@ -116,21 +141,14 @@ onBeforeUnmount(stopAutofill)
           :autocomplete="register ? 'new-password' : 'current-password'"
         >
       </label>
-      <label v-if="!register" class="check">
-        <input v-model="remember" type="checkbox">
-        Remember me
-      </label>
 
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
-      <button class="button button-primary button-block" type="submit" :disabled="pending">
-        {{ pending ? 'One moment…' : register ? 'Create account' : 'Sign in' }}
-      </button>
-      <button v-if="passkeys" class="button button-block" type="button" :disabled="pending" @click="usePasskey">
-        Sign in with a passkey
+      <button class="button button-block" :class="{ 'button-primary': register || !passkeys }" type="submit" :disabled="pending">
+        {{ pending ? 'One moment…' : register ? 'Create account' : passkeys ? 'Sign in with password' : 'Sign in' }}
       </button>
       <p class="auth-switch">
         {{ register ? 'Already have an account?' : 'New to Tanaka?' }}
-        <RouterLink :to="{ name: register ? 'signin' : 'signup', query: route.query }">
+        <RouterLink :to="{ name: register ? 'signin' : 'signup', query: route.query }" @click="embedded && emit('done')">
           {{ register ? 'Sign in' : 'Create an account' }}
         </RouterLink>
       </p>
@@ -182,6 +200,17 @@ onBeforeUnmount(stopAutofill)
   margin: 0;
   font-size: var(--type-display);
   font-weight: 800;
+}
+
+.auth-remember {
+  justify-self: center;
+}
+
+.auth-or {
+  margin: 0;
+  color: hsl(var(--text-muted));
+  font-size: var(--type-meta);
+  text-align: center;
 }
 
 .auth-switch {

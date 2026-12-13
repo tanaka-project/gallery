@@ -66,6 +66,22 @@ const navigableRoutes = computed(() =>
           </div>
         </router-link>
       </li>
+      <!-- In the Home sheet's grid, Preferences is the last tile; the desktop
+           header keeps it in the account popout. -->
+      <li v-if="isMobile" class="navigation-item">
+        <router-link
+          class="nav-link"
+          data-tip="Preferences"
+          data-shortcut="go-preferences"
+          :to="{ name: 'profile/preference' }"
+          @click="uiState.close"
+        >
+          <div class="navigation-item-content">
+            <Icon name="page-preferences" thickness="1.5" />
+            <div class="label">Preferences</div>
+          </div>
+        </router-link>
+      </li>
     </ul>
   </nav>
 </template>

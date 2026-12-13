@@ -318,6 +318,8 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div class="sheet-shade" aria-hidden="true" />
+    <!-- The Home panel's Help and Sign Out, beside the parked avatar -->
+    <div id="mobile-sheet-topbar" class="sheet-topbar" />
     <!-- nav-pill -->
     <div ref="dock" class="nav-dock">
       <SyncStatus v-show="!isOpen" class="mobile-sync" @open="openSyncSummary" />
@@ -438,6 +440,16 @@ onBeforeUnmount(() => {
 
 .is-open.is-scrolled:not(.is-searching) .sheet-shade {
   opacity: 1;
+}
+
+/* Lines up with the avatar parked at the top of the expanded sheet. */
+.sheet-topbar {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--safe-top) + 1rem);
+  height: 3.75rem;
+  padding-inline: 1.25rem;
+  pointer-events: none;
 }
 
 .safe-probe {

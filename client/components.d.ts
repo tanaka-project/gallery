@@ -77,6 +77,7 @@ declare module 'vue' {
     SettingRow: typeof import('./src/components/settingRow.vue')['default']
     ShortcutEditor: typeof import('./src/components/shortcutEditor.vue')['default']
     ShortcutLayer: typeof import('./src/components/shortcutLayer.vue')['default']
+    SignInDialog: typeof import('./src/components/signInDialog.vue')['default']
     StateSwitch: typeof import('./src/components/stateSwitch.vue')['default']
     SyncGlyph: typeof import('./src/components/syncGlyph.vue')['default']
     SyncStatus: typeof import('./src/components/syncStatus.vue')['default']

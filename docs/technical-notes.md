@@ -99,8 +99,25 @@ docks beside the pill on mobile.
 `/tanaka-api` responses, against the Figma frames for the Home overlay,
 fullscreen Home, Search, results and post detail. Desktop at 1440px.
 
+**Observed (2026-12-13).** Help and Sign Out sat in the sheet's content, so
+once the sheet expanded they scrolled away under the shade almost at once.
+The Preferences button above the tile grid left a gap in it: guests had two
+tiles in a row of three, accounts five in two rows.
+
+**Implemented.** Help and Sign Out are teleported into `#mobile-sheet-topbar`
+in the chrome, between the shade and the dock, at the parked avatar's height
+(`top: safe area + 1rem`, 3.75rem high). They show once the sheet is expanded
+and stay while it scrolls. Preferences is the last tile of the mobile grid
+again (3 tiles for guests, 3 + 3 signed in); the desktop header keeps it in
+the account popout. Sign-in from an open page no longer replaces the page:
+the router turns a visit to `signin` (or to a page that needs an account)
+into a request that opens a dialog on desktop or the Home sheet on a phone,
+and the page that asked opens after sign-in. A direct visit to `/signin`
+still gets the page.
+
 **Open.** Check the parked avatar and the Help and Sign Out row on a physical
-iPhone with the toolbar expanded and collapsed.
+iPhone with the toolbar expanded and collapsed, and that the row stays put
+while the expanded sheet scrolls.
 
 ## Control system and app surfaces
 

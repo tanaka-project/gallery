@@ -41,6 +41,7 @@ function skipToContent() {
 
 <template>
   <a class="skip-link glass-rim" href="#content" @click.prevent="skipToContent">Skip to content</a>
+  <SignInDialog />
   <TheMobileInterface v-if="isMobile" />
   <TheHeader v-else />
   
