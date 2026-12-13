@@ -280,7 +280,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
   --drop: calc(var(--gv) - var(--bus));
   --line: 3px;
   --elbow: 0.55rem;
-  --node-radius: 0.7rem;
+  --node-radius: var(--radius-s);
   --size: clamp(4.25rem, calc((100cqw - 0.9rem - 2 * var(--g)) / 3), 7.5rem);
   --glyph: calc(var(--size) * 0.125);
   /* One width for the lines, the frame, the gap inside it and the connector cutout. */

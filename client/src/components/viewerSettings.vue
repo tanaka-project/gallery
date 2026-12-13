@@ -272,7 +272,7 @@ h3:not(:first-child) { margin-top: 0.75rem; }
 .stage span, .stage small {
   position: absolute;
   background: #100e18aa;
-  border-radius: 2rem;
+  border-radius: 999px;
   padding: 0.15rem 0.5rem;
 }
 .stage span { top: 0.65rem; left: 0.65rem; }
@@ -287,13 +287,13 @@ h3:not(:first-child) { margin-top: 0.75rem; }
 .below .stage img { max-width: 10rem; }
 .column span { display: block; color: hsl(var(--text-muted)); margin-top: 0.35rem; }
 .column .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.2rem; }
-.actions i, .facts, .line { display: block; background: var(--fill-tonal); border-radius: 0.5rem; font-style: normal; }
+.actions i, .facts, .line { display: block; background: var(--fill-tonal); border-radius: 999px; font-style: normal; }
 .actions i { color: hsl(var(--primary-light)); }
 .line { height: 0.2rem; margin: 0.2rem auto; width: 80%; background: currentColor; }
 .facts { height: 0.55rem; width: 55%; margin: 0.4rem auto 0; }
 .expanded { width: 85%; height: 1.8rem; }
 .column .tags { display: flex; align-items: center; justify-content: center; gap: 0.2rem; }
-.tags i { width: 12%; height: 0.4rem; background: currentColor; border-radius: 1rem; }
+.tags i { width: 12%; height: 0.4rem; background: currentColor; border-radius: 999px; }
 @media (max-width: 800px) {
   .editor { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .card { padding: 0.9rem; scroll-margin-bottom: 7rem; }

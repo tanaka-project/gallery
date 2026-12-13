@@ -103,7 +103,7 @@ function key(event: KeyboardEvent) {
   position: absolute;
   inset-block: 0;
   inset-inline: calc(50% - 1.5px);
-  border-radius: 1.5px;
+  border-radius: 999px;
   background: hsl(var(--primary-light) / 70%);
   opacity: 0;
   transition: opacity var(--dur-snap);

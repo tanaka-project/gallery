@@ -394,7 +394,7 @@ onBeforeUnmount(() => {
     );
   margin-inline: auto;
   width: calc(95% + 5% * var(--panel-expansion, 0));
-  border-radius: calc(20px * (1 - var(--panel-expansion, 0))) calc(20px * (1 - var(--panel-expansion, 0))) 0 0;
+  border-radius: calc(var(--radius-m) * (1 - var(--panel-expansion, 0))) calc(var(--radius-m) * (1 - var(--panel-expansion, 0))) 0 0;
   padding-inline: 1.25rem;
   /* Room for the parked avatar; content slides into it as the sheet expands. */
   padding-block: 2rem calc(2rem + var(--safe-top) + 3.75rem);

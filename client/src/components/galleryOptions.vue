@@ -75,7 +75,7 @@ watch(() => route.fullPath, () => close())
   width: 0.95rem;
   height: 1.25rem;
   border: 2px solid currentColor;
-  border-radius: 4px;
+  border-radius: calc(var(--radius-xs) * 0.7);
   font-size: 0.62rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;

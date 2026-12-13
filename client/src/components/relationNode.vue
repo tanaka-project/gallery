@@ -98,8 +98,8 @@ function open(event: MouseEvent) {
 .glyph-diamond-bottom, .glyph-diamond-right { background: var(--rel-parent); width: calc(var(--glyph) * 0.8); height: calc(var(--glyph) * 0.8); }
 .glyph-circle-top { top: 0; left: 50%; transform: translate(-50%, -50%); }
 .glyph-circle-left { top: 50%; left: 0; transform: translate(-50%, -50%); }
-.glyph-diamond-bottom { top: 100%; left: 50%; transform: translate(-50%, -50%) rotate(45deg); border-radius: 2px; }
-.glyph-diamond-right { top: 50%; left: 100%; transform: translate(-50%, -50%) rotate(45deg); border-radius: 2px; }
+.glyph-diamond-bottom { top: 100%; left: 50%; transform: translate(-50%, -50%) rotate(45deg); border-radius: calc(var(--radius-xs) / 2); }
+.glyph-diamond-right { top: 50%; left: 100%; transform: translate(-50%, -50%) rotate(45deg); border-radius: calc(var(--radius-xs) / 2); }
 
 .gone {
   display: grid;

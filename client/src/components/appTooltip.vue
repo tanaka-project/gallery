@@ -128,7 +128,8 @@ onBeforeUnmount(hide)
   margin: 0;
   padding: 0.3rem 0.65rem;
   border: 0;
-  border-radius: 1rem;
+  /* Half a line plus the padding: one line is a pill, more stay rounded */
+  border-radius: calc(0.5lh + 0.3rem);
   background: var(--fill-glass);
   -webkit-backdrop-filter: var(--popout-filter);
   backdrop-filter: var(--popout-filter);

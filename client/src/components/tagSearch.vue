@@ -983,7 +983,7 @@ async function search() {
   /* 2px at each end: the 44px buttons then share their centres with the
      48px pill's rounded ends */
   padding-inline: 2px;
-  border-radius: 30px;
+  border-radius: calc(var(--size-l) / 2 + 2px);
   background: hsl(var(--neutral-light));
   color: hsl(var(--accent));
   box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 40%);

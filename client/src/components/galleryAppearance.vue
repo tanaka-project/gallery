@@ -115,7 +115,7 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
   width: 0.55rem;
   height: 0.8rem;
   border: 2px solid currentColor;
-  border-radius: 3px;
+  border-radius: calc(var(--radius-xs) / 2);
 }
 
 .shape-glyph-square {

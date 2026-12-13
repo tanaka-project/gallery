@@ -1621,7 +1621,7 @@ a { color: inherit; }
     position: sticky;
     top: var(--header-height);
     min-height: calc(100svh - var(--header-height) - 1rem);
-    border-radius: 0.9rem;
+    border-radius: var(--radius-s);
     overflow: hidden;
   }
   .post-stage > img, .post-stage > video { max-height: calc(100svh - var(--header-height) - 1rem); }

@@ -509,7 +509,7 @@ p.gallery-feedback-initial { flex-direction: column; }
     padding-block-start: var(--header-overhang);
     /* Matches the sticky panel's bottom gap, so an empty gallery fits the window */
     padding-block-end: 0.5rem;
-    --tile-radius: 0.5rem;
+    --tile-radius: var(--radius-s);
     --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
     --tile-lift: -4px;
     --tile-lift-scale: 1.75;
