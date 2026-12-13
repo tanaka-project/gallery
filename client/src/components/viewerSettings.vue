@@ -127,7 +127,6 @@ function hideBlock() {
             <SettingLink section="controls" panel="touch" setting="pull" label="Pull down to close" :value="controls.pull ? 'On' : 'Off'" />
           </template>
           <template v-if="panel === 'actions'">
-            <h3>Visible actions and order</h3>
             <ViewerOrder :items="actions" :labels="actionLabels" @change="actions = $event" />
           </template>
           <template v-if="panel === 'information'">

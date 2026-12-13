@@ -22,7 +22,6 @@ function toggle(item: T) {
   <ol ref="list" class="list" :class="{ dragging: drag }" data-spotlight>
     <li v-for="(item, i) in items" :key="item.id" class="list-row"
       :class="{ lifted: drag?.from === i }" :style="{ translate: '0 ' + (shift(i) || 0) + 'px' }">
-      <ReorderHandle v-bind="handle(i)" :label="labels[item.id]" @step="move(i, i + $event)" />
       <label v-if="item.visible !== undefined" class="name check">
         <input type="checkbox" :checked="item.visible" @change="toggle(item)">
         {{ labels[item.id] }}
@@ -37,12 +36,14 @@ function toggle(item: T) {
           </svg>
         </button>
       </span>
+      <ReorderHandle v-bind="handle(i)" :label="labels[item.id]" @step="move(i, i + $event)" />
     </li>
   </ol>
 </template>
 
 <style scoped>
-.list { position: relative; }
+/* The floating card already supplies the list surface. */
+.list { position: relative; background: none; padding: 0; }
 .list-row { padding-inline: var(--space-1); gap: var(--space-2); }
 .name { flex: 1; min-width: 0; min-height: var(--size-m); display: flex; align-items: center; font-size: var(--type-control-m); font-weight: 700; }
 .dragging .list-row:not(.lifted) { transition: translate var(--dur-glide) var(--ease-out-soft); }
