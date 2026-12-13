@@ -16,6 +16,7 @@ const route = useRoute()
 const router = useRouter()
 const onPost = computed(() => route.name === 'post')
 const inPreferences = computed(() => route.name === 'profile/preference' && !!preferenceSection(route.hash))
+const backMode = computed(() => onPost.value || inPreferences.value)
 const actionLabel = computed(() => onPost.value ? 'Back to posts' : inPreferences.value ? 'Back to Preferences' : 'Open search')
 const searching = computed(() => uiState.mode === Mode.Search)
 const { isOpen } = storeToRefs(uiState)
@@ -35,7 +36,7 @@ const searchTrigger = ref<HTMLButtonElement>()
 const safeProbe = ref<HTMLElement>()
 
 function dockAction() {
-  if (!onPost.value && !inPreferences.value) return openSearch()
+  if (!backMode.value) return openSearch()
   uiState.close()
   if (inPreferences.value) void router.push({ name: 'profile/preference' })
   else void returnToGallery(router, route)
@@ -284,7 +285,7 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'on-post': onPost, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
@@ -336,7 +337,7 @@ onBeforeUnmount(() => {
               @click="dockAction"
             >
               <Transition name="mode-icon" mode="out-in">
-                <img v-if="onPost || inPreferences" :src="backIcon" alt="">
+                <img v-if="backMode" :src="backIcon" alt="">
                 <Icon v-else name="mode-search" />
               </Transition>
             </button>
@@ -495,7 +496,7 @@ onBeforeUnmount(() => {
   visibility: hidden;
   transition-property: opacity, translate, visibility;
 }
-.on-post .nav-pill {
+.back-mode .nav-pill {
   --default-bg: hsl(var(--accent) / 42%);
   backdrop-filter: blur(6px);
 }

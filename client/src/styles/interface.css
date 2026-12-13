@@ -8,11 +8,11 @@ html.solid-surfaces {
 }
 html.solid-surfaces .glass,
 html.solid-surfaces .vault-unlock::backdrop,
-html.solid-surfaces .on-post .nav-pill {
+html.solid-surfaces .back-mode .nav-pill {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-html.solid-surfaces .on-post .nav-pill { --default-bg: hsl(var(--accent)); }
+html.solid-surfaces .back-mode .nav-pill { --default-bg: hsl(var(--accent)); }
 html.solid-surfaces .widescreen-header { background: hsl(var(--compl-background)); }
 html.solid-surfaces body::before { content: none; }
 html.solid-surfaces .header-blur { display: none; }

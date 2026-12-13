@@ -7,7 +7,7 @@ the relevant entry.
 ## Mobile pill and the scrolling sheet
 
 **Preferences (2026-12-13).** The top back link was easy to miss. In a
-recognized settings section the mobile pill now uses its viewer back icon
+recognized settings section the mobile pill now uses the viewer back icon and translucent pill (solid with transparency off)
 to open the category list, including on direct links. The list retains
 Search. The section replaces the mobile page title. Browser Back follows
 history across sections. The page and pill share the section registry.
