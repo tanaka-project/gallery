@@ -93,7 +93,7 @@ function navigate(event: KeyboardEvent) {
    name fades in under it like under a lens. */
 .state-switch {
   --state-narrow: var(--size-s);
-  --state-gap: 0.2rem;
+  --state-gap: var(--space-1);
   --state-wide: calc(var(--state-narrow) + 0.3rem + var(--state-chars) * 1ch);
   flex: none;
   gap: var(--state-gap);

@@ -27,7 +27,7 @@ const createdLabel = computed(() => props.createdAt ? new Date(props.createdAt).
 .origin-board {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.55rem;
+  gap: var(--space-2);
   min-width: 0;
   color: inherit;
   font-weight: 700;

@@ -286,7 +286,7 @@ dialog h3 { margin: 0.3rem 0 0.85rem; font-size: var(--type-title); }
 .actions { margin-top: 1.25rem; justify-content: end; flex-wrap: wrap; }
 .button-danger { margin-right: auto; }
 @media (max-width: 1024px) {
-  .tools { top: 0; gap: 0.35rem; }
+  .tools { top: 0; gap: var(--space-2); }
   .search input { font-size: var(--type-field); }
 }
 </style>

@@ -169,7 +169,7 @@ html.reduce-motion .facts-detail, html.reduce-motion .facts-card, html.reduce-mo
 .facts-source {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: var(--space-2);
   flex: 0 1 auto;
   min-width: 0;
   color: hsl(var(--link));

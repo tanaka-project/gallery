@@ -119,7 +119,7 @@ function covers(album: Album) {
 <style scoped>
 .create-album {
   display: flex;
-  gap: 0.6rem;
+  gap: var(--space-2);
   max-width: 30rem;
   margin-block-end: 1.75rem;
 }

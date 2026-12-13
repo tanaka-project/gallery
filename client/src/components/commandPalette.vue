@@ -363,7 +363,7 @@ function cancel(event: Event) {
 }
 /* Core rows: the active option takes the hover layer through aria-selected. */
 .palette-row {
-  gap: 0.6rem;
+  gap: var(--space-2);
   padding: 0.3rem 0.65rem;
   border-radius: calc(var(--radius-m) - var(--space-2));
   cursor: pointer;
@@ -390,7 +390,7 @@ function cancel(event: Event) {
 .palette-keys {
   display: flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: var(--space-1);
   margin-inline-start: auto;
   flex: none;
 }

@@ -798,7 +798,7 @@ async function search() {
 .group-title {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
   margin: 0.3rem 0 0;
   color: hsl(var(--text-muted));
   font-size: var(--type-label);

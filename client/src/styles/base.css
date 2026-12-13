@@ -742,7 +742,7 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.55rem;
+  gap: var(--space-2);
   min-width: var(--size-tile);
   min-height: var(--size-tile);
   padding: 0.5rem;
@@ -835,7 +835,7 @@ summary::-webkit-details-marker {
   flex: 1;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
   min-height: var(--size-m);
   padding: 0.4rem 0.9rem;
   border: 0;
@@ -994,7 +994,7 @@ summary::-webkit-details-marker {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.45rem;
+  gap: var(--space-2);
 }
 
 /* Pages */
@@ -1058,7 +1058,7 @@ summary::-webkit-details-marker {
 .back-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-2);
   width: fit-content;
   color: hsl(var(--text-muted));
   font-size: var(--type-control-l);
@@ -1109,7 +1109,7 @@ summary::-webkit-details-marker {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
 /* Lists: a surface of rows, separated by space and hover only (no dividers) */

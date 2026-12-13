@@ -271,7 +271,7 @@ html.reduce-motion .header-back-leave-to {
 
 /* The 36px avatar sits 4px inside the 44px chip on every side */
 .trigger.account-chip {
-  gap: 0.6rem;
+  gap: var(--space-2);
   padding: 0.25rem 1rem 0.25rem 0.25rem;
 }
 

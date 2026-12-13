@@ -59,7 +59,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
 .post-quality {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: var(--space-2);
   min-height: 1rem;
   margin: 0;
   color: hsl(var(--text-muted));
@@ -83,12 +83,12 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
 .post-tools a {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: var(--space-2);
   font-weight: 700;
   text-decoration: none;
 }
 .post-tools a:is(:hover, :focus-visible) { text-decoration: underline; }
 /* The quality line keeps its state colour: muted for a sample, link for the original. */
-.post-tools button.post-quality { gap: 0.45rem; color: hsl(var(--text-muted)); }
+.post-tools button.post-quality { gap: var(--space-2); color: hsl(var(--text-muted)); }
 .post-tools button.post-quality.is-original { color: hsl(var(--link)); }
 </style>

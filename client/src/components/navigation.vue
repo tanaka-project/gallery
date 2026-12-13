@@ -142,7 +142,7 @@ const navigableRoutes = computed(() =>
 }
 
 .linear .navigation-item-content {
-  gap: 0.4rem;
+  gap: var(--space-2);
   padding: 0.55rem 0.85rem;
   filter:
     drop-shadow(0 0.15rem 0.4rem hsl(var(--compl-background)))
