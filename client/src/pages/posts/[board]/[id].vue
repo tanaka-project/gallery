@@ -44,6 +44,10 @@ import { displayTag, parseTagQuery } from '@/modules/searchQuery'
 import PostNavigation,{ type ListPosition } from '@/components/postNavigation.vue'
 import PostInfoTools from '@/components/postInfoTools.vue'
 import PostFavoriteFloat from '@/components/postFavoriteFloat.vue'
+import { enqueueFavorite } from '@/modules/outbox'
+import { syncsFavorites } from '@/modules/boardAccounts'
+import { isFavorite } from '@/modules/accountMirror'
+import AddToAlbum from '@/components/addToAlbum.vue'
 import PostInfoActions from '@/components/postInfoActions.vue'
 import PostInfoOrigin from '@/components/postInfoOrigin.vue'
 import PostInfoStatus from '@/components/postInfoStatus.vue'
@@ -56,7 +60,9 @@ const router = useRouter()
 const mobile = inject(isMobileKey)
 const stage = ref<HTMLElement>()
 const info = ref<HTMLElement>()
-const actions = ref<InstanceType<typeof PostInfoActions>>()
+// The actions block lives under v-for, so Vue collects its refs in an array.
+const actionBlocks = ref<InstanceType<typeof PostInfoActions>[]>([])
+const shortcutAlbum = ref<InstanceType<typeof AddToAlbum>>()
 const inDetails = ref(false)
 const mediaImage = ref<HTMLImageElement>()
 const mediaVideo = ref<HTMLVideoElement>()
@@ -83,6 +89,9 @@ const post = ref<Post>()
 const relationsEmpty = ref(false)
 const navigationEmpty = ref(true)
 const infoBlocks = visibleInfoBlocks
+const hasAction = (id: 'album' | 'favorite') =>
+  infoBlocks.value.some(block => block.id === 'actions') && visibleActions.value.includes(id)
+const albumControl = computed(() => shortcutAlbum.value ?? actionBlocks.value[0])
 const loading = ref(false)
 const error = ref('')
 // Set when the load failed on the network: the failed loader replaces the Oops tag.
@@ -1013,6 +1022,20 @@ function signInFirst() {
   return true
 }
 
+async function favoriteByKey(wanted: boolean) {
+  if (!post.value || signInFirst()) return
+  if (hasAction('favorite') && actionBlocks.value[0]) return actionBlocks.value[0].setFavorite(wanted)
+  const key = boardKey.value
+  const id = post.value.id
+  if (isFavorite(key, id) === wanted) return announce(wanted ? 'Already a favorite' : 'Not a favorite')
+  try {
+    await enqueueFavorite(key, id, wanted, syncsFavorites(key))
+    announce(wanted ? 'Favorited' : 'Unfavorited')
+  } catch (reason) {
+    announce(reason instanceof Error ? reason.message : 'Could not save this favorite.')
+  }
+}
+
 async function removeFromAlbum() {
   const from = galleryHandoff.value?.returnTo
   const resolved = from ? router.resolve(from) : undefined
@@ -1138,10 +1161,10 @@ useShortcuts({
     if (!zoomed.value || event.target instanceof HTMLVideoElement) return false
     pan(event)
   },
-  'post-favorite': { when: ready, run: () => { if (!signInFirst()) void actions.value?.setFavorite(true) } },
-  'post-unfavorite': { when: ready, run: () => { if (!signInFirst()) void actions.value?.setFavorite(false) } },
-  'post-album': { when: ready, run: () => { if (!signInFirst()) void actions.value?.openAlbumPicker() } },
-  'post-album-index': { when: ready, run: (_, digit) => { if (digit && !signInFirst()) void actions.value?.addToAlbumIndex(digit) } },
+  'post-favorite': { when: ready, run: () => favoriteByKey(true) },
+  'post-unfavorite': { when: ready, run: () => favoriteByKey(false) },
+  'post-album': { when: ready, run: () => { if (!signInFirst()) void albumControl.value?.openPicker() } },
+  'post-album-index': { when: ready, run: (_, digit) => { if (digit && !signInFirst()) void albumControl.value?.addToIndex(digit) } },
   'post-album-remove': { when: ready, run: removeFromAlbum },
   'post-native': { when: ready, run: toggleNative },
   'post-original': { when: ready, run: toggleOriginal },
@@ -1329,6 +1352,8 @@ useShortcuts({
           <img :src="moreIcon" alt="">
         </button>
       </Transition>
+      <AddToAlbum v-if="auth.user && !hasAction('album')" ref="shortcutAlbum" shortcut-only
+        :key="`${auth.user.id}:${boardKey}:${post.id}`" :board="boardKey" :post-id="post.id" />
       <section ref="info" class="post-info" aria-label="Post information" tabindex="-1">
         <h1 class="visually-hidden">Post #{{ post.id }}</h1>
         <PostInfoStatus v-if="!infoBlocks.some(block => block.id === 'information')"
@@ -1343,7 +1368,7 @@ useShortcuts({
               @toggle-original="toggleOriginal"
             />
             <PostInfoActions
-              ref="actions"
+              ref="actionBlocks"
               :post-id="post.id"
               :board-key="boardKey"
               :board-name="boardName"

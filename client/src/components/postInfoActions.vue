@@ -29,10 +29,10 @@ type FavoriteControl = { set: (wanted: boolean) => Promise<void> }
 // Plain variables set by function refs: the buttons are drawn from a list.
 let albumControl: AlbumControl | undefined
 let favoriteControl: FavoriteControl | undefined
-// The page drives these from shortcuts. A button that is not drawn gives nothing.
+// Forward shortcuts to visible controls so they retain their local feedback.
 defineExpose({
-  openAlbumPicker: () => albumControl?.openPicker(),
-  addToAlbumIndex: (number: number) => albumControl?.addToIndex(number),
+  openPicker: () => albumControl?.openPicker(),
+  addToIndex: (number: number) => albumControl?.addToIndex(number),
   setFavorite: (wanted: boolean) => favoriteControl?.set(wanted)
 })
 </script>

@@ -103,7 +103,7 @@ function hideBlock() {
     </div>
     <FloatingCard ref="card" class="viewer-card" aria-labelledby="block-title"
       @dismissed="panel && edit()" @keydown.stop>
-      <div v-if="panel" class="body">
+      <div v-if="panel" class="body" data-order-scroll>
         <header class="row">
           <h2 id="block-title" class="section-title">{{ labels[panel] }}</h2>
           <button class="button button-m" autofocus @click="close">Done</button>
@@ -129,7 +129,6 @@ function hideBlock() {
           <template v-if="panel === 'actions'">
             <h3>Visible actions and order</h3>
             <ViewerOrder :items="actions" :labels="actionLabels" @change="actions = $event" />
-            <p class="page-subtitle">Hiding Actions or Favorite disables favorite and album shortcuts. The floating heart stays on mobile.</p>
           </template>
           <template v-if="panel === 'information'">
             <h3>Facts and comments</h3>

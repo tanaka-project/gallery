@@ -65,6 +65,7 @@ declare module 'vue' {
     RatingStateIcon: typeof import('./src/components/ratingStateIcon.vue')['default']
     RelationNode: typeof import('./src/components/relationNode.vue')['default']
     RelationRow: typeof import('./src/components/relationRow.vue')['default']
+    ReorderHandle: typeof import('./src/components/reorderHandle.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SettingLink: typeof import('./src/components/settingLink.vue')['default']
