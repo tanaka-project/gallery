@@ -168,6 +168,5 @@ defineExpose({ focus })
 .composer-send.is-sending img { animation: composer-sending 0.9s ease-in-out infinite alternate; }
 @keyframes composer-sending { to { transform: translateX(0.3rem); opacity: 0.4; } }
 .composer-hint { display: flex; align-items: center; gap: 0.25rem; margin: 0 var(--field-inset); color: hsl(var(--text-muted) / 80%); font-size: var(--type-meta); }
-.composer-hint kbd { font-size: 0.68rem; }
 html.reduce-motion .composer-send.is-sending img { animation: none; opacity: 0.5; }
 </style>

@@ -300,9 +300,11 @@ Which control fits which job. All are **D** unless marked **R**.
   `v-thumb:sun-start` centred in the row's start padding in a vertical
   list); its text stays ink.
 - **Keycaps.** `kbd` is an inert label in three sizes: inline (1.5em of its
-  text), s in lists, l in the key-capture field. A key inside a button
-  (a shortcut hint) is 1.4em at 0.9em text, inside the button's padding. A button that holds keys is
-  a core size-s button.
+  text), `.key-s` (`--size-s`) in lists, `.key-l` (`--size-l`) in the
+  key-capture field. A key inside a button (a shortcut hint) is 1.4em at 0.9em
+  text, inside the button's padding. A button that holds keys is a core quiet
+  size-s button; its caps sit inside its padding, so they are a little
+  smaller than `.key-s`.
 - **Tile actions.** An icon over a short label, `--size-tile`, in a grid
   with `data-spotlight`.
 

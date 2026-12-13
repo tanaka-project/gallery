@@ -169,11 +169,11 @@ function apply(remove = false) {
           <div class="keys">
             <button v-if="changes.has(action.id)" class="button button-quiet button-m" :aria-label="'Reset ' + action.label" @click="restore([action])">Reset</button>
             <span v-if="!keys(action).length" class="page-subtitle">Unassigned</span>
-            <button v-for="key in keys(action)" :key="key" class="key" :disabled="locked(action)"
+            <button v-for="key in keys(action)" :key="key" class="button button-quiet button-s key" :disabled="locked(action)"
               :aria-label="(locked(action) ? 'Fixed ' : 'Edit ') + action.label + ' ' + keyLabel(key)" @click="open(action, key)">
               <template v-for="(stroke, i) in key.split(' ')" :key="i">
                 <small v-if="i">then</small>
-                <kbd v-for="(cap, n) in keyCaps(stroke)" :key="n">{{ cap }}</kbd>
+                <kbd class="key-s" v-for="(cap, n) in keyCaps(stroke)" :key="n">{{ cap }}</kbd>
               </template>
             </button>
             <button v-if="!locked(action)" class="button button-icon button-m button-quiet add" :aria-label="'Add shortcut for ' + action.label" @click="open(action)">+</button>
@@ -193,7 +193,7 @@ function apply(remove = false) {
           <template v-if="draft">
             <template v-for="(stroke, i) in draft.split(' ')" :key="i">
               <small v-if="i">then</small>
-              <kbd v-for="(cap, n) in keyCaps(stroke)" :key="n">{{ cap }}</kbd>
+              <kbd class="key-l" v-for="(cap, n) in keyCaps(stroke)" :key="n">{{ cap }}</kbd>
             </template>
           </template>
           <span v-else>Listening…</span>
@@ -263,19 +263,19 @@ h3 { font-size: var(--type-heading); margin: 0; }
 }
 .changed > span { color: hsl(var(--link)); }
 .keys { margin-left: auto; flex-wrap: wrap; justify-content: end; }
-.key, .capture { background: none; border: 0; color: inherit; padding: 0; gap: 0.2rem; }
-.key { min-height: 2.1rem; border-radius: 0.45rem; }
-kbd { --key-size: 1.85rem; font-size: 0.8rem; }
+.capture { border: 0; padding: 0; gap: var(--space-1); }
+/* A core size-s button that holds caps: the button lights, the caps are
+   inert labels inside its padding. */
+.key { gap: var(--space-1); padding-inline: 0.15rem; }
+.key kbd { --key-size: calc(var(--size-s) - 0.3rem); }
 small, .lock, .key:disabled { color: hsl(var(--text-muted)); }
 small { padding-inline: 0.2rem; }
-.key:hover:enabled kbd { color: hsl(var(--link)); }
 .add { font-size: 1.2rem; }
 .lock { width: 1rem; padding-inline: calc((var(--size-s) - 1rem) / 2); }
 dialog { width: min(26rem, calc(100vw - 2rem)); border: 0; padding: 1.35rem; color: inherit; }
 dialog::backdrop { background: hsl(var(--surface-sunken) / 65%); }
 dialog h3 { margin: 0.3rem 0 0.85rem; font-size: var(--type-title); }
 .capture { justify-content: center; flex-wrap: wrap; width: 100%; margin: 1rem 0; min-height: 5rem; border-radius: var(--radius-s); background: var(--fill-track); color: hsl(var(--link)); }
-.capture kbd { --key-size: 2.4rem; font-size: 1.1rem; }
 [role=alert] { color: hsl(var(--danger)); font-size: var(--type-meta); }
 .actions { margin-top: 1.25rem; justify-content: end; flex-wrap: wrap; }
 .button-danger { margin-right: auto; }

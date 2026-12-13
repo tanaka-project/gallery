@@ -1299,6 +1299,18 @@ kbd {
   --key-size: 1.4em;
   font-size: 0.9em;
 }
+/* Three sizes: inline (1.5em of its text, above), s in lists, l in the
+   key-capture field. */
+kbd.key-s {
+  --key-size: var(--size-s);
+  font-size: var(--type-control-m);
+}
+kbd.key-l {
+  --key-size: var(--size-l);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-s);
+  font-size: var(--type-heading);
+}
 
 /* Hidden until focused: the first stop of the Tab order */
 .skip-link {
