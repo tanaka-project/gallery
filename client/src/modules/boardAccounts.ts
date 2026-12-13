@@ -1,4 +1,4 @@
-import { boards, resolveBoard, moebooruSalts, updateAccount, type BoardAccount, type BoardDefinition } from '@/modules/boards'
+import { boards, resolveBoard, moebooruKeyPrefix, moebooruSalts, updateAccount, type BoardAccount, type BoardDefinition } from '@/modules/boards'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { openSecret, sealSecret, vaultState, withVault } from '@/modules/vault'
 import { useAuthStore } from '@/stores/auth'
@@ -171,14 +171,21 @@ function listedBoard(key: string) {
   return board
 }
 
-/** Checks the credentials where the board allows it, encrypts them and saves the account. */
-export async function connectBoardAccount(key: string, username: string, secret: string) {
+/**
+ * Checks the credentials where the board allows it, encrypts them and saves
+ * the account. A Moebooru board takes an API key (checked by the server now)
+ * or a password (hashed here, and checked by the board on the first favorite).
+ */
+export async function connectBoardAccount(key: string, username: string, secret: string, kind: 'apikey' | 'password' = 'apikey') {
   const { auth, user } = signedIn()
   const board = listedBoard(key)
-  let body: { username: string; boardUserId?: number; secret: string }
+  let body: { username: string; boardUserId?: number; secret: string; apiKey?: string }
   if (board.family === 'danbooru2') {
     const profile = await danbooruProfile(board.base, board.key, username.trim(), secret.trim())
     body = { username: profile.name, boardUserId: profile.id, secret: await sealSecret(user, key, secret.trim()) }
+  } else if (kind === 'apikey') {
+    const apiKey = secret.trim()
+    body = { username: username.trim(), secret: await sealSecret(user, key, moebooruKeyPrefix + apiKey), apiKey }
   } else {
     body = { username: username.trim(), secret: await sealSecret(user, key, await moebooruHash(key, secret)) }
   }

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { springEnter, springLeave, stopMotion } from '@/modules/motion'
 import { useRoute } from 'vue-router'
 import {
-  addBoard, boardBase, boardCatalog, boardKey, boards, canConnectAccount, detectBoard,
+  addBoard, boardBase, boardCatalog, boardKey, boards, canConnectAccount, detectBoard, moebooruPasswordSignIn,
   galleryLink, removeBoard, type Board, type BoardFamily
 } from '@/modules/boards'
 import { connectBoardAccount, disconnectBoardAccount, setFavoriteSync, syncFavoritesNow, type SyncProgress } from '@/modules/boardAccounts'
@@ -22,6 +22,9 @@ const busy = ref('')
 const opened = ref('')
 const username = ref('')
 const secret = ref('')
+// How a Moebooru account signs in. An API key needs no salt and is checked
+// when the account is connected.
+const moebooruKind = ref<'apikey' | 'password'>('apikey')
 const accountError = ref('')
 const accountNote = ref('')
 let active = true
@@ -124,15 +127,17 @@ function toggleAccount(board: Board) {
   opened.value = opened.value === board.key ? '' : board.key
   username.value = board.account?.username ?? ''
   secret.value = ''
+  moebooruKind.value = 'apikey'
   accountError.value = ''
   accountNote.value = ''
 }
 
 function connect(board: Board) {
   void run(board.key, async () => {
-    await withVault(() => connectBoardAccount(board.key, username.value, secret.value))
+    const kind = moebooruPasswordSignIn(board) ? moebooruKind.value : 'apikey'
+    await withVault(() => connectBoardAccount(board.key, username.value, secret.value, kind))
     secret.value = ''
-    accountNote.value = board.family === 'moebooru'
+    accountNote.value = board.family === 'moebooru' && kind === 'password'
       ? 'Account saved. The board checks the password on your first favorite.'
       : 'Account connected.'
   })
@@ -221,8 +226,13 @@ function importedText(count: number) {
                 Username
                 <input v-model="username" autocomplete="off" required :disabled="busy === board.key">
               </label>
+              <div v-if="moebooruPasswordSignIn(board)" class="field">
+                Sign in with
+                <PreferenceChoice v-model="moebooruKind" label="Sign in with" :inert="busy === board.key"
+                  :options="['apikey', 'password'] as const" :labels="{ apikey: 'API key', password: 'Password' }" />
+              </div>
               <label class="field">
-                {{ board.family === 'danbooru2' ? 'API key' : 'Password' }}
+                {{ board.family === 'moebooru' && moebooruPasswordSignIn(board) && moebooruKind === 'password' ? 'Password' : 'API key' }}
                 <input v-model="secret" type="password" autocomplete="off" required :disabled="busy === board.key">
               </label>
               <details v-if="board.family === 'danbooru2'" class="key-permissions">

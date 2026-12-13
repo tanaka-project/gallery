@@ -94,10 +94,24 @@ type boardAccount struct {
 
 var errMoebooruVote = errors.New("the board did not accept the vote")
 
-// call signs a request as the account. Moebooru reads the login from the
-// query or the body; a write sends it in a form body, so it stays out of the
-// URL that proxies and the board's access log record. Reads have no body, so
-// theirs stays in the query.
+// moebooruKeyPrefix marks a secret that is a Moebooru API key. Any other
+// secret is the salted password hash.
+const moebooruKeyPrefix = "apikey:"
+
+// credentials are the parameters that sign a request as the account. Moebooru
+// takes an API key as username and api_key, and the password hash as login and
+// password_hash.
+func (a boardAccount) credentials() url.Values {
+	if key, ok := strings.CutPrefix(a.secret, moebooruKeyPrefix); ok {
+		return url.Values{"username": {a.username}, "api_key": {key}}
+	}
+	return url.Values{"login": {a.username}, "password_hash": {a.secret}}
+}
+
+// call signs a request as the account. Moebooru reads the credentials from
+// the query or the body; a write sends them in a form body, so they stay out
+// of the URL that proxies and the board's access log record. Reads have no
+// body, so theirs stay in the query.
 func (a boardAccount) call(ctx context.Context, call boardCall) (json.RawMessage, error) {
 	params := &call.query
 	if call.method != "" && call.method != http.MethodGet {
@@ -106,9 +120,24 @@ func (a boardAccount) call(ctx context.Context, call boardCall) (json.RawMessage
 	if *params == nil {
 		*params = url.Values{}
 	}
-	params.Set("login", a.username)
-	params.Set("password_hash", a.secret)
+	for name, values := range a.credentials() {
+		(*params)[name] = values
+	}
 	return callBoard(ctx, a.board.Base, call)
+}
+
+var errMoebooruKey = errors.New("the board rejected the API key")
+
+// checkMoebooruKey reads one post as the account. Moebooru refuses any request
+// with a wrong API key, while a wrong password hash quietly reads as a guest,
+// so only a key can be checked when the account is connected.
+func checkMoebooruKey(ctx context.Context, base, username, key string) error {
+	account := boardAccount{board: profileBoard{Base: base}, username: username, secret: moebooruKeyPrefix + key}
+	_, err := account.call(ctx, boardCall{path: "/post.json", query: url.Values{"limit": {"1"}}})
+	if rejection, ok := errors.AsType[boardFetchError](err); ok && rejection.status == http.StatusForbidden && !rejection.challenge {
+		return errMoebooruKey
+	}
+	return err
 }
 
 // moebooruUser looks up the board's spelling and ID of a username. The name
@@ -196,6 +225,8 @@ func connectBoardAccount(r *web.Request) *web.Response {
 		Username    string `json:"username"`
 		BoardUserID int64  `json:"boardUserId"`
 		Secret      string `json:"secret"`
+		// APIKey is a Moebooru API key in plain text, sent once to check it.
+		APIKey string `json:"apiKey"`
 	}
 	err = r.JSONInto(&input)
 	input.Username = strings.TrimSpace(input.Username)
@@ -205,7 +236,20 @@ func connectBoardAccount(r *web.Request) *web.Response {
 	boardUserID, name := input.BoardUserID, input.Username
 	if board.Family == "moebooru" {
 		if boardUserID, name, err = moebooruUser(r.Context(), board.Base, input.Username); err != nil {
+			// The lookup carries no credentials, so a refusal is the board
+			// turning away Tanaka's server, not the account.
+			if _, refused := errors.AsType[boardFetchError](err); refused {
+				return problem(http.StatusBadGateway, fmt.Sprintf("%s refuses requests from the Tanaka server, so an account there cannot be used here.", board.Key))
+			}
 			return boardAccountProblem(err, board.Key)
+		}
+		if input.APIKey != "" {
+			if !validSecret(input.APIKey) {
+				return problem(http.StatusBadRequest, "Enter your username and API key or password.")
+			}
+			if err := checkMoebooruKey(r.Context(), board.Base, name, input.APIKey); err != nil {
+				return boardAccountProblem(err, board.Key)
+			}
 		}
 	} else if boardUserID <= 0 {
 		// The browser verified the API key with the board and sends its user ID.
@@ -267,6 +311,8 @@ func boardAccountProblem(err error, board string) *web.Response {
 	switch {
 	case errors.Is(err, errPrivateAddress):
 		return problem(http.StatusForbidden, "This board address is not reachable from Tanaka.")
+	case errors.Is(err, errMoebooruKey):
+		return problem(http.StatusUnauthorized, fmt.Sprintf("%s rejected the API key. Check the username and the key.", board))
 	case errors.Is(err, errMoebooruVote):
 		return problem(http.StatusBadGateway, fmt.Sprintf("%s did not accept the favorite. Check the password.", board))
 	case errors.As(err, &rejection) && rejection.challenge:

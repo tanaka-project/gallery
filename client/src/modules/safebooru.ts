@@ -111,17 +111,21 @@ function withQuery(path: string, values: Record<string, string>) {
 }
 
 export class MoebooruBoard extends Moebooru {
-  // The stored secret is already the salted hash, so it is not hashed again.
-  private signedAs?: { login: string; hash: string }
+  private signedAs?: Record<string, string>
 
-  /** Reads as this account. The hash is the one the board expects in password_hash. */
-  signIn(login: string, hash: string) {
-    this.signedAs = { login, hash }
+  /**
+   * Reads as this account. The secret is an API key with the `apikey:` prefix,
+   * or the salted password hash the board expects in password_hash.
+   */
+  signIn(login: string, secret: string) {
+    this.signedAs = secret.startsWith('apikey:')
+      ? { username: login, api_key: secret.slice('apikey:'.length) }
+      : { login, password_hash: secret }
   }
 
   protected async requestPath(uri: string) {
     if (!this.signedAs) return super.requestPath(uri)
-    return withQuery(uri, { login: this.signedAs.login, password_hash: this.signedAs.hash })
+    return withQuery(uri, this.signedAs)
   }
 
   async suggestTags(term: string, signal?: AbortSignal): Promise<TagSuggestion[]> {

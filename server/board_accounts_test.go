@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -58,17 +59,27 @@ func TestMoebooruAccount(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`[{"id":11,"name":"Example"}]`))
 		case "GET /post.json":
+			// Moebooru refuses a wrong API key outright.
+			if query.Has("api_key") && (query.Get("username") != "Example" || query.Get("api_key") != "key") {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			if query.Get("limit") == "1" && query.Has("api_key") {
+				_, _ = w.Write([]byte(`[{"id":1}]`))
+				return
+			}
 			if query.Get("tags") != "vote:3:example order:vote" || query.Get("password_hash") != "hash" {
 				http.Error(w, "unscoped", http.StatusBadRequest)
 				return
 			}
 			_, _ = w.Write([]byte(`[{"id":30,"created_at":1700000300},{"id":20,"created_at":1700000200}]`))
 		case "POST /post/vote.json":
-			if query.Has("password_hash") || query.Has("login") {
+			if query.Has("password_hash") || query.Has("login") || query.Has("api_key") {
 				http.Error(w, "credentials in the URL", http.StatusBadRequest)
 				return
 			}
-			if r.PostFormValue("login") != "example" || r.PostFormValue("password_hash") != "hash" {
+			byKey := r.PostFormValue("username") == "Example" && r.PostFormValue("api_key") == "key"
+			if !byKey && (r.PostFormValue("login") != "example" || r.PostFormValue("password_hash") != "hash") {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}
@@ -104,5 +115,20 @@ func TestMoebooruAccount(t *testing.T) {
 	account.secret = "wrong"
 	if err := account.setFavorite(ctx, 7, true); err == nil {
 		t.Fatal("a rejected vote was reported as saved")
+	}
+
+	// An API key is checked when the account is connected, and signs votes.
+	if err := checkMoebooruKey(ctx, upstream.URL, "Example", "key"); err != nil {
+		t.Fatalf("the right API key was refused: %v", err)
+	}
+	if err := checkMoebooruKey(ctx, upstream.URL, "Example", "nope"); !errors.Is(err, errMoebooruKey) {
+		t.Fatalf("a wrong API key was not reported: %v", err)
+	}
+	keyed := boardAccount{board: account.board, username: "Example", secret: moebooruKeyPrefix + "key"}
+	if err := keyed.setFavorite(ctx, 8, true); err != nil {
+		t.Fatalf("a vote with the API key failed: %v", err)
+	}
+	if votes[len(votes)-1] != "8:3" {
+		t.Fatalf("unexpected votes: %v", votes)
 	}
 }
