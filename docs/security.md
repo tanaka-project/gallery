@@ -362,7 +362,8 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
      (`parseCreationOptionsFromJSON`, `toJSON`) and `getClientCapabilities`.
      Browsers without them (before Safari 18.4, Chrome 133, Firefox 135)
      are offered no passkeys and keep the password; no polyfill is loaded.
-6. **Vault v2** (F4)
+6. **Vault v2** (F4). *Implemented on `account-security`; passkey checks in
+   browsers and on a phone open.*
    - `vault_wraps`, the DEK, wrappers for the password and PRF, and the v1
      migration.
    - Unlock after a passkey sign-in through PRF. Without PRF, offer a vault
@@ -370,6 +371,22 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
    - Done when one test account goes through password sign-in, migration,
      passkey sign-in with PRF on another device, and opening the secrets.
      Record a physical iPhone separately from simulation.
+   - As built: `vault_wraps` (`server/vault.go`) holds one password wrap
+     per account and one PRF wrap per passkey (removed with the passkey).
+     `POST /profile/vault/migrate` stores the password wrap and every
+     re-sealed secret in one transaction, and refuses when another device
+     migrated first or a v1 secret would remain. Writing wraps needs a
+     recent proof.
+   - The server never sees PRF: the client adds `prf.eval` to the options
+     itself and strips the output from what it sends. At registration the
+     server gets only `prf.enabled`. The PRF input is one constant for every
+     account, so a discoverable sign-in can ask for it before the account is
+     known; HKDF binds the derived key to the account.
+   - The DEK's raw bytes stay in memory for ten minutes after an unlock (the
+     recent-proof window), so a passkey added then wraps it without another
+     prompt. Later, "Unlock board accounts" on the passkey's row asks to
+     unlock first. IndexedDB holds only the non-extractable key; a v1 key
+     there is not restored, so each device unlocks once after the update.
 7. **Recovery codes and passkey-only accounts**
    - `email` and `password` become nullable; registering with a passkey and
      a display name, followed by the recovery codes.

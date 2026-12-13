@@ -136,10 +136,12 @@ type passkeyRow struct {
 	PRF        bool
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
+	Unlocks    bool
 }
 
 func userPasskeys(ctx context.Context, userID int64) ([]passkeyRow, error) {
-	return db.Select[passkeyRow](ctx, `select id, record, name, prf, created_at, last_used_at
+	return db.Select[passkeyRow](ctx, `select id, record, name, prf, created_at, last_used_at,
+			exists (select 1 from vault_wraps w where w.credential_id = webauthn_credentials.id) as unlocks
 		from webauthn_credentials where user_id = ? order by created_at, id`, userID)
 }
 
@@ -182,6 +184,8 @@ type passkeyEntry struct {
 	Synced     bool       `json:"synced"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	LastUsedAt *time.Time `json:"lastUsedAt"`
+	// Unlocks says the passkey also opens the board vault (it has a PRF wrap).
+	Unlocks bool `json:"unlocks"`
 }
 
 func listPasskeys(r *web.Request) *web.Response {
@@ -202,7 +206,7 @@ func listPasskeys(r *web.Request) *web.Response {
 		var credential webauthn.Credential
 		_ = json.Unmarshal([]byte(row.Record), &credential)
 		entries = append(entries, passkeyEntry{ID: row.ID, Credential: base64.RawURLEncoding.EncodeToString(credential.ID),
-			Name: row.Name, PRF: row.PRF, Synced: credential.Flags.BackupState, CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt})
+			Name: row.Name, PRF: row.PRF, Synced: credential.Flags.BackupState, CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt, Unlocks: row.Unlocks})
 	}
 	// The relying party and the handle let the browser tell the passkey
 	// provider which passkeys the account still accepts.

@@ -2,7 +2,7 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { ageOf } from '@/modules/age'
 import {
-  addPasskey, canCreatePasskeys, defaultPasskeyName, listPasskeys, removePasskey, renamePasskey, type Passkey
+  addPasskey, canCreatePasskeys, defaultPasskeyName, listPasskeys, removePasskey, renamePasskey, usePasskeyForVault, type Passkey
 } from '@/modules/passkeys'
 
 const passkeys = ref<Passkey[]>()
@@ -15,7 +15,9 @@ const field = ref<HTMLInputElement[]>()
 
 function details(passkey: Passkey) {
   const used = passkey.lastUsedAt ? `Last used ${ageOf(passkey.lastUsedAt) ?? 'just now'}` : 'Not used yet'
-  return [`Added ${ageOf(passkey.createdAt) ?? 'just now'}`, used, passkey.synced ? 'Synced' : 'This device only'].join(' · ')
+  const parts = [`Added ${ageOf(passkey.createdAt) ?? 'just now'}`, used, passkey.synced ? 'Synced' : 'This device only']
+  if (passkey.unlocks) parts.push('Unlocks board accounts')
+  return parts.join(' · ')
 }
 
 async function run(key: string, work: () => Promise<Passkey[] | undefined>) {
@@ -74,6 +76,15 @@ onMounted(async () => {
       <button type="submit" class="button button-m" :disabled="busy !== ''">Save</button>
     </form>
     <div v-else class="passkey-actions">
+      <button
+        v-if="passkey.prf && !passkey.unlocks"
+        type="button"
+        class="button button-m"
+        :disabled="busy !== ''"
+        @click="run(`vault-${passkey.id}`, usePasskeyForVault)"
+      >
+        Unlock board accounts
+      </button>
       <button type="button" class="button button-m button-quiet" :disabled="busy !== ''" @click="edit(passkey)">Rename</button>
       <button
         type="button"

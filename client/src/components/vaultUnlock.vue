@@ -3,7 +3,7 @@ import { nextTick, ref, watch } from 'vue'
 import { springEnter } from '@/modules/motion'
 import { unlockRequest } from '@/modules/vault'
 import { confirmRequest } from '@/modules/confirmIdentity'
-import { canUsePasskeys, confirmWithPasskey, listPasskeys } from '@/modules/passkeys'
+import { canUsePasskeys, confirmWithPasskey, listPasskeys, unlockWithPasskey } from '@/modules/passkeys'
 import { useAuthStore } from '@/stores/auth'
 
 // One dialog asks for the Tanaka password for both reasons: to unlock board
@@ -16,13 +16,15 @@ const password = ref('')
 const pending = ref(false)
 const error = ref('')
 const mode = ref<'unlock' | 'confirm'>('unlock')
-// A confirmation also accepts one of the account's passkeys.
+// A confirmation accepts any of the account's passkeys; unlocking, one that
+// has a vault wrap.
 const passkey = ref(false)
 
-async function offerPasskey() {
+async function offerPasskey(next: 'unlock' | 'confirm') {
   passkey.value = false
   if (!await canUsePasskeys()) return
-  passkey.value = (await listPasskeys().catch(() => [])).length > 0
+  const passkeys = await listPasskeys().catch(() => [])
+  passkey.value = next === 'confirm' ? passkeys.length > 0 : passkeys.some((passkey) => passkey.unlocks)
 }
 
 async function open(next: 'unlock' | 'confirm') {
@@ -31,7 +33,7 @@ async function open(next: 'unlock' | 'confirm') {
   password.value = ''
   error.value = ''
   passkey.value = false
-  if (next === 'confirm') void offerPasskey()
+  if (auth.user) void offerPasskey(next)
   if (!dialog.value.open) {
     dialog.value.showModal()
     springEnter(dialog.value, () => {})
@@ -53,7 +55,13 @@ async function usePasskey() {
   pending.value = true
   error.value = ''
   try {
-    if (await confirmWithPasskey()) finish(true)
+    if (mode.value === 'confirm') {
+      if (await confirmWithPasskey()) finish(true)
+      return
+    }
+    const opened = await unlockWithPasskey()
+    if (opened) finish(true)
+    else if (opened === false) error.value = 'This passkey does not open your board accounts. Use the password.'
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Could not confirm with the passkey.'
   } finally {
@@ -92,8 +100,8 @@ async function submit() {
       <template v-else>
         <h2 id="vault-unlock-title">Unlock board accounts</h2>
         <p>
-          Your board API keys and passwords are encrypted with your <strong>Tanaka</strong> password,
-          so not even the Tanaka server can read them. Enter it to use them in this browser.
+          Your board API keys and passwords are encrypted in your browser,
+          so not even the Tanaka server can read them. Enter your <strong>Tanaka</strong> password{{ passkey ? ' or use a passkey' : '' }} to use them here.
         </p>
       </template>
       <input class="visually-hidden" type="email" autocomplete="username" :value="auth.user?.email" tabindex="-1" aria-hidden="true" readonly>
@@ -103,7 +111,7 @@ async function submit() {
       </label>
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
       <div class="vault-actions">
-        <button v-if="mode === 'confirm' && passkey" type="button" class="button button-quiet vault-passkey" :disabled="pending" @click="usePasskey">
+        <button v-if="passkey" type="button" class="button button-quiet vault-passkey" :disabled="pending" @click="usePasskey">
           Use a passkey
         </button>
         <button type="button" class="button button-quiet" :disabled="pending" @click="finish(false)">Cancel</button>

@@ -2,6 +2,7 @@ import { tanakaRequest } from '@/modules/tanakaApi'
 import { withConfirmation } from '@/modules/confirmIdentity'
 import { deviceLabel } from '@/modules/devices'
 import { useAuthStore, type AccountSession } from '@/stores/auth'
+import { addPasskeyWrap, canAddWrap, prfInput, requestUnlock, unlockVaultWithPasskey, vaultState } from '@/modules/vault'
 
 // Passkeys sign in to the Tanaka account (docs/security.md, step 5). The
 // server sends the WebAuthn options as JSON and checks every answer; this
@@ -18,6 +19,7 @@ export interface Passkey {
   synced: boolean
   createdAt: string
   lastUsedAt: string | null
+  unlocks: boolean
 }
 
 interface PasskeyList {
@@ -48,8 +50,28 @@ function api(): PasskeyApi | undefined {
   return candidate as PasskeyApi
 }
 
-function toJSON(credential: Credential | null): JSONCredential {
-  return (credential as unknown as { toJSON(): JSONCredential }).toJSON()
+// Every ceremony asks the passkey for its PRF output, which opens the board
+// vault. That output is a key: it stays in the browser. The server never asks
+// for PRF at sign-in, and the output is taken out of what it receives; at
+// registration it gets only whether PRF is available.
+function askForPrf<T extends { extensions?: AuthenticationExtensionsClientInputs }>(options: T) {
+  options.extensions = { ...options.extensions, prf: { eval: { first: prfInput } } } as AuthenticationExtensionsClientInputs
+  return options
+}
+
+function read(credential: Credential | null) {
+  const passkey = credential as unknown as {
+    toJSON(): JSONCredential
+    getClientExtensionResults(): { prf?: { results?: { first?: BufferSource } } }
+  }
+  const output = passkey.getClientExtensionResults().prf?.results?.first
+  const json = passkey.toJSON()
+  const results = json.clientExtensionResults as { prf?: { enabled?: boolean } } | undefined
+  if (results?.prf) {
+    if (results.prf.enabled === undefined) delete results.prf
+    else results.prf = { enabled: results.prf.enabled }
+  }
+  return { json, output }
 }
 
 let capabilities: Promise<Record<string, boolean | undefined>> | undefined
@@ -131,22 +153,53 @@ export async function addPasskey(name: string) {
   const auth = useAuthStore()
   const options = await withConfirmation(() =>
     tanakaRequest<{ publicKey: JSONOptions }>(passkeysPath + '/register/options', 'POST', undefined, auth.csrfToken))
-  const publicKey = passkeys.parseCreationOptionsFromJSON(options.publicKey)
-  let credential: JSONCredential
+  const publicKey = askForPrf(passkeys.parseCreationOptionsFromJSON(options.publicKey))
+  let created: ReturnType<typeof read>
   try {
-    credential = toJSON(await navigator.credentials.create({ publicKey }))
+    created = read(await navigator.credentials.create({ publicKey }))
   } catch (reason) {
     if (wasCancelled(reason)) return undefined
     throw browserProblem(reason)
   }
+  const credential = created.json
+  let list: PasskeyList
   try {
-    return (await readList(await tanakaRequest<PasskeyList>(
-      passkeysPath + '/register', 'POST', { credential, name }, auth.csrfToken))).passkeys
+    list = await readList(await tanakaRequest<PasskeyList>(
+      passkeysPath + '/register', 'POST', { credential, name }, auth.csrfToken))
   } catch (reason) {
     // The provider kept a passkey the server refused.
     await forgetUnknown(publicKey.rp.id, credential.id)
     throw reason
   }
+  // Some providers derive the key already at creation. With the vault
+  // unlocked moments ago, the new passkey opens it from now on.
+  const user = auth.user?.id
+  if (created.output && user !== undefined && canAddWrap(user)) {
+    try {
+      await addPasskeyWrap(user, credential.id, created.output, auth.csrfToken)
+      list = await readList()
+    } catch {
+      // The passkey works for sign-in; the vault can be added from its row.
+    }
+  }
+  return list.passkeys
+}
+
+/**
+ * Lets one of the account's passkeys open board accounts. It needs the vault
+ * key unlocked moments ago, so it may ask to unlock first; then the person
+ * picks the passkey.
+ */
+export async function usePasskeyForVault() {
+  const auth = useAuthStore()
+  const user = auth.user?.id
+  if (user === undefined) throw new Error('Sign in first.')
+  if (!canAddWrap(user) && !await requestUnlock(true)) return undefined
+  const done = await assert<{ confirmed: boolean }>('confirm', () => ({}))
+  if (!done) return undefined
+  if (!done.output) throw new Error('This passkey cannot unlock board accounts. Use the password instead.')
+  await addPasskeyWrap(user, done.credential, done.output, auth.csrfToken)
+  return (await readList()).passkeys
 }
 
 export async function renamePasskey(id: number, name: string) {
@@ -172,39 +225,63 @@ async function assert<T>(
   kind: 'login' | 'confirm',
   body: () => Record<string, unknown>,
   request: { mediation?: CredentialMediationRequirement; signal?: AbortSignal } = {}
-): Promise<T | undefined> {
+): Promise<{ result: T; credential: string; output?: BufferSource } | undefined> {
   const passkeys = api()
   if (!passkeys) throw new Error('This browser cannot use passkeys.')
   const token = await csrf()
   const options = await tanakaRequest<{ publicKey: JSONOptions }>(`${passkeysPath}/${kind}/options`, 'POST', undefined, token)
-  const publicKey = passkeys.parseRequestOptionsFromJSON(options.publicKey)
-  let credential: JSONCredential
+  const publicKey = askForPrf(passkeys.parseRequestOptionsFromJSON(options.publicKey))
+  let picked: ReturnType<typeof read>
   try {
-    credential = toJSON(await navigator.credentials.get({ publicKey, ...request }))
+    picked = read(await navigator.credentials.get({ publicKey, ...request }))
   } catch (reason) {
     if (wasCancelled(reason)) return undefined
     throw browserProblem(reason)
   }
+  const credential = picked.json
   try {
-    return await tanakaRequest<T>(`${passkeysPath}/${kind}`, 'POST', { ...body(), credential }, useAuthStore().csrfToken)
+    const result = await tanakaRequest<T>(`${passkeysPath}/${kind}`, 'POST', { ...body(), credential }, useAuthStore().csrfToken)
+    return { result, credential: credential.id, output: picked.output }
   } catch (reason) {
     if ((reason as { status?: number }).status === 404 && kind === 'login') await forgetUnknown(publicKey.rpId, credential.id)
     throw reason
   }
 }
 
+/** Opens the vault with a passkey's PRF output, when that passkey has a wrap. */
+async function openVault(credential: string, output?: BufferSource) {
+  const user = useAuthStore().user?.id
+  if (!output || user === undefined) return false
+  return unlockVaultWithPasskey(user, credential, output).catch(() => false)
+}
+
 /**
  * Signs in with a passkey the person picks. `remember` is read when the
  * passkey is picked, which in autofill can be long after the request began.
- * Board accounts stay locked until the password unlocks them.
+ * A passkey that has a vault wrap opens board accounts as well.
  */
 export async function signInWithPasskey(remember: () => boolean, request?: { mediation?: CredentialMediationRequirement; signal?: AbortSignal }) {
-  const session = await assert<AccountSession>('login', () => ({ remember: remember() }), request)
-  if (session) useAuthStore().$patch({ ...session, loaded: true })
-  return session !== undefined
+  const done = await assert<AccountSession>('login', () => ({ remember: remember() }), request)
+  if (!done) return false
+  useAuthStore().$patch({ ...done.result, loaded: true })
+  await openVault(done.credential, done.output)
+  return true
 }
 
-/** Proves with a passkey that the owner is here, for actions that need a recent proof. */
+/**
+ * Proves with a passkey that the owner is here, for actions that need a
+ * recent proof. It opens a locked vault too when the passkey can.
+ */
 export async function confirmWithPasskey() {
-  return (await assert<{ confirmed: boolean }>('confirm', () => ({})))?.confirmed === true
+  const done = await assert<{ confirmed: boolean }>('confirm', () => ({}))
+  if (!done?.result.confirmed) return false
+  if (vaultState.value === 'locked' || !canAddWrap(useAuthStore().user?.id ?? -1)) await openVault(done.credential, done.output)
+  return true
+}
+
+/** Unlocks board accounts with a passkey; false when it cannot open them. */
+export async function unlockWithPasskey() {
+  const done = await assert<{ confirmed: boolean }>('confirm', () => ({}))
+  if (!done) return undefined
+  return openVault(done.credential, done.output)
 }

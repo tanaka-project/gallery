@@ -844,6 +844,37 @@ removed passkey then gets 404. `npm run typecheck` and `npm run build` pass.
 phone on staging. The LAN address cannot hold passkeys (the RP ID cannot be
 an IP).
 
+## Account security: vault v2
+
+Step 6 of [security.md](security.md).
+
+**Implemented.** A random DEK seals board secrets (`v2.` format, same AAD).
+The vault password and each PRF passkey wrap the DEK; the wraps live in
+`vault_wraps` (migration `2026_12_13_000011_vault_wraps`). A password unlock
+of a v1 account migrates it: new DEK, every secret re-sealed, the password
+wrap and the secrets stored in one transaction. Passkey sign-in and "Confirm
+it's you" ask the passkey for PRF and open the vault when it has a wrap; the
+unlock dialog offers a passkey that has one. A passkey added within ten
+minutes of an unlock gets a wrap at once if its provider returns PRF at
+creation; otherwise its row offers "Unlock board accounts". The PRF output
+never reaches the server.
+
+**Verified.** `go test ./...` on the Neon `dev` branch: a partial migration
+is refused and leaves nothing, a v1 secret in a migration is refused, a
+second device's migration and password wrap get 409, a PRF wrap needs one of
+the account's own passkeys, replaces its earlier wrap and goes with the
+passkey, and another account sees none of it. In Yab on localhost the real
+`vault.ts` ran against an in-memory server: a wrong password migrates
+nothing; migration re-seals both secrets and they open; a blob moved to
+another board does not open; neither the password nor a secret reached the
+server; a PRF wrap opens only with its own output and credential; a second
+password unlock does not migrate again; the key restores from IndexedDB and
+not after a lock (simulated, no authenticator).
+
+**Open.** With a real authenticator: PRF at sign-in and at creation in
+Safari and Chromium on localhost, and on a physical iPhone on staging.
+Each device unlocks once after the update, since a v1 key is not restored.
+
 ## Board requests, challenges, and authentication
 
 **Observed.** A fresh browser visiting Safebooru can get a response without
