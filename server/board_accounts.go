@@ -55,14 +55,25 @@ func readVault(r *web.Request) *web.Response {
 	if user == nil {
 		return loginRequired()
 	}
+	// v1 parameters, when the account has them; the v2 wraps; and the sealed
+	// secrets, which a v1 account re-seals when it migrates.
+	var legacy *accountVault
 	vault, err := db.SelectOne[accountVault](r.Context(), "select salt, iterations, verifier from account_vaults where user_id = ?", user.ID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return web.JSON(map[string]any{"vault": nil}).WithHeader("Cache-Control", "no-store")
+	if err == nil {
+		legacy = &vault
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return profileBoardProblem()
 	}
+	wraps, err := userVaultWraps(r.Context(), user.ID)
 	if err != nil {
 		return profileBoardProblem()
 	}
-	return web.JSON(map[string]any{"vault": vault}).WithHeader("Cache-Control", "no-store")
+	secrets, err := userSecrets(r.Context(), user.ID)
+	if err != nil {
+		return profileBoardProblem()
+	}
+	return web.JSON(map[string]any{"vault": legacy, "wraps": wraps, "secrets": secrets, "csrfToken": r.Session().Token()}).
+		WithHeader("Cache-Control", "no-store")
 }
 
 // createVault stores the first vault for an account. An existing vault is

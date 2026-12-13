@@ -60,6 +60,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_06_000008_account_vaults", Run: createAccountVaults},
 	{Name: "2026_12_06_000009_favorite_times", Run: migrateFavoriteTimes},
 	{Name: "2026_12_13_000010_passkeys", Run: createPasskeys},
+	{Name: "2026_12_13_000011_vault_wraps", Run: createVaultWraps},
 }
 
 type accountInput struct {

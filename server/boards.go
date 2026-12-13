@@ -144,6 +144,7 @@ func registerProfileBoardRoutes(route *routing.Router) {
 	imports.Post("/boards/{board}/account/favorites", readMoebooruFavorites)
 	profile.Get("/vault", readVault)
 	profile.Put("/vault", createVault)
+	registerVaultRoutes(profile)
 	profile.Get("/favorites", listProfileFavorites)
 	profile.Get("/favorites/{board}/{post}", readProfileFavorite)
 	profile.Middleware(middleware.ThrottlePerMinute(60).WithBucket("favorite")).Put("/favorites/{board}/{post}", writeProfileFavorite)
