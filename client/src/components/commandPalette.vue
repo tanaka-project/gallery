@@ -9,7 +9,7 @@ import { boardLabel, boards, everywhereId, galleryLink, resolveBoard } from '@/m
 import { useGalleryLayout } from '@/modules/galleryLayout'
 import { canonicalTag, displayTag, parseTagQuery } from '@/modules/searchQuery'
 import { focusResults } from '@/modules/galleryNavigation'
-import { activeIds, catalog, keyCaps, runShortcut, suspended, type ShortcutGroup } from '@/modules/shortcuts'
+import { shortcut, activeIds, catalog, keyCaps, runShortcut, suspended, type ShortcutGroup } from '@/modules/shortcuts'
 
 // The command palette (ctrl/⌘+K) and, in its reference view, the shortcut
 // sheet (?). Both list rows with the keys that do the same, so using either
@@ -109,7 +109,7 @@ const paletteRows = computed<Row[]>(() => {
   }))
   pins.value.forEach((pin, index) => rows.push({
     id: `pin-${index}`, group: 'Pinned searches', label: searchLabel(pin), detail: boardLabel(pin.board),
-    keys: index < 9 ? [`g ${index + 1}`] : undefined, aliases: 'pin',
+    keys: index < 9 && shortcut('go-pin').keys.length ? [`g ${index + 1}`] : undefined, aliases: 'pin',
     run: act(() => router.push(searchLink(pin)))
   }))
   for (const entry of catalog) {
@@ -122,7 +122,7 @@ const paletteRows = computed<Row[]>(() => {
     if (onPost) {
       rows.push({
         id: `album-add-${album.id}`, group: 'Albums', label: `Add to “${album.title}”`, aliases: 'album',
-        keys: index < 9 ? [String(index + 1)] : undefined, run: act(() => runShortcut('post-album-index', index + 1))
+        keys: index < 9 && shortcut('post-album-index').keys.length ? [String(index + 1)] : undefined, run: act(() => runShortcut('post-album-index', index + 1))
       })
     }
   })
@@ -143,6 +143,7 @@ const paletteRows = computed<Row[]>(() => {
     run: act(() => { square.value = !square.value })
   })
   rows.push({ id: 'preferences', group: 'Settings and help', label: 'Preferences', aliases: 'settings layout', run: act(() => router.push({ name: 'profile/preference' })) })
+  rows.push({ id: 'keyboard-settings', group: 'Settings and help', label: 'Customize keyboard shortcuts', detail: 'Controls', aliases: 'settings keys', run: act(() => router.push({ name: 'profile/preference', hash: '#controls/keyboard' })) })
   rows.push({ id: 'viewer-settings', group: 'Settings and help', label: 'Post viewer', detail: 'Preferences', aliases: 'settings layout', run: act(() => router.push({ name: 'profile/preference', hash: '#viewer' })) })
   rows.push({ id: 'boards-settings', group: 'Settings and help', label: 'Boards and accounts', detail: 'Preferences', aliases: 'settings', run: act(() => router.push({ name: 'profile/preference', hash: '#boards' })) })
   rows.push({ id: 'help', group: 'Settings and help', label: 'Help', run: act(() => router.push({ name: 'help' })) })
@@ -287,7 +288,7 @@ function cancel(event: Event) {
             :id="`${listId}-${index}`"
             :key="row.id + index"
             role="option"
-            class="palette-row"
+            class="list-row palette-row"
             :class="{ 'is-active': index === active, 'is-unavailable': mode === 'sheet' && !row.available }"
             :aria-selected="index === active"
             :aria-disabled="row.run ? undefined : 'true'"
@@ -320,7 +321,7 @@ function cancel(event: Event) {
   margin: 12svh auto auto;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-m);
+  border-radius: calc(var(--size-l) / 2 + var(--space-2));
   background: var(--fill-glass);
   -webkit-backdrop-filter: var(--popout-filter);
   backdrop-filter: var(--popout-filter);
@@ -336,42 +337,35 @@ function cancel(event: Event) {
   grid-template-rows: auto minmax(0, 1fr) auto;
   max-height: inherit;
 }
+/* The field is a core pill field set in the panel by --space-2; the panel's
+   corner is concentric with it. It always holds focus while the palette is
+   open, so its outline is where typing goes. */
 .palette-field {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 1rem 1.15rem;
-  border: 0;
-  border-bottom: 1px solid hsl(var(--line));
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 1.05rem;
-  outline: none;
+  width: auto;
+  margin: var(--space-2) var(--space-2) 0;
 }
 .palette-list {
   overflow-y: auto;
-  padding: 0.35rem 0.5rem 0.6rem;
+  padding: var(--space-2);
   overscroll-behavior: contain;
+}
+.palette-group {
+  display: grid;
+  gap: var(--space-1);
 }
 .palette-group-name {
   margin: 0.6rem 0.65rem 0.25rem;
   color: hsl(var(--text-muted));
-  font-size: 0.72rem;
+  font-size: var(--type-label);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+/* Core rows: the active option takes the hover layer through aria-selected. */
 .palette-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 2.4rem;
+  gap: var(--space-2);
   padding: 0.3rem 0.65rem;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-.palette-row.is-active {
-  background: var(--layer-press);
+  border-radius: calc(var(--radius-m) - var(--space-2));
 }
 .palette-row.is-unavailable {
   color: hsl(var(--text-muted));
@@ -388,21 +382,21 @@ function cancel(event: Event) {
   min-width: 0;
   overflow: hidden;
   color: hsl(var(--text-muted));
-  font-size: 0.85rem;
+  font-size: var(--type-meta);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .palette-keys {
   display: flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: var(--space-1);
   margin-inline-start: auto;
   flex: none;
 }
 .palette-or {
   margin-inline: 0.2rem;
   color: hsl(var(--text-muted));
-  font-size: 0.75rem;
+  font-size: var(--type-meta);
 }
 .palette-empty {
   margin: 1rem;
@@ -413,7 +407,7 @@ function cancel(event: Event) {
   padding: 0.55rem 1rem;
   border-top: 1px solid hsl(var(--line));
   color: hsl(var(--text-muted));
-  font-size: 0.78rem;
+  font-size: var(--type-meta);
 }
 .palette-footer kbd {
   margin-inline: 0.1rem;

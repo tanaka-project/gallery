@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
+import FloatingCard from './floatingCard.vue'
+import PopTransition from './popTransition.vue'
 import type { Album, AlbumItem } from '@/modules/albums'
 import { readAlbums } from '@/modules/accountMirror'
 import { enqueueAlbumCreate, enqueueAlbumItem } from '@/modules/outbox'
 import albumIcon from '@/assets/gallery/album.svg'
 import { announce, ariaKeys } from '@/modules/shortcuts'
 
-const props = defineProps<AlbumItem & { visual?: boolean }>()
+const props = defineProps<AlbumItem & { visual?: boolean; shortcutOnly?: boolean }>()
 const albums = ref<Album[]>([])
 const selected = ref<number>()
 const title = ref('')
@@ -30,9 +32,11 @@ async function toggle() {
   }
 }
 
+const picker = ref<InstanceType<typeof FloatingCard>>()
 const trigger = ref<HTMLButtonElement>()
 const form = ref<HTMLFormElement>()
 function close() {
+  if (props.shortcutOnly) return picker.value?.close()
   open.value = false
   trigger.value?.focus({ preventScroll: true })
 }
@@ -42,6 +46,7 @@ function close() {
 async function openPicker() {
   if (!open.value) await toggle()
   await nextTick()
+  if (props.shortcutOnly) picker.value?.show()
   form.value?.querySelector<HTMLElement>('select, input')?.focus()
 }
 async function addToIndex(number: number) {
@@ -73,7 +78,10 @@ async function add() {
     }
     await enqueueAlbumItem(album.id, props.board, props.postId, true)
     saved.value = album
-    open.value = false
+    if (props.shortcutOnly && open.value) {
+      announce('Added to ' + album.title)
+      void close()
+    } else open.value = false
     title.value = ''
   } catch (reason) {
     error.value = (reason as Error).message
@@ -84,9 +92,10 @@ async function add() {
 </script>
 
 <template>
-  <section class="add-to-album" :class="{ 'visual-album': visual }" @keydown.esc.stop="close">
+  <section :class="{ 'add-to-album': !shortcutOnly, 'shortcut-album': shortcutOnly, 'visual-album': visual }" @keydown.esc.stop="close">
     <button
-      ref="trigger"
+      v-if="!shortcutOnly" ref="trigger"
+      data-tip="Add to album" data-shortcut="post-album"
       type="button"
       :aria-keyshortcuts="ariaKeys('post-album')"
       :class="visual ? 'tile-action' : 'button'"
@@ -97,15 +106,20 @@ async function add() {
       <img v-if="visual" :src="albumIcon" alt="">
       {{ saved ? 'Saved' : 'Add to Album' }}
     </button>
-    <PopTransition>
-      <form v-if="open" ref="form" class="album-form popover glass-rim stack" @submit.prevent="add">
+    <component :is="shortcutOnly ? FloatingCard : PopTransition"
+      ref="picker"
+      v-bind="shortcutOnly ? { 'aria-label': 'Add to album', onDismissed: () => open = false } : {}">
+      <form v-if="open" ref="form" class="stack" :class="shortcutOnly ? 'shortcut-form' : 'album-form popover glass-rim'" @submit.prevent="add">
         <h2 class="album-form-title">Add to album</h2>
         <label v-if="albums.length" class="field">
           Album
-          <select v-model="selected" :disabled="pending">
-            <option v-for="(album, index) in albums" :key="album.id" :value="album.id">{{ index < 9 ? `${index + 1} · ` : '' }}{{ album.title }}</option>
-            <option :value="undefined">New album…</option>
-          </select>
+          <span class="trigger select">
+            <select v-model="selected" :disabled="pending">
+              <option v-for="(album, index) in albums" :key="album.id" :value="album.id">{{ index < 9 ? `${index + 1} · ` : '' }}{{ album.title }}</option>
+              <option :value="undefined">New album…</option>
+            </select>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </span>
         </label>
         <label v-if="selected === undefined" class="field">
           New album name
@@ -117,32 +131,38 @@ async function add() {
           <button type="submit" class="button button-primary" :disabled="pending">Add post</button>
         </div>
       </form>
-    </PopTransition>
-    <p v-if="error && !open" class="album-status" role="alert">{{ error }}</p>
-    <p v-if="saved" class="album-status" role="status">
+    </component>
+    <p v-if="!shortcutOnly && error && !open" class="album-status" role="alert">{{ error }}</p>
+    <p v-if="!shortcutOnly && saved" class="album-status" role="status">
       In <RouterLink :to="{ name: 'album', params: { id: saved.id } }">{{ saved.title }}</RouterLink>
     </p>
   </section>
 </template>
 
 <style scoped>
+.shortcut-album { display: contents; }
 .add-to-album {
   display: grid;
   justify-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   margin: 0;
 }
 
 .album-status {
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.75rem;
+  font-size: var(--type-meta);
   text-align: center;
 }
 
 .album-status a {
   font-weight: 700;
   text-decoration: none;
+}
+
+.shortcut-form {
+  padding: var(--radius-m);
+  overflow: auto;
 }
 
 .album-form {
@@ -162,8 +182,8 @@ async function add() {
 
 .album-form-title {
   margin: 0;
-  font-size: 1.1rem;
-  font-weight: 800;
+  font-size: var(--type-heading);
+  font-weight: 700;
 }
 
 .album-form-actions {

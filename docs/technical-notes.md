@@ -6,6 +6,15 @@ the relevant entry.
 
 ## Mobile pill and the scrolling sheet
 
+**Preferences (2026-12-13).** The top back link was easy to miss. In a
+recognized settings section the mobile pill now uses the viewer back icon and translucent pill (solid with transparency off)
+to open the category list, including on direct links. The list retains
+Search. The section replaces the mobile page title. Browser Back follows
+history across sections. The page and pill share the section registry.
+Verified with simulated Chrome touch at 320 and 390 px, including a scrolled
+section, a cross-link, direct viewer settings, and gallery/search return.
+Desktop title checked at 1025 px. Physical iPhone Safari remains untested.
+
 **Observed.** On physical iPhone Safari, the mobile pill showed part of the
 neighboring avatar and clipped the search icon. Safari's toolbar changing
 height could move the pill, and the menu could oscillate when a slow drag
@@ -188,9 +197,10 @@ separately with `crossOrigin = 'anonymous'`; the visible image keeps loading
 without it. A CDN that sends no `Access-Control-Allow-Origin` gets no glow.
 The gradients fade out on an eased falloff, and a separate grain layer
 (`--noise`, soft-light, like the sky) sits over the glow against banding.
-`/dev/controls` renders every control in every state and exists only in
-development builds. The proposal and decisions are in the "Tanaka Controls"
-artifact.
+The controls kitchen (`/kitchen/controls`) shows every control and its
+target; the binding rules are in docs/design-system.md and the decisions in
+docs/controls-review.md. (The older `/dev/controls` matrix was removed on
+2026-12-13.)
 
 **Verified.** Desktop in Yab against the dev server: the control matrix,
 gallery, search panel and post page; the spotlight reported full light on the
@@ -224,6 +234,15 @@ gallery are exactly the window height. Preferences and long posts scroll
 only by their content.
 
 ## Keyboard shortcuts and focus
+
+**Controls (2026-12-12).** The catalog combines defaults with per-action
+overrides stored in `tanaka-shortcuts`. An empty list explicitly unbinds
+an action. Removing the override restores the default. The dispatcher,
+sheet, palette, sequence hints and shortcut titles all use effective keys.
+The editor still shows assignments when dispatch is disabled. Pins and tag
+polarity use the same dispatcher while their respective controls have focus.
+Single-key suppression checks the first stroke. Number keys use physical
+positions to match Czech layouts. See [the editor rules](keyboard-shortcuts.md#customization).
 
 **Implemented (2026-12-06).** The key set of
 [Keyboard shortcuts](keyboard-shortcuts.md), Danbooru's keys where Tanaka has
@@ -1878,6 +1897,53 @@ button.
 
 ## Preferences (2026-12-11)
 
+**Preferences overview (2026-12-13).** Content and Privacy load separately.
+Data & storage keeps the old `#offline` link and media store. The existing
+offline modes still govern media copies only. Clearing images now asks for
+confirmation. Adding a board uses a native dialog and the existing catalog
+and detection flow. The first configured board remains the search default.
+Sections marked Planned contain no working controls.
+
+Mouse reveal defaults to Hover. Hold reuses the long-press duration,
+temporarily reveals a blurred tile and consumes the click on release.
+Touch reveal remains in Controls. Disabling the missing-image tag background
+skips generation of its rows. The two device-local Recents choices gate
+automatic activity writes for all accounts in this browser. They leave
+previous history, explicit pins, browser history and media storage alone.
+
+Tested the settings layouts at 1340 px and simulated touch at 390 and 320 px
+in Chrome, plus mouse hold on fixture tiles. No signed-in board, vault or
+activity writes, physical device or Safari checks.
+
+**Controls (2026-12-12).** The live editor replaces the temporary prototype.
+Desktop opens Keyboard and mobile opens Touch. Mouse & trackpad and Touch
+load independently of the editor. The shared link format is
+`#section/panel/setting`. For example, `#controls/mouse/wheel` selects
+the panel, scrolls the row into view and focuses it after mount. Viewer
+panels replace the fragment so Back from a linked row restores the panel.
+The wheel and swipe options keep their existing storage keys but are now
+edited in Controls and excluded from Reset viewer. Other interaction options
+live in `tanaka-controls`. Hover and touch preview have separate choices.
+A JS timer gates blur reveal even when motion settings suppress CSS delays.
+
+Dynamic imports alone still fetched every section during worker installation.
+The production worker now skips shortcutEditor JS and CSS at install and
+caches them on first request per build. A cold direct link also asks the
+first active worker to cache them. Other sections stay in the offline shell.
+If the editor has never been opened online in this build it offers a reload
+after reconnection. Check the asset naming rule if chunk names change.
+
+Checked with Vite preview in Chrome at 1340 px and simulated touch at 375 px:
+zero editor files cached at install, two after use, offline reload including
+a direct first visit, offline first-use message and recovery, recording,
+conflicts, sequence prefixes, alternate keys, removal, lookup and reset.
+Also checked real dispatch after reload, modified tag polarity and post
+navigation, disabling single keys, timeout, digit conflicts, viewer links and
+reset. At 320 and 1025 px all three tabs fit. With local fixture posts in
+Chrome, tested mouse click, simulated trackpad, mobile long press, double tap
+and pull down to the original search. Build, typecheck and Go tests passed.
+No physical phone, Safari native link menu or signed-in favorite write test.
+
 The profile popout and mobile Home sheet now open Preferences for both guests
 and members. A guest can open the desktop popout even when sync needs no
 attention. Preferences no longer appears in the main route list. The vertical category list sits beside the content above 1024 px.
@@ -1887,11 +1953,24 @@ Checked in Chrome at 1025 and 1360 px (mouse and Enter) and 320 px
 (simulated touch), including the mobile search pill and return to gallery
 with the query intact. No physical device check.
 
-- Post viewer (desktop default, #viewer) pairs a clickable desktop schematic with
+- Interface (desktop default, #interface, 2026-12-12) saves transparency,
+  lighting, background grain, motion and contrast in tanaka-interface.
+  System follows live media queries. Explicit choices override them in CSS
+  and JS. Lighting off retains a fixed top inset on glass and primary
+  controls without the pointer effect or glow. Stage grain and ambient
+  light remain independent. Reduced skips spatial transitions and None
+  also skips fades. Direct gestures remain available.
+  Checked in Chrome at 1360 px and simulated touch at 320 and 390 px:
+  emulated system changes, overrides, arrow keys, reload, search and
+  gallery return with motion off. Verified static top edges on desktop
+  after moving the pointer. Physical Safari and live gallery gestures
+  remain untested.
+- Post viewer (#viewer) pairs a clickable desktop schematic with
   Layout, Stage, Blocks, Actions, Information, Related and Tags controls.
   Reordering uses buttons so touch and keyboard have the same options.
   The preview uses the bundled avatar and makes no board requests. Reset
   requires confirmation and only affects the viewer.
+- Controls (#controls) groups Keyboard, Mouse & trackpad and Touch.
 - Boards (#boards) keeps board management, accounts and favorite sync.
 - Offline (#offline) keeps the existing storage and sync controls.
 
@@ -1921,14 +2000,14 @@ All of it lives in one localStorage entry, `tanaka-post-viewer`, owned by
 means its default, so nothing needs migrating when a setting is added; a list
 (`blocks`, `actions`, `tagOrder`) is merged with the known items on every read
 (unknown items dropped, new ones appended with their default), so a saved order
-never hides something added later. `resetPostViewer()` restores everything.
+never hides something added later. `resetPostViewer()` preserves the two options owned by Controls.
 Preferences → Post viewer edits these values directly.
 
 | Setting (export) | Saved as | Values, default | What it does | Where |
 |---|---|---|---|---|
 | Column side (`infoSide`) | `side` | `right`, `left`, `below` | The information beside the stage, or under it for the most room. From 1025 px only; below that the phone layout stays. `below` has no stage padding or rounding and runs under the header. | Layout |
 | Column width (`infoColumnWidth`) | `width` | rem, 18–40, 24 | Width of a side column; the grip between the columns drags it (arrow keys too, double click resets). Not used by `below`. | Layout |
-| Wheel (`wheelZoom`) | `wheelZoom` | `auto`, `on`, `off` | The plain mouse wheel over the stage: `auto` zooms beside the stage and scrolls under it, `on` always zooms (the page cannot scroll from over the stage), `off` never zooms (a zoomed picture pans). Ctrl or Cmd with the wheel always zooms. | Layout |
+| Wheel (`wheelZoom`) | `wheelZoom` | `auto`, `on`, `off` | The plain mouse wheel over the stage: `auto` zooms beside the stage and scrolls under it, `on` always zooms (the page cannot scroll from over the stage), `off` never zooms (a zoomed picture pans). Ctrl or Cmd with the wheel always zooms. | Controls → Mouse & trackpad |
 | Blocks (`infoBlocks`) | `blocks` | `actions`, `navigation`, `information`, `relations`, `tags`, each `{ id, visible }`, in that order | Order and visibility of the column's blocks. `actions` holds the size line, the original-file link and the big buttons; `navigation` the steps through the list and the post's pools (an entry saved before it existed gets it last). The status card of a deleted, removed or hidden post is part of `information` and stays visible separately when that block is hidden. | Blocks |
 | Actions (`actions`) | `options.actions` | `share`, `album`, `favorite` visible; `copy-image`, `copy-link` hidden; each `{ id, visible }` | Order and visibility of the big buttons (three columns, rows wrap). Only actions with no other place in the page are offered: the board, the source and the original file keep their links. | Actions |
 | Facts (`factsMode`) | `options.factsMode` | `collapsed`, `always` | A pill that opens a card, or no pill and the card always open (source, score, rating, votes, comments). | Information |
@@ -1940,7 +2019,7 @@ Preferences → Post viewer edits these values directly.
 | Zoom dial (`zoomDial`) | `options.zoomDial` | on | Off stops drawing the dial and its readout; zooming itself is unchanged. | Stage |
 | Original first (`originalFirst`) | `options.originalFirst` | off | The original file is shown at once and the sample is not fetched; falls back to the sample if the original cannot be drawn. | Stage |
 | Stage glow (`stageGlow`) | `options.stageGlow` | on | Off leaves out the glow and the grain behind the picture. | Stage |
-| Swipe to step (`swipeNavigation`) | `options.swipeNavigation` | on | A horizontal swipe on the zoomed-out picture steps to the next (left) or previous (right) post of the list. Off keeps only the old swipe right = back. | Stage |
+| Swipe to step (`swipeNavigation`) | `options.swipeNavigation` | on | A horizontal swipe on the zoomed-out picture steps to the next (left) or previous (right) post of the list. Off keeps only the old swipe right = back. | Controls → Touch |
 
 **Things a settings page has to respect.**
 - Hiding the `actions` block or the `favorite` action also removes the target of
@@ -2314,3 +2393,21 @@ drag, fling and spring-back on a phone, the keyboard and button glides on
 desktop, the first and last post, a step across a page boundary, videos beside
 pictures, original first, the layout below the stage (ghost alignment), the
 glow crossfade and a quick second swipe.
+
+## Selects on iOS (2026-12-12)
+
+**Observed (physical iPhone):** a `<select>` keeps focus after its picker
+closes, and the next tap on it only takes the focus away; the picker opens on
+the tap after that. A bare select on `/kitchen/controls` (F1) does the same,
+so it is Safari's behaviour, not the `.trigger.select` wrapper. Removing the
+wrapper's press scale and touch ripple did not change it.
+
+**Implementation:** `modules/selectTouch.ts`. On touch, a select blurs once a
+value is chosen (`change`), and a pointerdown on a select that still holds
+focus (the picker was dismissed without a choice) blurs it first, so the same
+tap opens the picker. Mouse and keyboard are untouched.
+
+**Verified on the iPhone:** choosing a value and tapping again reopens the
+picker. **Remaining:** choosing the same value or tapping beside the picker
+releases the focus only after a short delay, and a tap inside that delay is
+lost. Accepted for now.

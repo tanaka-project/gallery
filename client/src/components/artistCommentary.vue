@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { computed, inject, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import DText from '@/components/dtext.vue'
 import languageIcon from '@/assets/gallery/language.svg'
@@ -9,6 +10,7 @@ import { knownCommentary, loadCommentary } from '@/modules/artistCommentary'
 import type { ArtistCommentary } from '@/modules/safebooru'
 import { openWikiKey } from '@/types/symbols'
 import { commentaryOpen, commentaryOriginal } from '@/modules/postViewer'
+import { cssEase } from '@/modules/motion'
 
 // What the artist wrote about the post, as the first text of its Information
 // section. It shows nothing until the board has some. The board's translation
@@ -50,14 +52,14 @@ watch(() => [props.board.key, props.postId] as const, async () => {
 
 function growIn() {
   const element = section.value
-  if (!element || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (!element || reduceMotion()) return
   const style = getComputedStyle(element)
   const height = element.getBoundingClientRect().height
   const margin = style.marginBlockEnd
   element.style.overflow = 'hidden'
   const own = element.animate(
     { height: ['0px', `${height}px`], marginBlockEnd: ['0px', margin], opacity: [0, 1] },
-    { duration: 280, easing: 'cubic-bezier(0.2, 0.75, 0.22, 1)' }
+    { duration: 280, easing: cssEase('--ease-out-soft') }
   )
   reveal = own
   const settle = () => {
@@ -101,19 +103,18 @@ const collapsed = computed(() => overflows.value && !expanded.value)
     </div>
     <button
       v-if="canSwitch"
-      class="button glass button-icon button-small commentary-switch"
+      class="button glass button-icon button-m commentary-switch"
       type="button"
       :aria-pressed="translated"
       aria-label="Translation"
-      :title="translated ? 'Show the original text' : 'Show the translation'"
+      :data-tip="translated ? 'Show the original text' : 'Show the translation'"
       @click="translated = !translated"
     ><img :src="languageIcon" alt=""></button>
     <button
       v-if="overflows && expanded"
-      class="commentary-less"
+      class="button button-quiet button-s button-hang commentary-less"
       type="button"
       :aria-controls="bodyId"
-      :aria-expanded="true"
       @click="setOpen(false)"
     >Show less</button>
   </section>
@@ -125,7 +126,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
   /* Keeps the switch's z-index inside the section, below flyouts and the header. */
   isolation: isolate;
   margin-block-end: 0.9rem;
-  font-size: 0.9rem;
+  font-size: var(--type-body);
   line-height: 1.55;
 }
 .commentary-body { position: relative; overflow-wrap: anywhere; }
@@ -151,7 +152,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
   margin: 0 0 0.2rem 0.6rem;
   shape-outside: circle(50%);
 }
-.commentary-title { display: block; color: hsl(var(--primary-text)); }
+.commentary-title { display: block; color: hsl(var(--link)); }
 /* The reader lays its blocks out as a grid, which would take the whole column
    away from the float. Plain blocks wrap around it. Paragraph gaps would make
    the three lines uneven, so they return once it is open. */
@@ -164,23 +165,12 @@ const collapsed = computed(() => overflows.value && !expanded.value)
   padding: 0;
   border: 0;
   background: none;
-  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.commentary-more:focus-visible { outline: 2px solid hsl(var(--primary-text)); outline-offset: 2px; border-radius: var(--radius-s); }
 .commentary-less {
-  margin-block-start: 0.25rem;
-  padding: 0.2rem 0;
-  border: 0;
-  background: none;
-  color: hsl(var(--text-muted));
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
+  margin-block-start: var(--space-1);
 }
-.commentary-less:is(:hover, :focus-visible) { text-decoration: underline; }
-@media (prefers-reduced-motion: reduce) { .commentary-body.is-fadable { transition: none; } }
+html.reduce-motion .commentary-body.is-fadable { transition: none; }
 </style>
 
 <style>

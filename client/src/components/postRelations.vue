@@ -161,7 +161,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
     <p v-if="summary" class="rel-summary" role="status">{{ summary }}</p>
     <p v-if="failed" class="rel-summary" role="status">
       Related posts could not be loaded.
-      <button type="button" class="button button-small" @click="load">Try again</button>
+      <button type="button" class="button button-m" @click="load">Try again</button>
     </p>
 
     <div v-if="!failed && mode === 'compact'" class="rel-box cx-box">
@@ -262,7 +262,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
 
 .rel-summary {
   margin: 0 0 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
   color: hsl(var(--neutral-light) / 68%);
 }
 
@@ -280,7 +280,7 @@ function fadeVars(row: HTMLElement | undefined, scroll: typeof siblingScroll) {
   --drop: calc(var(--gv) - var(--bus));
   --line: 3px;
   --elbow: 0.55rem;
-  --node-radius: 0.7rem;
+  --node-radius: var(--radius-s);
   --size: clamp(4.25rem, calc((100cqw - 0.9rem - 2 * var(--g)) / 3), 7.5rem);
   --glyph: calc(var(--size) * 0.125);
   /* One width for the lines, the frame, the gap inside it and the connector cutout. */

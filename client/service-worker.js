@@ -5,6 +5,9 @@ const shellCache = 'tanaka-shell-' + BUILD_ID
 const publicPostsCache = 'tanaka-public-posts-v1'
 const mediaCache = 'tanaka-media-v1'
 const fontCache = 'tanaka-fonts-v1'
+// Only the optional editor waits until first use. Both files still participate
+// in BUILD_ID so a new release cannot reuse an old editor.
+const editorFiles = SHELL_FILES.filter(path => /^\/assets\/shortcutEditor-[^/]+\.(js|css)$/.test(path))
 const shellURLs = new Set(SHELL_FILES.map((path) => new URL(path, self.location.origin).href))
 const boardHosts = new Set(['safebooru.donmai.us', 'testbooru.donmai.us', 'danbooru.donmai.us'])
 const mediaHosts = new Set(['cdn.donmai.us', 'safebooru.donmai.us', 'testbooru.donmai.us', 'danbooru.donmai.us'])
@@ -19,13 +22,17 @@ const defaultMedia = { mode: 'recent', budget: 2 * 1024 * 1024 * 1024 }
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(shellCache).then((cache) =>
-    cache.addAll(SHELL_FILES.map((path) => new Request(path, { cache: 'reload' })))
+    cache.addAll(SHELL_FILES.filter(path => !editorFiles.includes(path)).map((path) => new Request(path, { cache: 'reload' })))
   ))
 })
 
 // A new worker waits until the page asks for it, so an open session is never
 // swapped under the user (see src/modules/updates.ts).
 self.addEventListener('message', (event) => {
+  // A deep link may load the editor before the first worker takes control.
+  if (event.data === 'cache-shortcut-editor') {
+    event.waitUntil(caches.open(shellCache).then(cache => cache.addAll(editorFiles)))
+  }
   if (event.data === 'skip-waiting') self.skipWaiting()
 })
 
@@ -48,9 +55,15 @@ self.addEventListener('fetch', (event) => {
       event.respondWith(navigate(request))
     } else if (shellURLs.has(url.href)) {
       // Built assets have identical bytes for both navigation and module requests.
-      event.respondWith(caches.open(shellCache).then(async (cache) =>
-        await cache.match(url.href, { ignoreVary: true }) ?? fetch(request)
-      ))
+      event.respondWith(caches.open(shellCache).then(async (cache) => {
+        const cached = await cache.match(url.href, { ignoreVary: true })
+        if (cached) return cached
+        const response = await fetch(request)
+        if (response.ok && editorFiles.includes(url.pathname)) {
+          await cache.put(request, response.clone()).catch(() => {})
+        }
+        return response
+      }))
     }
   } else if (request.destination === 'image' && mediaHosts.has(url.host)) {
     event.respondWith(image(event, request))

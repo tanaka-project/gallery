@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { springEnter, springLeave, stopMotion } from '@/modules/motion'
 import { useRoute } from 'vue-router'
 import {
   addBoard, boardBase, boardCatalog, boardKey, boards, canConnectAccount, detectBoard,
@@ -24,7 +25,29 @@ const secret = ref('')
 const accountError = ref('')
 const accountNote = ref('')
 let active = true
-onBeforeUnmount(() => { active = false })
+const dialog = ref<HTMLDialogElement>()
+let closing = false
+function openDialog() {
+  error.value = added.value = ''
+  const el = dialog.value
+  if (!el) return
+  el.showModal()
+  springEnter(el, () => {})
+}
+function closeDialog() {
+  const el = dialog.value
+  if (!el || closing) return
+  closing = true
+  springLeave(el, () => {
+    error.value = ''
+    el.close()
+    closing = false
+  })
+}
+onBeforeUnmount(() => {
+  active = false
+  if (dialog.value) stopMotion(dialog.value)
+})
 
 const suggestions = computed(() => boardCatalog.filter((preset) => !boards.value.some((board) => board.key === preset.key)))
 const familyName = (family: BoardFamily) => family === 'danbooru2' ? 'Danbooru2' : 'Moebooru'
@@ -59,6 +82,7 @@ async function save() {
     if (!active) return
     const key = await addBoard(base, family)
     added.value = key
+    closeDialog()
     url.value = ''
     mode.value = 'auto'
   } catch (reason) {
@@ -87,6 +111,7 @@ function addPreset(preset: (typeof boardCatalog)[number]) {
   added.value = ''
   void run(preset.key, async () => {
     added.value = await addBoard(preset.base, preset.family)
+    closeDialog()
   })
 }
 
@@ -148,7 +173,10 @@ function importedText(count: number) {
 
 <template>
     <section id="boards" aria-labelledby="boards-title">
-      <h2 id="boards-title" class="section-title">Image boards</h2>
+      <div class="page-title-row">
+        <h2 id="boards-title" class="section-title">Boards &amp; accounts</h2>
+        <button class="button button-primary button-m" :disabled="!!busy" @click="openDialog">Add board</button>
+      </div>
       <ul v-if="boards.length" class="list board-list">
         <li v-for="board in boards" :key="board.key" class="board-entry">
           <div class="list-row">
@@ -159,14 +187,14 @@ function importedText(count: number) {
             <button
               v-if="auth.user"
               type="button"
-              class="button button-small button-quiet"
+              class="button button-m button-quiet"
               :aria-expanded="opened === board.key"
               :aria-controls="`account-${board.key}`"
               @click="toggleAccount(board)"
             >
               Account
             </button>
-            <button type="button" class="button button-small button-quiet" :disabled="busy === board.key" @click="remove(board)">Remove</button>
+            <button type="button" class="button button-m button-quiet button-danger" :disabled="busy === board.key" @click="remove(board)">Remove</button>
           </div>
           <div v-if="opened === board.key" :id="`account-${board.key}`" class="account-panel stack">
             <template v-if="!canConnectAccount(board)">
@@ -174,22 +202,18 @@ function importedText(count: number) {
             </template>
             <div v-else-if="vaultState === 'locked'" class="locked-accounts">
               <p>Board accounts are locked in this browser.</p>
-              <button type="button" class="button button-primary button-small" @click="requestUnlock()">Unlock</button>
+              <button type="button" class="button button-primary button-m" @click="requestUnlock()">Unlock</button>
             </div>
             <template v-else-if="board.account">
               <p>Signed in as <strong>{{ board.account.username }}</strong>.</p>
-              <label class="check">
-                <input
-                  type="checkbox"
-                  :checked="board.account.syncFavorites"
-                  :disabled="busy === board.key"
-                  @change="sync(board, ($event.target as HTMLInputElement).checked)"
-                >
-                Sync favorites
-              </label>
+              <div class="row" :inert="busy === board.key">
+                <strong>Sync favorites</strong>
+                <PreferenceChoice :model-value="board.account.syncFavorites" label="Sync favorites"
+                  :options="[false, true]" @update:model-value="sync(board, $event)" />
+              </div>
               <div class="row">
-                <button v-if="board.account.syncFavorites" type="button" class="button button-small" :disabled="busy === board.key" @click="syncNow(board)">Sync now</button>
-                <button type="button" class="button button-small button-quiet" :disabled="busy === board.key" @click="run(board.key, () => disconnectBoardAccount(board.key))">Disconnect</button>
+                <button v-if="board.account.syncFavorites" type="button" class="button button-m" :disabled="busy === board.key" @click="syncNow(board)">Sync now</button>
+                <button type="button" class="button button-m button-quiet button-danger" :disabled="busy === board.key" @click="run(board.key, () => disconnectBoardAccount(board.key))">Disconnect</button>
               </div>
             </template>
             <form v-else class="stack" @submit.prevent="connect(board)">
@@ -202,16 +226,16 @@ function importedText(count: number) {
                 <input v-model="secret" type="password" autocomplete="off" required :disabled="busy === board.key">
               </label>
               <details v-if="board.family === 'danbooru2'" class="key-permissions">
-                <summary>Permissions for the API key</summary>
+                <summary class="trigger trigger-s">Permissions for the API key<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
                 <dl>
                   <template v-for="group in danbooruPermissions" :key="group.purpose">
                     <dt>{{ group.purpose }}</dt>
                     <dd><code v-for="permission in group.permissions" :key="permission">{{ permission }}</code></dd>
                   </template>
                 </dl>
-                <button type="button" class="button button-small button-quiet" @click="copyPermissions">{{ copied ? 'Copied' : 'Copy list' }}</button>
+                <button type="button" class="button button-m button-quiet" @click="copyPermissions">{{ copied ? 'Copied' : 'Copy list' }}</button>
               </details>
-              <button type="submit" class="button button-primary button-small" :disabled="busy === board.key">
+              <button type="submit" class="button button-primary button-m" :disabled="busy === board.key">
                 {{ busy === board.key ? 'Checking…' : 'Connect account' }}
               </button>
             </form>
@@ -221,102 +245,99 @@ function importedText(count: number) {
         </li>
       </ul>
       <p v-else class="notice">No boards.</p>
-      <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
-
-      <div class="board-form card stack">
-        <h3>Add a board</h3>
-        <div v-if="suggestions.length" class="chips" aria-label="Suggested boards">
-          <button
-            v-for="preset in suggestions"
-            :key="preset.key"
-            type="button"
-            class="chip"
-            :title="preset.note"
-            :disabled="busy === preset.key"
-            @click="addPreset(preset)"
-          >
-            + {{ preset.label }}
-          </button>
-        </div>
-        <form class="stack" @submit.prevent="save">
-          <label class="field">
-            Board URL
-            <input v-model="url" type="url" placeholder="https://board.example" required :disabled="checking">
-          </label>
-          <div class="field">
-            <span id="board-software">Board software</span>
-            <div v-thumb class="segmented" role="radiogroup" aria-labelledby="board-software">
-              <button type="button" role="radio" :aria-checked="mode === 'auto'" :disabled="checking" @click="mode = 'auto'">Detect</button>
-              <button type="button" role="radio" :aria-checked="mode === 'danbooru2'" :disabled="checking" @click="mode = 'danbooru2'">Danbooru2</button>
-              <button type="button" role="radio" :aria-checked="mode === 'moebooru'" :disabled="checking" @click="mode = 'moebooru'">Moebooru</button>
-            </div>
+      <p v-if="error && !dialog?.open" class="notice notice-error" role="alert">{{ error }}</p>
+      <p v-if="added" class="notice" role="status">
+        Added. <RouterLink :to="galleryLink(added)">Browse it</RouterLink>
+      </p>
+      <dialog ref="dialog" class="board-form popover" aria-labelledby="add-title"
+        @cancel.prevent="!checking && !busy && closeDialog()" @keydown.stop>
+        <div class="stack">
+          <h3 id="add-title">Add a board</h3>
+          <div v-if="suggestions.length" class="chips" aria-label="Suggested boards">
+            <button
+              v-for="preset in suggestions"
+              :key="preset.key"
+              type="button"
+              class="chip"
+              :data-tip="preset.note"
+              :disabled="checking || !!busy"
+              @click="addPreset(preset)"
+            >
+              + {{ preset.label }}
+            </button>
           </div>
-          <button type="submit" class="button button-primary" :disabled="checking">{{ checking ? 'Checking board…' : 'Add board' }}</button>
-        </form>
-        <p v-if="added" class="notice" role="status">
-          Added. <RouterLink :to="galleryLink(added)">Browse it</RouterLink>
-        </p>
-      </div>
+          <form class="stack" @submit.prevent="!checking && !busy && save()">
+            <label class="field">
+              Board URL
+              <input v-model="url" type="url" placeholder="https://board.example" required :disabled="checking">
+            </label>
+            <div class="field">
+              Board software
+              <PreferenceChoice v-model="mode" label="Board software" :inert="checking || !!busy"
+                :options="['auto', 'danbooru2', 'moebooru'] as const"
+                :labels="{ auto: 'Detect', danbooru2: 'Danbooru2', moebooru: 'Moebooru' }" />
+            </div>
+            <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
+            <div class="row actions">
+              <button type="button" class="button button-m" :disabled="checking || !!busy" @click="closeDialog">Cancel</button>
+              <button type="submit" class="button button-primary button-m" :disabled="checking || !!busy">{{ checking ? 'Checking…' : 'Add board' }}</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
       <div v-if="!auth.user" class="notice signin-note">
         <p>Sign in to connect board accounts.</p>
-        <RouterLink class="button button-primary button-small" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
+        <RouterLink class="button button-primary button-m" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
       </div>
+      <PreferencePanel title="Board preferences" planned>
+        <SettingRow name="order" label="Board order" help="The first board is the default for new searches." />
+        <SettingRow name="overrides" label="Per-board filters" help="Choose which content rules to inherit." />
+      </PreferencePanel>
     </section>
 </template>
 
 <style scoped>
+#boards > .page-title-row { margin-top: var(--space-2); flex-wrap: wrap; }
+.board-form { width: min(28rem, calc(100vw - 2 * var(--space-4))); color: inherit; border: 0; }
+.board-form::backdrop { background: hsl(var(--surface-sunken) / 65%); }
+.actions { justify-content: flex-end; }
 .board-list {
-  margin-block-end: 1.25rem;
+  margin-block-end: var(--space-5);
 }
 
+@media (max-width: 600px) {
+  .board-entry .list-row { flex-wrap: wrap; }
+  .board-entry .list-main:has(+ button + button) { flex-basis: 100%; }
+}
 .board-entry {
   position: relative;
-}
-
-.board-entry + .board-entry::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  inset-inline: 0.75rem;
-  height: 1px;
-  background: hsl(var(--line));
 }
 
 .account-panel {
   margin: 0 0.75rem 0.85rem;
   padding: 0.9rem;
   border-radius: var(--radius-s);
-  background: hsl(var(--surface-sunken));
+  background: var(--fill-track);
 }
 
 .account-panel p {
   margin: 0;
 }
 
-.account-panel .check small {
-  display: block;
-  color: hsl(var(--text-muted));
-  font-size: 0.78rem;
-}
-
-.account-panel form > .button,
-.board-form form > .button {
+.account-panel form > .button {
   justify-self: start;
 }
 
 .key-permissions {
-  font-size: 0.82rem;
+  font-size: var(--type-meta);
 }
 
-.key-permissions summary {
-  cursor: pointer;
-  color: hsl(var(--text-muted));
-  font-weight: 700;
+.key-permissions[open] summary {
+  margin-block-end: var(--space-2);
 }
 
 .key-permissions dl {
   display: grid;
-  gap: 0.15rem 0;
   margin: 0.6rem 0;
 }
 
@@ -328,15 +349,15 @@ function importedText(count: number) {
 .key-permissions dd {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: var(--space-1);
   margin: 0;
 }
 
 .key-permissions code {
   padding: 0.1rem 0.4rem;
-  border-radius: 0.35rem;
+  border-radius: var(--radius-xs);
   background: hsl(var(--neutral-light) / 8%);
-  font-size: 0.75rem;
+  font-size: var(--type-control-s);
 }
 
 .locked-accounts {
@@ -344,22 +365,17 @@ function importedText(count: number) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
 .board-form h3 {
   margin: 0;
-  font-size: 1.15rem;
-  font-weight: 800;
+  font-size: var(--type-title);
+  font-weight: 700;
 }
 
 .board-form .chips {
   justify-content: start;
-}
-
-.board-form .segmented > button {
-  padding-inline: 0.25rem;
-  font-size: 0.8rem;
 }
 
 .signin-note {

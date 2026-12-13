@@ -44,7 +44,7 @@ h1, h2, h3 {
 }
 
 a {
-  color: hsl(var(--primary-light));
+  color: hsl(var(--link));
   text-underline-offset: 0.2em;
 }
 
@@ -64,7 +64,6 @@ a:where(:not([class])):hover {
 
 button {
   font: inherit;
-  cursor: pointer;
 }
 
 button:disabled {
@@ -76,20 +75,23 @@ button:disabled {
 :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) {
   box-sizing: border-box;
   width: 100%;
-  min-height: 2.75rem;
-  padding: 0.65rem 0.95rem;
+  min-height: var(--size-l);
+  padding: 0.65rem calc(var(--field-inset) - 1px);
   border: 1px solid hsl(var(--line));
-  border-radius: var(--radius-s);
-  background-color: hsl(var(--surface-sunken) / 55%);
+  /* Half the one-line height: one line is a pill, a field that grows is a
+     rounded rectangle with the same radius, so a round button in its corner
+     stays concentric. */
+  border-radius: calc(var(--size-l) / 2);
+  background-color: var(--fill-track);
   color: hsl(var(--neutral-light));
   font: inherit;
-  font-size: 1rem;
-  transition: border-color 150ms, background-color 150ms;
+  font-size: var(--type-field);
+  transition: background-color var(--dur-snap);
 }
 
 :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea):focus {
-  outline: none;
-  border-color: hsl(var(--primary-light));
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 2px;
   background-color: hsl(var(--surface-sunken) / 80%);
 }
 
@@ -104,21 +106,112 @@ button:disabled {
 
 :where(select) {
   appearance: none;
-  padding-inline-end: 2.4rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23ece9e5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  background-size: 1.1rem;
+}
+
+/* A select picks rather than takes typing, so it is a trigger (design
+   system, Controls). The native select cannot carry the pointer light, so a
+   .trigger.select wraps it: the wrapper has the fill, light, ripple and
+   focus; the select inside is transparent and keeps the platform picker.
+   Its text stays 1rem so an iPhone does not zoom in on it.
+     <span class="trigger select"><select>…</select><svg class="chevron">…</svg></span> */
+.trigger.select {
+  min-height: var(--size-l);
+  padding: 0;
+  font-size: var(--type-field);
+}
+
+.select > select {
+  width: 100%;
+  min-height: var(--size-l);
+  padding: 0 calc(var(--inset-l) + 1.5em) 0 var(--inset-l);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.select > select:focus {
+  outline: none;
+  background: none;
+}
+
+.select > .chevron {
+  position: absolute;
+  inset-inline-end: var(--inset-l);
+  pointer-events: none;
+}
+
+.select:has(> select:focus-visible) {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 2px;
+}
+
+.select:has(> select:disabled) {
+  opacity: 0.45;
 }
 
 :where(input[type='checkbox'], input[type='radio'], input[type='range']) {
   accent-color: hsl(var(--primary-dark));
 }
 
+/* The checkbox (docs/design-system.md, Checkbox): round, on the track fill;
+   checked fills with the sunset and draws a tick, which grows in with the
+   spring. Built on the real input, so labels, keys and forms work as ever. */
 :where(input[type='checkbox']) {
-  width: 1.15rem;
-  height: 1.15rem;
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");
+  flex: none;
+  width: var(--size-xs);
+  height: var(--size-xs);
   margin: 0;
+  border-radius: 50%;
+  appearance: none;
+  background: var(--tick) center / 0 no-repeat, linear-gradient(var(--fill-track), var(--fill-track));
+  /* Pressed in, with a light rim so an empty box reads on a dark page. */
+  box-shadow: var(--sunk), inset 0 0 0 1.5px hsl(var(--neutral-light) / 22%);
+  transition: background-size var(--dur-spring) var(--ease-spring), box-shadow var(--dur-snap);
+}
+
+:where(input[type='checkbox']):checked {
+  background: var(--tick) center / 72% no-repeat, linear-gradient(to bottom, var(--g-top), var(--g-bot));
+  box-shadow: var(--lit);
+}
+
+:where(input[type='checkbox']):hover:not(:checked, :disabled) {
+  box-shadow: var(--sunk), inset 0 0 0 1.5px hsl(var(--neutral-light) / 22%), inset 0 0 0.6em hsl(var(--neutral-light) / 12%);
+}
+
+/* A faint tick fades in on hover to show what a click does. It is its own
+   layer, so it fades in and out without the checked tick's spring. */
+:where(input[type='checkbox'])::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  -webkit-mask: var(--tick) center / 72% no-repeat;
+  mask: var(--tick) center / 72% no-repeat;
+  opacity: 0;
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
+}
+
+:where(input[type='checkbox']):hover:not(:checked, :disabled)::after {
+  opacity: 0.2;
+}
+
+:where(input[type='checkbox']):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* A label that holds a checkbox: the box at the start, the text beside it. */
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.75rem;
+  font-size: var(--type-body);
 }
 
 :where(input[type='range']) {
@@ -126,22 +219,35 @@ button:disabled {
   margin: 0;
 }
 
+/* A label sits closer to its field than to anything else around it. */
 .field {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-1);
   min-width: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
   font-weight: 600;
   text-align: start;
 }
 
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 2.75rem;
-  font-size: 0.9rem;
+/* The label sits at the text inset of its control's size; the control
+   itself reaches back to the edge. A wrapper around a field (a unit suffix)
+   takes .field-box. .field-m and .field-s hold controls of those sizes. */
+.field:has(> :where(input:not([type='checkbox'], [type='radio']), select, textarea, .field-box, .segmented, .select, .range-slider)) {
+  padding-inline: var(--field-inset);
+}
+
+.field > :where(input:not([type='checkbox'], [type='radio']), select, textarea, .field-box, .segmented, .select, .range-slider) {
+  width: auto;
+  margin-inline: calc(-1 * var(--field-inset));
+}
+
+.field-m {
+  --field-inset: var(--inset-m);
+}
+
+.field-s {
+  --field-inset: var(--inset-s);
 }
 
 /*
@@ -179,9 +285,6 @@ button:disabled {
   --_layer: transparent;
   --_halo: transparent;
   --_drop: transparent;
-  --_gap: transparent;
-  --_ring: transparent;
-  --_ring-glow: transparent;
   --_glow: linear-gradient(#0000, #0000);
   --sunset: linear-gradient(to bottom, var(--g-top), var(--g-bot));
   position: relative;
@@ -193,14 +296,11 @@ button:disabled {
     inset 0 0 0 1px var(--_rim),
     inset 0 0 0 100vmax var(--_layer),
     inset 0 0 1em var(--_halo),
-    0 0.45rem 1.1rem -0.35rem var(--_drop),
-    0 0 0 2px var(--_gap),
-    0 0 0 4px var(--_ring),
-    0 0 1rem 0.3rem var(--_ring-glow);
+    0 0.45rem 1.1rem -0.35rem var(--_drop);
   -webkit-tap-highlight-color: transparent;
   transition:
-    box-shadow 220ms var(--ease-out-soft), color var(--dur-snap), opacity var(--dur-snap),
-    --g-top 320ms, --g-bot 320ms, transform var(--dur-spring) var(--ease-spring);
+    box-shadow var(--dur-glide) var(--ease-out-soft), color var(--dur-snap), opacity var(--dur-snap),
+    --g-top var(--dur-glide), --g-bot var(--dur-glide), transform var(--dur-spring) var(--ease-spring);
 }
 
 /* The spotlight, under the label */
@@ -211,7 +311,7 @@ button:disabled {
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  background: radial-gradient(circle var(--light-r) at var(--mx, -100vmax) var(--my, -100vmax), hsl(var(--neutral-light) / 22%), hsl(var(--neutral-light) / 0%));
+  background: radial-gradient(circle var(--light-r) at var(--mx, -100vmax) var(--my, -100vmax), hsl(var(--light-c, var(--neutral-light)) / var(--light-a, 22%)), hsl(var(--light-c, var(--neutral-light)) / 0%));
   opacity: 0;
   transition: opacity 500ms;
 }
@@ -230,13 +330,14 @@ button:disabled {
   :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row):not(:disabled, [aria-checked='true'], [role='tab'][aria-selected='true'], [aria-current]:not([aria-current='false'])):hover::after {
     opacity: 1;
     /* A short fade in, so the full light does not snap on after the spill */
-    transition: opacity 220ms var(--ease-out-soft);
+    transition: opacity var(--dur-glide) var(--ease-out-soft);
   }
 }
 
 /* Held open, or the keyboard's active option in a listbox */
 :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row):where([aria-expanded='true'], [role='option'][aria-selected='true']) {
   --_layer: var(--layer-hover);
+  --_halo: hsl(var(--neutral-light) / 12%);
 }
 
 :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link):not(:disabled):active {
@@ -244,7 +345,7 @@ button:disabled {
   transform: scale(0.95);
   transition:
     box-shadow var(--dur-snap), color var(--dur-snap), opacity var(--dur-snap),
-    --g-top 320ms, --g-bot 320ms, transform 90ms ease-out;
+    --g-top var(--dur-glide), --g-bot var(--dur-glide), transform 90ms ease-out;
 }
 
 :where(.list-row):active {
@@ -265,11 +366,10 @@ button:disabled {
   to { --ripple: 140%; --ripple-a: 0; }
 }
 
-:where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link):focus-visible {
-  outline: none;
-  --_gap: var(--ring-gap);
-  --_ring: hsl(var(--primary-light));
-  --_ring-glow: hsl(var(--primary-dark) / 45%);
+/* Focus is the global outline on every control (design system, control
+   core). Rows in scrolling lists draw it inset so the list does not clip it. */
+:where(.list-row, [role='option']):focus-visible {
+  outline-offset: -2px;
 }
 
 :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link):disabled {
@@ -290,17 +390,74 @@ button:disabled {
   transform: none;
 }
 
-/* A single toggle */
-:where(.button, .chip, .tile-action, .trigger)[aria-pressed='true'] {
+/* A single toggle. A link that shows an on state (add or exclude a tag in
+   the search, which navigates) marks it with .is-on, since a link cannot be
+   aria-pressed. */
+:where(.button, .chip, .tile-action, .trigger):where([aria-pressed='true'], .is-on) {
   --_fill: var(--fill-tint);
   color: var(--ink-tint);
+}
+
+/* A button group: quiet buttons that sit tight share one pill, so two round
+   highlights never touch. The group, not each button, takes the hover layer
+   and the spotlight; a button keeps only its own states (on, press, focus).
+   Hit areas grow only up and down, so neighbours never overlap and the
+   pointer is always over exactly one of them. */
+.button-group {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex: none;
+  border-radius: 999px;
+  transition: box-shadow var(--dur-glide) var(--ease-out-soft);
+}
+
+.button-group::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle var(--light-r) at var(--mx, -100vmax) var(--my, -100vmax), hsl(var(--light-c, var(--neutral-light)) / var(--light-a, 22%)), hsl(var(--light-c, var(--neutral-light)) / 0%));
+  opacity: 0;
+  transition: opacity 500ms;
+}
+
+.button-group > .button::after {
+  display: none;
+}
+
+.button-group > :where(.button-s, .button-xs)::before {
+  inset-inline: 0;
+}
+
+@media (hover: hover) {
+  .button-group > .button:hover {
+    --_layer: transparent;
+    --_halo: transparent;
+  }
+
+  .button-group:has(> .button:not(:disabled):hover) {
+    box-shadow: inset 0 0 0 100vmax var(--layer-hover), inset 0 0 1em hsl(var(--neutral-light) / 12%);
+  }
+
+  :hover > .button-group::after,
+  :where([data-spotlight]:hover) .button-group::after {
+    opacity: 0.5;
+  }
+
+  .button-group:hover::after {
+    opacity: 1;
+    transition: opacity var(--dur-glide) var(--ease-out-soft);
+  }
 }
 
 /* Glass: anything floating over pictures or content */
 .glass {
   --_fill: var(--fill-glass);
-  --_hi: hsl(0deg 0% 100% / 14%);
-  --_rim: hsl(0deg 0% 100% / 6%);
+  --_hi: var(--glass-hi);
+  --_rim: var(--glass-rim-color);
   color: hsl(var(--neutral-light));
   -webkit-backdrop-filter: blur(14px) saturate(1.6);
   backdrop-filter: blur(14px) saturate(1.6);
@@ -318,17 +475,17 @@ button:disabled {
  * with their content (the modal scrolls an inner box for this reason), and
  * so do small badges that repeat across the grid. */
 @media (hover: hover) and (pointer: fine) {
-  .glass:not([aria-pressed='true']) {
+  :where(html:not(.no-lighting)) .glass:not([aria-pressed='true']) {
     --_hi: transparent;
   }
 
-  .glass-rim {
-    --glass-edge: inset 0 0 0 1px hsl(0deg 0% 100% / 6%);
+  :where(html:not(.no-lighting)) .glass-rim {
+    --glass-edge: var(--glass-outline);
     --popout-shadow: var(--glass-edge), var(--shadow-float);
   }
 
-  .glass:not([aria-pressed='true'])::before,
-  .glass-rim::after {
+  :where(html:not(.no-lighting)) .glass:not([aria-pressed='true'])::before,
+  :where(html:not(.no-lighting)) .glass-rim::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -377,6 +534,49 @@ button:disabled {
   color: hsl(var(--primary-dark));
 }
 
+/* On the light search pill the layers invert: dark on light, with a darker
+   spotlight, as .on-gradient is light on the sunset. */
+.on-light {
+  --layer-hover: hsl(var(--compl-background) / 7%);
+  --layer-press: hsl(var(--compl-background) / 13%);
+  --light-c: var(--compl-background);
+  --light-a: 9%;
+  --ink-tint: hsl(var(--accent));
+}
+
+.on-light > :where(.button) {
+  color: inherit;
+}
+
+/* The open mode (a held-open popout, or the search panel shown in place) is
+   the inverted thumb too. It is the place you are, so it takes no hover
+   layer and no spotlight. */
+.on-gradient > :where(.button):is([aria-expanded='true'], [aria-pressed='true']) {
+  --_fill: hsl(var(--neutral-light));
+  --_hi: transparent;
+  --_layer: transparent;
+  --_halo: transparent;
+  --_lip: var(--lit-inverted-lip);
+  --_drop: var(--lit-inverted-drop);
+  --light-r: 0px;
+  color: hsl(var(--primary-dark));
+}
+
+.on-gradient.has-thumb > :where(.button):is([aria-expanded='true'], [aria-pressed='true']) {
+  --_fill: transparent;
+  --_lip: transparent;
+  --_drop: transparent;
+}
+
+.on-gradient > :where(.button):is([aria-expanded='true'], [aria-pressed='true']) svg {
+  filter: none;
+}
+
+/* The focus outline turns ink on the sunset, where primary-light vanishes. */
+.on-gradient :focus-visible {
+  outline-color: hsl(var(--neutral-light));
+}
+
 .on-gradient > .seg-thumb {
   background: hsl(var(--neutral-light));
   box-shadow: var(--lit-inverted);
@@ -414,12 +614,13 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  --_pad-x: 1.15rem;
   min-height: var(--size-l);
-  padding: 0.55rem 1.15rem;
+  padding: 0.55rem var(--_pad-x);
   border: 0;
   border-radius: 999px;
-  font-size: 0.9rem;
+  font-size: var(--type-control-l);
   font-weight: 700;
   line-height: 1.2;
   text-decoration: none;
@@ -429,7 +630,7 @@ button:disabled {
 /* a:where() repeats each colour at (0,0,1) so it beats the global link colour
    but still yields to every state rule. */
 :where(.button), a:where(.button) { --_fill: var(--fill-tonal); color: hsl(var(--neutral-light)); }
-:where(.button-quiet) { --_fill: transparent; }
+:where(.button-quiet), a:where(.button-quiet) { --_fill: transparent; }
 :where(.button-primary), a:where(.button-primary) {
   --_fill: var(--sunset);
   --_hi: var(--lit-hi);
@@ -437,7 +638,15 @@ button:disabled {
   --_drop: var(--lit-drop);
   color: #fff;
 }
-:where(.button-danger), a:where(.button-danger) { color: hsl(var(--primary-text)); }
+:where(.button-danger), a:where(.button-danger) { color: hsl(var(--danger)); }
+/* The button that confirms a destructive action is danger with a fill. */
+:where(.button-danger:not(.button-quiet)) {
+  --_fill: hsl(var(--danger));
+  --_hi: var(--lit-hi);
+  --_lip: var(--lit-lip);
+  --_drop: var(--lit-drop);
+  color: #fff;
+}
 
 /* Hover warms the primary gradient toward lux */
 @media (hover: hover) {
@@ -447,14 +656,21 @@ button:disabled {
   }
 }
 
-.button-small {
+.button-m {
+  --_pad-x: 0.9rem;
   min-height: var(--size-m);
-  padding: 0.35rem 0.9rem;
-  font-size: 0.8rem;
+  padding: 0.35rem var(--_pad-x);
+  font-size: var(--type-control-m);
 }
 
 .button-block {
   width: 100%;
+}
+
+/* A quiet button under or beside text hangs its shape into the margin, so
+   its label lines up with the text (design system, text lines up with text). */
+.button-hang {
+  margin-inline-start: calc(-1 * var(--_pad-x));
 }
 
 .button-icon {
@@ -464,33 +680,54 @@ button:disabled {
   border-radius: 50%;
 }
 
-.button-icon.button-small {
+.button-icon.button-m {
   width: var(--size-m);
 }
 
-/* The smallest button (--size-s), for a control inside a field such as the
+/* A small button (--size-s), for a control inside a field such as the
    comment composer's send. Its hit area still reaches the 44px touch target. */
-.button-tiny {
+.button-s {
+  --_pad-x: 0.65rem;
   min-height: var(--size-s);
-  padding: 0.2rem 0.65rem;
-  font-size: 0.75rem;
+  padding: 0.2rem var(--_pad-x);
+  font-size: var(--type-control-s);
 }
 
-.button-icon.button-tiny {
+.button-icon.button-s {
   width: var(--size-s);
 }
 
-.button-tiny::before {
+.button-s::before {
   content: '';
   position: absolute;
   inset: calc((var(--size-l) - var(--size-s)) / -2);
   border-radius: 50%;
 }
 
+/* The smallest button (--size-xs), for a control inside a chip or a line of
+   text, such as a reply chip's cancel. */
+.button-xs {
+  --_pad-x: 0.5rem;
+  min-height: var(--size-xs);
+  padding: 0.1rem var(--_pad-x);
+  font-size: var(--type-control-s);
+}
+
+.button-icon.button-xs {
+  width: var(--size-xs);
+}
+
+.button-xs::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--size-l) - var(--size-xs)) / -2);
+  border-radius: 50%;
+}
+
 .button img,
 .button svg {
-  width: 1.15em;
-  height: 1.15em;
+  width: 1.25em;
+  height: 1.25em;
   flex: none;
 }
 
@@ -501,13 +738,13 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.55rem;
+  gap: var(--space-2);
   min-width: var(--size-tile);
   min-height: var(--size-tile);
   padding: 0.5rem;
   border: 0;
   border-radius: var(--radius-s);
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
   font-weight: 700;
   text-decoration: none;
 }
@@ -523,12 +760,12 @@ button:disabled {
 .trigger {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-height: var(--size-m);
   padding: 0 0.9rem;
   border: 0;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -538,23 +775,40 @@ button:disabled {
 .trigger-large {
   min-height: var(--size-l);
   padding-inline: 1.1rem;
-  font-size: 0.9rem;
+  font-size: var(--type-control-l);
 }
 
-.trigger .chevron {
-  width: 1rem;
-  height: 1rem;
+/* One chevron for every trigger and disclosure: 1em, turned over --dur-glide. */
+.chevron {
+  width: 1em;
+  height: 1em;
   flex: none;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: rotate 200ms var(--gallery-ease);
+  transition: rotate var(--dur-glide) var(--ease-out-soft);
 }
 
-.trigger[aria-expanded='true'] .chevron {
+[aria-expanded='true'] > .chevron,
+details[open] > summary > .chevron {
   rotate: 180deg;
+}
+
+/* A summary is a trigger: no native marker, the chevron instead. */
+summary {
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+.trigger-s {
+  min-height: var(--size-s);
+  padding-inline: 0.65rem;
+  font-size: var(--type-control-s);
 }
 
 /* Segmented controls and chips */
@@ -563,10 +817,11 @@ button:disabled {
   position: relative;
   isolation: isolate;
   display: flex;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding: 0.25rem;
   border-radius: 999px;
   background: var(--fill-track);
+  box-shadow: var(--sunk);
 }
 
 .segmented > :not(.seg-thumb),
@@ -575,12 +830,12 @@ button:disabled {
   flex: 1;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
   min-height: var(--size-m);
   padding: 0.4rem 0.9rem;
   border: 0;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
   font-weight: 700;
   text-align: center;
   text-decoration: none;
@@ -600,20 +855,20 @@ button:disabled {
 
 /* Compact rows, such as a rating's Off, Blur and On. The hit area still
    reaches the 44px touch target. */
-.segmented-small {
+.segmented-s {
   flex: none;
   padding: 0.2rem;
 }
 
-.segmented-small > :not(.seg-thumb) {
-  gap: 0.25rem;
+.segmented-s > :not(.seg-thumb) {
+  gap: var(--space-1);
   min-height: var(--size-s);
   min-width: 3.1rem;
   padding: 0.2rem 0.55rem;
-  font-size: 0.7rem;
+  font-size: var(--type-control-s);
 }
 
-.segmented-small > :not(.seg-thumb)::before {
+.segmented-s > :not(.seg-thumb)::before {
   content: '';
   position: absolute;
   inset: calc((var(--size-l) - var(--size-s)) / -2) 0;
@@ -734,7 +989,7 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.45rem;
+  gap: var(--space-2);
 }
 
 /* Pages */
@@ -759,15 +1014,15 @@ button:disabled {
 
 .page-header {
   display: grid;
-  gap: 0.35rem;
-  margin-block-end: 1.5rem;
+  gap: var(--space-1);
+  margin-block-end: var(--space-5);
 }
 
 .page-title-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1rem;
+  gap: var(--space-3) var(--space-4);
 }
 
 .page-title-row > :first-child {
@@ -785,23 +1040,23 @@ button:disabled {
 .page-title {
   width: fit-content;
   margin: 0;
-  font-size: clamp(2rem, 8vw, 2.6rem);
+  font-size: var(--type-display);
   font-weight: 800;
 }
 
 .page-subtitle {
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
 }
 
 .back-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-2);
   width: fit-content;
   color: hsl(var(--text-muted));
-  font-size: 0.85rem;
+  font-size: var(--type-control-l);
   font-weight: 700;
   text-decoration: none;
 }
@@ -819,12 +1074,11 @@ button:disabled {
 .section-title {
   width: fit-content;
   margin: 2.25rem 0 0.85rem;
-  font-size: 1.45rem;
+  font-size: var(--type-title);
   font-weight: 800;
 }
 
 .card {
-  --ring-gap: hsl(var(--surface));
   box-sizing: border-box;
   padding: 1.25rem;
   border-radius: var(--radius-m);
@@ -843,21 +1097,21 @@ button:disabled {
 
 .stack {
   display: grid;
-  gap: 0.9rem;
+  gap: var(--space-4);
 }
 
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
-/* Lists: a surface with rows divided by straight inset rules */
+/* Lists: a surface of rows, separated by space and hover only (no dividers) */
 
 .list {
-  --ring-gap: hsl(var(--surface));
   display: grid;
+  gap: var(--space-1);
   margin: 0;
   padding: 0.35rem;
   list-style: none;
@@ -869,35 +1123,33 @@ button:disabled {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
+  min-height: var(--size-m);
   padding-inline-end: 0.6rem;
   /* Concentric with the list: its radius less its padding */
   border-radius: calc(var(--radius-m) - 0.35rem);
 }
 
-.list-row + .list-row::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  inset-inline: 0.75rem;
-  height: 1px;
-  background: hsl(var(--line));
-  transition: opacity 150ms;
-}
-
-.list-row:hover::before,
-.list-row:hover + .list-row::before {
-  opacity: 0;
-}
 
 .list-main {
   display: grid;
   flex: 1;
-  gap: 0.1rem;
+  /* Lines of one item: the leading spaces them, not a gap */
   min-width: 0;
   padding: 0.7rem 0.75rem;
   color: inherit;
   text-decoration: none;
+}
+
+/* The row's link takes focus, but the row draws it: inset, in the row's
+   own concentric shape. */
+.list-main:focus-visible {
+  outline: none;
+}
+
+.list-row:has(> .list-main:focus-visible) {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: -2px;
 }
 
 .list-title {
@@ -909,7 +1161,7 @@ button:disabled {
 
 .list-meta {
   color: hsl(var(--text-muted));
-  font-size: 0.78rem;
+  font-size: var(--type-meta);
 }
 
 /* Feedback */
@@ -918,15 +1170,15 @@ button:disabled {
   margin: 0;
   padding: 0.85rem 1rem;
   border-radius: var(--radius-s);
-  background: hsl(var(--neutral-light) / 6%);
+  background: var(--fill-track);
   color: hsl(var(--text-muted));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
   text-align: center;
 }
 
 .notice-error {
-  background: hsl(var(--primary-dark) / 14%);
-  color: hsl(var(--primary-text));
+  background: var(--fill-tint);
+  color: hsl(var(--danger));
 }
 
 .notice .button {
@@ -937,11 +1189,11 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   margin: 0;
   padding: 1.25rem;
   color: hsl(var(--text-muted));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
   text-align: center;
 }
 
@@ -962,8 +1214,8 @@ button:disabled {
 .empty-state {
   display: grid;
   justify-items: center;
-  gap: 0.6rem;
-  padding: 3rem 1rem;
+  gap: var(--space-3);
+  padding: var(--space-7) var(--space-4);
   color: hsl(var(--text-muted));
   text-align: center;
 }
@@ -978,7 +1230,7 @@ button:disabled {
 .empty-state h2 {
   margin: 0;
   color: hsl(var(--neutral-light));
-  font-size: 1.2rem;
+  font-size: var(--type-heading);
 }
 
 .empty-state p {
@@ -986,15 +1238,14 @@ button:disabled {
   margin: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row) {
-    transition: box-shadow var(--dur-snap), color var(--dur-snap), opacity var(--dur-snap) !important;
-    transform: none !important;
-  }
-
-  .is-ripple { animation: none !important; }
-  .seg-thumb { transition: opacity var(--dur-snap) !important; }
+html.reduce-motion :where(.button, .segmented > :not(.seg-thumb), .chip, .tile-action, .trigger, .nav-link, .list-row) {
+  transition: box-shadow var(--dur-snap), color var(--dur-snap), opacity var(--dur-snap) !important;
+  transform: none !important;
 }
+
+html.reduce-motion .is-ripple { animation: none !important; }
+
+html.reduce-motion .seg-thumb { transition: opacity var(--dur-snap) !important; }
 
 /* Tag categories, shared by post details and suggestions */
 :root {
@@ -1003,6 +1254,16 @@ button:disabled {
   --tag-character: #5cdea0;
   --tag-general: hsl(var(--neutral-light));
   --tag-meta: #efb978;
+}
+
+/* On the lighter panel and raised surfaces (the search panel, its terms and
+   suggestions) the category colours rise in lightness, hue and chroma kept
+   (OKLCH), so every category reads at 4.5:1 or more on --surface-raised.
+   Character and general already do. */
+.tag-search {
+  --tag-artist: #fdb1be;
+  --tag-copyright: #9bc8fc;
+  --tag-meta: #f1bb7a;
 }
 
 .tag-artist { color: var(--tag-artist); }
@@ -1014,7 +1275,7 @@ button:disabled {
 .tag-category-title {
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.7rem;
+  font-size: var(--type-label);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1022,18 +1283,38 @@ button:disabled {
 
 /* Key labels in the shortcut hint, the palette and the sheet */
 kbd {
+  --key-size: max(1.5em, 1.25rem);
   display: inline-grid;
   place-items: center;
   box-sizing: border-box;
-  min-width: 1.5em;
-  height: 1.5em;
-  padding: 0 0.35em;
-  border: 1px solid hsl(var(--text-muted) / 45%);
-  border-radius: 0.4em;
-  color: hsl(var(--text-muted));
-  font: 600 0.75rem/1 inherit;
-  font-family: inherit;
+  height: var(--key-size);
+  min-width: var(--key-size);
+  width: max-content;
   white-space: nowrap;
+  font: inherit;
+  padding-inline: 0.25rem;
+  border-radius: var(--radius-xs);
+  background: hsl(var(--neutral-light) / 0.14);
+  box-shadow: inset 0 -1px hsl(var(--neutral-light) / 0.18);
+}
+
+/* A key inside a button is a label in the button's line: it fits inside the
+   button's padding instead of growing it. */
+.button kbd {
+  --key-size: 1.4em;
+  font-size: 0.9em;
+}
+/* Three sizes: inline (1.5em of its text, above), s in lists, l in the
+   key-capture field. */
+kbd.key-s {
+  --key-size: var(--size-s);
+  font-size: var(--type-control-m);
+}
+kbd.key-l {
+  --key-size: var(--size-l);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-s);
+  font-size: var(--type-heading);
 }
 
 /* Hidden until focused: the first stop of the Tab order */

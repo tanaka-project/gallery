@@ -163,9 +163,9 @@ function remove(item: AlbumItem) {
         <template v-else>
           <input class="share-link" :value="shareLink" readonly aria-label="Shared album link" @focus="($event.target as HTMLInputElement).select()">
           <div class="row">
-            <button type="button" class="button button-primary button-small" @click="copyLink">{{ copied ? 'Copied' : 'Copy link' }}</button>
-            <a class="button button-small" :href="shareLink">Open</a>
-            <button type="button" class="button button-quiet button-small button-danger" :disabled="pending || Boolean(shareBlocked)" :title="shareBlocked || undefined" @click="share(false)">Revoke</button>
+            <button type="button" class="button button-primary button-m" data-tip="Copy link" data-shortcut="album-link" @click="copyLink">{{ copied ? 'Copied' : 'Copy link' }}</button>
+            <a class="button button-m" :href="shareLink">Open</a>
+            <button type="button" class="button button-quiet button-m button-danger" :disabled="pending || Boolean(shareBlocked)" :data-tip="shareBlocked || undefined" @click="share(false)">Revoke</button>
           </div>
         </template>
       </section>
@@ -180,7 +180,7 @@ function remove(item: AlbumItem) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1rem;
+  gap: var(--space-3) var(--space-4);
   margin-block-end: 1.75rem;
   padding: 1rem 1.1rem;
 }
@@ -189,7 +189,7 @@ function remove(item: AlbumItem) {
   flex: 1 1 14rem;
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
 }
 
 .share-blocked {
@@ -202,6 +202,6 @@ function remove(item: AlbumItem) {
   flex: 1 1 14rem;
   min-height: 2.25rem;
   padding-block: 0.4rem;
-  font-size: 0.85rem;
+  font-size: var(--type-body);
 }
 </style>

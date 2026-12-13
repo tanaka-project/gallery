@@ -76,7 +76,7 @@ const earlier = computed(() => total.value - shown.value.reduce((sum, thread) =>
 <template>
   <section v-if="threads.length || account || couldConnect" class="comments" aria-label="Comments">
     <h3 class="comments-title">Comments</h3>
-    <button v-if="earlier > 0" class="comments-earlier" type="button" @click="showAll = true">
+    <button v-if="earlier > 0" class="button button-quiet button-s button-hang comments-earlier" type="button" @click="showAll = true">
       Show {{ earlier }} earlier {{ earlier === 1 ? 'comment' : 'comments' }}
     </button>
     <ol class="comments-threads">
@@ -123,28 +123,17 @@ const earlier = computed(() => total.value - shown.value.reduce((sum, thread) =>
 
 <style scoped>
 .comments { margin-block-start: 0.6rem; padding-block-start: 0.6rem; border-block-start: 1px solid hsl(var(--text-muted) / 15%); }
-.comments-title { margin: 0 0 0.4rem; color: hsl(var(--text-muted)); font-size: 0.85rem; font-weight: 600; }
+.comments-title { margin: 0 0 0.4rem; color: hsl(var(--text-muted)); font-size: var(--type-body); font-weight: 600; }
 .comments-threads, .comments-replies { margin: 0; padding: 0; list-style: none; }
 .comments-thread + .comments-thread { margin-block-start: 0.6rem; padding-block-start: 0.6rem; border-block-start: 1px solid hsl(var(--text-muted) / 10%); }
 .comments-replies {
   display: grid;
-  gap: 0.55rem;
+  gap: var(--space-2);
   margin-block-start: 0.5rem;
   padding-inline-start: 0.75rem;
   border-inline-start: 2px solid hsl(var(--compl) / 55%);
 }
-.comments-earlier, .comments-capped {
-  margin: 0 0 0.6rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: hsl(var(--text-muted));
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-.comments-earlier { cursor: pointer; }
-.comments-earlier:is(:hover, :focus-visible) { text-decoration: underline; }
-.comments-capped { margin: 0.6rem 0 0; font-weight: 400; }
-.comments-connect { margin: 0.7rem 0 0; color: hsl(var(--text-muted)); font-size: 0.8rem; }
+.comments-earlier { margin-block-end: var(--space-2); }
+.comments-capped { margin: 0.6rem 0 0; color: hsl(var(--text-muted)); font-size: var(--type-meta); }
+.comments-connect { margin: 0.7rem 0 0; color: hsl(var(--text-muted)); font-size: var(--type-meta); }
 </style>

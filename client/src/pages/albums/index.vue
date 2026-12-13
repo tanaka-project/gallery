@@ -119,7 +119,7 @@ function covers(album: Album) {
 <style scoped>
 .create-album {
   display: flex;
-  gap: 0.6rem;
+  gap: var(--space-2);
   max-width: 30rem;
   margin-block-end: 1.75rem;
 }
@@ -127,14 +127,12 @@ function covers(album: Album) {
 .create-album input {
   flex: 1;
   min-width: 0;
-  border-radius: 999px;
-  padding-inline: 1.15rem;
 }
 
 .album-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
-  gap: 1.25rem 1rem;
+  gap: var(--space-5) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -142,7 +140,7 @@ function covers(album: Album) {
 
 .album-card {
   display: grid;
-  gap: 0.2rem;
+  /* The cover keeps its own margin; the name and count below are lines of one item */
   color: inherit;
   text-decoration: none;
 }
@@ -153,7 +151,7 @@ function covers(album: Album) {
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  margin-block-end: 0.5rem;
+  margin-block-end: var(--space-2);
 }
 
 /* Prints stacked like the pools icon: the newest (cover-1) sits on top. */
@@ -168,7 +166,7 @@ function covers(album: Album) {
   border-radius: var(--radius-s);
   background: hsl(var(--surface));
   box-shadow: 0 0.4rem 1.1rem hsl(var(--surface-sunken) / 70%);
-  transition: transform 260ms var(--gallery-ease);
+  transition: transform var(--dur-glide) var(--ease-out-soft);
 }
 
 .album-cover > .cover-1 { z-index: 3; transform: rotate(7deg) translate(7%, -5%); }
@@ -202,14 +200,12 @@ function covers(album: Album) {
 
 .album-meta {
   color: hsl(var(--text-muted));
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
 }
 
 .album-cover-enter-active, .album-cover-leave-active {
-  transition: opacity 200ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 .album-cover-enter-from, .album-cover-leave-to { opacity: 0; }
-@media (prefers-reduced-motion: reduce) {
-  .album-cover-enter-active, .album-cover-leave-active, .album-cover > img { transition: none; }
-}
+html.reduce-motion .album-cover-enter-active, html.reduce-motion .album-cover-leave-active, html.reduce-motion .album-cover > img { transition: none; }
 </style>

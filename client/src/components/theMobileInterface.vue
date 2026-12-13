@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { nextTick, onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { useUiStore, Mode } from '@/stores/ui'
 import { useRoute, useRouter } from 'vue-router'
+import { preferenceSection } from '@/modules/settingsNavigation'
 import { returnToGallery } from '@/modules/galleryNavigation'
 import backIcon from '@/assets/gallery/back.svg'
 
@@ -13,6 +15,9 @@ const uiState = useUiStore()
 const route = useRoute()
 const router = useRouter()
 const onPost = computed(() => route.name === 'post')
+const inPreferences = computed(() => route.name === 'profile/preference' && !!preferenceSection(route.hash))
+const backMode = computed(() => onPost.value || inPreferences.value)
+const actionLabel = computed(() => onPost.value ? 'Back to posts' : inPreferences.value ? 'Back to Preferences' : 'Open search')
 const searching = computed(() => uiState.mode === Mode.Search)
 const { isOpen } = storeToRefs(uiState)
 const dockAtRest = ref(false)
@@ -30,14 +35,15 @@ const dock = ref<HTMLElement>()
 const searchTrigger = ref<HTMLButtonElement>()
 const safeProbe = ref<HTMLElement>()
 
-function backToGallery() {
+function dockAction() {
+  if (!backMode.value) return openSearch()
   uiState.close()
-  void returnToGallery(router, route)
+  if (inPreferences.value) void router.push({ name: 'profile/preference' })
+  else void returnToGallery(router, route)
 }
 
 watch(() => route.name, () => { if (uiState.isOpen) uiState.close() })
 
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 let peek = 0
 let layoutFrame = 0
 let returningToPeek = false
@@ -136,7 +142,7 @@ async function showSummary() {
   if (!sheet || !summary) return
   const viewport = window.visualViewport?.height ?? window.innerHeight
   const overflow = summary.getBoundingClientRect().bottom - (viewport - 24)
-  if (overflow > 0) sheet.scrollTo({ top: sheet.scrollTop + overflow, behavior: reducedMotion.matches ? 'instant' : 'smooth' })
+  if (overflow > 0) sheet.scrollTo({ top: sheet.scrollTop + overflow, behavior: reduceMotion() ? 'instant' : 'smooth' })
 }
 
 function openSearch() {
@@ -204,7 +210,7 @@ function settleSheet() {
     return
   }
 
-  returningToPeek = !reducedMotion.matches
+  returningToPeek = !reduceMotion()
   sheet.scrollTo({ top: peek, behavior: returningToPeek ? 'smooth' : 'instant' })
 }
 
@@ -279,7 +285,7 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'on-post': onPost, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
@@ -318,18 +324,20 @@ onBeforeUnmount(() => {
       <PillContainer class="nav-pill" :active="dockMode">
         <PillItem :mode="Mode.Closed" class="pill-modes">
           <div class="tanaka-mode-toggles on-gradient">
-            <button type="button" class="button button-quiet button-icon" aria-label="Home menu" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
+            <button type="button" class="button button-quiet button-icon" aria-label="Home menu" :aria-expanded="uiState.mode === Mode.Home" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
               <Icon name="mode-home" />
             </button>
             <button
               ref="searchTrigger"
               type="button"
               class="button button-quiet button-icon"
-              :aria-label="onPost ? 'Back to posts' : 'Open search'"
-              @click="onPost ? backToGallery() : openSearch()"
+              :aria-label="actionLabel"
+              :data-tip="actionLabel"
+              :data-shortcut="onPost ? 'close' : inPreferences ? undefined : 'search'"
+              @click="dockAction"
             >
               <Transition name="mode-icon" mode="out-in">
-                <img v-if="onPost" :src="backIcon" alt="">
+                <img v-if="backMode" :src="backIcon" alt="">
                 <Icon v-else name="mode-search" />
               </Transition>
             </button>
@@ -353,7 +361,7 @@ onBeforeUnmount(() => {
   width: var(--viewport-width, 100vw);
   height: var(--viewport-height, 100dvh);
   transform: translate3d(var(--viewport-x, 0px), var(--viewport-y, 0px), 0);
-  z-index: 999;
+  z-index: var(--z-chrome);
   pointer-events: none;
   --dock-gap: max(2.125rem, calc(var(--safe-bottom) + 0.5rem));
 }
@@ -365,13 +373,13 @@ onBeforeUnmount(() => {
   overflow-anchor: none;
   overscroll-behavior-y: contain;
   transform: translate3d(0, 100%, 0);
-  transition: transform 230ms var(--gallery-ease);
+  transition: transform var(--dur-glide) var(--ease-out-soft);
 }
 
 .is-open .panel-container {
   pointer-events: auto;
   transform: translate3d(0, 0, 0);
-  transition-duration: 360ms;
+  transition-duration: var(--dur-glide);
 }
 
 .panel-pad {
@@ -392,7 +400,7 @@ onBeforeUnmount(() => {
     );
   margin-inline: auto;
   width: calc(95% + 5% * var(--panel-expansion, 0));
-  border-radius: calc(20px * (1 - var(--panel-expansion, 0))) calc(20px * (1 - var(--panel-expansion, 0))) 0 0;
+  border-radius: calc(var(--radius-m) * (1 - var(--panel-expansion, 0))) calc(var(--radius-m) * (1 - var(--panel-expansion, 0))) 0 0;
   padding-inline: 1.25rem;
   /* Room for the parked avatar; content slides into it as the sheet expands. */
   padding-block: 2rem calc(2rem + var(--safe-top) + 3.75rem);
@@ -425,7 +433,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(hsl(var(--compl-dark)) 55%, hsl(var(--compl-dark) / 0%));
   opacity: 0;
   pointer-events: none;
-  transition: opacity 200ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 
 .is-open.is-scrolled:not(.is-searching) .sheet-shade {
@@ -441,7 +449,7 @@ onBeforeUnmount(() => {
 .chrome-wrapper:not(.is-expanded) :deep(.home-topbar-floating) {
   opacity: 0;
   visibility: hidden;
-  transition: opacity 120ms, visibility 0s 120ms;
+  transition: opacity var(--dur-snap), visibility 0s var(--dur-snap);
 }
 
 .nav-dock {
@@ -454,7 +462,7 @@ onBeforeUnmount(() => {
   transform: translate3d(0, calc(-1 * var(--dock-lift, 0px)), 0);
 }
 .moving-dock .nav-dock {
-  transition: transform 320ms var(--gallery-ease);
+  transition: transform var(--dur-glide) var(--ease-out-soft);
 }
 
 /* The connection icon floats centred above the dock. The sheet it opens
@@ -478,8 +486,8 @@ onBeforeUnmount(() => {
 
 .nav-dock {
   transition-property: opacity, translate;
-  transition-duration: 220ms;
-  transition-timing-function: var(--gallery-ease);
+  transition-duration: var(--dur-glide);
+  transition-timing-function: var(--ease-out-soft);
 }
 .is-immersive .nav-dock {
   opacity: 0;
@@ -488,7 +496,7 @@ onBeforeUnmount(() => {
   visibility: hidden;
   transition-property: opacity, translate, visibility;
 }
-.on-post .nav-pill {
+.back-mode .nav-pill {
   --default-bg: hsl(var(--accent) / 42%);
   backdrop-filter: blur(6px);
 }
@@ -510,7 +518,7 @@ onBeforeUnmount(() => {
   padding: 0.4em;
 }
 .tanaka-mode-toggles {
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 .tanaka-mode-toggles > button {
   display: grid;
@@ -521,13 +529,11 @@ onBeforeUnmount(() => {
 .tanaka-mode-toggles button :deep(svg) { height: 1.25rem; }
 
 .mode-icon-enter-active, .mode-icon-leave-active {
-  transition: opacity 140ms var(--gallery-ease), transform 170ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft);
 }
 .mode-icon-enter-from, .mode-icon-leave-to { opacity: 0; transform: translateX(0.3rem); }
 
-@media (prefers-reduced-motion: reduce) {
-  .mode-icon-enter-active, .mode-icon-leave-active, .panel-container, .moving-dock .nav-dock { transition: none; }
-}
+html.reduce-motion .mode-icon-enter-active, html.reduce-motion .mode-icon-leave-active, html.reduce-motion .panel-container, html.reduce-motion .moving-dock .nav-dock { transition: none; }
 
 .pill-avatar {
   height: 3em;

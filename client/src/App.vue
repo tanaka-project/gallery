@@ -61,6 +61,7 @@ function skipToContent() {
   <VaultUnlock v-if="auth.user" />
   <LoosePostPeek />
   <ShortcutLayer />
+  <AppTooltip />
   <div
     class="status-bar-shade"
     aria-hidden="true"
@@ -77,7 +78,6 @@ function skipToContent() {
 
 <style>
 :root {
-  --gallery-ease: cubic-bezier(0.2, 0.75, 0.22, 1);
 }
 
 @media (min-width: 1025px) {
@@ -96,7 +96,7 @@ function skipToContent() {
 
 ::view-transition-group(tanaka-post-image) {
   animation-duration: 330ms;
-  animation-timing-function: var(--gallery-ease);
+  animation-timing-function: var(--ease-out-soft);
 }
 
 ::view-transition-old(tanaka-post-image),
@@ -105,8 +105,10 @@ function skipToContent() {
   object-fit: cover;
 }
 
+/* Every z-index in the page content stays inside it (see --z-popout). */
 main {
   position: relative;
+  isolation: isolate;
   min-height: 100svh;
 }
 
@@ -126,6 +128,7 @@ main {
 .modal-mount {
   pointer-events: none;
   position: fixed;
+  z-index: var(--z-popout);
   inset: 0;
   inset-block-start: var(--header-height);
   inset-block-start: var(--safe-top);

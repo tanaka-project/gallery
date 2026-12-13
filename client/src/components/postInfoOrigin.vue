@@ -10,10 +10,10 @@ const createdLabel = computed(() => props.createdAt ? new Date(props.createdAt).
 
 <template>
   <div class="post-origin">
-    <a class="origin-board" :href="postUrl" target="_blank" rel="noopener noreferrer" :title="`Open on ${boardName}`">
+    <a class="origin-board" data-shortcut="post-board" :href="postUrl" target="_blank" rel="noopener noreferrer" :data-tip="`Open on ${boardName}`">
       <img :src="boardIcon" alt=""><span class="origin-name">{{ boardName }}</span><span class="origin-id">#{{ postId }}</span>
     </a>
-    <time v-if="age" class="origin-age" :datetime="createdAt" :title="createdLabel">{{ age }}</time>
+    <time v-if="age" class="origin-age" :datetime="createdAt" :data-tip="createdLabel">{{ age }}</time>
   </div>
 </template>
 
@@ -22,12 +22,12 @@ const createdLabel = computed(() => props.createdAt ? new Date(props.createdAt).
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.9rem;
+  gap: var(--space-4);
 }
 .origin-board {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.55rem;
+  gap: var(--space-2);
   min-width: 0;
   color: inherit;
   font-weight: 700;
@@ -35,7 +35,7 @@ const createdLabel = computed(() => props.createdAt ? new Date(props.createdAt).
 }
 .origin-board img { align-self: center; width: 1.3rem; flex: none; }
 .origin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.origin-id { flex: none; color: hsl(var(--text-muted) / 70%); font-size: 0.8rem; font-weight: 700; }
+.origin-id { flex: none; color: hsl(var(--text-muted) / 70%); font-size: var(--type-meta); font-weight: 700; }
 .origin-board:is(:hover, :focus-visible) .origin-name { text-decoration: underline; }
-.origin-age { flex: none; color: hsl(var(--neutral-light)); font-size: 0.85rem; font-weight: 600; }
+.origin-age { flex: none; color: hsl(var(--neutral-light)); font-size: var(--type-meta); font-weight: 600; }
 </style>

@@ -57,7 +57,7 @@ const mode = ref<'graph' | 'compact'>(new URLSearchParams(location.search).get('
 <template>
   <main class="matrix">
     <h1>Relations</h1>
-    <p><button type="button" class="button button-small" @click="mode = mode === 'graph' ? 'compact' : 'graph'">{{ mode === 'graph' ? 'Show compact' : 'Show graph' }}</button></p>
+    <p><button type="button" class="button button-m" @click="mode = mode === 'graph' ? 'compact' : 'graph'">{{ mode === 'graph' ? 'Show compact' : 'Show graph' }}</button></p>
     <section v-for="item in cases" :key="item.title">
       <h2>{{ item.title }}</h2>
       <div class="matrix-row">

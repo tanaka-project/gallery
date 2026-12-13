@@ -9,7 +9,7 @@ import { galleryHandoff } from '@/modules/galleryNavigation'
 import { revealBlurred } from '@/modules/preferences'
 import {
   announce, announcement, cancelSequence, catalog, installShortcuts, keyCaps, lastInput, paletteRequest,
-  reducedMotion, sequenceHint, useShortcuts
+  reducedMotion, sequenceHint, pendingSequence, activeIds, useShortcuts
 } from '@/modules/shortcuts'
 
 const route = useRoute()
@@ -117,8 +117,13 @@ useShortcuts({
 
 // --- The Go to hint ---------------------------------------------------------
 
-const goTargets = computed(() => catalog.filter((entry) => entry.group === 'Go to' && !entry.keyOnly))
-watch(sequenceHint, (shown) => { if (shown) void loadPins() })
+const goTargets = computed(() => catalog.flatMap(entry => {
+  if (!activeIds.value.has(entry.id) || entry.id === 'go-pin') return []
+  return entry.keys.filter(key => key.startsWith(pendingSequence.value + ' '))
+    .map(key => ({ label: entry.label, key, caps: keyCaps(key.split(' ')[1]) }))
+}))
+const showPins = computed(() => pendingSequence.value === 'g')
+watch(sequenceHint, (shown) => { if (shown && showPins.value) void loadPins() })
 
 // --- Route focus ----------------------------------------------------------
 
@@ -151,14 +156,14 @@ watch(paletteRequest, (mode) => {
 <template>
   <div class="shortcut-toast glass-rim" :class="{ 'is-shown': announcement }" role="status" aria-live="polite">{{ announcement }}</div>
   <Transition name="goto">
-    <section v-if="sequenceHint" class="goto-hint glass-rim" aria-label="Go to" @pointerdown.prevent="cancelSequence">
-      <p class="goto-title">Go to <span class="goto-note">press a key · Space for all commands · Esc to cancel</span></p>
+    <section v-if="sequenceHint" class="goto-hint glass-rim" aria-label="Shortcut sequence" @pointerdown.prevent="cancelSequence">
+      <p class="goto-title">{{ showPins ? 'Go to' : 'Shortcuts' }} <span class="goto-note">press a key · Space for all commands · Esc to cancel</span></p>
       <ul class="goto-list">
-        <li v-for="entry in goTargets" :key="entry.id">
-          <kbd v-for="cap in keyCaps(entry.keys[0]).slice(1)" :key="cap">{{ cap }}</kbd>
+        <li v-for="entry in goTargets" :key="entry.key">
+          <kbd v-for="cap in entry.caps" :key="cap">{{ cap }}</kbd>
           {{ entry.label }}
         </li>
-        <li v-for="(pin, index) in (pins ?? []).slice(0, 9)" :key="index">
+        <li v-for="(pin, index) in (showPins ? pins ?? [] : []).slice(0, 9)" :key="index">
           <kbd>{{ index + 1 }}</kbd>
           <span class="goto-pin">{{ searchLabel(pin) }}</span>
         </li>
@@ -171,7 +176,7 @@ watch(paletteRequest, (mode) => {
 <style scoped>
 .shortcut-toast {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-toast);
   left: 50%;
   bottom: calc(var(--safe-bottom, 0px) + 1.5rem);
   max-width: min(28rem, calc(100vw - 2rem));
@@ -182,11 +187,11 @@ watch(paletteRequest, (mode) => {
   backdrop-filter: var(--popout-filter);
   box-shadow: var(--popout-shadow);
   color: hsl(var(--neutral-light));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
   transform: translate(-50%, 0.75rem);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 160ms ease, transform 200ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft);
 }
 .shortcut-toast.is-shown {
   opacity: 1;
@@ -195,7 +200,7 @@ watch(paletteRequest, (mode) => {
 
 .goto-hint {
   position: fixed;
-  z-index: 61;
+  z-index: calc(var(--z-toast) + 1);
   left: 50%;
   bottom: calc(var(--safe-bottom, 0px) + 1.25rem);
   width: min(30rem, calc(100vw - 2rem));
@@ -210,18 +215,18 @@ watch(paletteRequest, (mode) => {
 }
 .goto-title {
   margin: 0 0 0.6rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 .goto-note {
   margin-inline-start: 0.4rem;
   font-weight: 400;
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
   color: hsl(var(--text-muted));
 }
 .goto-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem 1rem;
+  gap: var(--space-2) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -229,7 +234,7 @@ watch(paletteRequest, (mode) => {
 .goto-list li {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-width: 0;
 }
 .goto-pin {
@@ -237,6 +242,6 @@ watch(paletteRequest, (mode) => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.goto-enter-active, .goto-leave-active { transition: opacity 140ms ease, transform 180ms var(--gallery-ease); }
+.goto-enter-active, .goto-leave-active { transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft); }
 .goto-enter-from, .goto-leave-to { opacity: 0; transform: translate(-50%, 0.5rem); }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { controls, holdDelay, hoverDelay } from '@/modules/controls'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { Fidelity, CensorCriteria } from '@/types/common'
@@ -56,6 +57,8 @@ const error = ref(false)
 // sample has been fetched in the background, the tile swaps to it.
 const sampleReady = ref(false)
 const restingOn = ref(false)
+const revealHover = ref(false)
+let revealTimer: ReturnType<typeof setTimeout> | undefined
 let restTimer: ReturnType<typeof setTimeout> | undefined
 const preferred = computed(() => {
   const url = props.data.files[props.fidelity]
@@ -69,7 +72,7 @@ const source = computed(() => {
 watch(() => props.data, () => {
   sampleFailed.value = false
   sampleReady.value = false
-  restingOn.value = false
+  restEnd()
 })
 watch(source, (next) => {
   error.value = false
@@ -80,7 +83,7 @@ watch(source, (next) => {
 })
 
 // Fetch the sample into the browser cache while the pointer rests here; the
-// reveal's own 520ms wait then covers most of the download.
+// reveal's own wait then covers most of the download.
 watch(restingOn, (resting) => {
   const url = preferred.value
   if (!resting || !isCensored.value || !url || url === props.data.files.preview) return
@@ -91,15 +94,35 @@ watch(restingOn, (resting) => {
   image.src = url
   image.decode().then(() => { if (preferred.value === url) sampleReady.value = true }, () => {})
 })
-function restStart() {
-  clearTimeout(restTimer)
+function restStart(event: PointerEvent) {
+  restEnd()
+  if (event.pointerType === 'touch' || !isCensored.value) return
+  if (controls.value.mouseReveal !== 'Hover') return
+  revealTimer = setTimeout(() => { revealHover.value = true }, hoverDelay.value)
   restTimer = setTimeout(() => { restingOn.value = true }, 250)
 }
+let suppressClick = false
+function holdStart(event: PointerEvent) {
+  suppressClick = false
+  if (controls.value.mouseReveal !== 'Hold' || event.button !== 0 || event.pointerType !== 'mouse' || !isCensored.value) return
+  restEnd()
+  revealTimer = setTimeout(() => {
+    restingOn.value = revealHover.value = suppressClick = true
+  }, holdDelay.value)
+}
+function guardHold(event: MouseEvent) {
+  if (!suppressClick || !event.detail) return
+  suppressClick = false
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
 function restEnd() {
+  clearTimeout(revealTimer)
+  revealHover.value = false
   clearTimeout(restTimer)
   restingOn.value = false
 }
-onBeforeUnmount(() => clearTimeout(restTimer))
+onBeforeUnmount(restEnd)
 
 /** Once the sample has shown, a blurred tile keeps it rather than dropping back to the preview. */
 function onLoad() {
@@ -136,7 +159,7 @@ const GHOST_ROWS = 14
 const GHOST_ITEMS = 12
 const ghostRows = computed(() => {
   const tags = props.data.tags
-  if (!tags) return []
+  if (!controls.value.tagBackdrop || !tags) return []
   const seen = new Set<string>()
   const pool: { name: string; kind: 'artist' | 'copyright' | 'character' | 'general' }[] = []
   for (const kind of ['artist', 'copyright', 'character', 'general'] as const) {
@@ -175,8 +198,13 @@ const aspect = computed(() => {
       :rel="props.href ? 'noopener noreferrer' : undefined"
       :aria-label="description"
       class="post-container"
+      :class="{ 'reveal-hover': revealHover }"
       :style="{ aspectRatio: aspect }"
       @click="props.href ? undefined : props.navigate ? props.navigate($event) : navigate($event)"
+      @click.capture="guardHold"
+      @pointerdown="holdStart"
+      @pointerup="controls.mouseReveal === 'Hold' && restEnd()"
+      @pointercancel="restEnd"
       @pointerenter="restStart"
       @pointerleave="restEnd"
     >
@@ -192,7 +220,7 @@ const aspect = computed(() => {
         @load="onLoad"
         @error="failed"
       >
-      <span v-else class="unavailable" :class="{ 'has-ghost': ghostRows.length }" :title="placeholder.hint">
+      <span v-else class="unavailable" :class="{ 'has-ghost': ghostRows.length }" :data-tip="placeholder.hint">
         <span v-if="ghostRows.length" class="tag-ghost" aria-hidden="true">
           <span v-for="(row, rowIndex) in ghostRows" :key="rowIndex" class="ghost-row" :style="{ '--ghost-x': row.offset }">
             <span
@@ -237,7 +265,7 @@ const aspect = computed(() => {
   transform-origin: var(--tile-lift-origin, 50%) 50%;
   view-transition-name: var(--tile-transition-name, none);
   box-shadow: var(--tile-shadow, 0 0 #0000);
-  transition: transform 280ms var(--gallery-ease), box-shadow 220ms var(--ease-out-soft);
+  transition: transform var(--dur-glide) var(--ease-out-soft), box-shadow var(--dur-glide) var(--ease-out-soft);
 }
 
 .post-image {
@@ -246,7 +274,7 @@ const aspect = computed(() => {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 200ms var(--gallery-ease), filter 200ms, transform 200ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft), filter var(--dur-snap), transform var(--dur-snap) var(--ease-out-soft);
 }
 .post-image.is-fit { position: relative; object-fit: contain; }
 .post-image.ready { opacity: 1; }
@@ -258,20 +286,19 @@ const aspect = computed(() => {
   transform: scale(1.2);
   /* Blurring again starts at once and settles slowly. */
   transition-duration: 200ms, 420ms, 720ms;
-  transition-timing-function: var(--gallery-ease), var(--ease-out-soft), cubic-bezier(0.16, 1, 0.3, 1);
+  transition-timing-function: var(--ease-out-soft), var(--ease-out-soft), cubic-bezier(0.16, 1, 0.3, 1);
 }
 /* A blurred preview clears only once the pointer rests on it, with the same
    wait as the post details card, so sweeping across the grid reveals
    nothing. Leaving blurs it again at once. Touch screens keep :hover on the
    last tile tapped, so there the grid's long press reveals it instead. */
 @media (hover: hover) {
-  .post-container:hover .post-image-censored {
+  .post-container.reveal-hover .post-image-censored {
     filter: none;
     transform: none;
     /* The reveal itself is quick once the wait is over. */
-    transition-duration: 200ms;
-    transition-timing-function: var(--gallery-ease);
-    transition-delay: 0s, 520ms, 520ms;
+    transition-duration: var(--dur-snap);
+    transition-timing-function: var(--ease-out-soft);
   }
 }
 
@@ -297,11 +324,11 @@ const aspect = computed(() => {
   mix-blend-mode: overlay;
 }
 
-.censor-tone::before, .censor-badge { transition: opacity 200ms var(--gallery-ease); }
+.censor-tone::before, .censor-badge { transition: opacity var(--dur-snap) var(--ease-out-soft); }
 
 @media (hover: hover) {
-  .post-container:hover .censor-tone::before,
-  .post-container:hover .censor-badge { opacity: 0; transition-delay: 520ms; }
+  .post-container.reveal-hover .censor-tone::before,
+  .post-container.reveal-hover .censor-badge { opacity: 0; }
 }
 
 .censor-badge {
@@ -314,7 +341,7 @@ const aspect = computed(() => {
   background: hsl(var(--compl-background) / 72%);
   box-shadow: var(--glass-edge);
   color: hsl(var(--neutral-light));
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
 }
 
 /* A deleted post keeps its picture, drawn quieter with a small label. */
@@ -328,7 +355,7 @@ const aspect = computed(() => {
   background: hsl(var(--compl-background) / 72%);
   box-shadow: var(--glass-edge);
   color: hsl(var(--neutral-light));
-  font-size: 0.7rem;
+  font-size: var(--type-control-s);
   line-height: 1.4;
   pointer-events: none;
 }
@@ -351,7 +378,7 @@ const aspect = computed(() => {
   place-items: center;
   height: 100%;
   padding: 0.6rem;
-  font-size: 0.75rem;
+  font-size: var(--type-meta);
   text-align: center;
   overflow: hidden;
 }
@@ -396,10 +423,9 @@ const aspect = computed(() => {
 }
 .unavailable-label { position: relative; }
 
-@media (prefers-reduced-motion: reduce) {
-  /* No fade, but a blurred preview still waits before it clears. */
-  .post-image, .post-image-censored, .post-container:hover .post-image-censored,
-  .censor-tone::before, .censor-badge { transition-duration: 0s; }
-  .post-frame { transition: none; }
-}
+/* No fade, but a blurred preview still waits before it clears. */
+
+html.reduce-motion .post-image, html.reduce-motion .post-image-censored, html.reduce-motion .post-container.reveal-hover .post-image-censored, html.reduce-motion .censor-tone::before, html.reduce-motion .censor-badge { transition-duration: 0s; }
+
+html.reduce-motion .post-frame { transition: none; }
 </style>

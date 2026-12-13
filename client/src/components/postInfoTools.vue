@@ -5,39 +5,35 @@ import downloadIcon from '@/assets/gallery/download.svg'
 defineProps<{
   post: Post
   full?: string
-  image?: string
-  video: boolean
-  stepAction: { label: string; icon: string }
-  quality?: { state: string; label: string }
+  quality?: { state: string; label: string; size?: string }
   qualityToggle: boolean
 }>()
-defineEmits<{ zoom: []; 'toggle-original': [] }>()
+defineEmits<{ 'toggle-original': [] }>()
 </script>
 
 <template>
   <div class="post-tools">
-    <div class="post-size">
-      <button v-if="image && !video" type="button" :aria-label="`${stepAction.label}, ${post.dimensions.width} × ${post.dimensions.height}`" :title="stepAction.label" @click="$emit('zoom')">
-        <img :src="stepAction.icon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
-      </button>
-      <span v-else>{{ post.dimensions.width }} × {{ post.dimensions.height }}</span>
-      <component
-        :is="qualityToggle ? 'button' : 'p'"
-        v-if="quality"
-        class="post-quality"
-        :class="`is-${quality.state}`"
-        :type="qualityToggle ? 'button' : undefined"
-        :role="qualityToggle ? undefined : 'status'"
-        :aria-label="qualityToggle ? `${quality.label}. ${quality.state === 'original' ? 'Show the sample' : 'Show the original'}` : undefined"
-        :title="qualityToggle ? (quality.state === 'original' ? 'Show the sample' : 'Show the original') : undefined"
-        @click="qualityToggle && $emit('toggle-original')"
-      >
+    <component
+      :is="qualityToggle ? 'button' : 'p'"
+      class="post-quality"
+      :class="[quality && `is-${quality.state}`, qualityToggle && 'button button-quiet']"
+      :type="qualityToggle ? 'button' : undefined"
+      :role="qualityToggle ? undefined : 'status'"
+      :aria-label="qualityToggle && quality ? `${quality.label} ${quality.size ?? ''}. ${quality.state === 'original' ? 'Show the sample' : 'Show the original'}` : undefined"
+      data-shortcut="post-original"
+      :data-tip="qualityToggle && quality ? (quality.state === 'original' ? 'Show the sample' : 'Show the original') : undefined"
+      @click="qualityToggle && $emit('toggle-original')"
+    >
+      <span v-if="quality" class="quality-glyph" aria-hidden="true">
         <Loader v-if="quality.state === 'loading'" size="0.95rem" />
-        <span v-else class="quality-mark" aria-hidden="true" />
-        {{ quality.label }}
-      </component>
-    </div>
-    <a v-if="full" class="tool-original" :href="full" target="_blank" rel="noopener noreferrer" aria-label="Original file" title="Original file"><span class="tool-label">Original file</span> <img :src="downloadIcon" alt=""></a>
+        <span v-else class="quality-mark" />
+      </span>
+      <span class="quality-text">
+        <span class="quality-size">{{ quality?.size ?? `${post.dimensions.width} × ${post.dimensions.height}` }}</span>
+        <span v-if="quality" class="quality-label">{{ quality.label }}</span>
+      </span>
+    </component>
+    <a v-if="full" class="tool-original" :href="full" target="_blank" rel="noopener noreferrer" aria-label="Original file" data-tip="Original file"><span class="tool-label">Original file</span> <img :src="downloadIcon" alt=""></a>
   </div>
 </template>
 
@@ -45,32 +41,59 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
 /* The row is a container: in a narrow column the link keeps only its icon
    instead of wrapping to a line of its own. */
 .post-tools { container-type: inline-size; }
-@container (max-width: 19rem) { .tool-label { display: none; } }
+@container (max-width: 15rem) { .tool-label { display: none; } }
 .post-tools {
   display: flex;
   justify-content: space-between;
-  align-items: start;
-  flex-wrap: wrap;
-  gap: 1rem;
+  align-items: center;
+  gap: var(--space-4);
+  color: hsl(var(--link));
 }
-.post-tools { color: hsl(var(--primary-light)); }
-.post-size { display: grid; gap: 0.3rem; }
+/* One control for the quality: its mark centred beside two lines, the size
+   of what is shown over the quality's name. As a button it hangs into the
+   margin so its mark lines up with the column. */
 .post-quality {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  min-height: 1rem;
+  gap: var(--space-2);
+  min-width: 0;
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.78rem;
-  font-weight: 600;
+  text-align: start;
 }
-.post-quality.is-original { color: hsl(var(--primary-text)); }
+.post-quality.button {
+  --_pad-x: var(--space-3);
+  min-height: var(--size-l);
+  margin-inline-start: calc(-1 * var(--_pad-x));
+  padding: var(--space-1) var(--_pad-x);
+  border-radius: var(--radius-s);
+}
+.post-quality.is-original { color: hsl(var(--link)); }
+.quality-text { display: grid; }
+.quality-size {
+  color: hsl(var(--neutral-light));
+  font-size: var(--type-control-m);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.quality-label {
+  font-size: var(--type-meta);
+  font-weight: 700;
+}
+/* The mark and the loader share one fixed box, so switching between them
+   never moves the row or the column under it. */
+.quality-glyph {
+  display: grid;
+  place-items: center start;
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.quality-glyph > * { margin: 0; }
 /* A hollow ring for a reduced version, a lit dot for the original. */
 .quality-mark {
   width: 0.5rem;
   height: 0.5rem;
-  margin-inline: 0.225rem;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1.5px currentColor;
   flex: none;
@@ -79,20 +102,14 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
   background: radial-gradient(circle at 50% 35%, hsl(var(--lux)), hsl(var(--primary-dark)));
   box-shadow: 0 0 0.45rem 0.05rem hsl(var(--primary-dark) / 65%);
 }
-.post-tools button, .post-tools a {
+.post-tools a {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 0.55rem;
-  background: transparent;
-  border: 0;
-  color: inherit;
+  gap: var(--space-2);
+  font-size: var(--type-control-m);
   font-weight: 700;
-  padding: 0;
   text-decoration: none;
 }
-.post-tools a:hover { text-decoration: underline; }
-/* The quality line as a button keeps its paragraph type, not the button's. */
-.post-tools button.post-quality { gap: 0.45rem; margin: 0; color: hsl(var(--text-muted)); font-size: 0.78rem; font-weight: 600; cursor: pointer; }
-.post-tools button.post-quality.is-original { color: hsl(var(--primary-text)); }
-.post-tools button.post-quality:is(:hover, :focus-visible) { text-decoration: underline; }
+.post-tools a:is(:hover, :focus-visible) { text-decoration: underline; }
 </style>

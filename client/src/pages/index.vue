@@ -374,7 +374,7 @@ useShortcuts({
       <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
         Not searched: {{ everywhereFailures.join(', ') }}
       </p>
-      <button v-if="canLoadEarlier" type="button" class="earlier-button button button-small" :disabled="Boolean(loading)" @click="load('earlier')">Load earlier results</button>
+      <button v-if="canLoadEarlier" type="button" class="earlier-button button button-m" :disabled="Boolean(loading)" @click="load('earlier')">Load earlier results</button>
       <PostList
         v-if="entries.length"
         ref="postList"
@@ -440,11 +440,11 @@ useShortcuts({
 }
 .gallery-settings {
   display: grid;
-  gap: 1.1rem;
+  gap: var(--space-4);
   color: hsl(var(--neutral-light));
 }
 .gallery-results { position: relative; overflow-anchor: none; }
-.everywhere-notice { margin: 0.75rem; font-size: 0.8rem; }
+.everywhere-notice { margin: 0.75rem; font-size: var(--type-meta); }
 .earlier-button {
   position: absolute;
   z-index: 1;
@@ -462,14 +462,14 @@ useShortcuts({
 .gallery-feedback {
   display: grid;
   justify-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding: 1.25rem;
   color: hsl(var(--text-muted));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
   text-align: center;
 }
 .gallery-feedback p { margin: 0; }
-p.gallery-feedback { display: flex; justify-content: center; align-items: center; gap: 0.6rem; }
+p.gallery-feedback { display: flex; justify-content: center; align-items: center; gap: var(--space-2); }
 .gallery-feedback-initial { min-height: 50svh; align-content: center; }
 .gallery-feedback .loader { --loader-size: 1.75rem; color: hsl(var(--primary-light)); }
 .gallery-feedback-initial .loader { --loader-size: 3.5rem; }
@@ -504,12 +504,12 @@ p.gallery-feedback-initial { flex-direction: column; }
   .gallery {
     display: grid;
     grid-template-columns: minmax(16.5rem, 19.5rem) minmax(0, 1fr);
-    gap: 1.05rem;
+    gap: var(--space-4);
     padding-inline: 1rem;
     padding-block-start: var(--header-overhang);
     /* Matches the sticky panel's bottom gap, so an empty gallery fits the window */
     padding-block-end: 0.5rem;
-    --tile-radius: 0.5rem;
+    --tile-radius: var(--radius-s);
     --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
     --tile-lift: -4px;
     --tile-lift-scale: 1.75;
@@ -524,10 +524,10 @@ p.gallery-feedback-initial { flex-direction: column; }
     overflow: auto;
     padding: 1.25rem;
     border-radius: var(--radius-m);
-    background: hsl(var(--compl-dark));
+    background: hsl(var(--surface));
   }
   /* A surface in the column here, not glass: no glass rim */
   .gallery-settings::after { content: none; }
-  .gallery-settings :deep(.search-title) { justify-self: start; font-size: 1.55rem; }
+  .gallery-settings :deep(.search-title) { justify-self: start; font-size: var(--type-title); }
 }
 </style>

@@ -1,3 +1,4 @@
+import { reduceMotion, noMotion } from '@/modules/interfaceSettings'
 // One motion for everything that pops out: a spring in, a quick ease out.
 // Reduced motion keeps only the fade. The curves are the ones Tanaka used with
 // anime.js, sampled into CSS linear() easings for the Web Animations API.
@@ -16,6 +17,11 @@ const expoIn: Curve = (t) => t ? Math.pow(2, 10 * t - 10) : 0
 export const easeOutExpo = sampled(outOf(expoIn))
 export const easeInOutExpo = sampled(inOutOf(expoIn))
 export const easeInQuad = 'cubic-bezier(0.11, 0, 0.5, 0)'
+
+// A motion token's curve, for the Web Animations API, which cannot read var().
+export function cssEase(name: '--ease-out-soft' | '--ease-spring'): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease-out'
+}
 
 export function easeOutElastic(amplitude = 1, period = 0.5) {
   const a = Math.min(Math.max(amplitude, 1), 10)
@@ -47,7 +53,6 @@ export function spring(mass = 1, stiffness = 100, damping = 10, velocity = 0) {
 
 const popSpring = spring(1, 100, 60, 20)
 const running = new WeakMap<Element, Animation[]>()
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function play(el: Element, animations: Animation[], done: () => void) {
   running.set(el, animations)
@@ -64,7 +69,8 @@ function play(el: Element, animations: Animation[], done: () => void) {
 
 export function springEnter(el: Element, done: () => void) {
   stopMotion(el)
-  if (reduced()) {
+  if (noMotion()) return done()
+  if (reduceMotion()) {
     play(el, [el.animate({ opacity: [0, 1] }, { duration: 150, easing: 'linear' })], done)
     return
   }
@@ -76,9 +82,10 @@ export function springEnter(el: Element, done: () => void) {
 
 export function springLeave(el: Element, done: () => void) {
   stopMotion(el)
+  if (noMotion()) return done()
   const keyframes: PropertyIndexedKeyframes = { opacity: [1, 0] }
-  if (!reduced()) keyframes.scale = [1, 0.5]
-  play(el, [el.animate(keyframes, { duration: reduced() ? 120 : 200, easing: easeInQuad, fill: 'forwards' })], done)
+  if (!reduceMotion()) keyframes.scale = [1, 0.5]
+  play(el, [el.animate(keyframes, { duration: reduceMotion() ? 120 : 200, easing: easeInQuad, fill: 'forwards' })], done)
 }
 
 export function stopMotion(el: Element) {

@@ -50,6 +50,8 @@ const navigableRoutes = computed(() =>
       >
         <router-link
           class="nav-link"
+          :data-tip="route.meta.title"
+          :data-shortcut="'go-' + String(route.name)"
           :to="route.path"
           @click="uiState.close"
         >
@@ -70,6 +72,7 @@ const navigableRoutes = computed(() =>
 
 <style scoped>
 .navigation-list {
+  position: relative;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -90,13 +93,15 @@ const navigableRoutes = computed(() =>
   justify-content: center;
 }
 
-/* stack: the icon grid in the Home panel. No sun here; the current page is
-   the accent colour. */
+/* stack: the icon grid in the Home panel; the sun sits under the current
+   tile, as in the header. */
 
 .navigation-list.stack {
+  /* The sun sits inside the tile, under its label */
+  --sun-lift: 9px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: var(--space-2);
   max-width: 24rem;
   margin-inline: auto;
   padding-block: 0.5rem;
@@ -106,17 +111,9 @@ const navigableRoutes = computed(() =>
   border-radius: var(--radius-m);
 }
 
-.stack .nav-link.router-link-active {
-  color: hsl(var(--primary-light));
-}
-
-.stack :deep(.seg-thumb) {
-  display: none;
-}
-
 .stack .navigation-item-content {
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3);
   padding: 1rem 0.25rem;
 }
 
@@ -126,7 +123,7 @@ const navigableRoutes = computed(() =>
 }
 
 .stack .label {
-  font-size: 0.95rem;
+  font-size: var(--type-control-l);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -136,7 +133,7 @@ const navigableRoutes = computed(() =>
 .navigation-list.linear {
   display: flex;
   justify-content: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding-block-end: 0.45rem;
 }
 
@@ -145,7 +142,7 @@ const navigableRoutes = computed(() =>
 }
 
 .linear .navigation-item-content {
-  gap: 0.4rem;
+  gap: var(--space-2);
   padding: 0.55rem 0.85rem;
   filter:
     drop-shadow(0 0.15rem 0.4rem hsl(var(--compl-background)))
@@ -158,7 +155,7 @@ const navigableRoutes = computed(() =>
 }
 
 .linear .label {
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: var(--type-control-l);
+  font-weight: 700;
 }
 </style>

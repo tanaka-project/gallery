@@ -1,16 +1,18 @@
 <script setup lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { computed, nextTick, onUnmounted, ref, shallowRef, toRef, useId, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { useEventListener, useMediaQuery } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 import DText from '@/components/dtext.vue'
 import Loader from '@/components/loader.vue'
 import TagGlyph from '@/components/tagGlyph.vue'
 import { galleryLink, wikiTitle, type AnyBoard } from '@/modules/boards'
 import { embeddedPosts, parseDText, wikiLinks, type Block } from '@/modules/dtext'
-import { easeInQuad, easeOutExpo, spring } from '@/modules/motion'
+import { easeInQuad } from '@/modules/motion'
 import type { Post } from '@/modules/safebooru'
 import { displayTag } from '@/modules/searchQuery'
-import { suspended } from '@/modules/shortcuts'
+import FloatingCard from './floatingCard.vue'
+import { glide } from '@/modules/floatingCard'
 import { isTagCategoryKnown, rememberTagCategory, tagCategoryKey } from '@/modules/tagCategories'
 import { useTagSearchLinks } from '@/modules/tagSearchLinks'
 import type { Artist } from '@/modules/artistLinks'
@@ -32,11 +34,13 @@ interface Loaded { page?: WikiPage; blocks: Block[]; posts: Map<number, Post>; a
 const pages = new Map<string, Promise<Loaded>>()
 const exampleLimit = 30
 
-const dialog = ref<HTMLDialogElement>()
+const surface = ref<InstanceType<typeof FloatingCard>>()
+const dialog = computed(() => surface.value?.element)
+const close = () => surface.value?.close()
 const titleId = useId()
 const route = useRoute()
 const links = useTagSearchLinks(toRef(props, 'boardKey'))
-const floating = useMediaQuery('(min-width: 1025px)')
+const floating = computed(() => surface.value?.floating)
 
 /** The tags read in this card, the shown one last; back steps down the list. */
 const trail = ref<{ title: string; category?: string; key: number }[]>([])
@@ -46,8 +50,6 @@ const status = ref<'loading' | 'ready' | 'missing' | 'error'>('loading')
 const loaded = shallowRef<Loaded>()
 const retry = ref(0)
 let open = false
-let closing = false
-let anchor: HTMLElement | undefined
 let entries = 0
 
 const aliases = computed(() => {
@@ -135,48 +137,7 @@ watch([current, retry], async ([entry]) => {
   }
 })
 
-// --- Placement --------------------------------------------------------------
-
-const margin = 12
-const gap = 14
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-function area() {
-  const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 72
-  return { top: header + margin, bottom: window.innerHeight - margin, left: margin, right: window.innerWidth - margin }
-}
-
-/** Beside the tag column, level with the ?, kept inside the window. */
-function place() {
-  const element = dialog.value
-  if (!element) return
-  if (!floating.value || !anchor?.isConnected) {
-    element.style.removeProperty('left')
-    element.style.removeProperty('top')
-    element.style.removeProperty('max-height')
-    element.style.removeProperty('transform-origin')
-    return
-  }
-  const bounds = area()
-  element.style.maxHeight = `${bounds.bottom - bounds.top}px`
-  const mark = anchor.getBoundingClientRect()
-  const column = (anchor.closest('.post-info') ?? anchor).getBoundingClientRect()
-  const width = element.offsetWidth
-  const height = element.offsetHeight
-  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(Math.max(min, max), value))
-  const x = clamp(column.left - gap - width, bounds.left, bounds.right - width)
-  const markY = mark.top + mark.height / 2
-  // The title sits level with the tag; a tall page moves up to stay in view.
-  const y = clamp(markY - 36, bounds.top, bounds.bottom - height)
-  element.style.left = `${Math.round(x)}px`
-  element.style.top = `${Math.round(y)}px`
-  element.style.transformOrigin = `${Math.round(Math.min(width, mark.left - x))}px ${Math.round(clamp(markY - y, 16, height - 16))}px`
-}
-
-// --- Motion -----------------------------------------------------------------
-
-const arrive = spring(1, 170, 20, 0)
-const glide = spring(1, 220, 26, 0)
+const place = () => surface.value?.place()
 
 // Size and position changes animate `top` and `height`, read from layout:
 // the computed top and offsetHeight ignore the enter motion's scale and
@@ -193,7 +154,7 @@ function box(element: HTMLElement) {
 
 function settle() {
   const element = dialog.value
-  if (!element?.open || closing) return
+  if (!element?.open || surface.value?.closing()) return
   const moving = resizing && (resizing.playState === 'running' || resizing.playState === 'paused')
   const from = moving || !settled ? box(element) : settled
   resizing?.cancel()
@@ -202,7 +163,7 @@ function settle() {
   const to = box(element)
   settled = to
   const moved = floating.value && Math.abs(from.top - to.top) >= 1
-  if (reduced() || (!moved && Math.abs(from.height - to.height) < 1)) return
+  if (reduceMotion() || (!moved && Math.abs(from.height - to.height) < 1)) return
   const motion = element.animate({
     ...(moved ? { top: [`${from.top}px`, `${to.top}px`] } : {}),
     height: [`${from.height}px`, `${to.height}px`]
@@ -234,7 +195,7 @@ async function reflow(change: () => void, direction = 0) {
   watchPage()
   settle()
   const element = dialog.value
-  if (!element?.open || !direction || reduced()) return
+  if (!element?.open || !direction || reduceMotion()) return
   for (const part of element.querySelectorAll('.wiki-title, .wiki-page')) {
     part.animate({ opacity: [0, 1], translate: [`${direction * 28}px 0px`, '0px 0px'] }, { ...glide, fill: 'backwards' })
   }
@@ -244,7 +205,7 @@ async function reflow(change: () => void, direction = 0) {
 async function go(direction: 1 | -1, update: () => void) {
   const element = dialog.value
   const parts = element ? [...element.querySelectorAll('.wiki-title, .wiki-page')] : []
-  if (element && !reduced()) {
+  if (element && !reduceMotion()) {
     await Promise.all(parts.map((part) => part.animate(
       { opacity: [1, 0], translate: ['0px 0px', `${-direction * 20}px 0px`] },
       { duration: 110, easing: easeInQuad, fill: 'forwards' }
@@ -256,79 +217,26 @@ async function go(direction: 1 | -1, update: () => void) {
   }, direction)
 }
 
-// The backdrop dims slowly behind the card and clears quicker than it came.
-function fadeBackdrop(element: HTMLElement, show: boolean) {
-  return element.animate({ opacity: show ? [0, 1] : [1, 0] }, {
-    duration: show ? 420 : 180,
-    easing: show ? 'cubic-bezier(0.25, 0.1, 0.25, 1)' : easeInQuad,
-    fill: show ? 'none' : 'forwards',
-    pseudoElement: '::backdrop'
-  })
-}
-
-function enter() {
-  const element = dialog.value
-  if (!element) return
-  fadeBackdrop(element, true)
-  place()
-  settled = box(element)
-  watchPage()
-  if (reduced()) {
-    element.animate({ opacity: [0, 1] }, { duration: 140, easing: 'linear' })
-    return
-  }
-  if (floating.value) {
-    // Out of the ?, as the post details card comes out of its picture.
-    element.animate({ opacity: [0, 1] }, { duration: 260, easing: easeOutExpo })
-    element.animate({ translate: ['28px 0px', '0px 0px'], scale: [0.6, 1] }, arrive)
-    element.classList.remove('is-lit')
-    void element.offsetWidth
-    element.classList.add('is-lit')
-  } else {
-    element.animate({ translate: ['0px 100%', '0px 0px'] }, glide)
-  }
-}
-
-async function close() {
-  const element = dialog.value
-  if (!element?.open || closing) return
-  closing = true
-  element.getAnimations({ subtree: true }).forEach((animation) => animation.cancel())
-  const motions = [fadeBackdrop(element, false)]
-  if (!reduced()) {
-    const keyframes: PropertyIndexedKeyframes = floating.value
-      ? { opacity: [1, 0], translate: ['0px 0px', '18px 0px'], scale: [1, 0.8] }
-      : { translate: ['0px 0px', '0px 100%'] }
-    motions.push(element.animate(keyframes, { duration: floating.value ? 170 : 220, easing: easeInQuad, fill: 'forwards' }))
-  }
-  await Promise.all(motions.map((motion) => motion.finished.catch(() => {})))
-  element.close()
-}
-
 function closed() {
-  closing = false
   resizing = undefined
   settled = undefined
   dialog.value?.getAnimations({ subtree: true }).forEach((animation) => animation.cancel())
-  if (!open) return
   open = false
-  suspended.value--
 }
 
 // --- Opening and moving between pages ---------------------------------------
 
 async function show(tag: string, tagCategory: string | undefined, from: HTMLElement) {
-  anchor = from
   trail.value = [{ title: tag, category: tagCategory, key: ++entries }]
   const element = dialog.value
   if (!element || element.open || open) return
   open = true
-  suspended.value++
   // Placed once its content is drawn, so the first size is the real one.
   await nextTick()
   if (!open) return
-  element.showModal()
-  enter()
+  surface.value?.show(from, from.closest('.post-info'))
+  settled = box(element)
+  watchPage()
 }
 
 function readLinked(title: string) {
@@ -339,22 +247,6 @@ function back() {
   void go(-1, () => { trail.value = trail.value.slice(0, -1) })
 }
 
-// Esc and a click outside ask the dialog to close; it leaves with its motion.
-function cancel(event: Event) {
-  event.preventDefault()
-  void close()
-}
-
-// Safari has no closedby yet: a click on the backdrop lands on the dialog itself.
-function backdropClick(event: MouseEvent) {
-  const element = dialog.value
-  if (!element || event.target !== element || 'closedBy' in HTMLDialogElement.prototype) return
-  const rect = element.getBoundingClientRect()
-  const inside = rect.top <= event.clientY && event.clientY <= rect.bottom &&
-    rect.left <= event.clientX && event.clientX <= rect.right
-  if (!inside) void close()
-}
-
 useEventListener(window, 'resize', () => settle(), { passive: true })
 watch(floating, () => { settled = undefined; settle() })
 
@@ -362,7 +254,6 @@ watch(floating, () => { settled = undefined; settle() })
 watch(() => route.fullPath, () => dialog.value?.close())
 onUnmounted(() => {
   observer?.disconnect()
-  if (open) suspended.value--
   open = false
 })
 
@@ -370,30 +261,21 @@ defineExpose({ show })
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
-    class="tag-wiki glass-rim"
-    :class="{ 'is-floating': floating }"
-    closedby="any"
-    :aria-labelledby="titleId"
-    @cancel="cancel"
-    @close="closed"
-    @click="backdropClick"
-  >
+  <FloatingCard ref="surface" class="tag-wiki" :aria-labelledby="titleId" @dismissed="closed">
     <template v-if="current">
       <header class="wiki-head">
         <button
           v-if="previous"
-          class="button button-quiet button-icon button-small"
+          class="button button-quiet button-icon button-m"
           type="button"
           :aria-label="`Back to ${displayTag(previous.title)}`"
-          :title="`Back to ${displayTag(previous.title)}`"
+          :data-tip="`Back to ${displayTag(previous.title)}`"
           @click="back"
         >
           <img :src="backIcon" alt="">
         </button>
         <h2 :id="titleId" :key="current.key" class="wiki-title" :class="category && `tag-${category}`">{{ displayTag(current.title) }}</h2>
-        <button class="button button-quiet button-icon button-small" type="button" aria-label="Close" title="Close" @click="close">
+        <button class="button button-quiet button-icon button-m" type="button" aria-label="Close" data-tip="Close" data-shortcut="close" @click="close">
           <img :src="closeIcon" alt="">
         </button>
       </header>
@@ -403,7 +285,7 @@ defineExpose({ show })
           <p v-if="status === 'loading'" class="wiki-status" role="status"><Loader size="1.6rem" /><span class="visually-hidden">Loading the wiki page…</span></p>
           <p v-else-if="status === 'error'" class="wiki-status" role="alert">
             Could not load the wiki from {{ boardName }}.
-            <button class="button button-small" type="button" @click="retry++">Try again</button>
+            <button class="button button-m" type="button" @click="retry++">Try again</button>
           </p>
           <p v-else-if="status === 'missing'" class="wiki-status" role="status">{{ boardName }} has no wiki page for this tag.</p>
           <template v-else>
@@ -412,7 +294,7 @@ defineExpose({ show })
               <p v-if="artist.group" class="artist-group">Group <strong>{{ artist.group }}</strong></p>
               <ul v-if="activeLinks.length" class="artist-links">
                 <li v-for="link in activeLinks" :key="link.href">
-                  <a :href="link.href" target="_blank" rel="noopener noreferrer nofollow">
+                  <a class="list-row" :href="link.href" target="_blank" rel="noopener noreferrer nofollow">
                     <span class="artist-site">{{ link.site }}</span>
                     <span class="artist-handle">{{ link.handle }}</span>
                     <img :src="sourceIcon" alt="">
@@ -421,10 +303,10 @@ defineExpose({ show })
               </ul>
               <p v-else-if="!oldLinks.length" class="artist-note">{{ boardName }} lists no links for this artist.</p>
               <details v-if="oldLinks.length" class="artist-old">
-                <summary>Old links ({{ oldLinks.length }})</summary>
+                <summary class="trigger trigger-s">Old links ({{ oldLinks.length }})<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
                 <ul class="artist-links">
                   <li v-for="link in oldLinks" :key="link.href">
-                    <a :href="link.href" target="_blank" rel="noopener noreferrer nofollow">
+                    <a class="list-row" :href="link.href" target="_blank" rel="noopener noreferrer nofollow">
                       <span class="artist-site">{{ link.site }}</span>
                       <span class="artist-handle">{{ link.handle }}</span>
                       <img :src="sourceIcon" alt="">
@@ -449,111 +331,51 @@ defineExpose({ show })
       </div>
       <footer class="wiki-actions">
         <RouterLink
-          class="button button-icon button-small"
+          class="button button-icon button-m"
           :to="galleryLink(boardKey, { tags: current.title })"
           aria-label="Search this tag"
-          title="Search this tag"
+          data-tip="Search this tag"
         ><TagGlyph name="search" /></RouterLink>
         <RouterLink
-          class="button button-icon button-small"
+          class="button button-icon button-m"
           :class="{ 'is-on': state === 1 }"
           :to="links.link(current.title, false)"
           :aria-label="state === 1 ? 'Remove from search' : 'Add to search'"
-          :title="state === 1 ? 'Remove from search' : 'Add to search'"
+          :data-tip="state === 1 ? 'Remove from search' : 'Add to search'"
         ><TagGlyph name="add" /></RouterLink>
         <RouterLink
-          class="button button-icon button-small"
+          class="button button-icon button-m"
           :class="{ 'is-on': state === -1 }"
           :to="links.link(current.title, true)"
           :aria-label="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
-          :title="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
+          :data-tip="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
         ><TagGlyph name="exclude" /></RouterLink>
         <a
           v-if="viewUrl"
-          class="button button-small wiki-external"
+          class="button button-m wiki-external"
           :href="viewUrl"
           target="_blank"
           rel="noopener noreferrer"
         ><img :src="boardIcon" alt="">View on {{ boardName }}</a>
       </footer>
     </template>
-  </dialog>
+  </FloatingCard>
 </template>
 
 <style scoped>
-.tag-wiki {
-  box-sizing: border-box;
-  width: min(40rem, 100vw);
-  max-width: none;
-  max-height: 88svh;
-  margin: auto auto 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-m) var(--radius-m) 0 0;
-  background: var(--fill-glass);
-  -webkit-backdrop-filter: var(--popout-filter);
-  backdrop-filter: var(--popout-filter);
-  box-shadow: var(--popout-shadow);
-  color: hsl(var(--neutral-light));
-  overflow: hidden;
-  overscroll-behavior: contain;
-  isolation: isolate;
-}
-.tag-wiki[open] { display: flex; flex-direction: column; }
-.tag-wiki::backdrop {
-  background: hsl(var(--compl-background) / 58%);
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-
-/* Desktop: a card beside the tag column, placed by script. */
-.tag-wiki.is-floating {
-  position: fixed;
-  inset: auto;
-  width: 30rem;
-  margin: 0;
-  border-radius: var(--radius-m);
-  will-change: translate, scale, opacity;
-}
-.tag-wiki.is-floating::backdrop { background: hsl(var(--compl-background) / 42%); }
-
-/* Light runs once across the glass from the side facing the ?, as on the
-   post details card. */
-.tag-wiki.is-floating::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: linear-gradient(270deg, hsl(var(--lux) / 0%) 30%, hsl(var(--lux) / 16%) 48%, hsl(var(--primary-light) / 10%) 54%, hsl(var(--lux) / 0%) 70%) no-repeat;
-  background-size: 260% 100%;
-  background-position: 100% 50%;
-  opacity: 0;
-  pointer-events: none;
-}
-.tag-wiki.is-floating.is-lit::before { animation: wiki-sheen 900ms var(--ease-out-soft) 80ms; }
-/* From the ? side leftward, starting and ending wholly outside the card;
-   the fade at both ends hides any rest. */
-@keyframes wiki-sheen {
-  0% { opacity: 0; background-position: -20% 50%; }
-  12% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { opacity: 0; background-position: 120% 50%; }
-}
-
 .wiki-head {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding: 0.75rem 0.75rem 0.25rem 1.25rem;
 }
 .wiki-head .button:first-child { margin-inline-start: -0.75rem; }
 .wiki-title {
   flex: 1;
-  transition: color 450ms var(--ease-out-soft);
+  transition: color var(--dur-glide) var(--ease-out-soft);
   min-width: 0;
   margin: 0;
-  font-size: 1.35rem;
+  font-size: var(--type-title);
   font-weight: 800;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -564,40 +386,38 @@ defineExpose({ show })
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0.25rem 1.25rem 1rem;
-  font-size: 0.9rem;
+  font-size: var(--type-body);
 }
 .wiki-aliases {
   margin: 0 0 0.75rem;
   color: hsl(var(--text-muted));
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
 }
-.artist { display: grid; gap: 0.6rem; margin-block-end: 1rem; }
-.artist-note, .artist-group { margin: 0; color: hsl(var(--text-muted)); font-size: 0.82rem; }
+.artist { display: grid; gap: var(--space-3); margin-block-end: 1rem; }
+.artist-note, .artist-group { margin: 0; color: hsl(var(--text-muted)); font-size: var(--type-meta); }
 .artist-group strong { color: hsl(var(--neutral-light)); }
-.artist-links { display: grid; gap: 0.15rem; margin: 0; padding: 0; list-style: none; }
+.artist-links { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .artist-links a {
   display: grid;
   grid-template-columns: 6.5rem minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-height: var(--size-m);
   padding-inline: 0.75rem;
   border-radius: var(--radius-s);
   color: inherit;
   text-decoration: none;
-  transition: background-color 150ms;
 }
-.artist-links a:is(:hover, :focus-visible) { background: var(--layer-hover); }
 .artist-site { font-weight: 700; }
 .artist-handle { overflow: hidden; color: hsl(var(--text-muted)); text-overflow: ellipsis; white-space: nowrap; }
 .artist-links img { width: 0.9rem; height: 0.9rem; opacity: 0.6; }
-.artist-old { display: grid; gap: 0.4rem; }
-.artist-old summary { cursor: pointer; color: hsl(var(--text-muted)); font-size: 0.82rem; font-weight: 700; }
+.artist-old { display: grid; gap: var(--space-2); }
+.artist-old summary { justify-self: start; }
 .artist-old .artist-links a { opacity: 0.7; }
 .wiki-status {
   display: grid;
   justify-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   margin: 0;
   padding-block: 1.5rem;
   color: hsl(var(--text-muted));
@@ -606,16 +426,14 @@ defineExpose({ show })
 .wiki-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-1);
   padding: 0.75rem 1.25rem max(1rem, env(safe-area-inset-bottom));
   border-block-start: 1px solid hsl(var(--neutral-light) / 9%);
 }
 .wiki-actions .button-icon { font-size: 1.15rem; }
-.wiki-actions .is-on { --_fill: var(--fill-tint); color: hsl(var(--primary-text)); }
+.wiki-actions .is-on { --_fill: var(--fill-tint); color: hsl(var(--link)); }
 .wiki-external { min-width: 0; margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis; }
 .tag-wiki.is-floating .wiki-actions { padding-block-end: 1rem; }
 
-@media (prefers-reduced-motion: reduce) {
-  .tag-wiki.is-floating.is-lit::before { animation: none; }
-}
+
 </style>

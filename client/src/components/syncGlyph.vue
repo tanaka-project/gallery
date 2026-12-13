@@ -70,7 +70,7 @@ const cloud = 'M7 17.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.7 9.5a3.75 3.75 0 0 1 
 .sync-glyph-mark-leave-active,
 .sync-glyph-body-enter-active,
 .sync-glyph-body-leave-active {
-  transition: opacity 120ms var(--gallery-ease), scale 160ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft), scale var(--dur-snap) var(--ease-out-soft);
 }
 
 .sync-glyph-mark-enter-from,
@@ -86,7 +86,7 @@ const cloud = 'M7 17.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.7 9.5a3.75 3.75 0 0 1 
 
 /* The arrow rises out of the cloud and comes back in, while changes go out */
 .is-busy .sync-glyph-arrow {
-  animation: sync-glyph-lift 1.1s var(--gallery-ease) infinite;
+  animation: sync-glyph-lift 1.1s var(--ease-out-soft) infinite;
 }
 
 @keyframes sync-glyph-lift {
@@ -106,22 +106,20 @@ const cloud = 'M7 17.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.7 9.5a3.75 3.75 0 0 1 
   50% { opacity: 0.35; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .is-busy .sync-glyph-arrow,
-  .sync-glyph-dots {
-    animation: none;
-  }
+html.reduce-motion .is-busy .sync-glyph-arrow,
+html.reduce-motion .sync-glyph-dots {
+  animation: none;
+}
 
-  .sync-glyph-mark-enter-active,
-  .sync-glyph-mark-leave-active,
-  .sync-glyph-body-enter-active,
-  .sync-glyph-body-leave-active {
-    transition: opacity 120ms linear;
-  }
+html.reduce-motion .sync-glyph-mark-enter-active,
+html.reduce-motion .sync-glyph-mark-leave-active,
+html.reduce-motion .sync-glyph-body-enter-active,
+html.reduce-motion .sync-glyph-body-leave-active {
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
+}
 
-  .sync-glyph-mark-enter-from,
-  .sync-glyph-mark-leave-to {
-    scale: 1;
-  }
+html.reduce-motion .sync-glyph-mark-enter-from,
+html.reduce-motion .sync-glyph-mark-leave-to {
+  scale: 1;
 }
 </style>

@@ -16,12 +16,12 @@ import { useUiStore } from '@/stores/ui'
 import moreIcon from '@/assets/search/more.svg'
 import removeIcon from '@/assets/search/remove.svg'
 import { focusResults } from '@/modules/galleryNavigation'
-import { apple } from '@/modules/shortcuts'
+import { controls } from '@/modules/controls'
+import { apple, ariaKeys, keyLabel, shortcut, titled, useShortcuts } from '@/modules/shortcuts'
 import clearIcon from '@/assets/search/clear.svg'
 import tagIcon from '@/assets/search/tag.svg'
 import criteriaIcon from '@/assets/search/criteria.svg'
 import sortingIcon from '@/assets/search/sorting.svg'
-import submitIcon from '@/assets/search/submit.svg'
 
 const props = defineProps<{ panel?: boolean; inputTarget?: string }>()
 const emit = defineEmits<{ (event: 'search'): void }>()
@@ -30,6 +30,7 @@ const router = useRouter()
 const uiState = useUiStore()
 const auth = useAuthStore()
 const fieldId = useId()
+const shineId = `${useId()}-shine`
 const formId = fieldId + '-form'
 const listId = fieldId + '-suggestions'
 const field = ref<HTMLInputElement>()
@@ -334,6 +335,17 @@ function focusTerm(index: number) {
   void nextTick(() => termList.value?.querySelectorAll<HTMLElement>('.search-term')[tagFocus.value]?.focus())
 }
 
+useShortcuts({
+  'search-exclude': {
+    when: () => document.activeElement?.parentElement === termList.value && document.activeElement?.classList.contains('search-term') === true,
+    run: () => {
+      const index = tagFocus.value
+      changePolarity(terms.value[index])
+      focusTerm(index)
+    }
+  }
+})
+
 function termKeydown(event: KeyboardEvent, term: string, index: number) {
   if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.target !== event.currentTarget) return
   const last = terms.value.length - 1
@@ -348,10 +360,6 @@ function termKeydown(event: KeyboardEvent, term: string, index: number) {
     event.preventDefault()
     removeTag(term)
     focusTerm(Math.min(index, terms.value.length - 1))
-  } else if (event.key.toLowerCase() === 'e' && !event.shiftKey) {
-    event.preventDefault()
-    changePolarity(term)
-    focusTerm(index)
   } else if (event.key === 'Enter') {
     event.preventDefault()
     clearInput()
@@ -492,15 +500,18 @@ async function search() {
 
     <div class="board-select">
       <label :for="`${fieldId}-board`" class="visually-hidden">Board</label>
-      <select :id="`${fieldId}-board`" :value="selectedBoard" @change="chooseBoard">
-        <option v-if="!board" value="" disabled>Choose a board</option>
-        <option v-for="choice in boardChoices" :key="choice.key" :value="choice.key">{{ choice.label }}</option>
-        <option disabled>──────────</option>
-        <option :value="manageBoards">Manage boards…</option>
-      </select>
+      <span class="trigger select">
+        <select :id="`${fieldId}-board`" :value="selectedBoard" @change="chooseBoard">
+          <option v-if="!board" value="" disabled>Choose a board</option>
+          <option v-for="choice in boardChoices" :key="choice.key" :value="choice.key">{{ choice.label }}</option>
+          <option disabled>──────────</option>
+          <option :value="manageBoards">Manage boards…</option>
+        </select>
+        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </span>
     </div>
 
-    <p :id="`${fieldId}-term-keys`" class="visually-hidden">Delete removes the tag, E excludes or includes it, Enter edits it.</p>
+    <p :id="`${fieldId}-term-keys`" class="visually-hidden">Delete removes the tag. {{ titled('Exclude or include', 'search-exclude') }}. Enter edits it.</p>
     <ul v-if="terms.length" ref="termList" class="search-terms" aria-label="Search tags">
       <li
         v-for="(term, index) in terms"
@@ -509,7 +520,7 @@ async function search() {
         :tabindex="index === Math.min(tagFocus, terms.length - 1) ? 0 : -1"
         :aria-label="(term.startsWith('-') ? 'not ' : '') + displayTag(term)"
         :aria-describedby="`${fieldId}-term-keys`"
-        aria-keyshortcuts="Delete Backspace E Enter"
+        :aria-keyshortcuts="`Delete Backspace ${ariaKeys('search-exclude')} Enter`"
         @focus="tagFocus = index"
         @keydown="termKeydown($event, term, index)"
       >
@@ -519,7 +530,7 @@ async function search() {
         <div class="term-actions">
           <button
             type="button"
-            class="button button-quiet button-small button-icon"
+            class="button button-quiet button-m button-icon"
             tabindex="-1"
             :aria-label="`Options for ${displayTag(term)}`"
             :aria-expanded="openMenu === term"
@@ -529,7 +540,7 @@ async function search() {
           </button>
           <button
             type="button"
-            class="button button-quiet button-small button-icon"
+            class="button button-quiet button-m button-icon"
             tabindex="-1"
             :aria-label="`Remove ${displayTag(term)}`"
             @click="removeTag(term)"
@@ -538,7 +549,7 @@ async function search() {
           </button>
           <PopTransition origin="100% 0%">
             <div v-if="openMenu === term" class="term-menu glass-rim">
-              <button type="button" class="button button-quiet button-small" @click="changePolarity(term)">
+              <button type="button" class="button button-quiet button-m" @click="changePolarity(term)">
                 {{ term.startsWith('-') ? 'Include tag' : 'Exclude tag' }}
               </button>
             </div>
@@ -546,7 +557,7 @@ async function search() {
         </div>
       </li>
     </ul>
-    <button v-if="terms.length > 1" type="button" class="button button-quiet button-small terms-clear" @click="clearTags">
+    <button v-if="terms.length > 1" type="button" class="button button-quiet button-m terms-clear" @click="clearTags">
       Clear all
       <img :src="clearIcon" alt="">
     </button>
@@ -570,10 +581,11 @@ async function search() {
         <button
           v-if="revealBlurred"
           type="button"
-          class="blur-paused"
-          title="Blur again"
+          class="button button-xs blur-paused"
+          aria-pressed="true"
+          data-tip="Blur again" data-shortcut="reveal"
           @click="revealBlurred = false"
-        >Unblurred <kbd>B</kbd></button>
+        >Unblurred <kbd v-if="controls.hints && shortcut('reveal').keys.length">{{ keyLabel(shortcut('reveal').keys[0]) }}</kbd></button>
       </div>
       <span v-if="!stacked" :id="`${fieldId}-rating`" class="visually-hidden">Rating</span>
       <RatingPicker v-model="ratings" :labelledby="`${fieldId}-rating`" />
@@ -581,19 +593,14 @@ async function search() {
 
     <div v-if="hasFilters && (stacked || selectedSection === 'sorting')" class="search-group">
       <h3 v-if="stacked" :id="`${fieldId}-sort`" class="group-title"><img :src="sortingIcon" alt=""> Sort by</h3>
-      <div class="sort-options" role="radiogroup" :aria-labelledby="stacked ? `${fieldId}-sort` : undefined" :aria-label="stacked ? undefined : 'Sort by'">
-        <button
-          v-for="option in searchSortOptions"
-          :key="option.value"
-          type="button"
-          class="chip"
-          role="radio"
-          :aria-checked="sort === option.value"
-          @click="sort = option.value"
-        >
-          {{ option.label }}
-        </button>
-      </div>
+      <RadioList
+        v-model="sort"
+        class="sort-options"
+        size="s"
+        :options="searchSortOptions"
+        :labelledby="stacked ? `${fieldId}-sort` : undefined"
+        :label="stacked ? undefined : 'Sort by'"
+      />
     </div>
 
     <div v-if="hasFilters && (stacked || selectedSection === 'criteria')" class="search-group">
@@ -601,14 +608,14 @@ async function search() {
       <div class="search-filters">
         <label class="field">
           {{ stacked ? 'Width' : 'Minimum width' }}
-          <span class="unit-field">
+          <span class="unit-field field-box">
             <input v-model="width" type="number" min="1" step="1" inputmode="numeric" placeholder="Any">
             <span aria-hidden="true">px</span>
           </span>
         </label>
         <label class="field">
           {{ stacked ? 'Height' : 'Minimum height' }}
-          <span class="unit-field">
+          <span class="unit-field field-box">
             <input v-model="height" type="number" min="1" step="1" inputmode="numeric" placeholder="Any">
             <span aria-hidden="true">px</span>
           </span>
@@ -618,12 +625,12 @@ async function search() {
 
     <div class="tag-entry">
     <Teleport defer :to="props.inputTarget ?? 'body'" :disabled="!props.inputTarget">
-    <div ref="inputControls" class="tag-input" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip }">
+    <div ref="inputControls" class="tag-input on-light" data-near=".search-submit" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip }">
       <button
-        class="icon-button exclude-toggle"
+        class="button button-quiet button-icon exclude-toggle"
         type="button"
         aria-label="Exclude tags"
-        title="Add tags as excluded"
+        data-tip="Add tags as excluded"
         :aria-pressed="excludeNext"
         @click="excludeNext = !excludeNext; field?.focus()"
       >
@@ -654,9 +661,9 @@ async function search() {
       <button
         v-if="auth.user && !input && !recalled"
         type="button"
-        class="search-history icon-button"
+        class="button button-quiet button-icon search-history"
         aria-label="Recent searches"
-        title="Recent searches"
+        data-tip="Recent searches"
         :aria-expanded="historyOpen"
         :aria-controls="historyOpen ? listId : undefined"
         @mousedown.prevent
@@ -666,17 +673,37 @@ async function search() {
           <path d="M3 4v5h5m-5 0a9 9 0 1 1 .5 7m8.5-9v5l3 2" />
         </svg>
       </button>
-      <button type="submit" :form="formId" class="search-submit icon-button" aria-label="Search" title="Search">
-        <img :src="submitIcon" alt="">
+      <button type="submit" :form="formId" class="button button-quiet button-icon search-submit" aria-label="Search" data-tip="Search" data-shortcut="submit">
+        <!-- The lens of assets/search/submit.svg, one flat colour so it can
+             turn white with the glow -->
+        <svg width="36.7" height="36.7" viewBox="0 0 36.7077 36.7065" fill="none" aria-hidden="true" :style="{ '--shine': `url(#${shineId})` }">
+          <!-- While the search would change, a diagonal glint runs through
+               the lens in a loop, with the glow's pulse -->
+          <defs>
+            <linearGradient :id="shineId" gradientUnits="userSpaceOnUse" x1="4" y1="4" x2="30" y2="30">
+              <stop offset="0" stop-color="currentColor" />
+              <stop offset="0.38" stop-color="currentColor" />
+              <stop offset="0.5" stop-color="#fff" />
+              <stop offset="0.62" stop-color="currentColor" />
+              <stop offset="1" stop-color="currentColor" />
+              <animateTransform attributeName="gradientTransform" type="translate" values="-30 -30; 30 30" dur="2.4s" repeatCount="indefinite" />
+            </linearGradient>
+          </defs>
+          <path d="M28 24L23.514 19.506L28 24ZM26 13.5C26 15.7543 25.1045 17.9163 23.5104 19.5104C21.9163 21.1045 19.7543 22 17.5 22C15.2457 22 13.0837 21.1045 11.4896 19.5104C9.89553 17.9163 9 15.7543 9 13.5C9 11.2457 9.89553 9.08365 11.4896 7.48959C13.0837 5.89553 15.2457 5 17.5 5C19.7543 5 21.9163 5.89553 23.5104 7.48959C25.1045 9.08365 26 11.2457 26 13.5V13.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
       </button>
     </div>
     </Teleport>
 
+    <!-- The surface sits on a box that does not scroll; the list scrolls
+         inside it, clipped to its corners. -->
+    <div v-if="historyOpen || expanded" class="suggestion-glass">
     <div v-if="historyOpen" ref="historyList" class="tag-suggestions">
       <ul :id="listId" role="listbox" aria-label="Recent searches">
         <li v-for="(item, index) in historyOptions" :key="searchKey(item)" role="presentation">
           <button
             :id="listId + '-' + index"
+            class="list-row"
             type="button"
             role="option"
             tabindex="-1"
@@ -704,6 +731,7 @@ async function search() {
           role="option"
           tabindex="-1"
           :aria-selected="suggestion === activeOption"
+          class="list-row"
           :class="`tag-${group.key}`"
           @mousedown.prevent
           @click="chooseSuggestion(suggestion)"
@@ -712,6 +740,7 @@ async function search() {
         </button>
       </li>
     </ul>
+    </div>
     <p v-else-if="suggestionStatus === 'loading'" class="search-status" role="status">Looking up tags…</p>
     <p v-else-if="suggestionStatus === 'unavailable'" class="search-status" role="status">
       Suggestions unavailable. Press Enter to add this tag.
@@ -725,7 +754,7 @@ async function search() {
 .tag-search {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.625rem;
+  gap: var(--space-3);
   color: hsl(var(--neutral-light));
   width: 100%;
 }
@@ -737,13 +766,13 @@ async function search() {
 }
 
 .tag-search-panel {
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .search-title {
   justify-self: center;
   margin: 0 0 0.25rem;
-  font-size: 1.85rem;
+  font-size: var(--type-title);
   font-weight: 800;
 }
 
@@ -753,37 +782,11 @@ async function search() {
   justify-content: center;
 }
 
-/* Styled as a large trigger; the native select keeps the platform picker. */
-.board-select select {
-  appearance: none;
+/* The board select is the core select (a trigger), at least wide enough for a
+   board's name. */
+.board-select .select {
   min-width: 11rem;
   max-width: 100%;
-  min-height: var(--size-l);
-  padding: 0.45rem 2.6rem 0.45rem 1.1rem;
-  border: 0;
-  border-radius: 999px;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2e9e9' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
-    no-repeat right 0.9rem center / 0.95rem,
-    var(--fill-tonal);
-  color: hsl(var(--neutral-light));
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  transition: box-shadow var(--dur-snap);
-}
-
-@media (hover: hover) {
-  .board-select select:hover {
-    box-shadow: inset 0 0 0 100vmax var(--layer-hover), inset 0 0 1em hsl(var(--neutral-light) / 12%);
-  }
-}
-
-.board-select select:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--ring-gap), 0 0 0 4px hsl(var(--primary-light)), 0 0 1rem 0.3rem hsl(var(--primary-dark) / 45%);
 }
 
 .board-select option {
@@ -793,16 +796,16 @@ async function search() {
 
 .search-group {
   display: grid;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
 .group-title {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
   margin: 0.3rem 0 0;
   color: hsl(var(--text-muted));
-  font-size: 0.72rem;
+  font-size: var(--type-label);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -811,7 +814,7 @@ async function search() {
 .group-head {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 /* Without the heading (the tabbed sheet) the row holds the label alone. */
@@ -819,39 +822,16 @@ async function search() {
   min-height: 1.75rem;
 }
 
-/* The key cap is taller than the heading's line; the negative block margins
-   keep the label from changing the row's height when it appears. */
+/* Unblurred is a toggle that is on while blurred ratings show; pressing it
+   blurs them again. */
 .group-head > .blur-paused {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin: calc(0.3rem - 1rem) -0.4rem -1rem auto;
-  padding: 0.2rem 0.4rem;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: hsl(var(--primary-light));
-  font: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 160ms var(--gallery-ease);
+  gap: var(--space-1);
+  margin-block: -0.25rem;
+  /* Deviation: the negative block margins keep the heading's row from
+     growing when the toggle appears. */
+  margin-inline-start: auto;
 }
 
-@media (hover: hover) {
-  .group-head > .blur-paused:hover {
-    background-color: hsl(var(--neutral-light) / 10%);
-  }
-}
-
-.group-head > .blur-paused:active {
-  background-color: hsl(var(--neutral-light) / 16%);
-}
-
-.group-head > .blur-paused:focus-visible {
-  outline: 2px solid hsl(var(--primary-light));
-  outline-offset: 0;
-}
 
 .group-title img {
   width: 0.9rem;
@@ -860,26 +840,23 @@ async function search() {
 
 .tag-entry {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 /* Desktop column: board, then the field, then the chosen tags and options. */
 .tag-search-panel > .board-select { order: 1; justify-content: stretch; }
-.tag-search-panel > .board-select select { flex: 1; }
+.tag-search-panel > .board-select .select { flex: 1; }
 .tag-search-panel > .tag-entry { order: 2; position: relative; z-index: 3; }
 .tag-search-panel > .search-terms,
 .tag-search-panel > .terms-clear { order: 3; }
 .tag-search-panel > .search-group { order: 4; padding-block-start: 0.85rem; border-block-start: 1px solid hsl(var(--line)); }
 .tag-search-panel > .search-status { order: 3; }
 
-.tag-search-panel .tag-entry .tag-suggestions {
+.tag-search-panel .tag-entry .suggestion-glass {
   position: absolute;
   inset-inline: 0;
   inset-block-start: calc(100% + 0.4rem);
   max-height: min(20rem, 55vh);
-  background: var(--fill-glass);
-  -webkit-backdrop-filter: var(--popout-filter);
-  backdrop-filter: var(--popout-filter);
   box-shadow: var(--popout-shadow);
 }
 
@@ -919,8 +896,8 @@ async function search() {
 .search-term {
   justify-content: space-between;
   padding-inline: 1rem;
-  gap: 0.5rem;
-  font-weight: 600;
+  gap: var(--space-2);
+  font-weight: 700;
 }
 
 .search-term:focus-visible {
@@ -934,11 +911,11 @@ async function search() {
 }
 
 .excluded {
-  color: hsl(var(--primary-light));
+  color: hsl(var(--link));
 }
 
 .term-actions {
-  gap: 0.25rem;
+  gap: var(--space-1);
   position: relative;
 }
 
@@ -946,18 +923,6 @@ async function search() {
 .term-actions .button img {
   width: 1rem;
   height: auto;
-}
-
-.icon-button {
-  background: transparent;
-  border: 0;
-  color: inherit;
-  display: inline-grid;
-  place-items: center;
-  padding: 0;
-  min-height: 2rem;
-  min-width: 2rem;
-  cursor: pointer;
 }
 
 .term-menu {
@@ -984,14 +949,9 @@ async function search() {
 .search-filters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
-.sort-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem;
-}
 
 
 .unit-field {
@@ -1017,7 +977,7 @@ async function search() {
   display: grid;
   place-items: center;
   color: hsl(var(--text-muted));
-  font-size: 0.85rem;
+  font-size: var(--type-field);
   pointer-events: none;
 }
 
@@ -1027,9 +987,9 @@ async function search() {
   /* 2px at each end: the 44px buttons then share their centres with the
      48px pill's rounded ends */
   padding-inline: 2px;
-  border-radius: 30px;
+  border-radius: calc(var(--size-l) / 2 + 2px);
   background: hsl(var(--neutral-light));
-  color: #893637;
+  color: hsl(var(--accent));
   box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 40%);
 }
 
@@ -1038,11 +998,31 @@ async function search() {
   min-width: 0;
   width: 0;
   min-height: 2.75rem;
-  padding: 0;
+  /* A little room inside the input's own clip, so the caret and a j or f
+     at the start are not cut; the margin keeps the text where it was. */
+  padding: 0 0.2rem;
+  margin-inline-start: -0.2rem;
   border: 0;
   background: transparent;
   color: inherit;
-  font-size: 1rem;
+  font-size: var(--type-field);
+}
+
+/* The pill is the field: it draws the focus, not the bare input inside. */
+.tag-input input:focus {
+  outline: none;
+  background: transparent;
+}
+
+.tag-input:has(> input:focus) {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 2px;
+}
+
+/* In the mobile pill the field is the pill's inside; the open sheet already
+   shows where typing goes. */
+.tag-input-dock:has(> input:focus) {
+  outline: none;
 }
 
 .tag-input input::placeholder {
@@ -1062,12 +1042,54 @@ async function search() {
   inherits: false;
   initial-value: 0;
 }
+@property --aim {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
 .tag-input {
   /* the centre of the 44px search button */
   --stale-x: calc(100% - 24px);
+  /* Search is the app's cornerstone: the button takes no hover fill, which
+     would fight the lens's handle; the glow under it swells instead. */
+  --aim-glow: radial-gradient(
+    circle at var(--stale-x) 50%,
+    hsl(var(--primary-light) / var(--aim)) 0,
+    hsl(var(--primary-light) / calc(var(--aim) * 0.85)) 1.1rem,
+    hsl(var(--primary-light) / calc(var(--aim) * 0.3)) 2.2rem,
+    transparent 3.75rem
+  );
+  background: var(--aim-glow), hsl(var(--neutral-light));
+  /* The glow grows with the pointer's approach (--near, set by the
+     spotlight) up to most of its hover strength. */
+  --aim: var(--near, 0);
+  transition: --aim var(--dur-snap) var(--ease-out-soft), outline-color var(--dur-snap);
 }
+@media (hover: hover) {
+  .tag-input:has(> .search-submit:hover) { --aim: 1; }
+}
+.tag-input:has(> .search-submit:active) { --aim: 1; }
+.tag-input .search-submit {
+  --light-r: 0px;
+}
+.tag-input .search-submit:is(:hover, :active) {
+  --_layer: transparent;
+  --_halo: transparent;
+}
+/* At full glow the lens turns white on the orange. */
+.search-submit {
+  color: hsl(var(--primary-dark));
+  transition: color var(--dur-snap) var(--ease-out-soft);
+}
+@media (hover: hover) {
+  .tag-input .search-submit:hover { color: #fff; }
+}
+.tag-input .search-submit:active { color: #fff; }
+.tag-input.is-stale .search-submit:not(:hover, :active) path { stroke: var(--shine); }
+html.reduce-motion .tag-input.is-stale .search-submit path { stroke: currentColor; }
 .tag-input.is-stale {
   background:
+    var(--aim-glow),
     radial-gradient(
       circle at var(--stale-x) 50%,
       hsl(var(--primary-light) / calc(var(--stale-alpha) * 0.6)) 0,
@@ -1090,12 +1112,10 @@ async function search() {
   35% { --stale-alpha: 1; }
   100% { --stale-radius: 9rem; --stale-alpha: 0; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .tag-input.is-stale {
-    animation: none;
-    --stale-radius: 5rem;
-    --stale-alpha: 0.6;
-  }
+html.reduce-motion .tag-input.is-stale {
+  animation: none;
+  --stale-radius: 5rem;
+  --stale-alpha: 0.6;
 }
 
 /* In the mobile pill the visible shape is the 60px pill around this 48px
@@ -1109,62 +1129,54 @@ async function search() {
   --stale-x: calc(100% - 30px);
 }
 .exclude-toggle {
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
   margin-inline-end: 0.35rem;
-  border-radius: 50%;
-  transition: background-color var(--dur-snap);
 }
 .exclude-toggle img {
+  width: 16.5px;
+  height: 16.5px;
   filter: brightness(0) saturate(100%) invert(27%) sepia(24%) saturate(1800%) hue-rotate(320deg);
   opacity: 0.5;
   transition: opacity var(--dur-snap);
 }
-@media (hover: hover) {
-  .exclude-toggle:hover { background: hsl(var(--compl-background) / 6%); }
-}
 /* On: the wine tint of every toggle, and the field reads as excluding */
-.exclude-toggle[aria-pressed='true'] { background: hsl(var(--primary-dark) / 20%); }
 .exclude-toggle[aria-pressed='true'] img { opacity: 1; }
 .is-excluding input { color: hsl(var(--primary-dark)); }
-.exclude-toggle:focus-visible, .search-submit:focus-visible { outline-offset: -2px; }
-
-.search-submit {
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
-}
+.tag-input .button:focus-visible { outline-offset: -2px; }
 
 /* Mirrored so the handle points into the field. The lens circle is then
    0.85 units right of and 4.85 units above the 36.7-unit icon's centre (the
    icon keeps room below for its drop shadow), so shift it by 2.3% and 13.2%
    of its size to put the circle on the centre of the pill's rounded end. */
-.search-submit img {
+.search-submit svg {
+  /* The drawn icon keeps its own size, room for its old shadow included */
+  width: 36.7px;
+  height: 36.7px;
   scale: -1 1;
   translate: -2.3% 13.2%;
 }
 
-.tag-suggestions {
+.suggestion-glass {
+  /* A column, so the list shrinks to the glass's height and scrolls */
+  display: flex;
+  flex-direction: column;
   max-height: min(15rem, 40vh);
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  /* Solid, a named exception to "floating is glass": the blur here painted a
+     sharp copy of the controls under it in Chromium, and over the search
+     panel's own controls glass adds nothing. */
+  background: hsl(var(--surface-raised));
+}
+
+.tag-suggestions {
+  min-height: 0;
   overflow-y: auto;
-  border-radius: var(--radius-s);
-  padding: 0.4rem;
-  background: hsl(var(--compl-background) / 70%);
+  padding: var(--space-2);
   text-align: start;
 }
 
 .search-history {
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 50%;
-  outline-offset: -2px;
-  color: #858585;
-}
-
-.search-history[aria-expanded='true'] {
-  background: rgb(0 0 0 / 8%);
+  color: hsl(var(--compl-background) / 55%);
 }
 
 .search-history svg {
@@ -1178,6 +1190,13 @@ async function search() {
   list-style: none;
 }
 
+/* Rows stand apart, so each lights on its own under the pointer. */
+.tag-suggestions > ul,
+.tag-suggestions > li {
+  display: grid;
+  gap: var(--space-1);
+}
+
 .tag-suggestions small {
   display: block;
   color: hsl(var(--text-muted));
@@ -1188,32 +1207,23 @@ async function search() {
   padding: 0.5rem 0.6rem 0.2rem;
 }
 
-.tag-suggestions button {
+/* Core rows, concentric with the list; the active option takes the hover
+   layer through aria-selected. */
+.tag-suggestions .list-row {
+  display: block;
   width: 100%;
-  padding: 0.45rem 0.6rem;
-  min-height: var(--size-m);
   border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  font-weight: 600;
+  padding: 0.45rem 0.6rem;
+  border-radius: calc(var(--radius-m) - var(--space-2));
+  font-weight: 700;
   text-align: start;
-  transition: box-shadow var(--dur-snap);
-}
-
-.tag-suggestions button[aria-selected='true'] {
-  box-shadow: inset 0 0 0 100vmax var(--layer-hover);
-}
-
-@media (hover: hover) {
-  .tag-suggestions button:hover {
-    box-shadow: inset 0 0 0 100vmax var(--layer-hover);
-  }
+  overflow-wrap: anywhere;
 }
 
 .search-status {
   margin: 0;
   color: hsl(var(--text-muted));
   text-align: center;
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
 }
 </style>

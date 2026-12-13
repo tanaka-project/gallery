@@ -41,7 +41,7 @@ watch(() => props.post, async (value) => {
   <aside v-if="statusCard" class="status-card" :class="`is-${post.state}`" role="status">
     <header>
       <strong>{{ statusCard.title }}</strong>
-      <time v-if="statusAge" :datetime="statusDetail?.createdAt" :title="statusAgeLabel">{{ statusAge }}</time>
+      <time v-if="statusAge" :datetime="statusDetail?.createdAt" :data-tip="statusAgeLabel">{{ statusAge }}</time>
     </header>
     <DText
       v-if="statusBlocks.length"
@@ -62,12 +62,12 @@ watch(() => props.post, async (value) => {
   margin-block-start: 0.75rem;
   padding: 0.7rem 0.9rem;
   border-radius: var(--radius-s);
-  background: rgb(233 101 113 / 20%);
+  background: var(--fill-tint);
   color: var(--_ink);
-  font-size: 0.88rem;
+  font-size: var(--type-body);
 }
-.status-card header { display: flex; align-items: baseline; gap: 0.45rem; }
-.status-card strong { color: hsl(var(--primary-text)); font-size: 0.95rem; }
-.status-card time { color: #fff; font-size: 0.95rem; font-weight: 600; }
+.status-card header { display: flex; align-items: baseline; gap: var(--space-2); }
+.status-card strong { color: hsl(var(--link)); font-size: var(--type-body); }
+.status-card time { color: hsl(var(--neutral-light)); font-size: var(--type-body); font-weight: 600; }
 .status-card p, .status-card .status-reason { margin: 0.3rem 0 0; }
 </style>

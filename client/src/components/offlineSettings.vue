@@ -11,13 +11,15 @@ import { announce } from '@/modules/shortcuts'
 const mode = ref<MediaMode>('recent')
 const budget = ref<number | null>(2 * 1024 ** 3)
 const clearing = ref(false)
+const confirming = ref(false)
+const ready = ref(false)
 const budgetIndex = ref(1)
 const originals = ref(false)
 
 const modes: { value: MediaMode; label: string; detail: string }[] = [
   { value: 'off', label: 'Off', detail: 'Keep nothing extra. The browser keeps what it chooses.' },
   { value: 'recent', label: 'Recent images', detail: 'Keep thumbnails, samples and originals you open. The least recently used are removed first.' },
-  { value: 'favorites', label: 'Recent images and favorite copies', detail: 'As above, plus the preview and sample of every favorite until you remove it. Copies are pinned, so they are not removed to make room.' }
+  { value: 'favorites', label: 'Recent images and favorites', detail: 'Automatically download previews and samples of favorites. Pinned copies take priority over recent images.' }
 ]
 
 onMounted(async () => {
@@ -26,6 +28,7 @@ onMounted(async () => {
   budget.value = settings.budget
   budgetIndex.value = Math.max(0, budgetOptions.findIndex((option) => option.bytes === settings.budget))
   originals.value = settings.originals
+  ready.value = true
   await refreshMediaUsage()
 })
 
@@ -49,6 +52,7 @@ async function clearAll() {
   clearing.value = true
   try {
     await clearMediaCache()
+    confirming.value = false
     announce('Saved images removed')
   } finally {
     clearing.value = false
@@ -58,72 +62,37 @@ async function clearAll() {
 
 <template>
   <section id="offline" aria-labelledby="offline-title">
-    <h2 id="offline-title" class="section-title">Offline</h2>
-    <fieldset class="offline-modes">
-      <legend class="page-subtitle">What to keep on this device</legend>
-      <label v-for="option in modes" :key="option.value" class="offline-mode">
-        <input type="radio" name="offline-mode" :value="option.value" :checked="mode === option.value" @change="chooseMode(option.value)">
-        <span>
-          <strong>{{ option.label }}</strong>
-          <span class="page-subtitle">{{ option.detail }}</span>
+    <h2 id="offline-title" class="section-title">Data &amp; storage</h2>
+    <PreferencePanel title="Offline media" :inert="!ready">
+      <div class="inset">
+        <RadioList :model-value="mode" :options="modes.map(({ value, label, detail }) => ({ value, label, description: detail }))"
+          labelledby="offline-title" @update:model-value="chooseMode" />
+      </div>
+      <SettingRow v-if="mode === 'favorites'" name="originals" label="Download full-size favorites"
+        :help="offlineStatus.online ? 'Copied ' + offlineStatus.prefetch.done + ' of ' + offlineStatus.prefetch.total : 'Paused while offline'">
+        <PreferenceChoice :model-value="originals" label="Download full-size favorites" :options="[false, true]" @update:model-value="chooseOriginals" />
+      </SettingRow>
+    </PreferencePanel>
+    <PreferencePanel title="Media cache" :inert="!ready">
+      <SettingRow name="limit" label="Storage limit" :help="formatBytes(offlineStatus.media.used) + ' used · ' + offlineStatus.media.entries + ' images'">
+        <span class="trigger select">
+          <select aria-label="Storage limit" :value="budgetIndex" :disabled="mode === 'off'" @change="chooseBudget(Number(($event.target as HTMLSelectElement).value))">
+            <option v-for="(option, index) in budgetOptions" :key="option.label" :value="index">{{ option.label }}</option>
+          </select>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </span>
-      </label>
-    </fieldset>
-
-    <label v-if="mode === 'favorites'" class="offline-mode">
-      <input type="checkbox" :checked="originals" @change="chooseOriginals(($event.target as HTMLInputElement).checked)">
-      <span>
-        <strong>Also keep full-size originals</strong>
-        <span class="page-subtitle">Much larger than previews and samples. They are copied for every favorite, and the storage limit applies to them too.</span>
-      </span>
-    </label>
-
-    <label class="offline-budget">
-      <span>Storage limit</span>
-      <select :value="budgetIndex" :disabled="mode === 'off'" @change="chooseBudget(Number(($event.target as HTMLSelectElement).value))">
-        <option v-for="(option, index) in budgetOptions" :key="option.label" :value="index">{{ option.label }}</option>
-      </select>
-    </label>
-    <p class="page-subtitle">
-      Using {{ formatBytes(offlineStatus.media.used) }} for {{ offlineStatus.media.entries }} images.
-      When the limit is reached, the least recently used images are removed first. Favorite copies are never removed for this; if they alone fill the limit, other images are not kept.
-    </p>
-    <p v-if="mode === 'favorites'" class="page-subtitle">
-      Copying favorites: {{ offlineStatus.prefetch.done }} of {{ offlineStatus.prefetch.total }}
-      <span v-if="!offlineStatus.online">(paused while offline)</span>
-    </p>
-    <button type="button" class="button button-quiet" :disabled="clearing" @click="clearAll">
-      Remove saved images
-    </button>
+      </SettingRow>
+      <div class="row inset">
+        <button v-if="!confirming" class="button button-m button-quiet button-danger button-hang" @click="confirming = true">Remove saved images</button>
+        <template v-else>
+          <button class="button button-m" :disabled="clearing" @click="confirming = false">Cancel</button>
+          <button class="button button-m button-danger" :disabled="clearing" @click="clearAll">Remove saved images</button>
+        </template>
+      </div>
+    </PreferencePanel>
+    <PreferencePanel title="Network" planned>
+      <SettingRow name="preload" label="Preload nearby posts" help="Choose how many posts to load ahead in the viewer." />
+      <SettingRow name="saver" label="Data saver" help="Prefer smaller images and pause background downloads on mobile data." />
+    </PreferencePanel>
   </section>
 </template>
-
-<style scoped>
-.offline-modes {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0 0 1rem;
-  padding: 0;
-  border: 0;
-}
-
-.offline-mode {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.75rem;
-  align-items: start;
-}
-
-.offline-mode > span {
-  display: grid;
-  gap: 0.2rem;
-}
-
-.offline-budget {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 0 0 0.75rem;
-}
-</style>

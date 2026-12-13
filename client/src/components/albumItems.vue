@@ -93,7 +93,7 @@ function itemOf(entry: GalleryEntry) {
     </div>
     <p v-if="unavailable.length && !loading" class="notice" role="status">
       {{ unavailable.length === 1 ? 'One post' : `${unavailable.length} posts` }} could not be loaded.
-      <button type="button" class="button button-small" @click="retry">Try again</button>
+      <button type="button" class="button button-m" @click="retry">Try again</button>
     </p>
     <p v-if="removed.length && !loading" class="notice" role="status">
       {{ removed.length === 1 ? 'One post is' : `${removed.length} posts are` }} no longer available on {{ removed.length === 1 ? 'its board' : 'their boards' }}.
@@ -111,10 +111,10 @@ function itemOf(entry: GalleryEntry) {
       <template v-if="editable" #overlay="{ entry }">
         <button
           type="button"
-          class="button glass button-icon button-small remove-item"
+          class="button glass button-icon button-m remove-item"
           :disabled="busy"
           :aria-label="`Remove ${albumBoardName(entry.board ?? '')} #${entry.post.id} from album`"
-          title="Remove from album"
+          data-tip="Remove from album"
           @click="emit('remove', itemOf(entry))"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -131,7 +131,7 @@ function itemOf(entry: GalleryEntry) {
 <style scoped>
 .album-items {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   --tile-radius: var(--radius-s);
   --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
   --tile-lift: -4px;
@@ -143,7 +143,7 @@ function itemOf(entry: GalleryEntry) {
   position: absolute;
   top: 0.35rem;
   right: 0.35rem;
-  color: hsl(var(--primary-text));
+  color: hsl(var(--link));
 }
 
 .remove-item::before {

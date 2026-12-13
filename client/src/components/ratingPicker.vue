@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import { ref, useId } from 'vue'
 import { blurredRatings, setRatingBlur } from '@/modules/preferences'
 import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
 
@@ -21,9 +20,6 @@ const modes: { value: RatingMode; label: string }[] = [
   { value: 'blur', label: 'Blur' },
   { value: 'on', label: 'On' }
 ]
-// The selected state is as wide as the longest name, so the control keeps
-// one width whichever state is selected.
-const labelChars = Math.max(...modes.map((mode) => mode.label.length))
 const modeNames: Record<RatingMode, string> = { off: 'off', blur: 'blurred', on: 'shown' }
 const nextMode: Record<RatingMode, RatingMode> = { on: 'blur', blur: 'off', off: 'on' }
 
@@ -45,92 +41,26 @@ function stateLabel(rating: SearchRating) {
   return `${option.label}: ${modeNames[modeOf(rating)]}`
 }
 
-// One tooltip for the pill, in the top layer so the scrolling search panel
-// cannot clip it. Hover (mouse) and keyboard focus show it; a tap shows the
-// new state for a moment, since touch has no hover.
-const tip = ref<HTMLElement>()
-const tipFor = ref<SearchRating>()
-const tipText = computed(() => tipFor.value ? stateLabel(tipFor.value) : '')
-let anchor: HTMLElement | undefined
-let timer: ReturnType<typeof setTimeout> | undefined
-
-const tipOpen = () => Boolean(tip.value?.matches(':popover-open'))
-
-function place() {
-  if (!tip.value || !anchor || !tipOpen()) return
-  const target = anchor.getBoundingClientRect()
-  const box = tip.value.getBoundingClientRect()
-  const gap = 6
-  const above = target.top - box.height - gap
-  const top = above >= 4 ? above : target.bottom + gap
-  const left = Math.min(Math.max(4, target.left + target.width / 2 - box.width / 2), window.innerWidth - box.width - 4)
-  tip.value.style.top = `${top}px`
-  tip.value.style.left = `${left}px`
-}
-
-function showTip(rating: SearchRating, element: HTMLElement, linger = false) {
-  clearTimeout(timer)
-  tipFor.value = rating
-  anchor = element
-  if (!tip.value || !('showPopover' in tip.value)) return
-  if (!tipOpen()) tip.value.showPopover()
-  void nextTick(place)
-  if (linger) timer = setTimeout(hideTip, 1400)
-}
-
-function hideTip() {
-  clearTimeout(timer)
-  if (tipOpen()) tip.value!.hidePopover()
-  anchor = undefined
-}
-
-function onEnter(event: PointerEvent, rating: SearchRating) {
-  if (event.pointerType !== 'mouse') return
-  const element = event.currentTarget as HTMLElement
-  clearTimeout(timer)
-  // The first tooltip waits a moment; moving along the pill switches at once.
-  if (tipOpen()) showTip(rating, element)
-  else timer = setTimeout(() => showTip(rating, element), 350)
-}
-
-function onLeave(event: PointerEvent) {
-  if (event.pointerType === 'mouse') hideTip()
-}
-
-function onFocus(event: FocusEvent, rating: SearchRating) {
-  const element = event.currentTarget as HTMLElement
-  if (element.matches(':focus-visible')) showTip(rating, element)
-}
-
-function onClick(event: MouseEvent, rating: SearchRating) {
+function onClick(rating: SearchRating) {
   let mode = nextMode[modeOf(rating)]
   if (mode === 'off' && isLast(rating)) mode = nextMode[mode]
   setMode(rating, mode)
-  const pointer = (event as PointerEvent).pointerType
-  showTip(rating, event.currentTarget as HTMLElement, pointer === 'touch' || pointer === 'pen')
 }
-
-watch(tipText, () => nextTick(place))
-useEventListener(window, 'scroll', hideTip, { capture: true, passive: true })
-useEventListener(window, 'resize', hideTip, { passive: true })
-onBeforeUnmount(hideTip)
 </script>
 
 <template>
   <div class="rating-picker">
-    <div class="rating-pill" role="group" :aria-labelledby="labelledby" @keydown.esc="hideTip">
+    <div class="rating-pill" role="group" :aria-labelledby="labelledby">
       <button
         v-for="option in ratingOptions"
         :key="option.value"
         type="button"
-        class="rating-toggle"
+        class="button button-quiet rating-toggle"
         :class="[`is-${modeOf(option.value)}`, `rating-${option.value}`]"
         :aria-label="stateLabel(option.value)"
-        @pointerenter="onEnter($event, option.value)"
-        @pointerleave="onLeave"
-        @focus="onFocus($event, option.value)"
-        @blur="hideTip"
-        @click="onClick($event, option.value)"
+        :data-tip="stateLabel(option.value)"
+        data-tip-feedback
+        @click="onClick(option.value)"
       >
         <span class="rating-glyph">
           <Icon :name="`rating-${option.value}`" size="1.5rem" />
@@ -139,44 +69,30 @@ onBeforeUnmount(hideTip)
       </button>
       <button
         type="button"
-        class="rating-expand"
+        class="button button-quiet rating-expand"
         :aria-expanded="open"
         :aria-controls="`${id}-list`"
         aria-label="All rating options"
         @click="open = !open"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
     </div>
 
-    <div ref="tip" popover="manual" class="rating-tip" aria-hidden="true">{{ tipText }}</div>
 
     <div class="rating-detail" :class="{ 'is-open': open }" :inert="!open">
     <div class="rating-clip">
-    <div :id="`${id}-list`" class="rating-options" role="group" :aria-labelledby="labelledby" :style="{ '--mode-chars': labelChars }">
+    <div :id="`${id}-list`" class="rating-options" role="group" :aria-labelledby="labelledby">
       <div v-for="option in ratingOptions" :key="option.value" class="rating-row" :class="`is-${modeOf(option.value)}`">
         <span :id="`${id}-${option.value}`" class="rating-label">{{ option.label }}</span>
-        <div
-          class="segmented segmented-small has-thumb rating-modes"
-          role="radiogroup"
-          :aria-labelledby="`${id}-${option.value}`"
-          :style="{ '--mode-index': modes.findIndex((mode) => mode.value === modeOf(option.value)) }"
+        <StateSwitch
+          :model-value="modeOf(option.value)"
+          :options="modes.map((mode) => ({ ...mode, disabled: mode.value === 'off' && isLast(option.value) }))"
+          :labelledby="`${id}-${option.value}`"
+          @update:model-value="setMode(option.value, $event)"
         >
-          <span class="seg-thumb is-placed rating-thumb" aria-hidden="true" />
-          <button
-            v-for="mode in modes"
-            :key="mode.value"
-            type="button"
-            role="radio"
-            :aria-checked="modeOf(option.value) === mode.value"
-            :aria-label="mode.label"
-            :disabled="mode.value === 'off' && isLast(option.value)"
-            @click="setMode(option.value, mode.value)"
-          >
-            <RatingStateIcon :state="mode.value" />
-            <span class="mode-label" aria-hidden="true">{{ mode.label }}</span>
-          </button>
-        </div>
+          <template #icon="{ value }"><RatingStateIcon :state="value" /></template>
+        </StateSwitch>
       </div>
     </div>
     </div>
@@ -189,6 +105,9 @@ onBeforeUnmount(hideTip)
   display: grid;
 }
 
+/* A track like the segmented control's: the toggles are core quiet buttons,
+   so hover, the spotlight spilling across the pill, ripple and press come
+   from the control core. */
 .rating-pill {
   display: flex;
   align-items: center;
@@ -196,6 +115,7 @@ onBeforeUnmount(hideTip)
   padding: 0.25rem;
   border-radius: 999px;
   background: var(--fill-track);
+  box-shadow: var(--sunk);
 }
 
 .rating-toggle,
@@ -206,10 +126,6 @@ onBeforeUnmount(hideTip)
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background-color: transparent;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: color 160ms var(--gallery-ease), background-color 160ms var(--gallery-ease);
 }
 
 .rating-toggle {
@@ -254,7 +170,7 @@ onBeforeUnmount(hideTip)
   position: relative;
   display: grid;
   flex: none;
-  transition: --strike 220ms var(--gallery-ease);
+  transition: --strike var(--dur-glide) var(--ease-out-soft);
 }
 
 .rating-glyph .icon {
@@ -285,7 +201,7 @@ onBeforeUnmount(hideTip)
   stroke-linecap: round;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  transition: stroke-dashoffset 220ms var(--gallery-ease);
+  transition: stroke-dashoffset var(--dur-glide) var(--ease-out-soft);
 }
 
 .is-off .rating-strike {
@@ -308,69 +224,18 @@ onBeforeUnmount(hideTip)
   bottom: 25%;
   width: 1px;
   background: hsl(var(--neutral-light) / 14%);
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 
-.rating-expand svg {
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: rotate 200ms var(--gallery-ease);
-}
-
-.rating-expand[aria-expanded='true'] svg {
-  rotate: 180deg;
-}
-
+/* The divider would cut the chevron's hover fill, so it steps aside. */
 @media (hover: hover) {
-  .rating-toggle:hover,
-  .rating-expand:hover {
-    background-color: hsl(var(--neutral-light) / 10%);
-  }
+  .rating-expand:hover::before { opacity: 0; }
 }
-
-.rating-toggle:active,
-.rating-expand:active {
-  background-color: hsl(var(--neutral-light) / 16%);
-}
+.rating-expand:is(:active, [aria-expanded='true'])::before { opacity: 0; }
 
 .rating-toggle:focus-visible,
 .rating-expand:focus-visible {
-  outline: 2px solid hsl(var(--primary-light));
   outline-offset: -2px;
-}
-
-.rating-tip {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  padding: 0.3rem 0.65rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--fill-glass);
-  -webkit-backdrop-filter: var(--popout-filter);
-  backdrop-filter: var(--popout-filter);
-  box-shadow: var(--popout-shadow);
-  color: hsl(var(--neutral-light));
-  font-size: 0.75rem;
-  font-weight: 700;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 120ms ease, display 120ms allow-discrete, overlay 120ms allow-discrete;
-}
-
-.rating-tip:popover-open {
-  opacity: 1;
-}
-
-@starting-style {
-  .rating-tip:popover-open {
-    opacity: 0;
-  }
 }
 
 /* The list opens like the post page's information card: the height grows as a
@@ -394,11 +259,11 @@ onBeforeUnmount(hideTip)
 
 .rating-options {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--space-2);
   padding-block-start: 0.5rem;
   opacity: 0;
   transform: translateY(-0.3rem);
-  transition: opacity var(--dur-snap) linear, transform var(--dur-snap) linear;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft);
 }
 
 .rating-detail.is-open .rating-options {
@@ -407,110 +272,31 @@ onBeforeUnmount(hideTip)
   transition: opacity var(--dur-glide) var(--ease-out-soft) 60ms, transform var(--dur-glide) var(--ease-out-soft) 60ms;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rating-detail,
-  .rating-options,
-  .rating-detail.is-open .rating-options {
-    transition: none;
-  }
+html.reduce-motion .rating-detail,
+html.reduce-motion .rating-options,
+html.reduce-motion .rating-detail.is-open .rating-options {
+  transition: none;
 }
 
 .rating-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .rating-label {
   min-width: 0;
-  font-size: 0.78rem;
+  font-size: var(--type-control-m);
   font-weight: 700;
 }
 
-/* Only the selected state carries its name. Every state is an icon-wide
-   button; the selected one widens by the longest name, so the control keeps
-   one width. The selection slides by whole icon widths while the buttons
-   resize with the same spring, which keeps their sum and the icons in
-   step, and the name fades in under it like under a lens. */
-.rating-modes {
-  --mode-narrow: var(--size-s);
-  --mode-gap: 0.2rem;
-  --mode-icon: 1.05em;
-  --mode-wide: calc(var(--mode-narrow) + 0.3rem + var(--mode-chars) * 1ch);
-  gap: var(--mode-gap);
-  font-size: 0.7rem;
+html.reduce-motion .rating-toggle,
+html.reduce-motion .rating-expand,
+html.reduce-motion .rating-expand .chevron,
+html.reduce-motion .rating-glyph,
+html.reduce-motion .rating-strike {
+  transition: none;
 }
 
-.rating-modes > .rating-thumb {
-  top: 0.2rem;
-  left: 0.2rem;
-  width: var(--mode-wide);
-  height: var(--mode-narrow);
-  transform: translateX(calc(var(--mode-index) * (var(--mode-narrow) + var(--mode-gap))));
-}
-
-.rating-modes > :not(.seg-thumb) {
-  flex: none;
-  justify-content: center;
-  gap: 0;
-  width: var(--mode-narrow);
-  min-width: 0;
-  min-height: var(--mode-narrow);
-  padding: 0;
-  font-size: inherit;
-  transition: width var(--dur-spring) var(--ease-spring), color 160ms var(--gallery-ease);
-}
-
-.rating-modes > [aria-checked='true'] {
-  width: var(--mode-wide);
-}
-
-.rating-modes .rating-state-icon {
-  flex: none;
-  width: var(--mode-icon);
-  height: var(--mode-icon);
-}
-
-/* The name opens from nothing to at most the longest name with the same
-   spring as its button, so the icon and the name stay centred together:
-   the icon alone in a narrow button, both in the selection. */
-.mode-label {
-  flex: none;
-  max-width: 0;
-  margin-left: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transition:
-    max-width var(--dur-spring) var(--ease-spring),
-    margin-left var(--dur-spring) var(--ease-spring),
-    opacity 140ms var(--gallery-ease);
-}
-
-.rating-modes > [aria-checked='true'] .mode-label {
-  max-width: calc(var(--mode-chars) * 1ch);
-  margin-left: 0.3rem;
-  opacity: 1;
-  transition-duration: var(--dur-spring), var(--dur-spring), 260ms;
-  transition-delay: 0s, 0s, 120ms;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rating-toggle,
-  .rating-expand,
-  .rating-expand svg,
-  .rating-tip,
-  .rating-glyph,
-  .rating-strike {
-    transition: none;
-  }
-
-  .rating-modes > :not(.seg-thumb),
-  .rating-modes > .rating-thumb,
-  .mode-label {
-    transition: none;
-  }
-}
 </style>

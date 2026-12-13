@@ -4,7 +4,7 @@ import { ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { loadActivity, searchKey, searchLabel, searchLink, setPinned, type SavedSearch } from '@/modules/activity'
-import { announce, ariaKeys } from '@/modules/shortcuts'
+import { announce, ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { boardLabel, postBoard, postLink, resolveBoard } from '@/modules/boards'
 import { blurred, thumbnail, thumbnailFallback } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
@@ -57,18 +57,26 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
   }
 }, { immediate: true })
 
-// Shift+D on a focused pin unpins it; the gallery's Pin button does the same.
-async function unpin(event: KeyboardEvent, pin: Pin) {
-  if (event.key.toLowerCase() !== 'd' || !event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return
-  event.preventDefault()
-  const list = [...document.querySelectorAll<HTMLElement>('.pin-header')]
-  const position = list.indexOf(event.currentTarget as HTMLElement)
+const pinList = ref<HTMLElement>()
+useShortcuts({
+  'pins-unpin': {
+    when: () => Boolean(pinList.value?.contains(document.activeElement) && document.activeElement?.matches('.pin-header')),
+    run: () => {
+      const links = pinList.value?.querySelectorAll('.pin-header')
+      const index = Array.from(links ?? []).findIndex(link => link === document.activeElement)
+      if (pins.value[index]) return unpin(pins.value[index], index)
+    }
+  }
+})
+
+async function unpin(pin: Pin, position: number) {
   try {
     await setPinned(pin.search, false, auth.csrfToken)
     pins.value = pins.value.filter((item) => item !== pin)
     announce(`Unpinned ${searchLabel(pin.search)}`)
     setTimeout(() => {
-      const rest = document.querySelectorAll<HTMLElement>('.pin-header')
+      const rest = pinList.value?.querySelectorAll<HTMLElement>('.pin-header')
+      if (!rest) return
       rest[Math.min(position, rest.length - 1)]?.focus()
     }, 30)
   } catch (reason) {
@@ -81,9 +89,9 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
   <p v-if="status === 'loading'" class="loading-state" role="status"><Loader /> Loading pins…</p>
   <p v-else-if="status === 'failed'" class="pins-note" role="alert">Pins could not be loaded.</p>
   <p v-else-if="!pins.length" class="pins-note">No pins yet.</p>
-  <ul v-else class="pin-list">
+  <ul v-else ref="pinList" class="pin-list">
     <li v-for="pin in pins" :key="searchKey(pin.search)" class="pin-card">
-      <RouterLink class="nav-link pin-header" :to="searchLink(pin.search)" :aria-keyshortcuts="ariaKeys('pins-unpin')" @click="uiState.close" @keydown="unpin($event, pin)">
+      <RouterLink class="nav-link pin-header" :to="searchLink(pin.search)" :aria-keyshortcuts="ariaKeys('pins-unpin')" @click="uiState.close">
         <span class="pin-title">{{ searchLabel(pin.search) }}</span>
         <span class="pin-board">{{ pin.search.board === 'all' ? 'All boards' : boardLabel(pin.search.board) }}</span>
       </RouterLink>
@@ -113,12 +121,12 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
   margin: 0 auto;
   max-width: 20rem;
   color: hsl(var(--text-muted));
-  font-size: 0.9rem;
+  font-size: var(--type-body);
 }
 
 .pin-list {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -132,16 +140,16 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
 .pin-card {
   display: grid;
   min-width: 0;
-  gap: 0.35rem;
+  gap: var(--space-2);
   padding-block: 0.35rem 0.9rem;
   border-radius: var(--radius-m);
-  background: hsl(var(--compl-background));
+  background: hsl(var(--surface));
   color: hsl(var(--neutral-light));
 }
 
 .pin-header {
   display: grid;
-  gap: 0.1rem;
+  /* Lines of one item: the leading spaces them, not a gap */
   margin-inline: 0.4rem;
   padding: 0.55rem 0.85rem;
   border-radius: var(--radius-s);
@@ -149,7 +157,7 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
 
 .pin-title {
   overflow: hidden;
-  font-size: 1.05rem;
+  font-size: var(--type-heading);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -157,12 +165,12 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
 
 .pin-board {
   color: hsl(var(--text-muted));
-  font-size: 0.75rem;
+  font-size: var(--type-meta);
 }
 
 .pin-strip {
   display: flex;
-  gap: 0.6rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0 1.25rem;
   list-style: none;
@@ -195,7 +203,7 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
   height: 6.25rem;
   object-fit: cover;
   background: hsl(var(--surface));
-  transition: transform 200ms, filter 200ms;
+  transition: transform var(--dur-snap), filter var(--dur-snap);
 }
 
 .pin-strip a:hover img {
@@ -223,7 +231,7 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
 .pin-strip a:focus-visible .blurred {
   filter: none;
   transform: scale(1.04);
-  transition-duration: 200ms;
+  transition-duration: var(--dur-snap);
   transition-timing-function: ease;
   transition-delay: 520ms;
 }
@@ -232,7 +240,7 @@ async function unpin(event: KeyboardEvent, pin: Pin) {
   margin: 0;
   padding-inline: 1.25rem;
   color: hsl(var(--text-muted));
-  font-size: 0.85rem;
+  font-size: var(--type-meta);
 }
 
 </style>

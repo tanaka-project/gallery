@@ -36,7 +36,7 @@ watch(() => route.fullPath, () => close())
       class="trigger glass options-trigger"
       :aria-expanded="open"
       :aria-label="label"
-      :title="label"
+      :data-tip="label"
       @click="open = !open"
     >
       <img :src="layoutIcon" alt="">
@@ -75,12 +75,12 @@ watch(() => route.fullPath, () => close())
   width: 0.95rem;
   height: 1.25rem;
   border: 2px solid currentColor;
-  border-radius: 4px;
+  border-radius: calc(var(--radius-xs) * 0.7);
   font-size: 0.62rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  transition: width 200ms var(--gallery-ease), height 200ms var(--gallery-ease);
+  transition: width var(--dur-snap) var(--ease-out-soft), height var(--dur-snap) var(--ease-out-soft);
 }
 
 .options-shape-square {
@@ -105,7 +105,7 @@ watch(() => route.fullPath, () => close())
 .options-blur {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   padding-inline-start: 0.5rem;
   border-inline-start: 1px solid hsl(var(--neutral-light) / 20%);
   letter-spacing: 0.04em;

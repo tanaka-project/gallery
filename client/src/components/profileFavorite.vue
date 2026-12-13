@@ -79,12 +79,13 @@ defineExpose({
     class="profile-favorite"
     :class="{ 'favorite-is-compact': compact }"
     aria-label="Favorite"
-    :title="synced ? `Also saved to your ${boardName ?? 'board'} favorites` : undefined"
   >
     <button
       ref="button"
       type="button"
       class="favorite-button"
+      :data-tip="synced ? `${favorite ? 'Unfavorite' : 'Favorite'} · Also saved to your ${boardName ?? 'board'} favorites` : favorite ? 'Unfavorite' : 'Favorite'"
+      :data-shortcut="favorite ? 'post-unfavorite' : 'post-favorite'"
       :class="compact ? 'button glass button-icon' : 'tile-action'"
       :aria-pressed="favorite"
       :aria-keyshortcuts="`${ariaKeys('post-favorite')} ${ariaKeys('post-unfavorite')}`"
@@ -105,7 +106,7 @@ defineExpose({
 .profile-favorite {
   display: grid;
   justify-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .favorite-heart {
@@ -121,8 +122,8 @@ defineExpose({
 .favorite-error {
   max-width: 8rem;
   margin: 0;
-  color: hsl(var(--primary-text));
-  font-size: 0.75rem;
+  color: hsl(var(--danger));
+  font-size: var(--type-meta);
   text-align: center;
 }
 

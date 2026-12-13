@@ -153,47 +153,47 @@ const DTextBody = () => blocks(props.blocks)
 </template>
 
 <style scoped>
-.dtext { display: grid; gap: 0.6rem; line-height: 1.55; overflow-wrap: anywhere; }
+.dtext { display: grid; gap: var(--space-3); line-height: 1.55; overflow-wrap: anywhere; }
 .dtext :deep(p) { margin: 0; }
-.dtext :deep(.dtext-heading) { margin: 0.6rem 0 0; font-size: 0.95rem; font-weight: 800; }
-.dtext :deep(ul) { display: grid; gap: 0.15rem; margin: 0; padding-inline-start: 1.1rem; }
+.dtext :deep(.dtext-heading) { margin: 0.6rem 0 0; font-size: var(--type-heading); font-weight: 700; }
+.dtext :deep(ul) { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: 1.1rem; }
 .dtext :deep(li::marker) { color: hsl(var(--primary-light)); }
 .dtext :deep(a) { text-underline-offset: 0.2em; }
 /* Links without a known tag category keep the link colour; the others take
    the global .tag-* colour, as on Danbooru. */
-.dtext :deep(a:not([class*='tag-'])) { color: hsl(var(--primary-text)); }
+.dtext :deep(a:not([class*='tag-'])) { color: hsl(var(--link)); }
 .dtext :deep(.dtext-wiki) {
   text-decoration-style: dotted;
-  transition: color 450ms var(--ease-out-soft);
+  transition: color var(--dur-glide) var(--ease-out-soft);
 }
 .dtext :deep(blockquote) {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
   margin: 0;
   padding-inline-start: 0.9rem;
   border-inline-start: 2px solid hsl(var(--neutral-light) / 18%);
   color: hsl(var(--text-muted));
 }
-.dtext :deep(details) { display: grid; gap: 0.5rem; }
-.dtext :deep(summary) { cursor: pointer; font-weight: 700; color: hsl(var(--text-muted)); }
+.dtext :deep(details) { display: grid; gap: var(--space-2); }
+.dtext :deep(summary) { font-weight: 700; color: hsl(var(--text-muted)); }
 .dtext :deep(pre) {
   margin: 0;
   padding: 0.6rem 0.8rem;
   overflow-x: auto;
   border-radius: var(--radius-s);
-  background: hsl(var(--surface-sunken) / 55%);
-  font-size: 0.8rem;
+  background: var(--fill-track);
+  font-size: var(--type-meta);
 }
-.dtext :deep(.dtext-runs) { display: grid; gap: 0.6rem; }
+.dtext :deep(.dtext-runs) { display: grid; gap: var(--space-3); }
 .dtext :deep(.dtext-gallery) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  gap: 0.75rem 0.6rem;
+  gap: var(--space-3);
   padding: 0;
   list-style: none;
 }
-.dtext :deep(.dtext-gallery li) { display: grid; align-content: start; gap: 0.3rem; min-width: 0; }
-.dtext :deep(.dtext-caption) { color: hsl(var(--text-muted)); font-size: 0.75rem; line-height: 1.35; }
+.dtext :deep(.dtext-gallery li) { display: grid; align-content: start; gap: var(--space-1); min-width: 0; }
+.dtext :deep(.dtext-caption) { color: hsl(var(--text-muted)); font-size: var(--type-meta); line-height: 1.35; }
 .dtext :deep(.dtext-example) {
   border-radius: var(--radius-s);
   --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
@@ -209,9 +209,9 @@ const DTextBody = () => blocks(props.blocks)
   vertical-align: middle;
 }
 .dtext :deep(hr) { width: 100%; margin: 0.3rem 0; border: 0; border-top: 1px solid hsl(var(--neutral-light) / 18%); }
-.dtext :deep(.dtext-figure) { display: grid; gap: 0.3rem; width: min(100%, 12rem); margin: 0; }
+.dtext :deep(.dtext-figure) { display: grid; gap: var(--space-1); width: min(100%, 12rem); margin: 0; }
 .dtext :deep(.dtext-table) { max-width: 100%; overflow-x: auto; }
-.dtext :deep(table) { border-collapse: collapse; font-size: 0.85rem; }
+.dtext :deep(table) { border-collapse: collapse; font-size: var(--type-body); }
 .dtext :deep(th), .dtext :deep(td) {
   padding: 0.3rem 0.6rem;
   border: 1px solid hsl(var(--neutral-light) / 18%);
@@ -221,10 +221,10 @@ const DTextBody = () => blocks(props.blocks)
 .dtext :deep(th) { background: hsl(var(--surface-sunken) / 55%); font-weight: 700; }
 .dtext :deep(.dtext-note) { color: hsl(var(--text-muted)); }
 .dtext :deep(.dtext-spoiler) {
-  border-radius: 0.25rem;
+  border-radius: var(--radius-xs);
   background: hsl(var(--neutral-light) / 85%);
   color: transparent;
-  transition: color 150ms, background-color 150ms;
+  transition: color var(--dur-snap), background-color var(--dur-snap);
 }
 .dtext :deep(.dtext-spoiler:is(:hover, :focus)) { background: transparent; color: inherit; }
 /* Links and pictures inside carry colours of their own (tag categories, link

@@ -1,3 +1,4 @@
+import { hoverDelay } from '@/modules/controls'
 import { onUnmounted, shallowRef, watch } from 'vue'
 import { useEventListener, useLocalStorage } from '@vueuse/core'
 import type { Post } from '@/modules/safebooru'
@@ -30,7 +31,6 @@ const loadDelay = 150
 // moment after it closes, so reading along a row does not wait every time.
 // Everything the card shows is already in the grid's post data: it makes no
 // request, so the wait is about calm, not about traffic.
-const showDelay = 520
 const switchDelay = 110
 const hideDelay = 130
 const warmFor = 450
@@ -77,7 +77,7 @@ export function usePostPeek() {
       if (current.element !== next.element || current.source !== next.source) target.value = { ...next, post: next.post ?? current.post }
       return
     }
-    const delay = current || performance.now() < warmUntil ? switchDelay : showDelay
+    const delay = current || performance.now() < warmUntil ? switchDelay : hoverDelay.value
     pending = next
     if (!next.post && next.load) loadTimer = window.setTimeout(() => { if (pending === next) void next.load?.() }, Math.min(loadDelay, delay))
     openTimer = window.setTimeout(() => open(next), delay)
@@ -105,7 +105,8 @@ export function usePostPeek() {
 
   /** Opens at once, for a long press: the hold was the wait. */
   function show(next: PeekRequest) {
-    if (!postPeekEnabled.value) return
+    // Touch previews have their own switch, independent of Details on hover.
+    if (!postPeekEnabled.value && next.source !== 'touch') return
     clearTimeout(openTimer)
     clearTimeout(closeTimer)
     pending = next

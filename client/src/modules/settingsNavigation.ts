@@ -1,0 +1,31 @@
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+// #section/panel/setting also works as a bookmark and survives lazy loading.
+export function settingsLink(section: string, panel?: string, setting?: string) {
+  return { name: 'profile/preference', hash: '#' + [section, panel, setting].filter(Boolean).join('/') }
+}
+
+export function useSettingsPath() {
+  const route = useRoute()
+  const parts = computed(() => route.hash.split('/'))
+  return {
+    panel: computed(() => parts.value[1]),
+    setting: computed(() => parts.value[2])
+  }
+}
+
+export const sections = [
+  { hash: '#interface', label: 'Interface', icon: 'preferences-interface' },
+  { hash: '#controls', label: 'Controls', icon: 'preferences-controls' },
+  { hash: '#viewer', label: 'Post viewer', icon: 'page-posts' },
+  { hash: '#content', label: 'Content & filters', icon: 'preferences-content' },
+  { hash: '#boards', label: 'Boards & accounts', icon: 'page-boards' },
+  { hash: '#offline', label: 'Data & storage', icon: 'page-storage' },
+  { hash: '#privacy', label: 'Privacy & security', icon: 'preferences-privacy' }
+]
+
+export function preferenceSection(hash: string) {
+  const section = hash.split('/')[0]
+  return sections.find(item => item.hash === section)
+}

@@ -42,7 +42,7 @@ async function unlock() {
 </script>
 
 <template>
-  <dialog ref="dialog" class="vault-unlock" aria-labelledby="vault-unlock-title" @cancel.prevent="finish(false)">
+  <dialog ref="dialog" class="vault-unlock glass-rim" aria-labelledby="vault-unlock-title" @cancel.prevent="finish(false)">
     <form class="stack" @submit.prevent="unlock">
       <svg class="vault-lock" viewBox="0 0 24 24" aria-hidden="true">
         <rect x="5" y="11" width="14" height="10" rx="2.5" />
@@ -72,11 +72,14 @@ async function unlock() {
   box-sizing: border-box;
   width: min(24rem, calc(100vw - 2rem));
   padding: 1.6rem;
-  border: 1px solid hsl(var(--line));
+  border: 0;
   border-radius: var(--radius-m);
-  background: hsl(var(--compl-dark));
+  /* A dialog floats: glass like the other popouts */
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
   color: hsl(var(--neutral-light));
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--popout-shadow);
   text-align: center;
 }
 
@@ -87,14 +90,14 @@ async function unlock() {
 
 .vault-unlock h2 {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: var(--type-title);
   font-weight: 800;
 }
 
 .vault-unlock p {
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.88rem;
+  font-size: var(--type-body);
   line-height: 1.45;
 }
 
@@ -119,6 +122,6 @@ async function unlock() {
 .vault-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 </style>

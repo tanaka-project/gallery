@@ -1,3 +1,4 @@
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { nextTick, ref, type Ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 
@@ -46,7 +47,7 @@ export function useClamp(body: Ref<HTMLElement | undefined>, lines: number, line
     motion = undefined
     expanded.value = open
     await nextTick()
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (reduceMotion()) return
     element.style.maxHeight = 'none'
     element.style.overflow = 'hidden'
     const to = open

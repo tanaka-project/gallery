@@ -44,14 +44,14 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 .home-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .home-topbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  transition: opacity 200ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 
 .home-topbar-floating {
@@ -65,7 +65,7 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
 .topbar-action {
   padding-inline: 0.75rem;
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
 }
 
 .topbar-action svg {
@@ -82,7 +82,7 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
   justify-self: center;
   line-height: 1.2;
   margin-block: 0.75rem 0.5rem;
-  font-size: 2rem;
+  font-size: var(--type-display);
   font-weight: 800;
   text-decoration: none;
   text-align: center;
@@ -100,7 +100,7 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
 .pins-title {
   margin: 0.5rem 0 1rem;
-  font-size: 1.85rem;
+  font-size: var(--type-title);
   font-weight: 800;
 }
 </style>

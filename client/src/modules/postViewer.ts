@@ -43,7 +43,7 @@ interface PostViewerConfig {
   /** Width of the side column, in rem. */
   width: number
   wheelZoom: WheelZoom
-  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode; tagOrder?: string[]; tagTools?: boolean; actions?: ActionItem[]; zoomDial?: boolean; originalFirst?: boolean; stageGlow?: boolean; swipeNavigation?: boolean }
+  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode; tagOrder?: string[]; tagTools?: boolean; actions?: ActionItem[]; zoomDial?: boolean; originalFirst?: boolean; stageGlow?: boolean | number; swipeNavigation?: boolean }
 }
 
 const config = useLocalStorage<PostViewerConfig>('tanaka-post-viewer', {
@@ -157,10 +157,15 @@ export const originalFirst = computed<boolean>({
   set: (value) => { config.value.options = { ...config.value.options, originalFirst: value } }
 })
 
-/** The soft light of the picture's colours behind it, and its grain. */
-export const stageGlow = computed<boolean>({
-  get: () => config.value.options?.stageGlow !== false,
-  set: (value) => { config.value.options = { ...config.value.options, stageGlow: value } }
+// Legacy switches stored true (the original 55% opacity) or false (off).
+const clampGlow = (value: number) => Math.min(100, Math.max(0, Math.round(value)))
+export const stageGlow = computed<number>({
+  get() {
+    const saved = config.value.options?.stageGlow
+    if (typeof saved === 'number' && Number.isFinite(saved)) return clampGlow(saved)
+    return saved === false ? 0 : 55
+  },
+  set: (value) => { config.value.options = { ...config.value.options, stageGlow: clampGlow(value) } }
 })
 
 /** A horizontal swipe on a fully zoomed-out picture steps to the next or previous post of the list. */
@@ -219,14 +224,14 @@ export const infoBlocks = computed<InfoBlock[]>({
   set: (list) => { config.value.blocks = mergeInfoBlocks(list) }
 })
 
-/** Back to the defaults. */
+/** Wheel and swipe belong to Controls but keep their original storage keys. */
 export function resetPostViewer() {
   config.value = {
     version: 1,
     blocks: defaultInfoBlocks.map((block) => ({ ...block })),
     side: 'right',
     width: infoWidth.default,
-    wheelZoom: 'auto',
-    options: {}
+    wheelZoom: wheelZoom.value,
+    options: { swipeNavigation: swipeNavigation.value }
   }
 }

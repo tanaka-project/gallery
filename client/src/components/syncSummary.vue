@@ -1,4 +1,7 @@
 <script setup lang="ts">
+// The account popout lists Preferences right below, so it leaves out the
+// link to the offline settings.
+defineProps<{ settingsLink?: boolean }>()
 import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { offlineStatus, syncIssues, type SyncState } from '@/modules/offlineStatus'
@@ -125,13 +128,13 @@ async function unlock() {
                 <p class="sync-failed-label">{{ item.label }}</p>
                 <p class="sync-row-text">{{ item.reason }}</p>
               </div>
-              <button type="button" class="button button-quiet button-small" :aria-label="`Dismiss: ${item.label}`" @click="dismissFailed(item.id)">Dismiss</button>
+              <button type="button" class="button button-quiet button-m" :aria-label="`Dismiss: ${item.label}`" @click="dismissFailed(item.id)">Dismiss</button>
             </li>
           </ul>
           <button
             v-if="row.action"
             type="button"
-            class="button button-small sync-row-action"
+            class="button button-m sync-row-action"
             :disabled="row.action.disabled"
             @click="row.action.run()"
           >
@@ -158,7 +161,7 @@ async function unlock() {
           <span :style="{ scale: `${copying.share} 1` }" />
         </div>
       </template>
-      <RouterLink class="sync-settings-link" :to="{ name: 'profile/preference', hash: '#offline' }">
+      <RouterLink v-if="settingsLink !== false" class="sync-settings-link" :to="{ name: 'profile/preference', hash: '#offline' }">
         Offline settings
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
       </RouterLink>
@@ -189,7 +192,7 @@ async function unlock() {
   gap: var(--space-3);
   padding: var(--space-3);
   border-radius: var(--radius-s);
-  background: hsl(var(--neutral-light) / 6%);
+  background: var(--fill-track);
 }
 
 .sync-row-glyph {
@@ -199,14 +202,14 @@ async function unlock() {
 .sync-row-body {
   display: grid;
   justify-items: start;
-  gap: 0.15rem;
+  /* Lines of one item: the leading spaces them, not a gap */
   /* The title's first line sits on the glyph's centre */
   padding-block-start: 0.1rem;
 }
 
 .sync-row-title {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--type-control-l);
   font-weight: 700;
   line-height: 1.3;
 }
@@ -214,7 +217,7 @@ async function unlock() {
 .sync-row-text {
   margin: 0;
   color: hsl(var(--text-muted));
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
   line-height: 1.4;
   text-wrap: pretty;
 }
@@ -244,7 +247,7 @@ async function unlock() {
 .sync-failed-label {
   margin: 0;
   overflow: hidden;
-  font-size: 0.8rem;
+  font-size: var(--type-control-m);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -254,7 +257,7 @@ async function unlock() {
   display: grid;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-3) 0;
-  font-size: 0.8rem;
+  font-size: var(--type-meta);
 }
 
 .sync-meter-line {
@@ -294,9 +297,9 @@ async function unlock() {
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  gap: 0.15rem;
+  gap: var(--space-1);
   margin-block-start: var(--space-2);
-  color: hsl(var(--primary-text));
+  color: hsl(var(--link));
   font-weight: 700;
   text-decoration: none;
 }
@@ -309,7 +312,7 @@ async function unlock() {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: translate var(--dur-snap) var(--gallery-ease);
+  transition: translate var(--dur-snap) var(--ease-out-soft);
 }
 
 @media (hover: hover) {
@@ -318,10 +321,8 @@ async function unlock() {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sync-meter > span,
-  .sync-settings-link svg {
-    transition: none;
-  }
+html.reduce-motion .sync-meter > span,
+html.reduce-motion .sync-settings-link svg {
+  transition: none;
 }
 </style>

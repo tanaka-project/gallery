@@ -86,7 +86,7 @@ onActivated(async () => {
     </header>
     <p v-if="error" class="notice notice-error" role="alert">
       {{ error }}
-      <button type="button" class="button button-small" @click="retry++">Try again</button>
+      <button type="button" class="button button-m" @click="retry++">Try again</button>
     </p>
     <p v-else-if="!activity" class="loading-state loading-state-initial" role="status"><Loader /> Loading your activity…</p>
     <div v-if="activity" class="recents">
@@ -132,11 +132,11 @@ onActivated(async () => {
   --tile-lift-scale: 1.75;
   --tile-lift-shadow: hsl(226deg 40% 3% / 85%);
   display: grid;
-  gap: 1.75rem;
+  gap: var(--space-5);
 }
 
 .recent-searches .list-main time {
-  font-size: 0.72rem;
+  font-size: var(--type-meta);
 }
 
 @media (min-width: 900px) {

@@ -95,7 +95,6 @@ function key(event: KeyboardEvent) {
   z-index: 2;
   cursor: col-resize;
   touch-action: none;
-  outline: none;
 }
 .column-handle.is-right { grid-column: 2; justify-self: start; margin-inline-start: calc(-0.5rem - var(--_grip) / 2); }
 .column-handle.is-left { grid-column: 1; justify-self: end; margin-inline-end: calc(-0.5rem - var(--_grip) / 2); }
@@ -104,10 +103,10 @@ function key(event: KeyboardEvent) {
   position: absolute;
   inset-block: 0;
   inset-inline: calc(50% - 1.5px);
-  border-radius: 1.5px;
+  border-radius: 999px;
   background: hsl(var(--primary-light) / 70%);
   opacity: 0;
-  transition: opacity 150ms;
+  transition: opacity var(--dur-snap);
 }
 .column-handle:is(:hover, :focus-visible, .is-dragging)::after { opacity: 1; }
 @media (hover: none), (max-width: 1024px) { .column-handle { display: none; } }

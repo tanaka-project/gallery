@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import compactHeart from '@/assets/gallery/favorite-compact.svg'
 
 defineProps<{ postId: number; boardKey: string; boardName: string; syncFavorites: boolean }>()
+
+const heart = ref<{ set: (wanted: boolean) => Promise<void> }>()
+defineExpose({ favorite: () => heart.value?.set(true) })
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -14,6 +17,7 @@ const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPa
 <template>
   <div class="favorite-float">
     <ProfileFavorite
+      ref="heart"
       v-if="auth.user"
       :key="`float:${auth.user.id}:${boardKey}:${postId}`"
       :board="boardKey"
@@ -22,7 +26,7 @@ const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPa
       :synced="syncFavorites"
       :board-name="boardName"
     />
-    <RouterLink v-else :to="signIn" class="button glass button-icon" aria-label="Sign in to favorite">
+    <RouterLink v-else :to="signIn" class="button glass button-icon" aria-label="Sign in to favorite" data-tip="Sign in to favorite" data-shortcut="post-favorite">
       <img :src="compactHeart" alt="">
     </RouterLink>
   </div>

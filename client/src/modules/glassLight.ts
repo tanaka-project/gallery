@@ -1,3 +1,4 @@
+import { lightingEnabled } from '@/modules/interfaceSettings'
 // The light on glass edges follows the mouse (the ring in base.css under
 // "Glass rim"). Each visible glass element gets the pointer position relative
 // to itself, the direction from its centre to the pointer, and a closeness
@@ -40,7 +41,7 @@ export function installGlassLight() {
   }
 
   const schedule = () => {
-    if (!frame) frame = requestAnimationFrame(update)
+    if (lightingEnabled() && !frame) frame = requestAnimationFrame(update)
   }
 
   document.addEventListener('pointermove', (event) => {

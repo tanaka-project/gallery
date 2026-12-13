@@ -8,7 +8,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { galleryLink, postLink, type AnyBoard } from '@/modules/boards'
 import { loadPostPools } from '@/modules/postPools'
-import { ariaKeys, titled } from '@/modules/shortcuts'
+import { ariaKeys } from '@/modules/shortcuts'
 import type { PoolInfo, Post } from '@/modules/safebooru'
 import chevronIcon from '@/assets/gallery/chevron.svg'
 
@@ -77,10 +77,10 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
         <p class="nav-position" aria-live="polite">{{ list.index + 1 }} of {{ list.total }}{{ list.hasMore ? '+' : '' }}</p>
       </div>
       <div class="nav-buttons">
-        <button type="button" class="button button-icon button-small" :disabled="!hasPrevious" aria-label="Previous post" :title="titled('Previous post', 'post-previous')" :aria-keyshortcuts="ariaKeys('post-previous')" @click="emit('step', -1)">
+        <button type="button" class="button button-icon button-m" :disabled="!hasPrevious" aria-label="Previous post" data-tip="Previous post" data-shortcut="post-previous" :aria-keyshortcuts="ariaKeys('post-previous')" @click="emit('step', -1)">
           <img :src="chevronIcon" alt="">
         </button>
-        <button type="button" class="button button-icon button-small is-next" :disabled="!hasNext" aria-label="Next post" :title="titled('Next post', 'post-next')" :aria-keyshortcuts="ariaKeys('post-next')" @click="emit('step', 1)">
+        <button type="button" class="button button-icon button-m is-next" :disabled="!hasNext" aria-label="Next post" data-tip="Next post" data-shortcut="post-next" :aria-keyshortcuts="ariaKeys('post-next')" @click="emit('step', 1)">
           <img :src="chevronIcon" alt="">
         </button>
       </div>
@@ -95,16 +95,16 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
         </p>
       </div>
       <div v-if="entry.index >= 0" class="nav-buttons">
-        <RouterLink v-if="entry.previous" replace class="button button-icon button-small" :to="poolStep(entry.previous)" :aria-label="`Previous post in ${poolName(entry.info)}`" title="Previous in the pool">
+        <RouterLink v-if="entry.previous" replace class="button button-icon button-m" :to="poolStep(entry.previous)" :aria-label="`Previous post in ${poolName(entry.info)}`" data-tip="Previous in the pool">
           <img :src="chevronIcon" alt="">
         </RouterLink>
-        <button v-else type="button" class="button button-icon button-small" disabled :aria-label="`Previous post in ${poolName(entry.info)}`">
+        <button v-else type="button" class="button button-icon button-m" disabled :aria-label="`Previous post in ${poolName(entry.info)}`">
           <img :src="chevronIcon" alt="">
         </button>
-        <RouterLink v-if="entry.next" replace class="button button-icon button-small is-next" :to="poolStep(entry.next)" :aria-label="`Next post in ${poolName(entry.info)}`" title="Next in the pool">
+        <RouterLink v-if="entry.next" replace class="button button-icon button-m is-next" :to="poolStep(entry.next)" :aria-label="`Next post in ${poolName(entry.info)}`" data-tip="Next in the pool">
           <img :src="chevronIcon" alt="">
         </RouterLink>
-        <button v-else type="button" class="button button-icon button-small is-next" disabled :aria-label="`Next post in ${poolName(entry.info)}`">
+        <button v-else type="button" class="button button-icon button-m is-next" disabled :aria-label="`Next post in ${poolName(entry.info)}`">
           <img :src="chevronIcon" alt="">
         </button>
       </div>
@@ -113,15 +113,15 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
 </template>
 
 <style scoped>
-.post-navigation { display: grid; gap: 0.75rem; }
+.post-navigation { display: grid; gap: var(--space-3); }
 .nav-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .nav-icon { flex: none; font-size: 1.4rem; color: hsl(var(--neutral-light) / 65%); }
-.nav-text { min-width: 0; flex: 1; display: grid; gap: 0.1rem; }
+.nav-text { min-width: 0; flex: 1; display: grid; }
 .nav-title {
   margin: 0;
   overflow: hidden;
@@ -132,7 +132,7 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
   text-decoration: none;
 }
 a.nav-title:hover { text-decoration: underline; }
-.nav-position { margin: 0; font-size: 0.85rem; color: hsl(var(--neutral-light) / 65%); font-variant-numeric: tabular-nums; }
-.nav-buttons { display: flex; flex: none; gap: 0.5rem; }
+.nav-position { margin: 0; font-size: var(--type-meta); color: hsl(var(--neutral-light) / 65%); font-variant-numeric: tabular-nums; }
+.nav-buttons { display: flex; flex: none; gap: var(--space-1); }
 .is-next img { transform: scaleX(-1); }
 </style>

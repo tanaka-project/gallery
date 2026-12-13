@@ -11,6 +11,23 @@ key (*exists*), an action that got its first key (*new key*), a new action
 [Functional inventory](feature-inventory.md)). Implementation notes and
 verification are in the [technical notes](technical-notes.md#keyboard-shortcuts-and-focus).
 
+## Customization
+
+Preferences → Controls → Keyboard opens the editor at
+`/profile/preferences#controls/keyboard`. The tables below give defaults.
+Click a key to replace or remove it, or use + for an alternative. Enter
+confirms and Esc cancels recording. Use the keyboard button in the search
+field to find assignments by pressing a shortcut. Modified filters the
+list to changes on this device. Reset one row, a whole group or all
+assignments. A reset that would steal a key reports which action to
+reassign first.
+
+The editor reserves basic form interactions, Escape, Tab, directional grid
+navigation, vertical image panning and the numbered pin and album commands.
+It checks both complete bindings and sequence prefixes. Grids and posts can
+share keys. Search, pins and global commands can overlap other contexts.
+A browser or OS can intercept a combination before the page receives it.
+
 ## Rules
 
 - Shortcuts never fire while focus is in an `input`, `select`, `textarea` or
@@ -24,8 +41,9 @@ verification are in the [technical notes](technical-notes.md#keyboard-shortcuts-
   layout puts `ěščřžýáíé` on the digit row and `ú )` on the brackets. When a
   virtual keyboard or automation sends no `code`, the key stands in.
 - `g` starts a sequence and waits for the next key. A fast `g p` completes
-  silently; after 400 ms the Go to hint opens (see Command palette) and waits
-  without a timeout until a key, Esc or a click. Any unbound key cancels it.
+  silently; after 400 ms the hint shows the available second keys when hints
+  are enabled. The timeout is 900, 1800 (default) or 4000 ms from the
+  first stroke. Esc or a pointer press cancels it. Any unbound key cancels it.
   `g` has no action of its own, unlike Danbooru, where it also adds a post to
   a favorite group.
 - An action that needs an account opens Sign in with a return path when a guest

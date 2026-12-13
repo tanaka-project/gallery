@@ -42,12 +42,12 @@ const factsLabel = computed(() => {
 <template>
   <div v-if="!flat" class="post-facts">
     <button
-      class="button glass button-small facts-pill"
+      class="button glass button-m facts-pill"
       type="button"
       :aria-expanded="factsOpen"
       :aria-controls="factsId"
       :aria-label="factsLabel"
-      :title="factsOpen ? 'Hide details' : 'Show details'"
+      :data-tip="factsOpen ? 'Hide details' : 'Show details'"
       @click="factsOpen = !factsOpen"
     >
       <span v-if="Number.isFinite(post.votes.score)" class="fact fact-score">
@@ -59,9 +59,9 @@ const factsLabel = computed(() => {
       <span v-if="post.rating" class="fact fact-rating" :class="`rating-${post.rating}`">
         <Icon :name="`rating-${post.rating}`" size="1.65rem" thickness="1.6" />
       </span>
-      <svg class="facts-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      <svg class="chevron facts-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
-    <a v-if="source" class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :title="source.href">
+    <a v-if="source" class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :data-tip="source.href" data-shortcut="post-source">
       <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><span class="mark mark-source" role="img" aria-label="Source" />
     </a>
   </div>
@@ -72,7 +72,7 @@ const factsLabel = computed(() => {
       <div v-if="flat && source" class="facts-row">
         <dt>Source</dt>
         <dd class="fact-source">
-          <a class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :title="source.href">
+          <a class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :data-tip="source.href" data-shortcut="post-source">
             <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><span class="mark mark-source" role="img" aria-label="Source" />
           </a>
         </dd>
@@ -88,8 +88,8 @@ const factsLabel = computed(() => {
       <div v-if="Number.isFinite(post.votes.up) && Number.isFinite(post.votes.down)" class="facts-row">
         <dt>Votes</dt>
         <dd>
-          <span class="fact-up" title="Upvotes"><span class="mark mark-score" aria-hidden="true" />{{ post.votes.up }}</span>
-          <span class="fact-down" title="Downvotes"><span class="mark mark-score is-down" aria-hidden="true" />{{ Math.abs(post.votes.down) }}</span>
+          <span class="fact-up" data-tip="Upvotes"><span class="mark mark-score" aria-hidden="true" />{{ post.votes.up }}</span>
+          <span class="fact-down" data-tip="Downvotes"><span class="mark mark-score is-down" aria-hidden="true" />{{ Math.abs(post.votes.down) }}</span>
         </dd>
       </div>
     </dl>
@@ -104,12 +104,12 @@ const factsLabel = computed(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.9rem;
+  gap: var(--space-4);
   margin-block-start: 0.75rem;
 }
 /* The glass pill keeps its width; the source gives way and loses the start of its domain. */
-.facts-pill { --_fill: hsl(var(--compl) / 45%); flex: none; gap: 0.9rem; padding-inline: 0.9rem 0.7rem; }
-.fact { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; }
+.facts-pill { flex: none; gap: var(--space-3); padding-inline: 0.9rem 0.7rem; }
+.fact { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 700; }
 .fact-score { color: var(--tag-character); }
 .fact-rating { --chip: var(--rating-safe); color: hsl(var(--chip)); }
 /* The button's icon rule would shrink the glyph to the text size. */
@@ -117,18 +117,7 @@ const factsLabel = computed(() => {
 .fact-rating.rating-sensitive, .facts-card .rating-sensitive { --chip: var(--rating-sensitive); }
 .fact-rating.rating-questionable, .facts-card .rating-questionable { --chip: var(--rating-questionable); }
 .fact-rating.rating-explicit, .facts-card .rating-explicit { --chip: var(--rating-explicit); }
-.facts-chevron {
-  width: 1.1rem;
-  height: 1.1rem;
-  margin-inline-start: -0.35rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform var(--dur-snap, 0.15s);
-}
-.facts-pill[aria-expanded='true'] .facts-chevron { transform: rotate(180deg); }
+.facts-chevron { margin-inline-start: -0.35rem; }
 /* An icon painted in the surrounding text colour. */
 .mark {
   display: inline-block;
@@ -162,28 +151,28 @@ const factsLabel = computed(() => {
   padding-block-start: 0.75rem;
   opacity: 0;
   transform: translateY(-0.3rem);
-  transition: opacity var(--dur-snap) linear, transform var(--dur-snap) linear;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft);
 }
 .facts-detail.is-open .facts-card {
   opacity: 1;
   transform: none;
   transition: opacity var(--dur-glide) var(--ease-out-soft) 60ms, transform var(--dur-glide) var(--ease-out-soft) 60ms;
 }
-.facts-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.3rem; font-size: 0.85rem; }
+.facts-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-block: 0.3rem; font-size: var(--type-body); }
 .facts-row dt { color: hsl(var(--text-muted)); font-weight: 600; }
-.facts-row dd { display: inline-flex; align-items: center; gap: 1rem; margin: 0; font-weight: 700; }
-.facts-row dd[class*='rating-'] { gap: 0.4rem; color: hsl(var(--chip, var(--rating-safe))); }
-.fact-up, .fact-down { display: inline-flex; align-items: center; gap: 0.3rem; }
+.facts-row dd { display: inline-flex; align-items: center; gap: var(--space-4); margin: 0; font-weight: 700; }
+.facts-row dd[class*='rating-'] { gap: var(--space-1); color: hsl(var(--chip, var(--rating-safe))); }
+.fact-up, .fact-down { display: inline-flex; align-items: center; gap: var(--space-1); }
 .fact-up { color: var(--tag-character); }
 .fact-down { color: hsl(var(--primary-dark)); }
-@media (prefers-reduced-motion: reduce) { .facts-detail, .facts-card, .facts-detail.is-open .facts-card { transition: none; } }
+html.reduce-motion .facts-detail, html.reduce-motion .facts-card, html.reduce-motion .facts-detail.is-open .facts-card { transition: none; }
 .facts-source {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: var(--space-2);
   flex: 0 1 auto;
   min-width: 0;
-  color: hsl(var(--primary-light));
+  color: hsl(var(--link));
   font-weight: 600;
   text-decoration: none;
 }

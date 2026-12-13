@@ -58,13 +58,12 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
     </div>
     <div class="header-start">
     <div class="tanaka-floating-pill tanaka-floating-pill-flex-layout">
-      <div v-thumb="'.mode-toggle-active'" class="tanaka-mode-toggles on-gradient">
+      <div v-thumb="'[aria-expanded=true], [aria-pressed=true]'" class="tanaka-mode-toggles on-gradient">
         <button
           type="button"
-          class="button button-quiet mode-toggle-activatable"
-          :class="{ 'mode-toggle-active': uiState.mode == Mode.Home }"
+          class="button button-quiet button-icon"
           aria-label="Pinned searches"
-          title="Pinned searches"
+          data-tip="Pinned searches"
           :aria-expanded="uiState.mode == Mode.Home"
           @click="toggleUi(Mode.Home)"
         >
@@ -72,11 +71,11 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         </button>
         <button
           type="button"
-          class="button button-quiet mode-toggle-activatable"
-          :class="{ 'mode-toggle-active': searchVisible }"
+          class="button button-quiet button-icon"
           :aria-expanded="route.name === 'posts' ? undefined : uiState.mode == Mode.Search"
+          :aria-pressed="route.name === 'posts' ? searchVisible : undefined"
           aria-label="Open search"
-          title="Search"
+          data-tip="Search" data-shortcut="search"
           @click="toggleUi(Mode.Search)"
         >
           <Icon name="mode-search" />
@@ -87,7 +86,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
       <div v-if="onPost" class="tanaka-floating-pill header-back">
         <div class="tanaka-mode-toggles on-gradient">
           <RouterLink v-slot="{ href }" :to="galleryLink" custom>
-            <a class="button button-quiet button-icon" :href="href" aria-label="Back to posts" title="Back to posts" @click="backToGallery">
+            <a class="button button-quiet button-icon" :href="href" aria-label="Back to posts" data-tip="Back to posts" data-shortcut="close" @click="backToGallery">
               <img :src="backIcon" alt="">
             </a>
           </RouterLink>
@@ -102,17 +101,18 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         v-if="authStore.isLoggedIn"
         type="button"
         class="trigger trigger-large glass account-chip"
+        data-tip="Account" data-shortcut="go-account"
         :aria-expanded="uiState.mode == Mode.Account"
         @click="toggleUi(Mode.Account)"
       >
         <span class="account-avatar"><Avatar /></span>
         {{ authStore.username }}
       </button>
-      <button v-if="!authStore.isLoggedIn" class="button button-icon button-quiet account-chip"
+      <button v-if="!authStore.isLoggedIn" class="button glass button-icon account-chip"
         aria-label="Guest profile and preferences" :aria-expanded="uiState.mode === Mode.Account" @click="toggleUi(Mode.Account)">
         <Icon name="page-preferences" size="1.4rem" />
       </button>
-      <RouterLink v-if="!authStore.isLoggedIn" class="button button-primary" :to="{ name: 'signin' }">
+      <RouterLink v-if="!authStore.isLoggedIn" class="button button-primary" data-tip="Sign in" data-shortcut="go-account" :to="{ name: 'signin' }">
         Sign in
       </RouterLink>
     </div>
@@ -123,7 +123,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <Pins v-if="authStore.isLoggedIn" />
         <div v-else class="pins-signin">
           <p class="page-subtitle">Sign in to pin searches.</p>
-          <RouterLink class="button button-primary" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
+          <RouterLink class="button button-primary" data-tip="Sign in" data-shortcut="go-account" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
         </div>
       </section>
     </Modal>
@@ -135,16 +135,16 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <div class="account-popout-avatar"><Avatar /></div>
         <h2 class="account-name grad-type">{{ authStore.username }}</h2>
         <p class="page-subtitle">{{ authStore.user?.email }}</p>
-        <SyncSummary class="account-sync" />
+        <SyncSummary class="account-sync" :settings-link="false" />
         <ProfilePreferences />
         <div class="account-actions">
           <RouterLink class="button button-quiet" to="/help">Help</RouterLink>
-          <button type="button" class="button button-quiet button-danger" :disabled="signingOut" @click="signOut">Sign out</button>
+          <button type="button" class="button button-quiet" :disabled="signingOut" @click="signOut">Sign out</button>
         </div>
         <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
       </section>
       <section v-else class="account-popout" aria-label="Connection">
-        <SyncSummary />
+        <SyncSummary :settings-link="false" />
         <ProfilePreferences />
         <RouterLink class="button button-primary button-block account-guest-signin" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
       </section>
@@ -155,7 +155,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 <style scoped>
 .widescreen-header {
   position: fixed;
-  z-index: 999;
+  z-index: var(--z-chrome);
   width: 100%;
   height: var(--header-height);
   display: grid;
@@ -214,7 +214,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 .header-start {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   justify-self: start;
 }
 
@@ -233,7 +233,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 
 .header-back-enter-active,
 .header-back-leave-active {
-  transition: opacity 160ms var(--gallery-ease), transform 220ms var(--gallery-ease);
+  transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-glide) var(--ease-out-soft);
 }
 
 .header-back-enter-from,
@@ -242,46 +242,21 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   transform: translateX(-0.75rem) scale(0.8);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .header-back-enter-active,
-  .header-back-leave-active {
-    transition: opacity 120ms linear;
-  }
+html.reduce-motion .header-back-enter-active,
+html.reduce-motion .header-back-leave-active {
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
+}
 
-  .header-back-enter-from,
-  .header-back-leave-to {
-    transform: none;
-  }
+html.reduce-motion .header-back-enter-from,
+html.reduce-motion .header-back-leave-to {
+  transform: none;
 }
 
 .tanaka-mode-toggles {
-  gap: 0.15rem;
+  gap: var(--space-1);
   margin: 0.3rem;
   flex-wrap: nowrap;
   min-width: max-content;
-}
-
-.mode-toggle-activatable {
-  padding-inline: 0.85rem;
-}
-
-/* The open mode inverts on the pill, like a selection */
-.mode-toggle-active {
-  --_fill: hsl(var(--neutral-light));
-  --_layer: transparent;
-  --_lip: var(--lit-inverted-lip);
-  --_drop: var(--lit-inverted-drop);
-  color: hsl(var(--primary-dark));
-}
-
-.has-thumb > .mode-toggle-active {
-  --_fill: transparent;
-  --_lip: transparent;
-  --_drop: transparent;
-}
-
-.mode-toggle-active :deep(svg) {
-  filter: none;
 }
 
 .auth {
@@ -289,11 +264,14 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
+  /* Neighbours keep a gap from the scale (the guest's glass button beside
+     Sign in) */
+  gap: var(--space-2);
 }
 
 /* The 36px avatar sits 4px inside the 44px chip on every side */
 .trigger.account-chip {
-  gap: 0.6rem;
+  gap: var(--space-2);
   padding: 0.25rem 1rem 0.25rem 0.25rem;
 }
 
@@ -304,57 +282,53 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 
 .popout-title {
   margin: 0 0 1rem;
-  font-size: 1.6rem;
+  font-size: var(--type-title);
   font-weight: 800;
 }
 
 .pins-signin {
   display: grid;
   justify-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .account-popout {
   display: grid;
   justify-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
   width: 100%;
 }
 
 .account-popout-avatar {
   width: 4.5rem;
   height: 4.5rem;
-  margin-block-end: 0.5rem;
+  margin-block-end: var(--space-2);
   border-radius: 50%;
   box-shadow: 0 0 0 4px hsl(var(--surface)), 0 0 0 6px hsl(var(--primary-light) / 50%);
 }
 
 .account-name {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: var(--type-title);
   font-weight: 800;
 }
 
 .account-sync {
-  margin-block-start: 1rem;
+  margin-block-start: var(--space-4);
 }
 
 .account-guest-signin {
-  margin-block-start: 0.75rem;
+  margin-block-start: var(--space-3);
 }
 
-/* The connection icon sits just left of the account, a little apart */
-.auth :deep(.header-sync) {
-  margin-inline-end: 0.35rem;
-}
 
 .account-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
+  gap: var(--space-2);
   width: 100%;
-  margin-block-start: 1rem;
-  padding-block-start: 0.75rem;
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-3);
   border-top: 1px solid hsl(var(--line));
 }
 </style>

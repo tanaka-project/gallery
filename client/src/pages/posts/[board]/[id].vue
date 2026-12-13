@@ -7,6 +7,8 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { controls } from '@/modules/controls'
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
@@ -25,7 +27,7 @@ import { ambientGlow, whenIdle } from '@/modules/ambient'
 import { usePinchZoom } from '@/modules/pinchZoom'
 import { dialLayout, readoutOf } from '@/components/zoomDial.vue'
 import { activePostTransition, galleryHandoff, gallerySequence, returnToGallery } from '@/modules/galleryNavigation'
-import { announce, ariaKeys, lastInput, titled, useShortcuts } from '@/modules/shortcuts'
+import { announce, ariaKeys, lastInput, useShortcuts } from '@/modules/shortcuts'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumsApi } from '@/modules/albums'
 import { tagCategories } from '@/modules/tagCategories'
@@ -33,7 +35,6 @@ import { isMobileKey } from '@/types/symbols'
 import moreIcon from '@/assets/search/more.svg'
 import zoomIcon from '@/assets/gallery/zoom.svg'
 import zoomOutIcon from '@/assets/gallery/zoom-out.svg'
-import actualSizeIcon from '@/assets/gallery/actual-size.svg'
 import TagWiki from '@/components/tagWiki.vue'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
@@ -43,18 +44,25 @@ import { displayTag, parseTagQuery } from '@/modules/searchQuery'
 import PostNavigation,{ type ListPosition } from '@/components/postNavigation.vue'
 import PostInfoTools from '@/components/postInfoTools.vue'
 import PostFavoriteFloat from '@/components/postFavoriteFloat.vue'
+import { enqueueFavorite } from '@/modules/outbox'
+import { syncsFavorites } from '@/modules/boardAccounts'
+import { isFavorite } from '@/modules/accountMirror'
+import AddToAlbum from '@/components/addToAlbum.vue'
 import PostInfoActions from '@/components/postInfoActions.vue'
 import PostInfoOrigin from '@/components/postInfoOrigin.vue'
 import PostInfoStatus from '@/components/postInfoStatus.vue'
 import PostInfoFacts from '@/components/postInfoFacts.vue'
 import PostInfoTags from '@/components/postInfoTags.vue'
+import { cssEase } from '@/modules/motion'
 
 const route = useRoute()
 const router = useRouter()
 const mobile = inject(isMobileKey)
 const stage = ref<HTMLElement>()
 const info = ref<HTMLElement>()
-const actions = ref<InstanceType<typeof PostInfoActions>>()
+// The actions block lives under v-for, so Vue collects its refs in an array.
+const actionBlocks = ref<InstanceType<typeof PostInfoActions>[]>([])
+const shortcutAlbum = ref<InstanceType<typeof AddToAlbum>>()
 const inDetails = ref(false)
 const mediaImage = ref<HTMLImageElement>()
 const mediaVideo = ref<HTMLVideoElement>()
@@ -81,6 +89,9 @@ const post = ref<Post>()
 const relationsEmpty = ref(false)
 const navigationEmpty = ref(true)
 const infoBlocks = visibleInfoBlocks
+const hasAction = (id: 'album' | 'favorite') =>
+  infoBlocks.value.some(block => block.id === 'actions') && visibleActions.value.includes(id)
+const albumControl = computed(() => shortcutAlbum.value ?? actionBlocks.value[0])
 const loading = ref(false)
 const error = ref('')
 // Set when the load failed on the network: the failed loader replaces the Oops tag.
@@ -139,10 +150,13 @@ const uiState = useUiStore()
 watch(zoomed, (value) => { uiState.immersive = value }, { immediate: true })
 onBeforeUnmount(() => { uiState.immersive = false })
 const fitVisible = ref(false)
+// With a mouse the zoom controls show on movement over the stage at any
+// scale; with touch only while zoomed, where pinch does the rest.
+const zoomByMouse = ref(false)
 let fitTimer: ReturnType<typeof setTimeout> | undefined
 let fitHeld = false
 function showFit() {
-  if (!zoomed.value) return
+  if (!zoomed.value && !zoomByMouse.value) return
   fitVisible.value = true
   clearTimeout(fitTimer)
   if (!fitHeld) fitTimer = setTimeout(() => { fitVisible.value = false }, 1800)
@@ -152,11 +166,16 @@ function holdFit(held: boolean) {
   showFit()
 }
 watch(zoomed, (value) => {
-  if (value) showFit()
+  if (value || zoomByMouse.value) showFit()
   else {
     clearTimeout(fitTimer)
     fitVisible.value = false
   }
+})
+const zoomReadout = computed(() => {
+  void layoutTick.value
+  void loadedSrc.value
+  return readoutOf(zoom.scale.value, zoom.nativeScale())
 })
 onBeforeUnmount(() => clearTimeout(fitTimer))
 
@@ -166,6 +185,7 @@ function stagePointerDown(event: PointerEvent) {
 }
 function stagePointerMove(event: PointerEvent) {
   if (event.pointerType !== 'mouse') return
+  zoomByMouse.value = true
   showFit()
   if (dialVisible.value) placeDial({ x: event.clientX, y: event.clientY })
 }
@@ -186,15 +206,24 @@ function imagePointerMove(event: PointerEvent) {
   if (press?.type === 'mouse' && event.buttons === 1 && zoomed.value &&
       Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5) dragging.value = true
 }
+const floatingHeart = ref<InstanceType<typeof PostFavoriteFloat>>()
+const clickCursor = computed(() => controls.value.click === 'nothing' ? 'idle'
+  : controls.value.click === 'full size' ? (zoomed.value ? 'fit' : 'native') : nextStep.value)
+function activateImage(action: typeof controls.value.doubleTap, event: MouseEvent) {
+  if (action === 'favorite') {
+    if (!signInFirst()) void floatingHeart.value?.favorite()
+  } else if (action === 'full size') toggleNative()
+  else if (action === 'zoom') step({ x: event.clientX, y: event.clientY })
+}
 function imageClick(event: MouseEvent) {
   const wasDrag = dragging.value
   dragging.value = false
   if (event.button !== 0 || press?.type !== 'mouse' || wasDrag) return
-  step({ x: event.clientX, y: event.clientY })
+  activateImage(controls.value.click, event)
 }
 function imageDoubleClick(event: MouseEvent) {
   if (press?.type === 'mouse') return
-  step({ x: event.clientX, y: event.clientY })
+  activateImage(controls.value.doubleTap, event)
 }
 
 // The zoom dial appears at the point a zoom goes to and fades 0.8 s after the
@@ -297,11 +326,6 @@ function step(point?: { x: number; y: number }) {
   const native = zoom.nativeScale() ?? 1
   if (native > 1.01) zoom.zoomTo(native, point)
 }
-const stepAction = computed(() => ({
-  native: { label: 'Show at full size', icon: actualSizeIcon },
-  magnify: { label: 'Zoom in', icon: zoomIcon },
-  fit: { label: 'Fit image', icon: zoomOutIcon }
-})[nextStep.value])
 
 // Zooming in, or asking for full size, swaps the sample for the original once
 // it has decoded.
@@ -339,38 +363,37 @@ function imageError() {
 }
 const displayed = computed(() => preferSample.value ? image.value : sharp.value ?? originalAtOnce.value ?? image.value)
 const loadedSrc = ref<string>()
+const loadedSize = ref<{ width: number; height: number }>()
 function imageLoaded(event: Event) {
-  loadedSrc.value = (event.currentTarget as HTMLImageElement).getAttribute('src') ?? undefined
+  const img = event.currentTarget as HTMLImageElement
+  loadedSrc.value = img.getAttribute('src') ?? undefined
+  loadedSize.value = img.naturalWidth ? { width: img.naturalWidth, height: img.naturalHeight } : undefined
 }
 const displayedLoading = computed(() => Boolean(displayed.value) && loadedSrc.value !== displayed.value)
 const fetching = computed(() => Boolean(post.value && !video.value && !mediaFailed.value && (displayedLoading.value || originalLoading.value)))
 const quality = computed(() => {
   const files = post.value?.files
   if (!files || video.value || !displayed.value || mediaFailed.value) return
-  if (originalLoading.value) return { state: 'loading', label: 'Loading original' }
-  if (displayedLoading.value) return { state: 'loading', label: 'Loading' }
-  if (displayed.value === files.full) return { state: 'original', label: 'Original' }
-  const { sampleWidth, sampleHeight } = post.value!.dimensions
-  if (displayed.value === files.sample) {
-    return { state: 'sample', label: sampleWidth && sampleHeight ? `Sample ${sampleWidth} × ${sampleHeight}` : 'Sample' }
-  }
-  return { state: 'sample', label: 'Preview' }
+  const { width, height, sampleWidth, sampleHeight } = post.value!.dimensions
+  const shown = loadedSize.value
+  const size = (w?: number, h?: number) => w && h ? `${w} × ${h}` : undefined
+  if (originalLoading.value) return { state: 'loading', label: 'Loading original', size: size(width, height) }
+  if (displayedLoading.value) return { state: 'loading', label: 'Loading', size: size(shown?.width, shown?.height) }
+  if (displayed.value === files.full) return { state: 'original', label: 'Original', size: size(width, height) }
+  if (displayed.value === files.sample) return { state: 'sample', label: 'Sample', size: size(sampleWidth, sampleHeight) ?? size(shown?.width, shown?.height) }
+  return { state: 'sample', label: 'Preview', size: size(shown?.width, shown?.height) }
 })
 // The label switches between the sample and the original, as the v key does,
-// once the post has an original file of its own.
+// once the post has an original file of its own. It stays a button while a
+// version loads, so the row keeps its size and a click can turn back.
 const qualityToggle = computed(() => {
   const files = post.value?.files
-  return Boolean(quality.value && quality.value.state !== 'loading' && files?.full && files.full !== image.value)
+  return Boolean(quality.value && files?.full && files.full !== image.value)
 })
 
 // The resolution button zooms the stage. Scroll to it only when the picture
 // is out of view: on desktop the stage is sticky and always in view, and
 // scrolling it into view would push the information column up.
-function zoomFromInfo() {
-  const rect = mediaImage.value?.getBoundingClientRect()
-  if (rect && (rect.top < 0 || rect.bottom > window.innerHeight)) stage.value?.scrollIntoView({ block: 'start' })
-  step()
-}
 
 const transitionName = computed(() => post.value && activePostTransition.value === post.value.id ? 'tanaka-post-image' : undefined)
 
@@ -478,7 +501,7 @@ watch(stage, (element) => {
 function showInfo() {
   info.value?.scrollIntoView({
     block: 'start',
-    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+    behavior: reduceMotion() ? 'instant' : 'smooth'
   })
 }
 
@@ -490,7 +513,7 @@ function keyboard(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented ||
       (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, dialog, .chrome-wrapper'))) return
   if (zoomed.value) zoom.reset(true)
-  else if (mobile?.value && inDetails.value) stage.value?.scrollIntoView({ behavior: 'smooth' })
+  else if (mobile?.value && inDetails.value) stage.value?.scrollIntoView({ behavior: reduceMotion() ? 'instant' : 'smooth' })
   else void back()
 }
 useEventListener(window, 'keydown', keyboard)
@@ -557,7 +580,7 @@ function startSwipe(event: TouchEvent) {
     x: finger.clientX,
     y: finger.clientY,
     onControl: Boolean(target?.closest('button, a, input, select, textarea, video')),
-    canPull: Boolean(!video.value && (mediaImage.value || mediaMessage.value) &&
+    canPull: Boolean(controls.value.pull && !video.value && (mediaImage.value || mediaMessage.value) &&
       !target?.closest('button, a, video') && (sticky || window.scrollY <= 1)),
     last: { y: finger.clientY, time: event.timeStamp },
     speed: 0,
@@ -756,7 +779,6 @@ function release() {
   const travel = slideTravel()
   for (const element of ghostElements()) element.style.translate = `${Number(element.dataset.side) * travel}px`
 }
-const motionReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const isVideoFile = (file?: string) => /\.(mp4|webm)(?:[?#]|$)/i.test(file ?? '')
 interface Ghost {
   /** The picture to draw; none for a post without one. */
@@ -779,7 +801,7 @@ function ghostOf(item?: { post: Post }): Ghost | undefined {
 const ghosts = computed<{ prev?: Ghost; next?: Ghost }>(() => {
   const position = listPosition.value
   const sequence = gallerySequence.value
-  if (!position || !sequence || !stageWidth.value || zoomed.value || motionReduced()) return {}
+  if (!position || !sequence || !stageWidth.value || zoomed.value || reduceMotion()) return {}
   if (!(video.value || mediaFailed.value || !displayedLoading.value)) return {}
   const list = sequence.posts()
   return { prev: ghostOf(list[position.index - 1]), next: ghostOf(list[position.index + 1]) }
@@ -788,7 +810,7 @@ const ghosts = computed<{ prev?: Ghost; next?: Ghost }>(() => {
 const ghostStyle = (side: 1 | -1) => ({ translate: `${side * (stageWidth.value + slideGap)}px` })
 watch(ghosts, () => { if (sliding) void nextTick(() => paint(slideX)) })
 function slidable(dx: number, dy: number) {
-  if (!swipeNavigation.value || !swipe || swipe.onControl || motionReduced() || Math.abs(dx) <= Math.abs(dy) || !mainElement()) return false
+  if (!swipeNavigation.value || !swipe || swipe.onControl || reduceMotion() || Math.abs(dx) <= Math.abs(dy) || !mainElement()) return false
   return canStep(dx < 0 ? 1 : -1)
 }
 
@@ -796,7 +818,7 @@ function slidable(dx: number, dy: number) {
 // fast it was going (px/s); the promise it came with then ends false.
 let flight: { stop: () => { x: number; v: number } } | undefined
 onBeforeUnmount(() => flight?.stop())
-const keyboardCurve = 'cubic-bezier(0.2, 0.75, 0.22, 1)'
+const keyboardCurve = () => cssEase('--ease-out-soft')
 function fly(target: number, velocity?: number) {
   flight?.stop()
   engage()
@@ -811,7 +833,7 @@ function fly(target: number, velocity?: number) {
       ]
       const animations = parts.map(({ element, offset }) => element.animate(
         { translate: [`${from + offset}px`, `${target + offset}px`] },
-        { duration: 280, easing: keyboardCurve, fill: 'forwards' }
+        { duration: 280, easing: keyboardCurve(), fill: 'forwards' }
       ))
       const current = () => main ? parseFloat(getComputedStyle(main).translate) || 0 : from
       void Promise.all(animations.map((animation) => animation.finished)).then(() => {
@@ -878,7 +900,7 @@ function settleSlide(velocity = 0) {
 // has arrived, 'caught' when a finger took it, 'none' when there is nothing
 // to slide (no picture beside it yet, zoomed, reduced motion).
 async function glide(step: 1 | -1, velocity?: number): Promise<'done' | 'caught' | 'none'> {
-  if (zoomed.value || motionReduced() || !mainElement() || !(step > 0 ? ghosts.value.next : ghosts.value.prev)) return 'none'
+  if (zoomed.value || reduceMotion() || !mainElement() || !(step > 0 ? ghosts.value.next : ghosts.value.prev)) return 'none'
   return (await fly(-step * slideTravel(), velocity)) ? 'done' : 'caught'
 }
 // What a finger lifted at offset `x` with horizontal speed `vx` (px/ms) means:
@@ -998,6 +1020,20 @@ function signInFirst() {
   if (auth.user) return false
   void router.push(signIn.value)
   return true
+}
+
+async function favoriteByKey(wanted: boolean) {
+  if (!post.value || signInFirst()) return
+  if (hasAction('favorite') && actionBlocks.value[0]) return actionBlocks.value[0].setFavorite(wanted)
+  const key = boardKey.value
+  const id = post.value.id
+  if (isFavorite(key, id) === wanted) return announce(wanted ? 'Already a favorite' : 'Not a favorite')
+  try {
+    await enqueueFavorite(key, id, wanted, syncsFavorites(key))
+    announce(wanted ? 'Favorited' : 'Unfavorited')
+  } catch (reason) {
+    announce(reason instanceof Error ? reason.message : 'Could not save this favorite.')
+  }
 }
 
 async function removeFromAlbum() {
@@ -1125,10 +1161,10 @@ useShortcuts({
     if (!zoomed.value || event.target instanceof HTMLVideoElement) return false
     pan(event)
   },
-  'post-favorite': { when: ready, run: () => { if (!signInFirst()) void actions.value?.setFavorite(true) } },
-  'post-unfavorite': { when: ready, run: () => { if (!signInFirst()) void actions.value?.setFavorite(false) } },
-  'post-album': { when: ready, run: () => { if (!signInFirst()) void actions.value?.openAlbumPicker() } },
-  'post-album-index': { when: ready, run: (_, digit) => { if (digit && !signInFirst()) void actions.value?.addToAlbumIndex(digit) } },
+  'post-favorite': { when: ready, run: () => favoriteByKey(true) },
+  'post-unfavorite': { when: ready, run: () => favoriteByKey(false) },
+  'post-album': { when: ready, run: () => { if (!signInFirst()) void albumControl.value?.openPicker() } },
+  'post-album-index': { when: ready, run: (_, digit) => { if (digit && !signInFirst()) void albumControl.value?.addToIndex(digit) } },
   'post-album-remove': { when: ready, run: removeFromAlbum },
   'post-native': { when: ready, run: toggleNative },
   'post-original': { when: ready, run: toggleOriginal },
@@ -1148,7 +1184,7 @@ useShortcuts({
   <article
     class="post-detail"
     :class="[`layout-${infoSide}`, { 'is-detail': inDetails }]"
-    :style="{ '--info-width': `${infoColumnWidth}rem` }"
+    :style="{ '--info-width': `${infoColumnWidth}rem`, '--ambient-opacity': stageGlow / 100 }"
   >
     <section
       ref="stage"
@@ -1241,7 +1277,7 @@ useShortcuts({
           :referrerpolicy="mediaReferrer(displayed)"
           :alt="`${boardName} post #${post.id}`"
           :style="{ viewTransitionName: transitionName, ...zoom.style.value, ...pullStyle }"
-          :class="[`next-${nextStep}`, { 'is-zoomed': zoomed, 'is-dragging': dragging, 'is-dialing': cursorHidden }]"
+          :class="[`next-${clickCursor}`, { 'is-zoomed': zoomed, 'is-dragging': dragging, 'is-dialing': cursorHidden }]"
           draggable="false"
           @load="imageLoaded"
           @error="imageError"
@@ -1273,29 +1309,38 @@ useShortcuts({
           >{{ dialReadout.text }}</output>
         </Transition>
         <Transition name="fit">
-          <button
-            v-if="image && !video && zoomed"
+          <div
+            v-if="image && !video && (zoomed || zoomByMouse)"
             v-show="fitVisible"
-            class="button glass button-icon button-small zoom-reset"
-            type="button"
-            aria-label="Fit image"
-            :title="titled('Fit image', 'post-fit')"
-            :aria-keyshortcuts="ariaKeys('post-fit')"
-            @click="zoom.reset(true)"
+            class="glass glass-rim zoom-controls"
+            role="group"
+            aria-label="Zoom"
             @pointerenter="holdFit(true)"
             @pointerleave="holdFit(false)"
-            @focus="holdFit(true)"
-            @blur="holdFit(false)"
+            @focusin="holdFit(true)"
+            @focusout="holdFit(false)"
           >
-            <img :src="zoomOutIcon" alt="">
-          </button>
+            <div class="button-group">
+              <button class="button button-quiet button-icon button-s" type="button" aria-label="Zoom out" data-tip="Zoom out" data-shortcut="post-zoom-out" :aria-keyshortcuts="ariaKeys('post-zoom-out')" :disabled="!zoomed" @click="zoomStep(1 / 1.5)">
+                <img :src="zoomOutIcon" alt="">
+              </button>
+              <button class="button button-quiet button-s zoom-readout" :class="{ 'is-native': zoomReadout.native }" type="button" :aria-label="zoomed ? `${zoomReadout.text}. Fit image` : 'Show at full size'" :data-tip="zoomed ? 'Fit image' : 'Show at full size'" data-shortcut="post-native" :aria-keyshortcuts="ariaKeys('post-native')" @click="toggleNative">
+                {{ zoomReadout.text }}
+              </button>
+              <button class="button button-quiet button-icon button-s" type="button" aria-label="Zoom in" data-tip="Zoom in" data-shortcut="post-zoom-in" :aria-keyshortcuts="ariaKeys('post-zoom-in')" @click="zoomStep(1.5)">
+                <img :src="zoomIcon" alt="">
+              </button>
+            </div>
+          </div>
         </Transition>
       </template>
     </section>
     <template v-if="post">
       <Transition name="dock-action">
         <PostFavoriteFloat
-          v-if="mobile && !inDetails && !zoomed"
+          v-if="mobile || controls.doubleTap === 'favorite'"
+          v-show="mobile && !inDetails && !zoomed"
+          ref="floatingHeart"
           :post-id="post.id"
           :board-key="boardKey"
           :board-name="boardName"
@@ -1303,10 +1348,12 @@ useShortcuts({
         />
       </Transition>
       <Transition name="dock-action">
-        <button v-if="mobile && !inDetails && !zoomed" class="button glass button-icon detail-more" type="button" aria-label="Post information" @click="showInfo">
+        <button v-if="mobile && !inDetails && !zoomed" class="button glass button-icon detail-more" data-tip="Post information" data-shortcut="post-info" type="button" aria-label="Post information" @click="showInfo">
           <img :src="moreIcon" alt="">
         </button>
       </Transition>
+      <AddToAlbum v-if="auth.user && !hasAction('album')" ref="shortcutAlbum" shortcut-only
+        :key="`${auth.user.id}:${boardKey}:${post.id}`" :board="boardKey" :post-id="post.id" />
       <section ref="info" class="post-info" aria-label="Post information" tabindex="-1">
         <h1 class="visually-hidden">Post #{{ post.id }}</h1>
         <PostInfoStatus v-if="!infoBlocks.some(block => block.id === 'information')"
@@ -1316,16 +1363,12 @@ useShortcuts({
             <PostInfoTools
               :post="post"
               :full="full"
-              :image="image"
-              :video="video"
-              :step-action="stepAction"
               :quality="quality"
               :quality-toggle="qualityToggle"
-              @zoom="zoomFromInfo"
               @toggle-original="toggleOriginal"
             />
             <PostInfoActions
-              ref="actions"
+              ref="actionBlocks"
               :post-id="post.id"
               :board-key="boardKey"
               :board-name="boardName"
@@ -1367,6 +1410,7 @@ useShortcuts({
   </article>
 </template>
 
+<style scoped src="@/components/zoomDialOverlay.css"></style>
 <style scoped>
 .post-detail {
   overflow-anchor: none;
@@ -1385,9 +1429,9 @@ useShortcuts({
   inset: 0;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 500ms var(--gallery-ease);
+  transition: opacity 500ms var(--ease-out-soft);
 }
-.post-ambient.is-lit { opacity: 0.55; }
+.post-ambient.is-lit { opacity: var(--ambient-opacity); }
 /* Grain over the glow breaks up its banding. A sibling layer, so it blends
    with the stage under it and not only inside the glow's opacity group. */
 .post-grain {
@@ -1398,7 +1442,7 @@ useShortcuts({
   mix-blend-mode: soft-light;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 500ms var(--gallery-ease);
+  transition: opacity 500ms var(--ease-out-soft);
 }
 .post-grain.is-lit { opacity: 0.3; }
 /* An indeterminate line over the stage while the shown picture or the
@@ -1418,14 +1462,14 @@ useShortcuts({
   width: 45%;
   background: linear-gradient(90deg, transparent, hsl(var(--primary-light)), hsl(var(--primary-dark)), transparent);
   box-shadow: 0 0 0.5rem hsl(var(--primary-dark) / 60%);
-  animation: stage-progress 1.15s var(--gallery-ease) infinite;
+  animation: stage-progress 1.15s var(--ease-out-soft) infinite;
 }
 @keyframes stage-progress {
   from { transform: translateX(-100%); }
   to { transform: translateX(230%); }
 }
 .progress-enter-active { transition: opacity 200ms 160ms; }
-.progress-leave-active { transition: opacity 260ms var(--gallery-ease); }
+.progress-leave-active { transition: opacity var(--dur-glide) var(--ease-out-soft); }
 .progress-enter-from, .progress-leave-to { opacity: 0; }
 .post-stage > img, .post-stage > video {
   grid-area: 1 / 1;
@@ -1439,16 +1483,16 @@ useShortcuts({
 .post-stage > img {
   touch-action: pan-y;
   transform-origin: 0 0;
-  transition: transform 260ms cubic-bezier(0.2, 0.75, 0.22, 1),
-    translate 320ms cubic-bezier(0.2, 0.75, 0.22, 1), scale 320ms cubic-bezier(0.2, 0.75, 0.22, 1);
+  transition: transform var(--dur-glide) var(--ease-out-soft),
+    translate var(--dur-glide) var(--ease-out-soft), scale var(--dur-glide) var(--ease-out-soft);
   /*will-change: transform;*/
 }
 /* Pulling the picture down follows the finger and dims the stage toward the
    page behind it; letting go short of leaving springs both back. */
-.post-stage { transition: background-color 320ms var(--gallery-ease); }
+.post-stage { transition: background-color var(--dur-glide) var(--ease-out-soft); }
 .post-stage.is-pulling { background-color: rgb(8 8 8 / calc(1 - 0.75 * var(--pull, 0))); }
 .post-stage.is-pulling > img, .post-stage.is-pulling > .post-ambient, .post-stage.is-pulling > .post-grain { transition: none; }
-.post-stage.is-pulling > .post-ambient.is-lit { opacity: calc(0.55 * (1 - var(--pull, 0))); }
+.post-stage.is-pulling > .post-ambient.is-lit { opacity: calc(var(--ambient-opacity) * (1 - var(--pull, 0))); }
 .post-stage.is-pulling > .post-grain.is-lit { opacity: calc(0.3 * (1 - var(--pull, 0))); }
 .post-stage > img.is-zoomed { touch-action: none; }
 /* The neighbours of the carousel share the picture's grid cell, so they are
@@ -1458,7 +1502,7 @@ useShortcuts({
 .post-stage > .stage-ghost { pointer-events: none; user-select: none; transition: none; }
 /* A neighbour without a picture takes the picture's cell too. */
 .post-stage > .stage-ghost-empty { grid-area: 1 / 1; display: grid; place-items: center; }
-.post-stage > .stage-message { grid-area: 1 / 1; transition: translate 320ms var(--gallery-ease), scale 320ms var(--gallery-ease); }
+.post-stage > .stage-message { grid-area: 1 / 1; transition: translate var(--dur-glide) var(--ease-out-soft), scale var(--dur-glide) var(--ease-out-soft); }
 .post-stage.is-pulling > .stage-message { transition: none; }
 /* The cursor names the next click: full size, zoom in, or fit. */
 .post-stage > img.next-native { cursor: url('../../../assets/gallery/cursor-actual-size.svg') 14 14, zoom-in; }
@@ -1470,90 +1514,48 @@ useShortcuts({
 @media (pointer: coarse) {
   .post-stage > img:not(.is-zoomed) { cursor: auto; }
 }
-.zoom-reset {
+.zoom-controls {
+  /* A glass pill around a group of size-s buttons, concentric: the gap is
+     the same on every side. */
+  --_gap: calc((var(--size-m) - var(--size-s)) / 2);
   position: absolute;
   z-index: 1;
   top: max(0.75rem, calc(var(--safe-top) + 0.5rem));
   right: max(0.75rem, env(safe-area-inset-right));
-}
-.zoom-reset img { width: 1.1rem; height: 1.1rem; }
-/* The dial's shade is a sibling of the image, not part of the dial: blend
-   modes only mix within the nearest stacking context, and the dial's anchor
-   makes its own (translate, and scale and opacity while it fades). Here the
-   shade multiplies the picture darker, keeping its texture and hue, and the
-   lit strokes screen onto it like light. The shade is a soft band along the
-   arc only: a ring around the arc's centre, strongest on the arc and cut off
-   there, so nothing inside the arc's circle darkens, fading outward past the
-   labels; a conic mask trims it to the dial's ±52° window and fades it toward
-   its ends. The glass readout needs none. */
-.zoom-dial-shade {
-  --_shade: var(--compl-background);
-  position: absolute;
-  z-index: 2;
-  width: calc(var(--dial-radius) * 2 + 170px);
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  background: radial-gradient(circle closest-side,
-    transparent calc(var(--dial-radius) - 0.5px),
-    hsl(var(--_shade) / 78%) var(--dial-radius),
-    hsl(var(--_shade) / 64%) calc(var(--dial-radius) + 14px),
-    hsl(var(--_shade) / 40%) calc(var(--dial-radius) + 34px),
-    hsl(var(--_shade) / 17%) calc(var(--dial-radius) + 56px),
-    hsl(var(--_shade) / 5%) calc(var(--dial-radius) + 72px),
-    transparent calc(var(--dial-radius) + 82px));
-  -webkit-mask: conic-gradient(from 116deg, transparent, #000 30deg, #000 98deg, transparent 128deg);
-  mask: conic-gradient(from 116deg, transparent, #000 30deg, #000 98deg, transparent 128deg);
-  mix-blend-mode: multiply;
-  pointer-events: none;
-}
-.zoom-dial-anchor {
-  position: absolute;
-  z-index: 2;
-  translate: -50% 0;
-  mix-blend-mode: screen;
-  pointer-events: none;
-}
-/* The readout is ordinary glass over the picture, outside the HUD's blend. */
-.zoom-dial-readout {
-  position: absolute;
-  z-index: 2;
-  translate: -50% -50%;
-  min-width: 3.1rem;
-  padding: 0.15rem 0.45rem;
+  display: flex;
+  padding: var(--_gap);
   border-radius: 999px;
-  background: var(--_fill);
-  box-shadow: inset 0 1px 0 var(--_hi), inset 0 0 0 1px var(--_rim);
-  font-size: 0.9rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  pointer-events: none;
+  background: var(--fill-glass);
+  box-shadow: var(--glass-hi);
 }
-.zoom-dial-readout.is-native { color: hsl(48deg 100% 88%); }
-.dial-readout-enter-active { transition: opacity 160ms var(--gallery-ease), scale 220ms var(--gallery-ease); }
+.zoom-controls img { width: 1rem; height: 1rem; }
+.zoom-readout {
+  min-width: 3.25rem;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.zoom-readout.is-native { color: hsl(48deg 100% 88%); }
+.dial-readout-enter-active { transition: opacity var(--dur-snap) var(--ease-out-soft), scale var(--dur-glide) var(--ease-out-soft); }
 .dial-readout-leave-active { transition: opacity 200ms ease-in 250ms, scale 200ms ease-in 250ms; }
 .dial-readout-enter-from, .dial-readout-leave-to { opacity: 0; scale: 0.8; }
 /* The shade fades in slowly and out after the dial's strokes have gone; the
    dial animates its own parts (zoomDial.vue), and its anchor only waits for
    them on leaving. */
-.dial-enter-active { transition: opacity 180ms var(--gallery-ease); }
-.dial-leave-active { transition: opacity 380ms var(--gallery-ease) 200ms; }
+.dial-enter-active { transition: opacity var(--dur-snap) var(--ease-out-soft); }
+.dial-leave-active { transition: opacity 380ms var(--ease-out-soft) 200ms; }
 .dial-enter-from, .dial-leave-to { opacity: 0; }
 .dial-anchor-leave-active { transition: opacity 100ms linear 460ms; }
 .dial-anchor-leave-to { opacity: 0; }
-@media (prefers-reduced-motion: reduce) {
-  .dial-leave-active { transition-delay: 0ms; }
-  .dial-anchor-leave-active { transition: opacity 200ms; }
-  .dial-readout-enter-active, .dial-readout-leave-active { transition: opacity 200ms; }
-  .dial-readout-enter-from, .dial-readout-leave-to { scale: none; }
-}
-.fit-enter-active, .fit-leave-active { transition: opacity 260ms var(--gallery-ease); }
+html.reduce-motion .dial-leave-active { transition-delay: 0ms; }
+html.reduce-motion .dial-anchor-leave-active { transition: opacity 200ms; }
+html.reduce-motion .dial-readout-enter-active, html.reduce-motion .dial-readout-leave-active { transition: opacity 200ms; }
+html.reduce-motion .dial-readout-enter-from, html.reduce-motion .dial-readout-leave-to { scale: none; }
+.fit-enter-active, .fit-leave-active { transition: opacity var(--dur-glide) var(--ease-out-soft); }
 .fit-enter-from, .fit-leave-to { opacity: 0; }
 .stage-message {
   display: grid;
   justify-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   margin: 0;
   padding: 1.5rem;
   color: hsl(var(--text-muted));
@@ -1563,13 +1565,13 @@ useShortcuts({
 .share-result {
   margin: 0.25rem 0 0;
   color: hsl(var(--text-muted));
-  font-size: 0.85rem;
+  font-size: var(--type-body);
   text-align: center;
 }
 .post-info {
   display: flex;
   flex-direction: column;
-  gap: 1.75rem;
+  gap: var(--space-5);
   padding: 0.75rem 1.25rem 1rem;
   scroll-margin-top: calc(var(--safe-top) + 1rem);
 }
@@ -1577,7 +1579,7 @@ useShortcuts({
 .post-info h2 {
   width: fit-content;
   margin-block: 0 0.9rem;
-  font-size: clamp(1.55rem, 5vw, 1.85rem);
+  font-size: var(--type-title);
 }
 a { color: inherit; }
 .detail-more {
@@ -1587,7 +1589,7 @@ a { color: inherit; }
   left: max(1.375rem, env(safe-area-inset-left));
 }
 .dock-action-enter-active, .dock-action-leave-active {
-  transition: opacity 210ms var(--gallery-ease), transform 260ms var(--gallery-ease);
+  transition: opacity var(--dur-glide) var(--ease-out-soft), transform var(--dur-glide) var(--ease-out-soft);
 }
 .dock-action-enter-from, .dock-action-leave-to { opacity: 0; transform: translateY(0.65rem) scale(0.9); }
 @media (min-width: 1025px) {
@@ -1596,7 +1598,7 @@ a { color: inherit; }
     padding-block-end: 1rem;
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--info-width);
-    gap: 1rem;
+    gap: var(--space-4);
     padding-inline: 1rem;
   }
   .post-detail.layout-left { grid-template-columns: var(--info-width) minmax(0, 1fr); }
@@ -1610,7 +1612,7 @@ a { color: inherit; }
     position: sticky;
     top: var(--header-height);
     min-height: calc(100svh - var(--header-height) - 1rem);
-    border-radius: 0.9rem;
+    border-radius: var(--radius-s);
     overflow: hidden;
   }
   .post-stage > img, .post-stage > video { max-height: calc(100svh - var(--header-height) - 1rem); }
@@ -1644,10 +1646,8 @@ a { color: inherit; }
     scroll-margin-top: max(calc(var(--safe-top) + 1rem), 14svh);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .dock-action-enter-active, .dock-action-leave-active { transition: none; }
-  .stage-progress::before { width: 100%; animation: stage-progress-pulse 1.4s ease-in-out infinite alternate; }
-}
+html.reduce-motion .dock-action-enter-active, html.reduce-motion .dock-action-leave-active { transition: none; }
+html.reduce-motion .stage-progress::before { width: 100%; animation: stage-progress-pulse 1.4s ease-in-out infinite alternate; }
 @keyframes stage-progress-pulse {
   from { opacity: 0.35; transform: none; }
   to { opacity: 1; transform: none; }

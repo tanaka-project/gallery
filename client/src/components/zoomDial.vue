@@ -1,4 +1,5 @@
 <script lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
 // The dial's size, shared with the page that places it, its glass readout
 // and its shade. Lengths in the viewBox; the dial draws them `magnify` times.
 const radius = 64
@@ -75,7 +76,6 @@ const labelGap = 0.55
 const shown = ref(Math.log2(props.from ?? props.scale))
 let frame = 0
 let last = 0
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 function glide(time: number) {
   const target = Math.log2(props.scale)
   const step = last ? time - last : 16
@@ -89,13 +89,13 @@ function glide(time: number) {
   }
 }
 watch(() => props.scale, (value) => {
-  if (reducedMotion.matches) {
+  if (reduceMotion()) {
     shown.value = Math.log2(value)
     return
   }
   if (!frame) frame = requestAnimationFrame(glide)
 })
-if (!reducedMotion.matches && props.from !== undefined && props.from !== props.scale) frame = requestAnimationFrame(glide)
+if (!reduceMotion() && props.from !== undefined && props.from !== props.scale) frame = requestAnimationFrame(glide)
 else shown.value = Math.log2(props.scale)
 onBeforeUnmount(() => cancelAnimationFrame(frame))
 
@@ -278,10 +278,10 @@ svg {
 /* Appearing and leaving; see the script. */
 .dial-tick { stroke-dasharray: 1 1; }
 .dial-pointer { transform-box: fill-box; transform-origin: center; }
-.is-entering .dial-tick { animation: tick-draw 180ms var(--gallery-ease) var(--in) both; }
-.is-entering .dial-label, .is-entering .dial-gem { animation: fade-in 150ms var(--gallery-ease) calc(var(--in) + 40ms) both; }
-.is-entering .dial-track { animation: fade-in 220ms var(--gallery-ease) both; }
-.is-entering .dial-pointer { animation: pointer-in 160ms var(--gallery-ease) both; }
+.is-entering .dial-tick { animation: tick-draw 180ms var(--ease-out-soft) var(--in) both; }
+.is-entering .dial-label, .is-entering .dial-gem { animation: fade-in 150ms var(--ease-out-soft) calc(var(--in) + 40ms) both; }
+.is-entering .dial-track { animation: fade-in 220ms var(--ease-out-soft) both; }
+.is-entering .dial-pointer { animation: pointer-in 160ms var(--ease-out-soft) both; }
 .dial-anchor-leave-active .dial-tick { animation: tick-draw 220ms ease-in var(--out) reverse both; }
 .dial-anchor-leave-active .dial-label,
 .dial-anchor-leave-active .dial-gem { animation: fade-in 160ms ease-in var(--out) reverse both; }
@@ -294,7 +294,5 @@ svg {
 }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pointer-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) {
-  .is-entering *, .dial-anchor-leave-active .zoom-dial * { animation: none !important; }
-}
+html.reduce-motion .is-entering *, html.reduce-motion .dial-anchor-leave-active .zoom-dial * { animation: none !important; }
 </style>

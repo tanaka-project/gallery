@@ -1,3 +1,5 @@
+import { useLocalStorage } from '@vueuse/core'
+import { controls, sequenceDelay } from '@/modules/controls'
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
 // Tanaka's keyboard shortcuts (docs/keyboard-shortcuts.md). The catalog names
@@ -27,7 +29,7 @@ export interface ShortcutEntry {
   keyOnly?: boolean
 }
 
-export const catalog: ShortcutEntry[] = [
+export const defaults: ShortcutEntry[] = [
   { id: 'search', keys: ['q'], label: 'Search tags', group: 'Global' },
   { id: 'scroll-up', keys: ['w'], label: 'Scroll up', group: 'Global', keyOnly: true },
   { id: 'scroll-down', keys: ['s'], label: 'Scroll down', group: 'Global', keyOnly: true },
@@ -91,6 +93,24 @@ export const catalog: ShortcutEntry[] = [
   { id: 'pins-unpin', keys: ['shift+d'], label: 'Unpin the focused pin', group: 'Pins', keyOnly: true }
 ]
 
+// Only store differences. A missing entry follows future changes to the defaults.
+export const overrides = useLocalStorage<Record<string, string[]>>('tanaka-shortcuts', {})
+export function assigned(entry: ShortcutEntry) {
+  return overrides.value[entry.id] ?? entry.keys
+}
+
+export const catalog: ShortcutEntry[] = defaults.map(entry => ({
+  ...entry,
+  get keys() {
+    if (!controls.value.keyboard) return []
+    if (controls.value.singleKeys) return assigned(entry)
+    return assigned(entry).filter(key => {
+      const first = key.split(' ')[0]
+      return first.includes('+') || (first.length > 1 && first !== 'digit' && first !== 'Space' && !(first in codeKeys))
+    })
+  }
+}))
+
 const byId = new Map(catalog.map((entry) => [entry.id, entry]))
 export function shortcut(id: string) {
   const entry = byId.get(id)
@@ -115,6 +135,7 @@ export function keyCaps(key: string) {
     if (part === 'mod') return apple ? '⌘' : 'Ctrl'
     if (part === 'shift') return apple ? '⇧' : 'Shift'
     if (part === 'alt') return apple ? '⌥' : 'Alt'
+    if (/^Digit[0-9]$/.test(part)) return part.slice(-1)
     return keyNames[part] ?? part.toUpperCase()
   }))
 }
@@ -125,7 +146,8 @@ export function keyLabel(key: string) {
 
 /** A control title with its key: "Favorite (F)". */
 export function titled(label: string, id: string) {
-  return `${label} (${keyLabel(shortcut(id).keys[0])})`
+  const key = shortcut(id).keys[0]
+  return key && controls.value.hints ? `${label} (${keyLabel(key)})` : label
 }
 
 /** The `aria-keyshortcuts` value of a catalog entry. */
@@ -136,7 +158,7 @@ export function ariaKeys(id: string) {
     if (part === 'alt') return 'Alt'
     if (part === 'Minus') return '-'
     if (part === 'Equal') return '='
-    if (part === 'Digit0') return '0'
+    if (/^Digit[0-9]$/.test(part)) return part.slice(-1)
     if (part === 'BracketLeft') return '['
     if (part === 'BracketRight') return ']'
     return part.length === 1 ? part.toUpperCase() : part
@@ -217,7 +239,9 @@ export function runShortcut(id: string, digit?: number) {
 
 // --- Matching -------------------------------------------------------------
 
+const digitKeys = Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['Digit' + (i + 1), ['Digit' + (i + 1)]]))
 const codeKeys: Record<string, string[]> = {
+  ...digitKeys,
   Digit0: ['Digit0', 'Numpad0'],
   Minus: ['Minus', 'NumpadSubtract'],
   Equal: ['Equal', 'NumpadAdd'],
@@ -228,6 +252,26 @@ const codeKeys: Record<string, string[]> = {
 // Some virtual keyboards and automation send no code; their key stands in.
 const codeFallback: Record<string, string[]> = {
   Digit0: ['0'], Minus: ['-'], Equal: ['=', '+'], BracketLeft: ['['], BracketRight: [']']
+}
+
+/** Record the same physical punctuation and layout-aware letters we match. */
+export function recordedStroke(event: KeyboardEvent) {
+  if (event.isComposing || ['Dead', 'Unidentified', 'Tab', 'Escape'].includes(event.key) ||
+      (apple ? event.ctrlKey : event.metaKey)) return
+  const physical = Object.keys(codeKeys).find(name => codeKeys[name].includes(event.code))
+  const key = physical ?? (event.key === ' ' ? 'Space' : event.key === '+' ? 'Equal' :
+    event.key.length === 1 ? event.key.toLowerCase() : event.key)
+  const shift = event.shiftKey && key !== 'Equal' && (key.length !== 1 || /[a-z]/.test(key))
+  return [modifierPressed(event) && 'mod', event.altKey && 'alt', shift && 'shift', key].filter(Boolean).join('+')
+}
+
+// A shorter binding also conflicts with a sequence starting with it.
+export function overlaps(a: string, b: string) {
+  const left = a.split(' ')
+  const right = b.split(' ')
+  const numberKey = /^(shift\+)?(Digit)?[1-9]$/
+  return left.slice(0, right.length).every((part, i) => part === right[i]
+    || (part === 'digit' && numberKey.test(right[i])) || (right[i] === 'digit' && numberKey.test(part)))
 }
 
 function modifierPressed(event: KeyboardEvent) {
@@ -244,16 +288,17 @@ function strokeMatches(stroke: string, event: KeyboardEvent): number | boolean {
   if (modifierPressed(event) !== wantsMod || event.altKey !== wantsAlt) return false
   // The other platform modifier never belongs to a shortcut.
   if (apple ? event.ctrlKey : event.metaKey) return false
+  if (key === 'Space') return event.key === ' ' && event.shiftKey === wantsShift
   if (key === 'digit') {
     const match = /^Digit([1-9])$/.exec(event.code) ?? (!event.code ? /^([1-9])$/.exec(event.key) : null)
     return match ? Number(match[1]) : false
   }
-  if (codeKeys[key]) {
-    const physical = event.code ? codeKeys[key].includes(event.code) : codeFallback[key].includes(event.key)
-    return physical && (wantsShift || !event.shiftKey || key === 'Equal')
+  if (Object.hasOwn(codeKeys, key)) {
+    const physical = event.code ? codeKeys[key].includes(event.code) : (codeFallback[key]?.includes(event.key) ?? key === 'Digit' + event.key)
+    return physical && (wantsShift === event.shiftKey || key === 'Equal')
   }
   if (/^[a-z]$/.test(key)) return event.key.toLowerCase() === key && event.shiftKey === wantsShift
-  if (key.length === 1) return event.key === key
+  if (key.length === 1) return event.key.toLowerCase() === key
   return event.key === key && event.shiftKey === wantsShift
 }
 
@@ -270,15 +315,20 @@ export const pendingSequence = ref<string>()
 export const sequenceHint = ref(false)
 let hintTimer: ReturnType<typeof setTimeout> | undefined
 
+let expiry: ReturnType<typeof setTimeout> | undefined
+
 export function cancelSequence() {
+  clearTimeout(expiry)
   clearTimeout(hintTimer)
   pendingSequence.value = undefined
   sequenceHint.value = false
 }
 
 function startSequence(first: string) {
+  cancelSequence()
   pendingSequence.value = first
-  clearTimeout(hintTimer)
+  expiry = setTimeout(cancelSequence, sequenceDelay.value)
+  if (!controls.value.hints) return
   hintTimer = setTimeout(() => { if (pendingSequence.value) sequenceHint.value = true }, 400)
 }
 
@@ -291,12 +341,22 @@ export const lastInput = ref<'keyboard' | 'pointer'>('pointer')
 function handle(event: KeyboardEvent) {
   if (event.isComposing || event.key === 'Dead' || event.defaultPrevented) return
   if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return
-  if (suspended.value) return
+  if (suspended.value || !controls.value.keyboard) return
+  if (!pendingSequence.value && event.target instanceof Element && event.target.closest('button, a, [role=radio]') &&
+      (event.key === ' ' || event.key === 'Enter') && !event.ctrlKey && !event.metaKey && !event.altKey) return
   const field = inField(event.target)
   const live = [...bindings.value].reverse().filter((binding) => (!field || binding.inFields) && (binding.when?.() ?? true))
 
   const first = pendingSequence.value
   if (first) {
+    if (field) {
+      cancelSequence()
+      return
+    }
+    if (event.repeat) {
+      event.preventDefault()
+      return
+    }
     cancelSequence()
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -314,7 +374,7 @@ function handle(event: KeyboardEvent) {
       }
     }
     // Space or the palette key turns the Go to hint into the full palette.
-    if (event.key === ' ' || strokeMatches('mod+k', event) !== false) paletteRequest.value = 'palette'
+    if (event.key === ' ' || shortcut('palette').keys.some(key => strokeMatches(key, event) !== false)) paletteRequest.value = 'palette'
     // Any other key ends the sequence without acting.
     event.preventDefault()
     return
@@ -347,7 +407,10 @@ export function installShortcuts() {
     if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) lastInput.value = 'keyboard'
     handle(event)
   })
-  window.addEventListener('pointerdown', () => { lastInput.value = 'pointer' }, { capture: true, passive: true })
+  window.addEventListener('pointerdown', () => {
+    lastInput.value = 'pointer'
+    cancelSequence()
+  }, { capture: true, passive: true })
   window.addEventListener('blur', cancelSequence)
 }
 
@@ -366,6 +429,4 @@ export function nothingFocused() {
   return !active || active === document.body || active === document.documentElement
 }
 
-export function reducedMotion() {
-  return matchMedia('(prefers-reduced-motion: reduce)').matches
-}
+export { reduceMotion as reducedMotion } from '@/modules/interfaceSettings'

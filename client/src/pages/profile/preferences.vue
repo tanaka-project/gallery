@@ -6,33 +6,34 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { preferenceSection, sections } from '@/modules/settingsNavigation'
+import { computed, defineAsyncComponent, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 
+const InterfaceSettings = defineAsyncComponent(() => import('@/components/interfaceSettings.vue'))
+const ViewerSettings = defineAsyncComponent(() => import('@/components/viewerSettings.vue'))
+const ContentSettings = defineAsyncComponent(() => import('@/components/contentSettings.vue'))
+const PrivacySettings = defineAsyncComponent(() => import('@/components/privacySettings.vue'))
+const BoardSettings = defineAsyncComponent(() => import('@/components/boardSettings.vue'))
+const OfflineSettings = defineAsyncComponent(() => import('@/components/offlineSettings.vue'))
+const ControlsSettings = defineAsyncComponent(() => import('@/components/controlsSettings.vue'))
+
 const route = useRoute()
 const compact = useMediaQuery('(max-width: 1024px)')
-const sections = [
-  { hash: '#viewer', label: 'Post viewer', icon: 'page-posts' },
-  { hash: '#boards', label: 'Boards & accounts', icon: 'page-boards' },
-  { hash: '#offline', label: 'Offline', icon: 'page-storage' }
-]
-const selected = computed(() => sections.find(item => item.hash === route.hash))
+const selected = computed(() => preferenceSection(route.hash))
 const current = computed(() => selected.value ?? sections[0])
+watch(selected, () => {
+  if (compact.value) window.scrollTo({ top: 0, behavior: 'instant' })
+})
 </script>
 
 <template>
   <article class="page page-wide preferences">
     <header class="page-header">
-      <RouterLink v-if="compact && selected" class="back-link" :to="{ name: 'profile/preference' }">
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M11 3 5 9l6 6" />
-        </svg>
-        Preferences
-      </RouterLink>
-      <h1 v-else class="page-title grad-type">Preferences</h1>
+      <h1 class="page-title grad-type">{{ compact && selected ? selected.label : 'Preferences' }}</h1>
     </header>
-    <nav v-if="!compact || !selected" aria-label="Preferences" data-spotlight>
+    <nav v-if="!compact || !selected" v-thumb:sun-start="'[aria-current]'" aria-label="Preferences" data-spotlight>
       <RouterLink v-for="item in sections" :key="item.hash" class="nav-link" active-class="" exact-active-class=""
         :to="{ name: 'profile/preference', hash: item.hash }"
         :aria-current="!compact && current === item ? 'location' : undefined">
@@ -41,7 +42,11 @@ const current = computed(() => selected.value ?? sections[0])
       </RouterLink>
     </nav>
     <div v-if="!compact || selected" class="content">
-      <ViewerSettings v-if="current.hash === '#viewer'" />
+      <InterfaceSettings v-if="current.hash === '#interface'" />
+      <ControlsSettings v-else-if="current.hash === '#controls'" />
+      <ViewerSettings v-else-if="current.hash === '#viewer'" />
+      <ContentSettings v-else-if="current.hash === '#content'" />
+      <PrivacySettings v-else-if="current.hash === '#privacy'" />
       <BoardSettings v-else-if="current.hash === '#boards'" />
       <OfflineSettings v-else />
     </div>
@@ -51,33 +56,51 @@ const current = computed(() => selected.value ?? sections[0])
 <style scoped>
 .preferences {
   display: grid;
-  grid-template-columns: 14rem minmax(0, 1fr);
-  column-gap: 2rem;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  column-gap: var(--space-6);
   align-items: start;
 }
+.content > :is(#boards, #offline, .preferences-panel) { max-width: 48rem; }
 .page-header { grid-column: 1 / -1; }
 nav {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--space-1);
   position: sticky;
   top: calc(var(--header-height) + 1rem);
 }
 .nav-link {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding-inline: 0.8rem;
+  gap: var(--space-3);
+  /* Room at the start for the sun of the current section */
+  padding-inline: 1.6rem 0.8rem;
   min-height: var(--size-l);
   font-weight: 700;
   border-radius: 999px;
 }
-.nav-link[aria-current] { color: hsl(var(--primary-light)); }
 .icon { width: 1.4rem; height: 1.4rem; }
-.content > :is(#boards, #offline) { max-width: 40rem; }
+/* The sun identifies the section beside the menu. Keep its heading for
+   screen readers and leave nested dialog and card headings visible. */
+@media (width > 1024px) {
+  .content > section :deep(> .section-title),
+  .content > section :deep(> .page-title-row > .section-title) {
+    position: absolute;
+    clip-path: inset(50%);
+    margin: 0;
+  }
+  .content > section :deep(> .page-title-row),
+  .content > section :deep(> .section-title + :is(h3, .panel)) {
+    margin-top: var(--space-2);
+  }
+}
+
 @media (max-width: 1024px) {
+  .content > section :deep(> .section-title),
+  .content > section :deep(> .page-title-row > .section-title) { display: none; }
+  .content > section :deep(> .page-title-row),
+  .content > section :deep(> .section-title + :is(h3, .panel)) { margin-top: 0; }
   .preferences { grid-template-columns: minmax(0, 1fr); }
-  nav { position: static; }
-  .nav-link { min-height: 3.25rem; font-size: 1.1rem; }
-  .back-link { min-height: 2.75rem; }
+  nav { position: relative; top: 0; }
+  .nav-link { min-height: 3.25rem; font-size: var(--type-heading); }
 }
 </style>
