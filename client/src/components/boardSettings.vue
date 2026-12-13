@@ -316,7 +316,7 @@ function importedText(count: number) {
 .key-permissions dd {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: var(--space-1);
   margin: 0;
 }
 
@@ -332,7 +332,7 @@ function importedText(count: number) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
 .board-form h3 {

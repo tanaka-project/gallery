@@ -294,7 +294,7 @@ async function unlock() {
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  gap: 0.15rem;
+  gap: var(--space-1);
   margin-block-start: var(--space-2);
   color: hsl(var(--link));
   font-weight: 700;

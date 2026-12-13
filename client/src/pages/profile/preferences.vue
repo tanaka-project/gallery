@@ -65,7 +65,7 @@ const current = computed(() => selected.value ?? sections[0])
 .page-header { grid-column: 1 / -1; }
 nav {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--space-1);
   position: sticky;
   top: calc(var(--header-height) + 1rem);
 }

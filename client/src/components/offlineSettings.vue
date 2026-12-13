@@ -120,7 +120,7 @@ async function clearAll() {
 
 .offline-mode > span {
   display: grid;
-  gap: 0.2rem;
+  /* Lines of one item: the leading spaces them, not a gap */
 }
 
 .offline-budget {

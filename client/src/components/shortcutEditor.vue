@@ -257,7 +257,7 @@ h3 { font-size: var(--type-heading); margin: 0; }
   justify-content: space-between;
   flex-wrap: wrap;
   padding: 0.5rem 0.6rem 0.5rem 0.9rem;
-  gap: 0.35rem var(--space-4);
+  gap: var(--space-2) var(--space-4);
   font-size: var(--type-control-l);
   font-weight: 700;
 }

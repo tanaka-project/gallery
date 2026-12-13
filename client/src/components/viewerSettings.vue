@@ -277,6 +277,8 @@ h3:not(:first-child) { margin-top: 0.75rem; }
 }
 .stage span { top: 0.65rem; left: 0.65rem; }
 .stage small { bottom: 0.65rem; right: 0.65rem; }
+/* The preview is a miniature drawing of the post page, scaled down: its
+   gaps are part of the drawing, not the spacing scale. */
 .column {
   width: max(6.25rem, var(--column));
   display: grid;
