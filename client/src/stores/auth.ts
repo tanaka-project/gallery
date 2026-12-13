@@ -3,6 +3,7 @@ import { isNetworkFailure, tanakaRequest } from '@/modules/tanakaApi'
 import { lockVault, unlockVault } from '@/modules/vault'
 import { dbDelete, dbGet, dbPut, stores } from '@/modules/offlineDb'
 import { offlineStatus } from '@/modules/offlineStatus'
+import { withConfirmation } from '@/modules/confirmIdentity'
 import type { Credentials } from '@/types/common'
 
 export interface User {
@@ -103,11 +104,23 @@ export const useAuthStore = defineStore('auth', {
       await tanakaRequest(accountPath + '/confirm-password', 'POST', { password }, this.csrfToken)
       await unlockVault(this.user.id, password, this.csrfToken).catch(() => {})
     },
-    /** Confirms the password with the server, then unlocks board accounts on this device. */
+    /**
+     * Unlocks board accounts with the vault password. Until it is changed,
+     * that is the Tanaka password, which the server also takes as a recent
+     * proof, needed when this unlock creates or migrates the vault.
+     */
     async unlockBoardAccounts(password: string) {
       if (!this.user) throw new Error('Sign in first.')
-      await tanakaRequest(accountPath + '/confirm-password', 'POST', { password }, this.csrfToken)
+      if (this.user.hasPassword) {
+        await tanakaRequest(accountPath + '/confirm-password', 'POST', { password }, this.csrfToken).catch(() => {})
+      }
       await unlockVault(this.user.id, password, this.csrfToken)
+    },
+    /** Removes the login password; passkeys sign in from now on. */
+    async removePassword() {
+      const session = await withConfirmation(() =>
+        tanakaRequest<AccountSession>(accountPath + '/password', 'DELETE', undefined, this.csrfToken))
+      this.$patch({ ...session, loaded: true })
     },
     async logout() {
       const user = this.user?.id

@@ -875,6 +875,27 @@ not after a lock (simulated, no authenticator).
 Safari and Chromium on localhost, and on a physical iPhone on staging.
 Each device unlocks once after the update, since a v1 key is not restored.
 
+## Account security: no TOTP, removing the password, the vault password
+
+Step 9 of [security.md](security.md); TOTP (step 8) is deferred.
+
+**Implemented.** Preferences › Privacy & security › Passwords. "Remove" the
+login password once a passkey signs in and opens board accounts; the server
+refuses otherwise and says why. Removal signs other devices out and keeps
+this one signed in. "Set" or "Change" the vault password, which only opens
+board accounts. A passkey that alone opens the vault cannot be removed.
+
+**Verified.** `go test ./...` on the Neon `dev` branch
+(`TestRemoveLoginPassword`): refused without a passkey and while only the
+password opens the vault; a vault password is replaced only on request;
+after a passkey wrap the password goes, this device stays signed in, the
+other is signed out, the password no longer signs in and its wrap is gone;
+the only passkey and the only vault-opening passkey stay; the passkey still
+signs in. `npm run typecheck` and `npm run build` pass.
+
+**Open.** In a browser: remove the password, change the vault password and
+unlock with it, and a passkey-only account setting a vault password.
+
 ## Account security: recovery codes and passkey-only accounts
 
 Step 7 of [security.md](security.md).

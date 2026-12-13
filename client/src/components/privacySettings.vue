@@ -2,6 +2,7 @@
 import DeviceSessions from '@/components/deviceSessions.vue'
 import PasskeySettings from '@/components/passkeySettings.vue'
 import RecoverySettings from '@/components/recoverySettings.vue'
+import PasswordSettings from '@/components/passwordSettings.vue'
 import { historySettings } from '@/modules/activity'
 import { lockVault, requestUnlock, vaultState } from '@/modules/vault'
 import { useAuthStore } from '@/stores/auth'
@@ -32,6 +33,9 @@ const auth = useAuthStore()
     </PreferencePanel>
     <PreferencePanel v-if="auth.user" title="Passkeys">
       <PasskeySettings />
+    </PreferencePanel>
+    <PreferencePanel v-if="auth.user" title="Passwords">
+      <PasswordSettings />
     </PreferencePanel>
     <PreferencePanel v-if="auth.user" title="Recovery codes">
       <RecoverySettings />

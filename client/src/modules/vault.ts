@@ -229,6 +229,22 @@ export async function unlockVault(user: number, password: string, csrfToken: str
   }
 }
 
+/** Whether the account's vault has a password, which then also unlocks it. */
+export async function vaultHasPassword() {
+  return (await readRecord()).wraps.some((wrap) => wrap.kind === 'password')
+}
+
+/**
+ * Sets the vault password, replacing any earlier one. It only opens the
+ * vault; it never signs in. Needs the DEK at hand.
+ */
+export async function setVaultPassword(user: number, password: string, csrfToken: string) {
+  if (rawKey?.user !== user) throw new VaultLockedError()
+  const salt = encode(crypto.getRandomValues(new Uint8Array(16)))
+  const wrapped = await sealBytes(await passwordKey(password, salt, iterations), rawKey.bytes, passwordContext(user))
+  await tanakaRequest(vaultPath + '/wraps', 'POST', { kind: 'password', replace: true, params: JSON.stringify({ salt, iterations }), wrapped }, csrfToken)
+}
+
 /** Opens the vault with a passkey's PRF output, when that passkey has a wrap. */
 export async function unlockVaultWithPasskey(user: number, credential: string, output: BufferSource) {
   const wrap = (await readRecord()).wraps.find((wrap) => wrap.kind === 'prf' && wrap.credential === credential)

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { springEnter } from '@/modules/motion'
-import { unlockRequest } from '@/modules/vault'
+import { unlockRequest, vaultHasPassword } from '@/modules/vault'
 import { confirmRequest } from '@/modules/confirmIdentity'
 import { canUsePasskeys, confirmWithPasskey, listPasskeys, unlockWithPasskey } from '@/modules/passkeys'
 import { useAuthStore } from '@/stores/auth'
@@ -16,14 +16,17 @@ const password = ref('')
 const pending = ref(false)
 const error = ref('')
 const mode = ref<'unlock' | 'confirm'>('unlock')
-// An account made with a passkey alone has no password to enter.
-const withPassword = computed(() => auth.user?.hasPassword !== false)
+// Confirming takes the login password; unlocking, the vault password, which
+// an account without a login password may still have.
+const vaultPassword = ref(false)
+const withPassword = computed(() => mode.value === 'confirm' ? auth.user?.hasPassword !== false : auth.user?.hasPassword !== false || vaultPassword.value)
 // A confirmation accepts any of the account's passkeys; unlocking, one that
 // has a vault wrap.
 const passkey = ref(false)
 
 async function offerPasskey(next: 'unlock' | 'confirm') {
   passkey.value = false
+  if (next === 'unlock') vaultPassword.value = await vaultHasPassword().catch(() => false)
   if (!await canUsePasskeys()) return
   const passkeys = await listPasskeys().catch(() => [])
   passkey.value = next === 'confirm' ? passkeys.length > 0 : passkeys.some((passkey) => passkey.unlocks)
@@ -105,14 +108,14 @@ async function submit() {
         <p>
           Your board API keys and passwords are encrypted in your browser,
           so not even the Tanaka server can read them.
-          <template v-if="withPassword">Enter your <strong>Tanaka</strong> password{{ passkey ? ' or use a passkey' : '' }} to use them here.</template>
+          <template v-if="withPassword">Enter your vault password{{ passkey ? ' or use a passkey' : '' }} to use them here. Unless you set another, it is your <strong>Tanaka</strong> password.</template>
           <template v-else-if="passkey">Use a passkey to open them here.</template>
           <template v-else>No passkey on this account opens them yet. Sign out and use a recovery code, or open them on a device where they are unlocked.</template>
         </p>
       </template>
       <input v-if="auth.user?.email" class="visually-hidden" type="email" autocomplete="username" :value="auth.user?.email" tabindex="-1" aria-hidden="true" readonly>
       <label v-if="withPassword" class="field">
-        Tanaka password
+        {{ mode === 'confirm' ? 'Tanaka password' : 'Vault password' }}
         <input ref="field" v-model="password" type="password" autocomplete="current-password" required :disabled="pending">
       </label>
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>

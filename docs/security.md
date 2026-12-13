@@ -427,12 +427,25 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
    - Done when tests cover a replayed step, clock drift of ±1 step, the
      throttle, an expired `pending`, the attempt limit, and a remember cookie
      issued only after the second step.
-9. **Vault password and removing the login password**
+9. **Vault password and removing the login password**. *Implemented on
+   `account-security`; browser checks open.*
    - Add or change the vault password independently of sign-in.
    - Remove the login password, under the lockout guards and with
      `credentialsChanged`.
    - Done when tests show the guard refuses the last sign-in method and the
      last vault wrapper.
+   - As built: `DELETE /tanaka-api/account/password` (`recentAuth`,
+     `server/password.go`) needs a passkey, and, when the account has a
+     vault, a passkey wrap (`prf`); a v1 vault must migrate first. It clears
+     the hash and the password wrap in one transaction, signs the other
+     devices out and signs this one in again, since the session fingerprint
+     changes with the hash. A passkey whose wrap is the vault's only opener
+     besides recovery codes cannot be removed.
+   - The vault password starts as the login password (the first unlock
+     wraps the DEK with it) and changes on its own: `POST
+     /profile/vault/wraps` with `replace: true` replaces the password wrap.
+     The unlock dialog asks for the vault password; confirming identity
+     still asks for the login password.
 10. **Mail**
     - Choose a provider and configure `mail`.
     - Email verification, then password reset. A reset does not restore the
