@@ -175,7 +175,7 @@ const DTextBody = () => blocks(props.blocks)
   color: hsl(var(--text-muted));
 }
 .dtext :deep(details) { display: grid; gap: var(--space-2); }
-.dtext :deep(summary) { cursor: pointer; font-weight: 700; color: hsl(var(--text-muted)); }
+.dtext :deep(summary) { font-weight: 700; color: hsl(var(--text-muted)); }
 .dtext :deep(pre) {
   margin: 0;
   padding: 0.6rem 0.8rem;

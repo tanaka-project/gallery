@@ -39,5 +39,5 @@ ol { margin: 0; padding: 0; }
 li { display: flex; align-items: center; min-height: 2.85rem; font-weight: 700; font-size: var(--type-control-l); }
 li + li { border-top: 1px solid hsl(var(--line)); }
 li > :first-child { flex: 1; }
-label { min-height: 2.75rem; cursor: pointer; }
+label { min-height: 2.75rem; }
 </style>

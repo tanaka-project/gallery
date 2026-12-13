@@ -123,7 +123,20 @@ One family, Sora (variable, 400–800). Nine roles:
   A panel that mixes text and controls is fine; its text follows the two
   rules above.
 
-### Sizes
+### Cursors
+
+- **R** The cursor follows the line between a button that acts and a link
+  that goes. Links take the hand: inline links, tag names, rows and tiles
+  that navigate, Original file. Every control keeps the default arrow:
+  buttons, switches, segmented, radios, checkboxes, triggers, selects,
+  summaries. A control shows it can be pressed by lighting up, not by the
+  hand.
+- **R** A special cursor only where it says more: the stage's zoom, pan and
+  dial cursors, `col-resize` on the column handle, `grab` and `grabbing` on
+  the slider. A disabled control keeps the arrow, not `not-allowed`; its look
+  already says it is off.
+
+## Sizes
 
 | Token | Value | Use |
 |---|---|---|

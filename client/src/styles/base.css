@@ -64,7 +64,6 @@ a:where(:not([class])):hover {
 
 button {
   font: inherit;
-  cursor: pointer;
 }
 
 button:disabled {
@@ -107,7 +106,6 @@ button:disabled {
 
 :where(select) {
   appearance: none;
-  cursor: pointer;
 }
 
 /* A select picks rather than takes typing, so it is a trigger (design
@@ -172,7 +170,6 @@ button:disabled {
   background: var(--tick) center / 0 no-repeat, linear-gradient(var(--fill-track), var(--fill-track));
   /* Pressed in, with a light rim so an empty box reads on a dark page. */
   box-shadow: var(--sunk), inset 0 0 0 1.5px hsl(var(--neutral-light) / 22%);
-  cursor: pointer;
   transition: background-size var(--dur-spring) var(--ease-spring), box-shadow var(--dur-snap);
 }
 
@@ -215,7 +212,6 @@ button:disabled {
   gap: var(--space-3);
   min-height: 2.75rem;
   font-size: var(--type-body);
-  cursor: pointer;
 }
 
 :where(input[type='range']) {
@@ -803,7 +799,6 @@ details[open] > summary > .chevron {
 /* A summary is a trigger: no native marker, the chevron instead. */
 summary {
   list-style: none;
-  cursor: pointer;
 }
 
 summary::-webkit-details-marker {

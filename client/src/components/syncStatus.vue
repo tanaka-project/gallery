@@ -47,7 +47,6 @@ const label = computed(() => `Connection and sync: ${syncHeadline(syncState.valu
   border-radius: 50%;
   background: none;
   color: var(--sync-tone);
-  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 

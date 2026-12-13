@@ -366,7 +366,6 @@ function cancel(event: Event) {
   gap: var(--space-2);
   padding: 0.3rem 0.65rem;
   border-radius: calc(var(--radius-m) - var(--space-2));
-  cursor: pointer;
 }
 .palette-row.is-unavailable {
   color: hsl(var(--text-muted));

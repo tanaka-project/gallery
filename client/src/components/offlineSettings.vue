@@ -115,7 +115,6 @@ async function clearAll() {
   grid-template-columns: auto 1fr;
   gap: var(--space-3);
   align-items: start;
-  cursor: pointer;
 }
 
 .offline-mode > span {

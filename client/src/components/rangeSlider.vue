@@ -191,7 +191,8 @@ onBeforeUnmount(stop)
   border-radius: 999px;
   background: var(--fill-track);
   box-shadow: var(--sunk);
-  cursor: pointer;
+  /* Dragged, so it takes the grab cursors; a click on the track still jumps. */
+  cursor: grab;
   touch-action: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -202,6 +203,10 @@ onBeforeUnmount(stop)
   content: '';
   position: absolute;
   inset: calc((2.75rem - var(--end)) / -2) 0;
+}
+
+.range-slider:active:not([aria-disabled='true']) {
+  cursor: grabbing;
 }
 
 .range-slider[aria-disabled='true'] {

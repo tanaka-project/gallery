@@ -165,7 +165,6 @@ const collapsed = computed(() => overflows.value && !expanded.value)
   padding: 0;
   border: 0;
   background: none;
-  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .commentary-less {

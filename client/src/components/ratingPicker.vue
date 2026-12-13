@@ -126,7 +126,6 @@ function onClick(rating: SearchRating) {
   padding: 0;
   border: 0;
   border-radius: 999px;
-  cursor: pointer;
 }
 
 .rating-toggle {

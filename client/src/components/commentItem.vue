@@ -197,7 +197,6 @@ const score = computed(() => comment.value.score ?? 0)
   padding: 0;
   border: 0;
   background: none;
-  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .comment-less { justify-self: start; margin-block-start: var(--space-1); }
