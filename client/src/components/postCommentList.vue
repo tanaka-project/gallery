@@ -128,7 +128,7 @@ const earlier = computed(() => total.value - shown.value.reduce((sum, thread) =>
 .comments-thread + .comments-thread { margin-block-start: 0.6rem; padding-block-start: 0.6rem; border-block-start: 1px solid hsl(var(--text-muted) / 10%); }
 .comments-replies {
   display: grid;
-  gap: 0.55rem;
+  gap: var(--space-2);
   margin-block-start: 0.5rem;
   padding-inline-start: 0.75rem;
   border-inline-start: 2px solid hsl(var(--compl) / 55%);

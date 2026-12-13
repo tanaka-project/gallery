@@ -122,7 +122,7 @@ defineExpose({ focus })
 </template>
 
 <style scoped>
-.composer { display: grid; gap: 0.45rem; margin-block-start: 0.8rem; }
+.composer { display: grid; gap: var(--space-1); margin-block-start: 0.8rem; }
 .composer-reply {
   display: inline-flex;
   align-items: center;

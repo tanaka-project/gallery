@@ -572,7 +572,7 @@ defineExpose({ show })
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
 }
-.artist { display: grid; gap: 0.6rem; margin-block-end: 1rem; }
+.artist { display: grid; gap: var(--space-3); margin-block-end: 1rem; }
 .artist-note, .artist-group { margin: 0; color: hsl(var(--text-muted)); font-size: var(--type-meta); }
 .artist-group strong { color: hsl(var(--neutral-light)); }
 .artist-links { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
@@ -590,7 +590,7 @@ defineExpose({ show })
 .artist-site { font-weight: 700; }
 .artist-handle { overflow: hidden; color: hsl(var(--text-muted)); text-overflow: ellipsis; white-space: nowrap; }
 .artist-links img { width: 0.9rem; height: 0.9rem; opacity: 0.6; }
-.artist-old { display: grid; gap: 0.4rem; }
+.artist-old { display: grid; gap: var(--space-2); }
 .artist-old summary { justify-self: start; }
 .artist-old .artist-links a { opacity: 0.7; }
 .wiki-status {

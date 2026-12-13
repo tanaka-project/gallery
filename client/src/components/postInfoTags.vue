@@ -66,7 +66,7 @@ a { color: inherit; }
 .tag-group + .tag-group { margin-block-start: 1rem; }
 .tag-group .tag-category-title { margin-block-end: 0.2rem; }
 .post-tags { margin: 0; }
-.post-tags li { display: flex; align-items: center; gap: 0.35rem; margin-block: 0.15rem; }
+.post-tags li { display: flex; align-items: center; gap: var(--space-2); margin-block: 0.15rem; }
 .post-tags .tag-name { flex: 1; min-width: 0; padding-block: 0.25rem; text-decoration: none; font-weight: 700; overflow-wrap: anywhere; }
 /* Wiki before the name, add and exclude after it: quiet beside the tag,
    clear on its row's hover. */

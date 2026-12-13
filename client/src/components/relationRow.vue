@@ -62,7 +62,7 @@ watch(() => props.signature, async () => {
 .cx-scroll::-webkit-scrollbar { display: none; }
 .cx-track {
   display: flex;
-  gap: 0.8rem;
+  gap: var(--space-3);
   width: max-content;
   margin: 0;
   padding: 0;

@@ -108,8 +108,8 @@ const factsLabel = computed(() => {
   margin-block-start: 0.75rem;
 }
 /* The glass pill keeps its width; the source gives way and loses the start of its domain. */
-.facts-pill { flex: none; gap: 0.9rem; padding-inline: 0.9rem 0.7rem; }
-.fact { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; }
+.facts-pill { flex: none; gap: var(--space-3); padding-inline: 0.9rem 0.7rem; }
+.fact { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 700; }
 .fact-score { color: var(--tag-character); }
 .fact-rating { --chip: var(--rating-safe); color: hsl(var(--chip)); }
 /* The button's icon rule would shrink the glyph to the text size. */
@@ -161,8 +161,8 @@ const factsLabel = computed(() => {
 .facts-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-block: 0.3rem; font-size: var(--type-body); }
 .facts-row dt { color: hsl(var(--text-muted)); font-weight: 600; }
 .facts-row dd { display: inline-flex; align-items: center; gap: var(--space-4); margin: 0; font-weight: 700; }
-.facts-row dd[class*='rating-'] { gap: 0.4rem; color: hsl(var(--chip, var(--rating-safe))); }
-.fact-up, .fact-down { display: inline-flex; align-items: center; gap: 0.3rem; }
+.facts-row dd[class*='rating-'] { gap: var(--space-2); color: hsl(var(--chip, var(--rating-safe))); }
+.fact-up, .fact-down { display: inline-flex; align-items: center; gap: var(--space-2); }
 .fact-up { color: var(--tag-character); }
 .fact-down { color: hsl(var(--primary-dark)); }
 html.reduce-motion .facts-detail, html.reduce-motion .facts-card, html.reduce-motion .facts-detail.is-open .facts-card { transition: none; }

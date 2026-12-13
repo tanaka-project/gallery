@@ -130,7 +130,7 @@ const score = computed(() => comment.value.score ?? 0)
 
 <style scoped>
 .comment { font-size: var(--type-body); line-height: 1.55; overflow-wrap: anywhere; }
-.comment-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.45rem; margin-block-end: 0.1rem; }
+.comment-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-2); margin-block-end: 0.1rem; }
 .comment-author { font-weight: 700; color: #fff; }
 /* Danbooru's level colours, in the app's tag colours. */
 .comment-author.level-gold { color: var(--tag-meta); }
@@ -143,13 +143,13 @@ const score = computed(() => comment.value.score ?? 0)
 .comment-meta {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.6rem;
+  gap: var(--space-2);
   margin-inline-start: auto;
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
   white-space: nowrap;
 }
-.comment-score { display: inline-flex; align-items: center; gap: 0.2rem; align-self: center; color: var(--tag-character); font-weight: 700; }
+.comment-score { display: inline-flex; align-items: center; gap: var(--space-1); align-self: center; color: var(--tag-character); font-weight: 700; }
 .comment-score.is-down { color: hsl(var(--primary-dark)); }
 .comment-mark {
   width: 0.85rem;

@@ -66,7 +66,7 @@ watch(() => props.post, async (value) => {
   color: var(--_ink);
   font-size: var(--type-body);
 }
-.status-card header { display: flex; align-items: baseline; gap: 0.45rem; }
+.status-card header { display: flex; align-items: baseline; gap: var(--space-2); }
 .status-card strong { color: hsl(var(--link)); font-size: var(--type-body); }
 .status-card time { color: hsl(var(--neutral-light)); font-size: var(--type-body); font-weight: 600; }
 .status-card p, .status-card .status-reason { margin: 0.3rem 0 0; }

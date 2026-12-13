@@ -153,10 +153,10 @@ const DTextBody = () => blocks(props.blocks)
 </template>
 
 <style scoped>
-.dtext { display: grid; gap: 0.6rem; line-height: 1.55; overflow-wrap: anywhere; }
+.dtext { display: grid; gap: var(--space-3); line-height: 1.55; overflow-wrap: anywhere; }
 .dtext :deep(p) { margin: 0; }
 .dtext :deep(.dtext-heading) { margin: 0.6rem 0 0; font-size: var(--type-heading); font-weight: 700; }
-.dtext :deep(ul) { display: grid; gap: 0.15rem; margin: 0; padding-inline-start: 1.1rem; }
+.dtext :deep(ul) { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: 1.1rem; }
 .dtext :deep(li::marker) { color: hsl(var(--primary-light)); }
 .dtext :deep(a) { text-underline-offset: 0.2em; }
 /* Links without a known tag category keep the link colour; the others take
@@ -184,15 +184,15 @@ const DTextBody = () => blocks(props.blocks)
   background: var(--fill-track);
   font-size: var(--type-meta);
 }
-.dtext :deep(.dtext-runs) { display: grid; gap: 0.6rem; }
+.dtext :deep(.dtext-runs) { display: grid; gap: var(--space-3); }
 .dtext :deep(.dtext-gallery) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  gap: var(--space-3) 0.6rem;
+  gap: var(--space-3);
   padding: 0;
   list-style: none;
 }
-.dtext :deep(.dtext-gallery li) { display: grid; align-content: start; gap: 0.3rem; min-width: 0; }
+.dtext :deep(.dtext-gallery li) { display: grid; align-content: start; gap: var(--space-1); min-width: 0; }
 .dtext :deep(.dtext-caption) { color: hsl(var(--text-muted)); font-size: var(--type-meta); line-height: 1.35; }
 .dtext :deep(.dtext-example) {
   border-radius: var(--radius-s);
@@ -209,7 +209,7 @@ const DTextBody = () => blocks(props.blocks)
   vertical-align: middle;
 }
 .dtext :deep(hr) { width: 100%; margin: 0.3rem 0; border: 0; border-top: 1px solid hsl(var(--neutral-light) / 18%); }
-.dtext :deep(.dtext-figure) { display: grid; gap: 0.3rem; width: min(100%, 12rem); margin: 0; }
+.dtext :deep(.dtext-figure) { display: grid; gap: var(--space-1); width: min(100%, 12rem); margin: 0; }
 .dtext :deep(.dtext-table) { max-width: 100%; overflow-x: auto; }
 .dtext :deep(table) { border-collapse: collapse; font-size: var(--type-body); }
 .dtext :deep(th), .dtext :deep(td) {
