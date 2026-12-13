@@ -233,8 +233,10 @@ consistency matters and leaves room for layouts that are one of a kind.
 
 ## Follow-ups
 
-- After the type roles (phase 1), some elements read a little oversized.
-  Review sizes once every phase is in (2026-12-12).
+- ~~After the type roles (phase 1), some elements read a little oversized.~~
+  Resolved on 2026-12-13: with every phase in, the sizes read in balance. Field
+  text stays visibly larger at 1rem, kept because a smaller size makes iOS zoom
+  in on focus.
 - The tag suggestion list shows a sharp copy of the content under it beside
   the blurred one ("Oldest" of the sort control, like a misted window). Seen
   by the user in Yab's Chromium tab at 100% on the MacBook display; not
