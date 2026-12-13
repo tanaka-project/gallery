@@ -22,7 +22,7 @@ const createdLabel = computed(() => props.createdAt ? new Date(props.createdAt).
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.9rem;
+  gap: var(--space-4);
 }
 .origin-board {
   display: inline-flex;

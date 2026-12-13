@@ -1580,7 +1580,7 @@ html.reduce-motion .dial-readout-enter-from, html.reduce-motion .dial-readout-le
 .post-info {
   display: flex;
   flex-direction: column;
-  gap: 1.75rem;
+  gap: var(--space-5);
   padding: 0.75rem 1.25rem 1rem;
   scroll-margin-top: calc(var(--safe-top) + 1rem);
 }

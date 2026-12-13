@@ -85,6 +85,9 @@ One family, Sora (variable, 400–800). Nine roles:
 | `--space-5` | 1.5rem | between groups |
 
 - **R** Gaps between controls come from this scale. No other values.
+- **R** Blocks stack by the scale too: rows of controls `--space-3` apart
+  (a compact list of switches `--space-2`), blocks inside a card or panel
+  `--space-4`, groups and sections `--space-5`.
 - **R** A glyph and its label inside a control (an icon and text, an avatar
   and a name) are `--space-2` apart, the same as neighbouring controls.
 - **R** Lines of one item (a row's title over its meta, a label over its

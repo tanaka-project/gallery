@@ -260,7 +260,7 @@ function onClick(rating: SearchRating) {
 
 .rating-options {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--space-2);
   padding-block-start: 0.5rem;
   opacity: 0;
   transform: translateY(-0.3rem);

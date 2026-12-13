@@ -440,7 +440,7 @@ useShortcuts({
 }
 .gallery-settings {
   display: grid;
-  gap: 1.1rem;
+  gap: var(--space-4);
   color: hsl(var(--neutral-light));
 }
 .gallery-results { position: relative; overflow-anchor: none; }

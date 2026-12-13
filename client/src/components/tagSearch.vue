@@ -750,7 +750,7 @@ async function search() {
 .tag-search {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.625rem;
+  gap: var(--space-3);
   color: hsl(var(--neutral-light));
   width: 100%;
 }
@@ -792,7 +792,7 @@ async function search() {
 
 .search-group {
   display: grid;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
 .group-title {

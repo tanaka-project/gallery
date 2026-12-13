@@ -26,7 +26,7 @@ watchPostEffect(() => {
 .setting-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.8rem var(--space-4);
+  gap: var(--space-3) var(--space-4);
   align-items: center;
   justify-content: space-between;
   padding: 1rem;

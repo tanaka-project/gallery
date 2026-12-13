@@ -188,7 +188,7 @@ const id = useId()
   gap: var(--space-5);
   align-items: start;
 }
-.card { display: grid; gap: 1.25rem; }
+.card { display: grid; gap: var(--space-4); }
 /* Seven panels do not fit a narrow card: the selector scrolls sideways inside
    its track, and an edge that hides more fades inside the track (a
    scroll-driven mask; without overflow the timeline is inactive and nothing
@@ -224,11 +224,11 @@ const id = useId()
 .chip { padding-inline: 0.75rem; min-height: var(--size-s); }
 h3 { margin: 0; font-size: var(--type-heading); }
 .segmented button { text-transform: capitalize; padding-inline: 0.4rem; }
-.stack { gap: 0.65rem; }
+.stack { gap: var(--space-3); }
 h3:not(:first-child) { margin-top: 0.75rem; }
 .preview {
   display: flex;
-  gap: 0.65rem;
+  gap: var(--space-3);
   padding: 0.65rem;
   border-radius: calc(var(--radius-s) + 0.65rem);
   background: var(--fill-track);

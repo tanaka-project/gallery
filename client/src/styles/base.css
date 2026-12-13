@@ -1102,7 +1102,7 @@ summary::-webkit-details-marker {
 
 .stack {
   display: grid;
-  gap: 0.9rem;
+  gap: var(--space-4);
 }
 
 .row {

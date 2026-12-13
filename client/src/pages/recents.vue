@@ -132,7 +132,7 @@ onActivated(async () => {
   --tile-lift-scale: 1.75;
   --tile-lift-shadow: hsl(226deg 40% 3% / 85%);
   display: grid;
-  gap: 1.75rem;
+  gap: var(--space-5);
 }
 
 .recent-searches .list-main time {

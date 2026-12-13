@@ -104,7 +104,7 @@ const factsLabel = computed(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.9rem;
+  gap: var(--space-4);
   margin-block-start: 0.75rem;
 }
 /* The glass pill keeps its width; the source gives way and loses the start of its domain. */

@@ -87,7 +87,7 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
 <style scoped>
 .gallery-appearance {
   display: grid;
-  gap: 0.9rem;
+  gap: var(--space-4);
 }
 
 .appearance-size {
