@@ -1,0 +1,319 @@
+# Tanaka account security
+
+This document is the plan for passkeys, two-factor sign-in and the related
+work on the vault, sessions and board credentials. Work through it from top to
+bottom. Each step lists its scope and its acceptance criteria. When a step
+ships, mark it done in the [Plan](#plan) and record the observed behavior and
+verification in [technical-notes.md](technical-notes.md), as AGENTS.md asks.
+If a step changes a decision recorded here, update this document first.
+
+Every write to a board is tested on Testbooru first, and each test write needs
+the user's approval.
+
+## Decisions
+
+- **Passkeys are the preferred sign-in.** An account can be created with a
+  passkey alone, choosing a display name, or with an email and password as it
+  is today. Tanaka offers passkeys first.
+- **The board vault is unlocked by any of several wrappers.** A random data key
+  (DEK) encrypts board secrets. A wrapper encrypts the DEK, and there can be one
+  for each unlock method: a vault password, each PRF-capable passkey, and each
+  recovery code. The server stores only the wrapped DEKs and cannot open any of
+  them.
+- **The vault password is separate from the login password.** If a passkey or
+  its provider does not support PRF, a passwordless user adds a vault password.
+  It wraps the DEK only. The server never checks it and it cannot be used to
+  sign in, so adding it does not weaken a passwordless account. When an
+  account is created with a password, that password also becomes the account's
+  first vault password, as it is today. Each still has its own wrapper.
+- **Removing the password is optional.** A user who signed up with a password
+  and now has a PRF passkey can remove the login password, and the vault
+  password with it, to make the account passwordless.
+- **Lockout guards.** The server refuses to remove the last sign-in method
+  (password or passkey), and the last vault wrapper other than a recovery
+  code. It enforces this from its records of which wrappers exist; it cannot
+  check the cryptography itself.
+- **Recovery codes are mandatory for passkey-only accounts.** Such an account
+  has no email, so recovery codes are its only recovery path. Each code also
+  wraps the DEK, so a recovery restores the vault as well as the account.
+- **TOTP is a second factor for password sign-in only.** A passkey sign-in
+  with user verification is already strong and skips TOTP.
+- **HTTP boards stay allowed, at the user's own risk.** Connecting an account
+  on an `http://` board shows a one-time warning that the password or key
+  travels unencrypted.
+- **Board credentials in URLs.** The board receives these credentials anyway.
+  A query string mostly exposes them to logs along the way and to the client's
+  own surfaces. Writes move the credentials into a form body. Reads keep them
+  in the query because of CORS (Danbooru's Cloudflare protection rules out the
+  relay), and an audit makes sure those URLs never leak (see step 3).
+
+## Findings in the current code
+
+These were found on 2026-12-13 against `neoslop` at `d0f9fc1`. The plan
+addresses each one.
+
+| # | Finding | Where | Step |
+|---|---------|-------|------|
+| F1 | No proxy is trusted, so `X-Forwarded-*` is stripped. Behind Render's TLS termination, `SecureAuto` probably leaves the session cookie without `Secure` (not yet checked on production). | `server/main.go` `newApp`; framework `web/proxy.go`, `config.Secure` | 1 |
+| F2 | Throttles key on `r.IP()`, which is Render's proxy, so `login 10/min` is shared by all users. Limiters are in memory (`CACHE_STORE=memory`) and a deploy resets them. | `server/main.go` routes | 1 |
+| F3 | Neither sign-in nor `confirm-password` has a per-account throttle. | `server/main.go` | 1 |
+| F4 | The vault key is derived from the login password with PBKDF2, so a passkey sign-in cannot open it. | `client/src/modules/vault.ts` | 6 |
+| F5 | The 400-day remember cookie starts a session straight from `guard.load`. If 2FA were only checked in `loginAccount`, the cookie would skip it. | framework `auth/guard.go` | 4 |
+| F6 | No re-authentication window: `confirmPassword` answers `{confirmed: true}` and records nothing. | `server/accounts.go` | 4 |
+| F7 | No way to sign out other devices, change or reset the password, or verify an email. | — | 2, 11 |
+| F8 | The Danbooru `api_key` goes in the query string on every signed read and write. | `client/src/modules/boardAccounts.ts` `danbooruUrl`, `safebooru.ts` `DanbooruBoard.requestPath` | 3 |
+| F9 | The Moebooru `password_hash` goes in the query string, on the server and on the client. It is SHA-1 with the board's static salt, so it works like the password. | `server/board_accounts.go` `boardAccount.call`, `safebooru.ts` `MoebooruBoard.requestPath` | 3 |
+| F10 | The vault key stays in IndexedDB after the session expires or the server invalidates it. Only an explicit sign-out deletes it. | `client/src/modules/vault.ts`, `stores/auth.ts` | 2 |
+| F11 | Registration reveals whether an email is taken (409). | `server/accounts.go` | 11 |
+| F12 | HTTP boards send credentials in plaintext. | `validProfileBase`, CSP `connect-src http:` | 3 (warning) |
+
+Already in place: `auth.Login` regenerates the session ID. Session and
+remember cookies carry a fingerprint of the password hash, so a password change
+signs out other devices. The session payload is encrypted and SameSite=Lax.
+`http.CrossOriginProtection` and CSRF guard writes. The board proxy refuses
+private addresses after DNS resolution.
+
+## Server architecture
+
+### What Laravel Go provides (v0.2.0)
+
+- `auth.Validate[U](r, login, password)` checks a password without signing in.
+  It is meant for multi-step sign-in.
+- `auth.Login(r, user, remember)` signs in without a password. Passkey
+  sign-in, and the last step after TOTP, both use it.
+- `r.Session().DestroyOtherSessions(userID)` deletes the user's other rows in
+  `sessions`. The database store's `Write` with `Existing` only updates, so a
+  request that overlaps the deletion cannot bring a session back.
+- `auth.UpdatePassword` already signs out other sessions and remember cookies.
+- Password reset (`auth.SendResetLink`, `auth.ResetPassword`), email
+  verification (`auth.SendVerificationLink`, `auth.VerifyEmail`) and `mail`.
+
+It has no passkey or 2FA support. Tanaka adds:
+
+- `github.com/go-webauthn/webauthn` for ceremonies, challenges, sign counts
+  and backup flags (BE/BS).
+- `github.com/pquerna/otp` for TOTP.
+- `github.com/descope/virtualwebauthn` (or similar) in tests, so `go test`
+  runs whole ceremonies.
+
+PRF runs between the browser and the authenticator only. The server never
+sees its output. It records the client's report that PRF works, which affects
+the UX only and makes no security decision.
+
+### Data model
+
+All migrations are additive and run on the Neon `dev` branch first.
+
+- `users`
+  - `email` and `password` become nullable. A passkey-only account has
+    neither. Postgres allows several NULLs under the unique email index.
+  - `webauthn_handle` bytea, unique: 64 random bytes. The authenticator gets
+    this handle, never the user ID.
+  - `totp_secret` text, encrypted with `crypt` under APP_KEY, because the
+    server must read it. Also `totp_confirmed_at` timestamp, and
+    `totp_last_step` bigint, which refuses a code that was already used.
+- `webauthn_credentials`: `id`, `user_id` (cascade), `credential_id` bytea
+  unique, `public_key` bytea, `sign_count`, `aaguid`, `transports`,
+  `backup_eligible`, `backup_state`, `prf` bool, `name`, `created_at`,
+  `last_used_at`.
+- `recovery_codes`: `id`, `user_id` (cascade), `hash` (SHA-256 is enough,
+  because the codes carry 128 random bits), `used_at`.
+- `vault_wraps`: `id`, `user_id` (cascade), `kind` (`password` | `prf` |
+  `recovery`), `credential_id` or `recovery_code_id` (nullable, cascade),
+  `params` (salt, iterations, PRF salt), `wrapped` (an opaque blob). It
+  replaces `account_vaults` once every client has migrated.
+
+### State in the session
+
+The session uses the database driver and is encrypted, so ceremonies need no
+tables of their own.
+
+- `webauthn.ceremony` holds go-webauthn's `SessionData`: the challenge, its
+  kind and its expiry. A guest registration also keeps the chosen name and the
+  generated handle here. A session runs one ceremony at a time, and the value
+  is cleared on success or failure.
+- `login.pending` holds `{user_id, remember, since, attempts}`. It is set after
+  `auth.Validate` when the account has TOTP. It lasts 5 minutes and allows at
+  most 5 attempts. The second step (TOTP, a recovery code or a passkey) calls
+  `auth.Login(remember)`, so the remember cookie is issued only at that point.
+- `auth.confirmed_at` is the re-authentication stamp. Sign-in sets it, and so
+  does confirming a password, a passkey or a TOTP code. The middleware
+  `recentAuth(10 * time.Minute)` guards every route that changes credentials.
+
+### Sign-in flows
+
+- **Passkey**: a discoverable credential with `userVerification: required` →
+  `auth.Login`. It sets `auth.confirmed_at` and skips TOTP.
+- **Password**: `auth.Validate`. With TOTP, set `login.pending`. Without it,
+  call `auth.Login`.
+- **Register with a passkey**: the server creates the `users` row only after a
+  successful attestation, so an abandoned registration leaves no empty account.
+  Recovery codes are generated immediately after.
+- **Register with a password**: works as it does today, then offers to add a
+  passkey.
+
+### Invalidation
+
+There is one helper:
+
+```go
+// credentialsChanged signs out every other device and its remember cookie,
+// and keeps the current device signed in.
+func credentialsChanged(r *web.Request, user *User, remember bool) error
+// new remember_token in the database
+// + r.Session().DestroyOtherSessions(id)
+// + auth.Login(r, user, remember) to reissue this device's session and cookie
+```
+
+Call it when a passkey is removed, when TOTP is enabled or disabled, when a
+recovery code is used, when the password is removed, and on "Sign out other
+devices". Do not call it when a passkey is added. A password change already
+goes through `auth.UpdatePassword`.
+
+The framework's fingerprint is an HMAC of the `Password` field. Removing the
+password changes it from HMAC(hash) to HMAC(""), so the framework also signs
+out the current session; the final `auth.Login` covers that. For passwordless
+accounts the fingerprint never changes, so invalidation relies on
+`DestroyOtherSessions` and on rotating the remember token, not on the
+fingerprint. No separate security stamp is needed.
+
+### Throttles
+
+- Behind Render, set `m.Proxies` so that `r.IP()` is the client (F1/F2).
+- Sign-in: per IP as today, plus `.WithKey("login:" + email)`.
+- Second factor: `.WithKey("2fa:" + userID)`, together with the attempt count
+  in `login.pending`.
+- WebAuthn options endpoints: per IP, so a client cannot drain challenges.
+- A shared store (`CACHE_STORE=database` or Redis) keeps counters across
+  deploys. Decide this in step 1.
+
+### Relying party and hosts
+
+- The RP ID must be a domain; **an IP address is not allowed**. Passkeys work
+  on `localhost`, but LAN dev over `https://192.168.x.x` does not. Testing on a
+  phone needs a hostname, for example `tanaka.local` with an mkcert certificate,
+  or a tunnel.
+- The RP ID and the allowed origins come from configuration, following
+  `TANAKA_HOSTS` and `RENDER_EXTERNAL_HOSTNAME`.
+- A passkey created on the dev host does not work on production, and the
+  reverse is also true.
+
+## Client: vault v2
+
+- The DEK is a random AES-GCM key. When the vault is unlocked, the client keeps
+  it in memory and in IndexedDB, non-extractable, as it keeps the
+  password-derived key today.
+- Wrapping needs an extractable DEK for a moment: either when the DEK is
+  generated, or when another wrapper unwraps it in order to add a new wrapper.
+  `wrapKey`/`unwrapKey` with AES-KW, or AES-GCM with the context as AAD.
+  Immediately after, only the non-extractable copy is kept.
+- Wrapping keys:
+  - Vault password: PBKDF2-SHA256, 600,000 iterations, as today.
+  - PRF: `prf.eval.first = salt` (a constant per account, stored in `params`)
+    → HKDF → AES key.
+  - Recovery code: HKDF from the code, which already has full entropy.
+- The secret format becomes `v2` and keeps the same AAD `board:${user}:${board}`.
+- **Migration from v1.** On the next unlock with the password, the client:
+  1. generates the DEK,
+  2. writes its password wrapper,
+  3. decrypts every `board_connections.encrypted_key` with the old key,
+  4. re-seals them with the DEK and saves them.
+
+  The server keeps `account_vaults` until no v1 secret remains.
+- **Lock on lost session (F10).** When `GET /account` returns `user: null` for
+  a user who had been signed in on this device, the client calls `lockVault`
+  for that user.
+
+## Plan
+
+Each step can be merged on its own. The checks from AGENTS.md apply to every
+step: `npm run typecheck`, `npm run build` and `go test ./...`.
+
+1. **Proxy, cookie and throttles** (F1, F2, F3)
+   - `m.Proxies` for Render; `cfg.Session.Secure = SecureAlways` in production.
+   - Per-account throttles for sign-in and `confirm-password`; choose the
+     limiter store.
+   - Done when `curl -I` against production shows `Secure` on
+     `tanaka_session`, and a test shows two clients behind one proxy have
+     separate limits.
+2. **Sign out other devices, lock the vault on a lost session** (F7 in part,
+   F10)
+   - `credentialsChanged`, `POST /account/sessions/others`, and a list of
+     sessions from the `sessions` table (user agent, IP, last activity,
+     "this device") in the prepared Preferences section.
+   - The client locks the vault when the session is lost.
+   - Done when a test shows that after the request another session and its
+     remember cookie stop working while this one keeps going.
+3. **Board credentials** (F8, F9, F12)
+   - Danbooru writes (favorites, comments): `login`/`api_key` in a
+     `application/x-www-form-urlencoded` body.
+   - The server's Moebooru `/post/vote.json`: `password_hash` in the body.
+   - Check on Testbooru (with the user's approval for each write) that the
+     board accepts this.
+   - Try whether donmai.us answers a preflight for `Authorization: Basic` on
+     GET. If it does, move reads too. If not, record that here.
+   - Audit leaks of signed URLs: errors, logs and `console`, the service
+     worker cache, `offlineDb` and `postCache`.
+   - The `http://` board warning when connecting an account.
+4. **Multi-step sign-in and re-authentication** (F5, F6)
+   - Refactor `loginAccount` to `auth.Validate` + `auth.Login` and route it
+     through `login.pending` (no second factor yet).
+   - Add `auth.confirmed_at` and `recentAuth`.
+   - Split `confirm-password` so it sets the stamp only; the client still
+     unlocks the vault.
+   - Done when tests cover: an expired `pending`, the attempt limit, the
+     remember cookie issued only after the final step, and `recentAuth`
+     refusing an old stamp.
+5. **Passkeys** (server + client)
+   - `webauthn_credentials`, `webauthn_handle`, nullable `email`/`password`.
+   - Register a passkey with a name, add one to an existing account, sign in
+     with a discoverable credential, and rename or remove one (`recentAuth` +
+     `credentialsChanged`).
+   - The client sends the PRF hint.
+   - Done when go tests run every ceremony against a virtual authenticator,
+     and the client works on localhost in Safari and Chromium.
+6. **Vault v2** (F4)
+   - `vault_wraps`, the DEK, wrappers for the password and PRF, and the v1
+     migration.
+   - Unlock after a passkey sign-in through PRF. Without PRF, offer a vault
+     password.
+   - Done when one test account goes through password sign-in, migration,
+     passkey sign-in with PRF on another device, and opening the secrets.
+     Record a physical iPhone separately from simulation.
+7. **Recovery codes**
+   - Generate 10 codes after a passkey registration and on request
+     (`recentAuth`); each code wraps the DEK.
+   - Sign in with a code calls `credentialsChanged` and prompts for a new
+     passkey.
+   - Done when a test shows a used code fails a second time, and recovery
+     restores the vault.
+8. **TOTP**
+   - Enable it with a QR code and one confirming code, disable it with
+     `recentAuth`.
+   - A second step after the password, with a recovery code as the
+     alternative.
+   - Done when tests cover a replayed step, clock drift of ±1 step, and the
+     throttle.
+9. **Vault password and removing the login password**
+   - Add or change the vault password independently of sign-in.
+   - Remove the login password, under the lockout guards and with
+     `credentialsChanged`.
+   - Done when tests show the guard refuses the last sign-in method and the
+     last vault wrapper.
+10. **Mail**
+    - Choose a provider and configure `mail`.
+    - Email verification, then password reset. A reset does not restore the
+      vault unless a wrapper other than the password remains, and the UI says
+      so.
+11. **Cleanup** (F11)
+    - Registration that does not reveal a taken email (once verification is
+      in place).
+    - Remove `account_vaults` and v1 support after migration.
+
+## Open questions
+
+- Is the display name of a passkey-only account unique, or just a label?
+  Sign-in is usernameless, so uniqueness is not required.
+- Which dev hostname for passkeys on a phone: mkcert and `.local`, or a tunnel?
+- Where do throttle counters live: the database or Redis?
+- Which mail provider?

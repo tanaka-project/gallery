@@ -41,6 +41,9 @@
   constraint. Record the observed behavior, implementation, verification,
   and any remaining check. Mark simulated behavior and physical-device
   observations separately.
+- Follow [docs/security.md](docs/security.md) when changing sign-in, sessions,
+  the board vault or how board credentials are sent. It holds the security
+  decisions and the step-by-step plan for passkeys and two-factor sign-in.
 - Keep guest browsing available within each board's public access. Keep Tanaka
   account features on `/tanaka-api`, and pass account writes through the existing
   session and CSRF flow. Scope private records to the signed-in user and resolve
