@@ -1,4 +1,7 @@
 <script setup lang="ts">
+// The account popout lists Preferences right below, so it leaves out the
+// link to the offline settings.
+defineProps<{ settingsLink?: boolean }>()
 import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { offlineStatus, syncIssues, type SyncState } from '@/modules/offlineStatus'
@@ -158,7 +161,7 @@ async function unlock() {
           <span :style="{ scale: `${copying.share} 1` }" />
         </div>
       </template>
-      <RouterLink class="sync-settings-link" :to="{ name: 'profile/preference', hash: '#offline' }">
+      <RouterLink v-if="settingsLink !== false" class="sync-settings-link" :to="{ name: 'profile/preference', hash: '#offline' }">
         Offline settings
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
       </RouterLink>

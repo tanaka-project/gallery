@@ -30,13 +30,17 @@ const centres = ref<number[]>([])
 const hovered = ref(-1)
 let observer: ResizeObserver | undefined
 
-// The track runs from the first row's centre to the last's, a ball's height
-// longer; the ball sits on the selected row's centre.
+// The track runs from the first option's name to the last's, a ball's height
+// longer; the ball sits on the line of the selected option's name, not on the
+// middle of a row that also holds a description.
 function measure() {
   const rows = Array.from(list.value?.querySelectorAll<HTMLElement>(':scope > .radio-row') ?? [])
   if (!rows.length) return
   const size = list.value!.querySelector<HTMLElement>('.radio-track')!.offsetWidth
-  const centre = (row: HTMLElement) => row.offsetTop + row.offsetHeight / 2
+  const centre = (row: HTMLElement) => {
+    const name = row.querySelector<HTMLElement>('.radio-label')
+    return name ? row.offsetTop + name.offsetTop + name.offsetHeight / 2 : row.offsetTop + row.offsetHeight / 2
+  }
   const first = centre(rows[0])
   track.value = { top: first - size / 2, height: centre(rows[rows.length - 1]) - first + size }
   centres.value = rows.map((row) => centre(row) - first)

@@ -135,7 +135,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <div class="account-popout-avatar"><Avatar /></div>
         <h2 class="account-name grad-type">{{ authStore.username }}</h2>
         <p class="page-subtitle">{{ authStore.user?.email }}</p>
-        <SyncSummary class="account-sync" />
+        <SyncSummary class="account-sync" :settings-link="false" />
         <ProfilePreferences />
         <div class="account-actions">
           <RouterLink class="button button-quiet" to="/help">Help</RouterLink>
@@ -144,7 +144,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
       </section>
       <section v-else class="account-popout" aria-label="Connection">
-        <SyncSummary />
+        <SyncSummary :settings-link="false" />
         <ProfilePreferences />
         <RouterLink class="button button-primary button-block account-guest-signin" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
       </section>

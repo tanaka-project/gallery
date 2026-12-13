@@ -262,7 +262,8 @@ Which control fits which job. All are **D** unless marked **R**.
   for a description (offline mode, sort order). Size m for rows with a
   description, s for one-line options in a dense panel (the search sort). Rows are core rows; one
   vertical pill track runs along their start, and choosing slides a sunset
-  ball to that row. The rows are plain text, not lit rows: unchosen labels
+  ball to that row, on the line of the option's name rather than the
+  middle of the row; the track ends on the first and last names. The rows are plain text, not lit rows: unchosen labels
   are muted, the chosen one ink, and hovering a row shows where the ball
   would go: a small ghost ball glides out of the chosen one to that row. Built
   on real inputs through the label.
