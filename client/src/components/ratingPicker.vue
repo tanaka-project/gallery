@@ -55,7 +55,7 @@ function onClick(rating: SearchRating) {
         v-for="option in ratingOptions"
         :key="option.value"
         type="button"
-        class="rating-toggle"
+        class="button button-quiet rating-toggle"
         :class="[`is-${modeOf(option.value)}`, `rating-${option.value}`]"
         :aria-label="stateLabel(option.value)"
         :data-tip="stateLabel(option.value)"
@@ -69,7 +69,7 @@ function onClick(rating: SearchRating) {
       </button>
       <button
         type="button"
-        class="rating-expand"
+        class="button button-quiet rating-expand"
         :aria-expanded="open"
         :aria-controls="`${id}-list`"
         aria-label="All rating options"
@@ -105,6 +105,9 @@ function onClick(rating: SearchRating) {
   display: grid;
 }
 
+/* A track like the segmented control's: the toggles are core quiet buttons,
+   so hover, the spotlight spilling across the pill, ripple and press come
+   from the control core. */
 .rating-pill {
   display: flex;
   align-items: center;
@@ -112,6 +115,7 @@ function onClick(rating: SearchRating) {
   padding: 0.25rem;
   border-radius: 999px;
   background: var(--fill-track);
+  box-shadow: var(--sunk);
 }
 
 .rating-toggle,
@@ -122,10 +126,7 @@ function onClick(rating: SearchRating) {
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background-color: transparent;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: color var(--dur-snap) var(--ease-out-soft), background-color var(--dur-snap) var(--ease-out-soft);
 }
 
 .rating-toggle {
@@ -224,23 +225,17 @@ function onClick(rating: SearchRating) {
   bottom: 25%;
   width: 1px;
   background: hsl(var(--neutral-light) / 14%);
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 
+/* The divider would cut the chevron's hover fill, so it steps aside. */
 @media (hover: hover) {
-  .rating-toggle:hover,
-  .rating-expand:hover {
-    background-color: hsl(var(--neutral-light) / 10%);
-  }
+  .rating-expand:hover::before { opacity: 0; }
 }
-
-.rating-toggle:active,
-.rating-expand:active {
-  background-color: hsl(var(--neutral-light) / 16%);
-}
+.rating-expand:is(:active, [aria-expanded='true'])::before { opacity: 0; }
 
 .rating-toggle:focus-visible,
 .rating-expand:focus-visible {
-  outline: 2px solid hsl(var(--primary-light));
   outline-offset: -2px;
 }
 
