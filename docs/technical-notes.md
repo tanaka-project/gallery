@@ -188,9 +188,10 @@ separately with `crossOrigin = 'anonymous'`; the visible image keeps loading
 without it. A CDN that sends no `Access-Control-Allow-Origin` gets no glow.
 The gradients fade out on an eased falloff, and a separate grain layer
 (`--noise`, soft-light, like the sky) sits over the glow against banding.
-`/dev/controls` renders every control in every state and exists only in
-development builds. The proposal and decisions are in the "Tanaka Controls"
-artifact.
+The controls kitchen (`/kitchen/controls`) shows every control and its
+target; the binding rules are in docs/design-system.md and the decisions in
+docs/controls-review.md. (The older `/dev/controls` matrix was removed on
+2026-12-13.)
 
 **Verified.** Desktop in Yab against the dev server: the control matrix,
 gallery, search panel and post page; the spotlight reported full light on the
