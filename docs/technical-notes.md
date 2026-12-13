@@ -1007,7 +1007,11 @@ can now connect an account with a key.
 **Verified.** `go test ./...` with fixtures for a right and a wrong key and a
 vote signed by a key. `npm run typecheck` and `npm run build` pass.
 
-**Open.** A real key on Konachan, locally, where the server is not refused.
+Verified locally on Konachan (2026-12-13): connecting with an API key, a wrong
+key refused at once, and a favorite added and removed.
+
+**Open.** Moebooru accounts on boards that refuse Render's address cannot
+work from the Render deployment.
 
 ## Rating filter and universal activity
 
