@@ -282,8 +282,8 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
    - The client locks the vault when the session is lost.
    - Done when a test shows that after the request another session and its
      remember cookie stop working while this one keeps going.
-3. **Board credentials** (F8, F9, F12). *Implemented on `account-security`;
-   the Moebooru vote waits for the user's test.*
+3. **Board credentials** (F8, F9, F12). *Implemented on `account-security`,
+   verified on Testbooru and, locally, on Konachan.*
    - Danbooru keeps `login`/`api_key` in the query, writes included. Danbooru
      reads API credentials only from the query string or an `Authorization`
      header (`SessionLoader` uses `request.query_parameters`). With them in a
@@ -294,7 +294,8 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
      text quotes the whole URL.
    - Moebooru reads `params`, which merge the query and the form body
      (`ApplicationController`, `params[:login] && params[:password_hash]`).
-     Check the vote on a Moebooru board where the user has an account.
+     A favorite vote on Konachan with the password hash in the form body
+     works (locally; Konachan refuses Render's address).
    - `Authorization: Basic` on GET is not used. A cross-origin GET with the
      header needs a preflight, which carries no cookies and so cannot pass a
      Cloudflare challenge. A probe from a page on another origin (2026-12-13)

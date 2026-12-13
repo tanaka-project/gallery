@@ -774,7 +774,9 @@ JSON for danbooru and testbooru and was refused by safebooru. Account
 requests still go straight from the browser (see the decision in
 security.md).
 
-**Open.** A Moebooru favorite vote on a real board, with the user's approval.
+Verified (2026-12-13): favorites and comments on Testbooru with the
+credentials in the query, and a Konachan favorite vote with the form body,
+locally (Konachan refuses Render's address).
 
 ## Account security: confirming it's the owner
 
