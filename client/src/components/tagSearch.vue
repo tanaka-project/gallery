@@ -22,7 +22,6 @@ import clearIcon from '@/assets/search/clear.svg'
 import tagIcon from '@/assets/search/tag.svg'
 import criteriaIcon from '@/assets/search/criteria.svg'
 import sortingIcon from '@/assets/search/sorting.svg'
-import submitIcon from '@/assets/search/submit.svg'
 
 const props = defineProps<{ panel?: boolean; inputTarget?: string }>()
 const emit = defineEmits<{ (event: 'search'): void }>()
@@ -674,7 +673,11 @@ async function search() {
         </svg>
       </button>
       <button type="submit" :form="formId" class="button button-quiet button-icon search-submit" aria-label="Search" data-tip="Search" data-shortcut="submit">
-        <img :src="submitIcon" alt="">
+        <!-- The lens of assets/search/submit.svg, one flat colour so it can
+             turn white with the glow -->
+        <svg width="36.7" height="36.7" viewBox="0 0 36.7077 36.7065" fill="none" aria-hidden="true">
+          <path d="M28 24L23.514 19.506L28 24ZM26 13.5C26 15.7543 25.1045 17.9163 23.5104 19.5104C21.9163 21.1045 19.7543 22 17.5 22C15.2457 22 13.0837 21.1045 11.4896 19.5104C9.89553 17.9163 9 15.7543 9 13.5C9 11.2457 9.89553 9.08365 11.4896 7.48959C13.0837 5.89553 15.2457 5 17.5 5C19.7543 5 21.9163 5.89553 23.5104 7.48959C25.1045 9.08365 26 11.2457 26 13.5V13.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
       </button>
     </div>
     </Teleport>
@@ -1057,13 +1060,14 @@ async function search() {
   --_halo: transparent;
 }
 /* At full glow the lens turns white on the orange. */
-.search-submit img {
-  transition: filter var(--dur-snap) var(--ease-out-soft);
+.search-submit {
+  color: hsl(var(--primary-dark));
+  transition: color var(--dur-snap) var(--ease-out-soft);
 }
 @media (hover: hover) {
-  .search-submit:hover img { filter: brightness(0) invert(1); }
+  .tag-input .search-submit:hover { color: #fff; }
 }
-.search-submit:active img { filter: brightness(0) invert(1); }
+.tag-input .search-submit:active { color: #fff; }
 .tag-input.is-stale {
   background:
     var(--aim-glow),
@@ -1124,8 +1128,8 @@ html.reduce-motion .tag-input.is-stale {
    0.85 units right of and 4.85 units above the 36.7-unit icon's centre (the
    icon keeps room below for its drop shadow), so shift it by 2.3% and 13.2%
    of its size to put the circle on the centre of the pill's rounded end. */
-.search-submit img {
-  /* The drawn icon keeps its own size (it carries room for its shadow) */
+.search-submit svg {
+  /* The drawn icon keeps its own size, room for its old shadow included */
   width: 36.7px;
   height: 36.7px;
   scale: -1 1;
