@@ -37,7 +37,7 @@ const current = computed(() => selected.value ?? sections[0])
       </RouterLink>
       <h1 v-else class="page-title grad-type">Preferences</h1>
     </header>
-    <nav v-if="!compact || !selected" aria-label="Preferences" data-spotlight>
+    <nav v-if="!compact || !selected" v-thumb:sun-start="'[aria-current]'" aria-label="Preferences" data-spotlight>
       <RouterLink v-for="item in sections" :key="item.hash" class="nav-link" active-class="" exact-active-class=""
         :to="{ name: 'profile/preference', hash: item.hash }"
         :aria-current="!compact && current === item ? 'location' : undefined">
@@ -78,13 +78,12 @@ nav {
   font-weight: 700;
   border-radius: 999px;
 }
-.nav-link[aria-current] { color: hsl(var(--primary-light)); }
 .icon { width: 1.4rem; height: 1.4rem; }
 .content :deep(section > .section-title:first-child) { margin-top: 0.5rem; }
 .content > :is(#boards, #offline) { max-width: 40rem; }
 @media (max-width: 1024px) {
   .preferences { grid-template-columns: minmax(0, 1fr); }
-  nav { position: static; }
+  nav { position: relative; top: 0; }
   .nav-link { min-height: 3.25rem; font-size: var(--type-heading); }
   .back-link { min-height: 2.75rem; }
 }

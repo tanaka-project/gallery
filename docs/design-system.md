@@ -296,8 +296,9 @@ Which control fits which job. All are **D** unless marked **R**.
   surface), never a bare translucent fill.
 - **Navigation links.** The shape follows the context (a pill in a bar, a
   tile in the mobile sheet, a row in a list). The current place is always
-  marked with the sun, at the start of the row in a vertical list; its text
-  stays ink.
+  marked with the sun (`v-thumb:sun` under a bar link or a tile,
+  `v-thumb:sun-start` centred in the row's start padding in a vertical
+  list); its text stays ink.
 - **Keycaps.** `kbd` is an inert label in three sizes: inline (1.5em of its
   text), s in lists, l in the key-capture field. A key inside a button
   (a shortcut hint) is 1.4em at 0.9em text, inside the button's padding. A button that holds keys is

@@ -72,6 +72,7 @@ const navigableRoutes = computed(() =>
 
 <style scoped>
 .navigation-list {
+  position: relative;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -92,8 +93,8 @@ const navigableRoutes = computed(() =>
   justify-content: center;
 }
 
-/* stack: the icon grid in the Home panel. No sun here; the current page is
-   the accent colour. */
+/* stack: the icon grid in the Home panel; the sun sits under the current
+   tile, as in the header. */
 
 .navigation-list.stack {
   display: grid;
@@ -106,14 +107,6 @@ const navigableRoutes = computed(() =>
 
 .stack .nav-link {
   border-radius: var(--radius-m);
-}
-
-.stack .nav-link.router-link-active {
-  color: hsl(var(--primary-light));
-}
-
-.stack :deep(.seg-thumb) {
-  display: none;
 }
 
 .stack .navigation-item-content {

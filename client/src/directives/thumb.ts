@@ -32,7 +32,15 @@ function place(host: HTMLElement, state: ThumbState) {
   }
   // The first placement, or one after the thumb was hidden, jumps.
   thumb.classList.toggle('no-motion', !state.placed)
-  if (thumb.classList.contains('is-sun')) {
+  if (thumb.classList.contains('is-sun-start')) {
+    // A vertical list: the sun sits at the start of the row, centred in the
+    // row's padding before its content.
+    const link = target.matches('a, button') ? target : target.querySelector<HTMLElement>('a, button') ?? target
+    const pad = parseFloat(getComputedStyle(link).paddingInlineStart) || 0
+    const x = target.offsetLeft + (pad - thumb.offsetWidth) / 2
+    const y = target.offsetTop + target.offsetHeight / 2 - thumb.offsetHeight / 2
+    thumb.style.transform = `translate(${x}px, ${y}px)`
+  } else if (thumb.classList.contains('is-sun')) {
     const x = target.offsetLeft + target.offsetWidth / 2 - thumb.offsetWidth / 2
     const y = target.offsetTop + target.offsetHeight - thumb.offsetHeight / 2
     thumb.style.transform = `translate(${x}px, ${y}px)`
@@ -55,10 +63,12 @@ function schedule(host: HTMLElement, state: ThumbState) {
   state.frame = requestAnimationFrame(() => place(host, state))
 }
 
-export const vThumb: Directive<HTMLElement, string | undefined, 'sun'> = {
+export const vThumb: Directive<HTMLElement, string | undefined, 'sun' | 'sun-start'> = {
   mounted(host, binding) {
     const thumb = document.createElement('span')
-    thumb.className = binding.arg === 'sun' ? 'seg-thumb is-sun' : 'seg-thumb'
+    thumb.className = binding.arg === 'sun' ? 'seg-thumb is-sun'
+      : binding.arg === 'sun-start' ? 'seg-thumb is-sun is-sun-start'
+      : 'seg-thumb'
     thumb.setAttribute('aria-hidden', 'true')
     host.prepend(thumb)
     const state: ThumbState = {
