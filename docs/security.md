@@ -12,6 +12,12 @@ the user's approval.
 
 ## Decisions
 
+- **Display names are labels.** `users.name` is not unique: a password
+  sign-in is identified by the email, and a passkey sign-in by the
+  credential.
+- **Passkeys on a phone are tested on staging only.** The RP ID cannot be
+  an IP address, and LAN dev runs on one.
+
 - **Passkeys are the preferred sign-in.** An account can be created with a
   passkey alone, choosing a display name, or with an email and password as it
   is today. Tanaka offers passkeys first.
@@ -326,13 +332,22 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
      password does not count, and that the proof survives the session issued
      again. The test passes.
 5. **Passkeys** (server + client)
-   - `webauthn_credentials`, `webauthn_handle`, nullable `email`/`password`.
-   - Register a passkey with a name, add one to an existing account, sign in
-     with a discoverable credential, and rename or remove one (`recentAuth` +
-     `credentialsChanged`).
-   - The client sends the PRF hint.
+   - `webauthn_credentials` and `webauthn_handle`. `email` and `password`
+     become nullable in step 7, when passkey-only accounts arrive.
+   - Add a passkey to an existing account (`recentAuth`), sign in with a
+     discoverable credential, and rename or remove one (`recentAuth`;
+     removing calls `credentialsChanged` and keeps the last sign-in method).
+   - "Confirm it's you" accepts a passkey as well as the password.
+   - The client sends the PRF hint. A passkey's name starts as the browser
+     and system ("Safari on iPhone") and can be changed; no AAGUID lookup.
+   - After a passkey sign-in the vault stays locked until step 6; Unlock
+     with the password opens it.
+   - Registering with a passkey alone waits for step 7: without the PRF
+     wrapper (step 6) and recovery codes (step 7), such an account could
+     neither open its vault nor be recovered.
    - Done when go tests run every ceremony against a virtual authenticator,
-     and the client works on localhost in Safari and Chromium.
+     and the client works on localhost in Safari and Chromium. A phone is
+     tested on staging only, where the RP ID is a real domain.
 6. **Vault v2** (F4)
    - `vault_wraps`, the DEK, wrappers for the password and PRF, and the v1
      migration.
@@ -341,7 +356,9 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
    - Done when one test account goes through password sign-in, migration,
      passkey sign-in with PRF on another device, and opening the secrets.
      Record a physical iPhone separately from simulation.
-7. **Recovery codes**
+7. **Recovery codes and passkey-only accounts**
+   - `email` and `password` become nullable; registering with a passkey and
+     a display name, followed by the recovery codes.
    - Generate 10 codes after a passkey registration and on request
      (`recentAuth`); each code wraps the DEK.
    - Sign in with a code calls `credentialsChanged` and prompts for a new
@@ -375,7 +392,4 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
 
 ## Open questions
 
-- Is the display name of a passkey-only account unique, or just a label?
-  Sign-in is usernameless, so uniqueness is not required.
-- Which dev hostname for passkeys on a phone: mkcert and `.local`, or a tunnel?
 - Which mail provider?
