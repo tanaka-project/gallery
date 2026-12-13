@@ -31,6 +31,11 @@ const preferredQuality = computed<typeof qualities[number]>({
   get: () => originalFirst.value ? 'Original' : 'Sample',
   set: value => { originalFirst.value = value === 'Original' }
 })
+const languages = ['Original', 'Translated'] as const
+const preferredLanguage = computed<typeof languages[number]>({
+  get: () => commentaryOriginal.value ? 'Original' : 'Translated',
+  set: value => { commentaryOriginal.value = value === 'Original' }
+})
 const router = useRouter()
 const path = useSettingsPath()
 
@@ -129,7 +134,7 @@ function hideBlock() {
               <RangeSlider v-model="stageGlow" label="Ambient glow" :max="100"
                 :value-text="stageGlow + '%'" @live="liveGlow = $event" />
             </div>
-            <div class="zoom-choice">
+            <div class="switch-row">
               <span class="field">Show zoom dial</span>
               <PreferenceChoice v-model="zoomDial" label="Show zoom dial" :options="[false, true]" />
             </div>
@@ -152,14 +157,19 @@ function hideBlock() {
             <ViewerOrder :items="actions" :labels="actionLabels" @change="actions = $event" />
           </template>
           <template v-if="panel === 'information'">
-            <h3>Facts and comments</h3>
-            <div v-thumb class="segmented" role="radiogroup" aria-label="Facts and comments">
-              <button role="radio" :aria-checked="factsMode === 'collapsed'" @click="factsMode = 'collapsed'">Collapsed</button>
-              <button role="radio" :aria-checked="factsMode === 'always'" @click="factsMode = 'always'">Always open</button>
+            <div class="field field-m">
+              Facts and comments
+              <PreferenceChoice v-model="factsMode" label="Facts and comments"
+                :options="['collapsed', 'always'] as const" :labels="{ collapsed: 'Collapsed', always: 'Always open' }" />
             </div>
-            <h3>Artist commentary</h3>
-            <label class="check"><input v-model="commentaryOriginal" type="checkbox"> Prefer original language</label>
-            <label class="check"><input v-model="commentaryOpen" type="checkbox"> Expand long commentary</label>
+            <div class="field field-m">
+              Preferred language
+              <PreferenceChoice v-model="preferredLanguage" label="Preferred language" :options="languages" />
+            </div>
+            <div class="switch-row">
+              <span class="field">Expand long commentary</span>
+              <PreferenceChoice v-model="commentaryOpen" label="Expand long commentary" :options="[false, true]" />
+            </div>
           </template>
           <template v-if="panel === 'relations'">
             <h3>Related posts</h3>
@@ -171,7 +181,10 @@ function hideBlock() {
           <template v-if="panel === 'tags'">
             <h3>Tag groups</h3>
             <ViewerOrder :items="groups" :labels="tagLabels" @change="tagOrder = $event.map(item => item.id)" />
-            <label class="check"><input v-model="tagSearchTools" type="checkbox"> Show add and exclude buttons</label>
+            <div class="switch-row">
+              <span class="field">Show add and exclude buttons</span>
+              <PreferenceChoice v-model="tagSearchTools" label="Show add and exclude buttons" :options="[false, true]" />
+            </div>
           </template>
 
           <button v-if="panel !== 'stage'" class="button button-quiet button-danger" @click="hideBlock">Hide {{ labels[panel] }}</button>
@@ -261,14 +274,14 @@ h2, h3 { margin: 0; }
 h3 { font-size: var(--type-heading); }
 .stack { gap: var(--space-3); }
 .field .row { justify-content: space-between; font-variant-numeric: tabular-nums; }
-.zoom-choice {
+.switch-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: var(--space-2);
   padding-inline-start: var(--inset-m);
 }
+.switch-row > .field { flex: 1; }
 .related-settings { margin-top: var(--space-3); padding-inline: var(--inset-m); }
 .related-settings h3 { margin-bottom: var(--space-1); font-size: var(--type-meta); font-weight: 600; color: hsl(var(--text-muted)); }
 h3:not(:first-child) { margin-top: var(--space-3); }

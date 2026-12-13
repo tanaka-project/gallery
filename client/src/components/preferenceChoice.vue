@@ -1,7 +1,18 @@
 <script setup lang="ts" generic="T extends string | boolean">
 import { computed } from 'vue'
 
-const props = defineProps<{ label: string; options: readonly T[] }>()
+const props = defineProps<{ label: string; options: readonly T[]; labels?: Record<string, string> }>()
+const captions: Record<string, string> = {
+  on: 'On', off: 'Off', system: 'System', none: 'None', reduced: 'Reduced', full: 'Full',
+  short: 'Short', normal: 'Normal', long: 'Long', nothing: 'Nothing', zoom: 'Zoom',
+  'full size': 'Full size', scroll: 'Scroll', auto: 'Auto', favorite: 'Favorite',
+  preview: 'Preview', 'system menu': 'System menu'
+}
+function caption(value: string | boolean) {
+  if (typeof value === 'boolean') return value ? 'On' : 'Off'
+  return props.labels?.[value] ?? captions[value] ?? value
+}
+
 const model = defineModel<T>({ required: true })
 
 // A setting that is only on or off is a state switch with On and Off icons;
@@ -35,15 +46,15 @@ function navigate(event: KeyboardEvent) {
   <div v-else v-thumb class="segmented" role="radiogroup" :aria-label="label" @keydown="navigate">
     <button v-for="value in options" :key="String(value)" role="radio" :aria-checked="model === value"
       :tabindex="model === value ? 0 : -1" @click="model = value">
-      {{ typeof value === 'boolean' ? (value ? 'On' : 'Off') : value }}
+      {{ caption(value) }}
     </button>
   </div>
 </template>
 
 <style scoped>
-button { text-transform: capitalize; min-width: 4rem; }
+button { min-width: calc(4 * var(--space-4)); }
 @media (max-width: 600px) {
   .segmented:not(.state-switch) { flex: 1 1 100%; }
-  .segmented button { min-width: 0; padding-inline: 0.15rem; font-size: var(--type-control-s); }
+  .segmented button { min-width: 0; padding-inline: var(--space-1); font-size: var(--type-control-s); }
 }
 </style>
