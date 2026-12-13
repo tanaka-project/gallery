@@ -35,7 +35,6 @@ import { isMobileKey } from '@/types/symbols'
 import moreIcon from '@/assets/search/more.svg'
 import zoomIcon from '@/assets/gallery/zoom.svg'
 import zoomOutIcon from '@/assets/gallery/zoom-out.svg'
-import actualSizeIcon from '@/assets/gallery/actual-size.svg'
 import TagWiki from '@/components/tagWiki.vue'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
@@ -142,10 +141,13 @@ const uiState = useUiStore()
 watch(zoomed, (value) => { uiState.immersive = value }, { immediate: true })
 onBeforeUnmount(() => { uiState.immersive = false })
 const fitVisible = ref(false)
+// With a mouse the zoom controls show on movement over the stage at any
+// scale; with touch only while zoomed, where pinch does the rest.
+const zoomByMouse = ref(false)
 let fitTimer: ReturnType<typeof setTimeout> | undefined
 let fitHeld = false
 function showFit() {
-  if (!zoomed.value) return
+  if (!zoomed.value && !zoomByMouse.value) return
   fitVisible.value = true
   clearTimeout(fitTimer)
   if (!fitHeld) fitTimer = setTimeout(() => { fitVisible.value = false }, 1800)
@@ -155,11 +157,16 @@ function holdFit(held: boolean) {
   showFit()
 }
 watch(zoomed, (value) => {
-  if (value) showFit()
+  if (value || zoomByMouse.value) showFit()
   else {
     clearTimeout(fitTimer)
     fitVisible.value = false
   }
+})
+const zoomReadout = computed(() => {
+  void layoutTick.value
+  void loadedSrc.value
+  return readoutOf(zoom.scale.value, zoom.nativeScale())
 })
 onBeforeUnmount(() => clearTimeout(fitTimer))
 
@@ -169,6 +176,7 @@ function stagePointerDown(event: PointerEvent) {
 }
 function stagePointerMove(event: PointerEvent) {
   if (event.pointerType !== 'mouse') return
+  zoomByMouse.value = true
   showFit()
   if (dialVisible.value) placeDial({ x: event.clientX, y: event.clientY })
 }
@@ -309,11 +317,6 @@ function step(point?: { x: number; y: number }) {
   const native = zoom.nativeScale() ?? 1
   if (native > 1.01) zoom.zoomTo(native, point)
 }
-const stepAction = computed(() => ({
-  native: { shortcut: 'post-native', label: 'Show at full size', icon: actualSizeIcon },
-  magnify: { shortcut: 'post-zoom-in', label: 'Zoom in', icon: zoomIcon },
-  fit: { shortcut: 'post-fit', label: 'Fit image', icon: zoomOutIcon }
-})[nextStep.value])
 
 // Zooming in, or asking for full size, swaps the sample for the original once
 // it has decoded.
@@ -351,22 +354,25 @@ function imageError() {
 }
 const displayed = computed(() => preferSample.value ? image.value : sharp.value ?? originalAtOnce.value ?? image.value)
 const loadedSrc = ref<string>()
+const loadedSize = ref<{ width: number; height: number }>()
 function imageLoaded(event: Event) {
-  loadedSrc.value = (event.currentTarget as HTMLImageElement).getAttribute('src') ?? undefined
+  const img = event.currentTarget as HTMLImageElement
+  loadedSrc.value = img.getAttribute('src') ?? undefined
+  loadedSize.value = img.naturalWidth ? { width: img.naturalWidth, height: img.naturalHeight } : undefined
 }
 const displayedLoading = computed(() => Boolean(displayed.value) && loadedSrc.value !== displayed.value)
 const fetching = computed(() => Boolean(post.value && !video.value && !mediaFailed.value && (displayedLoading.value || originalLoading.value)))
 const quality = computed(() => {
   const files = post.value?.files
   if (!files || video.value || !displayed.value || mediaFailed.value) return
-  if (originalLoading.value) return { state: 'loading', label: 'Loading original' }
-  if (displayedLoading.value) return { state: 'loading', label: 'Loading' }
-  if (displayed.value === files.full) return { state: 'original', label: 'Original' }
-  const { sampleWidth, sampleHeight } = post.value!.dimensions
-  if (displayed.value === files.sample) {
-    return { state: 'sample', label: sampleWidth && sampleHeight ? `Sample ${sampleWidth} × ${sampleHeight}` : 'Sample' }
-  }
-  return { state: 'sample', label: 'Preview' }
+  const { width, height, sampleWidth, sampleHeight } = post.value!.dimensions
+  const shown = loadedSize.value
+  const size = (w?: number, h?: number) => w && h ? `${w} × ${h}` : undefined
+  if (originalLoading.value) return { state: 'loading', label: 'Loading original', size: size(width, height) }
+  if (displayedLoading.value) return { state: 'loading', label: 'Loading', size: size(shown?.width, shown?.height) }
+  if (displayed.value === files.full) return { state: 'original', label: 'Original', size: size(width, height) }
+  if (displayed.value === files.sample) return { state: 'sample', label: 'Sample', size: size(sampleWidth, sampleHeight) ?? size(shown?.width, shown?.height) }
+  return { state: 'sample', label: 'Preview', size: size(shown?.width, shown?.height) }
 })
 // The label switches between the sample and the original, as the v key does,
 // once the post has an original file of its own.
@@ -378,11 +384,6 @@ const qualityToggle = computed(() => {
 // The resolution button zooms the stage. Scroll to it only when the picture
 // is out of view: on desktop the stage is sticky and always in view, and
 // scrolling it into view would push the information column up.
-function zoomFromInfo() {
-  const rect = mediaImage.value?.getBoundingClientRect()
-  if (rect && (rect.top < 0 || rect.bottom > window.innerHeight)) stage.value?.scrollIntoView({ block: 'start' })
-  step()
-}
 
 const transitionName = computed(() => post.value && activePostTransition.value === post.value.id ? 'tanaka-post-image' : undefined)
 
@@ -1284,22 +1285,29 @@ useShortcuts({
           >{{ dialReadout.text }}</output>
         </Transition>
         <Transition name="fit">
-          <button
-            v-if="image && !video && zoomed"
+          <div
+            v-if="image && !video && (zoomed || zoomByMouse)"
             v-show="fitVisible"
-            class="button glass button-icon button-m zoom-reset"
-            type="button"
-            aria-label="Fit image"
-            data-tip="Fit image" data-shortcut="post-fit"
-            :aria-keyshortcuts="ariaKeys('post-fit')"
-            @click="zoom.reset(true)"
+            class="glass glass-rim zoom-controls"
+            role="group"
+            aria-label="Zoom"
             @pointerenter="holdFit(true)"
             @pointerleave="holdFit(false)"
-            @focus="holdFit(true)"
-            @blur="holdFit(false)"
+            @focusin="holdFit(true)"
+            @focusout="holdFit(false)"
           >
-            <img :src="zoomOutIcon" alt="">
-          </button>
+            <div class="button-group">
+              <button class="button button-quiet button-icon button-s" type="button" aria-label="Zoom out" data-tip="Zoom out" data-shortcut="post-zoom-out" :aria-keyshortcuts="ariaKeys('post-zoom-out')" :disabled="!zoomed" @click="zoomStep(1 / 1.5)">
+                <img :src="zoomOutIcon" alt="">
+              </button>
+              <button class="button button-quiet button-s zoom-readout" :class="{ 'is-native': zoomReadout.native }" type="button" :aria-label="zoomed ? `${zoomReadout.text}. Fit image` : 'Show at full size'" :data-tip="zoomed ? 'Fit image' : 'Show at full size'" data-shortcut="post-native" :aria-keyshortcuts="ariaKeys('post-native')" @click="toggleNative">
+                {{ zoomReadout.text }}
+              </button>
+              <button class="button button-quiet button-icon button-s" type="button" aria-label="Zoom in" data-tip="Zoom in" data-shortcut="post-zoom-in" :aria-keyshortcuts="ariaKeys('post-zoom-in')" @click="zoomStep(1.5)">
+                <img :src="zoomIcon" alt="">
+              </button>
+            </div>
+          </div>
         </Transition>
       </template>
     </section>
@@ -1329,12 +1337,8 @@ useShortcuts({
             <PostInfoTools
               :post="post"
               :full="full"
-              :image="image"
-              :video="video"
-              :step-action="stepAction"
               :quality="quality"
               :quality-toggle="qualityToggle"
-              @zoom="zoomFromInfo"
               @toggle-original="toggleOriginal"
             />
             <PostInfoActions
@@ -1483,13 +1487,27 @@ useShortcuts({
 @media (pointer: coarse) {
   .post-stage > img:not(.is-zoomed) { cursor: auto; }
 }
-.zoom-reset {
+.zoom-controls {
+  /* A glass pill around a group of size-s buttons, concentric: the gap is
+     the same on every side. */
+  --_gap: calc((var(--size-m) - var(--size-s)) / 2);
   position: absolute;
   z-index: 1;
   top: max(0.75rem, calc(var(--safe-top) + 0.5rem));
   right: max(0.75rem, env(safe-area-inset-right));
+  display: flex;
+  padding: var(--_gap);
+  border-radius: 999px;
+  background: var(--fill-glass);
+  box-shadow: var(--glass-hi);
 }
-.zoom-reset img { width: 1.1rem; height: 1.1rem; }
+.zoom-controls img { width: 1rem; height: 1rem; }
+.zoom-readout {
+  min-width: 3.25rem;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.zoom-readout.is-native { color: hsl(48deg 100% 88%); }
 /* The dial's shade is a sibling of the image, not part of the dial: blend
    modes only mix within the nearest stacking context, and the dial's anchor
    makes its own (translate, and scale and opacity while it fades). Here the
