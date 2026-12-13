@@ -66,6 +66,7 @@ func newApp(env *config.Env) (*laravel.App, error) {
 				accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("confirm-password")).Post("/confirm-password", confirmPassword)
 
 				registerSessionRoutes(route)
+				registerPasskeyRoutes(route)
 				registerAlbumRoutes(route)
 				registerProfileBoardRoutes(route)
 				registerActivityRoutes(route)
