@@ -295,14 +295,14 @@ html.reduce-motion .header-back-leave-to {
 .account-popout {
   display: grid;
   justify-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
   width: 100%;
 }
 
 .account-popout-avatar {
   width: 4.5rem;
   height: 4.5rem;
-  margin-block-end: 0.5rem;
+  margin-block-end: var(--space-2);
   border-radius: 50%;
   box-shadow: 0 0 0 4px hsl(var(--surface)), 0 0 0 6px hsl(var(--primary-light) / 50%);
 }
@@ -314,11 +314,11 @@ html.reduce-motion .header-back-leave-to {
 }
 
 .account-sync {
-  margin-block-start: 1rem;
+  margin-block-start: var(--space-4);
 }
 
 .account-guest-signin {
-  margin-block-start: 0.75rem;
+  margin-block-start: var(--space-3);
 }
 
 
@@ -327,8 +327,8 @@ html.reduce-motion .header-back-leave-to {
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
   width: 100%;
-  margin-block-start: 1rem;
-  padding-block-start: 0.75rem;
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-3);
   border-top: 1px solid hsl(var(--line));
 }
 </style>

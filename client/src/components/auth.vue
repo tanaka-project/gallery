@@ -106,8 +106,8 @@ async function submit() {
 .auth-header {
   display: grid;
   justify-items: center;
-  gap: 0.4rem;
-  margin-block-end: 0.5rem;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
   text-align: center;
 }
 

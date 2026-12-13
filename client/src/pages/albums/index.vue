@@ -132,7 +132,7 @@ function covers(album: Album) {
 .album-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
-  gap: 1.25rem var(--space-4);
+  gap: var(--space-5) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -140,7 +140,7 @@ function covers(album: Album) {
 
 .album-card {
   display: grid;
-  gap: 0.2rem;
+  /* The cover keeps its own margin; the name and count below are lines of one item */
   color: inherit;
   text-decoration: none;
 }
@@ -151,7 +151,7 @@ function covers(album: Album) {
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  margin-block-end: 0.5rem;
+  margin-block-end: var(--space-2);
 }
 
 /* Prints stacked like the pools icon: the newest (cover-1) sits on top. */
