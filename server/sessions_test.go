@@ -1,0 +1,131 @@
+package main
+
+import (
+	"crypto/rand"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"go.laravel.com/config"
+	"go.laravel.com/crypt"
+	"go.laravel.com/db"
+)
+
+func TestSignOutOtherDevices(t *testing.T) {
+	databaseURL := os.Getenv("TANAKA_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("set TANAKA_TEST_DATABASE_URL to run the Postgres account integration test")
+	}
+	app, err := newApp(config.NewEnv(map[string]string{
+		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(appHandler(app))
+	defer func() { server.Close(); app.Close() }()
+	email, other := strings.ToLower(rand.Text())+"@example.invalid", strings.ToLower(rand.Text())+"@example.invalid"
+	password := rand.Text()
+	defer cleanUpAccounts(app, email, other)
+
+	call := func(client *browserClient, method, path, body string, status int) map[string]any {
+		t.Helper()
+		return client.call(t, server.URL, method, path, body, status)
+	}
+	signedIn := func(client *browserClient) bool {
+		t.Helper()
+		return call(client, "GET", accountPrefix, "", http.StatusOK)["user"] != nil
+	}
+	device := func(remember bool) *browserClient {
+		t.Helper()
+		client := newBrowserClient(t)
+		call(client, "GET", accountPrefix, "", http.StatusOK)
+		body, _ := json.Marshal(accountInput{Email: email, Password: password, Remember: remember})
+		call(client, "POST", accountPrefix+"/login", string(body), http.StatusOK)
+		return client
+	}
+	sessions := func(client *browserClient) []any {
+		t.Helper()
+		return call(client, "GET", accountPrefix+"/sessions", "", http.StatusOK)["sessions"].([]any)
+	}
+	handle := func(client *browserClient) string {
+		t.Helper()
+		for _, entry := range sessions(client) {
+			if entry := entry.(map[string]any); entry["current"] == true {
+				return entry["id"].(string)
+			}
+		}
+		t.Fatal("the list has no current session")
+		return ""
+	}
+	// endSession removes a device's session as if it had expired, leaving
+	// only its remember cookie.
+	endSession := func(client *browserClient) {
+		t.Helper()
+		rows, err := db.Select[struct{ ID string }](app.Context(t.Context()), "select id from sessions where user_id = (select id from users where email = ?)", email)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range rows {
+			if sessionHandle(row.ID) == handle(client) {
+				if _, err := db.Exec(app.Context(t.Context()), "delete from sessions where id = ?", row.ID); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+		}
+		t.Fatal("the session was not found")
+	}
+
+	owner := newBrowserClient(t)
+	call(owner, "GET", accountPrefix, "", http.StatusOK)
+	body, _ := json.Marshal(accountInput{Name: "Devices demo", Email: email, Password: password})
+	call(owner, "POST", accountPrefix+"/register", string(body), http.StatusCreated)
+	stranger := newBrowserClient(t)
+	call(stranger, "GET", accountPrefix, "", http.StatusOK)
+	body, _ = json.Marshal(accountInput{Name: "Stranger", Email: other, Password: password})
+	call(stranger, "POST", accountPrefix+"/register", string(body), http.StatusCreated)
+
+	remembered, plain := device(true), device(false)
+	if list := sessions(owner); len(list) != 3 {
+		t.Fatalf("want 3 sessions, got %v", list)
+	}
+	if sessions(stranger)[0].(map[string]any)["id"] == handle(owner) {
+		t.Fatal("another account sees this account's session")
+	}
+
+	// Signing out one device ends its session and stops remember cookies.
+	call(stranger, "DELETE", accountPrefix+"/sessions/"+handle(plain), "", http.StatusNotFound)
+	call(owner, "DELETE", accountPrefix+"/sessions/"+handle(owner), "", http.StatusBadRequest)
+	call(owner, "DELETE", accountPrefix+"/sessions/"+handle(plain), "", http.StatusOK)
+	if signedIn(plain) {
+		t.Fatal("the signed-out device is still signed in")
+	}
+	if !signedIn(remembered) {
+		t.Fatal("another device lost its current session")
+	}
+	endSession(remembered)
+	if signedIn(remembered) {
+		t.Fatal("a remember cookie outlived the rotated token")
+	}
+
+	// Signing out every other device keeps this device's remember cookie.
+	keeper, other1, other2 := device(true), device(true), device(false)
+	call(keeper, "DELETE", accountPrefix+"/sessions/others", "", http.StatusOK)
+	if signedIn(other1) || signedIn(other2) || signedIn(owner) {
+		t.Fatal("another device is still signed in")
+	}
+	if !signedIn(keeper) || len(sessions(keeper)) != 1 {
+		t.Fatal("this device was signed out")
+	}
+	endSession(keeper)
+	if !signedIn(keeper) {
+		t.Fatal("this device's remember cookie was not issued again")
+	}
+	if !signedIn(stranger) {
+		t.Fatal("another account was signed out")
+	}
+}

@@ -705,6 +705,28 @@ locked out, another still signs in, success clears the failures).
 **Open.** After the release: `curl -I` the production `/tanaka-api/account`
 for `Secure`, and confirm which address `X-Forwarded-For` yields on Render.
 
+## Account security: signed-in devices
+
+Step 2 of [security.md](security.md).
+
+**Implemented.** `server/sessions.go` lists the user's unexpired rows in
+`sessions` under a hash of the session ID. It signs out one device (deleting
+its row) or all others (`DestroyOtherSessions`). Both rotate the user's
+remember token and issue this device's remember cookie again when it had one.
+Preferences › Privacy & security shows the devices by browser and system,
+with the last activity and address. `readAccount` locks the vault when the
+server no longer knows the user this device had signed in, so the key does
+not outlive the session.
+
+**Verified.** `go test ./...` on the Neon `dev` branch: one device signed out
+while the others keep their sessions, a remember cookie fails after the
+rotation, "Sign out all" keeps this device and its remember cookie, the
+current device cannot be removed by its ID, and another account's ID is not
+found. `npm run typecheck` and `npm run build` pass.
+
+**Open.** UI check in two browsers. No test covers the vault locking on a
+lost session.
+
 ## Board requests, challenges, and authentication
 
 **Observed.** A fresh browser visiting Safebooru can get a response without

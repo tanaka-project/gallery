@@ -25,6 +25,9 @@ import (
 
 const accountPrefix = "/tanaka-api/account"
 
+// sessionLifetime is how long a session lasts without a request.
+const sessionLifetime = 8 * time.Hour
+
 func newApp(env *config.Env) (*laravel.App, error) {
 	return laravel.New(laravel.Options{
 		Env: env,
@@ -38,7 +41,7 @@ func newApp(env *config.Env) (*laravel.App, error) {
 			cfg.Session.Path = "/tanaka-api"
 			cfg.Session.HTTPOnly = true
 			cfg.Session.SameSite = http.SameSiteLaxMode
-			cfg.Session.Lifetime = 8 * time.Hour
+			cfg.Session.Lifetime = sessionLifetime
 			cfg.Session.Encrypt = true
 			if behindRender(env) {
 				// Render terminates TLS, so every visitor arrives over HTTPS.
@@ -61,6 +64,7 @@ func newApp(env *config.Env) (*laravel.App, error) {
 				accounts.Post("/logout", logoutAccount)
 				accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("confirm-password")).Post("/confirm-password", confirmPassword)
 
+				registerSessionRoutes(route)
 				registerAlbumRoutes(route)
 				registerProfileBoardRoutes(route)
 				registerActivityRoutes(route)

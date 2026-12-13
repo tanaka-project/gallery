@@ -159,10 +159,11 @@ There is one helper:
 ```go
 // credentialsChanged signs out every other device and its remember cookie,
 // and keeps the current device signed in.
-func credentialsChanged(r *web.Request, user *User, remember bool) error
+func credentialsChanged(r *web.Request, user *User) error
 // new remember_token in the database
+// + auth.Login(r, user, true) when this device sent a remember cookie, to
+//   issue it again with the new token
 // + r.Session().DestroyOtherSessions(id)
-// + auth.Login(r, user, remember) to reissue this device's session and cookie
 ```
 
 Call it when a passkey is removed, when TOTP is enabled or disabled, when a
@@ -176,6 +177,12 @@ out the current session; the final `auth.Login` covers that. For passwordless
 accounts the fingerprint never changes, so invalidation relies on
 `DestroyOtherSessions` and on rotating the remember token, not on the
 fingerprint. No separate security stamp is needed.
+
+The framework keeps one remember token per user, not one per device. Signing
+out a single device therefore also rotates the token: every other remembered
+device keeps its current session but signs in again once that session ends.
+Per-device remember tokens would need Tanaka's own remember cookie in place
+of the framework's. Revisit this if the trade-off bothers anyone in use.
 
 ### Throttles
 
@@ -247,10 +254,11 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
      `X-Forwarded-For` yields (Render does not document the chain, and a
      Cloudflare edge in front of it could appear as the last entry).
 2. **Sign out other devices, lock the vault on a lost session** (F7 in part,
-   F10)
-   - `credentialsChanged`, `POST /account/sessions/others`, and a list of
-     sessions from the `sessions` table (user agent, IP, last activity,
-     "this device") in the prepared Preferences section.
+   F10). *Implemented on `account-security`.*
+   - `credentialsChanged` (`server/sessions.go`), `GET /account/sessions`,
+     `DELETE /account/sessions/{id}` and `DELETE /account/sessions/others`,
+     and the list under Preferences › Privacy & security › Signed-in devices.
+     A session is named by a hash of its ID, which is the cookie value.
    - The client locks the vault when the session is lost.
    - Done when a test shows that after the request another session and its
      remember cookie stop working while this one keeps going.

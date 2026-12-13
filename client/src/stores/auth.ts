@@ -5,13 +5,13 @@ import { dbDelete, dbGet, dbPut, stores } from '@/modules/offlineDb'
 import { offlineStatus } from '@/modules/offlineStatus'
 import type { Credentials } from '@/types/common'
 
-interface User {
+export interface User {
   id: number
   name: string
   email: string
 }
 
-interface Session {
+export interface AccountSession {
   user: User | null
   csrfToken: string
 }
@@ -46,7 +46,11 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     async readAccount() {
       try {
-        const session = await tanakaRequest<Session>(accountPath)
+        const session = await tanakaRequest<AccountSession>(accountPath)
+        // The session ended without signing out here (it expired, or another
+        // device signed this one out): this device stops holding the vault key.
+        const previous = this.user?.id ?? (await loadIdentity())?.id
+        if (previous !== undefined && previous !== session.user?.id) await lockVault(previous)
         this.$patch({ ...session, loaded: true })
         offlineStatus.sessionCached = false
         await saveIdentity(session.user)
@@ -69,14 +73,14 @@ export const useAuthStore = defineStore('auth', {
     async login(credentials: Credentials) {
       await this.ensureSession()
       if (!this.csrfToken) await this.readAccount()
-      const session = await tanakaRequest<Session>(accountPath + '/login', 'POST', credentials, this.csrfToken)
+      const session = await tanakaRequest<AccountSession>(accountPath + '/login', 'POST', credentials, this.csrfToken)
       this.$patch({ ...session, loaded: true })
       await this.openVault(credentials.password)
     },
     async register(name: string, credentials: Credentials) {
       await this.ensureSession()
       if (!this.csrfToken) await this.readAccount()
-      const session = await tanakaRequest<Session>(
+      const session = await tanakaRequest<AccountSession>(
         accountPath + '/register', 'POST', { name, ...credentials }, this.csrfToken
       )
       this.$patch({ ...session, loaded: true })
@@ -97,7 +101,7 @@ export const useAuthStore = defineStore('auth', {
     async logout() {
       const user = this.user?.id
       await lockVault(user)
-      const session = await tanakaRequest<Session>(accountPath + '/logout', 'POST', undefined, this.csrfToken)
+      const session = await tanakaRequest<AccountSession>(accountPath + '/logout', 'POST', undefined, this.csrfToken)
       this.$patch({ ...session, loaded: true })
       offlineStatus.sessionCached = false
       await saveIdentity(null)

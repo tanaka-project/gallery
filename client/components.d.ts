@@ -23,6 +23,7 @@ declare module 'vue' {
     CommentItem: typeof import('./src/components/commentItem.vue')['default']
     ContentSettings: typeof import('./src/components/contentSettings.vue')['default']
     ControlsSettings: typeof import('./src/components/controlsSettings.vue')['default']
+    DeviceSessions: typeof import('./src/components/deviceSessions.vue')['default']
     Dtext: typeof import('./src/components/dtext.vue')['default']
     FloatingCard: typeof import('./src/components/floatingCard.vue')['default']
     GalleryAppearance: typeof import('./src/components/galleryAppearance.vue')['default']
