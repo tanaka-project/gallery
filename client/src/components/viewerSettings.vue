@@ -130,7 +130,7 @@ function hideBlock() {
                 :value-text="stageGlow + '%'" @live="liveGlow = $event" />
             </div>
             <div class="zoom-choice">
-              Show zoom dial
+              <span class="field">Show zoom dial</span>
               <PreferenceChoice v-model="zoomDial" label="Show zoom dial" :options="[false, true]" />
             </div>
             <div class="field field-m">
@@ -268,8 +268,6 @@ h3 { font-size: var(--type-heading); }
   flex-wrap: wrap;
   gap: var(--space-2);
   padding-inline-start: var(--inset-m);
-  font-size: var(--type-control-l);
-  font-weight: 700;
 }
 .related-settings { margin-top: var(--space-3); padding-inline: var(--inset-m); }
 .related-settings h3 { margin-bottom: var(--space-1); font-size: var(--type-meta); font-weight: 600; color: hsl(var(--text-muted)); }

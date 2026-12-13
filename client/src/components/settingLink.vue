@@ -5,22 +5,30 @@ defineProps<{ section: string; panel: string; setting: string; label: string; va
 </script>
 
 <template>
-  <div class="setting-link">
-    <RouterLink v-slot="{ href, navigate }" custom :to="settingsLink(section, panel, setting)">
-      <a :href="href" @click="navigate">{{ label }} <span>{{ value }}</span></a>
-    </RouterLink>
-  </div>
+  <RouterLink class="setting-link" :to="settingsLink(section, panel, setting)">
+    <span class="destination">
+      <span>{{ label }}</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 19 19 5M6 5h13v13" />
+      </svg>
+    </span>
+    <span class="value">{{ value }}</span>
+  </RouterLink>
 </template>
 
 <style scoped>
-/* Supplemental cross-references read as inline links in the host card. */
-.setting-link a {
+.setting-link {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  padding-block: var(--space-1);
   font-size: var(--type-meta);
   font-weight: 600;
+  text-decoration: none;
 }
-.setting-link span { color: hsl(var(--text-muted)); }
+.destination { display: inline-flex; align-items: center; gap: var(--space-2); }
+.destination svg { width: 1.25em; height: 1.25em; flex: none; }
+.setting-link:is(:hover, :focus-visible) .destination span { text-decoration: underline; }
+.value { color: hsl(var(--text-muted)); }
 </style>
