@@ -266,8 +266,14 @@ h3 { font-size: var(--type-heading); margin: 0; }
 .capture { border: 0; padding: 0; gap: var(--space-1); }
 /* A core size-s button that holds caps: the button lights, the caps are
    inert labels inside its padding. */
-.key { gap: var(--space-1); padding-inline: 0.15rem; }
-.key kbd { --key-size: calc(var(--size-s) - 0.3rem); }
+.key {
+  --key-gap: 0.15rem;
+  gap: var(--space-1);
+  padding-inline: var(--key-gap);
+  /* Concentric with the square caps it holds, not round */
+  border-radius: calc(var(--radius-xs) + var(--key-gap));
+}
+.key kbd { --key-size: calc(var(--size-s) - 2 * var(--key-gap)); }
 small, .lock, .key:disabled { color: hsl(var(--text-muted)); }
 small { padding-inline: 0.2rem; }
 .add { font-size: 1.2rem; }

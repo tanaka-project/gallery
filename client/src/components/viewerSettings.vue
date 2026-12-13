@@ -46,8 +46,9 @@ watch(() => panel.value, async () => {
     const room = 36
     const start = tab.offsetLeft - room
     const end = tab.offsetLeft + tab.offsetWidth + room - box.clientWidth
-    if (start < box.scrollLeft) box.scrollLeft = start
-    else if (end > box.scrollLeft) box.scrollLeft = end
+    const behavior = document.documentElement.classList.contains('reduce-motion') ? 'instant' : 'smooth'
+    if (start < box.scrollLeft) box.scrollTo({ left: start, behavior })
+    else if (end > box.scrollLeft) box.scrollTo({ left: end, behavior })
   })
 })
 
@@ -104,9 +105,11 @@ const id = useId()
       <div class="card" ref="editorPanel">
         <!-- One of several panels: a segmented selector, not chips (a chip is
              a token) -->
-        <div ref="panelTabs" class="panel-tabs">
-          <div v-thumb class="segmented" role="tablist" aria-label="Viewer settings">
-            <button v-for="(label, key) in panels" :key="key" type="button" role="tab" :aria-selected="panel === key" @click="panel = key">{{ label }}</button>
+        <div class="panel-tabs">
+          <div ref="panelTabs" class="panel-scroll">
+            <div v-thumb class="segmented" role="tablist" aria-label="Viewer settings">
+              <button v-for="(label, key) in panels" :key="key" type="button" role="tab" :aria-selected="panel === key" @click="panel = key">{{ label }}</button>
+            </div>
           </div>
         </div>
         <div :key="panel" class="stack">
@@ -186,13 +189,21 @@ const id = useId()
   align-items: start;
 }
 .card { display: grid; gap: 1.25rem; }
-/* Seven panels do not fit a narrow card: the selector scrolls sideways, and
-   an edge that hides more fades (a scroll-driven mask; without overflow the
-   timeline is inactive and nothing fades). */
+/* Seven panels do not fit a narrow card: the selector scrolls sideways inside
+   its track, and an edge that hides more fades inside the track (a
+   scroll-driven mask; without overflow the timeline is inactive and nothing
+   fades). The track stays whole; only the tabs fade. */
 @property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
 .panel-tabs {
+  min-width: 0;
   margin-block-end: var(--space-4);
+  padding: var(--space-1);
+  border-radius: 999px;
+  background: var(--fill-track);
+  box-shadow: var(--sunk);
+}
+.panel-scroll {
   overflow-x: auto;
   scrollbar-width: none;
   border-radius: 999px;
@@ -207,9 +218,9 @@ const id = useId()
   92% { --fade-end: 2rem; }
   to { --fade-start: 2rem; --fade-end: 0px; }
 }
-.panel-tabs::-webkit-scrollbar { display: none; }
-.panel-tabs .segmented { width: max-content; min-width: 100%; box-sizing: border-box; }
-.panel-tabs .segmented > button { flex: 1 0 auto; }
+.panel-scroll::-webkit-scrollbar { display: none; }
+.panel-scroll .segmented { width: max-content; min-width: 100%; box-sizing: border-box; padding: 0; background: none; box-shadow: none; }
+.panel-scroll .segmented > button { flex: 1 0 auto; }
 .chip { padding-inline: 0.75rem; min-height: var(--size-s); }
 h3 { margin: 0; font-size: var(--type-heading); }
 .segmented button { text-transform: capitalize; padding-inline: 0.4rem; }

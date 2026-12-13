@@ -307,7 +307,8 @@ Which control fits which job. All are **D** unless marked **R**.
   key-capture field. A key inside a button (a shortcut hint) is 1.4em at 0.9em
   text, inside the button's padding. A button that holds keys is a core quiet
   size-s button; its caps sit inside its padding, so they are a little
-  smaller than `.key-s`.
+  smaller than `.key-s`, and its corners are concentric with the caps
+  (cap radius plus the gap), not round.
 - **Tile actions.** An icon over a short label, `--size-tile`, in a grid
   with `data-spotlight`.
 
