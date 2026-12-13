@@ -34,12 +34,19 @@ watch(() => ui.mode, (mode) => {
   if (mode !== Mode.Home && isMobile?.value) signInRequest.value = undefined
 })
 
-// A click on the backdrop lands on the dialog itself, outside its padding box.
-function backdropClick(event: MouseEvent) {
+// A click on the backdrop lands on the dialog itself, outside its box. The
+// press has to start there too, so a drag out of a field does not close it.
+let pressedOutside = false
+
+function outside(event: MouseEvent) {
   const box = dialog.value?.getBoundingClientRect()
-  if (event.target !== dialog.value || !box) return
-  const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom
-  if (!inside) close()
+  if (event.target !== dialog.value || !box) return false
+  return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom
+}
+
+function backdropClick(event: MouseEvent) {
+  if (pressedOutside && outside(event)) close()
+  pressedOutside = false
 }
 
 function close() {
@@ -50,7 +57,7 @@ function close() {
 </script>
 
 <template>
-  <dialog ref="dialog" class="sign-in-dialog glass-rim" aria-label="Sign in" @cancel.prevent="close" @close="open = false" @click="backdropClick">
+  <dialog ref="dialog" class="sign-in-dialog glass-rim" aria-label="Sign in" @cancel.prevent="close" @close="open = false" @pointerdown="pressedOutside = outside($event)" @click="backdropClick">
     <template v-if="open">
       <Auth embedded focus @done="close" />
       <button type="button" class="button button-quiet button-block sign-in-cancel" @click="close">Cancel</button>
