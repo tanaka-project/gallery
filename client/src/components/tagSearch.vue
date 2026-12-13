@@ -658,6 +658,7 @@ async function search() {
         @input="updateInput"
         @keydown="keydown"
       >
+      <span class="button-group">
       <button
         v-if="auth.user && !input && !recalled"
         type="button"
@@ -676,6 +677,7 @@ async function search() {
       <button type="submit" :form="formId" class="button button-quiet button-icon search-submit" aria-label="Search" data-tip="Search" data-shortcut="submit">
         <img :src="submitIcon" alt="">
       </button>
+      </span>
     </div>
     </Teleport>
 
@@ -978,7 +980,10 @@ async function search() {
   min-width: 0;
   width: 0;
   min-height: 2.75rem;
-  padding: 0;
+  /* A little room inside the input's own clip, so the caret and a j or f
+     at the start are not cut; the margin keeps the text where it was. */
+  padding: 0 0.2rem;
+  margin-inline-start: -0.2rem;
   border: 0;
   background: transparent;
   color: inherit;
@@ -1076,7 +1081,7 @@ html.reduce-motion .tag-input.is-stale {
 /* On: the wine tint of every toggle, and the field reads as excluding */
 .exclude-toggle[aria-pressed='true'] img { opacity: 1; }
 .is-excluding input { color: hsl(var(--primary-dark)); }
-.tag-input > .button:focus-visible { outline-offset: -2px; }
+.tag-input .button:focus-visible { outline-offset: -2px; }
 
 /* Mirrored so the handle points into the field. The lens circle is then
    0.85 units right of and 4.85 units above the 36.7-unit icon's centre (the
