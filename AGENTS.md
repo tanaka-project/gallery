@@ -53,6 +53,11 @@
   rules are binding; a place that must break one becomes a named exception
   there first. `/kitchen/controls` shows each control as the system defines
   it, drawn from the real classes and components.
+- Prefer self-explanatory controls. Add a heading, hint, or description only
+  when it tells the user something they cannot reasonably infer from the
+  labels, layout, or current state. Keep useful warnings about non-obvious
+  consequences. If a note explains a workaround or an avoidable limitation,
+  first look for a way to fix the underlying behavior.
 - Keep nested rounded shapes concentric. An outer shape's corner radius is the
   inner shape's radius plus the gap between them (a field around a 1.85rem
   round button set 0.25rem in has a radius of 0.925rem + 0.25rem), and the gap
