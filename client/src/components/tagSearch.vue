@@ -695,6 +695,10 @@ async function search() {
     </div>
     </Teleport>
 
+    <!-- The glass sits on a box that does not scroll; the list scrolls inside
+         it. A scroller that carries its own backdrop filter can paint the
+         sharp content under it beside the blurred copy. -->
+    <div v-if="historyOpen || expanded" class="suggestion-glass">
     <div v-if="historyOpen" ref="historyList" class="tag-suggestions">
       <ul :id="listId" role="listbox" aria-label="Recent searches">
         <li v-for="(item, index) in historyOptions" :key="searchKey(item)" role="presentation">
@@ -737,6 +741,7 @@ async function search() {
         </button>
       </li>
     </ul>
+    </div>
     <p v-else-if="suggestionStatus === 'loading'" class="search-status" role="status">Looking up tags…</p>
     <p v-else-if="suggestionStatus === 'unavailable'" class="search-status" role="status">
       Suggestions unavailable. Press Enter to add this tag.
@@ -848,7 +853,7 @@ async function search() {
 .tag-search-panel > .search-group { order: 4; padding-block-start: 0.85rem; border-block-start: 1px solid hsl(var(--line)); }
 .tag-search-panel > .search-status { order: 3; }
 
-.tag-search-panel .tag-entry .tag-suggestions {
+.tag-search-panel .tag-entry .suggestion-glass {
   position: absolute;
   inset-inline: 0;
   inset-block-start: calc(100% + 0.4rem);
@@ -1151,14 +1156,22 @@ html.reduce-motion .tag-input.is-stale {
   translate: -2.3% 13.2%;
 }
 
-.tag-suggestions {
+.suggestion-glass {
+  /* A column, so the list shrinks to the glass's height and scrolls */
+  display: flex;
+  flex-direction: column;
   max-height: min(15rem, 40vh);
-  overflow-y: auto;
+  overflow: hidden;
   border-radius: var(--radius-m);
-  padding: var(--space-2);
   background: var(--fill-glass);
   -webkit-backdrop-filter: var(--popout-filter);
   backdrop-filter: var(--popout-filter);
+}
+
+.tag-suggestions {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-2);
   text-align: start;
 }
 
