@@ -7,11 +7,12 @@ import type { PostComment } from '@/modules/safebooru'
 // Danbooru2 account requests go from the browser, which passes the Cloudflare
 // challenge donmai.us shows to servers. Credentials travel as login/api_key
 // parameters and writes are form posts, so no request needs a CORS preflight.
-// A write carries them in its form body, which keeps them out of the URL that
-// proxies and the board's access log record. A read has no body, and an
-// Authorization header would need a preflight, which carries no cookies and
-// so fails while Cloudflare challenges the browser; reads keep them in the
-// query (docs/security.md, step 3).
+// They stay in the query, writes included: Danbooru reads them only from the
+// query string or an Authorization header (SessionLoader uses
+// request.query_parameters), and with them in a form body a write is treated
+// as a cookie session without a CSRF token and refused with 403. The header
+// needs a preflight, which carries no cookies and so fails while Cloudflare
+// challenges the browser (docs/security.md, step 3).
 // Moebooru boards send no CORS headers; the server makes those requests with
 // the password hash the browser decrypts for each one.
 
@@ -49,11 +50,6 @@ function danbooruUrl(base: string, path: string, username: string, apiKey: strin
   return url
 }
 
-/** A form post signed as the account, with the credentials in the body. */
-function danbooruWrite(base: string, path: string, username: string, apiKey: string, fields: Record<string, string> = {}) {
-  return { url: new URL(base + path), init: { method: 'POST', body: new URLSearchParams({ ...fields, login: username, api_key: apiKey }) } }
-}
-
 async function danbooruRequest(url: URL, init: RequestInit, host: string) {
   let response: Response
   try {
@@ -76,10 +72,11 @@ async function danbooruProfile(base: string, host: string, username: string, api
 
 async function danbooruSetFavorite(board: BoardDefinition, account: BoardAccount, apiKey: string, postId: number, wanted: boolean) {
   const host = board.key
-  const { url, init } = wanted
-    ? danbooruWrite(board.base, '/favorites.json', account.username, apiKey, { post_id: String(postId) })
-    : danbooruWrite(board.base, `/favorites/${postId}.json`, account.username, apiKey, { _method: 'delete' })
-  const response = await danbooruRequest(url, init, host)
+  const url = wanted
+    ? danbooruUrl(board.base, '/favorites.json', account.username, apiKey, { post_id: String(postId) })
+    : danbooruUrl(board.base, `/favorites/${postId}.json`, account.username, apiKey)
+  const body = wanted ? undefined : new URLSearchParams({ _method: 'delete' })
+  const response = await danbooruRequest(url, { method: 'POST', body }, host)
   // 422: already favorited. 404: already removed.
   if (response.ok || (wanted && response.status === 422) || (!wanted && response.status === 404)) return
   throw new Error(`${host} did not save the favorite (HTTP ${response.status}).`)
@@ -315,9 +312,9 @@ async function boardError(response: Response, host: string, doing: string) {
 export function postComment(key: string, postId: number, body: string) {
   return withVault(async (): Promise<PostComment> => {
     const { board, account, apiKey } = await commentCredential(key)
-    const { url, init } = danbooruWrite(board.base, '/comments.json', account.username, apiKey,
-      { 'comment[post_id]': String(postId), 'comment[body]': body })
-    const response = await danbooruRequest(url, init, board.key)
+    const url = danbooruUrl(board.base, '/comments.json', account.username, apiKey)
+    const form = new URLSearchParams({ 'comment[post_id]': String(postId), 'comment[body]': body })
+    const response = await danbooruRequest(url, { method: 'POST', body: form }, board.key)
     if (!response.ok) throw await boardError(response, board.key, 'post the comment')
     const row = await response.json().catch(() => undefined)
     const id = Number(row?.id)
@@ -339,8 +336,8 @@ export function postComment(key: string, postId: number, body: string) {
 export function deleteComment(key: string, commentId: number) {
   return withVault(async () => {
     const { board, account, apiKey } = await commentCredential(key)
-    const { url, init } = danbooruWrite(board.base, `/comments/${commentId}.json`, account.username, apiKey, { _method: 'delete' })
-    const response = await danbooruRequest(url, init, board.key)
+    const url = danbooruUrl(board.base, `/comments/${commentId}.json`, account.username, apiKey)
+    const response = await danbooruRequest(url, { method: 'POST', body: new URLSearchParams({ _method: 'delete' }) }, board.key)
     // 404: already gone.
     if (!response.ok && response.status !== 404) throw await boardError(response, board.key, 'delete the comment')
   })

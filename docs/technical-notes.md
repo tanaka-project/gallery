@@ -747,10 +747,14 @@ lost session.
 
 Step 3 of [security.md](security.md).
 
-**Implemented.** Danbooru favorites and comments are form posts that carry
-`login` and `api_key` in the body instead of the query. The server's Moebooru
-favorite vote sends `id`, `score`, `login` and `password_hash` as a form body.
-Signed reads keep the credentials in the query: a cross-origin
+**Implemented.** The server's Moebooru favorite vote sends `id`, `score`,
+`login` and `password_hash` as a form body; Moebooru reads them from `params`,
+which merge the query and the body. Danbooru requests keep `login` and
+`api_key` in the query, writes included. With the credentials in a form body,
+Testbooru refused a favorite with 403, while the same favorite with them in
+the query was saved: Danbooru's `SessionLoader` reads API credentials only
+from `request.query_parameters` or an `Authorization` header, and a POST
+without them is a cookie session that needs a CSRF token. A cross-origin
 `Authorization` header needs a preflight, and a preflight carries no cookies,
 so it cannot pass a Cloudflare challenge. The board client on the server
 drops the URL from a transport error. The account form warns on `http://`
@@ -760,9 +764,7 @@ boards.
 refuse a vote whose credentials are in the URL. `npm run typecheck` and
 `npm run build` pass.
 
-**Open.** Real writes: a favorite added and removed and a comment posted and
-deleted on Testbooru, and a Moebooru favorite vote. Each is tested with the
-user's approval.
+**Open.** A Moebooru favorite vote on a real board, with the user's approval.
 
 ## Board requests, challenges, and authentication
 

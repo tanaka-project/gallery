@@ -267,21 +267,24 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
    - Done when a test shows that after the request another session and its
      remember cookie stop working while this one keeps going.
 3. **Board credentials** (F8, F9, F12). *Implemented on `account-security`;
-   the board writes wait for the user's test.*
-   - Danbooru writes (favorites, comments) send `login`/`api_key` in their
-     `application/x-www-form-urlencoded` body (`danbooruWrite`).
+   the Moebooru vote waits for the user's test.*
+   - Danbooru keeps `login`/`api_key` in the query, writes included. Danbooru
+     reads API credentials only from the query string or an `Authorization`
+     header (`SessionLoader` uses `request.query_parameters`). With them in a
+     form body, Testbooru refused a favorite with 403 (2026-12-13): the
+     request counts as a cookie session without a CSRF token.
    - The server's Moebooru `/post/vote.json` sends everything in a form body.
      A `url.Error` from the board client is reduced to its cause, because its
      text quotes the whole URL.
-   - Check on Testbooru (with the user's approval for each write) that the
-     board accepts this, and the Moebooru vote on a Moebooru board where the
-     user has an account.
+   - Moebooru reads `params`, which merge the query and the form body
+     (`ApplicationController`, `params[:login] && params[:password_hash]`).
+     Check the vote on a Moebooru board where the user has an account.
    - `Authorization: Basic` on GET is not used. A cross-origin GET with the
      header needs a preflight, which carries no cookies and so cannot pass a
      Cloudflare challenge. A probe from a page on another origin (2026-12-13)
      read a plain `/posts.json` but failed with an invalid key both in the
      query and in the header, so the header case could not be told apart
-     without a real key. Reads keep the credentials in the query.
+     without a real key. Danbooru requests keep the credentials in the query.
    - Leaks of signed URLs: none found. zen-bridge errors carry only the status
      and body. The client has no `console` calls. The service worker caches
      only `/posts.json` with `tags`, `limit` and `page`, and `/posts/{id}.json`
