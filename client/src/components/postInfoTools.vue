@@ -16,8 +16,8 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
 
 <template>
   <div class="post-tools">
-    <div class="post-size">
-      <button v-if="image && !video" class="button button-quiet button-m button-hang" type="button" :aria-label="`${stepAction.label}, ${post.dimensions.width} × ${post.dimensions.height}`" :data-tip="stepAction.label" :data-shortcut="stepAction.shortcut" @click="$emit('zoom')">
+    <div class="post-size" :class="{ 'button-group': image && !video && qualityToggle }">
+      <button v-if="image && !video" class="button button-quiet button-m" type="button" :aria-label="`${stepAction.label}, ${post.dimensions.width} × ${post.dimensions.height}`" :data-tip="stepAction.label" :data-shortcut="stepAction.shortcut" @click="$emit('zoom')">
         <img :src="stepAction.icon" alt=""> {{ post.dimensions.width }} × {{ post.dimensions.height }}
       </button>
       <span v-else>{{ post.dimensions.width }} × {{ post.dimensions.height }}</span>
@@ -25,7 +25,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
         :is="qualityToggle ? 'button' : 'p'"
         v-if="quality"
         class="post-quality"
-        :class="[`is-${quality.state}`, qualityToggle && 'button button-quiet button-m button-hang']"
+        :class="[`is-${quality.state}`, qualityToggle && 'button button-quiet button-m']"
         :type="qualityToggle ? 'button' : undefined"
         :role="qualityToggle ? undefined : 'status'"
         :aria-label="qualityToggle ? `${quality.label}. ${quality.state === 'original' ? 'Show the sample' : 'Show the original'}` : undefined"
@@ -50,12 +50,21 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
 .post-tools {
   display: flex;
   justify-content: space-between;
-  align-items: start;
+  align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
 }
 .post-tools { color: hsl(var(--link)); }
-.post-size { display: grid; justify-items: start; gap: var(--space-1); }
+/* Resolution and quality: one row, a button group when both act; it hangs
+   into the margin by a size-m button's padding so its text lines up with the
+   column. */
+.post-size {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.post-size:has(> .button:first-child) { margin-inline-start: -0.9rem; }
+.post-size.button-group { gap: 0; }
 .post-quality {
   display: inline-flex;
   align-items: center;
@@ -71,7 +80,6 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
 .quality-mark {
   width: 0.5rem;
   height: 0.5rem;
-  margin-inline: 0.225rem;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1.5px currentColor;
   flex: none;
@@ -84,6 +92,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  font-size: var(--type-control-m);
   font-weight: 700;
   text-decoration: none;
 }
