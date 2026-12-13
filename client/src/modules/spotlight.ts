@@ -36,6 +36,30 @@ function aim(el: HTMLElement, x: number, y: number) {
   el.style.setProperty('--my', `${Math.round(y - rect.top)}px`)
 }
 
+// Elements marked [data-near] learn how close the pointer is, as --near from
+// 0 (NEAR_REACH away or more) to 1 (on it), measured to the centre of the
+// descendant the attribute names, or of the element itself. The search
+// button's glow swells by it as the pointer comes.
+const NEAR_REACH = 180
+let nearFrom: HTMLElement[] = []
+
+function approach(x: number, y: number) {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-near]')) {
+    const centre = (el.dataset.near && el.querySelector(el.dataset.near)) || el
+    const rect = centre.getBoundingClientRect()
+    if (!rect.width) continue
+    const distance = Math.hypot(x - (rect.left + rect.width / 2), y - (rect.top + rect.height / 2))
+    const near = Math.max(0, 1 - distance / NEAR_REACH) ** 2
+    el.style.setProperty('--near', near.toFixed(3))
+    if (!nearFrom.includes(el)) nearFrom.push(el)
+  }
+  nearFrom = nearFrom.filter((el) => el.isConnected)
+}
+
+function leaveAll() {
+  for (const el of nearFrom) el.style.setProperty('--near', '0')
+}
+
 export function installSpotlight() {
   let frame = 0
   let last: PointerEvent | null = null
@@ -49,8 +73,11 @@ export function installSpotlight() {
       if (!last || !(last.target instanceof Element)) return
       const { clientX, clientY } = last
       for (const control of controlsAround(last.target)) aim(control, clientX, clientY)
+      approach(clientX, clientY)
     })
   }, { passive: true })
+
+  document.documentElement.addEventListener('pointerleave', leaveAll)
 
   document.addEventListener('pointerdown', (event) => {
     if (!lightingEnabled() || reduceMotion() || event.pointerType === 'mouse' || !(event.target instanceof Element)) return

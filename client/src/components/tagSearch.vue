@@ -625,7 +625,7 @@ async function search() {
 
     <div class="tag-entry">
     <Teleport defer :to="props.inputTarget ?? 'body'" :disabled="!props.inputTarget">
-    <div ref="inputControls" class="tag-input on-light" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip }">
+    <div ref="inputControls" class="tag-input on-light" data-near=".search-submit" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip }">
       <button
         class="button button-quiet button-icon exclude-toggle"
         type="button"
@@ -1039,7 +1039,10 @@ async function search() {
     transparent 3.25rem
   );
   background: var(--aim-glow), hsl(var(--neutral-light));
-  transition: --aim var(--dur-glide) var(--ease-out-soft), outline-color var(--dur-snap);
+  /* The glow grows with the pointer's approach (--near, set by the
+     spotlight) up to most of its hover strength. */
+  --aim: calc(var(--near, 0) * 0.7);
+  transition: --aim var(--dur-snap) var(--ease-out-soft), outline-color var(--dur-snap);
 }
 @media (hover: hover) {
   .tag-input:has(> .search-submit:hover) { --aim: 1; }
