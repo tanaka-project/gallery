@@ -215,7 +215,7 @@ watch(paletteRequest, (mode) => {
 }
 .goto-title {
   margin: 0 0 0.6rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 .goto-note {
   margin-inline-start: 0.4rem;

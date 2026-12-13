@@ -64,7 +64,7 @@ defineEmits<{ zoom: []; 'toggle-original': [] }>()
   margin: 0;
   color: hsl(var(--text-muted));
   font-size: var(--type-control-m);
-  font-weight: 600;
+  font-weight: 700;
 }
 .post-quality.is-original { color: hsl(var(--link)); }
 /* A hollow ring for a reduced version, a lit dot for the original. */

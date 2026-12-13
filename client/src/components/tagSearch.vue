@@ -893,7 +893,7 @@ async function search() {
   justify-content: space-between;
   padding-inline: 1rem;
   gap: 0.5rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .search-term:focus-visible {
@@ -1202,7 +1202,7 @@ html.reduce-motion .tag-input.is-stale {
   border: 0;
   padding: 0.45rem 0.6rem;
   border-radius: calc(var(--radius-m) - var(--space-2));
-  font-weight: 600;
+  font-weight: 700;
   text-align: start;
   overflow-wrap: anywhere;
 }

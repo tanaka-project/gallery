@@ -167,7 +167,7 @@ async function add() {
 .album-form-title {
   margin: 0;
   font-size: var(--type-heading);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .album-form-actions {

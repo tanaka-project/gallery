@@ -259,7 +259,7 @@ h3 { font-size: var(--type-heading); margin: 0; }
   padding: 0.5rem 0.6rem 0.5rem 0.9rem;
   gap: 0.35rem 1rem;
   font-size: var(--type-control-l);
-  font-weight: 600;
+  font-weight: 700;
 }
 .changed > span { color: hsl(var(--link)); }
 .keys { margin-left: auto; flex-wrap: wrap; justify-content: end; }

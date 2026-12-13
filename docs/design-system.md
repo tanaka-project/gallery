@@ -67,6 +67,9 @@ One family, Sora (variable, 400–800). Nine roles:
   (see Sizes), not a role.
 - **R** Weights mean one thing each: 400 body, 600
   secondary, 700 controls and emphasis, 800 titles only.
+  Headings at the heading role are 700; 800 is for the display and title
+  roles. Named exceptions: the error page's drawn message (oops) and the
+  tiny letters inside the gallery options' shape glyphs.
 - **R** Field text is 1rem, the one deviation from body: an iPhone zooms in
   on a focused field below 16px.
 - **R** No `text-transform` outside the label role. Labels are written in

@@ -135,7 +135,7 @@ defineExpose({ focus })
   background: var(--fill-tonal);
   color: hsl(var(--text-muted));
   font-size: var(--type-control-s);
-  font-weight: 600;
+  font-weight: 700;
 }
 .composer-reply strong { color: #fff; }
 .composer-reply-cancel svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }

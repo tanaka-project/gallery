@@ -155,7 +155,7 @@ const DTextBody = () => blocks(props.blocks)
 <style scoped>
 .dtext { display: grid; gap: 0.6rem; line-height: 1.55; overflow-wrap: anywhere; }
 .dtext :deep(p) { margin: 0; }
-.dtext :deep(.dtext-heading) { margin: 0.6rem 0 0; font-size: var(--type-heading); font-weight: 800; }
+.dtext :deep(.dtext-heading) { margin: 0.6rem 0 0; font-size: var(--type-heading); font-weight: 700; }
 .dtext :deep(ul) { display: grid; gap: 0.15rem; margin: 0; padding-inline-start: 1.1rem; }
 .dtext :deep(li::marker) { color: hsl(var(--primary-light)); }
 .dtext :deep(a) { text-underline-offset: 0.2em; }

@@ -331,7 +331,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 
 .peek-id {
   font-size: var(--type-heading);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }

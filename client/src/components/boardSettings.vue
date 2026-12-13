@@ -339,7 +339,7 @@ function importedText(count: number) {
 .board-form h3 {
   margin: 0;
   font-size: var(--type-heading);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .board-form .chips {

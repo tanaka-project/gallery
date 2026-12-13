@@ -156,6 +156,6 @@ const navigableRoutes = computed(() =>
 
 .linear .label {
   font-size: var(--type-control-l);
-  font-weight: 600;
+  font-weight: 700;
 }
 </style>
