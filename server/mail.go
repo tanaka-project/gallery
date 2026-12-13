@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"errors"
+	"html/template"
 	"log/slog"
 	"net/http"
 	netmail "net/mail"
@@ -145,6 +146,8 @@ func registerMailRoutes(route *routing.Router) {
 	accounts.Middleware(middleware.ThrottlePerMinute(5).WithBucket("recovery-mail")).Post("/recovery/email", sendRecoveryLink)
 	accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("mail-link")).Post("/recovery/email/check", checkRecoveryLink)
 	accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("mail-link")).Post("/recovery/email/complete", completeRecovery)
+	accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("mail-link")).Post("/email/revert/check", checkEmailRevert)
+	accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("mail-link")).Post("/email/revert", revertEmail)
 }
 
 // pageRoot is the client's origin for links in mails: the page's own origin
@@ -167,15 +170,17 @@ func linkHash(token string) []byte {
 
 // newLink stores a one-time link for user and returns its token, or "" when
 // one of the same kind went out less than a minute ago.
-func newLink(ctx context.Context, userID int64, kind, email string) (string, error) {
-	recent, err := db.SelectOne[struct{ Count int64 }](ctx, `select count(*) as count from account_links
-		where user_id = ? and kind = ? and used_at is null and created_at > ?`, userID, kind, time.Now().Add(-linkCooldown))
-	if err != nil || recent.Count > 0 {
-		return "", err
+func newLink(ctx context.Context, userID int64, kind, email string, lifetime time.Duration, cooldown bool) (string, error) {
+	if cooldown {
+		recent, err := db.SelectOne[struct{ Count int64 }](ctx, `select count(*) as count from account_links
+			where user_id = ? and kind = ? and used_at is null and created_at > ?`, userID, kind, time.Now().Add(-linkCooldown))
+		if err != nil || recent.Count > 0 {
+			return "", err
+		}
 	}
 	token := rand.Text() + rand.Text()
-	_, err = db.Exec(ctx, `insert into account_links (user_id, kind, hash, email, expires_at) values (?, ?, ?, ?, ?)`,
-		userID, kind, linkHash(token), email, time.Now().Add(linkLifetime))
+	_, err := db.Exec(ctx, `insert into account_links (user_id, kind, hash, email, expires_at) values (?, ?, ?, ?, ?)`,
+		userID, kind, linkHash(token), email, time.Now().Add(lifetime))
 	return token, err
 }
 
@@ -204,14 +209,29 @@ func openLink(ctx context.Context, kind, token string, spend bool) (*accountLink
 
 // sendMail sends in the background, so how long a request takes does not
 // tell whether an account exists; a failure is only logged.
-func sendMail(r *web.Request, to, subject, text string) {
+func sendMail(r *web.Request, to, subject string, view mailView) {
+	if view.Title == "" {
+		view.Title = subject
+	}
+	html, err := renderMail(view)
+	if err != nil {
+		slog.Error("tanaka: mail failed", "subject", subject, "error", err)
+		return
+	}
 	ctx := context.WithoutCancel(r.Context())
 	go func() {
-		err := mail.To(mail.Addr(to)).Send(ctx, mail.Message{Subject: subject, Text: text})
+		err := mail.To(mail.Addr(to)).Send(ctx, mail.Message{Subject: subject, HTML: html})
 		if err != nil {
 			slog.Error("tanaka: mail failed", "subject", subject, "error", err)
 		}
 	}()
+}
+
+// mailRoot is the page's origin for a mail's links and logo, or "" when the
+// request did not come from the page; the mail then goes without them.
+func mailRoot(r *web.Request) string {
+	root, _ := pageRoot(r)
+	return root
 }
 
 // notify tells a verified address about a change to how the account signs in.
@@ -219,9 +239,34 @@ func notify(r *web.Request, user *User, subject, change string) {
 	if !emailVerified(r.Context(), user) {
 		return
 	}
-	sendMail(r, *user.Email, subject, "Hi "+user.Name+",\n\n"+change+"\n\n"+
-		"If this was you, there is nothing to do. If not, open Tanaka, sign in with a passkey or a recovery code, "+
-		"and check Preferences › Privacy & security: remove what you do not recognise and sign out the other devices.\n\n— Tanaka\n")
+	root := mailRoot(r)
+	secure := ""
+	if root != "" {
+		secure = root + "/profile/preference#privacy"
+	}
+	steps := []template.HTML{
+		"Press the button above and sign in with a passkey or a recovery code.",
+		"Look at your passkeys and remove any you do not know.",
+		"Sign out every device you do not know.",
+	}
+	if user.hasPassword() {
+		steps = append(steps, "Sign out, press “Can’t sign in?” and get a link to make a new password.")
+	}
+	sendMail(r, *user.Email, subject, mailView{
+		Root:    root,
+		Preview: change,
+		Title:   "Tanaka is checking!",
+		Blocks: []mailBlock{
+			say("Hello, %s! Something about your account is different now:", user.Name),
+			facts("What changed", change, "When", mailTime(time.Now()), "Device", deviceName(r.UserAgent())),
+			say("Was it you? Then everything is okay, and Tanaka can stop making the serious face. It is very tiring."),
+			say("Was it <strong>not</strong> you? Then please do these things, right away:"),
+			button("Secure my account", secure),
+			{Steps: steps},
+			say("Someone tried to explain “account security” to Tanaka, and Tanaka fell asleep. But Tanaka remembers this part: <strong>never share your sign-in links, codes or passwords.</strong> Not even with Tanaka!"),
+		},
+		SignOff: "Protecting you with full power,",
+	})
 }
 
 // accountWith answers like currentAccount, with the user as it is now.
@@ -253,14 +298,26 @@ func mailVerification(r *web.Request, user *User) *web.Response {
 	if !ok {
 		return problem(http.StatusBadRequest, "Send this from the Tanaka page.")
 	}
-	token, err := newLink(r.Context(), user.ID, "verify", *user.Email)
+	token, err := newLink(r.Context(), user.ID, "verify", *user.Email, linkLifetime, true)
 	if err != nil {
 		return problem(http.StatusInternalServerError, "Could not send the link. Try again.")
 	}
 	if token != "" {
-		sendMail(r, *user.Email, "Verify your email for Tanaka", "Hi "+user.Name+",\n\n"+
-			"Open this link to verify your email. It works once, for an hour:\n\n"+root+"/account/verify#"+token+"\n\n"+
-			"A verified email can get your account back if you lose your passkeys or password.\n\n— Tanaka\n")
+		sendMail(r, *user.Email, "Tanaka needs to know this email is really yours!", mailView{
+			Root:    root,
+			Preview: "One button, and Tanaka knows this address is yours.",
+			Title:   "Is this email really yours?",
+			Blocks: []mailBlock{
+				say("Hello, %s!", user.Name),
+				say("Tanaka is Tanaka! Tanaka knows this because it says so right here on Tanaka’s shirt. But Tanaka does not know if this email address is really yours. You have no name tag!"),
+				say("So please press the big button!"),
+				button("Verify my email", root+"/account/verify#"+token),
+				say("Then, if you ever lose your passkeys or your password, a letter to this address gets you back in."),
+				say("The button only works for one hour. After that it goes bad, like milk. Tanaka learned about milk the hard way."),
+				say("If you did not ask to use this email, you can ignore this letter. Tanaka will not be sad. Maybe a little. Then Tanaka will eat something and be fine!"),
+			},
+			SignOff: "Yours energetically,",
+		})
 	}
 	return nil
 }
@@ -330,8 +387,7 @@ func changeEmail(r *web.Request) *web.Response {
 		return problem(http.StatusInternalServerError, "Could not change the email. Try again.")
 	}
 	if notice {
-		sendMail(r, *user.Email, "Your Tanaka email changed", "Hi "+user.Name+",\n\nThe email of your Tanaka account changed from this address to "+input.Email+
-			".\n\nIf this was not you, sign in with a passkey or a recovery code and check Preferences › Privacy & security.\n\n— Tanaka\n")
+		mailEmailChange(r, user, *user.Email, input.Email)
 	}
 	fresh, err := findUser(r.Context(), user.ID)
 	if err != nil {
@@ -350,7 +406,7 @@ func removeEmail(r *web.Request) *web.Response {
 	if user.hasPassword() {
 		return problem(http.StatusConflict, "You sign in with this email and your password, so it stays.")
 	}
-	notify(r, user, "Your Tanaka email was removed", "This address was removed from your Tanaka account.")
+	notify(r, user, "Your Tanaka email was removed", "This email was removed from the account.")
 	if _, err := db.Exec(r.Context(), `update users set email = null, updated_at = now() where id = ?`, user.ID); err != nil {
 		return problem(http.StatusInternalServerError, "Could not remove the email. Try again.")
 	}
@@ -383,19 +439,38 @@ func sendRecoveryLink(r *web.Request) *web.Response {
 	} else if err != nil {
 		return problem(http.StatusInternalServerError, "Could not send the link. Try again.")
 	}
-	token, err := newLink(r.Context(), user.ID, "recover", *user.Email)
+	token, err := newLink(r.Context(), user.ID, "recover", *user.Email, linkLifetime, true)
 	if err != nil {
 		return problem(http.StatusInternalServerError, "Could not send the link. Try again.")
 	}
 	if token != "" {
-		next := "sign you in, and you can add a passkey"
-		if user.hasPassword() {
-			next = "let you choose a new password"
+		link := root + "/account/recover#" + token
+		blocks := []mailBlock{
+			say("Hello, %s!", user.Name),
+			say("Someone asked to get back into your account. If it was you, do not worry! Tanaka lost <em>all</em> of Tanaka’s memories once, and Tanaka is doing great!"),
 		}
-		sendMail(r, *user.Email, "Get back into Tanaka", "Hi "+user.Name+",\n\n"+
-			"Someone asked to get back into your Tanaka account. This link will "+next+". It works once, for an hour:\n\n"+
-			root+"/account/recover#"+token+"\n\n"+
-			"Using it signs out every other device. If you did not ask, ignore this mail; nothing changes.\n\n— Tanaka\n")
+		if user.hasPassword() {
+			blocks = append(blocks,
+				say("Press here and make a new password:"),
+				button("Set a new password", link),
+				say("Please pick one you can remember, but other people cannot guess. “Tanaka” is taken. By Tanaka. Also it is a bad password."))
+		} else {
+			blocks = append(blocks,
+				say("Press here and add a new passkey:"),
+				button("Add a new passkey", link),
+				say("A passkey is a key that lives in your device or password manager. No password to remember! This is very good news for people like Tanaka."))
+		}
+		blocks = append(blocks,
+			say("This link works <strong>only one time</strong>, and only for one hour. It is like the last pudding. Do not share it with anybody!"),
+			say("Using it signs out every other device. Your board accounts stay locked in Tanaka’s treasure box, because this letter has no key for it: a passkey, your vault password or a recovery code opens it again."),
+			say("If you did not ask for this, just do not press the button. Nothing changes, and you can still sign in like before. Doing nothing is very easy. Tanaka believes in you!"))
+		sendMail(r, *user.Email, "Locked out? Tanaka found the way back!", mailView{
+			Root:    root,
+			Preview: "One button, and you are back in.",
+			Title:   "Tanaka found the way back!",
+			Blocks:  blocks,
+			SignOff: "Running to help,",
+		})
 	}
 	return accepted
 }
@@ -473,9 +548,9 @@ func completeRecovery(r *web.Request) *web.Response {
 		return problem(http.StatusInternalServerError, "Could not sign out the other devices. Do it in Preferences.")
 	}
 	markConfirmed(r)
-	change := "Your Tanaka account was opened with a link sent to this address, and every other device was signed out."
+	change := "A link sent here signed in, and other devices were signed out."
 	if fresh.hasPassword() {
-		change = "The password of your Tanaka account was reset with a link sent to this address, and every other device was signed out."
+		change = "A link sent here set a new password, and other devices were signed out."
 	}
 	notify(r, fresh, "Your Tanaka account was recovered", change)
 	return currentAccount(r)

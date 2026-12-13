@@ -476,6 +476,16 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
       old address) or removed, account recovered by email, vault reset.
     - When nothing opens the vault, Preferences › Privacy & security ›
       "Start over" deletes its wraps, recovery codes and board accounts.
+    - "This was not me": a changed email sends the old, verified address a
+      link (a week, `account_links` kind `revert`). It puts the address back
+      verified, ends every unused link, signs this device in and every other
+      one out, and opens Passkeys: whoever changed the email held a recent
+      proof and may have added a passkey.
+    - The mails are HTML in Tanaka's voice (`server/mail_views.go`, one
+      table layout with the logo from `/icon-192.png`); the framework makes
+      the text part. Notices name the change, the time (UTC) and the device
+      from the user agent, as the devices list does; no location, which would
+      need a GeoIP service.
 11. **Cleanup** (F11)
     - Registration that does not reveal a taken email (once verification is
       in place).

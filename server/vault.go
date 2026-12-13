@@ -74,7 +74,7 @@ func resetVault(r *web.Request) *web.Response {
 	if err != nil {
 		return problem(http.StatusInternalServerError, "Could not reset the board accounts. Try again.")
 	}
-	notify(r, user, "Your Tanaka board accounts were reset", "The board accounts of your Tanaka account were disconnected and its recovery codes ended, so it could start a new vault.")
+	notify(r, user, "Your Tanaka board accounts were reset", "Board accounts were disconnected and recovery codes ended, to start a new vault.")
 	return readVault(r)
 }
 

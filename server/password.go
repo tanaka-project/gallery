@@ -82,7 +82,7 @@ func removeLoginPassword(r *web.Request) *web.Response {
 		return problem(http.StatusInternalServerError, "The password was removed. Sign in with a passkey.")
 	}
 	markConfirmed(r)
-	notify(r, fresh, "Your Tanaka password was removed", "The password of your Tanaka account was removed. It signs in with passkeys now, and every other device was signed out.")
+	notify(r, fresh, "Your Tanaka password was removed", "The password was removed. Passkeys sign in now, and other devices were signed out.")
 	return currentAccount(r)
 }
 

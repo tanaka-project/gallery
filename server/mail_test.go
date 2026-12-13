@@ -17,7 +17,7 @@ import (
 	"go.laravel.com/mail"
 )
 
-var mailLink = regexp.MustCompile(`/account/(verify|recover)#(\S+)`)
+var mailLink = regexp.MustCompile(`/account/(verify|recover|revert)#([A-Z2-7]+)`)
 
 // waitForMail waits for the count-th mail to address, which goes out in the
 // background, and returns it.
@@ -37,9 +37,9 @@ func waitForMail(t *testing.T, address string, count int) *mail.Email {
 
 func linkToken(t *testing.T, email *mail.Email, kind string) string {
 	t.Helper()
-	match := mailLink.FindStringSubmatch(email.Text)
+	match := mailLink.FindStringSubmatch(email.HTML)
 	if match == nil || match[1] != kind {
-		t.Fatalf("no %s link in %q", kind, email.Text)
+		t.Fatalf("no %s link in %q", kind, email.HTML)
 	}
 	return match[2]
 }
@@ -59,7 +59,15 @@ func TestMailVerificationRecoveryAndNotices(t *testing.T) {
 	defer func() { server.Close(); app.Close() }()
 	email, renamed := strings.ToLower(rand.Text())+"@example.invalid", strings.ToLower(rand.Text())+"@example.invalid"
 	password, newPassword := rand.Text(), rand.Text()
-	defer cleanUpAccounts(app, email, renamed)
+	defer cleanUpAccounts(app, email, renamed, "third-"+renamed)
+	// MAIL_PREVIEW_DIR keeps the mails this test sends, to look at them.
+	if dir := os.Getenv("MAIL_PREVIEW_DIR"); dir != "" {
+		defer func() {
+			for i, sent := range testOutbox.to(email) {
+				_ = os.WriteFile(fmt.Sprintf("%s/mail-%d.html", dir, i+1), []byte(sent.HTML), 0o600)
+			}
+		}()
+	}
 	origin := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
 	browserFrom := func(page string) *browserClient {
 		client := newBrowserClient(t)
@@ -89,8 +97,9 @@ func TestMailVerificationRecoveryAndNotices(t *testing.T) {
 		t.Fatalf("a new email is verified: %v", user)
 	}
 	verify := linkToken(t, waitForMail(t, email, 1), "verify")
-	if !strings.HasPrefix(waitForMail(t, email, 1).Text, "Hi Mail demo") || !strings.Contains(waitForMail(t, email, 1).Text, origin+"/account/verify#") {
-		t.Fatalf("unexpected verification mail: %q", waitForMail(t, email, 1).Text)
+	if first := waitForMail(t, email, 1); !strings.Contains(first.HTML, "Hello, Mail demo!") || !strings.Contains(first.HTML, origin+"/account/verify#") ||
+		!strings.Contains(first.Text, "Verify my email") {
+		t.Fatalf("unexpected verification mail: %q %q", first.HTML, first.Text)
 	}
 	// An unverified address gets no recovery link, and the answer is the same.
 	guest := browser()
@@ -154,9 +163,11 @@ func TestMailVerificationRecoveryAndNotices(t *testing.T) {
 	if changed["email"] != renamed || changed["emailVerified"] != false {
 		t.Fatalf("unexpected account after the change: %v", changed)
 	}
-	if notice := waitForMail(t, email, 4); !strings.Contains(notice.Text, renamed) {
-		t.Fatalf("the old address did not hear of the change: %q", notice.Text)
+	changeNotice := waitForMail(t, email, 4)
+	if !strings.Contains(changeNotice.HTML, renamed) {
+		t.Fatalf("the old address did not hear of the change: %q", changeNotice.HTML)
 	}
+	revert := linkToken(t, changeNotice, "revert")
 	newVerify := linkToken(t, waitForMail(t, renamed, 1), "verify")
 	call(guest, "DELETE", accountPrefix+"/email", "", http.StatusConflict)
 	// A link for an address the account left does nothing.
@@ -165,12 +176,31 @@ func TestMailVerificationRecoveryAndNotices(t *testing.T) {
 		t.Fatalf("this device did not see the verified email: %v", user)
 	}
 
+	// "This was not me": the old address comes back, verified; this device
+	// signs in, the others are signed out, and links to the new address end.
+	call(guest, "POST", accountPrefix+"/email/verification", "", http.StatusOK)
+	call(guest, "PUT", accountPrefix+"/email", fmt.Sprintf(`{"email":%q}`, "third-"+renamed), http.StatusOK)
+	pending := linkToken(t, waitForMail(t, "third-"+renamed, 1), "verify")
+	rescuer := browser()
+	if check := call(rescuer, "POST", accountPrefix+"/email/revert/check", fmt.Sprintf(`{"token":%q}`, revert), http.StatusOK); check["email"] != email {
+		t.Fatalf("unexpected revert check: %v", check)
+	}
+	restored := call(rescuer, "POST", accountPrefix+"/email/revert", fmt.Sprintf(`{"token":%q}`, revert), http.StatusOK)["user"].(map[string]any)
+	if restored["email"] != email || restored["emailVerified"] != true {
+		t.Fatalf("unexpected account after the revert: %v", restored)
+	}
+	call(rescuer, "POST", accountPrefix+"/email/revert", fmt.Sprintf(`{"token":%q}`, revert), http.StatusNotFound)
+	if call(guest, "GET", accountPrefix, "", http.StatusOK)["user"] != nil {
+		t.Fatal("the revert left another device signed in")
+	}
+	call(rescuer, "POST", accountPrefix+"/email/verify", fmt.Sprintf(`{"token":%q}`, pending), http.StatusNotFound)
+
 	// Starting the vault over clears its wraps and board accounts.
-	call(guest, "POST", "/tanaka-api/profile/vault/wraps", `{"kind":"password","params":"{}","wrapped":"v2.password"}`, http.StatusCreated)
-	if wraps := call(guest, "DELETE", "/tanaka-api/profile/vault", "", http.StatusOK)["wraps"].([]any); len(wraps) != 0 {
+	call(rescuer, "POST", "/tanaka-api/profile/vault/wraps", `{"kind":"password","params":"{}","wrapped":"v2.password"}`, http.StatusCreated)
+	if wraps := call(rescuer, "DELETE", "/tanaka-api/profile/vault", "", http.StatusOK)["wraps"].([]any); len(wraps) != 0 {
 		t.Fatalf("wraps survived the reset: %v", wraps)
 	}
-	if notice := waitForMail(t, renamed, 2); !strings.Contains(notice.Subject, "reset") {
+	if notice := waitForMail(t, email, 5); !strings.Contains(notice.Subject, "reset") || !strings.Contains(notice.HTML, "Device") {
 		t.Fatalf("unexpected notice: %q", notice.Subject)
 	}
 }

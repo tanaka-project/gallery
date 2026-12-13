@@ -57,7 +57,7 @@ onMounted(async () => {
 
 <template>
   <p v-if="recoveredAccount" class="notice inset" role="status">
-    You signed in with a recovery code, and other devices were signed out. Add a passkey on this device to sign in next time.
+    Other devices were signed out. Remove any passkey you do not know, and add one on this device to sign in next time.
   </p>
   <SettingRow
     v-for="(passkey, index) in passkeys"

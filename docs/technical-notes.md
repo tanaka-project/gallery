@@ -914,8 +914,16 @@ unverified, the old address hears of it, a link for the old address does
 nothing; a password account keeps its email; the vault reset clears the
 wraps and sends a notice. `npm run typecheck` and `npm run build` pass.
 
-**Open.** Real mail through Resend on staging (delivery, spam folder, the
-links' origin), and the pages in a browser.
+**Update.** Mails are HTML in Tanaka's voice; recovery says "Set a new
+password" or "Add a new passkey" by the account. "This was not me" in the
+email-change notice puts the old address back (`/account/revert`). The test
+also covers the revert: the old address returns verified, the link works
+once, other devices are signed out and links to the replaced address end.
+`MAIL_PREVIEW_DIR` makes the test keep the mails it sends as HTML files;
+they were checked in Yab.
+
+**Open.** The pages in a browser and the HTML mails in real mail clients
+(Gmail, Apple Mail, Outlook), light and dark.
 
 ## Account security: no TOTP, removing the password, the vault password
 

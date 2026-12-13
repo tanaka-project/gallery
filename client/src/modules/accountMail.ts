@@ -55,3 +55,13 @@ export async function completeRecovery(token: string, password?: string) {
   signedIn(await tanakaRequest<AccountSession>(accountPath + '/recovery/email/complete', 'POST', { token, password }, await csrf()))
   recoveredAccount.value = true
 }
+
+export async function checkEmailRevert(token: string) {
+  return tanakaRequest<{ name: string; email: string }>(accountPath + '/email/revert/check', 'POST', { token }, await csrf())
+}
+
+/** "This was not me": puts the old address back, signs in here and out everywhere else. */
+export async function revertEmail(token: string) {
+  signedIn(await tanakaRequest<AccountSession>(accountPath + '/email/revert', 'POST', { token }, await csrf()))
+  recoveredAccount.value = true
+}
