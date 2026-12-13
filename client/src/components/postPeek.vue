@@ -365,7 +365,6 @@ useEventListener(window, 'resize', follow, { passive: true })
 .peek-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.15rem 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -394,7 +393,7 @@ useEventListener(window, 'resize', follow, { passive: true })
 
 .peek-named {
   display: grid;
-  gap: 0.15rem;
+  /* Lines of one item: the leading spaces them, not a gap */
   margin: 0;
   font-weight: 700;
 }

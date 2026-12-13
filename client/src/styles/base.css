@@ -1139,7 +1139,7 @@ summary::-webkit-details-marker {
 .list-main {
   display: grid;
   flex: 1;
-  gap: 0.1rem;
+  /* Lines of one item: the leading spaces them, not a gap */
   min-width: 0;
   padding: 0.7rem 0.75rem;
   color: inherit;

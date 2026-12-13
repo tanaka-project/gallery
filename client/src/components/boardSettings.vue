@@ -305,7 +305,6 @@ function importedText(count: number) {
 
 .key-permissions dl {
   display: grid;
-  gap: 0.15rem 0;
   margin: 0.6rem 0;
 }
 

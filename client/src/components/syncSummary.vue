@@ -199,7 +199,7 @@ async function unlock() {
 .sync-row-body {
   display: grid;
   justify-items: start;
-  gap: 0.15rem;
+  /* Lines of one item: the leading spaces them, not a gap */
   /* The title's first line sits on the glyph's centre */
   padding-block-start: 0.1rem;
 }

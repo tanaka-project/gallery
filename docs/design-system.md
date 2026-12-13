@@ -85,6 +85,10 @@ One family, Sora (variable, 400–800). Nine roles:
 | `--space-5` | 1.5rem | between groups |
 
 - **R** Gaps between controls come from this scale. No other values.
+- **R** Lines of one item (a row's title over its meta, a label over its
+  description) take no gap: the leading spaces them, like lines of a
+  paragraph, so the space grows with the text and with the user's text
+  spacing. The scale is for space between items.
 - **R** Two round highlights never touch. Quiet icon buttons may sit tight,
   but then they form a **button group**: one shared pill with no fill, which
   shows only through hover and the spotlight, as one shape (move up and

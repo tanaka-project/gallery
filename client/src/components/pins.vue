@@ -149,7 +149,7 @@ async function unpin(pin: Pin, position: number) {
 
 .pin-header {
   display: grid;
-  gap: 0.1rem;
+  /* Lines of one item: the leading spaces them, not a gap */
   margin-inline: 0.4rem;
   padding: 0.55rem 0.85rem;
   border-radius: var(--radius-s);

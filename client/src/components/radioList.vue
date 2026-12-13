@@ -176,7 +176,7 @@ onBeforeUnmount(() => observer?.disconnect())
 
 .radio-text {
   display: grid;
-  gap: 0.15rem;
+  /* Lines of one item: the leading spaces them, not a gap */
   min-width: 0;
 }
 

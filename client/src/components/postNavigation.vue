@@ -121,7 +121,7 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
   gap: var(--space-3);
 }
 .nav-icon { flex: none; font-size: 1.4rem; color: hsl(var(--neutral-light) / 65%); }
-.nav-text { min-width: 0; flex: 1; display: grid; gap: 0.1rem; }
+.nav-text { min-width: 0; flex: 1; display: grid; }
 .nav-title {
   margin: 0;
   overflow: hidden;
