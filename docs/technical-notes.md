@@ -6,6 +6,15 @@ the relevant entry.
 
 ## Mobile pill and the scrolling sheet
 
+**Preferences (2026-12-13).** The top back link was easy to miss. In a
+recognized settings section the mobile pill now uses its viewer back icon
+to open the category list, including on direct links. The list retains
+Search. The section replaces the mobile page title. Browser Back follows
+history across sections. The page and pill share the section registry.
+Verified with simulated Chrome touch at 320 and 390 px, including a scrolled
+section, a cross-link, direct viewer settings, and gallery/search return.
+Desktop title checked at 1025 px. Physical iPhone Safari remains untested.
+
 **Observed.** On physical iPhone Safari, the mobile pill showed part of the
 neighboring avatar and clipped the search icon. Safari's toolbar changing
 height could move the pill, and the menu could oscillate when a slow drag

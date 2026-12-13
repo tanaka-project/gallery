@@ -5,6 +5,7 @@ import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { useUiStore, Mode } from '@/stores/ui'
 import { useRoute, useRouter } from 'vue-router'
+import { preferenceSection } from '@/modules/settingsNavigation'
 import { returnToGallery } from '@/modules/galleryNavigation'
 import backIcon from '@/assets/gallery/back.svg'
 
@@ -14,6 +15,8 @@ const uiState = useUiStore()
 const route = useRoute()
 const router = useRouter()
 const onPost = computed(() => route.name === 'post')
+const inPreferences = computed(() => route.name === 'profile/preference' && !!preferenceSection(route.hash))
+const actionLabel = computed(() => onPost.value ? 'Back to posts' : inPreferences.value ? 'Back to Preferences' : 'Open search')
 const searching = computed(() => uiState.mode === Mode.Search)
 const { isOpen } = storeToRefs(uiState)
 const dockAtRest = ref(false)
@@ -31,9 +34,11 @@ const dock = ref<HTMLElement>()
 const searchTrigger = ref<HTMLButtonElement>()
 const safeProbe = ref<HTMLElement>()
 
-function backToGallery() {
+function dockAction() {
+  if (!onPost.value && !inPreferences.value) return openSearch()
   uiState.close()
-  void returnToGallery(router, route)
+  if (inPreferences.value) void router.push({ name: 'profile/preference' })
+  else void returnToGallery(router, route)
 }
 
 watch(() => route.name, () => { if (uiState.isOpen) uiState.close() })
@@ -325,13 +330,13 @@ onBeforeUnmount(() => {
               ref="searchTrigger"
               type="button"
               class="button button-quiet button-icon"
-              :aria-label="onPost ? 'Back to posts' : 'Open search'"
-              :data-tip="onPost ? 'Back to posts' : 'Open search'"
-              :data-shortcut="onPost ? 'close' : 'search'"
-              @click="onPost ? backToGallery() : openSearch()"
+              :aria-label="actionLabel"
+              :data-tip="actionLabel"
+              :data-shortcut="onPost ? 'close' : inPreferences ? undefined : 'search'"
+              @click="dockAction"
             >
               <Transition name="mode-icon" mode="out-in">
-                <img v-if="onPost" :src="backIcon" alt="">
+                <img v-if="onPost || inPreferences" :src="backIcon" alt="">
                 <Icon v-else name="mode-search" />
               </Transition>
             </button>

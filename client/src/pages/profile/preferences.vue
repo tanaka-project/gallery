@@ -6,7 +6,8 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent } from 'vue'
+import { preferenceSection, sections } from '@/modules/settingsNavigation'
+import { computed, defineAsyncComponent, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 
@@ -20,26 +21,17 @@ const ControlsSettings = defineAsyncComponent(() => import('@/components/control
 
 const route = useRoute()
 const compact = useMediaQuery('(max-width: 1024px)')
-const sections = [
-  { hash: '#interface', label: 'Interface', icon: 'preferences-interface' },
-  { hash: '#controls', label: 'Controls', icon: 'preferences-controls' },
-  { hash: '#viewer', label: 'Post viewer', icon: 'page-posts' },
-  { hash: '#content', label: 'Content & filters', icon: 'preferences-content' },
-  { hash: '#boards', label: 'Boards & accounts', icon: 'page-boards' },
-  { hash: '#offline', label: 'Data & storage', icon: 'page-storage' },
-  { hash: '#privacy', label: 'Privacy & security', icon: 'preferences-privacy' }
-]
-const selected = computed(() => sections.find(item => item.hash === route.hash.split('/')[0]))
+const selected = computed(() => preferenceSection(route.hash))
 const current = computed(() => selected.value ?? sections[0])
+watch(selected, () => {
+  if (compact.value) window.scrollTo({ top: 0, behavior: 'instant' })
+})
 </script>
 
 <template>
   <article class="page page-wide preferences">
     <header class="page-header">
-      <RouterLink v-if="compact && selected" class="back-link" :to="{ name: 'profile/preference' }">
-        Preferences
-      </RouterLink>
-      <h1 v-else class="page-title grad-type">Preferences</h1>
+      <h1 class="page-title grad-type">{{ compact && selected ? selected.label : 'Preferences' }}</h1>
     </header>
     <nav v-if="!compact || !selected" v-thumb:sun-start="'[aria-current]'" aria-label="Preferences" data-spotlight>
       <RouterLink v-for="item in sections" :key="item.hash" class="nav-link" active-class="" exact-active-class=""
@@ -103,10 +95,12 @@ nav {
 }
 
 @media (max-width: 1024px) {
-  .content :deep(section > .section-title:first-child) { margin-top: var(--space-2); }
+  .content > section :deep(> .section-title),
+  .content > section :deep(> .page-title-row > .section-title) { display: none; }
+  .content > section :deep(> .page-title-row),
+  .content > section :deep(> .section-title + :is(h3, .panel)) { margin-top: 0; }
   .preferences { grid-template-columns: minmax(0, 1fr); }
   nav { position: relative; top: 0; }
   .nav-link { min-height: 3.25rem; font-size: var(--type-heading); }
-  .back-link { min-height: 2.75rem; }
 }
 </style>
