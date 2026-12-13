@@ -36,20 +36,19 @@ func mailEmailChange(r *web.Request, user *User, oldEmail, newEmail string) {
 	if token != "" {
 		revert = root + "/account/revert#" + token
 	}
-	sendMail(r, oldEmail, "Your email address moved! Did you move it?", mailView{
+	sendMail(r, oldEmail, "The email on your Tanaka account changed", mailView{
 		Root:    root,
-		Preview: "The email on your Tanaka account changed.",
-		Title:   "Big news!",
+		Preview: "Your Tanaka account now uses a different email address.",
+		Title:   "Your email changed",
 		Blocks: []mailBlock{
-			say("%s! %s! The email address on your account was changed.", user.Name, user.Name),
+			say("Hello, %s! The email on your Tanaka account is a different one now.", user.Name),
 			facts("Old address", oldEmail, "New address", newEmail, "When", mailTime(time.Now()), "Device", deviceName(r.UserAgent())),
-			say("If you did this, good job! You may have a snack."),
-			say("If you did <strong>not</strong> do this, then someone is being very sneaky! Press this right away. No napping first!"),
-			button("This was not me", revert),
-			say("It puts this address back, signs out every device, and shows you your passkeys so you can throw out the sneaky one. It works for a week."),
-			say("Tanaka would punch the sneaky person, but Tanaka does not know where they are. So the button is the best plan."),
+			say("If you did this, good job! You may have a snack. This is the last letter Tanaka sends here."),
+			say("If you did not, you can undo it:"),
+			button("Undo this change", revert),
+			say("Undoing puts this address back, signs out every other device, and shows you your passkeys, so you can remove any you do not know. The button works for a week."),
 		},
-		SignOff: "On guard,",
+		SignOff: "Keeping watch,",
 	})
 }
 
