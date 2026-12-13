@@ -298,6 +298,7 @@ func registerPasskey(r *web.Request) *web.Response {
 		}
 		return passkeyProblem()
 	}
+	notify(r, user, "A passkey was added to Tanaka", "A passkey named “"+name+"” was added to your Tanaka account.")
 	return listPasskeys(r).WithStatus(http.StatusCreated)
 }
 
@@ -509,6 +510,7 @@ func removePasskey(r *web.Request) *web.Response {
 	if err := credentialsChanged(r, user); err != nil {
 		return passkeyProblem()
 	}
+	notify(r, user, "A passkey was removed from Tanaka", "A passkey was removed from your Tanaka account, and every other device was signed out.")
 	return listPasskeys(r)
 }
 

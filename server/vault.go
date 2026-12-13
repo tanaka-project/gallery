@@ -50,6 +50,32 @@ func registerVaultRoutes(profile *routing.Router) {
 	profile.Middleware(recentAuth).Post("/vault/wraps", addVaultWrap)
 	// Each re-sealed secret is two fields; the default limit is 1000.
 	profile.Middleware(recentAuth).Post("/vault/migrate", migrateVault).Limits(web.Limits{Fields: 2048})
+	profile.Middleware(recentAuth).Delete("/vault", resetVault)
+}
+
+// resetVault starts over when nothing opens the vault any more: its wraps,
+// the v1 vault and the board accounts sealed in it go. The recovery codes
+// went with their wraps, so the browser makes new ones with the new vault.
+func resetVault(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	err := db.Transaction(r.Context(), func(ctx context.Context) error {
+		for _, statement := range []string{
+			"delete from board_connections where user_id = ?",
+			"delete from vault_wraps where user_id = ?",
+			"delete from recovery_codes where user_id = ?",
+			"delete from account_vaults where user_id = ?",
+		} {
+			if _, err := db.Exec(ctx, statement, user.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return problem(http.StatusInternalServerError, "Could not reset the board accounts. Try again.")
+	}
+	notify(r, user, "Your Tanaka board accounts were reset", "The board accounts of your Tanaka account were disconnected and its recovery codes ended, so it could start a new vault.")
+	return readVault(r)
 }
 
 type vaultWrap struct {

@@ -30,6 +30,10 @@ type User struct {
 	Password      *string   `json:"-"`
 	RememberToken *string   `json:"-"`
 	CreatedAt     time.Time `json:"-"`
+	// EmailVerified is not a column: it comes from email_verifications,
+	// so the users table, which the pooler's cached plans read with
+	// "select *", keeps its shape (docs/technical-notes.md).
+	EmailVerified bool      `json:"-" db:"-"`
 	UpdatedAt     time.Time `json:"-"`
 }
 
@@ -41,8 +45,9 @@ func (u User) MarshalJSON() ([]byte, error) {
 	type plain User
 	return json.Marshal(struct {
 		plain
-		HasPassword bool `json:"hasPassword"`
-	}{plain(u), u.hasPassword()})
+		HasPassword   bool `json:"hasPassword"`
+		EmailVerified bool `json:"emailVerified"`
+	}{plain(u), u.hasPassword(), u.EmailVerified})
 }
 
 var migrations = []db.Migration{
@@ -77,6 +82,8 @@ var migrations = []db.Migration{
 	{Name: "2026_12_13_000010_passkeys", Run: createPasskeys},
 	{Name: "2026_12_13_000011_vault_wraps", Run: createVaultWraps},
 	{Name: "2026_12_13_000012_recovery_codes", Run: createRecoveryCodes},
+	{Name: "2026_12_13_000013_account_mail", Run: createAccountMail},
+	{Name: "2026_12_13_000014_email_verifications", Run: createEmailVerifications},
 }
 
 type accountInput struct {
@@ -96,10 +103,7 @@ func decodeAccount(r *web.Request) (accountInput, error) {
 }
 
 func currentAccount(r *web.Request) *web.Response {
-	return web.JSON(map[string]any{
-		"user":      auth.User[User](r.Context()),
-		"csrfToken": r.Session().Token(),
-	})
+	return accountWith(r, auth.User[User](r.Context()))
 }
 
 func registerAccount(r *web.Request) *web.Response {
@@ -128,6 +132,8 @@ func registerAccount(r *web.Request) *web.Response {
 		return problem(http.StatusInternalServerError, "The account was created. Sign in to continue.")
 	}
 	markConfirmed(r)
+	// The account works without it; the address only counts once verified.
+	_ = mailVerification(r, &user)
 	return currentAccount(r).WithStatus(http.StatusCreated)
 }
 

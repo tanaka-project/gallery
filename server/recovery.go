@@ -126,6 +126,7 @@ func replaceRecoveryCodes(r *web.Request) *web.Response {
 	if err != nil {
 		return problem(http.StatusInternalServerError, "Could not save the recovery codes.")
 	}
+	notify(r, user, "New Tanaka recovery codes", "New recovery codes were made for your Tanaka account. The old ones no longer work.")
 	return readRecoveryCodes(r).WithStatus(http.StatusCreated)
 }
 
@@ -196,7 +197,8 @@ func recoveryLogin(r *web.Request) *web.Response {
 	}
 	markConfirmed(r)
 	left, _ := unusedRecoveryCodes(r.Context(), user.ID)
+	notify(r, user, "A Tanaka recovery code was used", "A recovery code signed in to your Tanaka account, and every other device was signed out.")
 	return web.JSON(map[string]any{
-		"user": user, "csrfToken": r.Session().Token(), "wrapped": used.wrapped, "remaining": left,
+		"user": withVerification(r.Context(), user), "csrfToken": r.Session().Token(), "wrapped": used.wrapped, "remaining": left,
 	})
 }

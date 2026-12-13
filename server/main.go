@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
+	"go.laravel.com/mail"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -44,12 +45,14 @@ func newApp(env *config.Env) (*laravel.App, error) {
 			cfg.Session.SameSite = http.SameSiteLaxMode
 			cfg.Session.Lifetime = sessionLifetime
 			cfg.Session.Encrypt = true
+			configureMail(cfg, env)
 			if behindRender(env) {
 				// Render terminates TLS, so every visitor arrives over HTTPS.
 				cfg.Session.Secure = config.SecureAlways
 			}
 		},
 		Drivers:    []db.Driver{postgres.Driver},
+		Mailers:    map[string]mail.Transport{"memory": testOutbox},
 		Migrations: migrations,
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
 			m.Replace(middleware.TrustHosts{Hosts: trustedHosts(env)})
@@ -70,6 +73,7 @@ func newApp(env *config.Env) (*laravel.App, error) {
 				registerSignupRoutes(route)
 				registerRecoveryRoutes(route)
 				registerPasswordRoutes(route)
+				registerMailRoutes(route)
 				registerAlbumRoutes(route)
 				registerProfileBoardRoutes(route)
 				registerActivityRoutes(route)
