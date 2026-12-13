@@ -65,3 +65,8 @@ export async function revertEmail(token: string) {
   signedIn(await tanakaRequest<AccountSession>(accountPath + '/email/revert', 'POST', { token }, await csrf()))
   recoveredAccount.value = true
 }
+
+/** Makes the account a registration link was sent for, and signs it in here. */
+export async function completeRegistration(token: string) {
+  signedIn(await tanakaRequest<AccountSession>(accountPath + '/register/complete', 'POST', { token }, await csrf()))
+}

@@ -58,7 +58,7 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	allowLoopbackBoards(t)
 
 	env := config.NewEnv(map[string]string{
-		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL,
+		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL, "MAIL_MAILER": "memory",
 	})
 	start := func() (*laravel.App, *httptest.Server) {
 		t.Helper()
@@ -110,7 +110,7 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	} {
 		call(registration.client, "GET", accountPrefix, "", http.StatusOK)
 		body, _ := json.Marshal(accountInput{Name: "Integration demo", Email: registration.email, Password: password})
-		call(registration.client, "POST", accountPrefix+"/register", string(body), http.StatusCreated)
+		registerThroughMail(t, registration.client, server.URL, string(body))
 	}
 	if boards := listBoards(first); len(boards) != len(defaultBoards) || boards[0].Key != "safebooru.donmai.us" {
 		t.Fatalf("a new account did not start with the default boards: %+v", boards)
@@ -260,6 +260,8 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 type browserClient struct {
 	http *http.Client
 	csrf string
+	// bare leaves out the Origin header a browser sends on writes.
+	bare bool
 }
 
 func newBrowserClient(t *testing.T) *browserClient {
@@ -283,6 +285,10 @@ func (c *browserClient) call(t *testing.T, origin, method, path, body string, st
 	}
 	if c.csrf != "" {
 		req.Header.Set("X-CSRF-TOKEN", c.csrf)
+	}
+	// A browser names the page's origin on every write.
+	if method != http.MethodGet && !c.bare {
+		req.Header.Set("Origin", origin)
 	}
 	res, err := c.http.Do(req)
 	if err != nil {

@@ -17,7 +17,21 @@ import (
 	"go.laravel.com/mail"
 )
 
-var mailLink = regexp.MustCompile(`/account/(verify|recover|revert)#([A-Z2-7]+)`)
+var mailLink = regexp.MustCompile(`/account/(verify|recover|revert|register)#([A-Z2-7]+)`)
+
+// registerThroughMail registers like a person does: the form, then the link
+// in the mail. It returns the account the link signs in.
+func registerThroughMail(t *testing.T, client *browserClient, origin, body string) map[string]any {
+	t.Helper()
+	var input accountInput
+	if err := json.Unmarshal([]byte(body), &input); err != nil {
+		t.Fatal(err)
+	}
+	before := len(testOutbox.to(input.Email))
+	client.call(t, origin, "POST", accountPrefix+"/register", body, http.StatusAccepted)
+	token := linkToken(t, waitForMail(t, input.Email, before+1), "register")
+	return client.call(t, origin, "POST", accountPrefix+"/register/complete", fmt.Sprintf(`{"token":%q}`, token), http.StatusCreated)
+}
 
 // waitForMail waits for the count-th mail to address, which goes out in the
 // background, and returns it.
@@ -89,32 +103,35 @@ func TestMailVerificationRecoveryAndNotices(t *testing.T) {
 		call(client, "POST", accountPrefix+"/recovery/email", fmt.Sprintf(`{"email":%q}`, address), http.StatusAccepted)
 	}
 
-	// Registering sends a verification link; the address does not count yet.
+	// Registering makes nothing until the link in the mail is opened; the
+	// answer is the same for a taken address, whose owner gets a mail instead.
 	owner := browser()
 	body, _ := json.Marshal(accountInput{Name: "Mail demo", Email: email, Password: password})
-	user := call(owner, "POST", accountPrefix+"/register", string(body), http.StatusCreated)["user"].(map[string]any)
-	if user["emailVerified"] != false {
-		t.Fatalf("a new email is verified: %v", user)
+	call(owner, "POST", accountPrefix+"/register", string(body), http.StatusAccepted)
+	welcome := waitForMail(t, email, 1)
+	register := linkToken(t, welcome, "register")
+	if !strings.Contains(welcome.HTML, "Hello, Mail demo!") || !strings.Contains(welcome.HTML, origin+"/account/register#") ||
+		!strings.Contains(welcome.Text, "Create my account") {
+		t.Fatalf("unexpected registration mail: %q %q", welcome.HTML, welcome.Text)
 	}
-	verify := linkToken(t, waitForMail(t, email, 1), "verify")
-	if first := waitForMail(t, email, 1); !strings.Contains(first.HTML, "Hello, Mail demo!") || !strings.Contains(first.HTML, origin+"/account/verify#") ||
-		!strings.Contains(first.Text, "Verify my email") {
-		t.Fatalf("unexpected verification mail: %q %q", first.HTML, first.Text)
+	call(browser(), "POST", accountPrefix+"/login", login(email, password), http.StatusUnauthorized)
+	// A second try within a minute sends nothing.
+	call(owner, "POST", accountPrefix+"/register", string(body), http.StatusAccepted)
+	user := call(owner, "POST", accountPrefix+"/register/complete", fmt.Sprintf(`{"token":%q}`, register), http.StatusCreated)["user"].(map[string]any)
+	if user["emailVerified"] != true || user["email"] != email {
+		t.Fatalf("unexpected new account: %v", user)
 	}
-	// An unverified address gets no recovery link, and the answer is the same.
+	call(browser(), "POST", accountPrefix+"/register/complete", fmt.Sprintf(`{"token":%q}`, register), http.StatusNotFound)
 	guest := browser()
-	recover(guest, email)
-	// Another browser opens the link; it works once.
-	if result := call(guest, "POST", accountPrefix+"/email/verify", fmt.Sprintf(`{"token":%q}`, verify), http.StatusOK); result["verified"] != true {
-		t.Fatalf("unexpected verify answer: %v", result)
+	taken, _ := json.Marshal(accountInput{Name: "Someone else", Email: strings.ToUpper(email), Password: rand.Text()})
+	call(guest, "POST", accountPrefix+"/register", string(taken), http.StatusAccepted)
+	if notice := waitForMail(t, email, 2); notice.Subject != "You already have a Tanaka account" || mailLink.MatchString(notice.HTML) {
+		t.Fatalf("unexpected mail for a taken address: %q", notice.Subject)
 	}
-	call(guest, "POST", accountPrefix+"/email/verify", fmt.Sprintf(`{"token":%q}`, verify), http.StatusNotFound)
-	if call(owner, "GET", accountPrefix, "", http.StatusOK)["user"].(map[string]any)["emailVerified"] != true {
-		t.Fatal("the email is not verified after its link")
-	}
+	call(guest, "POST", accountPrefix+"/register", string(taken), http.StatusAccepted)
 	time.Sleep(100 * time.Millisecond)
-	if count := len(testOutbox.to(email)); count != 1 {
-		t.Fatalf("an unverified address got a recovery link: %d mails", count)
+	if count := len(testOutbox.to(email)); count != 2 {
+		t.Fatalf("a second mail for a taken address went out at once: %d mails", count)
 	}
 
 	// A forged origin cannot point a link elsewhere; an unknown address gets
@@ -130,11 +147,11 @@ func TestMailVerificationRecoveryAndNotices(t *testing.T) {
 	}
 	recover(guest, "nobody-"+email)
 	recover(guest, strings.ToUpper(email))
-	recoverToken := linkToken(t, waitForMail(t, email, 2), "recover")
+	recoverToken := linkToken(t, waitForMail(t, email, 3), "recover")
 	// A second request within a minute sends nothing.
 	recover(guest, email)
 	time.Sleep(100 * time.Millisecond)
-	if count := len(testOutbox.to(email)); count != 2 {
+	if count := len(testOutbox.to(email)); count != 3 {
 		t.Fatalf("a second recovery link went out at once: %d mails", count)
 	}
 
@@ -153,7 +170,7 @@ func TestMailVerificationRecoveryAndNotices(t *testing.T) {
 	}
 	call(browser(), "POST", accountPrefix+"/login", login(email, password), http.StatusUnauthorized)
 	call(browser(), "POST", accountPrefix+"/login", login(email, newPassword), http.StatusOK)
-	if notice := waitForMail(t, email, 3); !strings.Contains(notice.Subject, "recovered") {
+	if notice := waitForMail(t, email, 4); !strings.Contains(notice.Subject, "recovered") {
 		t.Fatalf("unexpected notice: %q", notice.Subject)
 	}
 
@@ -163,16 +180,25 @@ func TestMailVerificationRecoveryAndNotices(t *testing.T) {
 	if changed["email"] != renamed || changed["emailVerified"] != false {
 		t.Fatalf("unexpected account after the change: %v", changed)
 	}
-	changeNotice := waitForMail(t, email, 4)
+	changeNotice := waitForMail(t, email, 5)
 	if !strings.Contains(changeNotice.HTML, renamed) {
 		t.Fatalf("the old address did not hear of the change: %q", changeNotice.HTML)
 	}
 	revert := linkToken(t, changeNotice, "revert")
 	newVerify := linkToken(t, waitForMail(t, renamed, 1), "verify")
 	call(guest, "DELETE", accountPrefix+"/email", "", http.StatusConflict)
-	// A link for an address the account left does nothing.
-	call(guest, "POST", accountPrefix+"/email/verify", fmt.Sprintf(`{"token":%q}`, verify), http.StatusNotFound)
-	if user := call(guest, "POST", accountPrefix+"/email/verify", fmt.Sprintf(`{"token":%q}`, newVerify), http.StatusOK)["user"].(map[string]any); user["emailVerified"] != true {
+	// An unverified address gets no recovery link, and the same answer.
+	recover(browser(), renamed)
+	time.Sleep(100 * time.Millisecond)
+	if count := len(testOutbox.to(renamed)); count != 1 {
+		t.Fatalf("an unverified address got a recovery link: %d mails", count)
+	}
+	// Another browser opens the link: it verifies, once.
+	if result := call(browser(), "POST", accountPrefix+"/email/verify", fmt.Sprintf(`{"token":%q}`, newVerify), http.StatusOK); result["verified"] != true {
+		t.Fatalf("unexpected verify answer: %v", result)
+	}
+	call(guest, "POST", accountPrefix+"/email/verify", fmt.Sprintf(`{"token":%q}`, newVerify), http.StatusNotFound)
+	if user := call(guest, "GET", accountPrefix, "", http.StatusOK)["user"].(map[string]any); user["emailVerified"] != true {
 		t.Fatalf("this device did not see the verified email: %v", user)
 	}
 
@@ -200,7 +226,7 @@ func TestMailVerificationRecoveryAndNotices(t *testing.T) {
 	if wraps := call(rescuer, "DELETE", "/tanaka-api/profile/vault", "", http.StatusOK)["wraps"].([]any); len(wraps) != 0 {
 		t.Fatalf("wraps survived the reset: %v", wraps)
 	}
-	if notice := waitForMail(t, email, 5); !strings.Contains(notice.Subject, "reset") || !strings.Contains(notice.HTML, "Device") {
+	if notice := waitForMail(t, email, 6); !strings.Contains(notice.Subject, "reset") || !strings.Contains(notice.HTML, "Device") {
 		t.Fatalf("unexpected notice: %q", notice.Subject)
 	}
 }

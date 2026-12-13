@@ -86,11 +86,11 @@ addresses each one.
 | F4 | The vault key is derived from the login password with PBKDF2, so a passkey sign-in cannot open it. | `client/src/modules/vault.ts` | 6 |
 | F5 | The 400-day remember cookie starts a session straight from `guard.load`. If 2FA were only checked in `loginAccount`, the cookie would skip it. | framework `auth/guard.go` | 4 |
 | F6 | No re-authentication window: `confirmPassword` answers `{confirmed: true}` and records nothing. | `server/accounts.go` | 4 |
-| F7 | No way to sign out other devices, change or reset the password, or verify an email. | — | 2, 11 |
+| F7 | No way to sign out other devices, change or reset the password, or verify an email. Done: devices (2), reset and verification by mail (10). | — | 2, 10 |
 | F8 | The Danbooru `api_key` goes in the query string on every signed read and write. Accepted; see Decisions. | `client/src/modules/boardAccounts.ts` `danbooruUrl`, `safebooru.ts` `DanbooruBoard.requestPath` | 3 |
 | F9 | The Moebooru `password_hash` goes in the query string, on the server and on the client. It is SHA-1 with the board's static salt, so it works like the password. | `server/board_accounts.go` `boardAccount.call`, `safebooru.ts` `MoebooruBoard.requestPath` | 3 |
 | F10 | The vault key stays in IndexedDB after the session expires or the server invalidates it. Only an explicit sign-out deletes it. | `client/src/modules/vault.ts`, `stores/auth.ts` | 2 |
-| F11 | Registration reveals whether an email is taken (409). | `server/accounts.go` | 11 |
+| F11 | Registration reveals whether an email is taken (409). Done: registration by mail link answers the same (11). | `server/registration.go` | 11 |
 | F12 | HTTP boards send credentials in plaintext. | `validProfileBase`, CSP `connect-src http:` | 3 (warning) |
 
 Already in place: `auth.Login` regenerates the session ID. Session and
@@ -486,10 +486,34 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
       the text part. Notices name the change, the time (UTC) and the device
       from the user agent, as the devices list does; no location, which would
       need a GeoIP service.
-11. **Cleanup** (F11)
+11. **Cleanup** (F11). *Registration implemented on `account-security`;
+    v1 removal waits for production data.*
     - Registration that does not reveal a taken email (once verification is
       in place).
     - Remove `account_vaults` and v1 support after migration.
+    - As built (`server/registration.go`): an email-and-password
+      registration answers 202 and makes nothing. A new address gets a link
+      (`registrations`, the password already hashed, an hour, one a minute);
+      the link's page makes the account, verified, and signs it in. A taken
+      address gets "You already have a Tanaka account" instead, once a
+      minute. Changing the email of a signed-in account still says when an
+      address is taken: that needs an account and a recent proof, and is
+      throttled.
+    - Pages opened from mail links (`/account/register`, `/account/verify`,
+      `/account/recover`, `/account/revert`) act only on a button, since some
+      mail scanners open links with scripts running.
+    - After a password sign-in, `upgradeToPasskey` asks the browser for a
+      conditional passkey creation (`mediation: 'conditional'`) for an
+      account without passkeys: a password manager that supports it adds one
+      without a dialog. This replaces TOTP as the nudge towards passkeys.
+    - v1 can go once no account still needs it. On production, this counts
+      the accounts whose board accounts are still sealed with v1:
+      `select count(*) from account_vaults v where exists (select 1 from
+      board_connections c where c.user_id = v.user_id and c.encrypted_key
+      not like 'v2.%')`. At 0, remove the v1 code in `vault.ts` and
+      `migrateVault`, then drop `account_vaults` in a later release. Before
+      that, an account that has not signed in with its password since step 6
+      still opens its board accounts.
 
 ## Open questions
 

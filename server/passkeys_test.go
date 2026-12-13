@@ -32,7 +32,7 @@ func TestPasskeys(t *testing.T) {
 		t.Skip("set TANAKA_TEST_DATABASE_URL to run the Postgres account integration test")
 	}
 	app, err := newApp(config.NewEnv(map[string]string{
-		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL,
+		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL, "MAIL_MAILER": "memory",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -62,7 +62,7 @@ func TestPasskeys(t *testing.T) {
 	}
 	register := func(client *browserClient, email string) {
 		body, _ := json.Marshal(accountInput{Name: "Passkey demo", Email: email, Password: password})
-		call(client, "POST", accountPrefix+"/register", string(body), http.StatusCreated)
+		registerThroughMail(t, client, origin, string(body))
 	}
 	passkeys := func(client *browserClient) []any {
 		t.Helper()
@@ -143,6 +143,7 @@ func TestPasskeys(t *testing.T) {
 	}
 	// Without the page's Origin header, nothing starts.
 	bare := newBrowserClient(t)
+	bare.bare = true
 	call(bare, "GET", accountPrefix, "", http.StatusOK)
 	call(bare, "POST", accountPrefix+"/passkeys/login/options", "", http.StatusBadRequest)
 

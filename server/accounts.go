@@ -7,14 +7,12 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"net/mail"
 	"strings"
 	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
-	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/schema"
 	"go.laravel.com/session"
@@ -84,6 +82,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_13_000012_recovery_codes", Run: createRecoveryCodes},
 	{Name: "2026_12_13_000013_account_mail", Run: createAccountMail},
 	{Name: "2026_12_13_000014_email_verifications", Run: createEmailVerifications},
+	{Name: "2026_12_14_000015_registrations", Run: createRegistrations},
 }
 
 type accountInput struct {
@@ -104,37 +103,6 @@ func decodeAccount(r *web.Request) (accountInput, error) {
 
 func currentAccount(r *web.Request) *web.Response {
 	return accountWith(r, auth.User[User](r.Context()))
-}
-
-func registerAccount(r *web.Request) *web.Response {
-	input, err := decodeAccount(r)
-	address, emailError := mail.ParseAddress(input.Email)
-	if err != nil || len(input.Name) == 0 || len(input.Name) > 100 || len(input.Email) > 254 ||
-		emailError != nil || address.Address != input.Email || len(input.Password) < 12 || len(input.Password) > 72 {
-		return problem(http.StatusBadRequest, "Enter a name, a valid email address, and a password of 12 to 72 bytes.")
-	}
-	password, err := hash.Make(r.Context(), input.Password)
-	if err != nil {
-		return problem(http.StatusInternalServerError, "Could not create the account.")
-	}
-	user := User{Name: input.Name, Email: &input.Email, Password: &password}
-	if err := model.Create(r.Context(), &user); err != nil {
-		var constraint interface{ SQLState() string }
-		if errors.As(err, &constraint) && constraint.SQLState() == "23505" {
-			return problem(http.StatusConflict, "An account already uses this email.")
-		}
-		return problem(http.StatusInternalServerError, "Could not create the account.")
-	}
-	if err := seedDefaultBoards(r.Context(), user.ID); err != nil {
-		return problem(http.StatusInternalServerError, "The account was created, but its boards were not. Add them in Preferences.")
-	}
-	if err := auth.Login(r, &user, false); err != nil {
-		return problem(http.StatusInternalServerError, "The account was created. Sign in to continue.")
-	}
-	markConfirmed(r)
-	// The account works without it; the address only counts once verified.
-	_ = mailVerification(r, &user)
-	return currentAccount(r).WithStatus(http.StatusCreated)
 }
 
 // Failed sign-ins are limited per account, on top of the route's limit per

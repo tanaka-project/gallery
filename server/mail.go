@@ -148,6 +148,7 @@ func registerMailRoutes(route *routing.Router) {
 	accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("mail-link")).Post("/recovery/email/complete", completeRecovery)
 	accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("mail-link")).Post("/email/revert/check", checkEmailRevert)
 	accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("mail-link")).Post("/email/revert", revertEmail)
+	accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("mail-link")).Post("/register/complete", completeRegistration)
 }
 
 // pageRoot is the client's origin for links in mails: the page's own origin
@@ -161,6 +162,10 @@ func pageRoot(r *web.Request) (string, bool) {
 		return "", false
 	}
 	return origin.Scheme + "://" + origin.Host, true
+}
+
+func randomToken() string {
+	return rand.Text() + rand.Text()
 }
 
 func linkHash(token string) []byte {
@@ -178,7 +183,7 @@ func newLink(ctx context.Context, userID int64, kind, email string, lifetime tim
 			return "", err
 		}
 	}
-	token := rand.Text() + rand.Text()
+	token := randomToken()
 	_, err := db.Exec(ctx, `insert into account_links (user_id, kind, hash, email, expires_at) values (?, ?, ?, ?, ?)`,
 		userID, kind, linkHash(token), email, time.Now().Add(lifetime))
 	return token, err

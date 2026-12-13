@@ -84,6 +84,19 @@ async function capability(name: string) {
   return (await capabilities)[name] === true
 }
 
+/**
+ * After a sign-in with a saved password, the password manager may add a
+ * passkey on its own, without a dialog, where the browser supports it
+ * (conditional creation). Only for an account without passkeys; any
+ * failure is silent, as nobody asked.
+ */
+export async function upgradeToPasskey() {
+  if (!await capability('conditionalCreate')) return
+  const existing = await listPasskeys().catch(() => undefined)
+  if (!existing || existing.length) return
+  await addPasskey(defaultPasskeyName(), true).catch(() => undefined)
+}
+
 /** Whether this browser can create passkeys on this device. */
 export const canCreatePasskeys = () => capability('passkeyPlatformAuthenticator')
 /** Whether this browser can sign in with a passkey at all. */
@@ -148,16 +161,18 @@ export const defaultPasskeyName = () => deviceLabel(navigator.userAgent)
  * Creates a passkey for the signed-in account. Returns the new list, or
  * undefined when the person cancelled the browser's dialog.
  */
-export async function addPasskey(name: string) {
+export async function addPasskey(name: string, conditional = false) {
   const passkeys = api()
   if (!passkeys) throw new Error('This browser cannot create passkeys.')
   const auth = useAuthStore()
-  const options = await withConfirmation(() =>
-    tanakaRequest<{ publicKey: JSONOptions }>(passkeysPath + '/register/options', 'POST', undefined, auth.csrfToken))
+  const request = () => tanakaRequest<{ publicKey: JSONOptions }>(passkeysPath + '/register/options', 'POST', undefined, auth.csrfToken)
+  // A conditional creation follows a sign-in, so the proof is fresh; it never asks.
+  const options = conditional ? await request() : await withConfirmation(request)
   const publicKey = askForPrf(passkeys.parseCreationOptionsFromJSON(options.publicKey))
   let created: ReturnType<typeof read>
   try {
-    created = read(await navigator.credentials.create({ publicKey }))
+    created = read(await navigator.credentials.create(
+      conditional ? { publicKey, mediation: 'conditional' } as CredentialCreationOptions : { publicKey }))
   } catch (reason) {
     if (wasCancelled(reason)) return undefined
     throw browserProblem(reason)

@@ -875,6 +875,29 @@ not after a lock (simulated, no authenticator).
 Safari and Chromium on localhost, and on a physical iPhone on staging.
 Each device unlocks once after the update, since a v1 key is not restored.
 
+## Account security: registration by mail link
+
+Step 11 of [security.md](security.md).
+
+**Implemented.** Registering with an email and a password mails a link and
+makes nothing until the link's page is confirmed; a taken address gets a
+"you already have an account" mail and the same answer. The new account's
+email is verified. Pages opened from mail links act only on their button.
+A password sign-in asks the browser to add a passkey without a dialog when
+it supports conditional creation and the account has none.
+
+**Verified.** `go test ./...` on the Neon `dev` branch. Every integration
+test now registers through the mail (`registerThroughMail`, with the test
+client sending the page's Origin on writes, as a browser does). The mail
+test covers: no account and no sign-in before the link; one link a minute;
+the link makes a verified account once; a taken address, in any case, gets
+the same answer and one mail without a link. `npm run typecheck` and
+`npm run build` pass.
+
+**Open.** In a browser: registration end to end, and the conditional
+passkey creation in Safari and Chrome with a saved password (it only
+happens there, and silently).
+
 ## Account security: mail, and the shape of the users table
 
 Step 10 of [security.md](security.md).

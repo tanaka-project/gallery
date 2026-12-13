@@ -83,7 +83,7 @@ func TestLoginFailuresAreLimitedPerAccount(t *testing.T) {
 	}
 	// The test plays several visitors behind one trusted proxy.
 	app, err := newApp(config.NewEnv(map[string]string{
-		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL,
+		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL, "MAIL_MAILER": "memory",
 		"TANAKA_TRUSTED_PROXIES": "127.0.0.1,::1",
 	}))
 	if err != nil {
@@ -98,7 +98,7 @@ func TestLoginFailuresAreLimitedPerAccount(t *testing.T) {
 	owner := newBrowserClient(t)
 	owner.call(t, server.URL, "GET", accountPrefix, "", http.StatusOK)
 	body, _ := json.Marshal(accountInput{Name: "Throttle demo", Email: email, Password: password})
-	owner.call(t, server.URL, "POST", accountPrefix+"/register", string(body), http.StatusCreated)
+	registerThroughMail(t, owner, server.URL, string(body))
 
 	right, _ := json.Marshal(accountInput{Email: email, Password: password})
 	wrong, _ := json.Marshal(accountInput{Email: email, Password: "not the password"})

@@ -23,7 +23,7 @@ func TestVaultWrapsAndMigration(t *testing.T) {
 		t.Skip("set TANAKA_TEST_DATABASE_URL to run the Postgres account integration test")
 	}
 	app, err := newApp(config.NewEnv(map[string]string{
-		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL,
+		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL, "MAIL_MAILER": "memory",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestVaultWrapsAndMigration(t *testing.T) {
 		client := newBrowserClient(t)
 		client.call(t, server.URL, "GET", accountPrefix, "", http.StatusOK)
 		body, _ := json.Marshal(accountInput{Name: "Vault demo", Email: email, Password: rand.Text()})
-		user := client.call(t, server.URL, "POST", accountPrefix+"/register", string(body), http.StatusCreated)["user"].(map[string]any)
+		user := registerThroughMail(t, client, server.URL, string(body))["user"].(map[string]any)
 		return client, int64(user["id"].(float64))
 	}
 	owner, ownerID := register(email)

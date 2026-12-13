@@ -20,7 +20,7 @@ func TestSignOutOtherDevices(t *testing.T) {
 		t.Skip("set TANAKA_TEST_DATABASE_URL to run the Postgres account integration test")
 	}
 	app, err := newApp(config.NewEnv(map[string]string{
-		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL,
+		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL, "MAIL_MAILER": "memory",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -83,11 +83,11 @@ func TestSignOutOtherDevices(t *testing.T) {
 	owner := newBrowserClient(t)
 	call(owner, "GET", accountPrefix, "", http.StatusOK)
 	body, _ := json.Marshal(accountInput{Name: "Devices demo", Email: email, Password: password})
-	call(owner, "POST", accountPrefix+"/register", string(body), http.StatusCreated)
+	registerThroughMail(t, owner, server.URL, string(body))
 	stranger := newBrowserClient(t)
 	call(stranger, "GET", accountPrefix, "", http.StatusOK)
 	body, _ = json.Marshal(accountInput{Name: "Stranger", Email: other, Password: password})
-	call(stranger, "POST", accountPrefix+"/register", string(body), http.StatusCreated)
+	registerThroughMail(t, stranger, server.URL, string(body))
 
 	remembered, plain := device(true), device(false)
 	if list := sessions(owner); len(list) != 3 {
@@ -158,7 +158,7 @@ func TestVisitorAddressBehindRender(t *testing.T) {
 	// RENDER itself would make the cookie Secure, which the test client does
 	// not send over plain HTTP, so the same proxies are given explicitly.
 	app, err := newApp(config.NewEnv(map[string]string{
-		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL,
+		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL, "MAIL_MAILER": "memory",
 		"TANAKA_TRUSTED_PROXIES": strings.Join(renderProxies, ","),
 	}))
 	if err != nil {
@@ -173,7 +173,7 @@ func TestVisitorAddressBehindRender(t *testing.T) {
 	client.http.Transport = forwardedFor{"198.51.100.66, 203.0.113.9, 172.68.213.200, 10.27.102.5"}
 	client.call(t, server.URL, "GET", accountPrefix, "", http.StatusOK)
 	body, _ := json.Marshal(accountInput{Name: "Address demo", Email: email, Password: rand.Text()})
-	client.call(t, server.URL, "POST", accountPrefix+"/register", string(body), http.StatusCreated)
+	registerThroughMail(t, client, server.URL, string(body))
 	list := client.call(t, server.URL, "GET", accountPrefix+"/sessions", "", http.StatusOK)["sessions"].([]any)
 	if got := list[0].(map[string]any)["ipAddress"]; got != "203.0.113.9" {
 		t.Fatalf("visitor address: got %v, want 203.0.113.9", got)

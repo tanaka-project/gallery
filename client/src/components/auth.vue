@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { canAutofillPasskeys, canCreatePasskeys, canUsePasskeys, signInWithPasskey, signUpWithPasskey, wasCancelled } from '@/modules/passkeys'
+import { canAutofillPasskeys, canCreatePasskeys, canUsePasskeys, signInWithPasskey, signUpWithPasskey, upgradeToPasskey, wasCancelled } from '@/modules/passkeys'
 import { signInWithRecoveryCode } from '@/modules/recovery'
 import { sendRecoveryLink } from '@/modules/accountMail'
 import { settingsLink } from '@/modules/settingsNavigation'
@@ -39,6 +39,8 @@ async function signedIn() {
 }
 
 const linkSent = ref(false)
+/** Where a registration link went; the form then says to open it. */
+const mailedTo = ref('')
 
 /** Emails a link that gets the account back, if it has verified the address. */
 async function emailLink() {
@@ -92,8 +94,14 @@ async function submit() {
   error.value = ''
   try {
     const credentials = { email: email.value, password: password.value, remember: remember.value }
-    if (props.register) await auth.register(name.value, credentials)
-    else await auth.login(credentials)
+    if (props.register) {
+      await auth.register(name.value, credentials)
+      password.value = ''
+      mailedTo.value = email.value
+      return
+    }
+    await auth.login(credentials)
+    void upgradeToPasskey()
     await signedIn()
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Could not sign in.'
@@ -163,7 +171,14 @@ onBeforeUnmount(stopAutofill)
         <h1 class="auth-title grad-type">{{ register ? 'Create account' : 'Sign in' }}</h1>
       </header>
 
-      <template v-if="recovering">
+      <template v-if="mailedTo">
+        <p class="auth-sent" role="status">
+          Tanaka sent a link to <strong>{{ mailedTo }}</strong>. Open it to finish your account. It works for an hour.
+        </p>
+        <button class="button button-quiet button-block" type="button" @click="mailedTo = ''">Back</button>
+      </template>
+
+      <template v-else-if="recovering">
         <label class="field">
           Recovery code
           <input v-model="code" :required="!linkSent" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-…">
@@ -293,6 +308,13 @@ onBeforeUnmount(stopAutofill)
   margin: 0;
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
+  text-align: center;
+}
+
+.auth-sent {
+  margin: 0;
+  font-size: var(--type-body);
+  line-height: 1.45;
   text-align: center;
 }
 

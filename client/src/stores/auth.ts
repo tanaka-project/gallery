@@ -82,14 +82,14 @@ export const useAuthStore = defineStore('auth', {
       this.$patch({ ...session, loaded: true })
       await this.openVault(credentials.password)
     },
+    /**
+     * Starts a registration: the server mails a link that makes the account.
+     * The answer is the same when the address already has one.
+     */
     async register(name: string, credentials: Credentials) {
       await this.ensureSession()
       if (!this.csrfToken) await this.readAccount()
-      const session = await tanakaRequest<AccountSession>(
-        accountPath + '/register', 'POST', { name, ...credentials }, this.csrfToken
-      )
-      this.$patch({ ...session, loaded: true })
-      await this.openVault(credentials.password)
+      await tanakaRequest(accountPath + '/register', 'POST', { name, ...credentials }, this.csrfToken)
     },
     /** Unlocks board accounts with a password the server has just accepted. */
     async openVault(password: string) {

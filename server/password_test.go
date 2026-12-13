@@ -22,7 +22,7 @@ func TestRemoveLoginPassword(t *testing.T) {
 		t.Skip("set TANAKA_TEST_DATABASE_URL to run the Postgres account integration test")
 	}
 	app, err := newApp(config.NewEnv(map[string]string{
-		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL,
+		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL, "MAIL_MAILER": "memory",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func TestRemoveLoginPassword(t *testing.T) {
 
 	owner := browser()
 	body, _ := json.Marshal(accountInput{Name: "Password demo", Email: email, Password: password})
-	call(owner, "POST", accountPrefix+"/register", string(body), http.StatusCreated)
+	registerThroughMail(t, owner, origin, string(body))
 	other := browser()
 	call(other, "POST", accountPrefix+"/login", string(credentials), http.StatusOK)
 
