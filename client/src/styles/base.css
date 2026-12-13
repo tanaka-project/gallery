@@ -315,7 +315,7 @@ button:disabled {
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  background: radial-gradient(circle var(--light-r) at var(--mx, -100vmax) var(--my, -100vmax), hsl(var(--neutral-light) / 22%), hsl(var(--neutral-light) / 0%));
+  background: radial-gradient(circle var(--light-r) at var(--mx, -100vmax) var(--my, -100vmax), hsl(var(--light-c, var(--neutral-light)) / var(--light-a, 22%)), hsl(var(--light-c, var(--neutral-light)) / 0%));
   opacity: 0;
   transition: opacity 500ms;
 }
@@ -423,7 +423,7 @@ button:disabled {
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  background: radial-gradient(circle var(--light-r) at var(--mx, -100vmax) var(--my, -100vmax), hsl(var(--neutral-light) / 22%), hsl(var(--neutral-light) / 0%));
+  background: radial-gradient(circle var(--light-r) at var(--mx, -100vmax) var(--my, -100vmax), hsl(var(--light-c, var(--neutral-light)) / var(--light-a, 22%)), hsl(var(--light-c, var(--neutral-light)) / 0%));
   opacity: 0;
   transition: opacity 500ms;
 }
@@ -536,6 +536,20 @@ button:disabled {
   --_lip: var(--lit-inverted-lip);
   --_drop: var(--lit-inverted-drop);
   color: hsl(var(--primary-dark));
+}
+
+/* On the light search pill the layers invert: dark on light, with a darker
+   spotlight, as .on-gradient is light on the sunset. */
+.on-light {
+  --layer-hover: hsl(var(--compl-background) / 7%);
+  --layer-press: hsl(var(--compl-background) / 13%);
+  --light-c: var(--compl-background);
+  --light-a: 9%;
+  --ink-tint: hsl(var(--accent));
+}
+
+.on-light > :where(.button) {
+  color: inherit;
 }
 
 /* The open mode (a held-open popout, or the search panel shown in place) is

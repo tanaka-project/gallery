@@ -625,9 +625,9 @@ async function search() {
 
     <div class="tag-entry">
     <Teleport defer :to="props.inputTarget ?? 'body'" :disabled="!props.inputTarget">
-    <div ref="inputControls" class="tag-input" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip }">
+    <div ref="inputControls" class="tag-input on-light" :class="{ 'tag-input-dock': props.inputTarget, 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip }">
       <button
-        class="icon-button exclude-toggle"
+        class="button button-quiet button-icon exclude-toggle"
         type="button"
         aria-label="Exclude tags"
         data-tip="Add tags as excluded"
@@ -661,7 +661,7 @@ async function search() {
       <button
         v-if="auth.user && !input && !recalled"
         type="button"
-        class="search-history icon-button"
+        class="button button-quiet button-icon search-history"
         aria-label="Recent searches"
         data-tip="Recent searches"
         :aria-expanded="historyOpen"
@@ -673,7 +673,7 @@ async function search() {
           <path d="M3 4v5h5m-5 0a9 9 0 1 1 .5 7m8.5-9v5l3 2" />
         </svg>
       </button>
-      <button type="submit" :form="formId" class="search-submit icon-button" aria-label="Search" data-tip="Search" data-shortcut="submit">
+      <button type="submit" :form="formId" class="button button-quiet button-icon search-submit" aria-label="Search" data-tip="Search" data-shortcut="submit">
         <img :src="submitIcon" alt="">
       </button>
     </div>
@@ -905,18 +905,6 @@ async function search() {
   height: auto;
 }
 
-.icon-button {
-  background: transparent;
-  border: 0;
-  color: inherit;
-  display: inline-grid;
-  place-items: center;
-  padding: 0;
-  min-height: 2rem;
-  min-width: 2rem;
-  cursor: pointer;
-}
-
 .term-menu {
   position: absolute;
   z-index: 2;
@@ -981,7 +969,7 @@ async function search() {
   padding-inline: 2px;
   border-radius: 30px;
   background: hsl(var(--neutral-light));
-  color: #893637;
+  color: hsl(var(--accent));
   box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 40%);
 }
 
@@ -1076,38 +1064,28 @@ html.reduce-motion .tag-input.is-stale {
   --stale-x: calc(100% - 30px);
 }
 .exclude-toggle {
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
   margin-inline-end: 0.35rem;
-  border-radius: 50%;
-  transition: background-color var(--dur-snap);
 }
 .exclude-toggle img {
+  width: 16.5px;
+  height: 16.5px;
   filter: brightness(0) saturate(100%) invert(27%) sepia(24%) saturate(1800%) hue-rotate(320deg);
   opacity: 0.5;
   transition: opacity var(--dur-snap);
 }
-@media (hover: hover) {
-  .exclude-toggle:hover { background: hsl(var(--compl-background) / 6%); }
-}
 /* On: the wine tint of every toggle, and the field reads as excluding */
-.exclude-toggle[aria-pressed='true'] { background: hsl(var(--primary-dark) / 20%); }
 .exclude-toggle[aria-pressed='true'] img { opacity: 1; }
 .is-excluding input { color: hsl(var(--primary-dark)); }
-.exclude-toggle:focus-visible, .search-submit:focus-visible { outline-offset: -2px; }
-
-.search-submit {
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
-}
+.tag-input > .button:focus-visible { outline-offset: -2px; }
 
 /* Mirrored so the handle points into the field. The lens circle is then
    0.85 units right of and 4.85 units above the 36.7-unit icon's centre (the
    icon keeps room below for its drop shadow), so shift it by 2.3% and 13.2%
    of its size to put the circle on the centre of the pill's rounded end. */
 .search-submit img {
+  /* The drawn icon keeps its own size (it carries room for its shadow) */
+  width: 36.7px;
+  height: 36.7px;
   scale: -1 1;
   translate: -2.3% 13.2%;
 }
@@ -1124,16 +1102,7 @@ html.reduce-motion .tag-input.is-stale {
 }
 
 .search-history {
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 50%;
-  outline-offset: -2px;
-  color: #858585;
-}
-
-.search-history[aria-expanded='true'] {
-  background: rgb(0 0 0 / 8%);
+  color: hsl(var(--compl-background) / 55%);
 }
 
 .search-history svg {
