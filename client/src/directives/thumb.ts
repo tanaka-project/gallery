@@ -41,8 +41,11 @@ function place(host: HTMLElement, state: ThumbState) {
     const y = target.offsetTop + target.offsetHeight / 2 - thumb.offsetHeight / 2
     thumb.style.transform = `translate(${x}px, ${y}px)`
   } else if (thumb.classList.contains('is-sun')) {
+    // --sun-lift (px) raises the sun into the item, for tiles stacked in rows
+    // where a sun on the edge could belong to the row below.
+    const lift = parseFloat(getComputedStyle(host).getPropertyValue('--sun-lift')) || 0
     const x = target.offsetLeft + target.offsetWidth / 2 - thumb.offsetWidth / 2
-    const y = target.offsetTop + target.offsetHeight - thumb.offsetHeight / 2
+    const y = target.offsetTop + target.offsetHeight - lift - thumb.offsetHeight / 2
     thumb.style.transform = `translate(${x}px, ${y}px)`
   } else {
     thumb.style.width = `${target.offsetWidth}px`

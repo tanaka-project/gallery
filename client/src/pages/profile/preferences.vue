@@ -58,7 +58,7 @@ const current = computed(() => selected.value ?? sections[0])
 <style scoped>
 .preferences {
   display: grid;
-  grid-template-columns: 14rem minmax(0, 1fr);
+  grid-template-columns: 15rem minmax(0, 1fr);
   column-gap: 2rem;
   align-items: start;
 }
@@ -73,7 +73,8 @@ nav {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding-inline: 0.8rem;
+  /* Room at the start for the sun of the current section */
+  padding-inline: 1.6rem 0.8rem;
   min-height: var(--size-l);
   font-weight: 700;
   border-radius: 999px;

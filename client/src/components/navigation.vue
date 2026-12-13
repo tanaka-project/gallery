@@ -97,6 +97,8 @@ const navigableRoutes = computed(() =>
    tile, as in the header. */
 
 .navigation-list.stack {
+  /* The sun sits inside the tile, under its label */
+  --sun-lift: 9px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
