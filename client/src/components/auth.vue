@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { canAutofillPasskeys, canUsePasskeys, signInWithPasskey, wasCancelled } from '@/modules/passkeys'
 
 const props = defineProps<{ register?: boolean; embedded?: boolean }>()
 const auth = useAuthStore()
@@ -14,22 +15,79 @@ const remember = ref(false)
 const pending = ref(false)
 const error = ref('')
 
+async function signedIn() {
+  const redirect = route.query.redirect
+  const localPath = typeof redirect === 'string' && /^\/[a-z0-9]/i.test(redirect)
+  await router.replace(localPath ? redirect : { name: 'posts' })
+}
+
 async function submit() {
+  stopAutofill()
   pending.value = true
   error.value = ''
   try {
     const credentials = { email: email.value, password: password.value, remember: remember.value }
     if (props.register) await auth.register(name.value, credentials)
     else await auth.login(credentials)
-    const redirect = route.query.redirect
-    const localPath = typeof redirect === 'string' && /^\/[a-z0-9]/i.test(redirect)
-    await router.replace(localPath ? redirect : { name: 'posts' })
+    await signedIn()
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Could not sign in.'
+    void offerAutofill()
   } finally {
     pending.value = false
   }
 }
+
+// Sign-in offers passkeys two ways: in the email field's autofill, which
+// waits in the background, and with a button. A waiting autofill request is
+// renewed before the server's five-minute ceremony runs out, and stopped
+// before any other sign-in starts.
+const passkeys = ref(false)
+let autofill: AbortController | undefined
+let renewal: ReturnType<typeof setTimeout> | undefined
+
+function stopAutofill() {
+  clearTimeout(renewal)
+  autofill?.abort()
+  autofill = undefined
+}
+
+async function offerAutofill() {
+  if (props.register || !await canAutofillPasskeys()) return
+  stopAutofill()
+  const controller = autofill = new AbortController()
+  renewal = setTimeout(() => void offerAutofill(), 4 * 60_000)
+  try {
+    if (!await signInWithPasskey(() => remember.value, { mediation: 'conditional', signal: controller.signal })) return
+    stopAutofill()
+    await signedIn()
+  } catch (reason) {
+    if (controller.signal.aborted || wasCancelled(reason)) return
+    error.value = reason instanceof Error ? reason.message : 'Could not sign in.'
+    void offerAutofill()
+  }
+}
+
+async function usePasskey() {
+  stopAutofill()
+  pending.value = true
+  error.value = ''
+  try {
+    if (await signInWithPasskey(() => remember.value)) await signedIn()
+    else void offerAutofill()
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : 'Could not sign in.'
+    void offerAutofill()
+  } finally {
+    pending.value = false
+  }
+}
+
+onMounted(async () => {
+  passkeys.value = !props.register && await canUsePasskeys()
+  void offerAutofill()
+})
+onBeforeUnmount(stopAutofill)
 </script>
 
 <template>
@@ -46,7 +104,7 @@ async function submit() {
       </label>
       <label class="field">
         Email
-        <input v-model="email" type="email" required maxlength="254" autocomplete="username">
+        <input v-model="email" type="email" required maxlength="254" :autocomplete="register ? 'username' : 'username webauthn'">
       </label>
       <label class="field">
         Password
@@ -66,6 +124,9 @@ async function submit() {
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
       <button class="button button-primary button-block" type="submit" :disabled="pending">
         {{ pending ? 'One moment…' : register ? 'Create account' : 'Sign in' }}
+      </button>
+      <button v-if="passkeys" class="button button-block" type="button" :disabled="pending" @click="usePasskey">
+        Sign in with a passkey
       </button>
       <p class="auth-switch">
         {{ register ? 'Already have an account?' : 'New to Tanaka?' }}

@@ -3,6 +3,7 @@ import { nextTick, ref, watch } from 'vue'
 import { springEnter } from '@/modules/motion'
 import { unlockRequest } from '@/modules/vault'
 import { confirmRequest } from '@/modules/confirmIdentity'
+import { canUsePasskeys, confirmWithPasskey, listPasskeys } from '@/modules/passkeys'
 import { useAuthStore } from '@/stores/auth'
 
 // One dialog asks for the Tanaka password for both reasons: to unlock board
@@ -15,12 +16,22 @@ const password = ref('')
 const pending = ref(false)
 const error = ref('')
 const mode = ref<'unlock' | 'confirm'>('unlock')
+// A confirmation also accepts one of the account's passkeys.
+const passkey = ref(false)
+
+async function offerPasskey() {
+  passkey.value = false
+  if (!await canUsePasskeys()) return
+  passkey.value = (await listPasskeys().catch(() => [])).length > 0
+}
 
 async function open(next: 'unlock' | 'confirm') {
   if (!dialog.value) return
   mode.value = next
   password.value = ''
   error.value = ''
+  passkey.value = false
+  if (next === 'confirm') void offerPasskey()
   if (!dialog.value.open) {
     dialog.value.showModal()
     springEnter(dialog.value, () => {})
@@ -36,6 +47,18 @@ function finish(done: boolean) {
   dialog.value?.close()
   const request = mode.value === 'confirm' ? confirmRequest.value : unlockRequest.value
   request?.resolve(done)
+}
+
+async function usePasskey() {
+  pending.value = true
+  error.value = ''
+  try {
+    if (await confirmWithPasskey()) finish(true)
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : 'Could not confirm with the passkey.'
+  } finally {
+    pending.value = false
+  }
 }
 
 async function submit() {
@@ -64,7 +87,7 @@ async function submit() {
       </svg>
       <template v-if="mode === 'confirm'">
         <h2 id="vault-unlock-title">Confirm it’s you</h2>
-        <p>Enter your <strong>Tanaka</strong> password to continue.</p>
+        <p>Enter your <strong>Tanaka</strong> password{{ passkey ? ' or use a passkey' : '' }} to continue.</p>
       </template>
       <template v-else>
         <h2 id="vault-unlock-title">Unlock board accounts</h2>
@@ -80,6 +103,9 @@ async function submit() {
       </label>
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
       <div class="vault-actions">
+        <button v-if="mode === 'confirm' && passkey" type="button" class="button button-quiet vault-passkey" :disabled="pending" @click="usePasskey">
+          Use a passkey
+        </button>
         <button type="button" class="button button-quiet" :disabled="pending" @click="finish(false)">Cancel</button>
         <button type="submit" class="button button-primary" :disabled="pending">
           {{ mode === 'confirm' ? (pending ? 'Confirming…' : 'Confirm') : (pending ? 'Unlocking…' : 'Unlock') }}
@@ -143,7 +169,12 @@ async function submit() {
 
 .vault-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+.vault-passkey {
+  margin-inline-end: auto;
 }
 </style>

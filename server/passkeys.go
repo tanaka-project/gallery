@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -175,6 +176,7 @@ func loadPasskeyUser(ctx context.Context, user *User, create bool) (*passkeyUser
 
 type passkeyEntry struct {
 	ID         int64      `json:"id"`
+	Credential string     `json:"credential"`
 	Name       string     `json:"name"`
 	PRF        bool       `json:"prf"`
 	Synced     bool       `json:"synced"`
@@ -191,16 +193,27 @@ func listPasskeys(r *web.Request) *web.Response {
 	if err != nil {
 		return passkeyProblem()
 	}
+	handle, err := db.SelectOne[struct{ WebauthnHandle []byte }](r.Context(), "select webauthn_handle from users where id = ?", user.ID)
+	if err != nil {
+		return passkeyProblem()
+	}
 	entries := []passkeyEntry{}
 	for _, row := range rows {
 		var credential webauthn.Credential
 		_ = json.Unmarshal([]byte(row.Record), &credential)
-		entries = append(entries, passkeyEntry{ID: row.ID, Name: row.Name, PRF: row.PRF,
-			Synced: credential.Flags.BackupState, CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt})
+		entries = append(entries, passkeyEntry{ID: row.ID, Credential: base64.RawURLEncoding.EncodeToString(credential.ID),
+			Name: row.Name, PRF: row.PRF, Synced: credential.Flags.BackupState, CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt})
+	}
+	// The relying party and the handle let the browser tell the passkey
+	// provider which passkeys the account still accepts.
+	host := strings.ToLower((&url.URL{Host: r.Host}).Hostname())
+	userID := ""
+	if len(handle.WebauthnHandle) > 0 {
+		userID = base64.RawURLEncoding.EncodeToString(handle.WebauthnHandle)
 	}
 	// Removing a passkey can issue this device's session again, with a new
 	// CSRF token, so every answer carries the current one.
-	return web.JSON(map[string]any{"passkeys": entries, "csrfToken": r.Session().Token()}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(map[string]any{"passkeys": entries, "rpId": host, "userId": userID, "csrfToken": r.Session().Token()}).WithHeader("Cache-Control", "no-store")
 }
 
 func passkeyRegistrationOptions(r *web.Request) *web.Response {
@@ -351,7 +364,8 @@ func passkeyLogin(r *web.Request) *web.Response {
 		return signedIn, err
 	}, session, parsed)
 	if errors.Is(err, errUnknownPasskey) {
-		return problem(http.StatusUnauthorized, "This passkey is not on any Tanaka account. It may have been removed.")
+		// 404 lets the browser tell the passkey provider to forget it.
+		return problem(http.StatusNotFound, "This passkey is not on any Tanaka account. It may have been removed.")
 	}
 	if err != nil || signedIn == nil {
 		return problem(http.StatusUnauthorized, "The passkey could not be verified. Try again.")

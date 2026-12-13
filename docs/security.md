@@ -331,7 +331,8 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
      must confirm the password before signing devices out, that a wrong
      password does not count, and that the proof survives the session issued
      again. The test passes.
-5. **Passkeys** (server + client)
+5. **Passkeys** (server + client). *Implemented on `account-security`;
+   browser checks open.*
    - `webauthn_credentials` and `webauthn_handle`. `email` and `password`
      become nullable in step 7, when passkey-only accounts arrive.
    - Add a passkey to an existing account (`recentAuth`), sign in with a
@@ -348,6 +349,19 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
    - Done when go tests run every ceremony against a virtual authenticator,
      and the client works on localhost in Safari and Chromium. A phone is
      tested on staging only, where the RP ID is a real domain.
+   - As built: the relying party is the request's host and the page's
+     origin (HTTP only on localhost). Ceremonies last five minutes and wait
+     in the session once. Registration asks for a discoverable credential
+     with user verification, no attestation, and excludes the account's
+     passkeys. A sign-in or confirmation that a cloned authenticator could
+     have made (a sign count that went backwards) is refused. An unknown
+     passkey gets 404, and the client then tells the provider to forget it
+     (`signalUnknownCredential`); the list and removals keep the provider in
+     step (`signalAllAcceptedCredentials`).
+   - The client uses the browser's own JSON helpers
+     (`parseCreationOptionsFromJSON`, `toJSON`) and `getClientCapabilities`.
+     Browsers without them (before Safari 18.4, Chrome 133, Firefox 135)
+     are offered no passkeys and keep the password; no polyfill is loaded.
 6. **Vault v2** (F4)
    - `vault_wraps`, the DEK, wrappers for the password and PRF, and the v1
      migration.

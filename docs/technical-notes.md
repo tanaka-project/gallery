@@ -797,6 +797,36 @@ the session that signing out issues again. `npm run typecheck` and
 
 **Open.** UI check of the dialog in confirm mode.
 
+## Account security: passkeys
+
+Step 5 of [security.md](security.md).
+
+**Implemented.** `server/passkeys.go` with `go-webauthn/webauthn`: the
+`webauthn_credentials` table and a random 64-byte `users.webauthn_handle`
+(migration `2026_12_13_000010_passkeys`). Adding, renaming and removing a
+passkey need a recent proof; removing one signs the account's other devices
+out (`credentialsChanged`). Sign-in takes a discoverable credential and
+counts as a recent proof; "Confirm it's you" accepts the account's own
+passkeys. On the client, `modules/passkeys.ts`, a "Sign in with a passkey"
+button and passkeys in the email field's autofill (renewed every four
+minutes, before the five-minute ceremony ends), a "Use a passkey" choice in
+the confirm dialog when the account has one, and a Passkeys panel in
+Preferences › Privacy & security. A new passkey is named after the browser
+and system and can be renamed. After a passkey sign-in, board accounts stay
+locked until the password unlocks them (step 6 adds the PRF wrapper).
+
+**Verified.** `go test ./...` on the Neon `dev` branch runs every ceremony
+against `descope/virtualwebauthn`: registration (64-byte handle, PRF and
+synced flags kept), a replayed registration refused, sign-in on a new
+device, refusals for another origin and for no user verification, a
+request without the page's Origin refused, confirmation, and renaming and
+removal limited to the owner. Removal signs other devices out, and the
+removed passkey then gets 404. `npm run typecheck` and `npm run build` pass.
+
+**Open.** Browser checks: Safari and Chromium on `http://localhost:5180`, a
+phone on staging. The LAN address cannot hold passkeys (the RP ID cannot be
+an IP).
+
 ## Board requests, challenges, and authentication
 
 **Observed.** A fresh browser visiting Safebooru can get a response without

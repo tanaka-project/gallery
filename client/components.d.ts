@@ -39,6 +39,7 @@ declare module 'vue' {
     OfflineNotice: typeof import('./src/components/offlineNotice.vue')['default']
     OfflineSettings: typeof import('./src/components/offlineSettings.vue')['default']
     Oops: typeof import('./src/components/oops.vue')['default']
+    PasskeySettings: typeof import('./src/components/passkeySettings.vue')['default']
     PillContainer: typeof import('./src/components/pill/pillContainer.vue')['default']
     PillItem: typeof import('./src/components/pill/pillItem.vue')['default']
     Pins: typeof import('./src/components/pins.vue')['default']

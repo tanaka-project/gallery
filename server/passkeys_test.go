@@ -169,5 +169,5 @@ func TestPasskeys(t *testing.T) {
 	if signedIn(laptop) {
 		t.Fatal("removing a passkey left another device signed in")
 	}
-	signIn(browser(), authenticator, rp, http.StatusUnauthorized)
+	signIn(browser(), authenticator, rp, http.StatusNotFound)
 }

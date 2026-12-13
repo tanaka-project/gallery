@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DeviceSessions from '@/components/deviceSessions.vue'
+import PasskeySettings from '@/components/passkeySettings.vue'
 import { historySettings } from '@/modules/activity'
 import { lockVault, requestUnlock, vaultState } from '@/modules/vault'
 import { useAuthStore } from '@/stores/auth'
@@ -28,11 +29,14 @@ const auth = useAuthStore()
       <SettingRow name="private" label="Private session" help="Pause history and offline media storage until the session ends." />
       <SettingRow name="timeout" label="Auto-lock vault" help="Lock saved board credentials after a period of inactivity." />
     </PreferencePanel>
+    <PreferencePanel v-if="auth.user" title="Passkeys">
+      <PasskeySettings />
+    </PreferencePanel>
     <PreferencePanel v-if="auth.user" title="Signed-in devices">
       <DeviceSessions />
     </PreferencePanel>
     <PreferencePanel title="Account security" planned>
-      <SettingRow name="signin" label="Two-factor authentication and passkeys" />
+      <SettingRow name="signin" label="Two-factor authentication" />
       <SettingRow name="export" label="Export account data" />
       <SettingRow name="delete" label="Delete account and data" />
     </PreferencePanel>
