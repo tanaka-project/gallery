@@ -5,9 +5,9 @@ export function clamp(n: number) {
   return Math.min(1, Math.max(0, n))
 }
 
-// Each scene owns the full tile but ends at the actual icon centre.
+// Each scene owns the full tile but ends at the actual icon centre. Extra layers leave with it.
 export function tileScene(button: HTMLElement, icon: Element, duration: number,
-  prepare: (ctx: CanvasRenderingContext2D, tile: Tile) => Frame) {
+  prepare: (ctx: CanvasRenderingContext2D, tile: Tile) => Frame, layers: Element[] = []) {
   const sky = document.createElement('canvas')
   const ctx = sky.getContext('2d')
   if (!ctx) return
@@ -30,6 +30,7 @@ export function tileScene(button: HTMLElement, icon: Element, duration: number,
   function stop() {
     cancelAnimationFrame(frame)
     sky.remove()
+    layers.forEach(layer => layer.remove())
   }
   clock.finished.then(stop, stop)
   function tick() {

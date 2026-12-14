@@ -1,44 +1,18 @@
-import { clamp, starShape, tileScene } from './tileScene'
+import { gripOrigin, windKey } from '@/modules/windKey'
+import { clamp, tileScene } from './tileScene'
 
 const tau = Math.PI * 2
 const smooth = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 
 // Wind the key, blow up, leave a small cloud, wait, then light the star.
-export const blast = 980
-export const lit = 2380
-const turns = [100, 330, 560]
-const puffOut = 1950, puffGone = 2060
+const winding = 1400
+const blast = winding + 40
+const puffOut = blast + 970, puffGone = blast + 1080
+export const lit = blast + 1400
 
 const ink = '#4a3236'
 // Cel colours step from fire to heat to smoke instead of blending.
 const stages = [['#ffd75e', '#fff4b8'], ['#ff9b54', '#ffc98a'], ['#bdb6cc', '#e6e2f0']] as const
-
-function windKey(c: CanvasRenderingContext2D, length: number, twist: number) {
-  const bow = length * .34
-  const squeeze = Math.cos(twist)
-  c.lineWidth = 1.3
-  c.strokeStyle = ink
-  c.fillStyle = '#e9e4dc'
-  c.beginPath()
-  c.rect(0, -length * .045, length, length * .09)
-  c.fill()
-  c.stroke()
-  c.save()
-  c.translate(length + bow * .45, 0)
-  c.scale(1, squeeze || .001)
-  for (const side of [-1, 1]) {
-    c.beginPath()
-    c.ellipse(bow * .2, side * bow * .72, bow * .62, bow * .72, 0, 0, tau)
-    c.fill()
-    c.lineWidth = 1.3 / Math.max(.25, Math.abs(squeeze))
-    c.stroke()
-  }
-  c.beginPath()
-  c.arc(0, 0, bow * .36, 0, tau)
-  c.fill()
-  c.stroke()
-  c.restore()
-}
 
 function circle(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
   c.beginPath()
@@ -68,17 +42,50 @@ function cloud(c: CanvasRenderingContext2D, puffs: { x: number, y: number, r: nu
   }
 }
 
+// The settings' controls key, stuck behind the star like a wind-up toy's. It shares the text colour,
+// so it reads on light and dark tiles.
+function mountKey(button: HTMLElement, icon: Element) {
+  const ns = 'http://www.w3.org/2000/svg'
+  const key = document.createElementNS(ns, 'svg')
+  key.setAttribute('viewBox', '0 0 24 24')
+  key.setAttribute('fill', 'none')
+  key.setAttribute('aria-hidden', 'true')
+  const [, grip] = ['#controls-shaft', '#controls-grip'].map(href => {
+    const part = document.createElementNS(ns, 'use')
+    part.setAttribute('href', href)
+    key.append(part)
+    return part
+  })
+  grip.style.transformOrigin = gripOrigin
+  const tile = button.getBoundingClientRect()
+  const star = icon.getBoundingClientRect()
+  const unit = star.width / 24
+  // The shaft's lower tip sits just up and right of the star's centre, under the star.
+  const tipX = star.left - tile.left + star.width * .62
+  const tipY = star.top - tile.top + star.height * .42
+  key.style.cssText = `position:absolute;left:${tipX - 5.39 * unit}px;top:${tipY - 18.68 * unit}px;`
+    + `width:${star.width}px;height:${star.width}px;overflow:visible;z-index:-1;pointer-events:none`
+  return { key, grip }
+}
+
 // A wind-up key, an absurd cel-shaded explosion and an awkward pause before the star lights.
 export function nichijou(button: HTMLElement, icon: Element, lighting: boolean) {
+  const { key, grip } = mountKey(button, icon)
   button.animate(Array.from({ length: 9 }, (_, i) => {
     const k = 1 - i / 8
     return { translate: i % 8 ? `${(i % 2 ? 1 : -1) * 2.4 * k}px ${(i % 3 - 1) * 1.6 * k}px` : '0 0' }
   }), { duration: 360, delay: blast })
   tileScene(button, icon, puffGone + 20, (_, { w, h, x, y }) => {
     const size = Math.min(w, h)
-    const star = starShape(icon)
-    const edge = star.outer * star.unit
-    const keyAngle = -.75
+    button.append(key)
+    windKey(grip, winding)
+    // The blast throws the key up and away, still turning.
+    const throwKey = key.animate(Array.from({ length: 13 }, (_, i) => {
+      const t = i / 12
+      return { transform: `translate(${size * 1.1 * t}px, ${-size * 1.4 * t + size * 2.4 * t * t}px) rotate(${t * 520}deg)`,
+        opacity: Math.min(1, (1 - t) * 4) }
+    }), { delay: blast, duration: 700 })
+    throwKey.finished.then(() => key.remove(), () => key.remove())
     const puffs = Array.from({ length: 18 }, (_, i) => ({
       a: i * 2.4, reach: .55 + .45 * ((i * .618) % 1), r: .13 + .07 * ((i * .37) % 1), lag: (i * 29) % 90
     }))
@@ -89,19 +96,7 @@ export function nichijou(button: HTMLElement, icon: Element, lighting: boolean) 
       ctx.clearRect(0, 0, w, h)
       const boom = ms - blast
 
-      // The key turns half a revolution three times, with a still beat after each turn.
-      const twist = turns.reduce((sum, start) => sum + smooth((ms - start) / 150) * Math.PI, 0)
-      const fly = clamp(boom / 700)
-      if (fly < 1) {
-        ctx.save()
-        ctx.translate(x + Math.cos(keyAngle) * edge * .4 + size * 1.1 * fly,
-          y + Math.sin(keyAngle) * edge * .4 - size * 1.6 * fly + size * 2.6 * fly * fly)
-        ctx.rotate(keyAngle + fly * 9)
-        windKey(ctx, edge * .95, twist)
-        ctx.restore()
-      }
-
-      const gather = clamp((ms - 840) / (blast - 840))
+      const gather = clamp((ms - blast + 140) / 140)
       if (boom < 0 && gather > 0) {
         ctx.fillStyle = '#fffbe8'
         ctx.strokeStyle = ink

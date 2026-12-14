@@ -8,6 +8,7 @@ meta:
 <script setup lang="ts">
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { spring, easeInQuad } from '@/modules/motion'
+import { windKey } from '@/modules/windKey'
 import { preferenceSection, sections } from '@/modules/settingsNavigation'
 import { computed, defineAsyncComponent, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -150,16 +151,8 @@ function animatePreference(event: MouseEvent) {
   else if (face) animatePrivacy(icon)
   else if (ball) animateCapture(ball)
   else if (cards) cycleCards(icon)
-  else if (grip) {
-    // The shaft runs diagonally through the midpoint between the two loops.
-    const turn = (angle: number, offset: number, easing = 'ease-in-out') => ({
-      transform: `rotate3d(1, -1, 0, ${angle}deg)`, offset, easing
-    })
-    grip.animate([
-      turn(0, 0), turn(-24, 0.13), turn(194, 0.41), turn(180, 0.49),
-      turn(180, 0.54), turn(380, 0.84), turn(354, 0.93), turn(360, 1)
-    ], 1640)
-  } else if (steam) {
+  else if (grip) windKey(grip)
+  else if (steam) {
     // Let the gap open slowly, then cut it off with a fresh puff from below.
     const duration = 1900
     const drift = (x: number, y: number) => `translate(${x}px, ${y}px)`
