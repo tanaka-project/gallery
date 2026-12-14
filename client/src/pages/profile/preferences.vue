@@ -7,6 +7,7 @@ meta:
 
 <script setup lang="ts">
 import { reduceMotion } from '@/modules/interfaceSettings'
+import { spring, easeInQuad } from '@/modules/motion'
 import { preferenceSection, sections } from '@/modules/settingsNavigation'
 import { computed, defineAsyncComponent, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -25,13 +26,15 @@ const route = useRoute()
 const compact = useMediaQuery('(max-width: 1024px)')
 const selected = computed(() => preferenceSection(route.hash))
 const current = computed(() => selected.value ?? sections[0])
+const profileSpring = spring(1, 100, 60, 20)
 
 function animatePreference(event: MouseEvent) {
   if (compact.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   const icon = (event.currentTarget as HTMLElement).querySelector('svg')
   if (!icon) return
   const grip = icon.querySelector('.grip')
-  if (!grip) return
+  const profile = icon.querySelector('.profile')
+  if (!grip && !profile) return
   icon.getAnimations({ subtree: true }).forEach(animation => animation.cancel())
   if (grip) {
     // The shaft runs diagonally through the midpoint between the two loops.
@@ -42,6 +45,28 @@ function animatePreference(event: MouseEvent) {
       turn(0, 0), turn(-24, 0.13), turn(194, 0.41), turn(180, 0.49),
       turn(180, 0.54), turn(380, 0.84), turn(354, 0.93), turn(360, 1)
     ], 1640)
+  } else if (profile) {
+    const close = 300
+    const swipe = 660
+    const open = profileSpring.duration * 2
+    const duration = close + swipe + open
+    const closed = close / duration
+    const arrived = (close + swipe) / duration
+    profile.animate([
+      { transform: 'scale(1)', opacity: 1, easing: easeInQuad },
+      { transform: 'scale(.5)', opacity: 0, offset: closed },
+      { transform: 'scale(.5)', opacity: 0, offset: arrived, easing: profileSpring.easing },
+      { transform: 'scale(1)', opacity: 1 }
+    ], duration)
+    // The original outline stops where the profile overlaps the post.
+    icon.querySelectorAll('.post-corner').forEach(corner => corner.animate([
+      { opacity: 0 }, { opacity: 1, offset: closed },
+      { opacity: 1, offset: arrived, easing: profileSpring.easing }, { opacity: 0 }
+    ], duration))
+    icon.querySelector('.posts')?.animate(
+      { transform: ['translateX(0)', 'translateX(-24px)'] },
+      { delay: close, duration: swipe, easing: 'ease-in-out' }
+    )
   }
 }
 
@@ -63,6 +88,16 @@ watch(selected, () => {
         <svg v-if="item.hash === '#controls'" class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <use href="#controls-shaft" />
           <use class="grip" href="#controls-grip" />
+        </svg>
+        <svg v-else-if="item.hash === '#interface'" class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <use href="#interface-pill" />
+          <g class="posts">
+            <g v-for="x in [0, 24]" :key="x" :transform="`translate(${x} 0)`">
+              <use href="#interface-post" />
+              <path class="post-corner" d="M11.89 7H15a4 4 0 0 1 4 4v4.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0" />
+            </g>
+          </g>
+          <use class="profile" href="#interface-profile" />
         </svg>
         <Icon v-else :name="item.icon" thickness="1.6" />
         {{ item.label }}
@@ -108,6 +143,8 @@ nav {
 }
 .icon { width: 1.4rem; height: 1.4rem; }
 .grip { transform-origin: 12.996px 11.076px; }
+.icon:has(.posts) { overflow: hidden; }
+.profile { transform-origin: 22px 2px; }
 /* The sun identifies the section beside the menu. Keep its heading for
    screen readers and leave nested dialog and card headings visible. */
 @media (width > 1024px) {
