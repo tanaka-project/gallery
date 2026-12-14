@@ -1,3 +1,5 @@
+import { endlessEight } from './endlessEight'
+import { seizonSenryaku } from './seizonSenryaku'
 import { bladeWorks } from './bladeWorks'
 import { itanoCircus } from './itanoCircus'
 import { lit, nichijou } from './nichijou'
@@ -11,7 +13,7 @@ export const rarities = [
   { rank: 'N', rate: '75%', names: ['Classic', 'Twinkle', 'Orbit'] },
   { rank: 'R', rate: '20%', names: ['Draw', 'Bloom'] },
   { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds'] },
-  { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Nichijou'] },
+  { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Nichijou', 'Endless Eight', 'Seizon Senryaku'] },
   { rank: 'UR', rate: '—', names: [] },
   { rank: 'Special', rate: 'Conditional', names: ['Reunion'] }
 ] as const
@@ -276,6 +278,13 @@ export function activate(button: HTMLElement, name: Variant) {
     case 'Thermoptic':
       reveal(1420, 480)
       thermoptic(button, svg, light)
+      break
+    case 'Endless Eight':
+      endlessEight(button, svg)
+      break
+    case 'Seizon Senryaku':
+      colorIn(1850, 360)
+      seizonSenryaku(button, svg)
       break
     case 'Nichijou':
       // The star stays dark through the blast and the pause after it.
