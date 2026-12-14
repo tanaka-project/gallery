@@ -70,18 +70,18 @@ function playAll() {
 </template>
 
 <style scoped>
-.study { width: min(100%, 36rem); container-type: inline-size; }
+.study { width: min(100%, 53rem); container-type: inline-size; }
 .samples { scroll-margin-top: calc(var(--kc-bar-top) + 7rem); display: grid; gap: var(--space-2); }
 .tier { display: grid; grid-template-columns: 7rem 1fr; align-items: center; gap: var(--space-2); }
 .rank, .tiles { display: grid; gap: var(--space-1); text-align: left; }
 .rank strong { font-size: var(--type-body); }
 .tier span { font-size: var(--type-meta); color: hsl(var(--text-muted)); }
-.tiles { grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.tiles { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--space-2); }
 .tiles span { grid-column: 1 / -1; align-self: center; }
 @container (max-width: 30rem) {
   .tier { grid-template-columns: 1fr; }
   .rank { display: flex; align-items: baseline; gap: var(--space-2); }
-  .tiles { grid-template-columns: repeat(auto-fit, minmax(var(--size-tile), 1fr)); }
+  .tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
   .tiles .tile-action:only-child { grid-column: 1 / -1; }
   .samples { gap: var(--space-4); }
 }

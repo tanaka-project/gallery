@@ -4,7 +4,7 @@ import { ignite } from '@/modules/ignite'
 export const rarities = [
   { rank: 'N', rate: '75%', names: ['Classic', 'Twinkle', 'Orbit'] },
   { rank: 'R', rate: '20%', names: ['Draw', 'Bloom'] },
-  { rank: 'SR', rate: '4%', names: ['Shooting star'] },
+  { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate'] },
   { rank: 'SSR', rate: '1%', names: ['Imagination'] },
   { rank: 'UR', rate: '—', names: [] },
   { rank: 'Special', rate: 'Conditional', names: ['Reunion'] }
@@ -60,6 +60,19 @@ export function activate(button: HTMLElement, name: Variant) {
     svg.append(star)
     const animation = star.animate(frames, duration)
     animation.finished.then(() => star.remove(), () => star.remove())
+  }
+
+  function shape(d: string, color: string, behind = false) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    path.setAttribute('d', d)
+    path.setAttribute('fill', color)
+    svg.insertBefore(path, behind ? fill : null)
+    return path
+  }
+
+  function play(path: SVGPathElement, frames: Keyframe[], duration: number, delay = 0) {
+    const animation = path.animate(frames, { duration, delay, fill: 'backwards' })
+    animation.finished.then(() => path.remove(), () => path.remove())
   }
 
   switch (name) {
@@ -152,6 +165,85 @@ export function activate(button: HTMLElement, name: Variant) {
         return { transform: pose(point.x - 14, point.y - 10.82, .49 + .19 * t, 144 * t),
           opacity: Math.min(1, t * 6, (1 - t) * 10) }
       }), flight)
+      break
+    }
+    case 'Blossom':
+      reveal(1050, 410)
+      for (let i = 0; i < 9; i++) {
+        const last = i === 8
+        const petal = shape('M0 3 C-4 0 -2 -5 0 -2 C2 -5 4 0 0 3Z', i % 2 ? pink : '#ffc3dc')
+        play(petal, trace(t => {
+          const a = i * Math.PI / 4 + 2.4 * t - 3.2
+          const r = 1 - (1 - t) ** 3
+          const x = last ? 15 * Math.sin(t * Math.PI * 2) * (1 - t) : 21 * r * Math.cos(a)
+          const y = last ? -13 * Math.sin(Math.PI * t ** .75) : 12 * r * Math.sin(a) + 2 * t
+          return { transform: pose(14 + x, 10.82 + y, last ? 1.33 : 1, 320 * t + i * 45),
+            opacity: Math.min(1, t * 9, (1 - t) * (last ? 12 : 3)) }
+        }), last ? 1110 : 740, last ? 0 : i * 24)
+      }
+      break
+    case 'Position Zero':
+      reveal(710, 510)
+      if (light) for (const side of [-1, 1]) {
+        const beam = shape('M-1 0 H1 L10 27 Q0 30 -10 27Z', side < 0 ? '#ffe4ad' : '#cceaff', true)
+        play(beam, trace(t => {
+          const sweep = Math.sin(Math.min(1, t / .63) * Math.PI / 2)
+          return { transform: pose(14 + side * 16, -5, 1, side * (64 * sweep - 27)),
+            opacity: .43 * Math.min(1, t * 5, (1 - t) * 4) }
+        }), 1280)
+      }
+      {
+        const mark = shape('M4 23 H24 M14 20 V26 M10 23 A4 2.3 0 1 0 18 23 A4 2.3 0 1 0 10 23', 'none')
+        mark.setAttribute('stroke', '#ff405c')
+        mark.setAttribute('stroke-linecap', 'round')
+        mark.style.transformOrigin = '14px 23px'
+        play(mark, [
+          { transform: 'scaleX(0)', opacity: 0 },
+          { transform: 'scaleX(1)', opacity: 1, offset: .28 },
+          { opacity: 1, offset: .77 },
+          { transform: 'scaleX(1)', opacity: 0 }
+        ], 760, 600)
+      }
+      break
+    case 'Phosphophyllite': {
+      reveal(990, 420)
+      const facets = ['#45e1cf', '#91fff2', '#22b8bd', '#cbfff4', '#38cab4']
+      for (let i = 0; i < 10; i++) {
+        const vertex = (n: number) => {
+          const angle = n * Math.PI / 5
+          const radius = n % 2 ? 5 : 9
+          return [14 + radius * Math.sin(angle), 10.82 - radius * Math.cos(angle)]
+        }
+        const shard = shape(`M14 10.82 L${vertex(i)} ${vertex(i + 1)}Z`, facets[i % 5])
+        shard.style.transformBox = 'fill-box'
+        shard.style.transformOrigin = 'center'
+        play(shard, trace(t => {
+          const a = (i + .5) * Math.PI / 5
+          const u = Math.max(0, Math.min(1, (t - .2) / .64))
+          const spread = Math.sin(Math.PI * u) ** 1.5
+          const spin = u ** (1 + (i % 3) * .32)
+          return { transform: pose(13 * Math.sin(a) * spread, -8 * Math.cos(a) * spread, 1,
+            (i % 2 ? 1 : -1) * 360 * spin) + ` scaleX(${Math.cos(2 * Math.PI * spin)})`,
+            opacity: Math.min(1, t * 6, (1 - t) * 7) }
+        }), 1250)
+      }
+      break
+    }
+    case 'Fate': {
+      reveal(1060, 410)
+      const thread = shape('M-10 15 C-4 15 0 14 2 9 C4 -1 11 1 14 1 C17 1 25 -2 26 9 C27 16 22 26 16 23 Q14 22 12 23 C6 26 0 15 2 9 Q4 0 14 1 Q15 -5 21 -4 Q20 1 14 1 Q7 9 14 11', 'none')
+      thread.setAttribute('stroke', '#ff4565')
+      thread.setAttribute('stroke-linecap', 'round')
+      thread.setAttribute('pathLength', '1')
+      thread.setAttribute('stroke-dasharray', '1 1')
+      thread.style.transformOrigin = center
+      play(thread, [
+        { strokeDashoffset: '1', opacity: 0 },
+        { opacity: 1, offset: .1 },
+        { strokeDashoffset: '.12', transform: 'scale(1)', offset: .57 },
+        { strokeDashoffset: '.12', transform: 'scale(1)', opacity: 1, offset: .74 },
+        { strokeDashoffset: '0', transform: 'scale(.12)', opacity: 0 }
+      ], 1170)
       break
     }
     case 'Imagination':
