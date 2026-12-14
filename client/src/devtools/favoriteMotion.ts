@@ -1,3 +1,5 @@
+import { moonPrism } from './moonPrism'
+import { nullpo } from './nullpo'
 import { thirdImpact } from './thirdImpact'
 import { donuts } from './donuts'
 import { endlessEight } from './endlessEight'
@@ -14,8 +16,8 @@ import { ignite } from '@/modules/ignite'
 export const rarities = [
   { rank: 'N', rate: '75%', names: ['Classic', 'Twinkle', 'Orbit'] },
   { rank: 'R', rate: '20%', names: ['Draw', 'Bloom'] },
-  { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds'] },
-  { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Nichijou', 'Endless Eight', 'Seizon Senryaku', 'Third Impact', 'Donuts'] },
+  { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds', 'Nullpo'] },
+  { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Nichijou', 'Endless Eight', 'Seizon Senryaku', 'Third Impact', 'Donuts', 'Moon Prism'] },
   { rank: 'UR', rate: '—', names: [] },
   { rank: 'Special', rate: 'Conditional', names: ['Reunion'] }
 ] as const
@@ -280,6 +282,14 @@ export function activate(button: HTMLElement, name: Variant) {
     case 'Thermoptic':
       reveal(1420, 480)
       thermoptic(button, svg, light)
+      break
+    case 'Nullpo':
+      colorIn(600, 280)
+      nullpo(button, svg)
+      break
+    case 'Moon Prism':
+      colorIn(2250, 330)
+      moonPrism(button, svg, light)
       break
     case 'Third Impact':
       reveal(1930, 440)
