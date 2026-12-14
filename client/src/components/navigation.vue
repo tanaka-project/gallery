@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { flipAlbum } from '@/modules/flipAlbum'
+import { shufflePool } from '@/modules/shufflePool'
 import { turnHem } from '@/modules/turnHem'
 import { useRouter, type RouteRecordNormalized } from 'vue-router'
 import { inject, computed } from 'vue'
@@ -19,6 +20,7 @@ function activate(event: MouseEvent) {
   const icon = (event.currentTarget as HTMLElement).querySelector('svg')
   if (icon?.classList.contains('posts-icon')) turnHem(icon)
   if (icon?.classList.contains('album-icon')) flipAlbum(icon)
+  if (icon?.classList.contains('pools-icon')) shufflePool(icon)
 }
 
 function getOrder(route: RouteRecordNormalized): number {
@@ -105,6 +107,17 @@ const navigableRoutes = computed(() =>
               </g>
               <use href="#album-edge" />
             </svg>
+            <svg v-else-if="route.meta.nav?.icon === 'page-pools'" class="icon pools-icon"
+              viewBox="0 0 24 24" fill="currentColor" stroke-width="1.5" aria-hidden="true">
+              <mask id="pool-behind" maskUnits="userSpaceOnUse" x="-12" y="-12" width="48" height="48">
+                <rect x="-12" y="-12" width="48" height="48" fill="white" />
+                <use class="pool-front" href="#pool-picture" fill="black" color="black" />
+              </mask>
+              <g mask="url(#pool-behind)">
+                <use class="pool-back" href="#pool-picture" fill-opacity=".4" />
+              </g>
+              <use class="pool-front" href="#pool-picture" fill-opacity="0" />
+            </svg>
             <Icon v-else
               :name="route.meta!.nav!.icon"
               thickness="1.5"
@@ -136,7 +149,9 @@ const navigableRoutes = computed(() =>
 </template>
 
 <style scoped>
-.album-icon { overflow: visible; }
+.album-icon, .pools-icon { overflow: visible; }
+.pool-front, .pool-back { transform-origin: 14.47px 11px; }
+.pool-back { transform: translate(-5.4px, 2.2px) rotate(-31deg) scale(.97); }
 .cover { transform-origin: 3.5px 15px; }
 
 .navigation-list {
