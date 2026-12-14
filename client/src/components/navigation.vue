@@ -5,7 +5,8 @@ import { flipAlbum } from '@/modules/flipAlbum'
 import { shufflePool } from '@/modules/shufflePool'
 import { turnHem } from '@/modules/turnHem'
 import { useRouter, type RouteRecordNormalized } from 'vue-router'
-import { inject, computed } from 'vue'
+import RecentsLabel from '@/components/recentsLabel.vue'
+import { inject, computed, ref } from 'vue'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { isMobileKey } from '@/types/symbols'
@@ -15,9 +16,13 @@ const uiState = useUiStore()
 const authStore = useAuthStore()
 const router = useRouter()
 
-function activate(event: MouseEvent) {
+// Only one desktop Recents link is rendered by the route loop.
+const recents = ref<InstanceType<typeof RecentsLabel>[]>([])
+
+function activate(event: MouseEvent, route: RouteRecordNormalized) {
   uiState.close()
   if (isMobile?.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+  if (route.name === 'recents') return recents.value[0]?.random()
   const link = event.currentTarget as HTMLElement
   const icon = link.querySelector('svg')
   if (icon?.classList.contains('favorite-star')) ignite(link, 'menu')
@@ -69,9 +74,13 @@ const navigableRoutes = computed(() =>
           :data-tip="route.meta.title"
           :data-shortcut="'go-' + String(route.name)"
           :to="route.path"
-          @click="activate"
+          @click="activate($event, route)"
+          :aria-label="route.name === 'recents' ? route.meta.title : undefined"
         >
-          <div class="navigation-item-content">
+          <div v-if="route.name === 'recents' && !isMobile" class="navigation-item-content label">
+            <RecentsLabel ref="recents" />
+          </div>
+          <div v-else class="navigation-item-content">
             <svg v-if="route.meta.nav?.icon === 'page-posts'" class="icon posts-icon"
               viewBox="0 0 24 24" fill="none" stroke-width="1.5" aria-hidden="true">
               <use class="still" href="#icon-page-posts" />

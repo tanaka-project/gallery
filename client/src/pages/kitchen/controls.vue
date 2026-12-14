@@ -19,6 +19,7 @@ import { ignite } from '@/modules/ignite'
 // unscoped block at the end mirrors the core rules for them.
 import { computed, provide, ref } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
+import MeterStudy from '@/devtools/meterStudy.vue'
 import KitchenSpec from '@/devtools/kitchenSpec.vue'
 import KitchenTarget from '@/devtools/kitchenTarget.vue'
 import { kitchenKey, type Backdrop, type ForcedState } from '@/devtools/kitchenState'
@@ -371,6 +372,9 @@ const sections = [
         </KitchenSpec>
         <KitchenSpec id="N1" name="Header navigation" origin="component" wide :where="['navigation.vue']">
           <Navigation />
+        </KitchenSpec>
+        <KitchenSpec id="N3" name="Recents · Divergence meter" origin="component" wide>
+          <MeterStudy />
         </KitchenSpec>
         <KitchenSpec id="N2" name="Setting link" origin="component" :where="['settingLink.vue']">
           <div class="kc-column">
