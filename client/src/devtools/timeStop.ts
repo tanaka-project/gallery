@@ -1,14 +1,11 @@
-import { clamp, tileScene } from './tileScene'
+import { clamp, starShape, tileScene } from './tileScene'
 
 const tau = Math.PI * 2
 const smooth = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 
 const stop = 560, frozen = 900, resume = 1320, hit = 1540
-
-// Seconds as the clock sees them: the hand races, halts while the world is inverted, then resumes.
-function clock(ms: number) {
-  return (Math.min(ms, stop) + Math.max(0, ms - resume)) * .011
-}
+const step = Math.PI * 2 / 5
+const spin = .014
 
 function knife(c: CanvasRenderingContext2D, length: number) {
   c.scale(length, length)
@@ -25,7 +22,8 @@ function knife(c: CanvasRenderingContext2D, length: number) {
   c.fillRect(-1, -.055, .33, .11)
 }
 
-// The world inverts from the star outwards. Knives hang still until time moves again.
+// A large copy of the star spins like a second hand. The inverted dome freezes it mid-turn with its
+// afterimages, and when time resumes it snaps down into the icon together with the knives.
 export function timeStop(button: HTMLElement, icon: Element, lighting: boolean) {
   tileScene(button, icon, 1950, (c, { w, h, x, y }) => {
     const size = Math.min(w, h)
@@ -36,6 +34,10 @@ export function timeStop(button: HTMLElement, icon: Element, lighting: boolean) 
     world.addColorStop(.55, '#ff7f3f')
     world.addColorStop(1, '#8e2fc4')
     const knives = Array.from({ length: 8 }, (_, i) => i * tau / 8 + .2)
+    const star = starShape(icon)
+    const big = size * .42 / star.outer
+    const held = stop * spin
+    const settle = held + (step - held % step) + step * 2
 
     return (ctx, ms) => {
       const fade = smooth(ms / 260) * smooth((1900 - ms) / 360)
@@ -49,23 +51,26 @@ export function timeStop(button: HTMLElement, icon: Element, lighting: boolean) 
         ctx.fillRect(0, h * band, w, 1 + i % 3)
       }
 
-      ctx.save()
-      ctx.translate(x, y)
-      ctx.strokeStyle = ctx.fillStyle = '#3a1450'
-      ctx.lineWidth = 1.4
-      ctx.beginPath()
-      ctx.arc(0, 0, radius, 0, tau)
-      ctx.stroke()
-      for (let i = 0; i < 12; i++) {
-        ctx.fillRect(radius * .8, -.7, radius * (i % 3 ? .1 : .18), 1.4)
-        ctx.rotate(tau / 12)
+      const land = clamp((ms - resume) / (hit - resume))
+      const angle = ms < resume ? Math.min(ms, stop) * spin : held + (settle - held) * (1 - (1 - land) ** 3)
+      const scale = big + (star.unit - big) * land ** 2
+      for (let j = 5; j >= 0; j--) {
+        ctx.save()
+        ctx.globalAlpha = fade * (j ? .4 * (1 - j / 6) * (1 - land) : 1)
+        ctx.translate(x, y)
+        ctx.rotate(angle - j * .22)
+        ctx.scale(scale, scale)
+        ctx.lineWidth = 2 / scale
+        ctx.lineJoin = 'round'
+        ctx.strokeStyle = '#3a1450'
+        if (!j) {
+          ctx.fillStyle = '#fff3c455'
+          ctx.fill(star.path)
+        }
+        ctx.stroke(star.path)
+        ctx.restore()
       }
-      const turn = clock(ms)
-      ctx.rotate(turn / 12)
-      ctx.fillRect(-1, -radius * .5, 2, radius * .5)
-      ctx.rotate(turn - turn / 12)
-      ctx.fillRect(-.6, -radius * .78, 1.2, radius * .9)
-      ctx.restore()
+      ctx.globalAlpha = fade
 
       // The dome opens after a short gathering pulse and closes faster than it opened.
       const open = 1 - (1 - smooth((ms - stop) / (frozen - stop))) ** 2

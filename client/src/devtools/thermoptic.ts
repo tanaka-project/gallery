@@ -1,13 +1,23 @@
-import { clamp, tileScene } from './tileScene'
+import { clamp, starShape, tileScene } from './tileScene'
 
 const tau = Math.PI * 2
 const smooth = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 
-// A camouflaged shape walks through the rain. It shows only by bending the rain and grid behind it,
-// then shrinks onto the star and drops its camouflage in a glitch.
+// Distance from a star's centre to its edge at angle `a` (0 points up), with the outer points at 1.
+function reach(a: number, inner: number) {
+  const step = Math.PI * 2 / 5
+  const turn = ((a % step) + step) % step
+  const side = Math.min(turn, step - turn)
+  const nx = inner * Math.cos(step / 2), ny = inner * Math.sin(step / 2)
+  return ny / (Math.cos(side) * ny - Math.sin(side) * (nx - 1))
+}
+
+// A camouflaged star glides in through the rain. It shows only by bending the rain and grid behind
+// it, then settles onto the icon and drops its camouflage in a glitch.
 export function thermoptic(button: HTMLElement, icon: Element, lighting: boolean) {
   tileScene(button, icon, 1880, (c, { w, h, x, y }) => {
     const size = Math.min(w, h)
+    const star = starShape(icon)
     const night = c.createLinearGradient(0, 0, 0, h)
     night.addColorStop(0, '#02121a')
     night.addColorStop(.6, '#0a2b36')
@@ -26,14 +36,17 @@ export function thermoptic(button: HTMLElement, icon: Element, lighting: boolean
       const strength = smooth((ms - 160) / 260) * (1 - decloak)
       const cx = -size * .5 + (x + size * .5) * walk
       const cy = y + Math.sin(ms / 140) * 1.2 * (1 - shrink)
-      const rx = size * (.2 - .1 * shrink), ry = size * (.44 - .3 * shrink)
+      const radius = size * .46 + (star.outer * star.unit - size * .46) * shrink
+      const turn = -1.1 * (1 - walk)
 
-      // Lens refraction: points inside the shape are pushed out from its centre.
+      // Lens refraction: points inside the star are pushed out from its centre.
       function bend(px: number, py: number): [number, number] {
-        const dx = (px - cx) / rx, dy = (py - cy) / ry
-        const d = 1 - dx * dx - dy * dy
-        if (d <= 0 || !strength) return [px, py]
-        return [px + dx * rx * .5 * d * strength, py + dy * ry * .14 * d * strength]
+        if (!strength) return [px, py]
+        const dx = px - cx, dy = py - cy
+        const edge = radius * reach(Math.atan2(dy, dx) + Math.PI / 2 - turn, star.inner)
+        const d = 1 - (dx * dx + dy * dy) / (edge * edge)
+        if (d <= 0) return [px, py]
+        return [px + dx * .45 * d * strength, py + dy * .45 * d * strength]
       }
       function segment(ax: number, ay: number, bx: number, by: number, steps: number) {
         ctx.moveTo(...bend(ax, ay))
@@ -61,8 +74,8 @@ export function thermoptic(button: HTMLElement, icon: Element, lighting: boolean
         const length = 5 + k % 4 * 2
         const sy = ((k * .37) % 1 * (h + 20) + ms * speed) % (h + 20) - 10
         const sx = w * ((k * .618) % 1) - sy * .2
-        const near = Math.hypot((sx - cx) / rx, (sy - cy) / ry)
-        ctx.strokeStyle = near < 1.1 && strength > .2 ? '#bdfcf2cc' : '#8fd3e055'
+        const near = Math.hypot(sx - cx, sy - cy) / radius
+        ctx.strokeStyle = near < .8 && strength > .2 ? '#bdfcf2cc' : '#8fd3e055'
         ctx.lineWidth = k % 3 ? .8 : 1.1
         ctx.beginPath()
         segment(sx, sy, sx - length * .2, sy + length, 3)
@@ -75,9 +88,14 @@ export function thermoptic(button: HTMLElement, icon: Element, lighting: boolean
         for (const [color, shift] of [['#3ff6ff', -1], ['#ff4fd8', 1]] as const) {
           ctx.globalAlpha = fade * strength * .45 * flicker
           ctx.strokeStyle = color
-          ctx.beginPath()
-          ctx.ellipse(cx + shift, cy, rx * .92, ry * .92, 0, 0, tau)
-          ctx.stroke()
+          ctx.save()
+          ctx.translate(cx + shift, cy)
+          ctx.rotate(turn)
+          ctx.scale(radius / star.outer, radius / star.outer)
+          ctx.lineWidth = star.outer / radius
+          ctx.lineJoin = 'round'
+          ctx.stroke(star.path)
+          ctx.restore()
         }
       }
 

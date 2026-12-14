@@ -5,7 +5,7 @@ const smooth = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 
 // A missile swarm corkscrews in from both lower corners and every warhead ends on the star.
 export function itanoCircus(button: HTMLElement, icon: Element, lighting: boolean) {
-  tileScene(button, icon, 2000, (c, { w, h, x, y, ratio }) => {
+  tileScene(button, icon, 1830, (c, { w, h, x, y, ratio }) => {
     const size = Math.min(w, h)
     const space = c.createLinearGradient(0, 0, 0, h)
     space.addColorStop(0, '#050a1f')
@@ -19,7 +19,7 @@ export function itanoCircus(button: HTMLElement, icon: Element, lighting: boolea
     const missiles = Array.from({ length: 12 }, (_, i) => {
       const side = i % 2 ? 1 : -1
       const launch = 140 + (i * 61) % 420
-      const arrive = 1220 + (i * 97) % 340
+      const arrive = 1060 + (i * 97) % 340
       const start = [side < 0 ? -size * .1 : w + size * .1, h * (.7 + .35 * ((i * .37) % 1))] as const
       const high = [w * (.5 - side * (.1 + .25 * ((i * .53) % 1))), -h * (.25 + .3 * ((i * .29) % 1))] as const
       const swing = [x + side * size * (.5 + .4 * Math.cos(i * 2.1)), y + size * .55 * Math.sin(i * 1.3)] as const
@@ -38,7 +38,7 @@ export function itanoCircus(button: HTMLElement, icon: Element, lighting: boolea
     }
 
     return (ctx, ms) => {
-      const fade = smooth(ms / 260) * smooth((1940 - ms) / 360)
+      const fade = smooth(ms / 260) * smooth((1780 - ms) / 360)
       ctx.clearRect(0, 0, w, h)
       ctx.globalAlpha = fade
       ctx.fillStyle = space

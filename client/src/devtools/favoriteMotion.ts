@@ -1,6 +1,6 @@
 import { bladeWorks } from './bladeWorks'
 import { itanoCircus } from './itanoCircus'
-import { nichijou } from './nichijou'
+import { blast, nichijou } from './nichijou'
 import { thermoptic } from './thermoptic'
 import { timeStop } from './timeStop'
 import { lightingEnabled, reduceMotion } from '@/modules/interfaceSettings'
@@ -266,7 +266,7 @@ export function activate(button: HTMLElement, name: Variant) {
       bladeWorks(button, svg, light)
       break
     case 'Itano Circus':
-      reveal(1560, 480)
+      reveal(1400, 480)
       itanoCircus(button, svg, light)
       break
     case 'Time Stop':
@@ -278,8 +278,8 @@ export function activate(button: HTMLElement, name: Variant) {
       thermoptic(button, svg, light)
       break
     case 'Nichijou':
-      // An oversized blast for a deliberately small star.
-      reveal(1640, 420, .6)
+      // The star lights with the blast and swells out of it.
+      reveal(blast + 20, 520, .4)
       nichijou(button, svg, light)
       break
     case 'Twinkle Imagination':

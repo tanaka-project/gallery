@@ -1,12 +1,10 @@
 import { clamp, tileScene } from './tileScene'
 
 const tau = Math.PI * 2
-const smooth = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n))
-
-const blast = 560
+export const blast = 260
 
 // Fire cools from white through orange to smoke as it ages.
-const heat = [[255, 246, 196], [255, 176, 64], [222, 86, 52], [120, 102, 104]]
+const heat = [[255, 250, 220], [255, 196, 80], [242, 96, 48], [150, 70, 70], [96, 86, 92]]
 function ember(t: number, alpha: number) {
   const u = clamp(t) * (heat.length - 1)
   const i = Math.min(heat.length - 2, Math.floor(u))
@@ -15,137 +13,109 @@ function ember(t: number, alpha: number) {
   return `rgba(${mix(0)},${mix(1)},${mix(2)},${alpha})`
 }
 
-// A quiet sky, a polite sparkle, then a disproportionate mushroom cloud for one favorite.
+// No scene, only an oversized blast over the button that lights the star as it goes off.
 export function nichijou(button: HTMLElement, icon: Element, lighting: boolean) {
-  tileScene(button, icon, 2050, (c, { w, h, x, y }) => {
+  button.animate(Array.from({ length: 9 }, (_, i) => {
+    const k = 1 - i / 8
+    return { translate: i % 8 ? `${(i % 2 ? 1 : -1) * 2.4 * k}px ${(i % 3 - 1) * 1.6 * k}px` : '0 0' }
+  }), { duration: 360, delay: blast })
+  tileScene(button, icon, 1300, (_, { w, h, x, y }) => {
     const size = Math.min(w, h)
-    const sky = c.createLinearGradient(0, 0, 0, h)
-    sky.addColorStop(0, '#9fd8ff')
-    sky.addColorStop(1, '#eef9ff')
-    const ground = h * .9
-    const top = Math.max(size * .24, y - h * .36)
-    const puffs = Array.from({ length: 15 }, (_, i) => ({
-      a: i * 2.4, r: .45 + .25 * Math.sin(i * 1.7), lag: (i * 53) % 170
+    const puffs = Array.from({ length: 18 }, (_, i) => ({
+      a: i * 2.4, reach: .55 + .45 * ((i * .618) % 1), r: .14 + .07 * ((i * .37) % 1), lag: (i * 29) % 90
+    }))
+    const sparks = Array.from({ length: 30 }, (_, i) => ({
+      a: i * 2.4 + .3, speed: .8 + .9 * ((i * .41) % 1), hue: i % 3
     }))
 
     return (ctx, ms) => {
-      const fade = smooth(ms / 240) * smooth((1980 - ms) / 470)
-      const boom = ms - blast
-      const shake = boom > 0 ? size * .07 * Math.max(0, 1 - boom / 650) : 0
-      const settle = 1 - smooth((ms - 1320) / 440)
       ctx.clearRect(0, 0, w, h)
-      ctx.save()
-      ctx.globalAlpha = fade
-      ctx.translate(shake * Math.sin(ms * .9), shake * Math.cos(ms * 1.3))
-      ctx.fillStyle = sky
-      ctx.fillRect(-size, -size, w + size * 2, h + size * 2)
-      ctx.fillStyle = '#9fd48a'
-      ctx.fillRect(-size, ground, w + size * 2, h)
-      ctx.fillStyle = '#ffffffd0'
-      for (let i = 0; i < 2; i++) {
-        const cloudX = (w * (.2 + i * .55) + ms * .006) % (w + size * .6) - size * .3
-        const cloudY = h * (.18 + i * .1)
-        for (let k = 0; k < 3; k++) {
-          ctx.beginPath()
-          ctx.arc(cloudX + k * size * .07, cloudY - (k % 2) * size * .03, size * (.06 + (k % 2) * .02), 0, tau)
-          ctx.fill()
-        }
-      }
+      const boom = ms - blast
 
-      // The polite part.
-      const polite = clamp((ms - 220) / 260)
-      if (polite > 0 && polite < 1) {
-        ctx.strokeStyle = '#ffffff'
-        ctx.lineWidth = 1.2
-        for (let k = 0; k < 4; k++) {
-          const a = k * tau / 4 + .4
-          ctx.beginPath()
-          ctx.moveTo(x + Math.cos(a) * size * .12 * polite, y + Math.sin(a) * size * .12 * polite)
-          ctx.lineTo(x + Math.cos(a) * size * .18 * polite, y + Math.sin(a) * size * .18 * polite)
-          ctx.stroke()
-        }
-      }
-
-      if (boom > 0) {
-        const rise = 1 - (1 - clamp(boom / 900)) ** 2
-        const capY = y + (top - y) * rise
-        const grow = 1 - (1 - clamp(boom / 520)) ** 3
-        const capR = size * .24 * grow
-        const cool = clamp(boom / 1300)
-        ctx.globalAlpha = fade * settle
-
-        ctx.fillStyle = ember(cool * .9 + .15, .95)
-        for (let k = 0; k < 9; k++) {
-          const t = k / 8
-          const sy = capY + (ground - capY) * t
-          ctx.beginPath()
-          ctx.arc(x + Math.sin(k * 2 + boom * .004) * size * .015, sy,
-            size * (.06 + .03 * t) * Math.min(1, grow * 1.4), 0, tau)
-          ctx.fill()
-        }
-        const skirt = size * (.2 + .55 * smooth(boom / 800))
-        for (let k = -3; k <= 3; k++) {
-          ctx.fillStyle = ember(cool + .2, .9)
-          ctx.beginPath()
-          ctx.ellipse(x + k / 3 * skirt, ground, size * .1 * grow, size * .06 * grow, 0, 0, tau)
-          ctx.fill()
-        }
-        // The cap: a darker shadow layer under a hotter core layer.
-        for (const [layer, dx, dy, hot] of [[0, 1.5, 1.5, .25], [1, 0, 0, 0]] as const) {
-          for (const p of puffs) {
-            const t = clamp((boom - p.lag) / 400)
-            ctx.fillStyle = ember(cool + hot + (layer ? 0 : .1), layer ? .95 : .9)
-            ctx.beginPath()
-            ctx.arc(x + Math.cos(p.a) * capR * 1.35 * t + dx, capY + Math.sin(p.a) * capR * .5 * t + dy,
-              capR * p.r * (layer ? .9 : 1), 0, tau)
-            ctx.fill()
-          }
-        }
-        ctx.strokeStyle = ember(cool + .3, .8)
-        ctx.lineWidth = size * .035
+      // A glint gathers on the star before it goes off.
+      if (boom < 0) {
+        const t = clamp(ms / blast)
+        ctx.fillStyle = '#fffbe8'
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(t * 2)
         ctx.beginPath()
-        ctx.ellipse(x, capY + capR * .9, capR * 1.5, capR * .3, 0, 0, tau)
-        ctx.stroke()
-
-        // Manga impact lines and a white shockwave during the first instant.
-        const impact = clamp(boom / 300)
-        if (impact < 1) {
-          ctx.globalAlpha = fade * (1 - impact)
-          ctx.fillStyle = '#1b1b2a'
-          for (let k = 0; k < 26; k++) {
-            const a = k * tau / 26 + (k % 3) * .05
-            const r0 = size * (.35 + (k % 4) * .08), r1 = Math.hypot(w, h)
-            ctx.beginPath()
-            ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0)
-            ctx.lineTo(x + Math.cos(a + .03) * r1, y + Math.sin(a + .03) * r1)
-            ctx.lineTo(x + Math.cos(a - .03) * r1, y + Math.sin(a - .03) * r1)
-            ctx.fill()
-          }
+        for (let k = 0; k < 8; k++) {
+          const r = size * (k % 2 ? .03 : .16 * t * t)
+          ctx.lineTo(Math.cos(k * tau / 8) * r, Math.sin(k * tau / 8) * r)
         }
-        const ring = clamp(boom / 420)
-        if (ring < 1) {
-          ctx.globalAlpha = fade * (1 - ring)
-          ctx.strokeStyle = '#fff'
-          ctx.lineWidth = 3 * (1 - ring) + .5
-          ctx.beginPath()
-          ctx.ellipse(x, y, Math.hypot(w, h) * ring, Math.hypot(w, h) * ring * .6, 0, 0, tau)
-          ctx.stroke()
+        ctx.fill()
+        ctx.restore()
+        for (let k = 0; k < 10; k++) {
+          const r = size * (.5 - .45 * t) * (.7 + .3 * ((k * .618) % 1))
+          ctx.globalAlpha = t
+          ctx.fillRect(x + Math.cos(k * 2.4) * r, y + Math.sin(k * 2.4) * r, 1.4, 1.4)
         }
-        ctx.fillStyle = '#4a3b3b'
-        for (let k = 0; k < 14; k++) {
-          const t = clamp(boom / 900)
-          const a = k * 2.4
-          const v = size * (.6 + (k % 4) * .25)
-          ctx.globalAlpha = fade * (1 - t)
-          ctx.fillRect(x + Math.cos(a) * v * t, y + Math.sin(a) * v * t * .7 + size * .9 * t * t, 1.6, 1.6)
-        }
+        ctx.globalAlpha = 1
+        return
       }
-      ctx.restore()
 
-      const flash = clamp(boom / 260)
-      if (boom > 0 && flash < 1) {
-        ctx.globalAlpha = fade * (lighting ? 1 : .6) * (1 - flash) ** 2
-        ctx.fillStyle = '#fffdf2'
+      if (lighting) {
+        const glow = clamp(boom / 600)
+        ctx.globalAlpha = .7 * (1 - glow) ** 2
+        const light = ctx.createRadialGradient(x, y, 0, x, y, Math.hypot(w, h) * .7)
+        light.addColorStop(0, '#ffe3a0')
+        light.addColorStop(1, '#ff8a3c00')
+        ctx.fillStyle = light
+        ctx.fillRect(0, 0, w, h)
+      }
+
+      // The shockwave runs off the tile.
+      const ring = clamp(boom / 380)
+      if (ring < 1) {
+        ctx.globalAlpha = 1 - ring
+        ctx.strokeStyle = '#fff6dc'
+        ctx.lineWidth = 4 * (1 - ring) + .5
+        ctx.beginPath()
+        ctx.arc(x, y, Math.hypot(w, h) * .8 * (1 - (1 - ring) ** 2), 0, tau)
+        ctx.stroke()
+      }
+
+      // The fireball rolls outwards and up, cooling into smoke that leaves the star clear.
+      for (const layer of [0, 1]) for (const p of puffs) {
+        const t = clamp((boom - p.lag) / 900)
+        if (t <= 0 || t >= 1) continue
+        const out = 1 - (1 - t) ** 3
+        const r = size * (.08 + .32 * p.reach * out)
+        const px = x + Math.cos(p.a) * r * 1.3
+        const py = y + Math.sin(p.a) * r - size * .22 * t * t
+        ctx.globalAlpha = (1 - t) ** 1.4
+        ctx.fillStyle = ember(t * 1.25 + (layer ? 0 : .25), layer ? .95 : .7)
+        ctx.beginPath()
+        ctx.arc(px + (layer ? 0 : 1.5), py + (layer ? 0 : 1.5),
+          size * p.r * (.6 + .9 * out) * (layer ? .82 : 1), 0, tau)
+        ctx.fill()
+      }
+
+      ctx.lineCap = 'round'
+      for (const s of sparks) {
+        const t = clamp(boom / (520 + s.speed * 220))
+        if (t >= 1) continue
+        const v = size * .8 * s.speed
+        const head = (k: number) => [x + Math.cos(s.a) * v * k, y + Math.sin(s.a) * v * k * .8 + size * .5 * k * k] as const
+        const out = 1 - (1 - t) ** 2
+        ctx.globalAlpha = 1 - t
+        ctx.strokeStyle = ['#fff3c4', '#ffb347', '#ff6a3d'][s.hue]
+        ctx.lineWidth = 1.6 * (1 - t) + .4
+        ctx.beginPath()
+        ctx.moveTo(...head(Math.max(0, out - .12)))
+        ctx.lineTo(...head(out))
+        ctx.stroke()
+      }
+
+      const core = clamp(boom / 220)
+      if (core < 1) {
+        ctx.globalAlpha = (1 - core) ** 1.5
+        const flash = ctx.createRadialGradient(x, y, 0, x, y, size * (.2 + .35 * core))
+        flash.addColorStop(0, '#fff')
+        flash.addColorStop(.5, '#fffbe6')
+        flash.addColorStop(1, '#ffe3a000')
+        ctx.fillStyle = flash
         ctx.fillRect(0, 0, w, h)
       }
       ctx.globalAlpha = 1

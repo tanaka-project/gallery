@@ -39,3 +39,12 @@ export function tileScene(button: HTMLElement, icon: Element, duration: number,
   }
   tick()
 }
+
+// The favorite icon's own outline, centred on its visual middle. `unit` is pixels per viewBox unit,
+// `outer` the distance from the centre to a point in viewBox units and `inner` the notch depth as a share of it.
+export function starShape(icon: Element) {
+  const d = document.querySelector('#favorite-shape')?.getAttribute('d') ?? ''
+  const path = new Path2D()
+  path.addPath(new Path2D(d), new DOMMatrix().translate(-14, -10.82))
+  return { path, unit: icon.getBoundingClientRect().width / 20, outer: 8.8, inner: .58 }
+}
