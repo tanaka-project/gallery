@@ -28,6 +28,24 @@ const selected = computed(() => preferenceSection(route.hash))
 const current = computed(() => selected.value ?? sections[0])
 const profileSpring = spring(1, 100, 60, 20)
 
+function cycleCards(icon: SVGSVGElement) {
+  const duration = 700
+  // The drawing is already tilted -15 degrees, centred at (12, 10).
+  const pose = (x: number, y: number, angle: number, offset: number) => ({
+    transform: `translate(${x}px, ${y}px) rotate(${angle}deg)`, offset, easing: 'ease-in-out'
+  })
+  const front = pose(0, 0, 0, 0)
+  const back = pose(0, 4, 15, 0)
+  const above = pose(3, -6, 8, .48)
+  const below = pose(-2, 10, 12, .48)
+  // Swap the drawing order while the cards are clear of each other.
+  const top = [front, above, { ...below }, pose(-1, 0, -3, .86), { ...front, offset: 1 }]
+  const bottom = [back, below, { ...above }, { ...back, offset: 1 }]
+  icon.querySelectorAll('.front-card').forEach(el => el.animate(top, duration))
+  icon.querySelector('.back-card')?.animate(bottom, duration)
+
+}
+
 function animatePreference(event: MouseEvent) {
   if (compact.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   const icon = (event.currentTarget as HTMLElement).querySelector('svg')
@@ -36,9 +54,11 @@ function animatePreference(event: MouseEvent) {
   const profile = icon.querySelector('.profile')
   const scan = icon.querySelector('.scan')
   const steam = icon.querySelector('.steam')
-  if (!grip && !profile && !scan && !steam) return
+  const cards = icon.classList.contains('cards')
+  if (!grip && !profile && !scan && !steam && !cards) return
   icon.getAnimations({ subtree: true }).forEach(animation => animation.cancel())
-  if (grip) {
+  if (cards) cycleCards(icon)
+  else if (grip) {
     // The shaft runs diagonally through the midpoint between the two loops.
     const turn = (angle: number, offset: number, easing = 'ease-in-out') => ({
       transform: `rotate3d(1, -1, 0, ${angle}deg)`, offset, easing
@@ -159,6 +179,16 @@ watch(selected, () => {
           </g>
           <use href="#content-frame" />
         </svg>
+        <svg v-else-if="item.hash === '#boards'" class="icon cards" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <mask id="behind-card" maskUnits="userSpaceOnUse" x="-12" y="-12" width="48" height="48">
+            <rect x="-12" y="-12" width="48" height="48" fill="white" />
+            <use class="front-card" href="#school-id-outline" fill="black" />
+          </mask>
+          <g mask="url(#behind-card)">
+            <use class="back-card" href="#school-id" />
+          </g>
+          <use class="front-card" href="#school-id" />
+        </svg>
         <Icon v-else :name="item.icon" thickness="1.6" />
         {{ item.label }}
       </RouterLink>
@@ -203,6 +233,9 @@ nav {
 }
 .icon { width: 1.4rem; height: 1.4rem; }
 .fresh-steam { stroke-width: 1.5; transform-origin: 22px 22px; }
+.cards { overflow: visible; }
+.back-card { transform: translate(0, 4px) rotate(15deg); }
+.front-card, .back-card { transform-origin: 12px 10px; }
 .grip { transform-origin: 12.996px 11.076px; }
 .icon:has(.posts) { overflow: hidden; }
 .profile { transform-origin: 22px 2px; }
