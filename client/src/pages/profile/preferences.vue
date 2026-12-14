@@ -75,6 +75,28 @@ function animateCapture(ball: Element) {
   })
 }
 
+function animatePrivacy(face: Element) {
+  // Only slice the image during interference, keeping the resting outline seamless.
+  const bands = face.querySelectorAll('.band')
+  for (const delay of [0, 980]) {
+    const timing = { delay, duration: 240, easing: 'steps(4, end)' }
+    face.querySelector('.signal')?.animate({ opacity: [0, 0] }, timing)
+    bands.forEach((band, index) => {
+      const shift = [2, -3, 1, -2, 3][index] * (delay ? -1 : 1)
+      band.animate([1, -.65, .35, -.2, 0].map(amount => ({
+        transform: `translateX(${shift * amount}px)`, opacity: 1
+      })), timing)
+    })
+  }
+  const laugh = { delay: 240, duration: 370, iterations: 2, easing: 'ease-in-out' }
+  face.querySelector('.smile')?.animate({
+    transform: ['scale(1)', 'translateY(-.25px) scale(1.2, 1.22)', 'scale(1)']
+  }, laugh)
+  face.querySelector('.eyes')?.animate({
+    transform: ['translateY(0)', 'translateY(-.55px)', 'translateY(0)']
+  }, laugh)
+}
+
 function animatePreference(event: MouseEvent) {
   if (compact.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   const icon = (event.currentTarget as HTMLElement).querySelector('svg')
@@ -85,9 +107,11 @@ function animatePreference(event: MouseEvent) {
   const steam = icon.querySelector('.steam')
   const cards = icon.classList.contains('cards')
   const ball = icon.querySelector('.ball')
-  if (!grip && !profile && !scan && !steam && !cards && !ball) return
+  const face = icon.classList.contains('privacy')
+  if (!grip && !profile && !scan && !steam && !cards && !ball && !face) return
   icon.getAnimations({ subtree: true }).forEach(animation => animation.cancel())
-  if (ball) animateCapture(ball)
+  if (face) animatePrivacy(icon)
+  else if (ball) animateCapture(ball)
   else if (cards) cycleCards(icon)
   else if (grip) {
     // The shaft runs diagonally through the midpoint between the two loops.
@@ -228,6 +252,15 @@ watch(selected, () => {
           <path v-for="i in 3" :key="i" class="spark" fill="currentColor" opacity="0"
             d="M0 -3 0.9 -0.9 3 0 0.9 0.9 0 3 -0.9 0.9 -3 0 -0.9 -0.9Z" />
         </svg>
+        <svg v-else-if="item.hash === '#privacy'" class="icon privacy" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <g class="signal">
+            <use href="#privacy-outline" />
+            <use class="smile" href="#privacy-smile" />
+            <use class="eyes" href="#privacy-eyes" />
+          </g>
+          <use v-for="i in 5" :key="i" href="#icon-preferences-privacy" class="band" opacity="0"
+            :style="{ clipPath: `inset(${(i - 1) * 20}% 0 ${(5 - i) * 20}% 0)` }" />
+        </svg>
         <Icon v-else :name="item.icon" thickness="1.6" />
         {{ item.label }}
       </RouterLink>
@@ -272,7 +305,8 @@ nav {
 }
 .icon { width: 1.4rem; height: 1.4rem; }
 .fresh-steam { stroke-width: 1.5; transform-origin: 22px 22px; }
-.cards, .capture { overflow: visible; }
+.smile { transform-origin: 10.5px 14.3px; }
+.cards, .capture, .privacy { overflow: visible; }
 .ball { transform-origin: 12px 12px; }
 .back-card { transform: translate(0, 4px) rotate(15deg); }
 .front-card, .back-card { transform-origin: 12px 10px; }
