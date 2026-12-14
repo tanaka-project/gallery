@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import VaultSettings from '@/components/vaultSettings.vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { springEnter, springLeave, stopMotion } from '@/modules/motion'
 import { useRoute } from 'vue-router'
 import {
@@ -123,6 +124,14 @@ function remove(board: Board) {
   void run(board.key, () => removeBoard(board.key))
 }
 
+watch(vaultState, state => {
+  if (state === 'locked') {
+    opened.value = ''
+    username.value = ''
+    secret.value = ''
+  }
+})
+
 function toggleAccount(board: Board) {
   opened.value = opened.value === board.key ? '' : board.key
   username.value = board.account?.username ?? ''
@@ -179,7 +188,7 @@ function importedText(count: number) {
 <template>
     <section id="boards" aria-labelledby="boards-title">
       <div class="page-title-row">
-        <h2 id="boards-title" class="section-title">Boards &amp; accounts</h2>
+        <h2 id="boards-title" class="section-title">Vault</h2>
         <button class="button button-primary button-m" :disabled="!!busy" @click="openDialog">Add board</button>
       </div>
       <ul v-if="boards.length" class="list board-list">
@@ -303,6 +312,7 @@ function importedText(count: number) {
         <p>Sign in to connect board accounts.</p>
         <RouterLink class="button button-primary button-m" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
       </div>
+      <VaultSettings v-if="auth.user" />
       <PreferencePanel title="Board preferences" planned>
         <SettingRow name="order" label="Board order" help="The first board is the default for new searches." />
         <SettingRow name="overrides" label="Per-board filters" help="Choose which content rules to inherit." />

@@ -14,6 +14,7 @@ import { useRoute } from 'vue-router'
 const InterfaceSettings = defineAsyncComponent(() => import('@/components/interfaceSettings.vue'))
 const ViewerSettings = defineAsyncComponent(() => import('@/components/viewerSettings.vue'))
 const ContentSettings = defineAsyncComponent(() => import('@/components/contentSettings.vue'))
+const AccountSettings = defineAsyncComponent(() => import('@/components/accountSettings.vue'))
 const PrivacySettings = defineAsyncComponent(() => import('@/components/privacySettings.vue'))
 const BoardSettings = defineAsyncComponent(() => import('@/components/boardSettings.vue'))
 const OfflineSettings = defineAsyncComponent(() => import('@/components/offlineSettings.vue'))
@@ -46,9 +47,10 @@ watch(selected, () => {
       <ControlsSettings v-else-if="current.hash === '#controls'" />
       <ViewerSettings v-else-if="current.hash === '#viewer'" />
       <ContentSettings v-else-if="current.hash === '#content'" />
+      <AccountSettings v-else-if="current.hash === '#account'" />
       <PrivacySettings v-else-if="current.hash === '#privacy'" />
       <BoardSettings v-else-if="current.hash === '#boards'" />
-      <OfflineSettings v-else />
+      <OfflineSettings v-else-if="current.hash === '#offline'" />
     </div>
   </article>
 </template>

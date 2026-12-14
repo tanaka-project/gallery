@@ -35,7 +35,7 @@ async function submit() {
   error.value = ''
   try {
     await completeRecovery(token, account.value?.hasPassword ? password.value : undefined)
-    await router.replace(settingsLink('privacy', 'account', 'passkeys'))
+    await router.replace(settingsLink('account', 'security', 'passkeys'))
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Could not finish.'
   } finally {

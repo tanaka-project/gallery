@@ -12,6 +12,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AccountCard: typeof import('./src/components/accountCard.vue')['default']
+    AccountSettings: typeof import('./src/components/accountSettings.vue')['default']
     AddToAlbum: typeof import('./src/components/addToAlbum.vue')['default']
     AlbumItems: typeof import('./src/components/albumItems.vue')['default']
     AppTooltip: typeof import('./src/components/appTooltip.vue')['default']
@@ -93,6 +94,8 @@ declare module 'vue' {
     TheMobileInterface: typeof import('./src/components/theMobileInterface.vue')['default']
     UiPanelHome: typeof import('./src/components/panels/uiPanelHome.vue')['default']
     UiPanelSearch: typeof import('./src/components/panels/uiPanelSearch.vue')['default']
+    VaultPassword: typeof import('./src/components/vaultPassword.vue')['default']
+    VaultSettings: typeof import('./src/components/vaultSettings.vue')['default']
     VaultUnlock: typeof import('./src/components/vaultUnlock.vue')['default']
     ViewerBlockList: typeof import('./src/components/viewerBlockList.vue')['default']
     ViewerBlockSample: typeof import('./src/components/viewerBlockSample.vue')['default']

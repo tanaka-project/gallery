@@ -20,12 +20,13 @@ export const sections = [
   { hash: '#controls', label: 'Controls', icon: 'preferences-controls' },
   { hash: '#viewer', label: 'Post viewer', icon: 'page-posts' },
   { hash: '#content', label: 'Content & filters', icon: 'preferences-content' },
-  { hash: '#boards', label: 'Boards & accounts', icon: 'page-boards' },
+  { hash: '#boards', label: 'Vault', icon: 'page-boards' },
   { hash: '#offline', label: 'Data & storage', icon: 'page-storage' },
-  { hash: '#privacy', label: 'Privacy & security', icon: 'preferences-privacy' }
+  { hash: '#privacy', label: 'Privacy', icon: 'preferences-privacy' },
+  { hash: '#account', label: 'Account & security', icon: 'preferences-account' }
 ]
 
 export function preferenceSection(hash: string) {
-  const section = hash.split('/')[0]
+  const section = hash.startsWith('#privacy/account/') ? '#account' : hash.split('/')[0]
   return sections.find(item => item.hash === section)
 }

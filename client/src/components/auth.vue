@@ -65,7 +65,7 @@ async function recover() {
     await signInWithRecoveryCode(code.value)
     code.value = ''
     if (props.embedded) emit('done')
-    await router.replace(settingsLink('privacy', 'account', 'passkeys'))
+    await router.replace(settingsLink('account', 'security', 'passkeys'))
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Could not sign in.'
   } finally {

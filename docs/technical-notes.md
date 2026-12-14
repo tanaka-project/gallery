@@ -746,7 +746,7 @@ Step 2 of [security.md](security.md).
 `sessions` under a hash of the session ID. It signs out one device (deleting
 its row) or all others (`DestroyOtherSessions`). Both rotate the user's
 remember token and issue this device's remember cookie again when it had one.
-Preferences › Privacy & security shows the devices by browser and system,
+Preferences › Account & security shows the devices by browser and system,
 with the last activity and address. `readAccount` locks the vault when the
 server no longer knows the user this device had signed in, so the key does
 not outlive the session.
@@ -828,7 +828,7 @@ passkeys. On the client, `modules/passkeys.ts`, a "Sign in with a passkey"
 button and passkeys in the email field's autofill (renewed every four
 minutes, before the five-minute ceremony ends), a "Use a passkey" choice in
 the confirm dialog when the account has one, and a Passkeys panel in
-Preferences › Privacy & security. A new passkey is named after the browser
+Preferences › Account & security. A new passkey is named after the browser
 and system and can be renamed. After a passkey sign-in, board accounts stay
 locked until the password unlocks them (step 6 adds the PRF wrapper).
 
@@ -917,7 +917,7 @@ On the Neon `dev` branch the column from the first try of
 
 **Implemented.** Resend mail (log without a key). A verification link
 after registration and on "Verify" or a changed email in Preferences ›
-Privacy & security › Email and passwords; a passkey-only account can add or
+Account & security › Account; a passkey-only account can add or
 remove an email. "Can’t sign in?" on the sign-in card offers a recovery code
 or "Email me a link". `/account/recover` sets a new password (password
 account) or signs in (passkey-only), signs other devices out and opens
@@ -952,10 +952,10 @@ they were checked in Yab.
 
 Step 9 of [security.md](security.md); TOTP (step 8) is deferred.
 
-**Implemented.** Preferences › Privacy & security › Passwords. "Remove" the
+**Implemented.** Preferences › Account & security › Account. "Remove" the
 login password once a passkey signs in and opens board accounts; the server
 refuses otherwise and says why. Removal signs other devices out and keeps
-this one signed in. "Set" or "Change" the vault password, which only opens
+this one signed in. In Vault › Vault security, set or change the vault password, which only opens
 board accounts. A passkey that alone opens the vault cannot be removed.
 
 **Verified.** `go test ./...` on the Neon `dev` branch
@@ -980,7 +980,7 @@ the account gets a vault, a PRF wrap when the provider returns PRF at
 creation, and ten codes shown once (copy, download, "I saved these codes").
 Sign-in offers "Use a recovery code"; it spends the code, opens the vault
 with the code's wrap, signs other devices out and opens Passkeys with a
-prompt to add one. Preferences › Privacy & security shows how many codes
+prompt to add one. Preferences › Account & security shows how many codes
 are left and makes new ones, which end the old ones. Accounts without a
 password confirm and unlock with a passkey only.
 

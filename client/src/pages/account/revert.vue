@@ -33,7 +33,7 @@ async function submit() {
   error.value = ''
   try {
     await revertEmail(token)
-    await router.replace(settingsLink('privacy', 'account', 'passkeys'))
+    await router.replace(settingsLink('account', 'security', 'passkeys'))
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : 'Could not put the address back.'
   } finally {

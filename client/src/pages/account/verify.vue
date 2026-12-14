@@ -36,8 +36,8 @@ async function submit() {
   <AccountCard title="Verify email">
     <template v-if="state === 'done'">
       <p role="status">Your email is verified. If you lose your passkeys or password, a link sent there gets you back in.</p>
-      <RouterLink class="button button-primary button-block" :to="auth.isLoggedIn ? settingsLink('privacy') : { name: 'posts' }">
-        {{ auth.isLoggedIn ? 'Open Privacy & security' : 'Continue' }}
+      <RouterLink class="button button-primary button-block" :to="auth.isLoggedIn ? settingsLink('account') : { name: 'posts' }">
+        {{ auth.isLoggedIn ? 'Open Account & security' : 'Continue' }}
       </RouterLink>
     </template>
     <form v-else class="stack" @submit.prevent="submit">
