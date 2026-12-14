@@ -36,16 +36,18 @@ export function haruka(button: HTMLElement, icon: Element) {
         c.restore()
       }
 
-      // The bow keeps flying after the trip, then drops onto the recovered star.
+      // The bow carries on past the fallen star and fades where it lands.
       const drop = clamp(ms / 240)
-      const fly = clamp((ms - 530) / 790)
-      const late = ease((ms - 1320) / 220)
-      const arc = Math.sin(Math.PI * fly)
+      const fly = clamp((ms - 530) / 530)
+      const bounce = clamp((ms - 1060) / 150)
+      const reach = Math.min(48, w / 2 - 15)
+      const sway = Math.min(ms, 530)
       c.save()
-      c.translate(x - 6 + 4 * Math.sin(ms / 80) * (1 - fly) + 32 * arc,
-        y - 10 - (1 - drop ** 2) * 28 - 6 * arc + 4 * Math.sin(Math.PI * late))
-      c.rotate(-.43 + fly * Math.PI * 2 + .3 * Math.sin(ms / 65) * (1 - fly))
-      c.scale(1 - late, 1 - late)
+      c.globalAlpha = 1 - ease((ms - 1200) / 220)
+      c.translate(x - 6 + 4 * Math.sin(sway / 80) * (1 - fly) + reach * fly + 4 * bounce,
+        y - 10 - (1 - drop ** 2) * 28 + 25 * fly ** 2 - 23 * fly * (1 - fly)
+          - 4 * Math.sin(Math.PI * bounce))
+      c.rotate(-.43 + fly * Math.PI * 2 + .3 * Math.sin(sway / 65) * (1 - fly) + .58 * bounce)
       for (const sign of [-1, 1]) {
         c.save()
         c.scale(sign, 1)
