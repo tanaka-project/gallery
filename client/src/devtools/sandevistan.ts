@@ -1,4 +1,4 @@
-import { clamp, starShape, tileScene } from './tileScene'
+import { clamp, starShape, foregroundScene } from './tileScene'
 
 const echoes = ['#21ebff', '#28ffb0', '#a8fa36', '#ffe132', '#ff8844', '#ff408a']
 const stops = [
@@ -11,7 +11,7 @@ export function sandevistan(button: HTMLElement, icon: Element) {
   const ink = getComputedStyle(icon).color
   const land = 690
   icon.querySelector(':scope > .star-turn')!.animate([{ opacity: 0 }, { opacity: 0 }], land)
-  tileScene(button, icon, 1140, (_, { w, h, x, y }) => {
+  foregroundScene(button, icon, 1140, (_, { w, h, x, y }) => {
     return (c, ms) => {
       c.clearRect(0, 0, w, h)
       function draw(index: number, color: string, alpha: number, solid: boolean) {
@@ -21,7 +21,8 @@ export function sandevistan(button: HTMLElement, icon: Element) {
         c.save()
         c.translate(x + u * Math.min(w, 146), y + dy)
         c.rotate(angle * Math.PI / 180)
-        c.scale(unit, unit)
+        const scale = unit * (1 - .32 * clamp((130 - w) / 48) * Math.min(1, index, stops.length - 1 - index))
+        c.scale(scale, scale)
         c.lineWidth = 1.5
         c.strokeStyle = c.fillStyle = color
         if (solid) {

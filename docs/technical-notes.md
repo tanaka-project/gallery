@@ -2596,6 +2596,16 @@ the defaults the sample loads, both layers exist and the dial and readout
 appear. **Not checked:** copying the image with the glow off, an original that
 fails to load (the stage then falls back to the sample; written, not seen), a very large original on a slow connection, a phone.
 
+**Actions sizing (2026-12-15, prototype).** The three tracks used to centre
+content-sized controls, leaving Favorite at 74 px even in a 344 px row.
+The shared tile grid stretches buttons across each track and aligns icons at
+the top when Add to Album wraps. In Chromium the viewer settings preview at
+248, 344 and 600 px row widths measured 77 × 93, 109 × 74 and 195 × 74 px
+per button at the default font size. Kitchen A2 tests the first two layouts
+alongside the square and wide samples. Transparent SR effects can use half
+the gutter on each side. SSR backgrounds stay within the tile. The new
+animations are still kitchen-only. Physical phone testing remains open.
+
 **Step 8: actions (2026-12-11).** `options.actions` in `tanaka-post-viewer`: a
 list of `{ id, visible }` merged with the known actions (`mergeActions`; unknown
 dropped, unlisted appended with their default). The ids are `share`, `album`,

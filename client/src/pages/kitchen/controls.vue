@@ -360,7 +360,7 @@ const sections = [
       </p>
       <div class="specs">
         <KitchenSpec id="A1" name="Tile actions" origin="core" wide :where="['postInfoActions']">
-          <div class="kc-tiles" data-spotlight>
+          <div class="kc-tiles tile-grid" data-spotlight>
             <button type="button" class="tile-action"><img :src="shareIcon" alt="">Share</button>
             <button type="button" class="tile-action" aria-expanded="false"><img :src="albumIcon" alt="">Add to Album</button>
             <button type="button" class="tile-action" :aria-pressed="favorite" @click="toggleFavorite">
@@ -464,8 +464,14 @@ const sections = [
 
 .bar-group {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: 0.5rem;
+}
+
+@media (max-width: 24rem) {
+  .bar-group :deep(.segmented-s > button) { min-width: 0; }
 }
 
 .bar-end {
@@ -600,11 +606,7 @@ const sections = [
   gap: var(--space-1);
 }
 
-.kc-tiles {
-  display: grid;
-  grid-template-columns: repeat(5, var(--size-tile));
-  gap: var(--space-2);
-}
+.kc-tiles { width: min(100%, 21.5rem); }
 
 .kc-details {
   display: grid;

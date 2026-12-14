@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { heartPath } from './zing'
 import FavoriteStar from '@/components/favoriteStar.vue'
 import { reduceMotion } from '@/modules/interfaceSettings'
+import { infoWidth } from '@/modules/postViewer'
 import { ignite } from '@/modules/ignite'
 import { rarities, activate, type Variant } from './favoriteMotion'
 
@@ -11,6 +12,8 @@ function buttons(name: Variant) {
   return samples.value!.querySelectorAll<HTMLElement>(`[data-variant="${name}"]`)
 }
 const pressed = ref(new Set<Variant>())
+const formats = ['Square', 'Narrow', 'Default'] as const
+const format = ref<typeof formats[number]>('Default')
 const showWide = ref(false)
 const showNames = ref(true)
 onMounted(() => {
@@ -49,18 +52,20 @@ function playAll() {
 <template>
   <div class="study">
     <div class="options">
+      <PreferenceChoice v-model="format" class="segmented-s" label="Action tile size" :options="formats" />
       <label class="check"><input v-model="showWide" type="checkbox">Wide tiles</label>
       <label class="check"><input v-model="showNames" type="checkbox">Names</label>
     </div>
-    <div ref="samples" class="samples" data-spotlight>
+    <div ref="samples" class="samples" data-spotlight
+      :style="{ '--column': (format === 'Narrow' ? infoWidth.min : infoWidth.default) + 'rem' }">
       <section v-for="{ rank, rate, names } in rarities" :key="rank" class="tier" :data-rank="rank" :aria-label="rank">
         <header class="rank"><strong>{{ rank }}</strong><span>{{ rate }}</span></header>
         <div class="tiles">
           <div v-for="name in names" :key="name" class="cell">
             <div class="row">
-              <button v-for="format in showWide ? ['square', 'wide'] : ['square']" :key="format" type="button"
-                class="tile-action" :class="format" :data-variant="name"
-                :aria-label="showNames ? undefined : name + ' ' + format"
+              <button v-for="size in showWide ? [format, 'Wide'] : [format]" :key="size" type="button"
+                class="tile-action" :class="size.toLowerCase()" :data-variant="name"
+                :aria-label="name + ' ' + size"
                 :aria-pressed="pressed.has(name)" @click="toggle(name)">
                 <svg v-if="name === 'ZING!'" class="favorite-star zing" viewBox="4 0 20 20" fill="none"
                   stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -90,7 +95,7 @@ function playAll() {
 .zing { width: 2rem; height: 2rem; overflow: visible; }
 .zing .star-turn { transform-origin: 14px 10.82px; }
 .study { width: min(100%, 53rem); container-type: inline-size; }
-.options { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
+.options { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
 .samples { scroll-margin-top: calc(var(--kc-bar-top) + 7rem); display: grid; gap: var(--space-4); }
 /* Each rarity is its own sunken panel; the radius is the tile's plus the panel padding. */
 .tier {
@@ -107,7 +112,14 @@ function playAll() {
 .rank span, .empty { font-size: var(--type-meta); color: hsl(var(--text-muted)); }
 .tiles { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-3); }
 .cell { display: grid; gap: var(--space-1); justify-items: center; align-content: start; }
-.row { display: flex; gap: var(--space-2); }
+.row { display: flex; flex-wrap: wrap; justify-content: center; align-items: start; gap: var(--space-2); }
+/* Same three tracks and inline padding as the viewer. In the narrow row
+   Add to Album needs two lines, so its neighbouring tiles grow with it. */
+.narrow, .default {
+  width: calc((var(--column) - 2.5rem - 2 * var(--space-2)) / 3);
+  justify-content: flex-start;
+}
+.narrow { min-height: calc(3rem + var(--space-2) + 2lh); }
 .wide { min-width: calc(var(--size-tile) * 2 + var(--space-2)); }
 /* The caption wraps to the tile's width instead of stretching the cell. */
 .name { width: 0; min-width: 100%; font-size: var(--type-meta); color: hsl(var(--text-muted)); text-align: center; overflow-wrap: anywhere; }

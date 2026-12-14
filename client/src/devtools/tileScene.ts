@@ -7,17 +7,22 @@ export function clamp(n: number) {
 
 // Each scene owns the full tile but ends at the actual icon centre. Extra layers leave with it.
 export function tileScene(button: HTMLElement, icon: Element, duration: number,
-  prepare: (ctx: CanvasRenderingContext2D, tile: Tile) => Frame, layers: Element[] = []) {
+  prepare: (ctx: CanvasRenderingContext2D, tile: Tile) => Frame, layers: Element[] = [], bleed = 0) {
   const sky = document.createElement('canvas')
   const ctx = sky.getContext('2d')
   if (!ctx) return
   sky.setAttribute('aria-hidden', 'true')
   sky.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none;z-index:1'
+  if (bleed) {
+    sky.style.left = `-${bleed}px`
+    sky.style.width = `calc(100% + ${2 * bleed}px)`
+    sky.style.borderRadius = '0'
+  }
   button.append(sky)
   const bounds = button.getBoundingClientRect()
   const star = icon.getBoundingClientRect()
-  const w = bounds.width, h = bounds.height
-  const x = star.left - bounds.left + star.width / 2
+  const w = bounds.width + 2 * bleed, h = bounds.height
+  const x = bleed + star.left - bounds.left + star.width / 2
   const y = star.top - bounds.top + star.height * .541
   const ratio = window.devicePixelRatio
   sky.width = Math.round(w * ratio)
@@ -48,4 +53,11 @@ export function starShape(icon: Element) {
   const path = new Path2D()
   path.addPath(new Path2D(d), new DOMMatrix().translate(-14, -10.82))
   return { path, unit: icon.getBoundingClientRect().width / 20, outer: 8.8, inner: .58 }
+}
+
+// Transparent SR effects can borrow half the tile gap on each side.
+export function foregroundScene(button: HTMLElement, icon: Element, duration: number,
+  prepare: (ctx: CanvasRenderingContext2D, tile: Tile) => Frame) {
+  const gap = parseFloat(getComputedStyle(document.documentElement).fontSize) * .5
+  tileScene(button, icon, duration, prepare, [], gap / 2)
 }

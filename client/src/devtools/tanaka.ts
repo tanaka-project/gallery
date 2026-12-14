@@ -1,4 +1,4 @@
-import { clamp, tileScene } from './tileScene'
+import { clamp, foregroundScene } from './tileScene'
 
 const ease = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 
@@ -18,7 +18,7 @@ export function tanakaDesu(button: HTMLElement, icon: Element) {
     [565, 0, 0, 0, 1], [635, 0, 1.5, 0, .87], [840, 0, -1, 0, 1.28],
     [1120, 0, -.5, 0, 1.16], [duration, 0, 0, 0, 1]
   ])
-  tileScene(button, icon, duration, (_, { x, y, w, h }) => {
+  foregroundScene(button, icon, duration, (_, { x, y, w, h }) => {
     // 田中 in marker, with slightly uneven corners and a long final downstroke.
     const name = new Path2D('M-12 -5 L-11.6 5 M-12 -4.5 L-2 -5 -2.5 4.7 M-11 .2 L-3 -.4 M-7 -4.5 L-7 4 M-11.5 4.3 L-2.5 4 M1 -3 L1.6 2.5 M1 -2.8 L12 -3.4 11.4 2 M1.5 2 L11.6 1.4 M6.4 -6 Q6.8 -1 6.4 6')
     return (c, ms) => {
@@ -59,7 +59,7 @@ export function harapeko(button: HTMLElement, icon: Element) {
     { fill: 'transparent' }, { fill: '#ff4136', offset: .33 },
     { fill: '#ff6143', offset: .67 }, { fill: 'transparent' }
   ], { delay: 800, duration: 720 })
-  tileScene(button, icon, duration, (_, { x, y, w, h }) => {
+  foregroundScene(button, icon, duration, (_, { x, y, w, h }) => {
     const cubes = [[-9, -3], [-3, -6], [1, -2], [6, -6], [10, -2], [0, -8]]
     return (c, ms) => {
       c.clearRect(0, 0, w, h)
@@ -67,7 +67,7 @@ export function harapeko(button: HTMLElement, icon: Element) {
       const exit = ease((ms - 875) / 230)
       const bites = [530, 700, 870].filter(t => ms >= t).length
       c.save()
-      c.translate(x + 24 + w * (1 - enter + exit), y + 6)
+      c.translate(x + Math.min(24, x - 18) + w * (1 - enter + exit), y + 6)
       c.rotate(exit * .55)
       c.fillStyle = '#fff7ed'
       c.beginPath()

@@ -1,4 +1,4 @@
-import { clamp, starShape, tileScene } from './tileScene'
+import { clamp, starShape, foregroundScene } from './tileScene'
 
 const ease = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 
@@ -16,7 +16,7 @@ export function haruka(button: HTMLElement, icon: Element) {
   const fold = new Path2D('M1 0 Q9 -4 8 0 Q8 3 1 0')
   const tail = new Path2D('M0 0 Q3 5 6 6 L3 6 3 9 Q0 6 0 0Z')
   icon.querySelector(':scope > .star-turn')!.animate([{ opacity: 0 }, { opacity: 0 }], 1260)
-  tileScene(button, icon, 1550, (_, { x, y, w, h }) => {
+  foregroundScene(button, icon, 1550, (_, { x, y, w, h }) => {
     return (c, ms) => {
       c.clearRect(0, 0, w, h)
       const next = steps.findIndex(([time]) => time > ms)

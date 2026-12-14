@@ -1,4 +1,4 @@
-import { clamp, tileScene } from './tileScene'
+import { clamp, foregroundScene } from './tileScene'
 
 const tau = Math.PI * 2
 const pink = '#ff68ac'
@@ -14,7 +14,7 @@ export function absoluteDestiny(button: HTMLElement, icon: Element) {
   const petal = new Path2D('M-8 -3 Q-12 -13 -3 -12 C4 -17 12 -9 8 -4 Q1 -9 -8 -3Z')
   const thorn = new Path2D('M-5 -19 Q1 -20 3 -24 L3 -19Z')
   const curl = new Path2D('M-7 2 C-9 -7 5 -10 6 -2 C8 5 -4 7 -4 0 Q-3 -5 2 -2 Q4 1 0 1')
-  tileScene(button, icon, 1570, (_, { x, y, w, h }) => {
+  foregroundScene(button, icon, 1570, (_, { x, y, w, h }) => {
     return (c, ms) => {
       c.clearRect(0, 0, w, h)
       c.save()

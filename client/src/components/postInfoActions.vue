@@ -37,7 +37,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="post-actions" data-spotlight>
+  <div class="post-actions tile-grid" data-spotlight>
     <template v-for="action in ids" :key="action">
       <button v-if="action === 'share'" type="button" class="tile-action" data-tip="Share" data-shortcut="post-link" :aria-keyshortcuts="ariaKeys('post-link')" @click="$emit('share')"><img :src="shareIcon" alt=""> Share</button>
       <template v-else-if="action === 'album'">
@@ -75,14 +75,15 @@ defineExpose({
 a { color: inherit; }
 .post-actions {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  justify-items: center;
-  align-items: start;
-  gap: var(--space-2);
   margin-block-start: 1.25rem;
 }
-.post-actions .tile-action { text-align: center; }
+/* Nested controls share the row with direct buttons and guest links. Keep
+   status messages on their own line below the control. */
+.favorite-dock, .post-actions :deep(.profile-favorite), .post-actions :deep(.visual-album) {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: 1fr;
+  justify-items: stretch;
+}
 .post-actions :deep(input), .post-actions :deep(select) { max-width: 100%; }
-.favorite-dock, .post-actions :deep(.add-to-album) { min-width: 0; }
 </style>

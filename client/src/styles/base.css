@@ -733,6 +733,19 @@ button:disabled {
 
 /* Tile actions: an icon over a short label, as on the post page */
 
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.tile-grid .tile-action {
+  min-width: 0;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .tile-action {
   display: inline-flex;
   flex-direction: column;
