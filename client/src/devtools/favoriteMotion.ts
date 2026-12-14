@@ -1,3 +1,4 @@
+import { bladeWorks } from './bladeWorks'
 import { lightingEnabled, reduceMotion } from '@/modules/interfaceSettings'
 import { twinkle } from './twinkle'
 import { ignite } from '@/modules/ignite'
@@ -6,7 +7,7 @@ export const rarities = [
   { rank: 'N', rate: '75%', names: ['Classic', 'Twinkle', 'Orbit'] },
   { rank: 'R', rate: '20%', names: ['Draw', 'Bloom'] },
   { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds'] },
-  { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination'] },
+  { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works'] },
   { rank: 'UR', rate: '—', names: [] },
   { rank: 'Special', rate: 'Conditional', names: ['Reunion'] }
 ] as const
@@ -256,6 +257,10 @@ export function activate(button: HTMLElement, name: Variant) {
       ], 1170)
       break
     }
+    case 'Unlimited Blade Works':
+      reveal(1770, 480)
+      bladeWorks(button, svg, light)
+      break
     case 'Twinkle Imagination':
       reveal(1640, 490)
       twinkle(button, svg, lights, light)

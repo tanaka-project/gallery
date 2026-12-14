@@ -48,14 +48,16 @@ function playAll() {
     <div ref="samples" class="samples" data-spotlight>
       <div v-for="{ rank, rate, names } in rarities" :key="rank" class="tier" role="group" :aria-label="rank">
         <div class="rank"><strong>{{ rank }}</strong><span>{{ rate }}</span></div>
-        <div v-if="rank === 'SSR'" class="frames">
-          <strong>{{ names[0] }}</strong>
-          <button v-for="format in ['wide', 'square', 'tall']" :key="format" type="button"
-            class="tile-action" :class="format" :data-variant="names[0]" :aria-label="names[0] + ' ' + format"
-            :aria-pressed="pressed.has(names[0])" @click="toggle(names[0])">
-            <FavoriteStar />
-            <span>Favorite</span>
-          </button>
+        <div v-if="rank === 'SSR'" class="scenes">
+          <div v-for="name in names" :key="name" class="frames">
+            <strong>{{ name }}</strong>
+            <button v-for="format in ['wide', 'square', 'tall']" :key="format" type="button"
+              class="tile-action" :class="format" :data-variant="name" :aria-label="name + ' ' + format"
+              :aria-pressed="pressed.has(name)" @click="toggle(name)">
+              <FavoriteStar />
+              <span>Favorite</span>
+            </button>
+          </div>
         </div>
         <div v-else class="tiles">
           <button v-for="name in names" :key="name" type="button" class="tile-action"
@@ -92,6 +94,7 @@ function playAll() {
   .tiles .tile-action:only-child { grid-column: 1 / -1; }
   .samples { gap: var(--space-4); }
 }
+.scenes { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
 .frames {
   display: grid;
   grid-template-columns: minmax(var(--size-tile), 1fr) repeat(2, var(--size-tile));

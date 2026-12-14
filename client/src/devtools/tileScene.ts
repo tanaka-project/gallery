@@ -1,0 +1,41 @@
+type Frame = (ctx: CanvasRenderingContext2D, ms: number) => void
+type Tile = { w: number, h: number, x: number, y: number, ratio: number }
+
+export function clamp(n: number) {
+  return Math.min(1, Math.max(0, n))
+}
+
+// Each scene owns the full tile but ends at the actual icon centre.
+export function tileScene(button: HTMLElement, icon: Element, duration: number,
+  prepare: (ctx: CanvasRenderingContext2D, tile: Tile) => Frame) {
+  const sky = document.createElement('canvas')
+  const ctx = sky.getContext('2d')
+  if (!ctx) return
+  sky.setAttribute('aria-hidden', 'true')
+  sky.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none;z-index:1'
+  button.append(sky)
+  const bounds = button.getBoundingClientRect()
+  const star = icon.getBoundingClientRect()
+  const w = bounds.width, h = bounds.height
+  const x = star.left - bounds.left + star.width / 2
+  const y = star.top - bounds.top + star.height * .541
+  const ratio = window.devicePixelRatio
+  sky.width = Math.round(w * ratio)
+  sky.height = Math.round(h * ratio)
+  ctx.scale(ratio, ratio)
+  const draw = prepare(ctx, { w, h, x, y, ratio })
+  // Tie the canvas lifetime to the icon so ignite() cancels both on removal.
+  const clock = icon.animate([{ opacity: 1 }, { opacity: 1 }], duration)
+  let frame = 0
+  function stop() {
+    cancelAnimationFrame(frame)
+    sky.remove()
+  }
+  clock.finished.then(stop, stop)
+  function tick() {
+    if (!button.isConnected) return clock.cancel()
+    draw(ctx!, Number(clock.currentTime))
+    frame = requestAnimationFrame(tick)
+  }
+  tick()
+}
