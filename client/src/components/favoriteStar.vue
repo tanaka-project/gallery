@@ -1,0 +1,41 @@
+<script setup lang="ts">
+import { useId } from 'vue'
+
+defineProps<{ menu?: boolean }>()
+const maskId = useId()
+const fillId = useId()
+</script>
+
+<template>
+  <svg class="favorite-star" :viewBox="menu ? '0 0 24 24' : '4 0 20 20'" fill="none" stroke-width="1.5" aria-hidden="true">
+    <template v-if="menu">
+      <mask :id="maskId" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+        <rect width="24" height="24" fill="white" />
+        <use class="star-turn" href="#favorite-shape" fill="black" stroke="black" />
+      </mask>
+      <rect x="2" y="7" width="15" height="15" rx="5.25" fill="currentColor" fill-opacity=".4"
+        stroke="currentColor" :mask="`url(#${maskId})`" />
+    </template>
+    <!-- Rotate the silhouette while the sunset stays vertical. Paint the full stroke last. -->
+    <clipPath :id="fillId">
+      <use class="star-turn" href="#favorite-shape" />
+    </clipPath>
+    <rect class="star-fill" x="2" y="-1" width="24" height="24" fill="url(#tanaka-sunset-fill)"
+      :clip-path="`url(#${fillId})`" />
+    <use class="star-turn" href="#favorite-shape" stroke="currentColor" />
+    <g transform="translate(14 10.82)">
+      <path v-for="i in 6" :key="i" class="star-spark" opacity="0" stroke="none"
+        :fill="i % 2 ? 'var(--g-top)' : 'var(--g-bot)'"
+        d="M0 -2.5L.65 -.65 2.5 0 .65 .65 0 2.5 -.65 .65 -2.5 0 -.65 -.65Z" />
+    </g>
+  </svg>
+</template>
+
+<style scoped>
+.favorite-star { overflow: visible; }
+.tile-action .favorite-star { width: 2rem; height: 2rem; }
+.glass .favorite-star { width: 1.15rem; height: 1.15rem; }
+.star-turn { transform-origin: 14px 10.82px; }
+.star-fill { opacity: 0; }
+[aria-pressed="true"] > .favorite-star .star-fill { opacity: 1; }
+</style>

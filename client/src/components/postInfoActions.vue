@@ -5,7 +5,6 @@ import { useAuthStore } from '@/stores/auth'
 import { ariaKeys } from '@/modules/shortcuts'
 import shareIcon from '@/assets/gallery/share.svg'
 import albumIcon from '@/assets/gallery/album.svg'
-import heartIcon from '@/assets/favorite-heart.svg'
 import copyImageIcon from '@/assets/gallery/copy-image.svg'
 import copyLinkIcon from '@/assets/gallery/copy-link.svg'
 import type { ActionId } from '@/modules/postViewer'
@@ -63,7 +62,7 @@ defineExpose({
           :board-name="boardName"
         />
         <RouterLink v-else :to="signIn" class="tile-action" aria-label="Sign in to favorite" data-tip="Sign in to favorite" data-shortcut="post-favorite">
-          <img :src="heartIcon" alt=""><span>Favorite</span>
+          <FavoriteStar /><span>Favorite</span>
         </RouterLink>
       </div>
       <button v-else-if="action === 'copy-image'" type="button" class="tile-action" data-tip="Copy image" data-shortcut="post-copy" :aria-keyshortcuts="ariaKeys('post-copy')" @click="$emit('copy-image')"><img :src="copyImageIcon" alt=""> Copy image</button>

@@ -5,6 +5,7 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { ignite } from '@/modules/ignite'
 // Every control kind in Tanaka as the design system (docs/design-system.md)
 // defines it, drawn from the real classes and components, so a change to the
 // core shows here at once. Each specimen has an id (B1, I2...) for notes.
@@ -93,8 +94,10 @@ const sensitivity = ref(1)
 const checked = ref(true)
 const offline = ref('wifi')
 
-const heartPath = 'M9.30996 3.98996C5.63783 3.98996 2.65996 6.93724 2.65996 10.5735C2.65996 13.5088 3.82371 20.4753 15.279 27.5177C15.4842 27.6425 15.7198 27.7085 15.96 27.7085C16.2002 27.7085 16.4357 27.6425 16.6409 27.5177C28.0962 20.4753 29.26 13.5088 29.26 10.5735C29.26 6.93724 26.2821 3.98996 22.61 3.98996C18.9378 3.98996 15.96 7.97996 15.96 7.97996C15.96 7.97996 12.9821 3.98996 9.30996 3.98996Z'
-const compactHeartPath = 'M5.25 2.25C3.17925 2.25 1.5 3.912 1.5 5.9625C1.5 7.61775 2.15625 11.5463 8.616 15.5175C8.73171 15.5879 8.86455 15.6251 9 15.6251C9.13545 15.6251 9.26829 15.5879 9.384 15.5175C15.8438 11.5463 16.5 7.61775 16.5 5.9625C16.5 3.912 14.8207 2.25 12.75 2.25C10.6793 2.25 9 4.5 9 4.5C9 4.5 7.32075 2.25 5.25 2.25Z'
+function toggleFavorite(event: MouseEvent) {
+  favorite.value = !favorite.value
+  ignite(event.currentTarget as HTMLElement, favorite.value)
+}
 
 const sections = [
   ['target', 'Foundations'], ['buttons', 'Text buttons'], ['icons', 'Icon buttons'], ['choices', 'Toggles and choices'],
@@ -232,8 +235,8 @@ const sections = [
         <KitchenSpec id="I3" name="Glass over a picture" origin="core" stage="photo" :where="['[id].vue Post information, Fit image', 'artistCommentary translation', 'profileFavorite']">
           <button type="button" class="button glass button-icon" aria-label="Information"><img :src="moreIcon" alt=""></button>
           <button type="button" class="button glass button-icon button-m" :aria-pressed="translated" aria-label="Translation" @click="translated = !translated"><img :src="languageIcon" alt=""></button>
-          <button type="button" class="button glass button-icon" :aria-pressed="favorite" aria-label="Favorite" @click="favorite = !favorite">
-            <svg viewBox="0 0 18 18" class="kc-heart" aria-hidden="true"><path class="heart-fill" :d="compactHeartPath" /><path :d="compactHeartPath" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          <button type="button" class="button glass button-icon" :aria-pressed="favorite" aria-label="Favorite" @click="toggleFavorite">
+            <FavoriteStar />
           </button>
         </KitchenSpec>
         <KitchenSpec id="I4" name="Mode pill" origin="core" :where="['theHeader mode toggles', 'theMobileInterface Home']">
@@ -358,8 +361,8 @@ const sections = [
           <div class="kc-tiles" data-spotlight>
             <button type="button" class="tile-action"><img :src="shareIcon" alt="">Share</button>
             <button type="button" class="tile-action" aria-expanded="false"><img :src="albumIcon" alt="">Add to Album</button>
-            <button type="button" class="tile-action" :aria-pressed="favorite" @click="favorite = !favorite">
-              <svg viewBox="0 0 31.92 31.92" class="kc-heart-tile" aria-hidden="true"><path class="heart-fill" :d="heartPath" /><path :d="heartPath" fill="none" stroke="currentColor" stroke-width="2.66" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <button type="button" class="tile-action" :aria-pressed="favorite" @click="toggleFavorite">
+              <FavoriteStar />
               Favorite
             </button>
             <button type="button" class="tile-action"><img :src="copyLinkIcon" alt="">Copy link</button>
@@ -562,16 +565,6 @@ const sections = [
 .button img.kc-zoom-icon {
   width: 1.1rem;
   height: 1.1rem;
-}
-
-.kc-heart {
-  width: 1.15rem;
-  height: 1.15rem;
-}
-
-.kc-heart-tile {
-  width: 2rem;
-  height: 2rem;
 }
 
 .kc-keys {

@@ -92,8 +92,9 @@ image requests without a `Referer`, and these images used
 `strict-origin`, which sends only the Tanaka origin, so a shared album's token
 in the path still does not leave the site. Verified in Yab by loading the same
 Safebooru preview with each policy.
-Tanaka favorites share the Testbooru heart, including the compact heart that
-docks beside the pill on mobile.
+The favorite action and the compact button beside the mobile pill share the
+star from the Favorites menu. The glass button keeps its dark background
+so the sunset fill remains visible.
 
 **Verified.** Simulated iPhone 13 viewport in headless Chromium with mocked
 `/tanaka-api` responses, against the Figma frames for the Home overlay,
@@ -156,9 +157,11 @@ neighbours. The hovered control fades to full light in 220 ms and the rest
 fade over 500 ms. Controls wrapped in their own components share a group
 through `data-spotlight` (the post page's Share, Album and Favorite). Touch gets a short ripple from the tap point instead. `v-thumb`
 (`client/src/directives/thumb.ts`) slides one lit thumb under the selected
-segment and draws the sun under the current header link. A favorite fills
-its heart with the gradient and sparks once the server confirms it
-(`modules/ignite.ts`); a pin settles. The background is a fixed sky with a
+segment and draws the sun under the current header link. The favorite star turns and sparks after the local queue accepts an add.
+Removing turns it back without sparks. The menu briefly shows the same
+gradient without changing saved state. Chromium checks used a simulated
+session for the menu and local kitchen controls for the tile and glass
+buttons. Real board sync and a physical phone remain untested. The background is a fixed sky with a
 warm veil behind the header and grain; the mobile sheet's long, faint
 gradient also has grain. Hidden previews get a screentone and an eye badge.
 Tiles with gaps (desktop gallery, albums, Recents) have a hairline frame and
@@ -238,7 +241,7 @@ CORS read.
 120px with nothing below. `main` had `min-height: 100svh` as a content box
 plus the header's 80px padding, and pages kept the 7 to 8rem bottom padding
 that clears the mobile pill. The sign-in page added its own full-height
-minimum inside that padding, and the hidden SVG holding the heart gradient
+minimum inside that padding, and the hidden SVG holding the star gradient
 added 1px below `main`.
 
 **Implemented.** From 1025px `main` is a border box, `.page` and sign-in end
@@ -2372,7 +2375,7 @@ Preferences → Post viewer edits these values directly.
 **Things a settings page has to respect.**
 - Hiding the `actions` block or the `favorite` action also removes the target of
   the `f`, `shift+f`, album and `1`–`9` shortcuts; they then do nothing. On a
-  phone the floating heart stays regardless.
+  phone the floating star stays regardless.
 - The glow is still computed with `stageGlow` off: `copyImage` uses it to learn
   whether the board sends CORS headers. Do not make it conditional.
 - `side` and `width` only matter from 1025 px; offer them as desktop settings.
@@ -2453,12 +2456,12 @@ on a phone, tag tools, status card on a deleted post).
 after the split: the global `.tag-artist` colour reaches the link only through
 `a { color: inherit }`, which had lived in the page's scoped CSS; the tags and
 the actions now carry it. The favorite button no longer moves between the
-actions and a floating spot: the actions' heart is always in the row, and on a
+actions and a floating spot: the actions' star is always in the row, and on a
 phone the floating one (`postFavoriteFloat`, its own `ProfileFavorite`) leaves
 with the info button as soon as the page scrolls off the stage (same
 `dock-action` transition, also hidden while zoomed). `ProfileFavorite` follows
-`isFavorite` from the account mirror, so the two hearts agree. The `f` and
-`shift+f` shortcuts act on the actions' heart, so they do nothing when that
+`isFavorite` from the account mirror, so the two stars agree. The `f` and
+`shift+f` shortcuts act on the actions' star, so they do nothing when that
 block is hidden. Spacing between blocks is the column's `gap` (1.75rem); each
 block is an `.info-block` and a block with nothing to show (empty relations, no
 tags) is not drawn, so it leaves no gap. Not checked in a browser.

@@ -137,7 +137,7 @@ main {
   inset-block-start: calc(var(--header-height) + var(--safe-top));
 }
 
-/* Only holds the favorite heart's gradient; fixed so it adds no height */
+/* Only holds the favorite star's gradient; fixed so it adds no height */
 .gradient-defs {
   position: fixed;
   width: 0;

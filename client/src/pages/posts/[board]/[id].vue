@@ -206,12 +206,12 @@ function imagePointerMove(event: PointerEvent) {
   if (press?.type === 'mouse' && event.buttons === 1 && zoomed.value &&
       Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5) dragging.value = true
 }
-const floatingHeart = ref<InstanceType<typeof PostFavoriteFloat>>()
+const floatingFavorite = ref<InstanceType<typeof PostFavoriteFloat>>()
 const clickCursor = computed(() => controls.value.click === 'nothing' ? 'idle'
   : controls.value.click === 'full size' ? (zoomed.value ? 'fit' : 'native') : nextStep.value)
 function activateImage(action: typeof controls.value.doubleTap, event: MouseEvent) {
   if (action === 'favorite') {
-    if (!signInFirst()) void floatingHeart.value?.favorite()
+    if (!signInFirst()) void floatingFavorite.value?.favorite()
   } else if (action === 'full size') toggleNative()
   else if (action === 'zoom') step({ x: event.clientX, y: event.clientY })
 }
@@ -1340,7 +1340,7 @@ useShortcuts({
         <PostFavoriteFloat
           v-if="mobile || controls.doubleTap === 'favorite'"
           v-show="mobile && !inDetails && !zoomed"
-          ref="floatingHeart"
+          ref="floatingFavorite"
           :post-id="post.id"
           :board-key="boardKey"
           :board-name="boardName"

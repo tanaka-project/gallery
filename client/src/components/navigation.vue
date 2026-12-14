@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reduceMotion } from '@/modules/interfaceSettings'
+import { ignite } from '@/modules/ignite'
 import { flipAlbum } from '@/modules/flipAlbum'
 import { shufflePool } from '@/modules/shufflePool'
 import { turnHem } from '@/modules/turnHem'
@@ -17,7 +18,9 @@ const router = useRouter()
 function activate(event: MouseEvent) {
   uiState.close()
   if (isMobile?.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
-  const icon = (event.currentTarget as HTMLElement).querySelector('svg')
+  const link = event.currentTarget as HTMLElement
+  const icon = link.querySelector('svg')
+  if (icon?.classList.contains('favorite-star')) ignite(link, 'menu')
   if (icon?.classList.contains('posts-icon')) turnHem(icon)
   if (icon?.classList.contains('album-icon')) flipAlbum(icon)
   if (icon?.classList.contains('pools-icon')) shufflePool(icon)
@@ -118,6 +121,7 @@ const navigableRoutes = computed(() =>
               </g>
               <use class="pool-front" href="#pool-picture" fill-opacity="0" />
             </svg>
+            <FavoriteStar v-else-if="route.meta.nav?.icon === 'page-favorites'" menu class="icon" />
             <Icon v-else
               :name="route.meta!.nav!.icon"
               thickness="1.5"

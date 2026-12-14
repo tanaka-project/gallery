@@ -511,7 +511,7 @@ button:disabled {
 }
 
 /* A tint is unreadable over a photo, so a toggle on glass lights up instead */
-:where(.glass)[aria-pressed='true'] {
+:where(.glass)[aria-pressed='true']:where(:not(:has(> .favorite-star))) {
   --_fill: var(--sunset);
   --_rim: transparent;
   --_hi: var(--lit-hi);
@@ -755,6 +755,40 @@ button:disabled {
   filter: drop-shadow(0 0 0.4rem hsl(var(--primary-dark) / 70%));
 }
 
+/* Let the star lead. A separate tint leaves the press and spotlight layers intact. */
+.tile-action:has(> .favorite-star) {
+  --_fill: transparent;
+  --favorite-fade: 320ms ease-in-out;
+}
+
+.tile-action:has(> .favorite-star)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--fill-tint);
+  opacity: 0;
+  transition: opacity var(--favorite-fade);
+}
+
+.tile-action[aria-pressed='true']:has(> .favorite-star) {
+  --favorite-fade: 460ms ease-in-out 140ms;
+}
+
+.tile-action[aria-pressed='true']:has(> .favorite-star)::before {
+  opacity: 1;
+}
+
+.tile-action > .favorite-star {
+  transition: filter var(--favorite-fade);
+}
+
+html.reduce-motion .tile-action:has(> .favorite-star)::before {
+  transition: opacity var(--dur-snap);
+}
+
 /* Triggers open a popout or expand content in place */
 
 .trigger {
@@ -917,63 +951,6 @@ summary::-webkit-details-marker {
   background: radial-gradient(circle at 50% 35%, hsl(var(--lux)), hsl(var(--primary-dark)));
   box-shadow: 0 0 0.5rem 0.1rem hsl(var(--primary-dark) / 65%), 0 0 1.4rem 0.3rem hsl(var(--lux) / 22%);
   transition: transform var(--dur-spring) var(--ease-spring), opacity var(--dur-snap);
-}
-
-/* Favorite ignition (modules/ignite.ts) */
-.heart-fill {
-  fill: url(#tanaka-sunset-fill);
-  stroke: none;
-  clip-path: inset(100% 0 0 0);
-}
-
-.glass .heart-fill {
-  fill: currentColor;
-}
-
-[aria-pressed='true'] > svg > .heart-fill {
-  clip-path: inset(0 0 0 0);
-  transition: clip-path 460ms var(--ease-out-soft) 60ms;
-}
-
-.ignite-burst {
-  position: absolute;
-  z-index: 2;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-
-.ignite-spark {
-  position: absolute;
-  left: -3.5px;
-  top: -3.5px;
-  width: 7px;
-  height: 7px;
-  background: var(--c);
-  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
-  animation: ignite-spark 680ms var(--ease-out-soft) forwards;
-}
-
-@keyframes ignite-spark {
-  from { transform: rotate(var(--a)) translateY(-0.4rem) scale(0.3); opacity: 1; }
-  70% { opacity: 1; }
-  to { transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(1) rotate(45deg); opacity: 0; }
-}
-
-.ignite-ring {
-  position: absolute;
-  left: -0.9rem;
-  top: -0.9rem;
-  width: 1.8rem;
-  height: 1.8rem;
-  border: 1.5px solid hsl(var(--lux));
-  border-radius: 50%;
-  animation: ignite-ring 560ms var(--ease-out-soft) forwards;
-}
-
-@keyframes ignite-ring {
-  from { transform: scale(0.35); opacity: 0.9; }
-  to { transform: scale(1.7); opacity: 0; }
 }
 
 .is-settling svg {

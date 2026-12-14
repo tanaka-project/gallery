@@ -1,33 +1,37 @@
 import { reduceMotion, lightingEnabled } from '@/modules/interfaceSettings'
-// The one celebratory moment: when a favorite turns on, eight small sparks
-// and a ring leave the heart while it fills with the sunset gradient (the
-// fill itself is CSS on .heart-fill). Reduced motion skips the sparks.
 
-const colors = ['hsl(22 92% 72%)', 'hsl(6 84% 75%)', 'hsl(355 75% 66%)', 'hsl(40 95% 85%)', 'hsl(170 43% 72%)']
+export function ignite(control: HTMLElement | null | undefined, state: boolean | 'menu') {
+  const icon = control?.querySelector('svg.favorite-star')
+  if (!icon) return
+  icon.getAnimations({ subtree: true }).forEach(animation => {
+    if (!(animation instanceof CSSTransition)) animation.cancel()
+  })
+  if (reduceMotion()) return
 
-export function ignite(button: HTMLElement | null | undefined) {
-  if (!button || !lightingEnabled() || reduceMotion()) return
-  const icon = button.querySelector('svg, img') ?? button
-  const outer = button.getBoundingClientRect()
-  const inner = icon.getBoundingClientRect()
-  const burst = document.createElement('span')
-  burst.className = 'ignite-burst'
-  burst.setAttribute('aria-hidden', 'true')
-  burst.style.left = `${inner.left - outer.left + inner.width / 2}px`
-  burst.style.top = `${inner.top - outer.top + inner.height / 2}px`
-  const ring = document.createElement('span')
-  ring.className = 'ignite-ring'
-  burst.append(ring)
-  for (let k = 0; k < 8; k++) {
-    const spark = document.createElement('span')
-    spark.className = 'ignite-spark'
-    spark.style.setProperty('--a', `${k * 45 + (Math.random() * 16 - 8)}deg`)
-    spark.style.setProperty('--d', `${(1.3 + Math.random() * 0.6).toFixed(2)}rem`)
-    spark.style.setProperty('--c', colors[k % colors.length])
-    burst.append(spark)
+  const duration = state ? 650 : 340
+  const angle = state ? 144 : -72
+  const turn = [
+    { transform: 'rotate(0deg) scale(1)' },
+    { transform: `rotate(${angle * .65}deg) scale(${state ? 1.18 : .86})`, offset: .55 },
+    { transform: `rotate(${angle}deg) scale(1)` }
+  ]
+  icon.querySelectorAll('.star-turn').forEach(el => el.animate(turn, { duration, easing: 'ease-in-out' }))
+  const fill = icon.querySelector('.star-fill')
+  if (state === 'menu') {
+    fill?.animate([{ opacity: 0 }, { opacity: 1, offset: .45 }, { opacity: 1, offset: .7 }, { opacity: 0 }], 1000)
+  } else {
+    fill?.animate({ opacity: state ? [0, 1] : [1, 0] }, duration * .8)
   }
-  button.append(burst)
-  window.setTimeout(() => burst.remove(), 800)
+  if (!state || !lightingEnabled()) return
+  icon.querySelectorAll('.star-spark').forEach((spark, i) => {
+    const ray = (radius: number, scale: number) =>
+      `rotate(${i * 60 + 15}deg) translateY(-${radius}px) scale(${scale})`
+    spark.animate([
+      { transform: ray(8, .2), opacity: 0 },
+      { transform: ray(12, 1), opacity: 1, offset: .4 },
+      { transform: ray(16, .3), opacity: 0 }
+    ], { delay: 500, duration: 420, easing: 'ease-out' })
+  })
 }
 
 // A pin settling into place when a search is pinned.

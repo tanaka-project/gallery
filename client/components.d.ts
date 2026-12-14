@@ -27,6 +27,7 @@ declare module 'vue' {
     ControlsSettings: typeof import('./src/components/controlsSettings.vue')['default']
     DeviceSessions: typeof import('./src/components/deviceSessions.vue')['default']
     Dtext: typeof import('./src/components/dtext.vue')['default']
+    FavoriteStar: typeof import('./src/components/favoriteStar.vue')['default']
     FloatingCard: typeof import('./src/components/floatingCard.vue')['default']
     GalleryAppearance: typeof import('./src/components/galleryAppearance.vue')['default']
     GalleryOptions: typeof import('./src/components/galleryOptions.vue')['default']
