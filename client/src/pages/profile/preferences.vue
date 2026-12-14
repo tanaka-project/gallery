@@ -35,7 +35,8 @@ function animatePreference(event: MouseEvent) {
   const grip = icon.querySelector('.grip')
   const profile = icon.querySelector('.profile')
   const scan = icon.querySelector('.scan')
-  if (!grip && !profile && !scan) return
+  const steam = icon.querySelector('.steam')
+  if (!grip && !profile && !scan && !steam) return
   icon.getAnimations({ subtree: true }).forEach(animation => animation.cancel())
   if (grip) {
     // The shaft runs diagonally through the midpoint between the two loops.
@@ -46,6 +47,34 @@ function animatePreference(event: MouseEvent) {
       turn(0, 0), turn(-24, 0.13), turn(194, 0.41), turn(180, 0.49),
       turn(180, 0.54), turn(380, 0.84), turn(354, 0.93), turn(360, 1)
     ], 1640)
+  } else if (steam) {
+    // Let the gap open slowly, then cut it off with a fresh puff from below.
+    const duration = 1900
+    const drift = (x: number, y: number) => `translate(${x}px, ${y}px)`
+    steam.animate([
+      { transform: drift(0, 0), opacity: 1, easing: 'ease-in-out' },
+      { transform: drift(6, -1), opacity: .8, offset: .43 },
+      { transform: drift(9, -2), opacity: 0, offset: .51 },
+      { transform: drift(9, -2), opacity: 0 }
+    ], duration)
+    icon.querySelector('.wisp')?.animate([
+      { transform: drift(0, 0), easing: 'ease-in-out' },
+      { transform: drift(-4, -2), offset: .45, easing: 'ease-out' },
+      { transform: drift(1, -3), offset: .64, easing: 'ease-in-out' },
+      { transform: drift(0, 0) }
+    ], duration)
+    icon.querySelector('.curl')?.animate([
+      { transform: drift(0, 0), opacity: 1 },
+      { transform: drift(-3, -5), opacity: 0, offset: .4 },
+      { transform: drift(1, 3), opacity: 0, offset: .64 },
+      { transform: drift(0, 0), opacity: 1 }
+    ], duration)
+    icon.querySelector('.fresh-steam')?.animate([
+      { transform: drift(0, 15), opacity: 0 },
+      { transform: drift(0, 15), opacity: 1, strokeWidth: 1.5, offset: .37, easing: 'ease-out' },
+      { transform: 'scale(1.3)', strokeWidth: 1.5 / 1.3, opacity: 1, offset: .61, easing: 'ease-in-out' },
+      { transform: drift(0, 0), opacity: 1 }
+    ], duration)
   } else if (scan) {
     const duration = 1600
     scan.animate([
@@ -120,6 +149,16 @@ watch(selected, () => {
             <path class="scan" d="M1 0H17" stroke="currentColor" stroke-width="1.5" opacity="0" />
           </g>
         </svg>
+        <svg v-else-if="item.hash === '#content'" class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <clipPath id="steam-window"><use href="#content-frame" /></clipPath>
+          <g clip-path="url(#steam-window)">
+            <use class="wisp" href="#content-wisp" />
+            <use class="curl" href="#content-curl" />
+            <use class="steam" stroke-width="1.5" href="#content-steam" />
+            <use class="fresh-steam" href="#content-steam" opacity="0" />
+          </g>
+          <use href="#content-frame" />
+        </svg>
         <Icon v-else :name="item.icon" thickness="1.6" />
         {{ item.label }}
       </RouterLink>
@@ -163,6 +202,7 @@ nav {
   border-radius: 999px;
 }
 .icon { width: 1.4rem; height: 1.4rem; }
+.fresh-steam { stroke-width: 1.5; transform-origin: 22px 22px; }
 .grip { transform-origin: 12.996px 11.076px; }
 .icon:has(.posts) { overflow: hidden; }
 .profile { transform-origin: 22px 2px; }
