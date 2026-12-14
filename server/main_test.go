@@ -123,11 +123,8 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	call(first, "POST", profile+"/boards", fmt.Sprintf(`{"base":%q,"family":"danbooru2"}`, upstream.URL), http.StatusConflict)
 	call(first, "POST", accountPrefix+"/confirm-password", `{"password":"wrong"}`, http.StatusUnauthorized)
 	call(first, "POST", accountPrefix+"/confirm-password", fmt.Sprintf(`{"password":%q}`, password), http.StatusOK)
-	call(first, "PUT", profile+"/vault", `{"salt":"c2FsdHNhbHRzYWx0c2FsdA","iterations":600000,"check":"sealed"}`, http.StatusOK)
-	if data := call(first, "PUT", profile+"/vault", `{"salt":"b3RoZXJvdGhlcm90aGVy","iterations":600000,"check":"other"}`, http.StatusOK); data["vault"].(map[string]any)["check"] != "sealed" {
-		t.Fatalf("a second vault replaced the first: %v", data)
-	}
-	if data := call(second, "GET", profile+"/vault", "", http.StatusOK); data["vault"] != nil {
+	call(first, "POST", profile+"/vault/wraps", `{"kind":"password","params":"{}","wrapped":"v2.sealed"}`, http.StatusCreated)
+	if data := call(second, "GET", profile+"/vault", "", http.StatusOK); len(data["wraps"].([]any)) != 0 {
 		t.Fatalf("second user sees the first user's vault: %v", data)
 	}
 	call(second, "PUT", boardPath+"/account", `{"username":"example","secret":"sealed-hash"}`, http.StatusNotFound)

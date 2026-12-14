@@ -17,10 +17,10 @@ import (
 	"go.laravel.com/web"
 )
 
-// Board account secrets are encrypted in the browser with a key derived from
-// the user's Tanaka password (see client/src/modules/vault.ts). The server
-// stores the ciphertext and the derivation parameters but cannot decrypt
-// either, so a leaked database and APP_KEY reveal no board credentials.
+// Board account secrets are encrypted in the browser with the vault's data
+// key (see vault.go and client/src/modules/vault.ts). The server stores the
+// ciphertext and the wrapped keys but can open neither, so a leaked database
+// and APP_KEY reveal no board credentials.
 //
 // Danbooru2 boards are called from the browser, which also passes the
 // Cloudflare challenge that donmai.us shows to servers. Moebooru boards send
@@ -29,12 +29,8 @@ import (
 
 const moebooruFavoritePage = 100
 
-type accountVault struct {
-	Salt       string `json:"salt"`
-	Iterations int    `json:"iterations"`
-	Verifier   string `json:"check"`
-}
-
+// createAccountVaults made the v1 vault (a key derived from the password);
+// every account has moved to v2 since, and the table goes in a later release.
 func createAccountVaults(ctx context.Context) error {
 	if err := schema.Create(ctx, "account_vaults", func(table *schema.Blueprint) {
 		table.ForeignID("user_id").Primary().Constrained().CascadeOnDelete()
@@ -55,15 +51,6 @@ func readVault(r *web.Request) *web.Response {
 	if user == nil {
 		return loginRequired()
 	}
-	// v1 parameters, when the account has them; the v2 wraps; and the sealed
-	// secrets, which a v1 account re-seals when it migrates.
-	var legacy *accountVault
-	vault, err := db.SelectOne[accountVault](r.Context(), "select salt, iterations, verifier from account_vaults where user_id = ?", user.ID)
-	if err == nil {
-		legacy = &vault
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		return profileBoardProblem()
-	}
 	wraps, err := userVaultWraps(r.Context(), user.ID)
 	if err != nil {
 		return profileBoardProblem()
@@ -72,28 +59,8 @@ func readVault(r *web.Request) *web.Response {
 	if err != nil {
 		return profileBoardProblem()
 	}
-	return web.JSON(map[string]any{"vault": legacy, "wraps": wraps, "secrets": secrets, "csrfToken": r.Session().Token()}).
+	return web.JSON(map[string]any{"wraps": wraps, "secrets": secrets, "csrfToken": r.Session().Token()}).
 		WithHeader("Cache-Control", "no-store")
-}
-
-// createVault stores the first vault for an account. An existing vault is
-// kept, so two devices racing to create one agree on the same parameters.
-func createVault(r *web.Request) *web.Response {
-	user := auth.User[User](r.Context())
-	if user == nil {
-		return loginRequired()
-	}
-	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
-	var input accountVault
-	if err := r.JSONInto(&input); err != nil || len(input.Salt) < 16 || len(input.Salt) > 128 ||
-		input.Iterations < 100000 || input.Iterations > 10000000 || input.Verifier == "" || len(input.Verifier) > 512 {
-		return problem(http.StatusBadRequest, "Invalid vault parameters.")
-	}
-	if _, err := db.Exec(r.Context(), `insert into account_vaults (user_id, salt, iterations, verifier) values (?, ?, ?, ?)
-		on conflict (user_id) do nothing`, user.ID, input.Salt, input.Iterations, input.Verifier); err != nil {
-		return profileBoardProblem()
-	}
-	return readVault(r)
 }
 
 type boardAccount struct {

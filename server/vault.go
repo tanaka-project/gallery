@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
 
@@ -19,11 +18,6 @@ import (
 // copy of the DEK, encrypted in the browser ("a wrap"): one for the vault
 // password, one for each passkey that can derive keys (PRF). The server keeps
 // the wraps and their public parameters and can open none of them.
-//
-// An account from v1 has `account_vaults` (a password-derived key that
-// encrypts the secrets directly). Its next password unlock migrates it: the
-// browser makes a DEK, wraps it with the password and re-seals every secret,
-// and `migrateVault` stores all of that in one transaction.
 
 func createVaultWraps(ctx context.Context) error {
 	for _, statement := range []string{
@@ -49,7 +43,6 @@ func createVaultWraps(ctx context.Context) error {
 func registerVaultRoutes(profile *routing.Router) {
 	profile.Middleware(recentAuth).Post("/vault/wraps", addVaultWrap)
 	// Each re-sealed secret is two fields; the default limit is 1000.
-	profile.Middleware(recentAuth).Post("/vault/migrate", migrateVault).Limits(web.Limits{Fields: 2048})
 	profile.Middleware(recentAuth).Delete("/vault", resetVault)
 }
 
@@ -63,7 +56,6 @@ func resetVault(r *web.Request) *web.Response {
 			"delete from board_connections where user_id = ?",
 			"delete from vault_wraps where user_id = ?",
 			"delete from recovery_codes where user_id = ?",
-			"delete from account_vaults where user_id = ?",
 		} {
 			if _, err := db.Exec(ctx, statement, user.ID); err != nil {
 				return err
@@ -174,59 +166,4 @@ func addVaultWrap(r *web.Request) *web.Response {
 		return problem(http.StatusBadRequest, "Invalid vault key.")
 	}
 	return readVault(r).WithStatus(http.StatusCreated)
-}
-
-var errVaultChanged = errors.New("the vault changed on another device")
-
-// migrateVault stores the password wrap and every re-sealed secret at once.
-// It refuses when the account already has a password wrap (another device
-// migrated first) or when any secret would stay in the v1 format.
-func migrateVault(r *web.Request) *web.Response {
-	user := auth.User[User](r.Context())
-	r.Body = http.MaxBytesReader(nil, r.Body, 256<<10)
-	var input struct {
-		Params  string         `json:"params"`
-		Wrapped string         `json:"wrapped"`
-		Secrets []sealedSecret `json:"secrets"`
-	}
-	if err := r.JSONInto(&input); err != nil || !validWrap(input.Params, input.Wrapped) || len(input.Secrets) > 500 {
-		return problem(http.StatusBadRequest, "Invalid vault key.")
-	}
-	for _, secret := range input.Secrets {
-		if !strings.HasPrefix(secret.Secret, "v2.") || len(secret.Secret) > 8192 {
-			return problem(http.StatusBadRequest, "Invalid board secret.")
-		}
-	}
-	err := db.Transaction(r.Context(), func(ctx context.Context) error {
-		result, err := db.Exec(ctx, `insert into vault_wraps (user_id, kind, params, wrapped)
-			values (?, 'password', ?, ?) on conflict do nothing`, user.ID, input.Params, input.Wrapped)
-		if err != nil {
-			return err
-		}
-		if count, _ := result.RowsAffected(); count == 0 {
-			return errVaultChanged
-		}
-		for _, secret := range input.Secrets {
-			if _, err := db.Exec(ctx, "update board_connections set encrypted_key = ? where user_id = ? and board = ?",
-				secret.Secret, user.ID, secret.Board); err != nil {
-				return err
-			}
-		}
-		left, err := db.SelectOne[struct{ Count int64 }](ctx,
-			"select count(*) as count from board_connections where user_id = ? and encrypted_key not like 'v2.%'", user.ID)
-		if err != nil {
-			return err
-		}
-		if left.Count > 0 {
-			return errVaultChanged
-		}
-		return nil
-	})
-	if errors.Is(err, errVaultChanged) {
-		return problem(http.StatusConflict, "Board accounts changed on another device. Try again.")
-	}
-	if err != nil {
-		return profileBoardProblem()
-	}
-	return readVault(r)
 }

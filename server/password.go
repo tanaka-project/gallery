@@ -23,17 +23,15 @@ func registerPasswordRoutes(route *routing.Router) {
 }
 
 // vaultOpeners counts the account's ways to open the vault other than
-// recovery codes, and says whether it still has a v1 vault to migrate.
-func vaultOpeners(ctx context.Context, userID int64) (openers int64, prf int64, legacy bool, err error) {
+// recovery codes, and those of them that are passkeys.
+func vaultOpeners(ctx context.Context, userID int64) (openers int64, prf int64, err error) {
 	row, err := db.SelectOne[struct {
 		Openers int64
 		PRF     int64
-		Legacy  bool
 	}](ctx, `select
 			(select count(*) from vault_wraps where user_id = ? and kind <> 'recovery') as openers,
-			(select count(*) from vault_wraps where user_id = ? and kind = 'prf') as prf,
-			exists (select 1 from account_vaults where user_id = ?) as legacy`, userID, userID, userID)
-	return row.Openers, row.PRF, row.Legacy, err
+			(select count(*) from vault_wraps where user_id = ? and kind = 'prf') as prf`, userID, userID)
+	return row.Openers, row.PRF, err
 }
 
 func removeLoginPassword(r *web.Request) *web.Response {
@@ -48,12 +46,9 @@ func removeLoginPassword(r *web.Request) *web.Response {
 	if len(passkeys) == 0 {
 		return problem(http.StatusConflict, "Add a passkey before removing the password.")
 	}
-	openers, prf, legacy, err := vaultOpeners(r.Context(), user.ID)
+	openers, prf, err := vaultOpeners(r.Context(), user.ID)
 	if err != nil {
 		return passkeyProblem()
-	}
-	if legacy && openers == 0 {
-		return problem(http.StatusConflict, "Unlock your board accounts once first, so they move to the new vault.")
 	}
 	if openers > 0 && prf == 0 {
 		return problem(http.StatusConflict, "No passkey opens your board accounts yet. Let one open them first, or keep the password.")

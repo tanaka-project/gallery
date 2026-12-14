@@ -486,8 +486,8 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
       the text part. Notices name the change, the time (UTC) and the device
       from the user agent, as the devices list does; no location, which would
       need a GeoIP service.
-11. **Cleanup** (F11). *Registration implemented on `account-security`;
-    v1 removal waits for production data.*
+11. **Cleanup** (F11). *Done; `account_vaults` is dropped in the next
+    release.*
     - Registration that does not reveal a taken email (once verification is
       in place).
     - Remove `account_vaults` and v1 support after migration.
@@ -514,6 +514,11 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
       `migrateVault`, then drop `account_vaults` in a later release. Before
       that, an account that has not signed in with its password since step 6
       still opens its board accounts.
+    - Done 2026-12-14: the query returned 0 on production, and the v1 code
+      is gone (the v1 unlock and migration in `vault.ts`, `migrateVault`,
+      `PUT /profile/vault`, the `vault` field of `GET /profile/vault`).
+      `account_vaults` stays one more release, so an instance still running
+      the old code during the deploy finds it; then a migration drops it.
 
 ## Open questions
 

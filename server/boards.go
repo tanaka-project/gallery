@@ -143,7 +143,6 @@ func registerProfileBoardRoutes(route *routing.Router) {
 	imports.Post("/boards/{board}/account/sync", importBoardFavorites).Limits(web.Limits{Fields: 4*favoriteImportChunk + 16})
 	imports.Post("/boards/{board}/account/favorites", readMoebooruFavorites)
 	profile.Get("/vault", readVault)
-	profile.Put("/vault", createVault)
 	registerVaultRoutes(profile)
 	profile.Get("/favorites", listProfileFavorites)
 	profile.Get("/favorites/{board}/{post}", readProfileFavorite)

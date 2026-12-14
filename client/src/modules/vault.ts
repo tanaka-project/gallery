@@ -14,16 +14,6 @@ import { tanakaRequest } from '@/modules/tanakaApi'
 // The DEK's raw bytes stay in memory for ten minutes after an unlock, the
 // same window as a recent proof, so a new passkey can wrap it without asking
 // again. After that, adding a wrap asks to unlock first.
-//
-// v1 sealed secrets with the password-derived key itself. The first password
-// unlock after the update migrates the account: it makes a DEK, re-seals
-// every secret and stores both at once.
-
-interface LegacyParameters {
-  salt: string
-  iterations: number
-  check: string
-}
 
 interface VaultWrap {
   id: number
@@ -39,14 +29,12 @@ interface SealedSecret {
 }
 
 interface VaultRecord {
-  vault: LegacyParameters | null
   wraps: VaultWrap[]
   secrets: SealedSecret[]
   csrfToken: string
 }
 
 const iterations = 600_000
-const legacyVerifier = 'tanaka-vault-v1'
 const databaseName = 'tanaka-vault'
 const rawKeyLife = 10 * 60_000
 const vaultPath = '/profile/vault'
@@ -98,15 +86,15 @@ async function prfKey(user: number, output: BufferSource) {
   )
 }
 
-async function sealBytes(key: CryptoKey, plain: Uint8Array<ArrayBuffer>, context: string, version = 'v2') {
+async function sealBytes(key: CryptoKey, plain: Uint8Array<ArrayBuffer>, context: string) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const cipher = await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(context) }, key, plain)
-  return `${version}.${encode(iv)}.${encode(new Uint8Array(cipher))}`
+  return `v2.${encode(iv)}.${encode(new Uint8Array(cipher))}`
 }
 
-async function openBytes(key: CryptoKey, blob: string, context: string, version = 'v2') {
+async function openBytes(key: CryptoKey, blob: string, context: string) {
   const [format, iv, cipher] = blob.split('.')
-  if (format !== version || !iv || !cipher) throw new Error('Unknown secret format.')
+  if (format !== 'v2' || !iv || !cipher) throw new Error('Unknown secret format.')
   return new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: decode(iv), additionalData: encoder.encode(context) }, key, decode(cipher)))
 }
 
@@ -161,7 +149,6 @@ export async function loadVault(user: number) {
   vaultKey = undefined
   vaultState.value = 'locked'
   try {
-    // A v1 key (a bare CryptoKey) is not restored: the next unlock migrates.
     const saved = await store('readonly', (keys) => keys.get(user)) as { version?: number; key?: unknown } | undefined
     if (saved?.version === 2 && saved.key instanceof CryptoKey) {
       vaultKey = { user, key: saved.key }
@@ -176,31 +163,10 @@ async function readRecord() {
   return tanakaRequest<VaultRecord>(vaultPath)
 }
 
-/** Re-seals every v1 secret under a new DEK and stores it with the password's wrap. */
-async function migrate(user: number, password: string, record: VaultRecord, csrfToken: string) {
-  const legacy = record.vault!
-  const oldKey = await passwordKey(password, legacy.salt, legacy.iterations)
-  const check = await openBytes(oldKey, legacy.check, `vault:${user}`, 'v1').catch(() => undefined)
-  if (!check || new TextDecoder().decode(check) !== legacyVerifier) throw new Error('This password does not open your board accounts.')
-  const dek = crypto.getRandomValues(new Uint8Array(32))
-  const key = await subtle().importKey('raw', dek, 'AES-GCM', false, ['encrypt'])
-  const secrets: SealedSecret[] = []
-  for (const { board, secret } of record.secrets) {
-    // A secret already in v2 was sealed by another migrated device; keep it.
-    if (secret.startsWith('v2.')) continue
-    const plain = await openBytes(oldKey, secret, secretContext(user, board), 'v1')
-    secrets.push({ board, secret: await sealBytes(key, plain, secretContext(user, board)) })
-  }
-  const salt = encode(crypto.getRandomValues(new Uint8Array(16)))
-  const wrapped = await sealBytes(await passwordKey(password, salt, iterations), dek, passwordContext(user))
-  await tanakaRequest(vaultPath + '/migrate', 'POST', { params: JSON.stringify({ salt, iterations }), wrapped, secrets }, csrfToken)
-  return dek
-}
-
 /**
  * Opens the vault with a password the server has just accepted (sign-in or
  * a confirmation, which also count as a recent proof). The first unlock of an
- * account creates its vault, and the first after v1 migrates it.
+ * account creates its vault.
  */
 export async function unlockVault(user: number, password: string, csrfToken: string) {
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -214,7 +180,6 @@ export async function unlockVault(user: number, password: string, csrfToken: str
         if (!dek) throw new Error('This password does not open your board accounts.')
         return remember(user, dek)
       }
-      if (record.vault) return remember(user, await migrate(user, password, record, record.csrfToken || csrfToken))
       if (record.wraps.length) throw new Error('This account has no vault password. Unlock with a passkey.')
       // A new vault: its DEK and the password's wrap.
       const dek = crypto.getRandomValues(new Uint8Array(32))
@@ -223,7 +188,7 @@ export async function unlockVault(user: number, password: string, csrfToken: str
       await tanakaRequest(vaultPath + '/wraps', 'POST', { kind: 'password', params: JSON.stringify({ salt, iterations }), wrapped }, record.csrfToken || csrfToken)
       return remember(user, dek)
     } catch (reason) {
-      // Another device created or migrated the vault first: open theirs.
+      // Another device created the vault first: open theirs.
       if ((reason as { status?: number }).status !== 409 || attempt > 0) throw reason
     }
   }
@@ -284,7 +249,7 @@ export async function readyToWrap(user: number, hasPassword: boolean) {
   if (canAddWrap(user)) return true
   if (!hasPassword) {
     const record = await readRecord()
-    if (!record.vault && !record.wraps.length) {
+    if (!record.wraps.length) {
       await startVault(user)
       return true
     }
@@ -414,7 +379,6 @@ export async function sealSecret(user: number, board: string, secret: string) {
 }
 
 export async function openSecret(user: number, board: string, blob: string) {
-  if (blob.startsWith('v1.')) throw new Error('This board account was saved by an older Tanaka. Connect it again.')
   return new TextDecoder().decode(await openBytes(unlockedKey(user), blob, secretContext(user, board)))
 }
 

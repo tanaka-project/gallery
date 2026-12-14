@@ -17,7 +17,7 @@ import (
 	"go.laravel.com/db"
 )
 
-func TestVaultWrapsAndMigration(t *testing.T) {
+func TestVaultWraps(t *testing.T) {
 	databaseURL := os.Getenv("TANAKA_TEST_DATABASE_URL")
 	if databaseURL == "" {
 		t.Skip("set TANAKA_TEST_DATABASE_URL to run the Postgres account integration test")
@@ -49,43 +49,23 @@ func TestVaultWrapsAndMigration(t *testing.T) {
 		return client.call(t, server.URL, method, path, body, status)
 	}
 
-	// A v1 account: parameters and two secrets sealed with the old key.
-	call(owner, "PUT", "/tanaka-api/profile/vault", `{"salt":"c2FsdHNhbHRzYWx0c2FsdA","iterations":600000,"check":"v1.x.y"}`, http.StatusOK)
+	// The first unlock makes the vault: its password wrap, once. A second
+	// device that makes one at the same time keeps the first.
 	for _, board := range []string{"alpha", "beta"} {
 		if _, err := db.Exec(ctx, `insert into board_connections (user_id, board, board_user_id, board_username, encrypted_key)
-			values (?, ?, 1, 'demo', 'v1.old.secret')`, ownerID, board); err != nil {
+			values (?, ?, 1, 'demo', 'v2.sealed.secret')`, ownerID, board); err != nil {
 			t.Fatal(err)
 		}
 	}
 	vault := call(owner, "GET", "/tanaka-api/profile/vault", "", http.StatusOK)
-	if vault["vault"] == nil || len(vault["wraps"].([]any)) != 0 || len(vault["secrets"].([]any)) != 2 {
-		t.Fatalf("unexpected v1 vault: %v", vault)
+	if _, legacy := vault["vault"]; legacy || len(vault["wraps"].([]any)) != 0 || len(vault["secrets"].([]any)) != 2 {
+		t.Fatalf("unexpected new vault: %v", vault)
 	}
-
-	// A migration that leaves a v1 secret behind is refused, and nothing changes.
-	partial := `{"params":"{\"salt\":\"a\"}","wrapped":"v2.k.w","secrets":[{"board":"alpha","secret":"v2.new.alpha"}]}`
-	call(owner, "POST", "/tanaka-api/profile/vault/migrate", partial, http.StatusConflict)
-	if wraps := call(owner, "GET", "/tanaka-api/profile/vault", "", http.StatusOK)["wraps"].([]any); len(wraps) != 0 {
-		t.Fatal("a refused migration kept its wrap")
-	}
-	// A secret not in the v2 format is refused outright.
-	call(owner, "POST", "/tanaka-api/profile/vault/migrate",
-		`{"params":"{}","wrapped":"v2.k.w","secrets":[{"board":"alpha","secret":"v1.still.old"}]}`, http.StatusBadRequest)
-
-	full := `{"params":"{\"salt\":\"a\"}","wrapped":"v2.k.w","secrets":[{"board":"alpha","secret":"v2.new.alpha"},{"board":"beta","secret":"v2.new.beta"}]}`
-	migrated := call(owner, "POST", "/tanaka-api/profile/vault/migrate", full, http.StatusOK)
-	wraps := migrated["wraps"].([]any)
-	if len(wraps) != 1 || wraps[0].(map[string]any)["kind"] != "password" {
-		t.Fatalf("unexpected wraps after migration: %v", wraps)
-	}
-	for _, secret := range migrated["secrets"].([]any) {
-		if !strings.HasPrefix(secret.(map[string]any)["secret"].(string), "v2.new.") {
-			t.Fatalf("a secret was not re-sealed: %v", secret)
-		}
-	}
-	// Another device that migrates second is refused and keeps the first result.
-	call(owner, "POST", "/tanaka-api/profile/vault/migrate", full, http.StatusConflict)
+	call(owner, "POST", "/tanaka-api/profile/vault/wraps", `{"kind":"password","params":"{}","wrapped":"v2.k.w"}`, http.StatusCreated)
 	call(owner, "POST", "/tanaka-api/profile/vault/wraps", `{"kind":"password","params":"{}","wrapped":"v2.other"}`, http.StatusConflict)
+	// A wrap not in the v2 format is refused.
+	call(owner, "POST", "/tanaka-api/profile/vault/wraps", `{"kind":"prf","credential":"x","params":"{}","wrapped":"v1.old"}`, http.StatusBadRequest)
+	var wraps []any
 
 	// A PRF wrap belongs to one of the account's own passkeys.
 	credential := []byte("credential-" + rand.Text())
