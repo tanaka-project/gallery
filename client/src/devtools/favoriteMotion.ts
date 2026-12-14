@@ -288,7 +288,7 @@ export function activate(button: HTMLElement, name: Variant) {
       nullpo(button, svg)
       break
     case 'Moon Prism':
-      colorIn(2250, 330)
+      colorIn(3310, 470)
       moonPrism(button, svg, light)
       break
     case 'Third Impact':
