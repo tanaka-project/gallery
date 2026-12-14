@@ -1,3 +1,4 @@
+import { tanakaDesu, harapeko } from './tanaka'
 import { haruhikage } from './haruhikage'
 import { bocchi } from './bocchi'
 import { moonPrism } from './moonPrism'
@@ -18,7 +19,7 @@ import { ignite } from '@/modules/ignite'
 export const rarities = [
   { rank: 'N', rate: '75%', names: ['Classic', 'Twinkle', 'Orbit'] },
   { rank: 'R', rate: '20%', names: ['Draw', 'Bloom'] },
-  { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds', 'Nullpo', 'Bocchi.exe', 'Haruhikage'] },
+  { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds', 'Nullpo', 'Bocchi.exe', 'Haruhikage', 'Tanaka desu!', 'Harapeko'] },
   { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Nichijou', 'Endless Eight', 'Seizon Senryaku', 'Third Impact', 'Donuts', 'Moon Prism'] },
   { rank: 'UR', rate: '—', names: [] },
   { rank: 'Special', rate: 'Conditional', names: ['Reunion'] }
@@ -284,6 +285,14 @@ export function activate(button: HTMLElement, name: Variant) {
     case 'Thermoptic':
       reveal(1420, 480)
       thermoptic(button, svg, light)
+      break
+    case 'Tanaka desu!':
+      colorIn(1190, 330)
+      tanakaDesu(button, svg)
+      break
+    case 'Harapeko':
+      colorIn(1230, 340)
+      harapeko(button, svg)
       break
     case 'Haruhikage':
       colorIn(1280, 260)
