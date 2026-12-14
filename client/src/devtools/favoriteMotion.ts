@@ -193,9 +193,9 @@ export function activate(button: HTMLElement, name: Variant) {
         }), 1280)
       }
       {
-        const mark = shape('M4 23 H24 M14 20 V26 M10 23 A4 2.3 0 1 0 18 23 A4 2.3 0 1 0 10 23', 'none')
+        const mark = shape('M7 20.5 H21 M14 20.5 V26', 'none')
         mark.setAttribute('stroke', '#ff405c')
-        mark.setAttribute('stroke-linecap', 'round')
+        mark.setAttribute('stroke-linecap', 'square')
         mark.style.transformOrigin = '14px 23px'
         play(mark, [
           { transform: 'scaleX(0)', opacity: 0 },
@@ -206,26 +206,35 @@ export function activate(button: HTMLElement, name: Variant) {
       }
       break
     case 'Phosphophyllite': {
-      reveal(990, 420)
-      const facets = ['#45e1cf', '#91fff2', '#22b8bd', '#cbfff4', '#38cab4']
-      for (let i = 0; i < 10; i++) {
-        const vertex = (n: number) => {
-          const angle = n * Math.PI / 5
-          const radius = n % 2 ? 5 : 9
-          return [14 + radius * Math.sin(angle), 10.82 - radius * Math.cos(angle)]
-        }
-        const shard = shape(`M14 10.82 L${vertex(i)} ${vertex(i + 1)}Z`, facets[i % 5])
+      reveal(1110, 390)
+      // Shared edges form a continuous crystal. The fracture travels from left to right.
+      const pieces = [
+        // polygon, colour, displacement, rotation, break, peak, return (ms)
+        ['M5 8 L11 7 9 10 7 10Z', '#cbfff4', -15, -6, -142, 165, 420, 1080],
+        ['M7 10 L9 10 12 11 9 13Z', '#22b8bd', -11, 5, 227, 195, 570, 890],
+        ['M11 7 L14 1 15 7 12 11 9 10Z', '#45e1cf', -7, -4, 63, 225, 490, 1010],
+        ['M14 1 L17 7 15 7Z', '#91fff2', 6, -4, -205, 260, 660, 1140],
+        ['M9 13 L12 11 13 14 8 18Z', '#91fff2', -6, 8, 117, 280, 620, 960],
+        ['M8 18 L13 14 14 16Z', '#38cab4', -14, 3, -300, 305, 740, 1190],
+        ['M12 11 L15 7 17 7 16 13 13 14Z', '#22b8bd', 3, 5, -46, 345, 610, 840],
+        ['M17 7 L23 8 16 13Z', '#cbfff4', 10, -5, 169, 375, 690, 1050],
+        ['M23 8 L19 12 16 13Z', '#38cab4', 15, 2, -251, 400, 780, 1160],
+        ['M13 14 L16 13 19 12 20 18 14 16Z', '#45e1cf', 9, 6, 78, 440, 715, 990]
+      ] as const
+      for (const [d, color, x, y, angle, start, peak, end] of pieces) {
+        const shard = shape(d, color)
         shard.style.transformBox = 'fill-box'
         shard.style.transformOrigin = 'center'
         play(shard, trace(t => {
-          const a = (i + .5) * Math.PI / 5
-          const u = Math.max(0, Math.min(1, (t - .2) / .64))
-          const spread = Math.sin(Math.PI * u) ** 1.5
-          const spin = u ** (1 + (i % 3) * .32)
-          return { transform: pose(13 * Math.sin(a) * spread, -8 * Math.cos(a) * spread, 1,
-            (i % 2 ? 1 : -1) * 360 * spin) + ` scaleX(${Math.cos(2 * Math.PI * spin)})`,
-            opacity: Math.min(1, t * 6, (1 - t) * 7) }
-        }), 1250)
+          const ms = t * 1410
+          const out = Math.max(0, Math.min(1, (ms - start) / (peak - start)))
+          const back = Math.max(0, Math.min(1, (ms - peak) / (end - peak)))
+          const spread = (1 - (1 - out) ** 3) * (1 - back ** 2)
+          const turn = angle * (out * .8 + back * .2 - back ** 3)
+          return { transform: pose(x * spread, y * spread - 2 * out * (1 - back), 1, turn)
+              + ` scaleX(${Math.cos(turn * Math.PI / 180)})`,
+            opacity: Math.min(1, t * 10, (1 - t) * 7) }
+        }), 1410)
       }
       break
     }
