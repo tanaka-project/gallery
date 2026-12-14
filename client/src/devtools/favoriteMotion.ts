@@ -1,3 +1,5 @@
+import { thirdImpact } from './thirdImpact'
+import { donuts } from './donuts'
 import { endlessEight } from './endlessEight'
 import { seizonSenryaku } from './seizonSenryaku'
 import { bladeWorks } from './bladeWorks'
@@ -13,7 +15,7 @@ export const rarities = [
   { rank: 'N', rate: '75%', names: ['Classic', 'Twinkle', 'Orbit'] },
   { rank: 'R', rate: '20%', names: ['Draw', 'Bloom'] },
   { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds'] },
-  { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Nichijou', 'Endless Eight', 'Seizon Senryaku'] },
+  { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Nichijou', 'Endless Eight', 'Seizon Senryaku', 'Third Impact', 'Donuts'] },
   { rank: 'UR', rate: '—', names: [] },
   { rank: 'Special', rate: 'Conditional', names: ['Reunion'] }
 ] as const
@@ -278,6 +280,14 @@ export function activate(button: HTMLElement, name: Variant) {
     case 'Thermoptic':
       reveal(1420, 480)
       thermoptic(button, svg, light)
+      break
+    case 'Third Impact':
+      reveal(1930, 440)
+      thirdImpact(button, svg, light)
+      break
+    case 'Donuts':
+      colorIn(1690, 360)
+      donuts(button, svg)
       break
     case 'Endless Eight':
       endlessEight(button, svg)
