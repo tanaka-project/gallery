@@ -97,6 +97,41 @@ function animatePrivacy(face: Element) {
   }, laugh)
 }
 
+// A local copy lets us bend the original paths without animating other sprite users.
+function mountKey(el: unknown) {
+  if (!(el instanceof SVGGElement) || el.childElementCount) return
+  const key = document.getElementById('icon-preferences-account')
+  key?.querySelectorAll('path').forEach(path => el.append(path.cloneNode()))
+}
+
+function animateKey(icon: SVGSVGElement) {
+  const duration = 1800
+  const lift = (y: number, offset: number) => ({
+    transform: `translateY(${y}px)`, offset, easing: 'ease-in-out'
+  })
+  icon.querySelector('.flying-key')?.animate([
+    lift(0, 0), lift(-1, .14), lift(-3.6, .32), lift(-2.6, .46),
+    lift(-4.3, .64), lift(0, 1)
+  ], duration)
+  // Both outlines and translucent fills use absolute coordinate pairs in
+  // the wings. Leave the centre untouched and bend more towards the tips.
+  icon.querySelectorAll('.flying-key > path:not([stroke]):not(.key-light)').forEach(path => {
+    const drawing = path.getAttribute('d')!
+    const beat = (height: number, offset: number) => {
+      const bent = drawing.replace(/([\d.]+) ([\d.]+)/g, (pair, x, y) => {
+        const reach = Math.max(0, Math.abs(Number(x) - 12) - 6) / 4.65
+        return reach ? `${x} ${Number(y) + height * reach}` : pair
+      })
+      return { d: `path("${bent}")`, offset, easing: 'ease-in-out' }
+    }
+    path.animate([
+      beat(0, 0), beat(-2.6, .12), beat(3, .25), beat(-2.6, .44),
+      beat(3, .57), beat(-.7, .79), beat(0, 1)
+    ], duration)
+  })
+  icon.querySelector('.key-light')?.animate({ opacity: [0, 1, 0] }, { delay: 960, duration: 620 })
+}
+
 function animatePreference(event: MouseEvent) {
   if (compact.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   const icon = (event.currentTarget as HTMLElement).querySelector('svg')
@@ -108,9 +143,11 @@ function animatePreference(event: MouseEvent) {
   const cards = icon.classList.contains('cards')
   const ball = icon.querySelector('.ball')
   const face = icon.classList.contains('privacy')
-  if (!grip && !profile && !scan && !steam && !cards && !ball && !face) return
+  const key = icon.classList.contains('account-key')
+  if (!grip && !profile && !scan && !steam && !cards && !ball && !face && !key) return
   icon.getAnimations({ subtree: true }).forEach(animation => animation.cancel())
-  if (face) animatePrivacy(icon)
+  if (key) animateKey(icon)
+  else if (face) animatePrivacy(icon)
   else if (ball) animateCapture(ball)
   else if (cards) cycleCards(icon)
   else if (grip) {
@@ -261,6 +298,9 @@ watch(selected, () => {
           <use v-for="i in 5" :key="i" href="#icon-preferences-privacy" class="band" opacity="0"
             :style="{ clipPath: `inset(${(i - 1) * 20}% 0 ${(5 - i) * 20}% 0)` }" />
         </svg>
+        <svg v-else-if="item.hash === '#account'" class="icon account-key" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <g :ref="mountKey" class="flying-key" />
+        </svg>
         <Icon v-else :name="item.icon" thickness="1.6" />
         {{ item.label }}
       </RouterLink>
@@ -306,7 +346,7 @@ nav {
 .icon { width: 1.4rem; height: 1.4rem; }
 .fresh-steam { stroke-width: 1.5; transform-origin: 22px 22px; }
 .smile { transform-origin: 10.5px 14.3px; }
-.cards, .capture, .privacy { overflow: visible; }
+.cards, .capture, .privacy, .account-key { overflow: visible; }
 .ball { transform-origin: 12px 12px; }
 .back-card { transform: translate(0, 4px) rotate(15deg); }
 .front-card, .back-card { transform-origin: 12px 10px; }
