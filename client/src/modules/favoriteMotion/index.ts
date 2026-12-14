@@ -19,16 +19,7 @@ import { timeStop } from './timeStop'
 import { lightingEnabled, reduceMotion } from '@/modules/interfaceSettings'
 import { twinkle } from './twinkle'
 import { ignite } from '@/modules/ignite'
-
-export const rarities = [
-  { rank: 'N', rate: '75%', names: ['Classic', 'Twinkle', 'Orbit'] },
-  { rank: 'R', rate: '20%', names: ['Draw', 'Bloom'] },
-  { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds', 'Nullpo', 'Bocchi.exe', 'Haruhikage', 'Tanaka desu!', 'Harapeko', 'Sandevistan', 'ZING!', 'Absolute Destiny', 'Haruka'] },
-  { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Nichijou', 'Endless Eight', 'Seizon Senryaku', 'Third Impact', 'Donuts', 'Moon Prism'] },
-  { rank: 'UR', rate: '—', names: [] },
-  { rank: 'Special', rate: 'Conditional', names: ['Reunion'] }
-] as const
-export type Variant = typeof rarities[number]['names'][number]
+import type { Variant } from './variants'
 
 const pink = '#ff74af'
 const mint = '#48daca'
@@ -44,6 +35,7 @@ function trace(frame: (t: number) => Keyframe) {
 }
 
 export function activate(button: HTMLElement, name: Variant) {
+  button.style.removeProperty('--tint-delay')
   if (name === 'Classic') return ignite(button, true)
   const svg = button.querySelector('svg.favorite-star')!
   svg.getAnimations({ subtree: true }).forEach(a => {

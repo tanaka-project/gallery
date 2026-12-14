@@ -787,7 +787,7 @@ button:disabled {
 }
 
 .tile-action[aria-pressed='true']:has(> .favorite-star) {
-  --favorite-fade: 460ms ease-in-out 140ms;
+  --favorite-fade: 460ms ease-in-out var(--tint-delay, 140ms);
 }
 
 .tile-action[aria-pressed='true']:has(> .favorite-star)::before {

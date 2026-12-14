@@ -1,3 +1,4 @@
+import { trackVisits } from '@/modules/favoriteMotion/reunion'
 import { applyInterfaceSettings } from '@/modules/interfaceSettings'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
@@ -18,6 +19,7 @@ import App from './App.vue'
 import '@/styles/main.css'
 
 applyInterfaceSettings()
+trackVisits()
 const app = createApp(App)
 const pinia = createPinia()
 

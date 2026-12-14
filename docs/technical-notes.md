@@ -2603,8 +2603,20 @@ the top when Add to Album wraps. In Chromium the viewer settings preview at
 248, 344 and 600 px row widths measured 77 × 93, 109 × 74 and 195 × 74 px
 per button at the default font size. Kitchen A2 tests the first two layouts
 alongside the square and wide samples. Transparent SR effects can use half
-the gutter on each side. SSR backgrounds stay within the tile. The new
-animations are still kitchen-only. Physical phone testing remains open.
+the gutter on each side. SSR backgrounds stay within the tile. Physical phone testing remains open.
+
+**Favorite activation (2026-12-15).** The viewer and Controls kitchen share
+`modules/favoriteMotion`. A local add draws N/R/SR/SSR at 65/20/12/3 percent,
+excluding the last variant when the tier offers a choice. The glass button
+uses the same weights with SVG-only effects. A mirror update or reopening
+a favorite never draws again. ZING! uses the heart until removal or unmount.
+The original reverse turn handles removal. With reduced or disabled motion
+the state changes directly. Local storage records the last visit and flags
+Reunion after a 30-day absence, once on the next animated add. This device
+state contains no account or post identifiers. Kitchen previews do not
+consume the flag. Tested in Chromium with a local offline mirror and blocked
+network, including add/remove from both controls, interruption, a remount
+after ZING!, reduced motion and a simulated return. No live board writes.
 
 **Step 8: actions (2026-12-11).** `options.actions` in `tanaka-post-viewer`: a
 list of `{ id, visible }` merged with the known actions (`mergeActions`; unknown

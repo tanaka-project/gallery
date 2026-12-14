@@ -5,14 +5,31 @@ import { isFavorite } from '@/modules/accountMirror'
 import { enqueueFavorite } from '@/modules/outbox'
 import { syncsFavorites } from '@/modules/boardAccounts'
 import { offlineStatus } from '@/modules/offlineStatus'
+import { activate } from '@/modules/favoriteMotion'
+import { drawVariant } from '@/modules/favoriteMotion/variants'
+import { takeReunion } from '@/modules/favoriteMotion/reunion'
+import { heartPath } from '@/modules/favoriteMotion/zing'
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { ignite } from '@/modules/ignite'
 import { announce, ariaKeys } from '@/modules/shortcuts'
 
 const props = defineProps<{ board: string; postId: number; compact?: boolean; synced?: boolean; boardName?: string }>()
 const favorite = ref<boolean>()
+const heart = ref(false)
+
 const error = ref('')
 const path = `/profile/favorites/${encodeURIComponent(props.board)}/${props.postId}`
 const button = ref<HTMLButtonElement>()
+
+function animateChange(wanted: boolean) {
+  const control = button.value
+  heart.value = false
+  if (!control) return
+  if (!wanted || reduceMotion() || !control.offsetWidth) return ignite(control, wanted)
+  const name = takeReunion() ? 'Reunion' : drawVariant(!!props.compact)
+  heart.value = name === 'ZING!'
+  activate(control, name)
+}
 
 // A favorite that was never read: offline, a click sets it, online it reads first.
 const label = computed(() => favorite.value === undefined
@@ -44,18 +61,33 @@ async function toggle() {
   error.value = ''
   favorite.value = wanted
   try {
-    await enqueueFavorite(props.board, props.postId, wanted, syncsFavorites(props.board))
+    const saved = enqueueFavorite(props.board, props.postId, wanted, syncsFavorites(props.board))
+    // A drawing failure must never change the outcome of an account write.
+    try {
+      animateChange(wanted)
+    } catch (reason) {
+      heart.value = false
+      console.warn('Favorite animation unavailable', reason)
+    }
+    await saved
   } catch (reason) {
     favorite.value = before
+    heart.value = false
+    ignite(button.value, !!before)
     error.value = reason instanceof Error ? reason.message : 'Could not save this favorite.'
     return
   }
-  if (favorite.value === wanted) ignite(button.value, wanted)
 }
 
 onMounted(load)
 // Two stars can show one post (the floating one on a phone and the one in the actions).
-watch(() => isFavorite(props.board, props.postId), (known) => { if (known !== undefined) favorite.value = known })
+watch(() => isFavorite(props.board, props.postId), (known) => {
+  if (known === undefined || known === favorite.value) return
+  favorite.value = known
+  heart.value = false
+  button.value?.querySelector('svg.favorite-star')?.getAnimations({ subtree: true })
+    .forEach(animation => animation.cancel())
+})
 
 // f and shift+f set the favorite rather than toggle it, as on Danbooru.
 defineExpose({
@@ -87,7 +119,7 @@ defineExpose({
       :aria-label="favorite === undefined ? `${label} favorite` : favorite ? 'Favorited' : 'Favorite'"
       @click="toggle"
     >
-      <FavoriteStar />
+      <FavoriteStar :heart="heart ? heartPath : undefined" />
       <span v-show="!compact">{{ label }}</span>
     </button>
     <p v-if="error && !compact" class="favorite-error" role="alert">{{ error }}</p>

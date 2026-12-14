@@ -158,11 +158,11 @@ function mountKey(button: HTMLElement, icon: Element) {
 // A wind-up key, an absurd cel-shaded explosion and an awkward pause before the star lights.
 export function nichijou(button: HTMLElement, icon: Element, lighting: boolean) {
   const { key, grip, unit } = mountKey(button, icon)
-  button.animate(Array.from({ length: 9 }, (_, i) => {
+  const shake = button.animate(Array.from({ length: 9 }, (_, i) => {
     const k = 1 - i / 8
     return { translate: i % 8 ? `${(i % 2 ? 1 : -1) * 2.4 * k}px ${(i % 3 - 1) * 1.6 * k}px` : '0 0' }
   }), { duration: 360, delay: blast })
-  tileScene(button, icon, puffGone + 20, (_, { w, h, x, y }) => {
+  const scene = tileScene(button, icon, puffGone + 20, (_, { w, h, x, y }) => {
     const size = Math.min(w, h)
     button.append(key)
     // The key slides out from behind the star along its shaft, overshoots a little and settles.
@@ -215,5 +215,9 @@ export function nichijou(button: HTMLElement, icon: Element, lighting: boolean) 
       explosion(ctx, boom)
       ctx.restore()
     }
+  })
+  scene?.finished.catch(() => {
+    shake.cancel()
+    key.remove()
   })
 }

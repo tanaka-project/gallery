@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 
-defineProps<{ menu?: boolean }>()
+defineProps<{ menu?: boolean; heart?: string }>()
 const maskId = useId()
 const fillId = useId()
 </script>
@@ -16,13 +16,15 @@ const fillId = useId()
       <rect x="2" y="7" width="15" height="15" rx="5.25" fill="currentColor" fill-opacity=".4"
         stroke="currentColor" :mask="`url(#${maskId})`" />
     </template>
+    <path v-if="heart" :d="heart" transform="translate(4 0) scale(.6265664)"
+      stroke="currentColor" stroke-width="2.66" fill="url(#tanaka-sunset-fill)" />
     <!-- Rotate the silhouette while the sunset stays vertical. Paint the full stroke last. -->
     <clipPath :id="fillId">
       <use class="star-turn" href="#favorite-shape" />
     </clipPath>
-    <rect class="star-fill" x="2" y="-1" width="24" height="24" fill="url(#tanaka-sunset-fill)"
+    <rect v-show="!heart" class="star-fill" x="2" y="-1" width="24" height="24" fill="url(#tanaka-sunset-fill)"
       :clip-path="`url(#${fillId})`" />
-    <use class="star-turn" href="#favorite-shape" stroke="currentColor" />
+    <use v-show="!heart" class="star-turn" href="#favorite-shape" stroke="currentColor" />
     <g transform="translate(14 10.82)">
       <path v-for="i in 6" :key="i" class="star-spark" opacity="0" stroke="none"
         :fill="i % 2 ? 'var(--g-top)' : 'var(--g-bot)'"

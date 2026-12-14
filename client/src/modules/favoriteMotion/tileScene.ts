@@ -44,6 +44,7 @@ export function tileScene(button: HTMLElement, icon: Element, duration: number,
     frame = requestAnimationFrame(tick)
   }
   tick()
+  return clock
 }
 
 // The favorite icon's own outline, centred on its visual middle. `unit` is pixels per viewBox unit,
