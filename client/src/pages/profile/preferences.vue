@@ -46,6 +46,35 @@ function cycleCards(icon: SVGSVGElement) {
 
 }
 
+function animateCapture(ball: Element) {
+  // Rolling without slipping: distance = radius × angle in radians.
+  const roll = (degrees: number, offset: number) => ({
+    transform: `translateX(${10 * degrees * Math.PI / 180}px) rotate(${degrees}deg)`,
+    offset, easing: 'ease-in-out'
+  })
+  const beat = 620
+  const button = ball.querySelector('circle')
+  for (const [index, direction] of [1, -1, 1].entries()) {
+    const timing = { duration: 420, delay: index * beat }
+    ball.animate([
+      roll(0, 0), roll(22 * direction, .28), roll(-12 * direction, .66), roll(0, 1)
+    ], timing)
+    button?.animate({ opacity: [0, 1, .7, 0] }, timing)
+  }
+
+  const click = 3 * beat
+  button?.animate({ opacity: [0, 1, 0] }, { delay: click, duration: 220 })
+  ball.parentElement?.querySelectorAll('.spark').forEach((star, index) => {
+    const x = (index - 1) * 11
+    const y = index === 1 ? -5 : 0
+    star.animate([
+      { transform: 'translate(12px, 3px) scale(0)', opacity: 0, easing: 'ease-out' },
+      { transform: `translate(${12 + x * .8}px, ${y}px) scale(1)`, opacity: 1, offset: .42 },
+      { transform: `translate(${12 + x}px, ${y - 2}px) scale(.25)`, opacity: 0 }
+    ], { delay: click + 80, duration: 480 })
+  })
+}
+
 function animatePreference(event: MouseEvent) {
   if (compact.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   const icon = (event.currentTarget as HTMLElement).querySelector('svg')
@@ -55,9 +84,11 @@ function animatePreference(event: MouseEvent) {
   const scan = icon.querySelector('.scan')
   const steam = icon.querySelector('.steam')
   const cards = icon.classList.contains('cards')
-  if (!grip && !profile && !scan && !steam && !cards) return
+  const ball = icon.querySelector('.ball')
+  if (!grip && !profile && !scan && !steam && !cards && !ball) return
   icon.getAnimations({ subtree: true }).forEach(animation => animation.cancel())
-  if (cards) cycleCards(icon)
+  if (ball) animateCapture(ball)
+  else if (cards) cycleCards(icon)
   else if (grip) {
     // The shaft runs diagonally through the midpoint between the two loops.
     const turn = (angle: number, offset: number, easing = 'ease-in-out') => ({
@@ -189,6 +220,14 @@ watch(selected, () => {
           </g>
           <use class="front-card" href="#school-id" />
         </svg>
+        <svg v-else-if="item.hash === '#offline'" class="icon capture" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <g class="ball">
+            <use href="#icon-preferences-data" />
+            <circle cx="12" cy="12" r="2.28" fill="currentColor" opacity="0" />
+          </g>
+          <path v-for="i in 3" :key="i" class="spark" fill="currentColor" opacity="0"
+            d="M0 -3 0.9 -0.9 3 0 0.9 0.9 0 3 -0.9 0.9 -3 0 -0.9 -0.9Z" />
+        </svg>
         <Icon v-else :name="item.icon" thickness="1.6" />
         {{ item.label }}
       </RouterLink>
@@ -233,7 +272,8 @@ nav {
 }
 .icon { width: 1.4rem; height: 1.4rem; }
 .fresh-steam { stroke-width: 1.5; transform-origin: 22px 22px; }
-.cards { overflow: visible; }
+.cards, .capture { overflow: visible; }
+.ball { transform-origin: 12px 12px; }
 .back-card { transform: translate(0, 4px) rotate(15deg); }
 .front-card, .back-card { transform-origin: 12px 10px; }
 .grip { transform-origin: 12.996px 11.076px; }
