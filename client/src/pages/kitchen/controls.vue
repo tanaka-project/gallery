@@ -19,6 +19,7 @@ import { ignite } from '@/modules/ignite'
 // unscoped block at the end mirrors the core rules for them.
 import { computed, provide, ref } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
+import FavoriteStudy from '@/devtools/favoriteStudy.vue'
 import MeterStudy from '@/devtools/meterStudy.vue'
 import KitchenSpec from '@/devtools/kitchenSpec.vue'
 import KitchenTarget from '@/devtools/kitchenTarget.vue'
@@ -369,6 +370,9 @@ const sections = [
             <button type="button" class="tile-action"><img :src="copyLinkIcon" alt="">Copy link</button>
             <button type="button" class="tile-action" disabled><img :src="boardIcon" alt="">Disabled</button>
           </div>
+        </KitchenSpec>
+        <KitchenSpec id="A2" name="Favorites · Activation" origin="component" wide>
+          <FavoriteStudy />
         </KitchenSpec>
         <KitchenSpec id="N1" name="Header navigation" origin="component" wide :where="['navigation.vue']">
           <Navigation />
