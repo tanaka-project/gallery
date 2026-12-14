@@ -1,3 +1,4 @@
+import { bocchi } from './bocchi'
 import { moonPrism } from './moonPrism'
 import { nullpo } from './nullpo'
 import { thirdImpact } from './thirdImpact'
@@ -16,7 +17,7 @@ import { ignite } from '@/modules/ignite'
 export const rarities = [
   { rank: 'N', rate: '75%', names: ['Classic', 'Twinkle', 'Orbit'] },
   { rank: 'R', rate: '20%', names: ['Draw', 'Bloom'] },
-  { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds', 'Nullpo'] },
+  { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds', 'Nullpo', 'Bocchi.exe'] },
   { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Nichijou', 'Endless Eight', 'Seizon Senryaku', 'Third Impact', 'Donuts', 'Moon Prism'] },
   { rank: 'UR', rate: '—', names: [] },
   { rank: 'Special', rate: 'Conditional', names: ['Reunion'] }
@@ -282,6 +283,10 @@ export function activate(button: HTMLElement, name: Variant) {
     case 'Thermoptic':
       reveal(1420, 480)
       thermoptic(button, svg, light)
+      break
+    case 'Bocchi.exe':
+      colorIn(1160, 290)
+      bocchi(button, svg)
       break
     case 'Nullpo':
       colorIn(600, 280)
