@@ -11,6 +11,8 @@ function buttons(name: Variant) {
   return samples.value!.querySelectorAll<HTMLElement>(`[data-variant="${name}"]`)
 }
 const pressed = ref(new Set<Variant>())
+const showWide = ref(false)
+const showNames = ref(true)
 onMounted(() => {
   if (location.hash === '#spec-A2') requestAnimationFrame(() => samples.value?.scrollIntoView({ block: 'start' }))
 })
@@ -46,36 +48,35 @@ function playAll() {
 
 <template>
   <div class="study">
+    <div class="options">
+      <label class="check"><input v-model="showWide" type="checkbox">Wide tiles</label>
+      <label class="check"><input v-model="showNames" type="checkbox">Names</label>
+    </div>
     <div ref="samples" class="samples" data-spotlight>
-      <div v-for="{ rank, rate, names } in rarities" :key="rank" class="tier" role="group" :aria-label="rank">
-        <div class="rank"><strong>{{ rank }}</strong><span>{{ rate }}</span></div>
-        <div v-if="rank === 'SSR'" class="scenes">
-          <div v-for="name in names" :key="name" class="frames">
-            <strong>{{ name }}</strong>
-            <button v-for="format in ['wide', 'square', 'tall']" :key="format" type="button"
-              class="tile-action" :class="format" :data-variant="name" :aria-label="name + ' ' + format"
-              :aria-pressed="pressed.has(name)" @click="toggle(name)">
-              <FavoriteStar />
-              <span>Favorite</span>
-            </button>
+      <section v-for="{ rank, rate, names } in rarities" :key="rank" class="tier" :data-rank="rank" :aria-label="rank">
+        <header class="rank"><strong>{{ rank }}</strong><span>{{ rate }}</span></header>
+        <div class="tiles">
+          <div v-for="name in names" :key="name" class="cell">
+            <div class="row">
+              <button v-for="format in showWide ? ['square', 'wide'] : ['square']" :key="format" type="button"
+                class="tile-action" :class="format" :data-variant="name"
+                :aria-label="showNames ? undefined : name + ' ' + format"
+                :aria-pressed="pressed.has(name)" @click="toggle(name)">
+                <svg v-if="name === 'ZING!'" class="favorite-star zing" viewBox="4 0 20 20" fill="none"
+                  stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path v-if="pressed.has(name)" :d="heartPath" transform="translate(4 0) scale(.6265664)"
+                    stroke-width="2.66" fill="url(#tanaka-sunset-fill)" />
+                  <use v-else class="star-turn" href="#favorite-shape" />
+                </svg>
+                <FavoriteStar v-else />
+                <span>Favorite</span>
+              </button>
+            </div>
+            <span v-if="showNames" class="name">{{ name }}</span>
           </div>
+          <span v-if="!names.length" class="empty">Unassigned</span>
         </div>
-        <div v-else class="tiles">
-          <button v-for="name in names" :key="name" type="button" class="tile-action"
-            :data-variant="name"
-            :aria-pressed="pressed.has(name)" @click="toggle(name)">
-            <svg v-if="name === 'ZING!'" class="favorite-star zing" viewBox="4 0 20 20" fill="none"
-              stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-              <path v-if="pressed.has(name)" :d="heartPath" transform="translate(4 0) scale(.6265664)"
-                stroke-width="2.66" fill="url(#tanaka-sunset-fill)" />
-              <use v-else class="star-turn" href="#favorite-shape" />
-            </svg>
-            <FavoriteStar v-else />
-            {{ name }}
-          </button>
-          <span v-if="!names.length">Unassigned</span>
-        </div>
-      </div>
+      </section>
     </div>
     <div class="actions">
       <button type="button" class="button button-s" @click="replayAll">Replay all</button>
@@ -89,34 +90,27 @@ function playAll() {
 .zing { width: 2rem; height: 2rem; overflow: visible; }
 .zing .star-turn { transform-origin: 14px 10.82px; }
 .study { width: min(100%, 53rem); container-type: inline-size; }
-.samples { scroll-margin-top: calc(var(--kc-bar-top) + 7rem); display: grid; gap: var(--space-2); }
-.tier { display: grid; grid-template-columns: 7rem 1fr; align-items: center; gap: var(--space-2); }
-.rank, .tiles { display: grid; gap: var(--space-1); text-align: left; }
-.rank strong { font-size: var(--type-body); }
-.tier :is(.rank, .tiles) span { font-size: var(--type-meta); color: hsl(var(--text-muted)); }
-.tiles { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--space-2); }
-.tiles span { grid-column: 1 / -1; align-self: center; }
-@container (max-width: 30rem) {
-  .tier { grid-template-columns: 1fr; }
-  .rank { display: flex; align-items: baseline; gap: var(--space-2); }
-  .tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
-  .tiles .tile-action:only-child { grid-column: 1 / -1; }
-  .samples { gap: var(--space-4); }
-}
-.scenes { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
-.frames {
+.options { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
+.samples { scroll-margin-top: calc(var(--kc-bar-top) + 7rem); display: grid; gap: var(--space-4); }
+/* Each rarity is its own sunken panel; the radius is the tile's plus the panel padding. */
+.tier {
+  --pad: var(--space-3);
   display: grid;
-  grid-template-columns: minmax(var(--size-tile), 1fr) repeat(2, var(--size-tile));
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 24rem;
+  gap: var(--space-3);
+  padding: var(--pad);
+  border-radius: calc(var(--radius-s) + var(--pad));
+  background: hsl(var(--surface-sunken));
+  text-align: left;
 }
-.frames strong { grid-column: 1 / -1; font-size: var(--type-meta); text-align: left; }
-.frames .tall { height: 6rem; }
-@container (max-width: 15rem) {
-  .frames { grid-template-columns: repeat(2, 1fr); }
-  .wide { grid-column: 1 / -1; }
-}
+.rank { display: flex; align-items: baseline; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid hsl(var(--line)); }
+.rank strong { font-size: var(--type-body); }
+.rank span, .empty { font-size: var(--type-meta); color: hsl(var(--text-muted)); }
+.tiles { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-3); }
+.cell { display: grid; gap: var(--space-1); justify-items: center; align-content: start; }
+.row { display: flex; gap: var(--space-2); }
+.wide { min-width: calc(var(--size-tile) * 2 + var(--space-2)); }
+/* The caption wraps to the tile's width instead of stretching the cell. */
+.name { width: 0; min-width: 100%; font-size: var(--type-meta); color: hsl(var(--text-muted)); text-align: center; overflow-wrap: anywhere; }
 .samples .tile-action[aria-pressed='true'] {
   --favorite-fade: 460ms ease-in-out var(--tint-delay, 140ms);
 }
