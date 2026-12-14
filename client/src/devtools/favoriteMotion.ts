@@ -278,8 +278,8 @@ export function activate(button: HTMLElement, name: Variant) {
       thermoptic(button, svg, light)
       break
     case 'Nichijou':
-      // The star lights with the blast and swells out of it.
-      reveal(blast + 20, 520, .4)
+      // Starting at full size keeps the star steady while the glint gathers.
+      reveal(blast + 20, 520)
       nichijou(button, svg, light)
       break
     case 'Twinkle Imagination':
