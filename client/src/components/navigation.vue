@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
+import { turnHem } from '@/modules/turnHem'
 import { useRouter, type RouteRecordNormalized } from 'vue-router'
 import { inject, computed } from 'vue'
 import { useUiStore } from '@/stores/ui'
@@ -9,6 +11,13 @@ const isMobile = inject(isMobileKey)
 const uiState = useUiStore()
 const authStore = useAuthStore()
 const router = useRouter()
+
+function activate(event: MouseEvent) {
+  uiState.close()
+  if (isMobile?.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+  const hem = (event.currentTarget as HTMLElement).querySelector<SVGSVGElement>('.posts-icon')
+  if (hem) turnHem(hem)
+}
 
 function getOrder(route: RouteRecordNormalized): number {
   const { meta } = route
@@ -53,10 +62,24 @@ const navigableRoutes = computed(() =>
           :data-tip="route.meta.title"
           :data-shortcut="'go-' + String(route.name)"
           :to="route.path"
-          @click="uiState.close"
+          @click="activate"
         >
           <div class="navigation-item-content">
-            <Icon
+            <svg v-if="route.meta.nav?.icon === 'page-posts'" class="icon posts-icon"
+              viewBox="0 0 24 24" fill="none" stroke-width="1.5" aria-hidden="true">
+              <use class="still" href="#icon-page-posts" />
+              <clipPath id="posts-window"><use href="#posts-frame" /></clipPath>
+              <g class="turn" opacity="0">
+                <g clip-path="url(#posts-window)" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+                  <path class="lining" />
+                  <path class="fabric" stroke="none" fill="currentColor" opacity=".4" />
+                  <path class="hem" />
+                  <path class="folds" />
+                </g>
+                <use href="#posts-frame" />
+              </g>
+            </svg>
+            <Icon v-else
               :name="route.meta!.nav!.icon"
               thickness="1.5"
             />
