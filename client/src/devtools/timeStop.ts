@@ -27,7 +27,7 @@ function knife(c: CanvasRenderingContext2D, length: number) {
 
 // The world inverts from the star outwards. Knives hang still until time moves again.
 export function timeStop(button: HTMLElement, icon: Element, lighting: boolean) {
-  tileScene(button, icon, 2300, (c, { w, h, x, y }) => {
+  tileScene(button, icon, 1950, (c, { w, h, x, y }) => {
     const size = Math.min(w, h)
     const radius = size * .4
     const reach = Math.hypot(Math.max(x, w - x), Math.max(y, h - y))
@@ -38,7 +38,7 @@ export function timeStop(button: HTMLElement, icon: Element, lighting: boolean) 
     const knives = Array.from({ length: 8 }, (_, i) => i * tau / 8 + .2)
 
     return (ctx, ms) => {
-      const fade = smooth(ms / 260) * smooth((2260 - ms) / 380)
+      const fade = smooth(ms / 260) * smooth((1900 - ms) / 360)
       ctx.clearRect(0, 0, w, h)
       ctx.globalAlpha = fade
       ctx.fillStyle = world
@@ -105,7 +105,7 @@ export function timeStop(button: HTMLElement, icon: Element, lighting: boolean) 
         ctx.restore()
       })
 
-      const burst = clamp((ms - hit) / 650)
+      const burst = clamp((ms - hit) / 380)
       if (!burst) return
       if (lighting) {
         ctx.globalAlpha = .75 * Math.sin(Math.PI * Math.min(1, burst * 3))

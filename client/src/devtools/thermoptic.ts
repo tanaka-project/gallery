@@ -6,7 +6,7 @@ const smooth = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 // A camouflaged shape walks through the rain. It shows only by bending the rain and grid behind it,
 // then shrinks onto the star and drops its camouflage in a glitch.
 export function thermoptic(button: HTMLElement, icon: Element, lighting: boolean) {
-  tileScene(button, icon, 2300, (c, { w, h, x, y }) => {
+  tileScene(button, icon, 1880, (c, { w, h, x, y }) => {
     const size = Math.min(w, h)
     const night = c.createLinearGradient(0, 0, 0, h)
     night.addColorStop(0, '#02121a')
@@ -19,7 +19,7 @@ export function thermoptic(button: HTMLElement, icon: Element, lighting: boolean
         hexes.push([col * cell * 1.5, (row + (col % 2 ? .5 : 0)) * cell * Math.sqrt(3)])
 
     return (ctx, ms) => {
-      const fade = smooth(ms / 260) * smooth((2260 - ms) / 400)
+      const fade = smooth(ms / 260) * smooth((1820 - ms) / 380)
       const walk = smooth((ms - 220) / 950)
       const shrink = smooth((ms - 1080) / 300)
       const decloak = smooth((ms - 1300) / 220)
@@ -93,7 +93,7 @@ export function thermoptic(button: HTMLElement, icon: Element, lighting: boolean
       }
 
       // A ripple of lit cells spreads from the star once the camouflage drops.
-      const wave = smooth((ms - 1330) / 520) * size * 1.4
+      const wave = smooth((ms - 1320) / 400) * size * 1.4
       if (wave > 0) {
         ctx.lineWidth = 1.2
         for (const [hx, hy] of hexes) {
@@ -111,7 +111,7 @@ export function thermoptic(button: HTMLElement, icon: Element, lighting: boolean
         }
       }
       if (lighting && decloak > 0) {
-        ctx.globalAlpha = fade * .7 * Math.sin(Math.PI * clamp((ms - 1300) / 600))
+        ctx.globalAlpha = fade * .7 * Math.sin(Math.PI * clamp((ms - 1300) / 450))
         const glow = ctx.createRadialGradient(x, y, 0, x, y, size * .5)
         glow.addColorStop(0, '#d9fff8')
         glow.addColorStop(1, '#4fe0c800')

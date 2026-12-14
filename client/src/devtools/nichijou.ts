@@ -17,7 +17,7 @@ function ember(t: number, alpha: number) {
 
 // A quiet sky, a polite sparkle, then a disproportionate mushroom cloud for one favorite.
 export function nichijou(button: HTMLElement, icon: Element, lighting: boolean) {
-  tileScene(button, icon, 2600, (c, { w, h, x, y }) => {
+  tileScene(button, icon, 2050, (c, { w, h, x, y }) => {
     const size = Math.min(w, h)
     const sky = c.createLinearGradient(0, 0, 0, h)
     sky.addColorStop(0, '#9fd8ff')
@@ -29,10 +29,10 @@ export function nichijou(button: HTMLElement, icon: Element, lighting: boolean) 
     }))
 
     return (ctx, ms) => {
-      const fade = smooth(ms / 240) * smooth((2560 - ms) / 520)
+      const fade = smooth(ms / 240) * smooth((1980 - ms) / 470)
       const boom = ms - blast
       const shake = boom > 0 ? size * .07 * Math.max(0, 1 - boom / 650) : 0
-      const settle = 1 - smooth((ms - 1480) / 520)
+      const settle = 1 - smooth((ms - 1320) / 440)
       ctx.clearRect(0, 0, w, h)
       ctx.save()
       ctx.globalAlpha = fade

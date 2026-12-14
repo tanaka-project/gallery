@@ -270,7 +270,7 @@ export function activate(button: HTMLElement, name: Variant) {
       itanoCircus(button, svg, light)
       break
     case 'Time Stop':
-      reveal(1500, 480)
+      reveal(1530, 470)
       timeStop(button, svg, light)
       break
     case 'Thermoptic':
@@ -279,7 +279,7 @@ export function activate(button: HTMLElement, name: Variant) {
       break
     case 'Nichijou':
       // An oversized blast for a deliberately small star.
-      reveal(2000, 420, .6)
+      reveal(1640, 420, .6)
       nichijou(button, svg, light)
       break
     case 'Twinkle Imagination':
