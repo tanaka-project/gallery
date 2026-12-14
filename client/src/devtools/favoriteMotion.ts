@@ -359,8 +359,8 @@ export function activate(button: HTMLElement, name: Variant) {
       lights.forEach((color, i) => {
         accent(color, trace(t => {
           const a = Math.PI * 2 * (i / 5 + t * .85)
-          const r = 17 * (1 - t ** 5)
-          return { transform: pose(Math.cos(a) * r, Math.sin(a) * r * .8, .36, t * 180),
+          const r = 13.6 * (1 - t ** 5)
+          return { transform: pose(Math.cos(a) * r, Math.sin(a) * r, .36, t * 180),
             opacity: Math.min(1, t * 6, (1 - t) * 6) }
         }), 930)
       })
