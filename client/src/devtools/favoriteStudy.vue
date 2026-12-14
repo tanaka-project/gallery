@@ -64,5 +64,8 @@ function playAll() {
 .samples { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
 @container (min-width: 26rem) { .samples { grid-template-columns: repeat(4, 1fr); } }
 @container (min-width: 52rem) { .samples { grid-template-columns: repeat(8, 1fr); } }
+.samples .tile-action[aria-pressed='true'] {
+  --favorite-fade: 460ms ease-in-out var(--tint-delay, 140ms);
+}
 .actions { display: flex; justify-content: center; gap: var(--space-2); margin-top: var(--space-4); }
 </style>
