@@ -114,10 +114,13 @@ async function submit() {
 // Sign-in offers passkeys two ways: in the email field's autofill, which
 // waits in the background, and with a button. A waiting autofill request is
 // renewed before the server's five-minute ceremony runs out, and stopped
-// before any other sign-in starts.
+// before any other sign-in starts. A request that fails is not retried at
+// once: the failure is quiet and the next try waits for the renewal, so an
+// offline or rate-limited endpoint is not hammered.
 const passkeys = ref(false)
 let autofill: AbortController | undefined
 let renewal: ReturnType<typeof setTimeout> | undefined
+let unmounted = false
 
 function stopAutofill() {
   clearTimeout(renewal)
@@ -126,18 +129,24 @@ function stopAutofill() {
 }
 
 async function offerAutofill() {
-  if (props.register || !await canAutofillPasskeys()) return
-  stopAutofill()
+  if (props.register || unmounted || autofill || !await canAutofillPasskeys() || unmounted || autofill) return
   const controller = autofill = new AbortController()
-  renewal = setTimeout(() => void offerAutofill(), 4 * 60_000)
+  renewal = setTimeout(() => {
+    stopAutofill()
+    void offerAutofill()
+  }, 4 * 60_000)
   try {
     if (!await signInWithPasskey(() => remember.value, { mediation: 'conditional', signal: controller.signal })) return
     stopAutofill()
     await signedIn()
   } catch (reason) {
     if (controller.signal.aborted || wasCancelled(reason)) return
+    clearTimeout(renewal)
+    renewal = setTimeout(() => {
+      stopAutofill()
+      void offerAutofill()
+    }, 4 * 60_000)
     error.value = reason instanceof Error ? reason.message : 'Could not sign in.'
-    void offerAutofill()
   }
 }
 
@@ -160,7 +169,10 @@ onMounted(async () => {
   passkeys.value = props.register ? await canCreatePasskeys() : await canUsePasskeys()
   void offerAutofill()
 })
-onBeforeUnmount(stopAutofill)
+onBeforeUnmount(() => {
+  unmounted = true
+  stopAutofill()
+})
 </script>
 
 <template>

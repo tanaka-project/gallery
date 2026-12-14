@@ -282,6 +282,7 @@ async function assert<T>(
   const passkeys = api()
   if (!passkeys) throw new Error('This browser cannot use passkeys.')
   const token = await csrf()
+  if (request.signal?.aborted) return undefined
   const options = await tanakaRequest<{ publicKey: JSONOptions }>(`${passkeysPath}/${kind}/options`, 'POST', undefined, token)
   const publicKey = askForPrf(passkeys.parseRequestOptionsFromJSON(options.publicKey))
   let picked: ReturnType<typeof read>
