@@ -1,11 +1,12 @@
 import { lightingEnabled, reduceMotion } from '@/modules/interfaceSettings'
+import { twinkle } from './twinkle'
 import { ignite } from '@/modules/ignite'
 
 export const rarities = [
   { rank: 'N', rate: '75%', names: ['Classic', 'Twinkle', 'Orbit'] },
   { rank: 'R', rate: '20%', names: ['Draw', 'Bloom'] },
-  { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate'] },
-  { rank: 'SSR', rate: '1%', names: ['Imagination'] },
+  { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds'] },
+  { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination'] },
   { rank: 'UR', rate: '—', names: [] },
   { rank: 'Special', rate: 'Conditional', names: ['Reunion'] }
 ] as const
@@ -255,7 +256,11 @@ export function activate(button: HTMLElement, name: Variant) {
       ], 1170)
       break
     }
-    case 'Imagination':
+    case 'Twinkle Imagination':
+      reveal(1640, 490)
+      twinkle(button, svg, lights, light)
+      break
+    case 'Star Seeds':
       reveal(800, 400)
       lights.forEach((color, i) => {
         accent(color, trace(t => {
