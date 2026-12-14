@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { heartPath } from './zing'
 import FavoriteStar from '@/components/favoriteStar.vue'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { ignite } from '@/modules/ignite'
@@ -63,7 +64,13 @@ function playAll() {
           <button v-for="name in names" :key="name" type="button" class="tile-action"
             :data-variant="name"
             :aria-pressed="pressed.has(name)" @click="toggle(name)">
-            <FavoriteStar />
+            <svg v-if="name === 'ZING!'" class="favorite-star zing" viewBox="4 0 20 20" fill="none"
+              stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path v-if="pressed.has(name)" :d="heartPath" transform="translate(4 0) scale(.6265664)"
+                stroke-width="2.66" fill="url(#tanaka-sunset-fill)" />
+              <use v-else class="star-turn" href="#favorite-shape" />
+            </svg>
+            <FavoriteStar v-else />
             {{ name }}
           </button>
           <span v-if="!names.length">Unassigned</span>
@@ -79,6 +86,8 @@ function playAll() {
 </template>
 
 <style scoped>
+.zing { width: 2rem; height: 2rem; overflow: visible; }
+.zing .star-turn { transform-origin: 14px 10.82px; }
 .study { width: min(100%, 53rem); container-type: inline-size; }
 .samples { scroll-margin-top: calc(var(--kc-bar-top) + 7rem); display: grid; gap: var(--space-2); }
 .tier { display: grid; grid-template-columns: 7rem 1fr; align-items: center; gap: var(--space-2); }
