@@ -29,7 +29,12 @@ export function activate(button: HTMLElement, name: typeof variants[number]) {
   const light = lightingEnabled()
   const ease = 'ease-in-out'
   function reveal(delay: number, duration: number, scale: number) {
-    fill.animate({ opacity: [0, 1] }, { delay, duration, fill: 'backwards' })
+    // The pressed state starts immediately, even when the accent lands much later.
+    fill.animate([
+      { opacity: 0 },
+      { opacity: .58, offset: .36 },
+      { opacity: 1 }
+    ], Math.min(650, delay + duration))
     svg.querySelectorAll('.star-turn').forEach(el => el.animate([
       { transform: pose(0, 0, scale) },
       { transform: pose(0, 0, 1.12), offset: .7 },
@@ -85,35 +90,59 @@ export function activate(button: HTMLElement, name: typeof variants[number]) {
       break
     }
     case 'Bloom':
-      reveal(320, 470, .05)
+      reveal(320, 470, 1)
       for (let i = 0; i < 5; i++) {
         const petal = document.createElementNS('http://www.w3.org/2000/svg', 'path')
         petal.setAttribute('d', 'M14 10.82 Q8 6 14 2 Q20 6 14 10.82Z')
-        petal.setAttribute('fill', 'url(#tanaka-sunset-fill)')
+        petal.setAttribute('fill', 'color-mix(in srgb, currentColor 56%, var(--g-top))')
         petal.style.transformOrigin = center
         svg.append(petal)
         const grow = (s: number, a: number) => pose(0, 0, s, 72 * i + a)
         const animation = petal.animate([
           { transform: grow(0, -40), opacity: 0 },
-          { transform: grow(1.15, 0), opacity: .94, offset: .62 },
+          { transform: grow(1.38, 0), opacity: .94, offset: .62 },
           { transform: grow(.6, 0), opacity: 0 }
         ], { duration: 640, easing: ease })
         animation.finished.then(() => petal.remove(), () => petal.remove())
       }
       break
     case 'Shooting star': {
-      const flight = (t: number) => pose(-17 * (1 - t) ** 3, -9 * Math.sin(Math.PI * t),
-        .35 + .65 * t + .25 * Math.sin(Math.PI * t), -72 * (1 - t))
-      svg.querySelectorAll('.star-turn').forEach(el => el.animate(trace(t => ({
-        transform: flight(t), opacity: Math.min(1, t * 5)
-      })), 650))
-      fill.animate({ opacity: [0, 1] }, 590)
-      if (light) sparks.forEach((spark, i) => {
-        spark.animate(trace(t => ({
-          transform: flight(t),
-          opacity: (1 - i * .13) * Math.sin(Math.PI * t)
-        })), { duration: 650, delay: 30 * (i + 1) })
-      })
+      reveal(480, 440, 1)
+      const flight = 570
+      const arc = 'M-10 5 Q6 -11 14 10.82'
+      const track = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      track.setAttribute('d', arc)
+      const length = track.getTotalLength()
+      const progress = (t: number) => t * (.45 + .55 * t)
+      if (light) {
+        for (const color of [pink, mint]) {
+          const trail = track.cloneNode() as SVGPathElement
+          if (color === mint) trail.setAttribute('d', 'M-10 5 Q6 -4 14 10.82')
+          trail.setAttribute('stroke', color)
+          trail.setAttribute('stroke-linecap', 'round')
+          trail.setAttribute('pathLength', '1')
+          trail.setAttribute('stroke-dasharray', '1 1')
+          svg.append(trail)
+          const animation = trail.animate(trace(t => ({
+            strokeDashoffset: String(1 - progress(t)),
+            opacity: Math.min(1, t * 5, (1 - t) * 4)
+          })), flight)
+          animation.finished.then(() => trail.remove(), () => trail.remove())
+        }
+        sparks.forEach((spark, i) => {
+          const ray = (r: number, size: number) => `rotate(${i * 60 + 15}deg) translateY(-${r}px) scale(${size})`
+          spark.animate([
+            { transform: ray(1, .2), opacity: 0 },
+            { transform: ray(9, 1), opacity: 1, offset: .38 },
+            { transform: ray(15, .1), opacity: 0 }
+          ], { duration: 450, delay: flight - 50, easing: 'ease-out' })
+        })
+      }
+      accent('currentColor', trace(t => {
+        const point = track.getPointAtLength(length * progress(t))
+        return { transform: pose(point.x - 14, point.y - 10.82, .38 + .18 * t, 144 * t),
+          opacity: Math.min(1, t * 6, (1 - t) * 10) }
+      }), flight)
       break
     }
     case 'Imagination':
@@ -128,7 +157,7 @@ export function activate(button: HTMLElement, name: typeof variants[number]) {
       })
       break
     case 'Reunion':
-      reveal(1160, 520, .1)
+      reveal(1160, 520, 1)
       for (const sign of [-1, 1]) {
         accent(sign === 1 ? mint : pink, trace(t => {
           const approach = Math.min(1, t / .42)
