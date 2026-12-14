@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" d="M12 2 3.5 5.5V11c0 5 4 9 8.5 11 4.5-2 8.5-6 8.5-11V5.5L12 2Z M8.5 11.5l2.5 2.5 4.5-5"/></svg>
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<use xlink:href="#stroke0_3466_277" fill="currentColor"/>
+<use xlink:href="#stroke0_3466_277" fill="currentColor"/>
+<use xlink:href="#stroke0_3466_277" fill="currentColor"/>
+<use xlink:href="#stroke0_3466_277" fill="currentColor"/>
+<use xlink:href="#stroke0_3466_277" fill="currentColor"/>
+<use xlink:href="#stroke1_3466_277" stroke="currentColor"/>
+<use xlink:href="#stroke1_3466_277" stroke="currentColor"/>
+<use xlink:href="#stroke1_3466_277" stroke="currentColor"/>
+<use xlink:href="#stroke1_3466_277" stroke="currentColor"/>
+<use xlink:href="#stroke1_3466_277" stroke="currentColor"/>
+<path d="M6.5 12L6.79289 11.7071C7.18342 11.3166 7.81658 11.3166 8.20711 11.7071L8.5 12" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
+<path d="M12.5 12L12.7929 11.7071C13.1834 11.3166 13.8166 11.3166 14.2071 11.7071L14.5 12" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
+<defs>
+<path id="stroke0_3466_277" d="M3.25 12C3.25 11.5858 2.91421 11.25 2.5 11.25C2.08579 11.25 1.75 11.5858 1.75 12H2.5H3.25ZM11.25 3.5C11.25 3.08579 10.9142 2.75 10.5 2.75C10.0858 2.75 9.75 3.08579 9.75 3.5H10.5H11.25ZM3.08152 9L2.38631 8.71859C2.29273 8.94978 2.3202 9.21237 2.4596 9.41919C2.599 9.62601 2.8321 9.75 3.08152 9.75V9ZM18.248 14V13.25H17.6666L17.5216 13.8131L18.248 14ZM10.5 20V19.25C6.49594 19.25 3.25 16.0041 3.25 12H2.5H1.75C1.75 16.8325 5.66751 20.75 10.5 20.75V20ZM10.5 4H11.25V3.5H10.5H9.75V4H10.5ZM3.08152 9L3.77672 9.28141C4.85279 6.62306 7.45856 4.75 10.5 4.75V4V3.25C6.82669 3.25 3.68379 5.51328 2.38631 8.71859L3.08152 9ZM18.248 14L17.5216 13.8131C16.7168 16.9402 13.8772 19.25 10.5 19.25V20V20.75C14.5782 20.75 18.003 17.9607 18.9743 14.1869L18.248 14ZM19 14V13.25H18.248V14V14.75H19V14ZM3.08152 9V9.75H17.9185V9V8.25H3.08152V9ZM17.9185 9V9.75H19V9V8.25H17.9185V9ZM10.5 4V4.75C13.5414 4.75 16.1472 6.62306 17.2233 9.28141L17.9185 9L18.6137 8.71859C17.3162 5.51328 14.1733 3.25 10.5 3.25V4ZM21.5 11.5H20.75C20.75 12.4665 19.9665 13.25 19 13.25V14V14.75C20.7949 14.75 22.25 13.2949 22.25 11.5H21.5ZM21.5 11.5H22.25C22.25 9.70507 20.7949 8.25 19 8.25V9V9.75C19.9665 9.75 20.75 10.5335 20.75 11.5H21.5Z"/>
+<path id="stroke1_3466_277" d="M10.5 17C11.9382 17 13.2584 16.4607 14.0251 15.468C14.4266 14.9483 13.9524 14.3091 13.2957 14.3091H7.89661C7.23993 14.3091 6.75993 14.9483 7.1452 15.4801C7.85877 16.465 9.0676 17 10.5 17Z" stroke-width="1.5" stroke-linecap="round"/>
+</defs>
+</svg>

@@ -955,7 +955,7 @@ Step 9 of [security.md](security.md); TOTP (step 8) is deferred.
 **Implemented.** Preferences › Account & security › Account. "Remove" the
 login password once a passkey signs in and opens board accounts; the server
 refuses otherwise and says why. Removal signs other devices out and keeps
-this one signed in. In Vault › Vault security, set or change the vault password, which only opens
+this one signed in. In Board connections › Vault security, set or change the vault password, which only opens
 board accounts. A passkey that alone opens the vault cannot be removed.
 
 **Verified.** `go test ./...` on the Neon `dev` branch

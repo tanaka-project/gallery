@@ -18,10 +18,10 @@ export function useSettingsPath() {
 export const sections = [
   { hash: '#interface', label: 'Interface', icon: 'preferences-interface' },
   { hash: '#controls', label: 'Controls', icon: 'preferences-controls' },
-  { hash: '#viewer', label: 'Post viewer', icon: 'page-posts' },
+  { hash: '#viewer', label: 'Post viewer', icon: 'preferences-viewer' },
   { hash: '#content', label: 'Content & filters', icon: 'preferences-content' },
-  { hash: '#boards', label: 'Vault', icon: 'page-boards' },
-  { hash: '#offline', label: 'Data & storage', icon: 'page-storage' },
+  { hash: '#boards', label: 'Board connections', icon: 'preferences-boards' },
+  { hash: '#offline', label: 'Data & storage', icon: 'preferences-data' },
   { hash: '#privacy', label: 'Privacy', icon: 'preferences-privacy' },
   { hash: '#account', label: 'Account & security', icon: 'preferences-account' }
 ]

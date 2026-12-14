@@ -188,7 +188,7 @@ function importedText(count: number) {
 <template>
     <section id="boards" aria-labelledby="boards-title">
       <div class="page-title-row">
-        <h2 id="boards-title" class="section-title">Vault</h2>
+        <h2 id="boards-title" class="section-title">Board connections</h2>
         <button class="button button-primary button-m" :disabled="!!busy" @click="openDialog">Add board</button>
       </div>
       <ul v-if="boards.length" class="list board-list">
