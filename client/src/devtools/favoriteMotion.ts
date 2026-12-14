@@ -1,6 +1,6 @@
 import { bladeWorks } from './bladeWorks'
 import { itanoCircus } from './itanoCircus'
-import { blast, nichijou } from './nichijou'
+import { lit, nichijou } from './nichijou'
 import { thermoptic } from './thermoptic'
 import { timeStop } from './timeStop'
 import { lightingEnabled, reduceMotion } from '@/modules/interfaceSettings'
@@ -278,8 +278,8 @@ export function activate(button: HTMLElement, name: Variant) {
       thermoptic(button, svg, light)
       break
     case 'Nichijou':
-      // Starting at full size keeps the star steady while the glint gathers.
-      reveal(blast + 20, 520)
+      // The star stays dark through the blast and the pause after it.
+      reveal(lit, 460)
       nichijou(button, svg, light)
       break
     case 'Twinkle Imagination':
