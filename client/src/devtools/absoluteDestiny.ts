@@ -30,9 +30,12 @@ export function absoluteDestiny(button: HTMLElement, icon: Element) {
       c.lineWidth = 2
       c.strokeStyle = pink
       c.stroke()
+      // The thorn points up, while canvas arcs start on the positive x axis.
+      c.rotate(Math.PI / 2)
       for (let i = 0; i < 8; i++) {
         c.rotate(tau / 8)
-        if (draw >= (i + 1) / 8) {
+        const position = (i + 1) / 8
+        if (position <= draw && position > scatter) {
           c.fillStyle = pink
           c.fill(thorn)
         }
