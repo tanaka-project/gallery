@@ -1,3 +1,5 @@
+import { absoluteDestiny } from './absoluteDestiny'
+import { haruka } from './haruka'
 import { sandevistan } from './sandevistan'
 import { zing } from './zing'
 import { tanakaDesu, harapeko } from './tanaka'
@@ -21,7 +23,7 @@ import { ignite } from '@/modules/ignite'
 export const rarities = [
   { rank: 'N', rate: '75%', names: ['Classic', 'Twinkle', 'Orbit'] },
   { rank: 'R', rate: '20%', names: ['Draw', 'Bloom'] },
-  { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds', 'Nullpo', 'Bocchi.exe', 'Haruhikage', 'Tanaka desu!', 'Harapeko', 'Sandevistan', 'ZING!'] },
+  { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds', 'Nullpo', 'Bocchi.exe', 'Haruhikage', 'Tanaka desu!', 'Harapeko', 'Sandevistan', 'ZING!', 'Absolute Destiny', 'Haruka'] },
   { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Nichijou', 'Endless Eight', 'Seizon Senryaku', 'Third Impact', 'Donuts', 'Moon Prism'] },
   { rank: 'UR', rate: '—', names: [] },
   { rank: 'Special', rate: 'Conditional', names: ['Reunion'] }
@@ -287,6 +289,14 @@ export function activate(button: HTMLElement, name: Variant) {
     case 'Thermoptic':
       reveal(1420, 480)
       thermoptic(button, svg, light)
+      break
+    case 'Absolute Destiny':
+      colorIn(1050, 420)
+      absoluteDestiny(button, svg)
+      break
+    case 'Haruka':
+      colorIn(1210, 320)
+      haruka(button, svg)
       break
     case 'Sandevistan':
       reveal(1000, 360)
