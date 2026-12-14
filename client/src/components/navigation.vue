@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reduceMotion } from '@/modules/interfaceSettings'
+import { flipAlbum } from '@/modules/flipAlbum'
 import { turnHem } from '@/modules/turnHem'
 import { useRouter, type RouteRecordNormalized } from 'vue-router'
 import { inject, computed } from 'vue'
@@ -15,8 +16,9 @@ const router = useRouter()
 function activate(event: MouseEvent) {
   uiState.close()
   if (isMobile?.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
-  const hem = (event.currentTarget as HTMLElement).querySelector<SVGSVGElement>('.posts-icon')
-  if (hem) turnHem(hem)
+  const icon = (event.currentTarget as HTMLElement).querySelector('svg')
+  if (icon?.classList.contains('posts-icon')) turnHem(icon)
+  if (icon?.classList.contains('album-icon')) flipAlbum(icon)
 }
 
 function getOrder(route: RouteRecordNormalized): number {
@@ -79,6 +81,30 @@ const navigableRoutes = computed(() =>
                 <use href="#posts-frame" />
               </g>
             </svg>
+            <svg v-else-if="route.meta.nav?.icon === 'page-albums'" class="icon album-icon"
+              viewBox="0 0 24 24" fill="none" stroke-width="1.5" aria-hidden="true">
+              <defs>
+                <path id="album-cover" d="M3.5 17.85V7C3.5 3 4.5 2 8.5 2H15.5C19.5 2 20.5 3 20.5 7V15H6.35C4.78 15 3.5 16.28 3.5 17.85Z" />
+                <mask id="album-opening" maskUnits="userSpaceOnUse" x="-4" y="-16" width="40" height="44">
+                  <rect x="-4" y="-16" width="40" height="44" fill="white" />
+                  <use class="cover" href="#album-cover" fill="black" />
+                </mask>
+                <mask id="album-pages" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+                  <rect width="24" height="24" fill="white" />
+                  <rect class="photo" opacity="0" x="-4.5" y="-10.5" width="9" height="10" fill="black" />
+                </mask>
+              </defs>
+              <g mask="url(#album-opening)">
+                <use href="#album-block" mask="url(#album-pages)" />
+                <path class="photo" opacity="0" fill="currentColor" fill-rule="evenodd"
+                  d="M-5 -11H5V0H-5ZM-3.5 -9.5H3.5V-3H-3.5Z" />
+              </g>
+              <g class="cover">
+                <use href="#album-cover" stroke="currentColor" stroke-linejoin="round" />
+                <path d="M11 2L14.5 15M12 7.5L4 9.5" stroke="currentColor" stroke-linecap="round" />
+              </g>
+              <use href="#album-edge" />
+            </svg>
             <Icon v-else
               :name="route.meta!.nav!.icon"
               thickness="1.5"
@@ -110,6 +136,9 @@ const navigableRoutes = computed(() =>
 </template>
 
 <style scoped>
+.album-icon { overflow: visible; }
+.cover { transform-origin: 3.5px 15px; }
+
 .navigation-list {
   position: relative;
   margin: 0;
