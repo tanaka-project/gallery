@@ -34,7 +34,8 @@ function animatePreference(event: MouseEvent) {
   if (!icon) return
   const grip = icon.querySelector('.grip')
   const profile = icon.querySelector('.profile')
-  if (!grip && !profile) return
+  const scan = icon.querySelector('.scan')
+  if (!grip && !profile && !scan) return
   icon.getAnimations({ subtree: true }).forEach(animation => animation.cancel())
   if (grip) {
     // The shaft runs diagonally through the midpoint between the two loops.
@@ -45,6 +46,19 @@ function animatePreference(event: MouseEvent) {
       turn(0, 0), turn(-24, 0.13), turn(194, 0.41), turn(180, 0.49),
       turn(180, 0.54), turn(380, 0.84), turn(354, 0.93), turn(360, 1)
     ], 1640)
+  } else if (scan) {
+    const duration = 1600
+    scan.animate([
+      { opacity: 0, transform: 'translateY(7px)' },
+      { opacity: 1, transform: 'translateY(8px)', offset: .15 },
+      { opacity: 1, transform: 'translateY(18px)', offset: .7 },
+      { opacity: 0, transform: 'translateY(20px)', offset: .76 },
+      { opacity: 0, transform: 'translateY(20px)' }
+    ], duration)
+    icon.querySelector('.lens-light')?.animate([
+      { opacity: 0 }, { opacity: .2, offset: .15 }, { opacity: .08, offset: .72 },
+      { opacity: .75, offset: .8 }, { opacity: 0 }
+    ], duration)
   } else if (profile) {
     const close = 300
     const swipe = 660
@@ -98,6 +112,13 @@ watch(selected, () => {
             </g>
           </g>
           <use class="profile" href="#interface-profile" />
+        </svg>
+        <svg v-else-if="item.hash === '#viewer'" class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <use href="#icon-preferences-viewer" />
+          <g mask="url(#viewer-lens-mask)">
+            <rect class="lens-light" width="24" height="24" fill="currentColor" opacity="0" />
+            <path class="scan" d="M1 0H17" stroke="currentColor" stroke-width="1.5" opacity="0" />
+          </g>
         </svg>
         <Icon v-else :name="item.icon" thickness="1.6" />
         {{ item.label }}
