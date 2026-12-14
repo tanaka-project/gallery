@@ -5,8 +5,8 @@ const tau = Math.PI * 2
 const smooth = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 
 // Wind the key, blow up, leave a small cloud, wait, then light the star.
-const winding = 1400
-const blast = winding + 40
+const entrance = 260, winding = 1400
+const blast = entrance + winding + 40
 const puffOut = blast + 970, puffGone = blast + 1080
 export const lit = blast + 1400
 
@@ -65,12 +65,12 @@ function mountKey(button: HTMLElement, icon: Element) {
   const tipY = star.top - tile.top + star.height * .42
   key.style.cssText = `position:absolute;left:${tipX - 5.39 * unit}px;top:${tipY - 18.68 * unit}px;`
     + `width:${star.width}px;height:${star.width}px;overflow:visible;z-index:-1;pointer-events:none`
-  return { key, grip }
+  return { key, grip, unit }
 }
 
 // A wind-up key, an absurd cel-shaded explosion and an awkward pause before the star lights.
 export function nichijou(button: HTMLElement, icon: Element, lighting: boolean) {
-  const { key, grip } = mountKey(button, icon)
+  const { key, grip, unit } = mountKey(button, icon)
   button.animate(Array.from({ length: 9 }, (_, i) => {
     const k = 1 - i / 8
     return { translate: i % 8 ? `${(i % 2 ? 1 : -1) * 2.4 * k}px ${(i % 3 - 1) * 1.6 * k}px` : '0 0' }
@@ -78,7 +78,14 @@ export function nichijou(button: HTMLElement, icon: Element, lighting: boolean) 
   tileScene(button, icon, puffGone + 20, (_, { w, h, x, y }) => {
     const size = Math.min(w, h)
     button.append(key)
-    windKey(grip, winding)
+    // The key slides out from behind the star along its shaft, overshoots a little and settles.
+    const along = (k: number) => `translate(${k * unit}px, ${-k * unit}px)`
+    key.animate([
+      { transform: `${along(-6)} scale(.7)`, opacity: 0 },
+      { transform: `${along(.7)} scale(1.04)`, opacity: 1, offset: .65 },
+      { transform: 'none', opacity: 1 }
+    ], { duration: entrance, easing: 'ease-out' })
+    windKey(grip, winding, entrance)
     // The blast throws the key up and away, still turning.
     const throwKey = key.animate(Array.from({ length: 13 }, (_, i) => {
       const t = i / 12
