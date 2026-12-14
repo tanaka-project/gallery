@@ -6,6 +6,7 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { preferenceSection, sections } from '@/modules/settingsNavigation'
 import { computed, defineAsyncComponent, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -24,6 +25,26 @@ const route = useRoute()
 const compact = useMediaQuery('(max-width: 1024px)')
 const selected = computed(() => preferenceSection(route.hash))
 const current = computed(() => selected.value ?? sections[0])
+
+function animatePreference(event: MouseEvent) {
+  if (compact.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+  const icon = (event.currentTarget as HTMLElement).querySelector('svg')
+  if (!icon) return
+  const grip = icon.querySelector('.grip')
+  if (!grip) return
+  icon.getAnimations({ subtree: true }).forEach(animation => animation.cancel())
+  if (grip) {
+    // The shaft runs diagonally through the midpoint between the two loops.
+    const turn = (angle: number, offset: number, easing = 'ease-in-out') => ({
+      transform: `rotate3d(1, -1, 0, ${angle}deg)`, offset, easing
+    })
+    grip.animate([
+      turn(0, 0), turn(-24, 0.13), turn(194, 0.41), turn(180, 0.49),
+      turn(180, 0.54), turn(380, 0.84), turn(354, 0.93), turn(360, 1)
+    ], 1640)
+  }
+}
+
 watch(selected, () => {
   if (compact.value) window.scrollTo({ top: 0, behavior: 'instant' })
 })
@@ -36,9 +57,14 @@ watch(selected, () => {
     </header>
     <nav v-if="!compact || !selected" v-thumb:sun-start="'[aria-current]'" aria-label="Preferences" data-spotlight>
       <RouterLink v-for="item in sections" :key="item.hash" class="nav-link" active-class="" exact-active-class=""
+        @click="animatePreference"
         :to="{ name: 'profile/preference', hash: item.hash }"
         :aria-current="!compact && current === item ? 'location' : undefined">
-        <Icon :name="item.icon" thickness="1.6" />
+        <svg v-if="item.hash === '#controls'" class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <use href="#controls-shaft" />
+          <use class="grip" href="#controls-grip" />
+        </svg>
+        <Icon v-else :name="item.icon" thickness="1.6" />
         {{ item.label }}
       </RouterLink>
     </nav>
@@ -81,6 +107,7 @@ nav {
   border-radius: 999px;
 }
 .icon { width: 1.4rem; height: 1.4rem; }
+.grip { transform-origin: 12.996px 11.076px; }
 /* The sun identifies the section beside the menu. Keep its heading for
    screen readers and leave nested dialog and card headings visible. */
 @media (width > 1024px) {
