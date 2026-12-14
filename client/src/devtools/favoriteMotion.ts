@@ -1,4 +1,8 @@
 import { bladeWorks } from './bladeWorks'
+import { itanoCircus } from './itanoCircus'
+import { nichijou } from './nichijou'
+import { thermoptic } from './thermoptic'
+import { timeStop } from './timeStop'
 import { lightingEnabled, reduceMotion } from '@/modules/interfaceSettings'
 import { twinkle } from './twinkle'
 import { ignite } from '@/modules/ignite'
@@ -7,7 +11,7 @@ export const rarities = [
   { rank: 'N', rate: '75%', names: ['Classic', 'Twinkle', 'Orbit'] },
   { rank: 'R', rate: '20%', names: ['Draw', 'Bloom'] },
   { rank: 'SR', rate: '4%', names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds'] },
-  { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works'] },
+  { rank: 'SSR', rate: '1%', names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Nichijou'] },
   { rank: 'UR', rate: '—', names: [] },
   { rank: 'Special', rate: 'Conditional', names: ['Reunion'] }
 ] as const
@@ -260,6 +264,23 @@ export function activate(button: HTMLElement, name: Variant) {
     case 'Unlimited Blade Works':
       reveal(1770, 480)
       bladeWorks(button, svg, light)
+      break
+    case 'Itano Circus':
+      reveal(1560, 480)
+      itanoCircus(button, svg, light)
+      break
+    case 'Time Stop':
+      reveal(1500, 480)
+      timeStop(button, svg, light)
+      break
+    case 'Thermoptic':
+      reveal(1420, 480)
+      thermoptic(button, svg, light)
+      break
+    case 'Nichijou':
+      // An oversized blast for a deliberately small star.
+      reveal(2000, 420, .6)
+      nichijou(button, svg, light)
       break
     case 'Twinkle Imagination':
       reveal(1640, 490)
