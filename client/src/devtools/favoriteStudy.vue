@@ -3,41 +3,44 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import FavoriteStar from '@/components/favoriteStar.vue'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { ignite } from '@/modules/ignite'
-import { variants, activate } from './favoriteMotion'
+import { rarities, activate, type Variant } from './favoriteMotion'
 
 const samples = ref<HTMLElement>()
-const pressed = ref(variants.map(() => false))
+const buttons = new Map<Variant, HTMLElement>()
+const pressed = ref(new Set<Variant>())
 onMounted(() => {
-  if (location.hash === '#spec-A2') samples.value?.scrollIntoView({ block: 'center' })
+  if (location.hash === '#spec-A2') requestAnimationFrame(() => samples.value?.scrollIntoView({ block: 'start' }))
 })
 
 let replay: number | undefined
 onBeforeUnmount(() => window.clearTimeout(replay))
 
-function toggle(button: HTMLElement, i: number) {
+function toggle(name: Variant) {
   window.clearTimeout(replay)
-  pressed.value[i] = !pressed.value[i]
-  if (pressed.value[i]) activate(button, variants[i])
-  else ignite(button, false)
+  const button = buttons.get(name)!
+  if (pressed.value.delete(name)) ignite(button, false)
+  else {
+    pressed.value.add(name)
+    activate(button, name)
+  }
 }
 
 function reset() {
   window.clearTimeout(replay)
-  samples.value?.querySelectorAll('button').forEach((button, i) => {
-    if (pressed.value[i]) toggle(button, i)
-  })
+  pressed.value.forEach(name => ignite(buttons.get(name), false))
+  pressed.value.clear()
 }
 
 function replayAll() {
-  if (!pressed.value.some(Boolean) || reduceMotion()) return playAll()
+  if (!pressed.value.size || reduceMotion()) return playAll()
   reset()
   replay = window.setTimeout(playAll, 350)
 }
 
 function playAll() {
-  samples.value?.querySelectorAll('button').forEach((button, i) => {
-    pressed.value[i] = true
-    activate(button, variants[i])
+  buttons.forEach((button, name) => {
+    pressed.value.add(name)
+    activate(button, name)
   })
 }
 </script>
@@ -45,25 +48,43 @@ function playAll() {
 <template>
   <div class="study">
     <div ref="samples" class="samples" data-spotlight>
-      <button v-for="(name, i) in variants" :key="name" type="button" class="tile-action"
-        :aria-pressed="pressed[i]" @click="toggle($event.currentTarget as HTMLElement, i)">
-        <FavoriteStar />
-        {{ name }}
-      </button>
+      <div v-for="{ rank, rate, names } in rarities" :key="rank" class="tier" role="group" :aria-label="rank">
+        <div class="rank"><strong>{{ rank }}</strong><span>{{ rate }}</span></div>
+        <div class="tiles">
+          <button v-for="name in names" :key="name" type="button" class="tile-action"
+            :ref="el => { if (el) buttons.set(name, el as HTMLElement) }"
+            :aria-pressed="pressed.has(name)" @click="toggle(name)">
+            <FavoriteStar />
+            {{ name }}
+          </button>
+          <span v-if="!names.length">Unassigned</span>
+        </div>
+      </div>
     </div>
     <div class="actions">
       <button type="button" class="button button-s" @click="replayAll">Replay all</button>
-      <button type="button" class="button button-s" :disabled="!pressed.some(Boolean)"
+      <button type="button" class="button button-s" :disabled="!pressed.size"
         @click="reset">Reset</button>
     </div>
   </div>
 </template>
 
 <style scoped>
-.study { width: 100%; container-type: inline-size; }
-.samples { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
-@container (min-width: 26rem) { .samples { grid-template-columns: repeat(4, 1fr); } }
-@container (min-width: 52rem) { .samples { grid-template-columns: repeat(8, 1fr); } }
+.study { width: min(100%, 36rem); container-type: inline-size; }
+.samples { scroll-margin-top: calc(var(--kc-bar-top) + 7rem); display: grid; gap: var(--space-2); }
+.tier { display: grid; grid-template-columns: 7rem 1fr; align-items: center; gap: var(--space-2); }
+.rank, .tiles { display: grid; gap: var(--space-1); text-align: left; }
+.rank strong { font-size: var(--type-body); }
+.tier span { font-size: var(--type-meta); color: hsl(var(--text-muted)); }
+.tiles { grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.tiles span { grid-column: 1 / -1; align-self: center; }
+@container (max-width: 30rem) {
+  .tier { grid-template-columns: 1fr; }
+  .rank { display: flex; align-items: baseline; gap: var(--space-2); }
+  .tiles { grid-template-columns: repeat(auto-fit, minmax(var(--size-tile), 1fr)); }
+  .tiles .tile-action:only-child { grid-column: 1 / -1; }
+  .samples { gap: var(--space-4); }
+}
 .samples .tile-action[aria-pressed='true'] {
   --favorite-fade: 460ms ease-in-out var(--tint-delay, 140ms);
 }

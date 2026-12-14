@@ -1,7 +1,16 @@
 import { lightingEnabled, reduceMotion } from '@/modules/interfaceSettings'
 import { ignite } from '@/modules/ignite'
 
-export const variants = ['Classic', 'Twinkle', 'Orbit', 'Draw', 'Bloom', 'Shooting star', 'Imagination', 'Reunion'] as const
+export const rarities = [
+  { rank: 'N', rate: '75%', names: ['Classic', 'Twinkle', 'Orbit'] },
+  { rank: 'R', rate: '20%', names: ['Draw', 'Bloom'] },
+  { rank: 'SR', rate: '4%', names: ['Shooting star'] },
+  { rank: 'SSR', rate: '1%', names: ['Imagination'] },
+  { rank: 'UR', rate: '—', names: [] },
+  { rank: 'Special', rate: 'Conditional', names: ['Reunion'] }
+] as const
+export type Variant = typeof rarities[number]['names'][number]
+
 const pink = '#ff74af'
 const mint = '#48daca'
 const lights = [pink, mint, '#ffcb47', '#b795ff', '#67afff']
@@ -15,7 +24,7 @@ function trace(frame: (t: number) => Keyframe) {
   return Array.from({ length: 49 }, (_, i) => frame(i / 48))
 }
 
-export function activate(button: HTMLElement, name: typeof variants[number]) {
+export function activate(button: HTMLElement, name: Variant) {
   if (name === 'Classic') return ignite(button, true)
   const svg = button.querySelector('svg.favorite-star')!
   svg.getAnimations({ subtree: true }).forEach(a => {
