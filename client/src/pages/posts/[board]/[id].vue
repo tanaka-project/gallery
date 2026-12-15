@@ -24,7 +24,7 @@ import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
 import { isUgoira, playableFile, stillFile, videoStill } from '@/modules/postMedia'
-import { vUgoira } from '@/directives/ugoira'
+import StageVideo from '@/components/stageVideo.vue'
 import { ambientGlow, whenIdle } from '@/modules/ambient'
 import { usePinchZoom } from '@/modules/pinchZoom'
 import { dialLayout, readoutOf } from '@/components/zoomDial.vue'
@@ -67,7 +67,7 @@ const actionBlocks = ref<InstanceType<typeof PostInfoActions>[]>([])
 const shortcutAlbum = ref<InstanceType<typeof AddToAlbum>>()
 const inDetails = ref(false)
 const mediaImage = ref<HTMLImageElement>()
-const mediaVideo = ref<HTMLVideoElement>()
+const stageVideo = ref<InstanceType<typeof StageVideo>>()
 const mediaMessage = ref<{ $el: HTMLElement }>()
 const sharp = ref<string>()
 const shareResult = ref('')
@@ -137,26 +137,15 @@ const video = computed(() => Boolean(playable.value))
 const ugoira = computed(() => Boolean(post.value && isUgoira(post.value.files)))
 const poster = computed(() => post.value && video.value ? videoStill(post.value) : undefined)
 // Danbooru tags a clip made to repeat; it loops like an ugoira, with its sound.
-// An ugoira loops through v-ugoira instead of `loop`, which its WebM breaks.
 const looping = computed(() => ugoira.value || Boolean(post.value?.tags.all.includes('looping_animation')))
 // The player takes the post's shape from the start, so it neither starts at the
 // browser's default size nor grows once the video's own size is known.
-const videoShape = computed(() => {
+const videoShape = computed<Record<string, string>>(() => {
   const { width, height } = post.value?.dimensions ?? {}
-  return width && height ? { '--video-ratio': `${width / height}` } : {}
+  const shape: Record<string, string> = {}
+  if (width && height) shape['--video-ratio'] = `${width / height}`
+  return shape
 })
-// The volume and mute of the last video heard carry over to the next one. An
-// ugoira has no sound and stays muted.
-const videoSound = useLocalStorage('tanaka-video-sound', { volume: 1, muted: false })
-watch(mediaVideo, (element) => {
-  if (!element || ugoira.value) return
-  element.volume = videoSound.value.volume
-  element.muted = videoSound.value.muted
-})
-function rememberSound(event: Event) {
-  const element = event.currentTarget as HTMLVideoElement
-  if (!ugoira.value) videoSound.value = { volume: element.volume, muted: element.muted }
-}
 const image = computed(() => post.value ? stillFile(post.value.files) : undefined)
 // v shows the sample again over a loaded original, until pressed again.
 const preferSample = ref(false)
@@ -603,9 +592,9 @@ function startSwipe(event: TouchEvent) {
     caught,
     x: finger.clientX,
     y: finger.clientY,
-    onControl: Boolean(target?.closest('button, a, input, select, textarea, video')),
+    onControl: Boolean(target?.closest('button, a, input, select, textarea, [role=slider]')),
     canPull: Boolean(controls.value.pull && !video.value && (mediaImage.value || mediaMessage.value) &&
-      !target?.closest('button, a, video') && (sticky || window.scrollY <= 1)),
+      !target?.closest('button, a, [role=slider], .stage-video') && (sticky || window.scrollY <= 1)),
     last: { y: finger.clientY, time: event.timeStamp },
     speed: 0,
     vx: 0,
@@ -771,7 +760,7 @@ let sliding = false
 // While the route changes under a finished slide nothing may be caught.
 let committing = false
 // What the stage shows now: the picture, the video, or the "unavailable" mark.
-const mainElement = (): HTMLElement | undefined => mediaImage.value ?? mediaVideo.value ?? mediaMessage.value?.$el
+const mainElement = (): HTMLElement | undefined => mediaImage.value ?? stageVideo.value?.root ?? mediaMessage.value?.$el
 const ghostElements = () => Array.from(stage.value?.querySelectorAll<HTMLElement>(':scope > .stage-ghost') ?? [])
 function paint(x: number) {
   slideX = x
@@ -1194,6 +1183,9 @@ useShortcuts({
   'post-zoom-in': { when: ready, run: () => zoomStep(1.5) },
   'post-zoom-out': { when: ready, run: () => zoomStep(1 / 1.5) },
   'post-fit': { when: ready, run: () => zoom.reset(true) },
+  // Space keeps its own job on a focused button or slider.
+  'post-play': { when: () => Boolean(stageVideo.value), run: (event) => { if (event.key === ' ' && (event.target as Element | null)?.closest?.('button, a, [role=slider]')) return false; stageVideo.value?.toggle() } },
+  'post-mute': { when: () => Boolean(stageVideo.value), run: () => stageVideo.value?.toggleMute() },
   'post-info': { when: ready, run: focusInfo },
   'post-tags': { when: ready, run: focusTags },
   'post-link': { when: ready, run: share },
@@ -1292,8 +1284,21 @@ useShortcuts({
           size="3.5rem"
           message="Media unavailable."
         />
-        <!-- Keyed by its file: a new element for each post, so iOS never carries the last one's playing controls over. -->
-        <video v-else-if="video" :key="playable" ref="mediaVideo" :src="playable" :referrerpolicy="mediaReferrer(playable)" :poster="poster" :loop="looping && !ugoira" :muted="ugoira" v-ugoira="ugoira" :autoplay="ugoira && !reduceMotion()" :class="{ 'is-shaped': '--video-ratio' in videoShape }" :style="{ viewTransitionName: transitionName, ...videoShape }" controls playsinline preload="metadata" @volumechange="rememberSound" @error="mediaFailed = true" />
+        <!-- Keyed by its file: a new player for each post, so no state carries over. -->
+        <StageVideo
+          v-else-if="video && playable"
+          :key="playable"
+          ref="stageVideo"
+          :src="playable"
+          :referrer="mediaReferrer(playable)"
+          :poster="poster"
+          :ugoira="ugoira"
+          :loop="looping"
+          :autoplay="ugoira && !reduceMotion()"
+          :shape="videoShape"
+          :transition-name="transitionName"
+          @error="mediaFailed = true"
+        />
         <img
           v-else
           ref="mediaImage"
@@ -1495,7 +1500,7 @@ useShortcuts({
 .progress-enter-active { transition: opacity 200ms 160ms; }
 .progress-leave-active { transition: opacity var(--dur-glide) var(--ease-out-soft); }
 .progress-enter-from, .progress-leave-to { opacity: 0; }
-.post-stage > img, .post-stage > video {
+.post-stage > img, .post-stage > .stage-video {
   grid-area: 1 / 1;
   position: relative;
   display: block;
@@ -1505,7 +1510,7 @@ useShortcuts({
 }
 .post-stage { --media-max-height: calc(100svh - 8rem); }
 /* A video fills the stage as far as its shape allows, sized before it loads. */
-.post-stage > video.is-shaped {
+.post-stage > .stage-video.is-shaped {
   aspect-ratio: var(--video-ratio);
   width: min(100%, calc(var(--media-max-height) * var(--video-ratio)));
   height: auto;

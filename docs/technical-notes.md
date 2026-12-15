@@ -2895,6 +2895,22 @@ browser that plays the file keeps the original. Verified in Yab: ugoira
 four ugoira tiles in an `ugoira` search loop with All. Not yet checked on the
 iPhone, where the manual loop is meant to replace Safari's failing `loop`.
 
+**Stage player (2026-12-15, fourth pass).** The browser's controls covered
+the whole video on iOS and, in Chromium, their bar came back on every loop,
+since the loop is driven by script. `components/stageVideo.vue` replaces them
+(see the Stage exception in docs/design-system.md): an ugoira has no controls,
+pauses on a click or tap and shows a glass play button while it stands still
+(which also covers an autoplay that iOS refused); a video has a glass bar with
+play, time, a seek `RangeSlider` (live seeking with `fastSeek` where there is
+one), sound and full screen. Full screen holds the player and its bar; an
+iPhone only has the video's own full screen, with the system controls. Keys:
+`k` or Space play and pause (Space keeps its own job on a focused button or
+slider), `m` mutes. Swipes now start on the video too; the bar's buttons and
+slider stay controls. Verified in Yab: the play button starts the video, the
+bar hides after 1.8 s of playback and returns on mouse movement, the time and
+slider follow playback; an ugoira pauses on a click, shows the play button and
+resumes from it, and `k` pauses it. Not checked on the iPhone.
+
 **Moving thumbnails.** Interface → Gallery sets which tiles move (`gridMotion`:
 none, GIFs, all; default GIFs as before) and whether they move only while the
 pointer rests (hover delay) or a finger holds the tile (`motionOnRest`, off).
