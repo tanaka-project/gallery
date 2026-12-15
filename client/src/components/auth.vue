@@ -326,6 +326,8 @@ onBeforeUnmount(() => {
   position: absolute;
   inset-block: 0;
   inset-inline-end: -0.75rem;
+  /* A fixed height, or the inset would stretch the round button */
+  height: var(--size-m);
   margin-block: auto;
 }
 
