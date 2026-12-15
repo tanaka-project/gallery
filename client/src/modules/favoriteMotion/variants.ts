@@ -2,7 +2,7 @@ const weighted = [
   { rank: 'N', weight: 65, names: ['Classic', 'Twinkle', 'Orbit'] },
   { rank: 'R', weight: 20, names: ['Draw', 'Bloom'] },
   { rank: 'SR', weight: 12, names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds', 'Nullpo', 'Bocchi.exe', 'Haruhikage', 'Tanaka desu!', 'Harapeko', 'Sandevistan', 'ZING!', 'Absolute Destiny', 'Haruka', 'Nichijou', 'Endless Eight'] },
-  { rank: 'SSR', weight: 3, names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Seizon Senryaku', 'Third Impact', 'Donuts', 'Moon Prism'] },
+  { rank: 'SSR', weight: 3, names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Seizon Senryaku', 'Third Impact', 'Donuts', 'Moon Prism', 'READY!!', 'Vacuum Butt Cannon'] },
 ] as const
 
 export const rarities = [

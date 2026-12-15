@@ -1,3 +1,5 @@
+import { ready } from './ready'
+import { keijo } from './keijo'
 import { absoluteDestiny } from './absoluteDestiny'
 import { haruka } from './haruka'
 import { sandevistan } from './sandevistan'
@@ -317,6 +319,14 @@ export function activate(button: HTMLElement, name: Variant) {
     case 'Nullpo':
       colorIn(600, 280)
       nullpo(button, svg)
+      break
+    case 'READY!!':
+      colorIn(1260, 360)
+      ready(button, svg, light)
+      break
+    case 'Vacuum Butt Cannon':
+      colorIn(1700, 320)
+      keijo(button, svg)
       break
     case 'Moon Prism':
       colorIn(3310, 470)

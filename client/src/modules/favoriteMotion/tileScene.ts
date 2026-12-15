@@ -70,3 +70,29 @@ export function foregroundScene(button: HTMLElement, icon: Element, duration: nu
   const gap = parseFloat(getComputedStyle(document.documentElement).fontSize) * .5
   tileScene(button, icon, duration, prepare, [], gap / 2)
 }
+
+// Draw a travelling star in icon units so it can settle exactly over the SVG.
+export function sceneStar(button: HTMLElement, icon: Element, c: CanvasRenderingContext2D) {
+  const { path, unit } = starShape(icon)
+  const style = getComputedStyle(button)
+  const sunset = c.createLinearGradient(0, -11.82, 0, 12.18)
+  sunset.addColorStop(0, style.getPropertyValue('--g-top'))
+  sunset.addColorStop(1, style.getPropertyValue('--g-bot'))
+  const outline = style.color
+  return (x: number, y: number, scale: number, angle: number, lit: number, settled: boolean) => {
+    c.save()
+    c.translate(x, y)
+    c.rotate(angle)
+    c.scale(unit * scale, unit * scale)
+    c.fillStyle = '#381e58'
+    c.fill(path)
+    c.globalAlpha = lit
+    c.fillStyle = sunset
+    c.fill(path)
+    c.globalAlpha = 1
+    c.lineWidth = 1.5
+    c.strokeStyle = settled ? outline : '#fff'
+    c.stroke(path)
+    c.restore()
+  }
+}
