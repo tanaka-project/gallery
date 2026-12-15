@@ -2,7 +2,6 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import closeIcon from '@/assets/search/clear.svg'
 import { canAutofillPasskeys, canCreatePasskeys, canUsePasskeys, signInWithPasskey, signUpWithPasskey, unusableHere, upgradeToPasskey, wasCancelled } from '@/modules/passkeys'
 import { signInWithRecoveryCode } from '@/modules/recovery'
 import { sendRecoveryLink } from '@/modules/accountMail'
@@ -13,8 +12,8 @@ import { signInRedirect, signInRequest } from '@/modules/signInPrompt'
 // (or the posts) when the account is in. Over a page (`embedded`, in the
 // sign-in dialog or the Home sheet) the page stays, and a redirect the
 // request named opens.
-const props = defineProps<{ register?: boolean; embedded?: boolean; focus?: boolean; dismissible?: boolean }>()
-const emit = defineEmits<{ done: []; dismiss: [] }>()
+const props = defineProps<{ register?: boolean; embedded?: boolean; focus?: boolean }>()
+const emit = defineEmits<{ done: [] }>()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
@@ -199,9 +198,6 @@ onBeforeUnmount(() => {
       <header class="auth-header">
         <img v-if="!embedded" class="auth-mark" src="@/assets/logo.svg" alt="">
         <h1 class="auth-title grad-type">{{ register ? 'Create account' : 'Sign in' }}</h1>
-        <button v-if="dismissible" class="button button-quiet button-icon button-m auth-close" type="button" aria-label="Close" data-tip="Close" @click="emit('dismiss')">
-          <img :src="closeIcon" alt="">
-        </button>
       </header>
 
       <template v-if="mailedTo">
@@ -313,20 +309,11 @@ onBeforeUnmount(() => {
 }
 
 .auth-header {
-  position: relative;
   display: grid;
   justify-items: center;
   gap: var(--space-2);
   margin-block-end: var(--space-2);
   text-align: center;
-}
-
-/* Centred on the title, which is the header's only row when embedded */
-.auth-close {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: -0.75rem;
-  margin-block: auto;
 }
 
 .auth-mark {
