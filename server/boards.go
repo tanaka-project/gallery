@@ -29,8 +29,8 @@ type boardDefinition struct {
 }
 
 // New accounts start with these boards. They can be removed like any other.
+// Safebooru is no longer a default; the client's catalog still offers it.
 var defaultBoards = []boardDefinition{
-	{Base: "https://safebooru.donmai.us", Family: "danbooru2"},
 	{Base: "https://danbooru.donmai.us", Family: "danbooru2"},
 }
 

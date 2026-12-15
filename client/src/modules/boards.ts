@@ -66,7 +66,10 @@ export const boardCatalog = [
   ...(import.meta.env.DEV ? [preset('https://testbooru.donmai.us', 'danbooru2', 'Testbooru', 'Danbooru test instance for development')] : [])
 ]
 
-const defaultKeys = ['safebooru.donmai.us', 'danbooru.donmai.us']
+// Danbooru replaces Safebooru as the first board: Safebooru's Cloudflare
+// challenge blocks browser reads often enough to make the start page fail.
+// Safebooru stays in the catalog for anyone who adds it.
+const defaultKeys = ['danbooru.donmai.us']
 
 // Moebooru boards hash the password with a site-specific salt before sending it.
 export const moebooruSalts: Record<string, string> = {
