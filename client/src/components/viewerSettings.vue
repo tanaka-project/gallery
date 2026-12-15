@@ -280,7 +280,7 @@ function hideBlock() {
 .sample-dial > .zoom-dial-shade { top: calc(-1 * var(--dial-hub)); }
 .preview:not(.below) .stage {
   position: sticky;
-  top: calc(var(--header-height) + 1rem);
+  top: calc(var(--header-bottom) + 1rem);
   align-self: start;
   height: min(65vh, 36rem);
 }

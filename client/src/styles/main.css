@@ -28,6 +28,8 @@
 
   /* Dimensions */
   --header-height: 5em;
+  /* Where the desktop header ends: its height plus the status bar above it. */
+  --header-bottom: calc(var(--header-height) + var(--safe-top));
   /* How far the desktop header blur runs over the content below it. Content
      pinned under the header starts past it, so the blur never covers it. */
   --header-overhang: 1.5rem;

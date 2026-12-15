@@ -436,7 +436,7 @@ const sections = [
 <style scoped>
 /* Page chrome */
 .kitchen {
-  --kc-bar-top: calc(var(--header-height) + 0.5rem);
+  --kc-bar-top: calc(var(--header-bottom) + 0.5rem);
 }
 
 .kitchen-bar {

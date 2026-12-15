@@ -1610,13 +1610,13 @@ a { color: inherit; }
   .post-stage {
     align-self: start;
     position: sticky;
-    top: var(--header-height);
-    min-height: calc(100svh - var(--header-height) - 1rem);
+    top: var(--header-bottom);
+    min-height: calc(100svh - var(--header-bottom) - 1rem);
     border-radius: var(--radius-s);
     overflow: hidden;
   }
-  .post-stage > img, .post-stage > video { max-height: calc(100svh - var(--header-height) - 1rem); }
-  .post-info { scroll-margin-top: calc(var(--header-height) + 1rem); }
+  .post-stage > img, .post-stage > video { max-height: calc(100svh - var(--header-bottom) - 1rem); }
+  .post-info { scroll-margin-top: calc(var(--header-bottom) + 1rem); }
   /* The information under the stage, which fills the window's width. */
   .post-detail.layout-below { display: block; padding-inline: 0; }
   .layout-below .post-stage, .layout-below .post-info { grid-column: auto; grid-row: auto; }
@@ -1628,11 +1628,11 @@ a { color: inherit; }
     position: relative;
     top: 0;
     margin-block-start: calc(-1 * (var(--header-height) + var(--safe-top)));
-    padding-block-start: var(--header-height);
+    padding-block-start: var(--header-bottom);
     min-height: 100svh;
     border-radius: 0;
   }
-  .layout-below .post-stage > img, .layout-below .post-stage > video { max-height: calc(100svh - var(--header-height)); }
+  .layout-below .post-stage > img, .layout-below .post-stage > video { max-height: calc(100svh - var(--header-bottom)); }
   .layout-below .post-info {
     box-sizing: border-box;
     width: min(100%, 44rem);

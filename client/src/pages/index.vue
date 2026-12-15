@@ -518,9 +518,9 @@ p.gallery-feedback-initial { flex-direction: column; }
   .gallery-settings {
     position: sticky;
     align-self: start;
-    top: calc(var(--header-height) + var(--header-overhang));
+    top: calc(var(--header-bottom) + var(--header-overhang));
     box-sizing: border-box;
-    max-height: calc(100dvh - var(--header-height) - var(--header-overhang) - 0.5rem);
+    max-height: calc(100dvh - var(--header-bottom) - var(--header-overhang) - 0.5rem);
     overflow: auto;
     padding: 1.25rem;
     border-radius: var(--radius-m);

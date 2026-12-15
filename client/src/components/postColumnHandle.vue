@@ -85,9 +85,9 @@ function key(event: KeyboardEvent) {
    the line shows on hover, focus and drag. */
 .column-handle {
   --_grip: 1.25rem;
-  --_height: calc((100svh - var(--header-height)) * 0.9);
+  --_height: calc((100svh - var(--header-bottom)) * 0.9);
   position: sticky;
-  top: calc(var(--header-height) + (100svh - var(--header-height) - var(--_height)) / 2);
+  top: calc(var(--header-bottom) + (100svh - var(--header-bottom) - var(--_height)) / 2);
   grid-row: 1;
   align-self: start;
   width: var(--_grip);

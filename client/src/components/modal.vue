@@ -69,7 +69,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   width: min(var(--modal-width, 26rem), calc(100vw - 2rem));
-  max-height: calc(100dvh - var(--header-height) - 2rem);
+  max-height: calc(100dvh - var(--header-bottom) - 2rem);
   border-radius: var(--radius-m);
   background: var(--fill-glass);
   -webkit-backdrop-filter: var(--popout-filter);
