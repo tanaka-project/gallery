@@ -146,6 +146,13 @@ function onClick(rating: SearchRating) {
   color: var(--rating-ink);
 }
 
+/* The shared on state (base.css, .is-on) fills a toggle with the wine tint,
+   which clashes with the rating's own colour on the icon. Here on is the
+   icon's colour alone, so the fill stays quiet. */
+.rating-toggle.is-on {
+  --_fill: transparent;
+}
+
 /* Blurred: a faint version of the screentone over blurred previews
    (post.vue) fills the toggle behind the icon. */
 .rating-toggle.is-blur {
