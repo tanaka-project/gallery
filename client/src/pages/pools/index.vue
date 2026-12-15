@@ -141,8 +141,8 @@ useIntersectionObserver(more, ([entry]) => {
 <style scoped>
 .pool-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(44%, 13rem), 1fr));
-  gap: var(--space-5) var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(44%, 15rem), 1fr));
+  gap: var(--space-6) var(--space-5);
   padding: var(--space-2) var(--space-4);
   margin: 0;
   list-style: none;
