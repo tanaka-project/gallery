@@ -66,6 +66,7 @@ function skipToContent() {
   <AppTooltip />
   <div
     class="status-bar-shade"
+    :class="{ 'over-header': !isMobile }"
     aria-hidden="true"
   />
   <svg class="gradient-defs" aria-hidden="true" focusable="false">
@@ -153,5 +154,10 @@ main {
   width: 100%;
   height: var(--safe-top);
   background: linear-gradient(to bottom, hsl(var(--compl-background)), transparent);
+}
+
+/* Above the header, so the status bar never sits on its blur. */
+.status-bar-shade.over-header {
+  z-index: var(--z-chrome);
 }
 </style>

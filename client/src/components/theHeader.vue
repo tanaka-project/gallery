@@ -157,13 +157,15 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   position: fixed;
   z-index: var(--z-chrome);
   width: 100%;
-  height: var(--header-height);
+  /* The header starts under the status bar, as the layout below it assumes
+     (--header-height + --safe-top in App.vue). */
+  height: calc(var(--header-height) + var(--safe-top));
   display: grid;
   align-items: center;
   justify-content: space-between;
   grid-template-columns: repeat(3, 1fr);
   box-sizing: border-box;
-  padding: 0.75rem 1.25rem;
+  padding: calc(0.75rem + var(--safe-top)) 1.25rem 0.75rem;
   background: linear-gradient(to bottom, hsl(var(--compl-background)), transparent);
 }
 
@@ -177,11 +179,11 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   --band: calc(100% / (var(--steps) + 1));
   position: absolute;
   z-index: -1;
-  inset: 0 0 auto;
+  inset: var(--safe-top) 0 auto;
   /* Run past the header so the weakest blur fades out over the content below.
      Pages that pin content right under the header set `flushHeader` in their
      route meta, and the blur then ends at the header's edge instead. */
-  height: calc(100% + var(--header-overhang));
+  height: calc(100% - var(--safe-top) + var(--header-overhang));
   pointer-events: none;
 }
 
@@ -199,7 +201,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 }
 
 .header-flush .header-blur {
-  height: 100%;
+  height: calc(100% - var(--safe-top));
 }
 
 /* The strongest layer stays opaque up to the top edge. */
