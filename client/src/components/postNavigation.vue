@@ -13,6 +13,7 @@ import type { PoolInfo, Post } from '@/modules/safebooru'
 import chevronIcon from '@/assets/gallery/chevron.svg'
 
 export interface ListPosition {
+  poolId?: number
   /** What the list is: its tags, or "Favorites". */
   title: string
   /** The icon of the kind of list: a magnifier for a search, the page's own otherwise. */
@@ -59,6 +60,7 @@ watch(() => [props.post.id, props.boardKey, props.board] as const, async (_, __,
 
 watch(() => !props.list && !pools.value.length, (empty) => emit('empty', empty), { immediate: true })
 
+const otherPools = computed(() => pools.value.filter(entry => entry.info.id !== props.list?.poolId))
 const hasPrevious = computed(() => Boolean(props.list && props.list.index > 0))
 const hasNext = computed(() => Boolean(props.list && (props.list.index + 1 < props.list.total || props.list.hasMore)))
 
@@ -85,7 +87,7 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
         </button>
       </div>
     </div>
-    <div v-for="entry in pools" :key="entry.info.id" class="nav-row">
+    <div v-for="entry in otherPools" :key="entry.info.id" class="nav-row">
       <Icon class="nav-icon" name="page-pools" thickness="1.5" />
       <div class="nav-text">
         <RouterLink class="nav-title" :to="poolSearch(entry.info)">{{ poolName(entry.info) }}</RouterLink>

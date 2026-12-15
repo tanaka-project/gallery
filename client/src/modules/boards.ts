@@ -2,7 +2,7 @@ import { computed, shallowRef, watch } from 'vue'
 import ZenBridge, { BoardHttpError, BoardNetworkError, Danbooru2, Moebooru, type BooruResult } from 'zen-bridge'
 import { gated, type Lane } from '@/modules/boardGate'
 import { postPoolIds } from '@/modules/postPools'
-import { DanbooruBoard, MoebooruBoard, type Post, type PostComments, type PostCursor, type PoolInfo } from '@/modules/safebooru'
+import { DanbooruBoard, MoebooruBoard, type Post, type PostComments, type PostCursor, type PoolInfo, type PoolFilters } from '@/modules/safebooru'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
 import { loadVault, lockVault, openSecret, requestUnlock, vaultState } from '@/modules/vault'
@@ -257,8 +257,8 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
       return { value: await work(relay), relayed: true }
     }
   }
-  async function readPosts(work: (adapter: Adapter) => Promise<Post[]>, lane: Lane = 'foreground') {
-    const result = await read(work, undefined, lane)
+  async function readPosts(work: (adapter: Adapter) => Promise<Post[]>, lane: Lane = 'foreground', signal?: AbortSignal) {
+    const result = await read(work, signal, lane)
     return result.relayed ? result.value.map(fromRelay) : result.value
   }
 
@@ -282,8 +282,14 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
         children: value.children.map(fromRelay)
       }
     },
-    async listPools(name: string, page: number) {
-      return (await read((adapter) => adapter.listPools(name, page))).value
+    async poolDetail(id: number) {
+      return (await read(adapter => adapter.poolDetail(id))).value
+    },
+    poolPosts(id: number, page: number, limit: number, lane: Lane = 'foreground', signal?: AbortSignal) {
+      return readPosts(adapter => adapter.posts({ tags: [`pool:${id}`], page, limit }), lane, signal)
+    },
+    async listPools(filters: PoolFilters, page: number) {
+      return (await read((adapter) => adapter.listPools(filters, page))).value
     },
     /** The pools a post belongs to, each with the ids of its posts in order. */
     async postPools(post: Post) {
@@ -401,6 +407,8 @@ const everywhere = computed(() => {
     post: (): Promise<Post> => Promise.reject(new Error('Open a post from its own board.')),
     posts: async (): Promise<Post[]> => [],
     relations: async () => ({ siblings: [] as Post[], children: [] as Post[], complete: true }),
+    poolDetail: async () => undefined,
+    poolPosts: async () => [],
     listPools: async () => [],
     postPools: async (): Promise<PoolInfo[]> => [],
     statusDetail: async (): Promise<undefined> => undefined,
@@ -490,8 +498,7 @@ export function postLink(board: string, id: number) {
 }
 
 export function poolLink(board: string, id: number) {
-  const tag = resolveBoard(board)?.family === 'danbooru2' ? 'ordpool' : 'pool'
-  return galleryLink(board, { tags: `${tag}:${id}` })
+  return { name: 'pool', params: { id }, query: { board } }
 }
 
 export function galleryLink(board: string, query: Record<string, string | undefined> = {}) {

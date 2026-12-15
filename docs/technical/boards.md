@@ -144,13 +144,14 @@ search disables cursor pagination and position restoration. See
 
 ## Pools
 
-Pools lists one configured board at a time. Pool IDs are
-board-local. Query, board and page live in the URL. Danbooru uses pools.json
-with search[name_contains], Moebooru uses pool.json with query and fixed
-20-row pages. The proxy permits that list read. Full pages offer Next, so an
-exact multiple of 20 can lead to an empty page with Previous.
-Viewer titles and /pools/:id open the existing gallery using ordpool:ID on
-Danbooru (numbered pagination) and pool:ID on Moebooru. The 500-post limit
-in viewer neighbour lookup stays separate from gallery pagination.
-Adapter fixtures passed. Live boards, browser
-navigation and physical touch remain unchecked.
+Pool IDs are board-local. Keep the board, name, category and order in
+the index URL. Deduplicate IDs while appending 20-row pages. For Danbooru,
+batch covers from post_ids in series order or sample a collection's
+beginning, middle and end. Moebooru omits post IDs from its index. Fetch
+three posts for visible cards via the background gate and cancel queued
+reads when leaving.
+
+Open /pools/:id?board=… directly. Preserve Danbooru post_ids order across
+batches and use numbered pool:ID pages for Moebooru. The 500-post viewer
+neighbor lookup limit is separate. Suppress only the matching pool row
+in the viewer. Test stepping and return through detail to the filtered index.

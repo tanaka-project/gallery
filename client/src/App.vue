@@ -6,7 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import LoosePostPeek from '@/components/loosePostPeek.vue'
 const auth = useAuthStore()
-const galleries = ['PostsGallery', 'RecentsGallery', 'FavoritesGallery', 'AlbumGallery', 'SharedAlbumGallery']
+const galleries = ['PoolIndex', 'PoolGallery', 'PostsGallery', 'RecentsGallery', 'FavoritesGallery', 'AlbumGallery', 'SharedAlbumGallery']
 // Kept grids hold one account's posts. Signing out or into another account
 // drops them; the account arriving at startup or a guest signing in keeps
 // the page that is open.

@@ -17,6 +17,7 @@ export const focusResults = ref(false)
  * is open and keeps this current; `more` asks it to load the next page.
  */
 export interface GallerySequence {
+  pool?: { id: number; title: string }
   returnTo: string
   posts: () => { post: Post; board: string; key: string; location: RouteLocationRaw }[]
   more: () => boolean

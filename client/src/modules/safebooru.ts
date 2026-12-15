@@ -49,7 +49,15 @@ export interface PostComments {
 
 const commentLimit = 1000
 
+export interface PoolFilters {
+  name: string
+  category: '' | 'series' | 'collection'
+  order: 'updated' | 'created_at' | 'name' | 'post_count'
+}
+
 export interface PoolSummary {
+  postIds: number[]
+  description: string
   id: number
   name: string
   postCount?: number
@@ -63,7 +71,8 @@ function poolSummaries(rows: unknown): PoolSummary[] {
   return rows.flatMap((row) => {
     const id = commentNumber(row?.id)
     if (!id || row.is_deleted === true) return []
-    return [{ id, name: commentText(row.name), postCount: commentNumber(row.post_count), category: commentText(row.category) }]
+    const postIds: number[] = Array.isArray(row.post_ids) ? row.post_ids.filter(Number.isSafeInteger) : []
+    return [{ id, postIds, description: commentText(row.description), name: commentText(row.name), postCount: commentNumber(row.post_count), category: commentText(row.category) }]
   })
 }
 
@@ -129,8 +138,13 @@ function withQuery(path: string, values: Record<string, string>) {
 }
 
 export class MoebooruBoard extends Moebooru {
-  async listPools(name: string, page: number) {
-    const query = new URLSearchParams({ page: String(page) })
+  async poolDetail(id: number) {
+    const row = await this.fetch('/pool/show.json?' + new URLSearchParams({ id: String(id) }))
+    return poolSummaries([row]).find(pool => pool.id === id)
+  }
+
+  async listPools({ name, order }: PoolFilters, page: number) {
+    const query = new URLSearchParams({ page: String(page), order: order === 'created_at' ? 'date' : order })
     if (name) query.set('query', name)
     return poolSummaries(await this.fetch('/pool.json?' + query))
   }
@@ -216,11 +230,20 @@ export class MoebooruBoard extends Moebooru {
 }
 
 export class DanbooruBoard extends Danbooru2 {
-  async listPools(name: string, page: number) {
+  async poolDetail(id: number) {
     const query = new URLSearchParams({
-      page: String(page), limit: String(poolsPerPage), only: 'id,name,post_count,category,is_deleted',
+      'search[id]': String(id), only: 'id,name,description,post_ids,category,post_count,is_deleted'
+    })
+    return poolSummaries(await this.fetch('/pools.json?' + query)).find(pool => pool.id === id)
+  }
+
+  async listPools({ name, category, order }: PoolFilters, page: number) {
+    const query = new URLSearchParams({
+      page: String(page), limit: String(poolsPerPage), only: 'id,name,post_ids,post_count,category,is_deleted',
       'search[is_deleted]': 'false'
     })
+    if (category) query.set('search[category]', category)
+    if (order !== 'updated') query.set('search[order]', order)
     if (name) query.set('search[name_contains]', name)
     return poolSummaries(await this.fetch('/pools.json?' + query))
   }

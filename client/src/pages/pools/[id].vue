@@ -1,29 +1,183 @@
 <route>
+name: pool
 meta:
   title: Pool
   requiresAuth: false
 </route>
 
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { defaultBoard, ensureBoard, poolLink } from '@/modules/boards'
+import { defaultBoard, ensureBoard, type AnyBoard } from '@/modules/boards'
+import { fetchPosts } from '@/modules/albums'
+import { useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
+import { coverIds, poolMeta, poolTitle } from '@/modules/pools'
+import type { PoolSummary, Post } from '@/modules/safebooru'
+import type PostList from '@/components/postList.vue'
 
+defineOptions({ name: 'PoolGallery' })
 const route = useRoute()
 const router = useRouter()
-watch(() => route.fullPath, async (_, __, cleanup) => {
-  if (!route.params.id) return
-  let current = true
-  cleanup(() => { current = false })
-  const id = Number(route.params.id)
+const { size, square, gap } = useGalleryLayout()
+const grid = ref<InstanceType<typeof PostList>>()
+const board = shallowRef<AnyBoard>()
+const pool = shallowRef<PoolSummary>()
+const entries = shallowRef<GalleryEntry[]>([])
+const covers = shallowRef<Post[]>([])
+const loading = ref(false)
+const failed = ref(false)
+const complete = ref(false)
+const expanded = ref(false)
+const missing = ref(0)
+const retry = ref(0)
+const batch = 60
+let page = 1
+let generation = 0
+let loaded = ''
+const title = computed(() => pool.value ? poolTitle(pool.value) : '')
+const description = computed(() => pool.value?.description.trim() ?? '')
+const back = ref('/pools')
+
+watch([() => route.fullPath, retry], async () => {
+  if (route.name !== 'pool') return
   const key = route.query.board ?? defaultBoard.value?.key
-  const board = typeof key === 'string' ? await ensureBoard(key) : undefined
-  if (current) await router.replace(board && !board.aggregate && Number.isSafeInteger(id) && id > 0
-    ? poolLink(board.key, id)
-    : '/pools')
+  const id = Number(route.params.id)
+  const previous = window.history.state?.back
+  back.value = typeof previous === 'string' && router.resolve(previous).name === 'pools'
+    ? previous : router.resolve({ name: 'pools', query: { board: route.query.board } }).fullPath
+  const identity = JSON.stringify([key, id, retry.value])
+  if (loaded === identity) return
+  loaded = identity
+  const token = ++generation
+  board.value = pool.value = undefined
+  entries.value = []
+  covers.value = []
+  missing.value = 0
+  page = 1
+  failed.value = expanded.value = complete.value = false
+  loading.value = true
+  try {
+    if (typeof key !== 'string' || !Number.isSafeInteger(id) || id < 1) return
+    const source = await ensureBoard(key)
+    if (!source || source.aggregate || token !== generation) return
+    const result = await source.poolDetail(id)
+    if (!result || token !== generation) return
+    board.value = source
+    pool.value = result
+    if (source.family === 'danbooru2') {
+      const ids = coverIds(result)
+      void fetchPosts(ids.map(postId => ({ board: key, postId })), 'background').then(({ posts }) => {
+        if (token === generation) covers.value = ids.flatMap(postId => posts[`${key}:${postId}`] ?? [])
+      }).catch(() => {})
+    }
+  } catch {
+    if (token === generation) failed.value = true
+  } finally {
+    if (token === generation) loading.value = false
+  }
+  if (token === generation && pool.value) void load()
 }, { immediate: true })
+
+async function load() {
+  const source = board.value
+  const detail = pool.value
+  if (!source || !detail || loading.value || complete.value || failed.value) return
+  const token = generation
+  loading.value = true
+  try {
+    let posts: Post[]
+    if (source.family === 'danbooru2') {
+      const ids = detail.postIds.slice((page - 1) * batch, page * batch)
+      const result = await fetchPosts(ids.map(postId => ({ board: source.key, postId })))
+      if (token !== generation) return
+      if (result.failed) throw new Error('Pool batch unavailable')
+      posts = ids.flatMap(id => result.posts[`${source.key}:${id}`] ?? [])
+      missing.value += ids.length - posts.length
+      complete.value = page * batch >= detail.postIds.length
+    } else {
+      posts = await source.poolPosts(detail.id, page, batch)
+      if (token !== generation) return
+      if (page === 1) covers.value = posts.slice(0, 3)
+      complete.value = posts.length < batch || page * batch >= (detail.postCount ?? Infinity)
+    }
+    const seen = new Set(entries.value.map(item => item.post.id))
+    const fresh = posts.filter(post => !seen.has(post.id))
+    if (posts.length && !fresh.length) complete.value = true
+    entries.value = [...entries.value, ...fresh.map(post => ({ post, board: source.key, page }))]
+    page++
+  } catch {
+    if (token === generation) failed.value = true
+  } finally {
+    if (token === generation) loading.value = false
+  }
+}
+
+function retryLoad() {
+  if (!pool.value) retry.value++
+  else {
+    failed.value = false
+    void load()
+  }
+}
+
+function returnToPools(event: MouseEvent) {
+  if (window.history.state?.back === back.value && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault()
+    router.back()
+  }
+}
 </script>
 
 <template>
-  <p class="loading-state" role="status"><Loader /> Opening pool…</p>
+  <section class="page page-wide">
+    <RouterLink class="button button-m" :to="back" @click.capture="returnToPools">‹ Pools</RouterLink>
+    <template v-if="pool && board">
+      <header class="pool-header">
+        <PoolCover :posts="covers" :series="pool.category === 'series'" />
+        <div class="summary">
+          <h1 class="page-title grad-type">{{ title }}</h1>
+          <p class="page-subtitle">{{ board.label }} · {{ poolMeta(pool) }}</p>
+          <p v-if="description" class="description">{{ expanded ? description : description.slice(0, 240) }}{{ !expanded && description.length > 240 ? '…' : '' }}</p>
+          <button v-if="description.length > 240" class="button button-m" :aria-expanded="expanded" @click="expanded = !expanded">
+            {{ expanded ? 'Show less' : 'Show more' }}
+          </button>
+          <div class="actions">
+            <button v-if="entries.length" class="button button-primary" @click="grid?.openFirst($event)">
+              {{ pool.category === 'series' ? 'Read from beginning' : 'Open first post' }}
+            </button>
+            <GalleryOptions />
+          </div>
+        </div>
+      </header>
+      <PostList v-if="entries.length" ref="grid" v-model:size="size" v-model:square="square"
+        :entries="entries" :gap="gap" :pool="{ id: pool.id, title }" :label="title" :complete="complete" @more="load" />
+      <p v-if="missing" class="notice">{{ missing }} unavailable</p>
+    </template>
+    <p v-if="loading" class="loading-state" role="status"><Loader /> Loading…</p>
+    <p v-else-if="failed" class="notice notice-error" role="alert">
+      Couldn’t load this pool.
+      <button class="button button-m" @click="retryLoad">Retry</button>
+    </p>
+    <p v-else-if="!pool" class="empty-state">Pool unavailable.</p>
+    <div v-else-if="!complete" class="loading-state"><button class="button" @click="load">Load more</button></div>
+    <p v-else-if="!entries.length" class="empty-state">No posts available.</p>
+  </section>
 </template>
+
+<style scoped>
+.pool-header {
+  display: grid;
+  grid-template-columns: minmax(9rem, 16rem) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  margin-block: var(--space-4) var(--space-5);
+}
+.summary { overflow-wrap: anywhere; }
+.summary .page-title { margin: 0; max-width: 100%; }
+.description { white-space: pre-line; margin-block: var(--space-3); }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-4); }
+@media (max-width: 640px) {
+  .pool-header { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .pool-cover { width: min(60%, 13rem); justify-self: center; }
+}
+</style>

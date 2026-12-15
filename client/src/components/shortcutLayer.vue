@@ -24,13 +24,13 @@ installShortcuts()
 // Where focus was before `q`, so Esc from an untouched field goes back there.
 let beforeSearch: HTMLElement | undefined
 function visibleField() {
-  return [...document.querySelectorAll<HTMLInputElement>('input[aria-label="Add tag"]')]
+  return [...document.querySelectorAll<HTMLInputElement>('input[aria-label="Add tag"], input[aria-label="Pool name"]')]
     .find((field) => field.offsetParent !== null || field.getClientRects().length > 0)
 }
 async function focusSearch() {
   const active = document.activeElement
   beforeSearch = active instanceof HTMLElement && active !== document.body ? active : undefined
-  if (!mobile?.value && route.name === 'posts') {
+  if (!mobile?.value && (route.name === 'posts' || route.name === 'pools')) {
     uiState.close()
   } else {
     uiState.mode = Mode.Search
@@ -44,7 +44,7 @@ async function focusSearch() {
 window.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || !beforeSearch) return
   const field = event.target
-  if (!(field instanceof HTMLInputElement) || field.getAttribute('aria-label') !== 'Add tag') return
+  if (!(field instanceof HTMLInputElement) || field !== visibleField()) return
   if (field.getAttribute('aria-expanded') === 'true' || field.value) return
   const target = beforeSearch
   beforeSearch = undefined

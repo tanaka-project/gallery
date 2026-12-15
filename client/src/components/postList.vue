@@ -16,6 +16,7 @@ import { shownBlurredRatings } from '@/modules/preferences'
 import { usePostPeek, type PeekTarget } from '@/modules/postPeek'
 
 const props = withDefaults(defineProps<{
+  pool?: { id: number; title: string }
   entries: GalleryEntry[]; gap: number; board?: string; restore?: GalleryPosition; label?: string
   /** Whether the entries begin at the start of the results, with nothing earlier to load. */
   start?: boolean
@@ -649,6 +650,7 @@ function publishSequence() {
   const gridTop = (grid.value?.getBoundingClientRect().top ?? 0) + window.scrollY
   const startTop = window.scrollY
   gallerySequence.value = {
+    pool: props.pool,
     returnTo,
     posts: () => layout.value.tiles.map((tile) => {
       const board = entryBoard(tile) ?? props.board ?? ''
@@ -772,6 +774,10 @@ function changeColumns(step: number) {
 }
 
 defineExpose({
+  openFirst(event: MouseEvent) {
+    const first = layout.value.tiles[0]
+    if (first) void openPost(event, first)
+  },
   /** Focuses a post by its place in the entries, as after Load more. */
   focusIndex(index: number) {
     const tile = layout.value.tiles[index]

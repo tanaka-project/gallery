@@ -14,10 +14,12 @@ const route = useRoute()
 const router = useRouter()
 const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
+const hasSidebar = computed(() => route.name === 'posts' || route.name === 'pools')
+
 function toggleUi(mode: Mode) {
-  if (mode === Mode.Search && route.name === 'posts') {
+  if (mode === Mode.Search && hasSidebar.value) {
     uiState.close()
-    document.querySelector<HTMLElement>('#gallery-settings input[aria-label="Add tag"]')?.focus()
+    document.querySelector<HTMLElement>('#gallery-settings input[aria-label="Add tag"], .pool-search input')?.focus()
     return
   }
   if (mode != uiState.mode) {
@@ -30,7 +32,7 @@ function toggleUi(mode: Mode) {
 // Popouts behave like menus: navigation, Escape and clicks elsewhere dismiss them.
 // The gallery always shows its search column, so search reads as active there
 // unless the pins popout covers it. Elsewhere it is active only while open.
-const searchVisible = computed(() => route.name === 'posts' ? uiState.mode !== Mode.Home : uiState.mode === Mode.Search)
+const searchVisible = computed(() => hasSidebar.value ? uiState.mode !== Mode.Home : uiState.mode === Mode.Search)
 
 const onPost = computed(() => route.name === 'post')
 const galleryLink = computed(() => ({ name: 'posts', query: route.query }))
@@ -72,8 +74,8 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <button
           type="button"
           class="button button-quiet button-icon"
-          :aria-expanded="route.name === 'posts' ? undefined : uiState.mode == Mode.Search"
-          :aria-pressed="route.name === 'posts' ? searchVisible : undefined"
+          :aria-expanded="hasSidebar ? undefined : uiState.mode == Mode.Search"
+          :aria-pressed="hasSidebar ? searchVisible : undefined"
           aria-label="Open search"
           data-tip="Search" data-shortcut="search"
           @click="toggleUi(Mode.Search)"
@@ -127,7 +129,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         </div>
       </section>
     </Modal>
-    <Modal v-if="route.name !== 'posts'" :active="uiState.mode == Mode.Search" :dock="[0, 0]">
+    <Modal v-if="!hasSidebar" :active="uiState.mode == Mode.Search" :dock="[0, 0]">
       <UiPanelSearch />
     </Modal>
     <Modal :active="uiState.mode == Mode.Account" :dock="[100, 0]" width="19rem">

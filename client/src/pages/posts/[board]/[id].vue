@@ -732,6 +732,10 @@ const listPosition = computed<ListPosition | undefined>(() => {
   const list = sequence.posts()
   const index = list.findIndex((item) => item.post.id === id && item.board === boardKey.value)
   if (index < 0) return undefined
+  if (sequence.pool) return {
+    title: sequence.pool.title, icon: 'page-pools', poolId: sequence.pool.id,
+    index, total: list.length, hasMore: sequence.hasMore()
+  }
   const target = router.resolve(sequence.returnTo)
   const tags = target.name === 'posts' ? parseTagQuery(target.query.tags).map(displayTag).join(' ') : ''
   const title = tags || (target.name === 'posts' ? 'Latest posts' : String(target.meta.title ?? 'This list'))
