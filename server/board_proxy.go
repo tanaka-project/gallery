@@ -36,7 +36,7 @@ func allowedBoardPath(family, path string) bool {
 	case "danbooru2":
 		return path == "/posts.json" || path == "/autocomplete.json" || path == "/wiki_pages.json" || path == "/media_assets.json" || path == "/tags.json" || path == "/artists.json" || path == "/post_flags.json" || path == "/artist_commentaries.json" || path == "/comments.json" || path == "/pools.json" || danbooruPostPath.MatchString(path)
 	case "moebooru":
-		return path == "/post.json" || path == "/wiki.json" || path == "/tag.json" || path == "/artist.json" || path == "/comment.json" || path == "/pool/show.json"
+		return path == "/post.json" || path == "/wiki.json" || path == "/tag.json" || path == "/artist.json" || path == "/comment.json" || path == "/pool/show.json" || path == "/pool.json"
 	}
 	return false
 }

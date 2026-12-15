@@ -71,7 +71,7 @@ func TestAllowedBoardPath(t *testing.T) {
 		{"danbooru2", "/pools/15.json", false},
 		{"danbooru2", "/pools/15/versions.json", false},
 		{"moebooru", "/pool/show.json", true},
-		{"moebooru", "/pool.json", false},
+		{"moebooru", "/pool.json", true},
 		{"unknown", "/post.json", false},
 	}
 	for _, c := range cases {

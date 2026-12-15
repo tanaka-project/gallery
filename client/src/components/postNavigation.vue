@@ -6,7 +6,7 @@
 // as the list's steps do, so back still leads to the list.
 import { computed, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { galleryLink, postLink, type AnyBoard } from '@/modules/boards'
+import { poolLink, postLink, type AnyBoard } from '@/modules/boards'
 import { loadPostPools } from '@/modules/postPools'
 import { ariaKeys } from '@/modules/shortcuts'
 import type { PoolInfo, Post } from '@/modules/safebooru'
@@ -64,7 +64,7 @@ const hasNext = computed(() => Boolean(props.list && (props.list.index + 1 < pro
 
 // The post's own search stays in the address, so a step keeps the way back.
 const poolStep = (id: number) => ({ ...postLink(props.boardKey, id), query: route.query })
-const poolSearch = (pool: PoolInfo) => galleryLink(props.boardKey, { tags: `pool:${pool.id}` })
+const poolSearch = (pool: PoolInfo) => poolLink(props.boardKey, pool.id)
 const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll('_', ' ')
 </script>
 

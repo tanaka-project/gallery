@@ -49,6 +49,24 @@ export interface PostComments {
 
 const commentLimit = 1000
 
+export interface PoolSummary {
+  id: number
+  name: string
+  postCount?: number
+  category: string
+}
+
+export const poolsPerPage = 20
+
+function poolSummaries(rows: unknown): PoolSummary[] {
+  if (!Array.isArray(rows)) throw new Error('Invalid pool list')
+  return rows.flatMap((row) => {
+    const id = commentNumber(row?.id)
+    if (!id || row.is_deleted === true) return []
+    return [{ id, name: commentText(row.name), postCount: commentNumber(row.post_count), category: commentText(row.category) }]
+  })
+}
+
 /** A pool as the post view needs it: its name and every post in reading order. */
 export interface PoolInfo {
   id: number
@@ -111,6 +129,12 @@ function withQuery(path: string, values: Record<string, string>) {
 }
 
 export class MoebooruBoard extends Moebooru {
+  async listPools(name: string, page: number) {
+    const query = new URLSearchParams({ page: String(page) })
+    if (name) query.set('query', name)
+    return poolSummaries(await this.fetch('/pool.json?' + query))
+  }
+
   private signedAs?: Record<string, string>
 
   /**
@@ -192,6 +216,15 @@ export class MoebooruBoard extends Moebooru {
 }
 
 export class DanbooruBoard extends Danbooru2 {
+  async listPools(name: string, page: number) {
+    const query = new URLSearchParams({
+      page: String(page), limit: String(poolsPerPage), only: 'id,name,post_count,category,is_deleted',
+      'search[is_deleted]': 'false'
+    })
+    if (name) query.set('search[name_contains]', name)
+    return poolSummaries(await this.fetch('/pools.json?' + query))
+  }
+
   private signedAs?: { login: string; apiKey: string }
 
   /** Reads as this account with its API key, which the board applies to the request's permissions. */

@@ -33,7 +33,7 @@ export const router = createRouter({
         ['board', 'tags', 'sort', 'width', 'height'].every((key) => to.query[key] === from.query[key])) {
       return savedPosition ?? false
     }
-    if (to.name === 'post' || to.name === 'posts') {
+    if (to.name === 'post' || to.name === 'posts' || to.path === '/pools') {
       return savedPosition ?? { top: 0 }
     }
   }

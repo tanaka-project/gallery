@@ -3018,3 +3018,16 @@ clears that flag, removes the stored position for the search and any pending
 save, and starts at page 1. **Open.** Check on a phone: Posts from a deep saved
 position, then back from a post, which should restore the position saved after
 the fresh start and nothing older.
+
+## Pool browser (2026-12-15)
+
+The Pools placeholder now lists one configured board at a time. Pool IDs are
+board-local. Query, board and page live in the URL. Danbooru uses pools.json
+with search[name_contains], Moebooru uses pool.json with query and fixed
+20-row pages. The proxy permits that list read. Full pages offer Next, so an
+exact multiple of 20 can lead to an empty page with Previous.
+Viewer titles and /pools/:id open the existing gallery using ordpool:ID on
+Danbooru (numbered pagination) and pool:ID on Moebooru. The 500-post limit
+in viewer neighbour lookup stays separate from gallery pagination.
+Checked adapter fixtures, typecheck, build and Go tests. Live boards, browser
+navigation and physical touch remain unchecked.

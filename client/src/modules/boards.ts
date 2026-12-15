@@ -282,6 +282,9 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
         children: value.children.map(fromRelay)
       }
     },
+    async listPools(name: string, page: number) {
+      return (await read((adapter) => adapter.listPools(name, page))).value
+    },
     /** The pools a post belongs to, each with the ids of its posts in order. */
     async postPools(post: Post) {
       const { value } = await read(async (adapter) => {
@@ -398,6 +401,7 @@ const everywhere = computed(() => {
     post: (): Promise<Post> => Promise.reject(new Error('Open a post from its own board.')),
     posts: async (): Promise<Post[]> => [],
     relations: async () => ({ siblings: [] as Post[], children: [] as Post[], complete: true }),
+    listPools: async () => [],
     postPools: async (): Promise<PoolInfo[]> => [],
     statusDetail: async (): Promise<undefined> => undefined,
     postUrl: () => '',
@@ -483,6 +487,11 @@ export function ensureBoard(key: string): Promise<AnyBoard | undefined> {
 
 export function postLink(board: string, id: number) {
   return { name: 'post', params: { board, id } }
+}
+
+export function poolLink(board: string, id: number) {
+  const tag = resolveBoard(board)?.family === 'danbooru2' ? 'ordpool' : 'pool'
+  return galleryLink(board, { tags: `${tag}:${id}` })
 }
 
 export function galleryLink(board: string, query: Record<string, string | undefined> = {}) {
