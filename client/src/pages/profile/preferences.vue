@@ -324,7 +324,7 @@ nav {
   display: grid;
   gap: var(--space-1);
   position: sticky;
-  top: calc(var(--header-height) + 1rem);
+  top: calc(var(--header-bottom) + 1rem);
 }
 .nav-link {
   display: flex;

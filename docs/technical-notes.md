@@ -2804,3 +2804,12 @@ edge: iOS blurs content under the status bar progressively as well, and a blur
 that stopped at the safe area would stack two blur bands with a visible seam.
 `.status-bar-shade` is unchanged. The build and typecheck pass; this is not
 yet checked on a physical iPad or iPhone.
+
+**Sticky and fixed offsets.** `--header-bottom` (`--header-height + --safe-top`,
+`styles/main.css`) is where the wide header ends. Everything that sticks under
+it or sizes itself to the space below it uses it instead of `--header-height`:
+the gallery settings panel, the post stage and its column handle, the viewer
+settings, preferences and recents side columns, the shortcut editor bar, the
+kitchen controls bar, and the modal's maximum height. Before, on an installed
+iPad PWA these sat `--safe-top` too high and stuck to the header after a
+scroll. The build and typecheck pass; not yet checked on a physical iPad.

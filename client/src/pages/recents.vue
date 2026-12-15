@@ -147,7 +147,7 @@ onActivated(async () => {
 
   .recent-searches {
     position: sticky;
-    top: calc(var(--header-height, 4rem) + 1rem);
+    top: calc(var(--header-bottom) + 1rem);
   }
 }
 </style>

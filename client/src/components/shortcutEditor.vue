@@ -217,7 +217,7 @@ function apply(remove = false) {
 <style scoped>
 .editor { max-width: 48rem; margin-top: 1.6rem; }
 .editor > h3 { margin-bottom: 0.5rem; }
-.binding { scroll-margin-block: calc(var(--header-height) + 8rem) 8rem; }
+.binding { scroll-margin-block: calc(var(--header-bottom) + 8rem) 8rem; }
 .tools, .keys, .search, .capture, .key, .actions {
   display: flex;
   align-items: center;
@@ -227,7 +227,7 @@ function apply(remove = false) {
   flex-wrap: wrap;
   margin: 0.6rem -0.75rem 0.5rem;
   position: sticky;
-  top: var(--header-height);
+  top: var(--header-bottom);
   z-index: 2;
   padding-block: 0.75rem;
   background: var(--fill-glass);
