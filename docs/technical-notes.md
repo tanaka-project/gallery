@@ -2789,3 +2789,18 @@ tap opens the picker. Mouse and keyboard are untouched.
 picker. **Remaining:** choosing the same value or tapping beside the picker
 releases the focus only after a short delay, and a tap inside that delay is
 lost. Accepted for now.
+
+## Header under the iOS status bar (2026-12-15)
+
+**Observed.** In an installed PWA (`black-translucent`) on iPad the desktop
+header was `--header-height` tall from `top: 0`, while the layout below it
+(`.safe-area-widescreen`, `.modal-mount`, the post page) already assumed
+`--header-height + --safe-top`. The header's buttons and the strongest
+progressive-blur layer therefore reached under the status bar.
+
+**Implemented.** `theHeader.vue` is now `--header-height + --safe-top` tall with
+its content padded below the safe area. The blur layers start at the safe-area
+edge. `.status-bar-shade` sits above the header (`over-header`, non-mobile
+only), so the status bar sits on the plain background gradient instead of a
+blur. The mobile layout is unchanged. The build and typecheck pass; this is not
+yet checked on a physical iPad or iPhone.
