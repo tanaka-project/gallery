@@ -24,6 +24,7 @@ import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
 import { isUgoira, playableFile, stillFile, videoStill } from '@/modules/postMedia'
+import { vUgoira } from '@/directives/ugoira'
 import { ambientGlow, whenIdle } from '@/modules/ambient'
 import { usePinchZoom } from '@/modules/pinchZoom'
 import { dialLayout, readoutOf } from '@/components/zoomDial.vue'
@@ -136,6 +137,7 @@ const video = computed(() => Boolean(playable.value))
 const ugoira = computed(() => Boolean(post.value && isUgoira(post.value.files)))
 const poster = computed(() => post.value && video.value ? videoStill(post.value) : undefined)
 // Danbooru tags a clip made to repeat; it loops like an ugoira, with its sound.
+// An ugoira loops through v-ugoira instead of `loop`, which its WebM breaks.
 const looping = computed(() => ugoira.value || Boolean(post.value?.tags.all.includes('looping_animation')))
 // The player takes the post's shape from the start, so it neither starts at the
 // browser's default size nor grows once the video's own size is known.
@@ -1291,7 +1293,7 @@ useShortcuts({
           message="Media unavailable."
         />
         <!-- Keyed by its file: a new element for each post, so iOS never carries the last one's playing controls over. -->
-        <video v-else-if="video" :key="playable" ref="mediaVideo" :src="playable" :referrerpolicy="mediaReferrer(playable)" :poster="poster" :loop="looping" :muted="ugoira" :autoplay="ugoira && !reduceMotion()" :class="{ 'is-shaped': '--video-ratio' in videoShape }" :style="{ viewTransitionName: transitionName, ...videoShape }" controls playsinline preload="metadata" @volumechange="rememberSound" @error="mediaFailed = true" />
+        <video v-else-if="video" :key="playable" ref="mediaVideo" :src="playable" :referrerpolicy="mediaReferrer(playable)" :poster="poster" :loop="looping && !ugoira" :muted="ugoira" v-ugoira="ugoira" :autoplay="ugoira && !reduceMotion()" :class="{ 'is-shaped': '--video-ratio' in videoShape }" :style="{ viewTransitionName: transitionName, ...videoShape }" controls playsinline preload="metadata" @volumechange="rememberSound" @error="mediaFailed = true" />
         <img
           v-else
           ref="mediaImage"

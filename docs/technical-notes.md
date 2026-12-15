@@ -2870,6 +2870,31 @@ and mute carry over between videos (`tanaka-video-sound`), and a post tagged
 816 px stage draws 816×459 before it plays. The iOS fix is not yet confirmed
 on the iPhone.
 
+**Ugoira loop (2026-12-15, third pass).** Reported: on desktop an ugoira
+either did not play with a dead player or did not loop; on the iPhone it looped
+twice and stopped, and play replayed it once. Danbooru encodes an ugoira's
+sample as full-range VP9 (`color_range=pc`, BT.470BG, from Pixiv's JPEGs).
+Chromium (Yab, Chrome 156 on macOS) decodes one frame of such a file and ends
+at once; with `loop` it seeks to the start forever, and on autoplay it can
+reach the end without sending `ended` (unpaused, `ended` true). Proved with
+local variants: the same clip re-encoded to TV range, or with only the range
+bit of the VP9 key-frame header cleared (`vp9_metadata=color_range=tv`), plays
+in full; changing only the Matroska Colour element does not. An ordinary
+Danbooru WebM (TV range) and MP4 play.
+
+`directives/ugoira.ts` (`v-ugoira`, on the stage and the tile) drops `loop` and
+restarts the clip itself on an end, read from `ended`, `timeupdate` and a check
+300 ms after `playing`. An end with at most one frame drawn
+(`getVideoPlaybackQuality`) or before half the clip's length fetches the WebM
+(the CDN allows CORS), clears the range bit in each key frame
+(`modules/webmRange.ts`, one byte per key frame) and plays it from a blob URL;
+24 repaired clips are kept per page. The repaired clip reads full range as
+limited, so it shows about 16 % more contrast with the extremes clipped; a
+browser that plays the file keeps the original. Verified in Yab: ugoira
+#12765030 and #12766468 loop from the repaired copy, pause and play work, and
+four ugoira tiles in an `ugoira` search loop with All. Not yet checked on the
+iPhone, where the manual loop is meant to replace Safari's failing `loop`.
+
 **Moving thumbnails.** Interface → Gallery sets which tiles move (`gridMotion`:
 none, GIFs, all; default GIFs as before) and whether they move only while the
 pointer rests (hover delay) or a finger holds the tile (`motionOnRest`, off).

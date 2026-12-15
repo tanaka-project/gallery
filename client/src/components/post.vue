@@ -7,7 +7,8 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { Fidelity, CensorCriteria } from '@/types/common'
 import type { Post } from '@/modules/safebooru'
 import { mediaReferrer } from '@/modules/preferences'
-import { isVideoFile, playableFile, videoStill } from '@/modules/postMedia'
+import { isUgoira, isVideoFile, playableFile, videoStill } from '@/modules/postMedia'
+import { vUgoira } from '@/directives/ugoira'
 import { displayTag } from '@/modules/searchQuery'
 
 defineOptions({ inheritAttrs: false })
@@ -278,7 +279,8 @@ const aspect = computed(() => {
         aria-hidden="true"
         :class="['post-image', 'post-motion', { ready: motionReady, 'is-fit': props.fit }]"
         muted
-        loop
+        :loop="!isUgoira(props.data.files)"
+        v-ugoira="isUgoira(props.data.files)"
         autoplay
         playsinline
         disablepictureinpicture
