@@ -1,3 +1,5 @@
+import { morphPath } from './morphPath'
+
 // One pleat exits at the left tip as the next enters from the right.
 // Collapsed segments keep the SVG commands paired throughout interpolation.
 const start = 'M7 10.4C8.818 8 12.546 12.5 18 12.5L17.303 9.8C19.425 9.383 20.5 9.5 22 10L22 10C22 10 22 10 22 10'
@@ -16,18 +18,18 @@ const lining = [
 ]
 
 export function turnHem(icon: SVGSVGElement) {
-  if (!CSS.supports('d', 'path("M0 0")')) return
+  const turn = icon.querySelector('.turn')
+  if (!turn) return
   icon.getAnimations({ subtree: true }).forEach(animation => animation.cancel())
   const duration = 1250
+  const clock = turn.animate({ opacity: [1, 1] }, { duration, easing: 'ease-in-out' })
   const morph = (selector: string, paths: string[], offset = .5) => {
-    icon.querySelector(selector)?.animate(paths.map((path, i) => ({
-      d: `path("${path}")`, offset: [0, offset, 1][i]
-    })), { duration, easing: 'ease-in-out' })
+    morphPath(turn.querySelector(selector)!, clock, () =>
+      paths.map((d, i) => ({ d, offset: [0, offset, 1][i] })))
   }
   morph('.hem', hems)
   morph('.folds', folds)
   morph('.fabric', hems.map(path => path + 'L24 0H17Z'))
   morph('.lining', lining, .56)
   icon.querySelector('.still')?.animate({ opacity: [0, 0] }, duration)
-  icon.querySelector('.turn')?.animate({ opacity: [1, 1] }, duration)
 }

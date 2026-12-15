@@ -6,6 +6,7 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { morphPath } from '@/modules/morphPath'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { spring, easeInQuad } from '@/modules/motion'
 import { windKey } from '@/modules/windKey'
@@ -110,25 +111,26 @@ function animateKey(icon: SVGSVGElement) {
   const lift = (y: number, offset: number) => ({
     transform: `translateY(${y}px)`, offset, easing: 'ease-in-out'
   })
-  icon.querySelector('.flying-key')?.animate([
+  const clock = icon.querySelector('.flying-key')!.animate([
     lift(0, 0), lift(-1, .14), lift(-3.6, .32), lift(-2.6, .46),
     lift(-4.3, .64), lift(0, 1)
   ], duration)
   // Both outlines and translucent fills use absolute coordinate pairs in
   // the wings. Leave the centre untouched and bend more towards the tips.
   icon.querySelectorAll('.flying-key > path:not([stroke]):not(.key-light)').forEach(path => {
-    const drawing = path.getAttribute('d')!
-    const beat = (height: number, offset: number) => {
-      const bent = drawing.replace(/([\d.]+) ([\d.]+)/g, (pair, x, y) => {
-        const reach = Math.max(0, Math.abs(Number(x) - 12) - 6) / 4.65
-        return reach ? `${x} ${Number(y) + height * reach}` : pair
-      })
-      return { d: `path("${bent}")`, offset, easing: 'ease-in-out' }
-    }
-    path.animate([
-      beat(0, 0), beat(-2.6, .12), beat(3, .25), beat(-2.6, .44),
-      beat(3, .57), beat(-.7, .79), beat(0, 1)
-    ], duration)
+    morphPath(path, clock, drawing => {
+      const beat = (height: number, offset: number) => {
+        const bent = drawing.replace(/([\d.]+) ([\d.]+)/g, (pair, x, y) => {
+          const reach = Math.max(0, Math.abs(Number(x) - 12) - 6) / 4.65
+          return reach ? `${x} ${Number(y) + height * reach}` : pair
+        })
+        return { d: bent, offset }
+      }
+      return [
+        beat(0, 0), beat(-2.6, .12), beat(3, .25), beat(-2.6, .44),
+        beat(3, .57), beat(-.7, .79), beat(0, 1)
+      ]
+    }, true)
   })
   icon.querySelector('.key-light')?.animate({ opacity: [0, 1, 0] }, { delay: 960, duration: 620 })
 }

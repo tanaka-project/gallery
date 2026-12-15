@@ -23,8 +23,9 @@ const digits = [
         d="M0 -12.25Q.55 -10.25 1.65 -10C4.1 -9.45 5.5 -7.7 5.5 -5V5.5
            a5.5 5.5 0 0 1 -11 0V-5C-5.5 -7.7 -4.1 -9.45 -1.65 -10Q-.55 -10.25 0 -12.25Z"
         fill="currentColor" fill-opacity=".08" stroke-opacity=".35" />
-      <path v-if="previous[i] && previous[i] !== digit" :key="'old' + previous[i]" class="ghost" :d="digits[+previous[i]]" />
-      <path :key="digit" class="wire" :class="{ lit: previous[i] && previous[i] !== digit }" :d="digits[+digit]" />
+      <path v-for="(d, n) in digits" :key="n" :d="d" opacity="0"
+        :class="{ wire: n === +digit, lit: n === +digit && previous[i] && previous[i] !== digit,
+          ghost: n !== +digit && n === +previous[i] }" />
     </g>
     <circle class="wire" cx="15" cy="18.5" r="1.1" fill="currentColor" stroke="none" />
   </svg>
@@ -32,7 +33,8 @@ const digits = [
 
 <style scoped>
 svg { width: 6rem; height: 1.625rem; color: hsl(27 100% 68%); overflow: visible; }
-html:not(.no-lighting) .wire { filter: drop-shadow(0 0 2px hsl(18 100% 52% / 80%)); }
+.wire { opacity: 1; }
+html:not(.no-lighting) svg { filter: drop-shadow(0 0 2px hsl(18 100% 52% / 80%)); }
 html:not(.no-lighting) .lit { animation: strike 85ms ease-out; }
 @keyframes strike { from { stroke: hsl(35 100% 83%); } }
 .ghost { opacity: 0; animation: discharge 85ms ease-out; }

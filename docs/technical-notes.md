@@ -2623,6 +2623,22 @@ consume the flag. Tested in Chromium with a local offline mirror and blocked
 network, including add/remove from both controls, interruption, a remount
 after ZING!, reduced motion and a simulated return. No live board writes.
 
+**SVG motion on iPad (2026-12-15).** A physical iPad showed a static
+Posts skirt and Account wings, frozen Recents digits, letters visible before
+their flicker and cropped moving Favorite stars. Playwright WebKit 27.2
+lacked CSS path data animation support. Posts and Account now interpolate
+the SVG d attribute on the companion animation's timeline. Recents keeps
+ten SVG wires per tube, switches them against the reveal clock and hides
+the letters during the collapse. Favorite reserves three times the icon
+width and height inside the SVG while keeping its original layout footprint
+and scene coordinates.
+
+Tested the built client with simulated touch in WebKit and Chromium at
+1180 × 820. Paths changed and reset, digits changed and all letters were
+hidden before their return. WebKit captures showed complete moving stars
+in Nullpo, Haruhikage and Harapeko. The original freeze and clipping did
+not reproduce locally. Retest on the physical iPad remains open.
+
 **Step 8: actions (2026-12-11).** `options.actions` in `tanaka-post-viewer`: a
 list of `{ id, visible }` merged with the known actions (`mergeActions`; unknown
 dropped, unlisted appended with their default). The ids are `share`, `album`,

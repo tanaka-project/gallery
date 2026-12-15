@@ -5,6 +5,14 @@ export function clamp(n: number) {
   return Math.min(1, Math.max(0, n))
 }
 
+// The central 20 SVG units are the icon. The rest is motion clearance.
+export function starBounds(icon: Element) {
+  const box = icon.getBoundingClientRect()
+  const size = box.width * 20 / (icon as SVGSVGElement).viewBox.baseVal.width
+  return { width: size, height: size, left: box.left + (box.width - size) / 2,
+    top: box.top + (box.height - size) / 2 }
+}
+
 // Each scene owns the full tile but ends at the actual icon centre. Extra layers leave with it.
 export function tileScene(button: HTMLElement, icon: Element, duration: number,
   prepare: (ctx: CanvasRenderingContext2D, tile: Tile) => Frame, layers: Element[] = [], bleed = 0) {
@@ -20,7 +28,7 @@ export function tileScene(button: HTMLElement, icon: Element, duration: number,
   }
   button.append(sky)
   const bounds = button.getBoundingClientRect()
-  const star = icon.getBoundingClientRect()
+  const star = starBounds(icon)
   const w = bounds.width + 2 * bleed, h = bounds.height
   const x = bleed + star.left - bounds.left + star.width / 2
   const y = star.top - bounds.top + star.height * .541
@@ -53,7 +61,7 @@ export function starShape(icon: Element) {
   const d = document.querySelector('#favorite-shape')?.getAttribute('d') ?? ''
   const path = new Path2D()
   path.addPath(new Path2D(d), new DOMMatrix().translate(-14, -10.82))
-  return { path, unit: icon.getBoundingClientRect().width / 20, outer: 8.8, inner: .58 }
+  return { path, unit: starBounds(icon).width / 20, outer: 8.8, inner: .58 }
 }
 
 // Transparent SR effects can borrow half the tile gap on each side.

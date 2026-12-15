@@ -7,7 +7,7 @@ const fillId = useId()
 </script>
 
 <template>
-  <svg class="favorite-star" :viewBox="menu ? '0 0 24 24' : '4 0 20 20'" fill="none" stroke-width="1.5" aria-hidden="true">
+  <svg class="favorite-star" :class="{ expanded: !menu }" :viewBox="menu ? '0 0 24 24' : '-16 -20 60 60'" fill="none" stroke-width="1.5" aria-hidden="true">
     <template v-if="menu">
       <mask :id="maskId" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="white" />
@@ -35,8 +35,16 @@ const fillId = useId()
 
 <style scoped>
 .favorite-star { overflow: visible; }
-.tile-action .favorite-star { width: 2rem; height: 2rem; }
-.glass .favorite-star { width: 1.15rem; height: 1.15rem; }
+/* Reserve drawing room inside the SVG even when WebKit clips a filtered layer. */
+.glass .favorite-star { --star-size: 1.15rem; }
+.favorite-star.expanded {
+  --drawing-size: var(--star-size, 2rem);
+  width: calc(3 * var(--drawing-size));
+  height: calc(3 * var(--drawing-size));
+  margin: calc(-1 * var(--drawing-size));
+  flex: none;
+  pointer-events: none;
+}
 .star-turn { transform-origin: 14px 10.82px; }
 .star-fill { opacity: 0; }
 [aria-pressed="true"] > .favorite-star .star-fill { opacity: 1; }

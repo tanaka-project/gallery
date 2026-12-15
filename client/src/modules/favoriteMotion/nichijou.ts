@@ -1,5 +1,5 @@
 import { gripOrigin, windKey } from '@/modules/windKey'
-import { clamp, tileScene } from './tileScene'
+import { clamp, starBounds, tileScene } from './tileScene'
 
 const tau = Math.PI * 2
 const smooth = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n))
@@ -145,7 +145,7 @@ function mountKey(button: HTMLElement, icon: Element) {
   })
   grip.style.transformOrigin = gripOrigin
   const tile = button.getBoundingClientRect()
-  const star = icon.getBoundingClientRect()
+  const star = starBounds(icon)
   const unit = star.width / 24
   // The shaft's lower tip sits just up and right of the star's centre, under the star.
   const tipX = star.left - tile.left + star.width * .62

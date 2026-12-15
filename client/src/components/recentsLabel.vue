@@ -8,10 +8,10 @@ const value = ref(preset)
 const previous = ref('')
 const result = ref(preset)
 const sample = ref<HTMLSpanElement>()
-let timer: number | undefined
+let raf = 0
 
 function cancel() {
-  window.clearInterval(timer)
+  cancelAnimationFrame(raf)
   sample.value?.getAnimations({ subtree: true }).forEach(animation => {
     if (animation.id === 'worldline') animation.cancel()
   })
@@ -30,7 +30,7 @@ function play(target: string) {
   const back = settle + (target === preset ? 1450 : 450)
   const duration = back + 300
   function animate(selector: string, frames: Keyframe[]) {
-    sample.value?.querySelector(selector)?.animate(frames, { duration, id: 'worldline' })
+    return sample.value!.querySelector(selector)!.animate(frames, { duration, id: 'worldline' })
   }
 
   // Collapse the label into a line of light before the tubes turn on.
@@ -47,13 +47,15 @@ function play(target: string) {
   while (letters.length) {
     const [letter] = letters.splice(Math.floor(Math.random() * letters.length), 1)
     const flicker = 150 + Math.random() * 110
+    const end = start + flicker
     letter.animate([
-      { opacity: 0, offset: 0 }, { opacity: 0, offset: (start - back) / (start - back + flicker) },
+      { opacity: 1, offset: 0 }, { opacity: 1, offset: (reveal + 55) / end },
+      { opacity: 0, offset: (reveal + 60) / end }, { opacity: 0, offset: start / end },
       ...[.8, .12, 1, .55, 1].map(opacity => ({ opacity }))
-    ], { id: 'worldline', delay: back, duration: start - back + flicker })
+    ], { id: 'worldline', duration: end })
     start += 55 + Math.random() * 60
   }
-  animate('.display', [
+  const clock = animate('.display', [
     frame(0, 0, .1), frame(reveal + 55, 0, .1), frame(reveal + 200, 1),
     frame(back, 1), frame(back + 110, 0, .1), frame(duration, 0, .1)
   ])
@@ -74,20 +76,24 @@ function play(target: string) {
     ])
   }
 
-  let tick = 0
-  timer = window.setTimeout(() => {
-    timer = window.setInterval(() => {
-      previous.value = value.value
+  // Prepare the first reading before the tubes appear. Skip missed ticks
+  // on a busy frame so the last reading always lands before the return.
+  let last = -1
+  function roll() {
+    const ms = Number(clock.currentTime)
+    const tick = Math.min(12, Math.max(0, Math.floor((ms - reveal) / 90)))
+    if (tick !== last) {
+      previous.value = last < 0 ? '' : value.value
       value.value = [...target].map((digit, i) => {
-        if (tick >= 5 + i) return digit
-        return (Number(previous.value[i]) + 1 + Math.floor(Math.random() * 9)) % 10
+        if (tick >= 6 + i) return digit
+        return (Number(value.value[i]) + 1 + Math.floor(Math.random() * 9)) % 10
       }).join('')
-      if (++tick === 12) {
-        window.clearInterval(timer)
-        result.value = target
-      }
-    }, 90)
-  }, reveal)
+      last = tick
+    }
+    if (tick === 12) result.value = target
+    else raf = requestAnimationFrame(roll)
+  }
+  roll()
 }
 
 function random() {
@@ -120,6 +126,7 @@ defineExpose({ random, replay: () => play(preset), value, previous, result })
 .label { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .display, .trace { position: absolute; left: 50%; width: 6rem; margin-left: -3rem; pointer-events: none; }
 .display { top: 50%; height: 1.625rem; margin-top: -.8125rem; }
+.letter { display: inline-block; }
 .label > svg { width: 1.25rem; height: 1.25rem; overflow: visible; }
 .charge { color: hsl(146 95% 78%); filter: drop-shadow(0 0 3px currentColor); }
 .display, .trace { opacity: 0; }
