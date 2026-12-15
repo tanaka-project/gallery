@@ -673,7 +673,7 @@ async function search() {
           <path d="M3 4v5h5m-5 0a9 9 0 1 1 .5 7m8.5-9v5l3 2" />
         </svg>
       </button>
-      <button type="submit" :form="formId" class="button button-quiet button-icon search-submit" aria-label="Search" data-tip="Search" data-shortcut="submit">
+      <button type="submit" :form="formId" class="button button-quiet button-icon search-submit" :aria-label="stale ? 'Search' : 'Search again'" :data-tip="stale ? 'Search' : 'Search again'" data-shortcut="submit">
         <!-- The lens of assets/search/submit.svg, one flat colour so it can
              turn white with the glow -->
         <svg width="36.7" height="36.7" viewBox="0 0 36.7077 36.7065" fill="none" aria-hidden="true" :style="{ '--shine': `url(#${shineId})` }">
