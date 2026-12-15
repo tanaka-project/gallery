@@ -297,7 +297,6 @@ export function activate(button: HTMLElement, name: Variant) {
       sandevistan(button, svg)
       break
     case 'ZING!':
-      button.style.setProperty('--tint-delay', '770ms')
       zing(button, svg, light)
       break
     case 'Tanaka desu!':
