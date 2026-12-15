@@ -18,6 +18,14 @@ export const ratingOptions = [
 
 export type SearchRating = typeof ratingOptions[number]['value']
 
+/**
+ * The ratings a search shows when its URL names none: General and Sensitive,
+ * as Safebooru does. Questionable and Explicit stay off until a search turns
+ * them on, and a search that lists every rating writes the list out, because
+ * an absent `rating` now means this default.
+ */
+export const defaultRatings: SearchRating[] = ['safe', 'sensitive']
+
 export interface SearchFilters {
   sort: SearchSort
   width?: number
@@ -87,7 +95,7 @@ export function searchFilters(query: Record<string, unknown>): SearchFilters {
     sort: order?.value ?? 'newest',
     width: positiveDimension(query.width),
     height: positiveDimension(query.height),
-    ratings: parseRatings(query.rating)
+    ratings: query.rating === undefined ? [...defaultRatings] : parseRatings(query.rating)
   }
 }
 
@@ -96,8 +104,15 @@ export function searchFilterParams({ sort, width, height, ratings }: SearchFilte
     sort: sort === 'newest' ? undefined : sort,
     width: width?.toString(),
     height: height?.toString(),
-    rating: ratings?.join(',')
+    rating: ratingParam(ratings)
   }
+}
+
+/** Every rating is written out (`undefined` means all), and the default is left out of the URL. */
+function ratingParam(ratings?: SearchRating[]) {
+  if (!ratings) return ratingOptions.map((option) => option.value).join(',')
+  const chosen = ratingOptions.map((option) => option.value).filter((rating) => ratings.includes(rating))
+  return chosen.join(',') === defaultRatings.join(',') ? undefined : chosen.join(',')
 }
 
 /** Search terms that limit results to the allowed ratings on a board family. */

@@ -1106,8 +1106,10 @@ album items, favorites, activity payloads and board connections. It adds
 `key` and `created_at` to `profile_boards`, deletes hidden boards (their
 records keep resolving) and seeds Safebooru and Danbooru for every account.
 
-There are no built-in boards any more. New accounts get the two defaults,
-and guests keep their list in `localStorage` (`tanaka-boards`). Any board,
+There are no built-in boards any more. New accounts get Danbooru as the only
+default (since 2026-12-15). Safebooru moved to the suggestions because browser
+reads from it hit CORS and connectivity problems (see Board requests above).
+Guests keep their list in `localStorage` (`tanaka-boards`). Any board,
 including the defaults, can be removed in Preferences. Well-known boards are
 offered from a catalog for one-click adding. A key outside the user's list,
 such as one from a shared link, resolves from the catalog, or by detection
@@ -1367,6 +1369,18 @@ as it clears. An SVG `feGaussianBlur` with `edgeMode="duplicate"` would clamp
 the edges without the crop, but browser support for it is uneven and SVG
 filters on HTML are slow in Safari. Not yet checked by hand: a sweep, a rest,
 a scroll under a still pointer, the edges of tiny tiles, and Safari.
+
+**Changed (2026-12-15).** A search whose URL names no `rating` now shows General
+and Sensitive only (`defaultRatings` in `client/src/modules/searchQuery.ts`),
+as Safebooru does. Questionable and Explicit stay off until the criteria turn
+them on. The default is left out of the URL; an explicit list of all four is
+written as `rating=safe,sensitive,questionable,explicit`, because an absent
+parameter now means the default and not every rating. Saved pins and activity
+records without a rating field are read with the new default too, so a search
+saved before this change shows General and Sensitive until it is saved again.
+**Open.** Check on a phone and in Yab on Danbooru: the first search after
+opening Tanaka sends `rating:g,s`, and the criteria show General and Sensitive
+selected.
 
 Activity and pins store the gallery board ID (built-in slug, `all`, or a
 profile board ID) and the rating. The server accepts profile IDs only for
@@ -2953,3 +2967,25 @@ rested, and it stopped on leaving. Touch hold not yet checked on a phone.
 **Open.** The favorites copy fetches with `fetch()`, whose `destination` is
 empty, while the worker stores only `destination === 'image'` requests; whether
 the copy reaches the media cache at all needs a check with `npm run preview`.
+
+## Posts link returns to the top, and the grid's icon (2026-12-15)
+
+**Observed.** On the posts page, pressing the Posts link did nothing: the link
+targets the same route, so the router ignored it and the grid kept the
+position it was restored to. The `more.svg` glyph (three dots, 15 × 3 viewBox
+with `preserveAspectRatio="none"`) sat in a 1.25em square through `.button img`,
+so the dots stretched into tall ovals in the tag menu buttons; the user saw
+the same stretch on the viewer's floating button on a phone.
+
+**Implemented.** `navigation.vue` treats a plain click on the Posts link while
+already on `posts` as a scroll to the top (smooth, or instant under reduced
+motion). It calls `preventDefault`, so the query and any search stay as they
+are, and the tooltip reads "Back to the top" there. Modifier clicks still
+open a new tab. The saved position is the one the router records for the page;
+the next scroll event replaces it with the top. `more.svg` drops
+`preserveAspectRatio="none"`, so the dots keep their shape and centre in the
+square. `back.svg` (20 × 18) has the same attribute and is left as it was.
+
+**Not yet checked.** Mobile dock on a phone and a physical iPhone: whether the
+scroll reset wins over the sheet's resting height. Keyboard activation of the
+Posts link on the same page, with the tooltip shown by focus.

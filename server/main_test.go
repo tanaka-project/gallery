@@ -112,7 +112,7 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 		body, _ := json.Marshal(accountInput{Name: "Integration demo", Email: registration.email, Password: password})
 		registerThroughMail(t, registration.client, server.URL, string(body))
 	}
-	if boards := listBoards(first); len(boards) != len(defaultBoards) || boards[0].Key != "safebooru.donmai.us" {
+	if boards := listBoards(first); len(boards) != len(defaultBoards) || boards[0].Key != "danbooru.donmai.us" {
 		t.Fatalf("a new account did not start with the default boards: %+v", boards)
 	}
 

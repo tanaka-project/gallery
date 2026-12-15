@@ -4,7 +4,8 @@ import { ignite } from '@/modules/ignite'
 import { flipAlbum } from '@/modules/flipAlbum'
 import { shufflePool } from '@/modules/shufflePool'
 import { turnHem } from '@/modules/turnHem'
-import { useRouter, type RouteRecordNormalized } from 'vue-router'
+import { plainClick } from '@/modules/galleryNavigation'
+import { useRoute, useRouter, type RouteRecordNormalized } from 'vue-router'
 import RecentsLabel from '@/components/recentsLabel.vue'
 import { inject, computed, ref } from 'vue'
 import { useUiStore } from '@/stores/ui'
@@ -15,12 +16,27 @@ const isMobile = inject(isMobileKey)
 const uiState = useUiStore()
 const authStore = useAuthStore()
 const router = useRouter()
+const currentRoute = useRoute()
 
 // Only one desktop Recents link is rendered by the route loop.
 const recents = ref<InstanceType<typeof RecentsLabel>[]>([])
 
+// On the posts page, the Posts link is a button that takes the grid back to
+// its first tile. Navigating to the same route would keep the query and the
+// scroll position the grid was restored to.
+const onPosts = computed(() => currentRoute.name === 'posts')
+
+function backToTop() {
+  window.scrollTo({ top: 0, behavior: reduceMotion() ? 'instant' : 'smooth' })
+}
+
 function activate(event: MouseEvent, route: RouteRecordNormalized) {
   uiState.close()
+  if (route.name === 'posts' && onPosts.value && plainClick(event)) {
+    event.preventDefault()
+    backToTop()
+    return
+  }
   if (isMobile?.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   if (route.name === 'recents') return recents.value[0]?.random()
   const link = event.currentTarget as HTMLElement
@@ -71,7 +87,7 @@ const navigableRoutes = computed(() =>
       >
         <router-link
           class="nav-link"
-          :data-tip="route.meta.title"
+          :data-tip="route.name === 'posts' && onPosts ? 'Back to the top' : route.meta.title"
           :data-shortcut="'go-' + String(route.name)"
           :to="route.path"
           @click="activate($event, route)"

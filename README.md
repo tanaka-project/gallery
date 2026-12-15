@@ -37,8 +37,8 @@ a server restart.
 
 Every board is named by its key, the host such as `danbooru.donmai.us`. Posts
 live at `/posts/{key}/{id}`, so a post link works for anyone. New accounts and
-guests start with Safebooru and Danbooru. In **Preferences**, you can remove
-any board, add one from the suggestions (Konachan, yande.re and, in
+guests start with Danbooru. In **Preferences**, you can remove any board, add
+one from the suggestions (Safebooru, Konachan, yande.re and, in
 development, Testbooru), or add a Danbooru2 or Moebooru instance by base URL.
 Tanaka can detect the family, or you can select it yourself. Guests keep
 their boards in this browser, and signed-in users keep them in their account.
