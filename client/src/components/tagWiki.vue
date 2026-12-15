@@ -257,7 +257,12 @@ onUnmounted(() => {
   open = false
 })
 
-defineExpose({ show })
+function showTitle(title: string, from: HTMLElement) {
+  const tag = wikiTitle(title)
+  void show(tag, tagCategoryKey(tag), from)
+}
+
+defineExpose({ show, showTitle })
 </script>
 
 <template>

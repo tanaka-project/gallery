@@ -133,17 +133,6 @@ const boardChoices = computed(() => {
   }
   return choices.length > 1 ? [{ key: everywhereId, label: 'All boards' }, ...choices] : choices
 })
-const manageBoards = '__manage'
-function chooseBoard(event: Event) {
-  const select = event.target as HTMLSelectElement
-  if (select.value === manageBoards) {
-    select.value = selectedBoard.value
-    void router.push({ name: 'profile/preference', hash: '#boards' })
-    emit('search')
-    return
-  }
-  selectedBoard.value = select.value
-}
 watch(hasFilters, (available) => { if (!available && selectedSection.value === 'sorting') selectedSection.value = 'tags' })
 
 const suggestionQuery = computed(() => {
@@ -498,18 +487,7 @@ async function search() {
   <form :id="formId" class="tag-search" :class="{ 'tag-search-panel': stacked, 'tag-search-sheet': props.panel && !stacked }" role="search" @submit.prevent="search">
     <h2 v-if="props.panel" class="search-title grad-type">Search</h2>
 
-    <div class="board-select">
-      <label :for="`${fieldId}-board`" class="visually-hidden">Board</label>
-      <span class="trigger select">
-        <select :id="`${fieldId}-board`" :value="selectedBoard" @change="chooseBoard">
-          <option v-if="!board" value="" disabled>Choose a board</option>
-          <option v-for="choice in boardChoices" :key="choice.key" :value="choice.key">{{ choice.label }}</option>
-          <option disabled>──────────</option>
-          <option :value="manageBoards">Manage boards…</option>
-        </select>
-        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-      </span>
-    </div>
+    <BoardSelect v-model="selectedBoard" :choices="boardChoices" @manage="emit('search')" />
 
     <p :id="`${fieldId}-term-keys`" class="visually-hidden">Delete removes the tag. {{ titled('Exclude or include', 'search-exclude') }}. Enter edits it.</p>
     <ul v-if="terms.length" ref="termList" class="search-terms" aria-label="Search tags">
@@ -769,48 +747,6 @@ async function search() {
   gap: var(--space-3);
 }
 
-.search-title {
-  justify-self: center;
-  margin: 0 0 0.25rem;
-  font-size: var(--type-title);
-  font-weight: 800;
-}
-
-.board-select {
-  position: relative;
-  display: flex;
-  justify-content: center;
-}
-
-/* The board select is the core select (a trigger), at least wide enough for a
-   board's name. */
-.board-select .select {
-  min-width: 11rem;
-  max-width: 100%;
-}
-
-.board-select option {
-  background: hsl(var(--surface-raised));
-  color: hsl(var(--neutral-light));
-}
-
-.search-group {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.group-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0.3rem 0 0;
-  color: hsl(var(--text-muted));
-  font-size: var(--type-label);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 .group-head {
   display: flex;
   align-items: center;
@@ -833,11 +769,6 @@ async function search() {
 }
 
 
-.group-title img {
-  width: 0.9rem;
-  opacity: 0.8;
-}
-
 .tag-entry {
   display: grid;
   gap: var(--space-2);
@@ -845,7 +776,7 @@ async function search() {
 
 /* Desktop column: board, then the field, then the chosen tags and options. */
 .tag-search-panel > .board-select { order: 1; justify-content: stretch; }
-.tag-search-panel > .board-select .select { flex: 1; }
+
 .tag-search-panel > .tag-entry { order: 2; position: relative; z-index: 3; }
 .tag-search-panel > .search-terms,
 .tag-search-panel > .terms-clear { order: 3; }

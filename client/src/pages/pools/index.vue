@@ -108,19 +108,16 @@ useIntersectionObserver(more, ([entry]) => {
 </script>
 
 <template>
-  <section class="page page-wide library">
-    <aside v-if="!mobile" class="card"><PoolSearch /></aside>
-    <div>
-      <header class="page-header">
-        <h1 class="page-title grad-type">Pools</h1>
-        <p v-if="board" class="page-subtitle">{{ [board.label, filters.category, filters.name].filter(Boolean).join(' · ') }}</p>
-      </header>
+  <section class="gallery">
+    <aside v-if="!mobile" class="gallery-settings" aria-label="Pool search"><PoolSearch /></aside>
+    <h1 v-else class="visually-hidden">Pools</h1>
+    <div class="gallery-results">
       <p v-if="!board" class="notice">Board unavailable.</p>
       <template v-else>
         <ul v-if="pools.length" class="pool-grid">
           <li v-for="pool in pools" :key="board.key + ':' + pool.id" ref="cards" :data-pool="pool.id">
             <RouterLink :to="poolLink(board.key, pool.id)">
-              <PoolCover :series="pool.category === 'series'" :posts="covers[pool.id] ?? []" />
+              <PrintStack :series="pool.category === 'series'" :posts="covers[pool.id] ?? []" />
               <strong :title="poolTitle(pool)">{{ poolTitle(pool) }}</strong>
               <span>{{ poolMeta(pool) }}</span>
             </RouterLink>
@@ -139,17 +136,11 @@ useIntersectionObserver(more, ([entry]) => {
 </template>
 
 <style scoped>
-.library { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
-@media (min-width: 1025px) {
-  .library { grid-template-columns: minmax(16.5rem, 19.5rem) minmax(0, 1fr); }
-  aside { position: sticky; top: calc(var(--header-bottom) + var(--header-overhang)); align-self: start;
-    max-height: calc(100dvh - var(--header-bottom) - var(--header-overhang) - var(--space-2)); overflow: auto; }
-}
 .pool-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(44%, 10rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(44%, 13rem), 1fr));
   gap: var(--space-5) var(--space-4);
-  padding: 0;
+  padding: var(--space-2) var(--space-4);
   margin: 0;
   list-style: none;
 }

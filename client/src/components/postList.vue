@@ -16,6 +16,7 @@ import { shownBlurredRatings } from '@/modules/preferences'
 import { usePostPeek, type PeekTarget } from '@/modules/postPeek'
 
 const props = withDefaults(defineProps<{
+  edgeToEdge?: boolean
   pool?: { id: number; title: string }
   entries: GalleryEntry[]; gap: number; board?: string; restore?: GalleryPosition; label?: string
   /** Whether the entries begin at the start of the results, with nothing earlier to load. */
@@ -930,7 +931,7 @@ function describe(tile: Tile) {
   <div
     ref="grid"
     class="post-masonry"
-    :class="{ 'is-live': zoom || glide, 'own-hold': controls.hold !== 'system menu' }"
+    :class="{ 'edge-to-edge': edgeToEdge, 'is-live': zoom || glide, 'own-hold': controls.hold !== 'system menu' }"
     role="list"
     :aria-label="label ?? 'Posts'"
     :style="{
@@ -989,6 +990,14 @@ function describe(tile: Tile) {
 <style scoped>
 .tile-item {
   display: contents;
+}
+
+.post-masonry:not(.edge-to-edge) {
+  --tile-radius: var(--radius-s);
+  --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
+  --tile-lift: -4px;
+  --tile-lift-scale: 1.75;
+  --tile-lift-shadow: hsl(226deg 40% 3% / 85%);
 }
 
 .post-masonry {

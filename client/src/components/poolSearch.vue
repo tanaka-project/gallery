@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import sortingIcon from '@/assets/search/sorting.svg'
+import type { PoolFilters } from '@/modules/safebooru'
 import { boards } from '@/modules/boards'
 import { usePoolQuery } from '@/modules/pools'
 
@@ -11,6 +13,12 @@ const { board, filters } = usePoolQuery()
 const key = ref('')
 const draft = ref({ ...filters.value })
 const typed = computed(() => boards.value.find(item => item.key === key.value)?.family === 'danbooru2')
+const orders = computed<{ value: PoolFilters['order']; label: string }[]>(() => [
+  { value: 'updated', label: 'Recently updated' },
+  { value: 'created_at', label: 'Recently created' },
+  { value: 'name', label: 'Name' },
+  ...(typed.value ? [{ value: 'post_count' as const, label: 'Post count' }] : [])
+])
 watch([board, filters], ([source, current]) => {
   key.value = source?.key ?? ''
   draft.value = { ...current }
@@ -30,52 +38,36 @@ function search() {
 </script>
 
 <template>
-  <form class="pool-search" @submit.prevent="search">
-    <h2 class="section-title">Search pools</h2>
-    <span class="trigger select">
-      <select v-model="key" aria-label="Board">
-        <option v-for="item in boards" :key="item.key" :value="item.key">{{ item.label }}</option>
-      </select>
-      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-    </span>
-    <Teleport v-if="inputTarget" defer :to="inputTarget">
-      <div class="pool-dock on-light">
+  <form class="pool-search" role="search" data-fit-sheet @submit.prevent="search">
+    <h1 class="search-title grad-type">Pools</h1>
+    <BoardSelect v-model="key" :choices="boards" @manage="emit('search')" />
+    <Teleport defer :to="inputTarget || 'body'" :disabled="!inputTarget">
+      <div :class="inputTarget ? 'pool-dock on-light' : 'pool-field'">
         <input v-model="draft.name" type="search" aria-label="Pool name" placeholder="Pool name"
           enterkeyhint="search" @keydown.enter.prevent="search">
-        <button type="button" class="button button-quiet button-icon" aria-label="Search pools" :disabled="!key" @click="search">
+        <button v-if="inputTarget" type="button" class="button button-quiet button-icon" aria-label="Search pools" :disabled="!key" @click="search">
           <Icon name="mode-search" />
         </button>
       </div>
     </Teleport>
-    <template v-else>
-      <input v-model="draft.name" type="search" aria-label="Pool name" placeholder="Pool name"
-        enterkeyhint="search">
-    </template>
     <div v-if="typed" v-thumb class="segmented segmented-s" role="radiogroup" aria-label="Pool type">
       <button v-for="type in (['', 'series', 'collection'] as const)" :key="type" type="button"
         role="radio" :aria-checked="draft.category === type" @click="draft.category = type">
         {{ type === 'series' ? 'Series' : type === 'collection' ? 'Collection' : 'All' }}
       </button>
     </div>
-    <label class="field">Sort by
-      <span class="trigger select">
-        <select v-model="draft.order">
-          <option value="updated">Recently updated</option>
-          <option value="created_at">Recently created</option>
-          <option value="name">Name</option>
-          <option v-if="typed" value="post_count">Post count</option>
-        </select>
-        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-      </span>
-    </label>
+    <div class="search-group">
+      <h2 class="group-title"><img :src="sortingIcon" alt=""> Sort by</h2>
+      <RadioList v-model="draft.order" size="s" :options="orders" label="Sort by" />
+    </div>
     <button v-if="!inputTarget" class="button button-primary" :disabled="!key">Search</button>
   </form>
 </template>
 
 <style scoped>
 .pool-search { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-.pool-search input { min-width: 0; }
-.pool-search .section-title { margin: 0; }
+.pool-field input { width: 100%; min-width: 0; }
+.pool-search .search-group { padding-block-start: var(--space-3); border-block-start: 1px solid hsl(var(--line)); }
 .pool-dock {
   display: flex;
   align-items: center;

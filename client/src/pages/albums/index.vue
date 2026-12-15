@@ -10,7 +10,6 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { mediaReferrer } from '@/modules/preferences'
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -18,7 +17,6 @@ import { offlineStatus } from '@/modules/offlineStatus'
 import { readAlbums } from '@/modules/accountMirror'
 import { enqueueAlbumCreate, flushOutbox, resolvedAlbumId } from '@/modules/outbox'
 import { albumItemKey, albumPreviews, albumsApi, type Album, type AlbumItem } from '@/modules/albums'
-import albumIcon from '@/assets/gallery/album.svg'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -65,7 +63,7 @@ watch(() => offlineStatus.online, (online) => { if (online && !albums.value.leng
 
 // Up to three of the newest posts, stacked like prints; the newest is on top.
 function covers(album: Album) {
-  return (album.covers ?? []).map((item: AlbumItem) => albumItemKey(item)).filter((key) => previews.value[key]).reverse()
+  return (album.covers ?? []).flatMap(item => previews.value[albumItemKey(item)] ?? [])
 }
 </script>
 
@@ -93,21 +91,7 @@ function covers(album: Album) {
     <ul v-else class="album-cards">
       <li v-for="album in albums" :key="album.id">
         <RouterLink class="album-card" :to="{ name: 'album', params: { id: album.id } }">
-          <div class="album-cover" :data-count="covers(album).length">
-            <TransitionGroup name="album-cover">
-              <img
-                v-for="(key, index) in covers(album)"
-                :key="key"
-                :src="previews[key]"
-                :class="`cover-${covers(album).length - index}`"
-                alt=""
-                loading="lazy"
-                :referrerpolicy="mediaReferrer(previews[key])"
-                @error="delete previews[key]"
-              >
-            </TransitionGroup>
-            <span v-if="!covers(album).length" class="empty-cover"><img :src="albumIcon" alt=""></span>
-          </div>
+          <PrintStack :previews="covers(album)" />
           <span class="album-name">{{ album.title }}</span>
           <span v-if="album.shareToken" class="album-meta">Shared</span>
         </RouterLink>
@@ -145,51 +129,7 @@ function covers(album: Album) {
   text-decoration: none;
 }
 
-.album-cover {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  margin-block-end: var(--space-2);
-}
-
-/* Prints stacked like the pools icon: the newest (cover-1) sits on top. */
-.album-cover > img,
-.empty-cover {
-  position: absolute;
-  inset: 14%;
-  width: 72%;
-  height: 72%;
-  object-fit: cover;
-  border: 3px solid hsl(var(--surface-raised));
-  border-radius: var(--radius-s);
-  background: hsl(var(--surface));
-  box-shadow: 0 0.4rem 1.1rem hsl(var(--surface-sunken) / 70%);
-  transition: transform var(--dur-glide) var(--ease-out-soft);
-}
-
-.album-cover > .cover-1 { z-index: 3; transform: rotate(7deg) translate(7%, -5%); }
-.album-cover > .cover-2 { z-index: 2; transform: rotate(-9deg) translate(-8%, 4%); }
-.album-cover > .cover-3 { z-index: 1; transform: rotate(-2deg) translate(-1%, 10%); }
-.album-cover[data-count='1'] > .cover-1 { transform: rotate(4deg); }
-
-.album-card:hover .cover-1 { transform: rotate(10deg) translate(10%, -8%); }
-.album-card:hover .cover-2 { transform: rotate(-13deg) translate(-12%, 5%); }
-.album-card:hover .cover-3 { transform: rotate(-3deg) translate(-1%, 13%); }
-.album-card:hover .album-cover[data-count='1'] > .cover-1 { transform: rotate(6deg) scale(1.03); }
-
-.empty-cover {
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  transform: rotate(-4deg);
-}
-
-.empty-cover img {
-  width: 2.5rem;
-  opacity: 0.5;
-}
+.print-stack { margin-block-end: var(--space-2); }
 
 .album-name {
   overflow: hidden;
@@ -202,10 +142,4 @@ function covers(album: Album) {
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
 }
-
-.album-cover-enter-active, .album-cover-leave-active {
-  transition: opacity var(--dur-snap) var(--ease-out-soft);
-}
-.album-cover-enter-from, .album-cover-leave-to { opacity: 0; }
-html.reduce-motion .album-cover-enter-active, html.reduce-motion .album-cover-leave-active, html.reduce-motion .album-cover > img { transition: none; }
 </style>

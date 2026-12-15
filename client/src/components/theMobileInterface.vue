@@ -115,6 +115,15 @@ function openSheet() {
   peek = Math.round((window.visualViewport?.height ?? window.innerHeight) / 2)
   chrome.value.style.setProperty('--sheet-peek', peek + 'px')
   sheet.scrollTop = peek
+  // A short form can fit above the dock even when it needs more than half
+  // the screen. Keep the usual half-height stop when pulled back down.
+  const form = panel.value?.querySelector<HTMLElement>('[data-fit-sheet]')
+  if (form && panel.value && dock.value) {
+    const bottom = form.getBoundingClientRect().bottom - panel.value.getBoundingClientRect().top
+    const inset = parseFloat(getComputedStyle(dock.value).bottom) || 0
+    const room = sheet.clientHeight - dock.value.offsetHeight - inset - 16
+    sheet.scrollTop = Math.max(peek, panel.value.offsetTop - Math.max(0, room - bottom))
+  }
   layout()
 }
 

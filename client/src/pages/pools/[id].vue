@@ -6,13 +6,16 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { defaultBoard, ensureBoard, type AnyBoard } from '@/modules/boards'
 import { fetchPosts } from '@/modules/albums'
 import { useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
 import { coverIds, poolMeta, poolTitle } from '@/modules/pools'
 import type { PoolSummary, Post } from '@/modules/safebooru'
+import backIcon from '@/assets/gallery/back.svg'
+import { openWikiKey } from '@/types/symbols'
+import type TagWiki from '@/components/tagWiki.vue'
 import type PostList from '@/components/postList.vue'
 
 defineOptions({ name: 'PoolGallery' })
@@ -27,7 +30,8 @@ const covers = shallowRef<Post[]>([])
 const loading = ref(false)
 const failed = ref(false)
 const complete = ref(false)
-const expanded = ref(false)
+const tagWiki = ref<InstanceType<typeof TagWiki>>()
+provide(openWikiKey, (title, from) => tagWiki.value?.showTitle(title, from))
 const missing = ref(0)
 const retry = ref(0)
 const batch = 60
@@ -54,7 +58,7 @@ watch([() => route.fullPath, retry], async () => {
   covers.value = []
   missing.value = 0
   page = 1
-  failed.value = expanded.value = complete.value = false
+  failed.value = complete.value = false
   loading.value = true
   try {
     if (typeof key !== 'string' || !Number.isSafeInteger(id) || id < 1) return
@@ -130,25 +134,28 @@ function returnToPools(event: MouseEvent) {
 
 <template>
   <section class="page page-wide">
-    <RouterLink class="button button-m" :to="back" @click.capture="returnToPools">‹ Pools</RouterLink>
-    <template v-if="pool && board">
-      <header class="pool-header">
-        <PoolCover :posts="covers" :series="pool.category === 'series'" />
-        <div class="summary">
-          <h1 class="page-title grad-type">{{ title }}</h1>
-          <p class="page-subtitle">{{ board.label }} · {{ poolMeta(pool) }}</p>
-          <p v-if="description" class="description">{{ expanded ? description : description.slice(0, 240) }}{{ !expanded && description.length > 240 ? '…' : '' }}</p>
-          <button v-if="description.length > 240" class="button button-m" :aria-expanded="expanded" @click="expanded = !expanded">
-            {{ expanded ? 'Show less' : 'Show more' }}
-          </button>
-          <div class="actions">
-            <button v-if="entries.length" class="button button-primary" @click="grid?.openFirst($event)">
-              {{ pool.category === 'series' ? 'Read from beginning' : 'Open first post' }}
-            </button>
-            <GalleryOptions />
-          </div>
+    <header class="page-header">
+      <div class="page-title-row">
+        <div class="pool-heading">
+          <RouterLink class="button button-quiet button-icon button-m" :to="back" aria-label="Back to pools"
+            data-tip="Back to pools" @click.capture="returnToPools"><img :src="backIcon" alt=""></RouterLink>
+          <h1 class="page-title grad-type">{{ title || 'Pool' }}</h1>
         </div>
-      </header>
+        <GalleryOptions v-if="pool" />
+      </div>
+      <div v-if="pool && board" class="pool-summary">
+        <PrintStack :series="pool.category === 'series'" :posts="covers" />
+        <div class="pool-info">
+          <p class="page-subtitle">{{ board.label }} · {{ poolMeta(pool) }}</p>
+          <ExpandableDText v-if="description" :board="board" :description="description" expand-label="Show the full pool description" />
+          <button v-if="entries.length" class="button button-primary" @click="grid?.openFirst($event)">
+            {{ pool.category === 'series' ? 'Read from beginning' : 'Open first post' }}
+          </button>
+        </div>
+      </div>
+    </header>
+    <template v-if="pool && board">
+      <TagWiki ref="tagWiki" :board="board" :board-key="board.key" />
       <PostList v-if="entries.length" ref="grid" v-model:size="size" v-model:square="square"
         :entries="entries" :gap="gap" :pool="{ id: pool.id, title }" :label="title" :complete="complete" @more="load" />
       <p v-if="missing" class="notice">{{ missing }} unavailable</p>
@@ -165,19 +172,27 @@ function returnToPools(event: MouseEvent) {
 </template>
 
 <style scoped>
-.pool-header {
+.pool-heading { display: flex; align-items: center; gap: var(--space-1); }
+.pool-heading .button { flex: none; }
+.pool-heading h1 { overflow-wrap: anywhere; min-width: 0; }
+.pool-summary {
   display: grid;
-  grid-template-columns: minmax(9rem, 16rem) minmax(0, 1fr);
-  align-items: center;
+  grid-template-columns: clamp(10rem, 22vw, 16rem) minmax(0, 1fr);
+  align-items: start;
   gap: var(--space-4);
-  margin-block: var(--space-4) var(--space-5);
 }
-.summary { overflow-wrap: anywhere; }
-.summary .page-title { margin: 0; max-width: 100%; }
-.description { white-space: pre-line; margin-block: var(--space-3); }
-.actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-4); }
+.pool-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-3);
+  padding-block-start: var(--space-5);
+}
+.pool-info .commentary { width: 100%; }
 @media (max-width: 640px) {
-  .pool-header { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .pool-cover { width: min(60%, 13rem); justify-self: center; }
+  .pool-summary { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .print-stack { width: min(60%, 13rem); justify-self: center; }
+  .pool-info { padding-block-start: 0; }
+  .pool-heading h1 { font-size: var(--type-title); }
 }
 </style>

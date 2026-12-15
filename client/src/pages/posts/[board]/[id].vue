@@ -16,7 +16,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import PostRelations from '@/components/postRelations.vue'
-import { ensureBoard, needsSignInToRead, postLink, resolveBoard, wikiTitle } from '@/modules/boards'
+import { ensureBoard, needsSignInToRead, postLink, resolveBoard } from '@/modules/boards'
 import ArtistCommentary from '@/components/artistCommentary.vue'
 import { loadCommentary } from '@/modules/artistCommentary'
 import { loadComments } from '@/modules/postComments'
@@ -38,7 +38,6 @@ import moreIcon from '@/assets/search/more.svg'
 import zoomIcon from '@/assets/gallery/zoom.svg'
 import zoomOutIcon from '@/assets/gallery/zoom-out.svg'
 import TagWiki from '@/components/tagWiki.vue'
-import { tagCategoryKey } from '@/modules/tagCategories'
 import { openWikiKey } from '@/types/symbols'
 import { factsMode, infoColumnWidth, infoSide, originalFirst, relationsMode, stageGlow, tagOrder, tagSearchTools, visibleActions, zoomDial, visibleInfoBlocks, wheelZoom, swipeNavigation } from '@/modules/postViewer'
 import PostColumnHandle from '@/components/postColumnHandle.vue'
@@ -80,11 +79,7 @@ const board = computed(() => {
 })
 const tagWiki = ref<InstanceType<typeof TagWiki>>()
 // Wiki links in the commentary, comments and status reason open the same card as a tag's "?".
-function openWiki(title: string, from: HTMLElement) {
-  const tag = wikiTitle(title)
-  void tagWiki.value?.show(tag, tagCategoryKey(tag), from)
-}
-provide(openWikiKey, openWiki)
+provide(openWikiKey, (title, from) => tagWiki.value?.showTitle(title, from))
 
 const boardName = computed(() => board.value?.label ?? boardKey.value.replaceAll('~', '/'))
 const post = ref<Post>()

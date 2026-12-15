@@ -1,0 +1,65 @@
+.gallery {
+  margin-inline: auto;
+  padding-block-end: 7rem;
+}
+.gallery-settings {
+  display: grid;
+  gap: var(--space-4);
+  color: hsl(var(--neutral-light));
+}
+.gallery-results { position: relative; overflow-anchor: none; }
+.everywhere-notice { margin: 0.75rem; font-size: var(--type-meta); }
+@media (min-width: 1025px) {
+  .gallery {
+    display: grid;
+    grid-template-columns: minmax(16.5rem, 19.5rem) minmax(0, 1fr);
+    gap: var(--space-4);
+    padding-inline: 1rem;
+    padding-block-start: var(--header-overhang);
+    /* Matches the sticky panel's bottom gap, so an empty gallery fits the window */
+    padding-block-end: 0.5rem;
+  }
+  .gallery-settings {
+    position: sticky;
+    align-self: start;
+    top: calc(var(--header-bottom) + var(--header-overhang));
+    box-sizing: border-box;
+    max-height: calc(100dvh - var(--header-bottom) - var(--header-overhang) - 0.5rem);
+    overflow: auto;
+    padding: 1.25rem;
+    border-radius: var(--radius-m);
+    background: hsl(var(--surface));
+  }
+  /* A surface in the column here, not glass: no glass rim */
+  .gallery-settings::after { content: none; }
+  .gallery-settings .search-title { justify-self: start; font-size: var(--type-title); }
+}
+
+.search-title {
+  justify-self: center;
+  margin: 0 0 0.25rem;
+  font-size: var(--type-title);
+  font-weight: 800;
+}
+
+:is(.tag-search, .pool-search) .search-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+:is(.tag-search, .pool-search) .group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0.3rem 0 0;
+  color: hsl(var(--text-muted));
+  font-size: var(--type-label);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+:is(.tag-search, .pool-search) .group-title img {
+  width: 0.9rem;
+  opacity: 0.8;
+}

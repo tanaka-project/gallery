@@ -387,6 +387,7 @@ useShortcuts({
       <PostList
         v-if="entries.length"
         ref="postList"
+        :edge-to-edge="mobile"
         v-model:size="previewSize"
         v-model:square="cropped"
         :entries="entries"
@@ -442,18 +443,6 @@ useShortcuts({
 </template>
 
 <style scoped>
-.gallery {
-  margin-inline: auto;
-  padding-block-end: 7rem;
-  --tile-radius: 0px;
-}
-.gallery-settings {
-  display: grid;
-  gap: var(--space-4);
-  color: hsl(var(--neutral-light));
-}
-.gallery-results { position: relative; overflow-anchor: none; }
-.everywhere-notice { margin: 0.75rem; font-size: var(--type-meta); }
 .earlier-button {
   position: absolute;
   z-index: 1;
@@ -508,35 +497,5 @@ p.gallery-feedback-initial { flex-direction: column; }
     backdrop-filter: var(--popout-filter);
     box-shadow: var(--popout-shadow);
   }
-}
-@media (min-width: 1025px) {
-  .gallery {
-    display: grid;
-    grid-template-columns: minmax(16.5rem, 19.5rem) minmax(0, 1fr);
-    gap: var(--space-4);
-    padding-inline: 1rem;
-    padding-block-start: var(--header-overhang);
-    /* Matches the sticky panel's bottom gap, so an empty gallery fits the window */
-    padding-block-end: 0.5rem;
-    --tile-radius: var(--radius-s);
-    --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
-    --tile-lift: -4px;
-    --tile-lift-scale: 1.75;
-    --tile-lift-shadow: hsl(226deg 40% 3% / 85%);
-  }
-  .gallery-settings {
-    position: sticky;
-    align-self: start;
-    top: calc(var(--header-bottom) + var(--header-overhang));
-    box-sizing: border-box;
-    max-height: calc(100dvh - var(--header-bottom) - var(--header-overhang) - 0.5rem);
-    overflow: auto;
-    padding: 1.25rem;
-    border-radius: var(--radius-m);
-    background: hsl(var(--surface));
-  }
-  /* A surface in the column here, not glass: no glass rim */
-  .gallery-settings::after { content: none; }
-  .gallery-settings :deep(.search-title) { justify-self: start; font-size: var(--type-title); }
 }
 </style>

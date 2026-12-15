@@ -155,3 +155,8 @@ Open /pools/:id?board=… directly. Preserve Danbooru post_ids order across
 batches and use numbered pool:ID pages for Moebooru. The 500-post viewer
 neighbor lookup limit is separate. Suppress only the matching pool row
 in the viewer. Test stepping and return through detail to the filtered index.
+
+PostList owns frame, radius and lift for both grids. Measure mobile
+PoolSearch above the dock so the last sort choices remain reachable.
+Keep the name field and Submit together in the pill. Check description
+expansion, wiki handoff and artist commentary through ExpandableDText.
