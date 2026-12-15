@@ -109,10 +109,13 @@ export function wasCancelled(reason: unknown) {
   return reason instanceof DOMException && (reason.name === 'NotAllowedError' || reason.name === 'AbortError')
 }
 
+/** The browser refused passkeys for this address (an IP address, a foreign host); retrying cannot help. */
+export const unusableHere = (reason: unknown) => (reason as { unusableHere?: boolean } | undefined)?.unusableHere === true
+
 function browserProblem(reason: unknown): Error {
   if (reason instanceof DOMException) {
     if (reason.name === 'InvalidStateError') return new Error('This passkey is already on your account.')
-    if (reason.name === 'SecurityError') return new Error('Passkeys work only at Tanaka’s own address.')
+    if (reason.name === 'SecurityError') return Object.assign(new Error('Passkeys work only at Tanaka’s own address.'), { unusableHere: true })
   }
   return reason instanceof Error ? reason : new Error('The browser could not use the passkey.')
 }

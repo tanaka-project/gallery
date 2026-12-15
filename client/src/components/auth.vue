@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { canAutofillPasskeys, canCreatePasskeys, canUsePasskeys, signInWithPasskey, signUpWithPasskey, upgradeToPasskey, wasCancelled } from '@/modules/passkeys'
+import { canAutofillPasskeys, canCreatePasskeys, canUsePasskeys, signInWithPasskey, signUpWithPasskey, unusableHere, upgradeToPasskey, wasCancelled } from '@/modules/passkeys'
 import { signInWithRecoveryCode } from '@/modules/recovery'
 import { sendRecoveryLink } from '@/modules/accountMail'
 import { settingsLink } from '@/modules/settingsNavigation'
@@ -116,7 +116,10 @@ async function submit() {
 // renewed before the server's five-minute ceremony runs out, and stopped
 // before any other sign-in starts. A request that fails is not retried at
 // once: the failure is quiet and the next try waits for the renewal, so an
-// offline or rate-limited endpoint is not hammered.
+// offline or rate-limited endpoint is not hammered. Nobody asked for the
+// autofill request, so its failures never reach the form's error line, which
+// belongs to what the person just did (a wrong password stays the message).
+// A browser that refuses passkeys at this address is not asked again.
 const passkeys = ref(false)
 let autofill: AbortController | undefined
 let renewal: ReturnType<typeof setTimeout> | undefined
@@ -142,12 +145,26 @@ async function offerAutofill() {
   } catch (reason) {
     if (controller.signal.aborted || wasCancelled(reason)) return
     clearTimeout(renewal)
+    if (unusableHere(reason)) return
     renewal = setTimeout(() => {
       stopAutofill()
       void offerAutofill()
     }, 4 * 60_000)
-    error.value = reason instanceof Error ? reason.message : 'Could not sign in.'
   }
+}
+
+// The recovery form has no field for passkey autofill to attach to.
+function enterRecovery() {
+  stopAutofill()
+  recovering.value = true
+  error.value = ''
+}
+
+function leaveRecovery() {
+  recovering.value = false
+  linkSent.value = false
+  error.value = ''
+  void offerAutofill()
 }
 
 async function usePasskey() {
@@ -210,7 +227,7 @@ onBeforeUnmount(() => {
           {{ linkSent ? 'Send again' : 'Email me a link' }}
         </button>
         <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
-        <button class="button button-quiet button-block" type="button" :disabled="pending" @click="recovering = false; linkSent = false; error = ''">
+        <button class="button button-quiet button-block" type="button" :disabled="pending" @click="leaveRecovery">
           Back
         </button>
       </template>
@@ -251,7 +268,7 @@ onBeforeUnmount(() => {
         <button class="button button-block" :class="{ 'button-primary': !passkeys }" type="submit" :disabled="pending">
           {{ pending ? 'One moment…' : register ? (passkeys ? 'Create with password' : 'Create account') : passkeys ? 'Sign in with password' : 'Sign in' }}
         </button>
-        <button v-if="!register" class="button button-quiet button-block" type="button" :disabled="pending" @click="recovering = true; error = ''">
+        <button v-if="!register" class="button button-quiet button-block" type="button" :disabled="pending" @click="enterRecovery">
           Can’t sign in?
         </button>
       </template>
