@@ -1,5 +1,5 @@
 import { ready } from './ready'
-import { keijo } from './keijo'
+import { keijo, touchdown } from './keijo'
 import { absoluteDestiny } from './absoluteDestiny'
 import { haruka } from './haruka'
 import { sandevistan } from './sandevistan'
@@ -325,7 +325,7 @@ export function activate(button: HTMLElement, name: Variant) {
       ready(button, svg, light)
       break
     case 'Vacuum Butt Cannon':
-      colorIn(1700, 320)
+      colorIn(touchdown, 320)
       keijo(button, svg)
       break
     case 'Moon Prism':
