@@ -2799,8 +2799,8 @@ header was `--header-height` tall from `top: 0`, while the layout below it
 progressive-blur layer therefore reached under the status bar.
 
 **Implemented.** `theHeader.vue` is now `--header-height + --safe-top` tall with
-its content padded below the safe area. The blur layers start at the safe-area
-edge. `.status-bar-shade` sits above the header (`over-header`, non-mobile
-only), so the status bar sits on the plain background gradient instead of a
-blur. The mobile layout is unchanged. The build and typecheck pass; this is not
+its content padded below the safe area. The blur layers still start at the top
+edge: iOS blurs content under the status bar progressively as well, and a blur
+that stopped at the safe area would stack two blur bands with a visible seam.
+`.status-bar-shade` is unchanged. The build and typecheck pass; this is not
 yet checked on a physical iPad or iPhone.
