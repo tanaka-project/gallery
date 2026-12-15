@@ -3,6 +3,8 @@ import { preferences } from '@/modules/interfaceSettings'
 
 const switches = ['off', 'system', 'on'] as const
 const motionOptions = ['none', 'reduced', 'system', 'full'] as const
+const gridMotions = ['none', 'gifs', 'all'] as const
+const gridMotionLabels = { gifs: 'GIFs', all: 'All' }
 const motions = {
   system: 'Follow the motion preference on this device.',
   full: 'Show transitions, springs and animated effects.',
@@ -39,6 +41,23 @@ const effects = [
     <div class="card">
       <PreferenceChoice v-model="preferences.motion" label="Motion" :options="motionOptions" />
       <p aria-live="polite">{{ motions[preferences.motion] }}</p>
+    </div>
+    <h3>Gallery</h3>
+    <div class="card">
+      <div class="setting">
+        <div>
+          <strong>Moving thumbnails</strong>
+          <p>Play GIFs, or also videos and ugoira, in the gallery. Videos play muted.</p>
+        </div>
+        <PreferenceChoice v-model="preferences.gridMotion" label="Moving thumbnails" :options="gridMotions" :labels="gridMotionLabels" />
+      </div>
+      <div v-if="preferences.gridMotion !== 'none'" class="setting">
+        <div>
+          <strong>Play on hover or hold</strong>
+          <p>Start a thumbnail only while the pointer rests on it or a finger holds it.</p>
+        </div>
+        <PreferenceChoice v-model="preferences.motionOnRest" label="Play on hover or hold" :options="[false, true]" />
+      </div>
     </div>
     <h3>Accessibility</h3>
     <div class="card setting">

@@ -2856,6 +2856,32 @@ and the 720px poster; an `animated` search draws the video tile from the 720px
 WebP with no broken tiles. Not yet checked on a phone or a physical iPhone
 (autoplay of the muted ugoira with `playsinline`).
 
+**Stage player (2026-12-15, second pass).** On iOS a swipe to the next video
+showed the pause button as if it played, and it needed a press to start
+(physical iPhone, reported by the user). The stage reused one `<video>` and
+swapped its `src`; it is now keyed by its file, so each post gets a new
+element. On desktop the player started at the browser's default size and grew
+when played (WebKit loads no metadata before play): it now takes the post's
+shape up front (`--video-ratio` from the post dimensions, `aspect-ratio`, width
+`min(100%, --media-max-height × ratio)`), filling the stage like a picture.
+`--media-max-height` replaces the three per-layout `max-height` values. Volume
+and mute carry over between videos (`tanaka-video-sound`), and a post tagged
+`looping_animation` loops. Verified in desktop Yab: a 1280×720 video on an
+816 px stage draws 816×459 before it plays. The iOS fix is not yet confirmed
+on the iPhone.
+
+**Moving thumbnails.** Interface → Gallery sets which tiles move (`gridMotion`:
+none, GIFs, all; default GIFs as before) and whether they move only while the
+pointer rests (hover delay) or a finger holds the tile (`motionOnRest`, off).
+Holding uses the grid's long press: with the hold set to Preview it plays
+beside the card, with Nothing it only plays; System menu keeps the system's
+menu. A tile always draws its still (Danbooru's 720px WebP, static even for a
+GIF) and puts the GIF or a muted looping `<video>` above it, faded in on
+`load`/`playing`, and only while the tile is in view and not blurred. Verified
+in desktop Yab with All: the one video in view played muted, three GIFs ran,
+nothing moved off screen; with motion on hover nothing moved until a pointer
+rested, and it stopped on leaving. Touch hold not yet checked on a phone.
+
 **Open.** The favorites copy fetches with `fetch()`, whose `destination` is
 empty, while the worker stores only `destination === 'image'` requests; whether
 the copy reaches the media cache at all needs a check with `npm run preview`.

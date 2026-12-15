@@ -11,7 +11,7 @@ import { controls } from '@/modules/controls'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
-import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { useEventListener, useLocalStorage, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -135,6 +135,26 @@ const video = computed(() => Boolean(playable.value))
 // An ugoira plays like a GIF: silent and looping, starting on its own unless motion is reduced.
 const ugoira = computed(() => Boolean(post.value && isUgoira(post.value.files)))
 const poster = computed(() => post.value && video.value ? videoStill(post.value) : undefined)
+// Danbooru tags a clip made to repeat; it loops like an ugoira, with its sound.
+const looping = computed(() => ugoira.value || Boolean(post.value?.tags.all.includes('looping_animation')))
+// The player takes the post's shape from the start, so it neither starts at the
+// browser's default size nor grows once the video's own size is known.
+const videoShape = computed(() => {
+  const { width, height } = post.value?.dimensions ?? {}
+  return width && height ? { '--video-ratio': `${width / height}` } : {}
+})
+// The volume and mute of the last video heard carry over to the next one. An
+// ugoira has no sound and stays muted.
+const videoSound = useLocalStorage('tanaka-video-sound', { volume: 1, muted: false })
+watch(mediaVideo, (element) => {
+  if (!element || ugoira.value) return
+  element.volume = videoSound.value.volume
+  element.muted = videoSound.value.muted
+})
+function rememberSound(event: Event) {
+  const element = event.currentTarget as HTMLVideoElement
+  if (!ugoira.value) videoSound.value = { volume: element.volume, muted: element.muted }
+}
 const image = computed(() => post.value ? stillFile(post.value.files) : undefined)
 // v shows the sample again over a loaded original, until pressed again.
 const preferSample = ref(false)
@@ -1270,7 +1290,8 @@ useShortcuts({
           size="3.5rem"
           message="Media unavailable."
         />
-        <video v-else-if="video" ref="mediaVideo" :src="playable" :referrerpolicy="mediaReferrer(playable)" :poster="poster" :loop="ugoira" :muted="ugoira" :autoplay="ugoira && !reduceMotion()" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
+        <!-- Keyed by its file: a new element for each post, so iOS never carries the last one's playing controls over. -->
+        <video v-else-if="video" :key="playable" ref="mediaVideo" :src="playable" :referrerpolicy="mediaReferrer(playable)" :poster="poster" :loop="looping" :muted="ugoira" :autoplay="ugoira && !reduceMotion()" :class="{ 'is-shaped': '--video-ratio' in videoShape }" :style="{ viewTransitionName: transitionName, ...videoShape }" controls playsinline preload="metadata" @volumechange="rememberSound" @error="mediaFailed = true" />
         <img
           v-else
           ref="mediaImage"
@@ -1477,8 +1498,15 @@ useShortcuts({
   position: relative;
   display: block;
   max-width: 100%;
-  max-height: calc(100svh - 8rem);
+  max-height: var(--media-max-height);
   object-fit: contain;
+}
+.post-stage { --media-max-height: calc(100svh - 8rem); }
+/* A video fills the stage as far as its shape allows, sized before it loads. */
+.post-stage > video.is-shaped {
+  aspect-ratio: var(--video-ratio);
+  width: min(100%, calc(var(--media-max-height) * var(--video-ratio)));
+  height: auto;
 }
 .post-stage { overflow: hidden; }
 .post-stage > img {
@@ -1616,7 +1644,7 @@ a { color: inherit; }
     border-radius: var(--radius-s);
     overflow: hidden;
   }
-  .post-stage > img, .post-stage > video { max-height: calc(100svh - var(--header-bottom) - 1rem); }
+  .post-stage { --media-max-height: calc(100svh - var(--header-bottom) - 1rem); }
   .post-info { scroll-margin-top: calc(var(--header-bottom) + 1rem); }
   /* The information under the stage, which fills the window's width. */
   .post-detail.layout-below { display: block; padding-inline: 0; }
@@ -1633,7 +1661,7 @@ a { color: inherit; }
     min-height: 100svh;
     border-radius: 0;
   }
-  .layout-below .post-stage > img, .layout-below .post-stage > video { max-height: calc(100svh - var(--header-bottom)); }
+  .layout-below .post-stage { --media-max-height: calc(100svh - var(--header-bottom)); }
   .layout-below .post-info {
     box-sizing: border-box;
     width: min(100%, 44rem);

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { controls, holdDelay } from '@/modules/controls'
-import { reduceMotion } from '@/modules/interfaceSettings'
+import { preferences, reduceMotion } from '@/modules/interfaceSettings'
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
@@ -830,6 +830,7 @@ watch(() => Boolean(zoom.value || glide.value), (busy) => { if (busy) peek.dismi
 // holds still. Lifting it opens nothing. The system's link preview, text
 // selection and drag of the tile are off (see the style), so the press is
 // the grid's own. A finger that moves before the hold is a scroll.
+// With motion on hold, the held tile also plays its GIF or video, in either mode.
 const holdSlop = 10
 const pressed = ref<string>()
 let hold: { x: number; y: number; timer: number } | undefined
@@ -872,7 +873,7 @@ function startHold(event: TouchEvent) {
       if (controls.value.hold === 'preview') {
         pressTile(found)
         navigator.vibrate?.(8)
-      }
+      } else if (preferences.value.motionOnRest) pressed.value = tileKey(found.tile)
     }, controls.value.hold === 'preview' ? holdDelay.value : 420)
   }
 }
@@ -886,6 +887,7 @@ function moveHold(event: TouchEvent) {
   if (event.cancelable) event.preventDefault()
   const found = tileFrom(document.elementFromPoint(finger.clientX, finger.clientY))
   if (found && controls.value.hold === 'preview') pressTile(found)
+  else if (found && preferences.value.motionOnRest) pressed.value = tileKey(found.tile)
 }
 
 function endHold() {
@@ -959,7 +961,8 @@ function describe(tile: Tile) {
         :data-page="tile.page"
         :navigate="(event: MouseEvent) => openPost(event, tile)"
         :censor="{ ratings: shownBlurredRatings }"
-        :revealed="controls.reveal && pressed === tileKey(tile)"
+        :revealed="controls.reveal && controls.hold === 'preview' && pressed === tileKey(tile)"
+        :held="pressed === tileKey(tile)"
         class="post-tile"
         :class="{ 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
         @focus="focused = tile.index; focusPeek($event, tile)"

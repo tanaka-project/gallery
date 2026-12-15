@@ -3,16 +3,22 @@ import { useLocalStorage, useMediaQuery } from '@vueuse/core'
 
 type Switch = 'system' | 'on' | 'off'
 type Motion = 'system' | 'full' | 'reduced' | 'none'
+/** Which thumbnails move in the gallery: none, GIFs, or GIFs, videos and ugoira. */
+export type GridMotion = 'none' | 'gifs' | 'all'
 interface Settings {
   transparency: Switch
   lighting: boolean
   grain: boolean
   motion: Motion
   contrast: Switch
+  gridMotion: GridMotion
+  /** Thumbnails move only while the pointer rests on them or a finger holds them. */
+  motionOnRest: boolean
 }
 
 export const preferences = useLocalStorage<Settings>('tanaka-interface', {
-  transparency: 'system', lighting: true, grain: true, motion: 'system', contrast: 'system'
+  transparency: 'system', lighting: true, grain: true, motion: 'system', contrast: 'system',
+  gridMotion: 'gifs', motionOnRest: false
 }, { mergeDefaults: true })
 
 const lessMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
