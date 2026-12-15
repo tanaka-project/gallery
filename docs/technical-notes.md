@@ -2989,3 +2989,13 @@ square. `back.svg` (20 × 18) has the same attribute and is left as it was.
 **Not yet checked.** Mobile dock on a phone and a physical iPhone: whether the
 scroll reset wins over the sheet's resting height. Keyboard activation of the
 Posts link on the same page, with the tooltip shown by focus.
+
+**Fixed (2026-12-15, second pass).** The first version did nothing. Vue runs
+RouterLink's own click handler before the component's `@click`, so the router
+had already prevented the default when `plainClick` checked
+`!event.defaultPrevented`. `navigation.vue` now checks the button and modifiers
+itself. Separately, the rating picker's on toggles lost the shared `.is-on`
+wine tint (`base.css`): the icon's own rating colour is the state, as the
+named exception in `design-system.md` now says.
+**Open.** Still to check by hand: the scroll on a phone and in the Safari
+installed PWA.

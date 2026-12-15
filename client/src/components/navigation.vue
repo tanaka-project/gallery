@@ -4,7 +4,6 @@ import { ignite } from '@/modules/ignite'
 import { flipAlbum } from '@/modules/flipAlbum'
 import { shufflePool } from '@/modules/shufflePool'
 import { turnHem } from '@/modules/turnHem'
-import { plainClick } from '@/modules/galleryNavigation'
 import { useRoute, useRouter, type RouteRecordNormalized } from 'vue-router'
 import RecentsLabel from '@/components/recentsLabel.vue'
 import { inject, computed, ref } from 'vue'
@@ -32,7 +31,10 @@ function backToTop() {
 
 function activate(event: MouseEvent, route: RouteRecordNormalized) {
   uiState.close()
-  if (route.name === 'posts' && onPosts.value && plainClick(event)) {
+  // RouterLink's own click handler runs first and has already prevented the
+  // default, so this checks the button and modifiers itself.
+  const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+  if (route.name === 'posts' && onPosts.value && plain) {
     event.preventDefault()
     backToTop()
     return
