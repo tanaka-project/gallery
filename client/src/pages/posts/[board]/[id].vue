@@ -23,6 +23,7 @@ import { loadComments } from '@/modules/postComments'
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
+import { isUgoira, playableFile, stillFile, videoStill } from '@/modules/postMedia'
 import { ambientGlow, whenIdle } from '@/modules/ambient'
 import { usePinchZoom } from '@/modules/pinchZoom'
 import { dialLayout, readoutOf } from '@/components/zoomDial.vue'
@@ -128,12 +129,13 @@ watch(() => post.value?.files.preview, (src, _, onCleanup) => {
     })
   })
 }, { immediate: true })
-const video = computed(() => /\.(mp4|webm)(?:[?#]|$)/i.test(full.value ?? ''))
-const image = computed(() => {
-  const files = post.value?.files
-  if (!files) return undefined
-  return files.sample || (video.value ? undefined : files.full) || files.preview
-})
+// The file the stage plays, for a video or an ugoira; `image` is the still otherwise.
+const playable = computed(() => post.value ? playableFile(post.value.files) : undefined)
+const video = computed(() => Boolean(playable.value))
+// An ugoira plays like a GIF: silent and looping, starting on its own unless motion is reduced.
+const ugoira = computed(() => Boolean(post.value && isUgoira(post.value.files)))
+const poster = computed(() => post.value && video.value ? videoStill(post.value) : undefined)
+const image = computed(() => post.value ? stillFile(post.value.files) : undefined)
 // v shows the sample again over a loaded original, until pressed again.
 const preferSample = ref(false)
 // Under the stage the page scrolls with the wheel, so the plain wheel zooms
@@ -779,21 +781,20 @@ function release() {
   const travel = slideTravel()
   for (const element of ghostElements()) element.style.translate = `${Number(element.dataset.side) * travel}px`
 }
-const isVideoFile = (file?: string) => /\.(mp4|webm)(?:[?#]|$)/i.test(file ?? '')
 interface Ghost {
   /** The picture to draw; none for a post without one. */
   src?: string
   /** A post with nothing to show at all (a hidden post), drawn as the stage draws it. */
   unavailable?: boolean
 }
-// What the stage draws for a neighbour: its sample, else the original of a
-// non-video, else its preview. Posts with none of them still take a slot, so
+// What the stage draws for a neighbour: its still picture, or for a video or
+// an ugoira the larger still its poster shows. Posts with none of them still take a slot, so
 // the carousel moves past (and out of) them like any other.
 function ghostOf(item?: { post: Post }): Ghost | undefined {
   if (!item) return undefined
   const files = item.post.files
-  const video = isVideoFile(files.full)
-  const src = files.sample || (video ? undefined : files.full) || files.preview
+  const video = Boolean(playableFile(files))
+  const src = video ? videoStill(item.post) : stillFile(files)
   return src ? { src } : { unavailable: !video }
 }
 // The pictures beside this one. They load once this post's own picture is
@@ -1269,7 +1270,7 @@ useShortcuts({
           size="3.5rem"
           message="Media unavailable."
         />
-        <video v-else-if="video" ref="mediaVideo" :src="full" :referrerpolicy="mediaReferrer(full)" :poster="post.files.preview" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
+        <video v-else-if="video" ref="mediaVideo" :src="playable" :referrerpolicy="mediaReferrer(playable)" :poster="poster" :loop="ugoira" :muted="ugoira" :autoplay="ugoira && !reduceMotion()" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
         <img
           v-else
           ref="mediaImage"

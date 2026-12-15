@@ -2831,3 +2831,31 @@ settings, preferences and recents side columns, the shortcut editor bar, the
 kitchen controls bar, and the modal's maximum height. Before, on an installed
 iPad PWA these sat `--safe-top` too high and stuck to the header after a
 scroll. The build and typecheck pass; not yet checked on a physical iPad.
+
+## Videos and ugoira (2026-12-15)
+
+**Observed.** Danbooru gives a video post the same `.mp4` as `file_url` and
+`large_file_url`, and an ugoira a `.zip` original with a `.webm` sample. The
+stage tested only the original for a video, so an ugoira put its WebM in an
+`<img>` and showed "Media unavailable". A video beside the open post drew its
+mp4 as the carousel ghost picture, and a video tile in the gallery fell back to
+the 180px preview. The favorites copy fetched a video's mp4 as its "sample".
+
+**Implementation.** `modules/postMedia.ts` decides what a post plays
+(`playableFile`: a video original, else a video sample) and its still picture
+(`stillFile`), and gives a video or an ugoira the 720px Danbooru variant
+(`videoStill`, from `thumbnail(post, 'medium')`). The stage plays an ugoira
+silent and looping, starting on its own unless motion is reduced; other videos
+keep their controls, sound and no autoplay. The poster, the ghost picture, the
+gallery tile past the preview fidelity and the favorites copy use `videoStill`.
+The peek names an ugoira's kind "Ugoira" instead of ZIP.
+
+**Verified** in desktop Yab against Safebooru: ugoira #12766468 plays its WebM
+looping and muted with the 720px poster; video #12770337 is paused with sound
+and the 720px poster; an `animated` search draws the video tile from the 720px
+WebP with no broken tiles. Not yet checked on a phone or a physical iPhone
+(autoplay of the muted ugoira with `playsinline`).
+
+**Open.** The favorites copy fetches with `fetch()`, whose `destination` is
+empty, while the worker stores only `destination === 'image'` requests; whether
+the copy reaches the media cache at all needs a check with `npm run preview`.

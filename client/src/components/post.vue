@@ -5,6 +5,7 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { Fidelity, CensorCriteria } from '@/types/common'
 import type { Post } from '@/modules/safebooru'
 import { mediaReferrer } from '@/modules/preferences'
+import { isVideoFile, playableFile, videoStill } from '@/modules/postMedia'
 import { displayTag } from '@/modules/searchQuery'
 
 defineOptions({ inheritAttrs: false })
@@ -61,8 +62,12 @@ const revealHover = ref(false)
 let revealTimer: ReturnType<typeof setTimeout> | undefined
 let restTimer: ReturnType<typeof setTimeout> | undefined
 const preferred = computed(() => {
-  const url = props.data.files[props.fidelity]
-  return !sampleFailed.value && url && !/\.(?:mp4|webm)(?:[?#]|$)/i.test(url) ? url : undefined
+  if (sampleFailed.value) return undefined
+  // A video's sample is the video itself, and an ugoira's is its WebM: past the
+  // preview, such a tile shows the larger still the board renders for it.
+  const files = props.data.files
+  const url = props.fidelity !== Fidelity.Preview && playableFile(files) ? videoStill(props.data) : files[props.fidelity]
+  return url && !isVideoFile(url) ? url : undefined
 })
 const source = computed(() => {
   const preview = props.data.files.preview

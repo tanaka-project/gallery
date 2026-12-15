@@ -7,6 +7,7 @@ import { ensureBoard } from '@/modules/boards'
 import { fetchPosts } from '@/modules/albums'
 import { BoardPausedError } from '@/modules/boardGate'
 import { isNetworkFailure } from '@/modules/tanakaApi'
+import { playableFile, videoStill } from '@/modules/postMedia'
 
 // Images the user has seen are kept on this device when the mode asks for it.
 // The service worker stores and evicts them (service-worker.js reads these same
@@ -94,11 +95,16 @@ interface CopyRecord { key: string; urls: string[]; originals?: string[]; full?:
 
 const https = (url: unknown): url is string => typeof url === 'string' && url.startsWith('https://')
 
-/** The preview and sample of a post, plus its original when asked for. */
+/**
+ * The preview and sample of a post, plus its original when asked for. The
+ * worker keeps pictures only, so a video or an ugoira gives the still its tile
+ * shows in place of a sample, and its video and zip are left out.
+ */
 function imageSets(post: Post, originals: boolean) {
   const files = post.files as { preview?: string; sample?: string; full?: string }
-  const small = [files.preview, files.sample].filter(https)
-  const original = originals && https(files.full) && !small.includes(files.full) ? [files.full] : []
+  const moving = Boolean(playableFile(files))
+  const small = [files.preview, moving ? videoStill(post) : files.sample].filter(https)
+  const original = originals && !moving && https(files.full) && !small.includes(files.full) ? [files.full] : []
   return { urls: [...new Set([...small, ...original])], originals: original }
 }
 
