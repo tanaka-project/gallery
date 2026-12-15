@@ -59,8 +59,7 @@ function close() {
 <template>
   <dialog ref="dialog" class="sign-in-dialog glass-rim" aria-label="Sign in" @cancel.prevent="close" @close="open = false" @pointerdown="pressedOutside = outside($event)" @click="backdropClick">
     <template v-if="open">
-      <Auth embedded focus @done="close" />
-      <button type="button" class="button button-quiet button-block sign-in-cancel" @click="close">Cancel</button>
+      <Auth embedded focus dismissible @done="close" @dismiss="close" />
     </template>
   </dialog>
 </template>
@@ -78,10 +77,6 @@ function close() {
   backdrop-filter: var(--popout-filter);
   color: hsl(var(--neutral-light));
   box-shadow: var(--popout-shadow);
-}
-
-.sign-in-cancel {
-  margin-block-start: var(--space-2);
 }
 
 .sign-in-dialog::backdrop {
