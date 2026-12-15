@@ -1,8 +1,8 @@
 const weighted = [
   { rank: 'N', weight: 65, names: ['Classic', 'Twinkle', 'Orbit'] },
   { rank: 'R', weight: 20, names: ['Draw', 'Bloom'] },
-  { rank: 'SR', weight: 12, names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds', 'Nullpo', 'Bocchi.exe', 'Haruhikage', 'Tanaka desu!', 'Harapeko', 'Sandevistan', 'ZING!', 'Absolute Destiny', 'Haruka'] },
-  { rank: 'SSR', weight: 3, names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Nichijou', 'Endless Eight', 'Seizon Senryaku', 'Third Impact', 'Donuts', 'Moon Prism'] },
+  { rank: 'SR', weight: 12, names: ['Shooting star', 'Blossom', 'Position Zero', 'Phosphophyllite', 'Fate', 'Star Seeds', 'Nullpo', 'Bocchi.exe', 'Haruhikage', 'Tanaka desu!', 'Harapeko', 'Sandevistan', 'ZING!', 'Absolute Destiny', 'Haruka', 'Nichijou', 'Endless Eight'] },
+  { rank: 'SSR', weight: 3, names: ['Twinkle Imagination', 'Unlimited Blade Works', 'Itano Circus', 'Time Stop', 'Thermoptic', 'Seizon Senryaku', 'Third Impact', 'Donuts', 'Moon Prism'] },
 ] as const
 
 export const rarities = [
@@ -19,7 +19,8 @@ let last: Variant | undefined
 export function drawVariant(compact: boolean): Variant {
   let roll = Math.random() * 100
   for (const tier of weighted) {
-    if (roll < tier.weight) {
+    // The glass button has no SSR scenes, so SR takes the remaining 15%.
+    if (roll < tier.weight || (compact && tier.rank === 'SR')) {
       const pool = tier.names.filter(name =>
         !compact || tier.rank === 'N' || tier.rank === 'R' || compactScenes.has(name))
       const choices = pool.length > 1 ? pool.filter(name => name !== last) : pool

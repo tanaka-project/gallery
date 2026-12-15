@@ -2613,7 +2613,9 @@ the gutter on each side. SSR backgrounds stay within the tile. Physical phone te
 **Favorite activation (2026-12-15).** The viewer and Controls kitchen share
 `modules/favoriteMotion`. A local add draws N/R/SR/SSR at 65/20/12/3 percent,
 excluding the last variant when the tier offers a choice. The glass button
-uses the same weights with SVG-only effects. A mirror update or reopening
+uses SVG-only effects at 65/20/15 percent for N/R/SR. Endless Eight and
+Nichijou are both SR. Only Endless Eight fits the glass button of those two.
+A mirror update or reopening
 a favorite never draws again. ZING! uses the heart until removal or unmount.
 The original reverse turn handles removal. With reduced or disabled motion
 the state changes directly. Local storage records the last visit and flags
