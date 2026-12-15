@@ -4,7 +4,7 @@ import { ignite } from '@/modules/ignite'
 import { flipAlbum } from '@/modules/flipAlbum'
 import { shufflePool } from '@/modules/shufflePool'
 import { turnHem } from '@/modules/turnHem'
-import { useRoute, useRouter, type RouteRecordNormalized } from 'vue-router'
+import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type RouteRecordNormalized } from 'vue-router'
 import RecentsLabel from '@/components/recentsLabel.vue'
 import { inject, computed, ref } from 'vue'
 import { useUiStore } from '@/stores/ui'
@@ -20,13 +20,16 @@ const currentRoute = useRoute()
 // Only one desktop Recents link is rendered by the route loop.
 const recents = ref<InstanceType<typeof RecentsLabel>[]>([])
 
-// On the posts page, the Posts link is a button that takes the grid back to
-// its first tile. Navigating to the same route would keep the query and the
-// scroll position the grid was restored to.
+// On the posts page, the Posts link runs the search again from its newest
+// results. The grid's saved page is dropped from the query; without one the
+// navigation is a duplicate, and the search is re-run directly.
 const onPosts = computed(() => currentRoute.name === 'posts')
 
-function backToTop() {
-  window.scrollTo({ top: 0, behavior: reduceMotion() ? 'instant' : 'smooth' })
+async function newestPosts() {
+  const query = { ...currentRoute.query }
+  delete query.page
+  const failure = await router.replace({ name: 'posts', query })
+  if (isNavigationFailure(failure, NavigationFailureType.duplicated)) uiState.retryPosts()
 }
 
 function activate(event: MouseEvent, route: RouteRecordNormalized) {
@@ -36,7 +39,7 @@ function activate(event: MouseEvent, route: RouteRecordNormalized) {
   const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
   if (route.name === 'posts' && onPosts.value && plain) {
     event.preventDefault()
-    backToTop()
+    void newestPosts()
     return
   }
   if (isMobile?.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
@@ -89,7 +92,7 @@ const navigableRoutes = computed(() =>
       >
         <router-link
           class="nav-link"
-          :data-tip="route.name === 'posts' && onPosts ? 'Back to the top' : route.meta.title"
+          :data-tip="route.name === 'posts' && onPosts ? 'Newest posts' : route.meta.title"
           :data-shortcut="'go-' + String(route.name)"
           :to="route.path"
           @click="activate($event, route)"

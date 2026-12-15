@@ -2999,3 +2999,13 @@ wine tint (`base.css`): the icon's own rating colour is the state, as the
 named exception in `design-system.md` now says.
 **Open.** Still to check by hand: the scroll on a phone and in the Safari
 installed PWA.
+
+**Changed (2026-12-15, third pass).** Scrolling to the top only reached the top
+of the pages already loaded, and the grid then loaded earlier pages above it,
+which read as a jump that went the wrong way. The Posts link on the posts page
+now runs the search again from its newest results: it drops `page` from the
+query, which re-runs the grid through `retryPosts()` when the query was already
+the same. Its tooltip reads "Newest posts". The search button's tooltip and
+label say "Search again" while the criteria match the applied search, and
+"Search" once they differ. **Open.** Check on a phone that the grid's loader
+replaces the saved position and that a saved page in the URL is dropped.
