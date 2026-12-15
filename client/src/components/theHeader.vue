@@ -179,11 +179,11 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   --band: calc(100% / (var(--steps) + 1));
   position: absolute;
   z-index: -1;
-  inset: var(--safe-top) 0 auto;
+  inset: 0 0 auto;
   /* Run past the header so the weakest blur fades out over the content below.
      Pages that pin content right under the header set `flushHeader` in their
      route meta, and the blur then ends at the header's edge instead. */
-  height: calc(100% - var(--safe-top) + var(--header-overhang));
+  height: calc(100% + var(--header-overhang));
   pointer-events: none;
 }
 
@@ -201,7 +201,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 }
 
 .header-flush .header-blur {
-  height: calc(100% - var(--safe-top));
+  height: 100%;
 }
 
 /* The strongest layer stays opaque up to the top edge. */
