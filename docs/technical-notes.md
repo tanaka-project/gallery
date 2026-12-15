@@ -2911,6 +2911,23 @@ bar hides after 1.8 s of playback and returns on mouse movement, the time and
 slider follow playback; an ugoira pauses on a click, shows the play button and
 resumes from it, and `k` pauses it. Not checked on the iPhone.
 
+**Loop toggle and video zoom (2026-12-15, fifth pass).** The bar has a Loop
+toggle (`aria-pressed`), on at first for a `looping_animation` post; the choice
+holds for that video only. The bar no longer wakes on `play`/`playing`: a loop
+sends them on every pass. Only the user's actions (play, pause, loop, mute,
+mouse movement, a tap) show it. The pointer hides during playback for a video
+only; an ugoira keeps it, since it has no bar to bring it back. The stage zoom
+now takes the video too: `pinchZoom` gets the picture or the stage video
+(`zoomTarget`), the player applies the transform to its `<video>` and not to
+the bar, and the zoom pill, the dial and the zoom keys work for it. A click
+still plays or pauses, and a drag that pans does not count as a click. The
+original-file swap stays for pictures. Verified in Yab: Loop sets `loop`, the
+bar stayed hidden through a loop, the pill's Zoom in scaled the video 1.5×
+with the bar untouched, `0` fitted it back, and `z` announced full size (the
+1280 px video already exceeds native size on a 2× screen); the ugoira keeps
+the cursor. Wheel and pinch on a video, and a real `=` key press, not checked
+(a synthetic `=` does not zoom a picture either).
+
 **Moving thumbnails.** Interface → Gallery sets which tiles move (`gridMotion`:
 none, GIFs, all; default GIFs as before) and whether they move only while the
 pointer rests (hover delay) or a finger holds the tile (`motionOnRest`, off).

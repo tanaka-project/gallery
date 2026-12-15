@@ -9,6 +9,7 @@ import soundIcon from '@/assets/gallery/sound.svg'
 import mutedIcon from '@/assets/gallery/muted.svg'
 import fullscreenIcon from '@/assets/gallery/fullscreen.svg'
 import fullscreenExitIcon from '@/assets/gallery/fullscreen-exit.svg'
+import loopIcon from '@/assets/gallery/loop.svg'
 
 // The stage's player (docs/design-system.md, the Stage exception). The
 // browser's own controls covered the picture on iOS and came back on every
@@ -18,8 +19,8 @@ import fullscreenExitIcon from '@/assets/gallery/fullscreen-exit.svg'
 // GIF. A click or a tap pauses and resumes it, and a play button shows while
 // it stands still (paused, refused autoplay, reduced motion).
 //
-// A video has a glass bar over its lower edge: play, time, seek, sound and
-// full screen. It shows while the video is paused, on mouse movement and
+// A video has a glass bar over its lower edge: play, time, seek, loop, sound
+// and full screen. Loop starts on for a clip the board tags as looping. It shows while the video is paused, on mouse movement and
 // while the pointer or focus is on it; a tap on the video shows or hides it.
 // A mouse click on the video plays or pauses it. Before the first play a
 // play button sits in the middle instead.
@@ -33,6 +34,9 @@ const props = defineProps<{
   /** `--video-ratio`, the post's width over its height, when known. */
   shape: Record<string, string>
   transitionName?: string
+  /** The stage's zoom transform, applied to the video and not to the bar. */
+  zoomStyle?: Record<string, string | undefined>
+  zoomed?: boolean
 }>()
 const emit = defineEmits<{ error: [] }>()
 
@@ -45,6 +49,7 @@ const current = ref(0)
 const duration = ref(0)
 const muted = ref(props.ugoira)
 const fullscreen = ref(false)
+const looping = ref(props.loop)
 
 // The volume and mute of the last video heard carry over to the next one. An
 // ugoira has no sound and stays muted.
@@ -96,12 +101,13 @@ onBeforeUnmount(() => {
   clearTimeout(activeTimer)
 })
 
+// Playback events wake nothing: a loop sends them on every pass, and the bar
+// would flash each time. Only the user's own actions show it.
 function onPlay() {
   playing.value = true
   started.value = true
   ended.value = false
   follow()
-  wake()
 }
 function onPause() {
   playing.value = false
@@ -119,14 +125,22 @@ function onMetadata() {
 function play() {
   const element = video.value
   if (!element) return
-  if (ended.value && !props.loop) element.currentTime = 0
+  if (ended.value && !looping.value) element.currentTime = 0
   void element.play().catch(() => {})
+  wake()
 }
 function toggle() {
   const element = video.value
   if (!element) return
   if (element.paused || element.ended) play()
-  else element.pause()
+  else {
+    element.pause()
+    wake()
+  }
+}
+function toggleLoop() {
+  looping.value = !looping.value
+  wake()
 }
 function toggleMute() {
   const element = video.value
@@ -134,6 +148,7 @@ function toggleMute() {
   element.muted = !element.muted
   // Unmuting at no volume would stay silent.
   if (!element.muted && element.volume === 0) element.volume = 1
+  wake()
 }
 
 // A click or a tap on the picture itself. A press that moved is a swipe on
@@ -210,7 +225,7 @@ defineExpose({ root, video, toggle, toggleMute })
   <div
     ref="root"
     class="stage-video"
-    :class="{ 'is-shaped': '--video-ratio' in shape, 'is-fullscreen': fullscreen, 'is-idle': started && playing && !barShown }"
+    :class="{ 'is-shaped': '--video-ratio' in shape, 'is-fullscreen': fullscreen, 'is-idle': !ugoira && started && playing && !barShown }"
     :style="{ viewTransitionName: transitionName, ...shape }"
     @pointermove="pointerMove"
   >
@@ -219,7 +234,9 @@ defineExpose({ root, video, toggle, toggleMute })
       :src="src"
       :referrerpolicy="referrer"
       :poster="poster"
-      :loop="loop && !ugoira"
+      :loop="looping && !ugoira"
+      :class="{ 'is-zoomed': zoomed }"
+      :style="zoomStyle"
       :muted="ugoira"
       :autoplay="autoplay"
       v-ugoira="ugoira"
@@ -289,6 +306,16 @@ defineExpose({ root, video, toggle, toggleMute })
           <button
             class="button button-quiet button-icon button-s"
             type="button"
+            aria-label="Loop"
+            data-tip="Loop"
+            :aria-pressed="looping"
+            @click="toggleLoop"
+          >
+            <img :src="loopIcon" alt="">
+          </button>
+          <button
+            class="button button-quiet button-icon button-s"
+            type="button"
             :aria-label="muted ? 'Unmute' : 'Mute'"
             :data-tip="muted ? 'Unmute' : 'Mute'"
             data-shortcut="post-mute"
@@ -328,6 +355,14 @@ defineExpose({ root, video, toggle, toggleMute })
 }
 /* Before its size is known the player keeps the size the video gives it. */
 .stage-video:not(.is-shaped) > video { width: auto; height: auto; }
+/* Zoomed like the stage's picture: scaled from the top-left corner, which
+   must live in the stylesheet (see pinchZoom.ts). */
+.stage-video > video {
+  touch-action: pan-y;
+  transform-origin: 0 0;
+  transition: transform var(--dur-glide) var(--ease-out-soft);
+}
+.stage-video > video.is-zoomed { touch-action: none; }
 .stage-video.is-idle { cursor: none; }
 
 .stage-video.is-fullscreen {

@@ -10,7 +10,7 @@ meta:
 import { controls } from '@/modules/controls'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
-import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch, watchEffect } from 'vue'
 import { useEventListener, useLocalStorage, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -151,7 +151,10 @@ const image = computed(() => post.value ? stillFile(post.value.files) : undefine
 const preferSample = ref(false)
 // Under the stage the page scrolls with the wheel, so the plain wheel zooms
 // only when asked to; Ctrl or Cmd with the wheel always zooms.
-const zoom = usePinchZoom(stage, mediaImage, () => post.value?.dimensions.width, () => {
+// The zoom takes the picture, or the video on the stage.
+const zoomTarget = shallowRef<HTMLElement>()
+watchEffect(() => { zoomTarget.value = mediaImage.value ?? stageVideo.value?.video })
+const zoom = usePinchZoom(stage, zoomTarget, () => post.value?.dimensions.width, () => {
   if (wheelZoom.value !== 'auto') return wheelZoom.value
   return infoSide.value === 'below' ? 'off' : 'auto'
 })
@@ -298,7 +301,7 @@ function placeDial(point: { x: number; y: number }) {
 }
 watch(zoom.activity, () => {
   const point = zoom.focus.value
-  if (!point || video.value) return
+  if (!point) return
   const moved = !dialFocus || Math.hypot(point.x - dialFocus.x, point.y - dialFocus.y) > 48
   if (!dialVisible.value || moved) placeDial(point)
   dialVisible.value = true
@@ -1063,13 +1066,13 @@ async function removeFromAlbum() {
 }
 
 function toggleNative() {
-  if (video.value || !image.value) return
+  if (!video.value && !image.value) return
   if (zoomed.value) return zoom.reset(true)
   originalRequested.value = true
   preferSample.value = false
   const native = zoom.nativeScale()
   if (native && native > 1.01) zoom.zoomTo(native)
-  else announce('The image is shown at full size')
+  else announce(video.value ? 'The video is shown at full size' : 'The image is shown at full size')
 }
 
 function toggleOriginal() {
@@ -1087,7 +1090,7 @@ function toggleOriginal() {
 }
 
 function zoomStep(factor: number) {
-  if (video.value || !image.value) return
+  if (!video.value && !image.value) return
   const next = zoom.scale.value * factor
   if (next <= 1.01) zoom.reset(true)
   else zoom.zoomTo(next)
@@ -1297,6 +1300,8 @@ useShortcuts({
           :autoplay="ugoira && !reduceMotion()"
           :shape="videoShape"
           :transition-name="transitionName"
+          :zoom-style="zoom.style.value"
+          :zoomed="zoomed"
           @error="mediaFailed = true"
         />
         <img
@@ -1339,7 +1344,7 @@ useShortcuts({
         </Transition>
         <Transition name="fit">
           <div
-            v-if="image && !video && (zoomed || zoomByMouse)"
+            v-if="(image || video) && (zoomed || zoomByMouse)"
             v-show="fitVisible"
             class="glass glass-rim zoom-controls"
             role="group"
