@@ -1,3 +1,4 @@
+import { eizouken } from './eizouken'
 import { ready } from './ready'
 import { keijo, touchdown } from './keijo'
 import { absoluteDestiny } from './absoluteDestiny'
@@ -318,6 +319,10 @@ export function activate(button: HTMLElement, name: Variant) {
     case 'Nullpo':
       colorIn(600, 280)
       nullpo(button, svg)
+      break
+    case 'The World of the Drawings':
+      colorIn(2000, 320)
+      eizouken(button, svg)
       break
     case 'READY!!':
       colorIn(1260, 360)
