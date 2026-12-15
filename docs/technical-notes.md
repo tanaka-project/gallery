@@ -2928,6 +2928,16 @@ with the bar untouched, `0` fitted it back, and `z` announced full size (the
 the cursor. Wheel and pinch on a video, and a real `=` key press, not checked
 (a synthetic `=` does not zoom a picture either).
 
+**Toggle on state (2026-12-15).** The Loop toggle showed no state. In
+`base.css` the toggle rule (`aria-pressed`/`.is-on` gets `--fill-tint`) stood
+before the plain fills of `.button` and `.button-quiet`; all are `:where()`
+rules of equal weight, so the later fills always won and no toggle button
+showed its tint (since the rule was written). The toggle rule now follows the
+fills, so every toggle button and chip takes the wine tint as the design
+system says (pin search, tag add/exclude `.is-on`, commentary translation…).
+Inside glass a toggle that is on takes the sunset with a white glyph instead.
+Verified in Yab on the Loop button only; the other toggles need a look.
+
 **Moving thumbnails.** Interface → Gallery sets which tiles move (`gridMotion`:
 none, GIFs, all; default GIFs as before) and whether they move only while the
 pointer rests (hover delay) or a finger holds the tile (`motionOnRest`, off).
