@@ -1424,7 +1424,12 @@ favorites and albums, settings, and media metadata.
 - **Fonts** from Google Fonts are cached. A cold offline start with no saved
   shell shows an inline offline page.
 - **Updates.** A waiting worker is applied only when the user chooses
-  "Reload to update" in the status panel.
+  "Reload to update" in the status panel. The page asks the browser to check
+  for a new worker on reconnect, when the app returns to the foreground (at
+  most once a minute) and hourly while visible. Without that, an installed PWA
+  resumed from the background never navigates, so the browser never checks and
+  no update appears (2026-12-15, reported on the production install; not yet
+  confirmed on a physical iPhone).
 - **Status icon** (`components/syncStatus.vue`) sits left of the account chip,
   and centred above the bottom nav pill on mobile. It is shown only
   while `syncIssues` (`modules/offlineStatus.ts`) is non-empty: offline, server

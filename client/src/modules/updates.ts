@@ -30,7 +30,21 @@ export function connectServiceWorker() {
         if (worker.state === 'installed') report()
       })
     })
-    window.addEventListener('online', () => void reg.update().catch(() => {}))
+    // An installed PWA is resumed from the background without navigating, and
+    // the browser only checks for a new worker on navigation. Check on return
+    // to the foreground, on reconnect and hourly while the app stays open.
+    let lastCheck = Date.now()
+    const check = () => {
+      lastCheck = Date.now()
+      void reg.update().catch(() => {})
+    }
+    window.addEventListener('online', check)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastCheck > 60_000) check()
+    })
+    window.setInterval(() => {
+      if (document.visibilityState === 'visible') check()
+    }, 60 * 60_000)
   }).catch(() => {
     // Offline support is unavailable here; the gallery still works online.
   })
