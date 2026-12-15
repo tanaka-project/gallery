@@ -268,17 +268,16 @@ onBeforeUnmount(() => {
         <button class="button button-block" :class="{ 'button-primary': !passkeys }" type="submit" :disabled="pending">
           {{ pending ? 'One moment…' : register ? (passkeys ? 'Create with password' : 'Create account') : passkeys ? 'Sign in with password' : 'Sign in' }}
         </button>
-        <button v-if="!register" class="button button-quiet button-block" type="button" :disabled="pending" @click="enterRecovery">
-          Can’t sign in?
-        </button>
       </template>
 
-      <p class="auth-switch">
-        {{ register ? 'Already have an account?' : 'New to Tanaka?' }}
+      <footer v-if="!mailedTo && !recovering" class="auth-footer">
+        <button v-if="!register" class="button button-quiet button-s" type="button" :disabled="pending" @click="enterRecovery">
+          Can’t sign in?
+        </button>
         <RouterLink :to="{ name: register ? 'signin' : 'signup', query: route.query }" @click="embedded && emit('done')">
-          {{ register ? 'Sign in' : 'Create an account' }}
+          {{ register ? 'Have an account? Sign in' : 'Create an account' }}
         </RouterLink>
-      </p>
+      </footer>
     </form>
   </div>
 </template>
@@ -347,15 +346,21 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
-.auth-switch {
-  margin: 0.25rem 0 0;
-  color: hsl(var(--text-muted));
+.auth-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   font-size: var(--type-body);
-  text-align: center;
 }
 
-.auth-switch a {
+/* Alone in the row (registration) the link centres */
+.auth-footer > :only-child {
+  margin-inline: auto;
+}
+
+.auth-footer a {
   font-weight: 700;
-  text-decoration: none;
 }
 </style>
