@@ -86,6 +86,7 @@ declare module 'vue' {
     ShortcutEditor: typeof import('./src/components/shortcutEditor.vue')['default']
     ShortcutLayer: typeof import('./src/components/shortcutLayer.vue')['default']
     SignInDialog: typeof import('./src/components/signInDialog.vue')['default']
+    StageVideo: typeof import('./src/components/stageVideo.vue')['default']
     StateSwitch: typeof import('./src/components/stateSwitch.vue')['default']
     SyncGlyph: typeof import('./src/components/syncGlyph.vue')['default']
     SyncStatus: typeof import('./src/components/syncStatus.vue')['default']

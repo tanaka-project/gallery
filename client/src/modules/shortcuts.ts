@@ -77,6 +77,8 @@ export const defaults: ShortcutEntry[] = [
   { id: 'post-zoom-in', keys: ['Equal'], label: 'Zoom in', group: 'Post' },
   { id: 'post-zoom-out', keys: ['Minus'], label: 'Zoom out', group: 'Post' },
   { id: 'post-fit', keys: ['Digit0'], label: 'Fit image', group: 'Post' },
+  { id: 'post-play', keys: ['k', 'Space'], label: 'Play or pause the video', group: 'Post' },
+  { id: 'post-mute', keys: ['m'], label: 'Mute or unmute the video', group: 'Post' },
   { id: 'post-info', keys: ['i'], label: 'Post information', group: 'Post' },
   { id: 'post-tags', keys: ['t'], label: 'Go to tags', group: 'Post' },
   { id: 'post-link', keys: ['l'], label: 'Share or copy the link', group: 'Post' },

@@ -53,10 +53,12 @@ const kind = computed(() => {
   const file = post.value?.files.full ?? post.value?.files.sample ?? ''
   const extension = file.match(/\.([a-z0-9]+)(?:[?#]|$)/i)?.[1]?.toLowerCase()
   if (!extension) return undefined
+  // Danbooru keeps an ugoira's frames as a zip; it plays as an animation.
+  if (extension === 'zip') return 'Ugoira'
   return extension === 'jpeg' ? 'JPG' : extension.toUpperCase()
 })
 
-const moving = computed(() => ['MP4', 'WEBM', 'GIF', 'ZIP'].includes(kind.value ?? ''))
+const moving = computed(() => ['MP4', 'WEBM', 'GIF', 'Ugoira'].includes(kind.value ?? ''))
 
 const age = computed(() => ageOf(post.value?.createdAt))
 const date = computed(() => post.value?.createdAt ? new Date(post.value.createdAt).toLocaleString() : undefined)

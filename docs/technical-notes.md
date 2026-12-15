@@ -2831,3 +2831,125 @@ settings, preferences and recents side columns, the shortcut editor bar, the
 kitchen controls bar, and the modal's maximum height. Before, on an installed
 iPad PWA these sat `--safe-top` too high and stuck to the header after a
 scroll. The build and typecheck pass; not yet checked on a physical iPad.
+
+## Videos and ugoira (2026-12-15)
+
+**Observed.** Danbooru gives a video post the same `.mp4` as `file_url` and
+`large_file_url`, and an ugoira a `.zip` original with a `.webm` sample. The
+stage tested only the original for a video, so an ugoira put its WebM in an
+`<img>` and showed "Media unavailable". A video beside the open post drew its
+mp4 as the carousel ghost picture, and a video tile in the gallery fell back to
+the 180px preview. The favorites copy fetched a video's mp4 as its "sample".
+
+**Implementation.** `modules/postMedia.ts` decides what a post plays
+(`playableFile`: a video original, else a video sample) and its still picture
+(`stillFile`), and gives a video or an ugoira the 720px Danbooru variant
+(`videoStill`, from `thumbnail(post, 'medium')`). The stage plays an ugoira
+silent and looping, starting on its own unless motion is reduced; other videos
+keep their controls, sound and no autoplay. The poster, the ghost picture, the
+gallery tile past the preview fidelity and the favorites copy use `videoStill`.
+The peek names an ugoira's kind "Ugoira" instead of ZIP.
+
+**Verified** in desktop Yab against Safebooru: ugoira #12766468 plays its WebM
+looping and muted with the 720px poster; video #12770337 is paused with sound
+and the 720px poster; an `animated` search draws the video tile from the 720px
+WebP with no broken tiles. Not yet checked on a phone or a physical iPhone
+(autoplay of the muted ugoira with `playsinline`).
+
+**Stage player (2026-12-15, second pass).** On iOS a swipe to the next video
+showed the pause button as if it played, and it needed a press to start
+(physical iPhone, reported by the user). The stage reused one `<video>` and
+swapped its `src`; it is now keyed by its file, so each post gets a new
+element. On desktop the player started at the browser's default size and grew
+when played (WebKit loads no metadata before play): it now takes the post's
+shape up front (`--video-ratio` from the post dimensions, `aspect-ratio`, width
+`min(100%, --media-max-height × ratio)`), filling the stage like a picture.
+`--media-max-height` replaces the three per-layout `max-height` values. Volume
+and mute carry over between videos (`tanaka-video-sound`), and a post tagged
+`looping_animation` loops. Verified in desktop Yab: a 1280×720 video on an
+816 px stage draws 816×459 before it plays. The iOS fix is not yet confirmed
+on the iPhone.
+
+**Ugoira loop (2026-12-15, third pass).** Reported: on desktop an ugoira
+either did not play with a dead player or did not loop; on the iPhone it looped
+twice and stopped, and play replayed it once. Danbooru encodes an ugoira's
+sample as full-range VP9 (`color_range=pc`, BT.470BG, from Pixiv's JPEGs).
+Chromium (Yab, Chrome 156 on macOS) decodes one frame of such a file and ends
+at once; with `loop` it seeks to the start forever, and on autoplay it can
+reach the end without sending `ended` (unpaused, `ended` true). Proved with
+local variants: the same clip re-encoded to TV range, or with only the range
+bit of the VP9 key-frame header cleared (`vp9_metadata=color_range=tv`), plays
+in full; changing only the Matroska Colour element does not. An ordinary
+Danbooru WebM (TV range) and MP4 play.
+
+`directives/ugoira.ts` (`v-ugoira`, on the stage and the tile) drops `loop` and
+restarts the clip itself on an end, read from `ended`, `timeupdate` and a check
+300 ms after `playing`. An end with at most one frame drawn
+(`getVideoPlaybackQuality`) or before half the clip's length fetches the WebM
+(the CDN allows CORS), clears the range bit in each key frame
+(`modules/webmRange.ts`, one byte per key frame) and plays it from a blob URL;
+24 repaired clips are kept per page. The repaired clip reads full range as
+limited, so it shows about 16 % more contrast with the extremes clipped; a
+browser that plays the file keeps the original. Verified in Yab: ugoira
+#12765030 and #12766468 loop from the repaired copy, pause and play work, and
+four ugoira tiles in an `ugoira` search loop with All. Not yet checked on the
+iPhone, where the manual loop is meant to replace Safari's failing `loop`.
+
+**Stage player (2026-12-15, fourth pass).** The browser's controls covered
+the whole video on iOS and, in Chromium, their bar came back on every loop,
+since the loop is driven by script. `components/stageVideo.vue` replaces them
+(see the Stage exception in docs/design-system.md): an ugoira has no controls,
+pauses on a click or tap and shows a glass play button while it stands still
+(which also covers an autoplay that iOS refused); a video has a glass bar with
+play, time, a seek `RangeSlider` (live seeking with `fastSeek` where there is
+one), sound and full screen. Full screen holds the player and its bar; an
+iPhone only has the video's own full screen, with the system controls. Keys:
+`k` or Space play and pause (Space keeps its own job on a focused button or
+slider), `m` mutes. Swipes now start on the video too; the bar's buttons and
+slider stay controls. Verified in Yab: the play button starts the video, the
+bar hides after 1.8 s of playback and returns on mouse movement, the time and
+slider follow playback; an ugoira pauses on a click, shows the play button and
+resumes from it, and `k` pauses it. Not checked on the iPhone.
+
+**Loop toggle and video zoom (2026-12-15, fifth pass).** The bar has a Loop
+toggle (`aria-pressed`), on at first for a `looping_animation` post; the choice
+holds for that video only. The bar no longer wakes on `play`/`playing`: a loop
+sends them on every pass. Only the user's actions (play, pause, loop, mute,
+mouse movement, a tap) show it. The pointer hides during playback for a video
+only; an ugoira keeps it, since it has no bar to bring it back. The stage zoom
+now takes the video too: `pinchZoom` gets the picture or the stage video
+(`zoomTarget`), the player applies the transform to its `<video>` and not to
+the bar, and the zoom pill, the dial and the zoom keys work for it. A click
+still plays or pauses, and a drag that pans does not count as a click. The
+original-file swap stays for pictures. Verified in Yab: Loop sets `loop`, the
+bar stayed hidden through a loop, the pill's Zoom in scaled the video 1.5×
+with the bar untouched, `0` fitted it back, and `z` announced full size (the
+1280 px video already exceeds native size on a 2× screen); the ugoira keeps
+the cursor. Wheel and pinch on a video, and a real `=` key press, not checked
+(a synthetic `=` does not zoom a picture either).
+
+**Toggle on state (2026-12-15).** The Loop toggle showed no state. In
+`base.css` the toggle rule (`aria-pressed`/`.is-on` gets `--fill-tint`) stood
+before the plain fills of `.button` and `.button-quiet`; all are `:where()`
+rules of equal weight, so the later fills always won and no toggle button
+showed its tint (since the rule was written). The toggle rule now follows the
+fills, so every toggle button and chip takes the wine tint as the design
+system says (pin search, tag add/exclude `.is-on`, commentary translation…).
+Inside glass a toggle that is on takes the sunset with a white glyph instead.
+Verified in Yab on the Loop button only; the other toggles need a look.
+
+**Moving thumbnails.** Interface → Gallery sets which tiles move (`gridMotion`:
+none, GIFs, all; default GIFs as before) and whether they move only while the
+pointer rests (hover delay) or a finger holds the tile (`motionOnRest`, off).
+Holding uses the grid's long press: with the hold set to Preview it plays
+beside the card, with Nothing it only plays; System menu keeps the system's
+menu. A tile always draws its still (Danbooru's 720px WebP, static even for a
+GIF) and puts the GIF or a muted looping `<video>` above it, faded in on
+`load`/`playing`, and only while the tile is in view and not blurred. Verified
+in desktop Yab with All: the one video in view played muted, three GIFs ran,
+nothing moved off screen; with motion on hover nothing moved until a pointer
+rested, and it stopped on leaving. Touch hold not yet checked on a phone.
+
+**Open.** The favorites copy fetches with `fetch()`, whose `destination` is
+empty, while the worker stores only `destination === 'image'` requests; whether
+the copy reaches the media cache at all needs a check with `npm run preview`.

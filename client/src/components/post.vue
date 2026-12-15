@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { controls, holdDelay, hoverDelay } from '@/modules/controls'
+import { useElementVisibility } from '@vueuse/core'
+import { preferences } from '@/modules/interfaceSettings'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { Fidelity, CensorCriteria } from '@/types/common'
 import type { Post } from '@/modules/safebooru'
 import { mediaReferrer } from '@/modules/preferences'
+import { isUgoira, isVideoFile, playableFile, videoStill } from '@/modules/postMedia'
+import { vUgoira } from '@/directives/ugoira'
 import { displayTag } from '@/modules/searchQuery'
 
 defineOptions({ inheritAttrs: false })
@@ -23,6 +27,8 @@ const props = withDefaults(
     /** Opens this address in a new tab instead of the route. */
     href?: string
     label?: string
+    /** A finger holds this tile, which starts its motion when that waits for a hold. */
+    held?: boolean
   }>(),
   {
     fidelity: Fidelity.Preview,
@@ -61,9 +67,43 @@ const revealHover = ref(false)
 let revealTimer: ReturnType<typeof setTimeout> | undefined
 let restTimer: ReturnType<typeof setTimeout> | undefined
 const preferred = computed(() => {
-  const url = props.data.files[props.fidelity]
-  return !sampleFailed.value && url && !/\.(?:mp4|webm)(?:[?#]|$)/i.test(url) ? url : undefined
+  if (sampleFailed.value) return undefined
+  // A video's sample is the video itself, an ugoira's is its WebM and a GIF's
+  // is the GIF: past the preview, such a tile shows the larger still the board
+  // renders for it, and its motion plays above that still.
+  const files = props.data.files
+  const url = props.fidelity !== Fidelity.Preview && motionKind.value ? videoStill(props.data) : files[props.fidelity]
+  return url && !isVideoFile(url) ? url : undefined
 })
+
+// Motion: a GIF, or a video or an ugoira played muted, drawn over the tile's
+// still once it can play, so starting and stopping never blanks the tile.
+const clip = computed(() => playableFile(props.data.files))
+const motionKind = computed(() => clip.value ? 'clip' : /\.gif(?:[?#]|$)/i.test(props.data.files.full ?? '') ? 'gif' : undefined)
+const frame = ref<HTMLElement>()
+const inView = useElementVisibility(frame)
+const pointerRests = ref(false)
+let motionTimer: ReturnType<typeof setTimeout> | undefined
+const motionFailed = ref(false)
+const motionReady = ref(false)
+const moving = computed(() => {
+  const setting = preferences.value.gridMotion
+  if (!motionKind.value || motionFailed.value || props.fidelity === Fidelity.Preview || setting === 'none') return false
+  if (setting === 'gifs' && motionKind.value !== 'gif') return false
+  if (!inView.value || (isCensored.value && !revealHover.value)) return false
+  return !preferences.value.motionOnRest || pointerRests.value || Boolean(props.held)
+})
+watch(moving, (now) => { if (!now) motionReady.value = false })
+function motionRestStart(event: PointerEvent) {
+  clearTimeout(motionTimer)
+  if (event.pointerType === 'touch') return
+  motionTimer = setTimeout(() => { pointerRests.value = true }, hoverDelay.value)
+}
+function motionRestEnd() {
+  clearTimeout(motionTimer)
+  pointerRests.value = false
+}
+onBeforeUnmount(motionRestEnd)
 const source = computed(() => {
   const preview = props.data.files.preview
   if (isCensored.value && !sampleReady.value && preview) return preview
@@ -71,6 +111,7 @@ const source = computed(() => {
 })
 watch(() => props.data, () => {
   sampleFailed.value = false
+  motionFailed.value = false
   sampleReady.value = false
   restEnd()
 })
@@ -205,10 +246,10 @@ const aspect = computed(() => {
       @pointerdown="holdStart"
       @pointerup="controls.mouseReveal === 'Hold' && restEnd()"
       @pointercancel="restEnd"
-      @pointerenter="restStart"
-      @pointerleave="restEnd"
+      @pointerenter="restStart($event); motionRestStart($event)"
+      @pointerleave="restEnd(); motionRestEnd()"
     >
-      <span class="post-frame">
+      <span ref="frame" class="post-frame">
       <img
         v-if="source && !error"
         :src="source"
@@ -220,7 +261,34 @@ const aspect = computed(() => {
         @load="onLoad"
         @error="failed"
       >
-      <span v-else class="unavailable" :class="{ 'has-ghost': ghostRows.length }" :data-tip="placeholder.hint">
+      <img
+        v-if="moving && motionKind === 'gif' && source && !error"
+        :src="props.data.files.full"
+        :referrerpolicy="mediaReferrer(props.data.files.full)"
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+        :class="['post-image', 'post-motion', { ready: motionReady, 'is-fit': props.fit }]"
+        @load="motionReady = true"
+        @error="motionFailed = true"
+      >
+      <video
+        v-else-if="moving && clip && source && !error"
+        :src="clip"
+        :referrerpolicy="mediaReferrer(clip)"
+        aria-hidden="true"
+        :class="['post-image', 'post-motion', { ready: motionReady, 'is-fit': props.fit }]"
+        muted
+        :loop="!isUgoira(props.data.files)"
+        v-ugoira="isUgoira(props.data.files)"
+        autoplay
+        playsinline
+        disablepictureinpicture
+        disableremoteplayback
+        @playing="motionReady = true"
+        @error="motionFailed = true"
+      />
+      <span v-if="!(source && !error)" class="unavailable" :class="{ 'has-ghost': ghostRows.length }" :data-tip="placeholder.hint">
         <span v-if="ghostRows.length" class="tag-ghost" aria-hidden="true">
           <span v-for="(row, rowIndex) in ghostRows" :key="rowIndex" class="ghost-row" :style="{ '--ghost-x': row.offset }">
             <span
@@ -277,6 +345,7 @@ const aspect = computed(() => {
   transition: opacity var(--dur-snap) var(--ease-out-soft), filter var(--dur-snap), transform var(--dur-snap) var(--ease-out-soft);
 }
 .post-image.is-fit { position: relative; object-fit: contain; }
+.post-image.post-motion { position: absolute; inset: 0; }
 .post-image.ready { opacity: 1; }
 /* The blur fades toward transparency at the picture's edges and lets the dark
    frame bleed in, so a blurred picture is drawn larger and cropped by the

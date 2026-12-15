@@ -10,8 +10,8 @@ meta:
 import { controls } from '@/modules/controls'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
-import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
-import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { computed, inject, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch, watchEffect } from 'vue'
+import { useEventListener, useLocalStorage, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -23,6 +23,8 @@ import { loadComments } from '@/modules/postComments'
 import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
+import { isUgoira, playableFile, stillFile, videoStill } from '@/modules/postMedia'
+import StageVideo from '@/components/stageVideo.vue'
 import { ambientGlow, whenIdle } from '@/modules/ambient'
 import { usePinchZoom } from '@/modules/pinchZoom'
 import { dialLayout, readoutOf } from '@/components/zoomDial.vue'
@@ -65,7 +67,7 @@ const actionBlocks = ref<InstanceType<typeof PostInfoActions>[]>([])
 const shortcutAlbum = ref<InstanceType<typeof AddToAlbum>>()
 const inDetails = ref(false)
 const mediaImage = ref<HTMLImageElement>()
-const mediaVideo = ref<HTMLVideoElement>()
+const stageVideo = ref<InstanceType<typeof StageVideo>>()
 const mediaMessage = ref<{ $el: HTMLElement }>()
 const sharp = ref<string>()
 const shareResult = ref('')
@@ -128,17 +130,31 @@ watch(() => post.value?.files.preview, (src, _, onCleanup) => {
     })
   })
 }, { immediate: true })
-const video = computed(() => /\.(mp4|webm)(?:[?#]|$)/i.test(full.value ?? ''))
-const image = computed(() => {
-  const files = post.value?.files
-  if (!files) return undefined
-  return files.sample || (video.value ? undefined : files.full) || files.preview
+// The file the stage plays, for a video or an ugoira; `image` is the still otherwise.
+const playable = computed(() => post.value ? playableFile(post.value.files) : undefined)
+const video = computed(() => Boolean(playable.value))
+// An ugoira plays like a GIF: silent and looping, starting on its own unless motion is reduced.
+const ugoira = computed(() => Boolean(post.value && isUgoira(post.value.files)))
+const poster = computed(() => post.value && video.value ? videoStill(post.value) : undefined)
+// Danbooru tags a clip made to repeat; it loops like an ugoira, with its sound.
+const looping = computed(() => ugoira.value || Boolean(post.value?.tags.all.includes('looping_animation')))
+// The player takes the post's shape from the start, so it neither starts at the
+// browser's default size nor grows once the video's own size is known.
+const videoShape = computed<Record<string, string>>(() => {
+  const { width, height } = post.value?.dimensions ?? {}
+  const shape: Record<string, string> = {}
+  if (width && height) shape['--video-ratio'] = `${width / height}`
+  return shape
 })
+const image = computed(() => post.value ? stillFile(post.value.files) : undefined)
 // v shows the sample again over a loaded original, until pressed again.
 const preferSample = ref(false)
 // Under the stage the page scrolls with the wheel, so the plain wheel zooms
 // only when asked to; Ctrl or Cmd with the wheel always zooms.
-const zoom = usePinchZoom(stage, mediaImage, () => post.value?.dimensions.width, () => {
+// The zoom takes the picture, or the video on the stage.
+const zoomTarget = shallowRef<HTMLElement>()
+watchEffect(() => { zoomTarget.value = mediaImage.value ?? stageVideo.value?.video })
+const zoom = usePinchZoom(stage, zoomTarget, () => post.value?.dimensions.width, () => {
   if (wheelZoom.value !== 'auto') return wheelZoom.value
   return infoSide.value === 'below' ? 'off' : 'auto'
 })
@@ -285,7 +301,7 @@ function placeDial(point: { x: number; y: number }) {
 }
 watch(zoom.activity, () => {
   const point = zoom.focus.value
-  if (!point || video.value) return
+  if (!point) return
   const moved = !dialFocus || Math.hypot(point.x - dialFocus.x, point.y - dialFocus.y) > 48
   if (!dialVisible.value || moved) placeDial(point)
   dialVisible.value = true
@@ -579,9 +595,9 @@ function startSwipe(event: TouchEvent) {
     caught,
     x: finger.clientX,
     y: finger.clientY,
-    onControl: Boolean(target?.closest('button, a, input, select, textarea, video')),
+    onControl: Boolean(target?.closest('button, a, input, select, textarea, [role=slider]')),
     canPull: Boolean(controls.value.pull && !video.value && (mediaImage.value || mediaMessage.value) &&
-      !target?.closest('button, a, video') && (sticky || window.scrollY <= 1)),
+      !target?.closest('button, a, [role=slider], .stage-video') && (sticky || window.scrollY <= 1)),
     last: { y: finger.clientY, time: event.timeStamp },
     speed: 0,
     vx: 0,
@@ -747,7 +763,7 @@ let sliding = false
 // While the route changes under a finished slide nothing may be caught.
 let committing = false
 // What the stage shows now: the picture, the video, or the "unavailable" mark.
-const mainElement = (): HTMLElement | undefined => mediaImage.value ?? mediaVideo.value ?? mediaMessage.value?.$el
+const mainElement = (): HTMLElement | undefined => mediaImage.value ?? stageVideo.value?.root ?? mediaMessage.value?.$el
 const ghostElements = () => Array.from(stage.value?.querySelectorAll<HTMLElement>(':scope > .stage-ghost') ?? [])
 function paint(x: number) {
   slideX = x
@@ -779,21 +795,20 @@ function release() {
   const travel = slideTravel()
   for (const element of ghostElements()) element.style.translate = `${Number(element.dataset.side) * travel}px`
 }
-const isVideoFile = (file?: string) => /\.(mp4|webm)(?:[?#]|$)/i.test(file ?? '')
 interface Ghost {
   /** The picture to draw; none for a post without one. */
   src?: string
   /** A post with nothing to show at all (a hidden post), drawn as the stage draws it. */
   unavailable?: boolean
 }
-// What the stage draws for a neighbour: its sample, else the original of a
-// non-video, else its preview. Posts with none of them still take a slot, so
+// What the stage draws for a neighbour: its still picture, or for a video or
+// an ugoira the larger still its poster shows. Posts with none of them still take a slot, so
 // the carousel moves past (and out of) them like any other.
 function ghostOf(item?: { post: Post }): Ghost | undefined {
   if (!item) return undefined
   const files = item.post.files
-  const video = isVideoFile(files.full)
-  const src = files.sample || (video ? undefined : files.full) || files.preview
+  const video = Boolean(playableFile(files))
+  const src = video ? videoStill(item.post) : stillFile(files)
   return src ? { src } : { unavailable: !video }
 }
 // The pictures beside this one. They load once this post's own picture is
@@ -1051,13 +1066,13 @@ async function removeFromAlbum() {
 }
 
 function toggleNative() {
-  if (video.value || !image.value) return
+  if (!video.value && !image.value) return
   if (zoomed.value) return zoom.reset(true)
   originalRequested.value = true
   preferSample.value = false
   const native = zoom.nativeScale()
   if (native && native > 1.01) zoom.zoomTo(native)
-  else announce('The image is shown at full size')
+  else announce(video.value ? 'The video is shown at full size' : 'The image is shown at full size')
 }
 
 function toggleOriginal() {
@@ -1075,7 +1090,7 @@ function toggleOriginal() {
 }
 
 function zoomStep(factor: number) {
-  if (video.value || !image.value) return
+  if (!video.value && !image.value) return
   const next = zoom.scale.value * factor
   if (next <= 1.01) zoom.reset(true)
   else zoom.zoomTo(next)
@@ -1171,6 +1186,9 @@ useShortcuts({
   'post-zoom-in': { when: ready, run: () => zoomStep(1.5) },
   'post-zoom-out': { when: ready, run: () => zoomStep(1 / 1.5) },
   'post-fit': { when: ready, run: () => zoom.reset(true) },
+  // Space keeps its own job on a focused button or slider.
+  'post-play': { when: () => Boolean(stageVideo.value), run: (event) => { if (event.key === ' ' && (event.target as Element | null)?.closest?.('button, a, [role=slider]')) return false; stageVideo.value?.toggle() } },
+  'post-mute': { when: () => Boolean(stageVideo.value), run: () => stageVideo.value?.toggleMute() },
   'post-info': { when: ready, run: focusInfo },
   'post-tags': { when: ready, run: focusTags },
   'post-link': { when: ready, run: share },
@@ -1269,7 +1287,23 @@ useShortcuts({
           size="3.5rem"
           message="Media unavailable."
         />
-        <video v-else-if="video" ref="mediaVideo" :src="full" :referrerpolicy="mediaReferrer(full)" :poster="post.files.preview" :style="{ viewTransitionName: transitionName }" controls playsinline preload="metadata" @error="mediaFailed = true" />
+        <!-- Keyed by its file: a new player for each post, so no state carries over. -->
+        <StageVideo
+          v-else-if="video && playable"
+          :key="playable"
+          ref="stageVideo"
+          :src="playable"
+          :referrer="mediaReferrer(playable)"
+          :poster="poster"
+          :ugoira="ugoira"
+          :loop="looping"
+          :autoplay="ugoira && !reduceMotion()"
+          :shape="videoShape"
+          :transition-name="transitionName"
+          :zoom-style="zoom.style.value"
+          :zoomed="zoomed"
+          @error="mediaFailed = true"
+        />
         <img
           v-else
           ref="mediaImage"
@@ -1310,7 +1344,7 @@ useShortcuts({
         </Transition>
         <Transition name="fit">
           <div
-            v-if="image && !video && (zoomed || zoomByMouse)"
+            v-if="(image || video) && (zoomed || zoomByMouse)"
             v-show="fitVisible"
             class="glass glass-rim zoom-controls"
             role="group"
@@ -1471,13 +1505,20 @@ useShortcuts({
 .progress-enter-active { transition: opacity 200ms 160ms; }
 .progress-leave-active { transition: opacity var(--dur-glide) var(--ease-out-soft); }
 .progress-enter-from, .progress-leave-to { opacity: 0; }
-.post-stage > img, .post-stage > video {
+.post-stage > img, .post-stage > .stage-video {
   grid-area: 1 / 1;
   position: relative;
   display: block;
   max-width: 100%;
-  max-height: calc(100svh - 8rem);
+  max-height: var(--media-max-height);
   object-fit: contain;
+}
+.post-stage { --media-max-height: calc(100svh - 8rem); }
+/* A video fills the stage as far as its shape allows, sized before it loads. */
+.post-stage > .stage-video.is-shaped {
+  aspect-ratio: var(--video-ratio);
+  width: min(100%, calc(var(--media-max-height) * var(--video-ratio)));
+  height: auto;
 }
 .post-stage { overflow: hidden; }
 .post-stage > img {
@@ -1615,7 +1656,7 @@ a { color: inherit; }
     border-radius: var(--radius-s);
     overflow: hidden;
   }
-  .post-stage > img, .post-stage > video { max-height: calc(100svh - var(--header-bottom) - 1rem); }
+  .post-stage { --media-max-height: calc(100svh - var(--header-bottom) - 1rem); }
   .post-info { scroll-margin-top: calc(var(--header-bottom) + 1rem); }
   /* The information under the stage, which fills the window's width. */
   .post-detail.layout-below { display: block; padding-inline: 0; }
@@ -1632,7 +1673,7 @@ a { color: inherit; }
     min-height: 100svh;
     border-radius: 0;
   }
-  .layout-below .post-stage > img, .layout-below .post-stage > video { max-height: calc(100svh - var(--header-bottom)); }
+  .layout-below .post-stage { --media-max-height: calc(100svh - var(--header-bottom)); }
   .layout-below .post-info {
     box-sizing: border-box;
     width: min(100%, 44rem);

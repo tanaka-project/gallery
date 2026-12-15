@@ -390,14 +390,6 @@ button:disabled {
   transform: none;
 }
 
-/* A single toggle. A link that shows an on state (add or exclude a tag in
-   the search, which navigates) marks it with .is-on, since a link cannot be
-   aria-pressed. */
-:where(.button, .chip, .tile-action, .trigger):where([aria-pressed='true'], .is-on) {
-  --_fill: var(--fill-tint);
-  color: var(--ink-tint);
-}
-
 /* A button group: quiet buttons that sit tight share one pill, so two round
    highlights never touch. The group, not each button, takes the hover layer
    and the spotlight; a button keeps only its own states (on, press, focus).
@@ -647,6 +639,27 @@ button:disabled {
   --_drop: var(--lit-drop);
   color: #fff;
 }
+
+/* A single toggle. A link that shows an on state (add or exclude a tag in
+   the search, which navigates) marks it with .is-on, since a link cannot be
+   aria-pressed. It comes after the fills above: the rules weigh the same,
+   so an earlier one lost to the quiet and tonal fills. */
+:where(.button, .chip, .tile-action, .trigger):where([aria-pressed='true'], .is-on) {
+  --_fill: var(--fill-tint);
+  color: var(--ink-tint);
+}
+
+/* Inside glass (the stage's video bar) a tint is unreadable over the picture,
+   so a toggle that is on lights with the sunset, as a glass toggle does. Its
+   glyph turns white, since the drawn icons carry their own colour. */
+:where(.glass) :where(.button)[aria-pressed='true'] {
+  --_fill: var(--sunset);
+  --_hi: var(--lit-hi);
+  --_lip: var(--lit-lip);
+  --_drop: var(--lit-drop);
+  color: #fff;
+}
+:where(.glass) :where(.button)[aria-pressed='true'] > img { filter: brightness(0) invert(1); }
 
 /* Hover warms the primary gradient toward lux */
 @media (hover: hover) {
