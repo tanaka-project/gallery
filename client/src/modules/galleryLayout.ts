@@ -73,6 +73,15 @@ export function readGalleryPosition(query: string): GalleryPosition | undefined 
   }
 }
 
+/** Forgets the saved position of a search, so its next load starts at the newest page. */
+export function clearGalleryPosition(query: string) {
+  try {
+    sessionStorage.removeItem(positionPrefix + query)
+  } catch {
+    // Nothing was stored, or the browser disabled session storage.
+  }
+}
+
 export function writeGalleryPosition(query: string, position: GalleryPosition) {
   try {
     sessionStorage.setItem(positionPrefix + query, JSON.stringify(position))

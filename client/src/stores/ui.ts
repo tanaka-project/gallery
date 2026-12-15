@@ -13,6 +13,9 @@ export const useUiStore = defineStore('ui', {
   state: () => ({
     mode: Mode.Closed,
     postsRequestVersion: 0,
+    // Set with a search that starts again from the newest page: the grid drops
+    // the search's saved position instead of restoring it, then clears this.
+    postsFresh: false,
     // A zoomed post hides the app's own controls.
     immersive: false
   }),

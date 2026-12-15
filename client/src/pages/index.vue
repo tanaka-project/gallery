@@ -20,7 +20,7 @@ import { accountHint, boards, ensureBoard, everywhereFailures, everywhereId, nee
 import { requestUnlock } from '@/modules/vault'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordActivity, savedSearch } from '@/modules/activity'
-import { readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
+import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
 import { parseTagQuery, searchFilters } from '@/modules/searchQuery'
 import { useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
@@ -120,14 +120,23 @@ function begin(page: number) {
 
 watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVersion, boardReady], ([name, key, page, retry, available], previous) => {
   if (name !== 'posts') return
+  const fresh = uiState.postsFresh
+  uiState.postsFresh = false
   if (available && key === loadedSignature && retry === retryVersion && entries.value.length && previous?.[0] !== 'posts') return
-  if (available && key === loadedSignature && retry !== retryVersion && error.value) {
+  if (available && key === loadedSignature && retry !== retryVersion && error.value && !fresh) {
     retryVersion = retry
     error.value = ''
     errorAction.value = undefined
     errorNetwork.value = false
     void load(failedDirection)
     return
+  }
+  if (fresh) {
+    // A pending save would otherwise write the old position back after the clear.
+    clearTimeout(positionTimer)
+    positionTimer = undefined
+    pendingPosition = undefined
+    clearGalleryPosition(key)
   }
   loadedSignature = key
   retryVersion = retry

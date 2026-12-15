@@ -28,8 +28,11 @@ const onPosts = computed(() => currentRoute.name === 'posts')
 async function newestPosts() {
   const query = { ...currentRoute.query }
   delete query.page
+  // Read by the grid when it starts the search again, so the saved position is dropped.
+  uiState.postsFresh = true
   const failure = await router.replace({ name: 'posts', query })
   if (isNavigationFailure(failure, NavigationFailureType.duplicated)) uiState.retryPosts()
+  else if (failure) uiState.postsFresh = false
 }
 
 function activate(event: MouseEvent, route: RouteRecordNormalized) {

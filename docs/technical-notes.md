@@ -3009,3 +3009,12 @@ the same. Its tooltip reads "Newest posts". The search button's tooltip and
 label say "Search again" while the criteria match the applied search, and
 "Search" once they differ. **Open.** Check on a phone that the grid's loader
 replaces the saved position and that a saved page in the URL is dropped.
+
+**Changed (2026-12-15, fourth pass).** The grid keeps its position per search in
+`sessionStorage` (`tanaka-gallery-position-v1:`), and `begin()` restored it, so
+running the search again still started at the saved page. The Posts link now
+sets `uiState.postsFresh` before it drops `page`. The grid's watch reads and
+clears that flag, removes the stored position for the search and any pending
+save, and starts at page 1. **Open.** Check on a phone: Posts from a deep saved
+position, then back from a post, which should restore the position saved after
+the fresh start and nothing older.
