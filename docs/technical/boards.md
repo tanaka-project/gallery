@@ -160,3 +160,7 @@ PostList owns frame, radius and lift for both grids. Measure mobile
 PoolSearch above the dock so the last sort choices remain reachable.
 Keep the name field and Submit together in the pill. Check description
 expansion, wiki handoff and artist commentary through ExpandableDText.
+
+GallerySidebar shares blur controls between Posts and Pools. Apply blur
+to every cover layer. Use small previews with fallback. Preserve normal
+touch scrolling and tap while pointer position selects preview images.

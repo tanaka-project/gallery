@@ -149,7 +149,7 @@ function returnToPools(event: MouseEvent) {
           <p class="page-subtitle">{{ board.label }} · {{ poolMeta(pool) }}</p>
           <ExpandableDText v-if="description" :board="board" :description="description" expand-label="Show the full pool description" />
           <button v-if="entries.length" class="button button-primary" @click="grid?.openFirst($event)">
-            {{ pool.category === 'series' ? 'Read from beginning' : 'Open first post' }}
+            Open first post
           </button>
         </div>
       </div>

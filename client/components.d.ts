@@ -34,6 +34,7 @@ declare module 'vue' {
     FloatingCard: typeof import('./src/components/floatingCard.vue')['default']
     GalleryAppearance: typeof import('./src/components/galleryAppearance.vue')['default']
     GalleryOptions: typeof import('./src/components/galleryOptions.vue')['default']
+    GallerySidebar: typeof import('./src/components/gallerySidebar.vue')['default']
     Icon: typeof import('./src/components/icon.vue')['default']
     InterfaceSettings: typeof import('./src/components/interfaceSettings.vue')['default']
     Ka: typeof import('./src/components/ka.vue')['default']

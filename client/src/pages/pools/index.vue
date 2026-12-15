@@ -109,8 +109,11 @@ useIntersectionObserver(more, ([entry]) => {
 
 <template>
   <section class="gallery">
-    <aside v-if="!mobile" class="gallery-settings" aria-label="Pool search"><PoolSearch /></aside>
-    <h1 v-else class="visually-hidden">Pools</h1>
+    <h1 v-if="mobile" class="visually-hidden">Pools</h1>
+    <GallerySidebar label="Blur previews">
+      <PoolSearch v-if="!mobile" />
+      <GalleryAppearance blur-only />
+    </GallerySidebar>
     <div class="gallery-results">
       <p v-if="!board" class="notice">Board unavailable.</p>
       <template v-else>

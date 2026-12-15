@@ -7,7 +7,7 @@ import { ratingOptions } from '@/modules/searchQuery'
 
 // Thumbnail size, shape and blurred ratings for every post grid. The search
 // form also sets blur, beside leaving ratings out of the search.
-withDefaults(defineProps<{ ratings?: boolean }>(), { ratings: true })
+withDefaults(defineProps<{ ratings?: boolean; blurOnly?: boolean }>(), { ratings: true })
 const { square, columns, range, setColumns } = useGalleryLayout()
 const id = useId()
 
@@ -35,38 +35,40 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
 
 <template>
   <div class="gallery-appearance">
-    <div class="appearance-size">
-      <div class="appearance-head">
-        <span :id="`${id}-size`" class="appearance-title">Thumbnails</span>
-        <span class="appearance-count" aria-hidden="true">{{ valueText }}</span>
+    <template v-if="!blurOnly">
+      <div class="appearance-size">
+        <div class="appearance-head">
+          <span :id="`${id}-size`" class="appearance-title">Thumbnails</span>
+          <span class="appearance-count" aria-hidden="true">{{ valueText }}</span>
+        </div>
+        <RangeSlider
+          v-model="settled"
+          :max="Math.max(1, steps)"
+          dots
+          :disabled="steps < 1"
+          :labelledby="`${id}-size`"
+          :value-text="valueText"
+          @live="live"
+        />
       </div>
-      <RangeSlider
-        v-model="settled"
-        :max="Math.max(1, steps)"
-        dots
-        :disabled="steps < 1"
-        :labelledby="`${id}-size`"
-        :value-text="valueText"
-        @live="live"
-      />
-    </div>
-    <div class="appearance-rating">
-      <span :id="`${id}-shape`" class="appearance-title">Shape</span>
-      <StateSwitch
-        :model-value="square ? 'square' : 'original'"
-        :options="shapes"
-        :labelledby="`${id}-shape`"
-        @update:model-value="square = $event === 'square'"
-      >
-        <template #icon="{ value: shape }">
-          <span class="shape-glyph" :class="{ 'shape-glyph-square': shape === 'square' }" aria-hidden="true" />
-        </template>
-      </StateSwitch>
-    </div>
-    <div class="appearance-rating appearance-peek">
-      <span :id="`${id}-peek`" class="appearance-title">Details on hover</span>
-      <StateSwitch v-model="postPeekEnabled" :options="onOff" :labelledby="`${id}-peek`" />
-    </div>
+      <div class="appearance-rating">
+        <span :id="`${id}-shape`" class="appearance-title">Shape</span>
+        <StateSwitch
+          :model-value="square ? 'square' : 'original'"
+          :options="shapes"
+          :labelledby="`${id}-shape`"
+          @update:model-value="square = $event === 'square'"
+        >
+          <template #icon="{ value: shape }">
+            <span class="shape-glyph" :class="{ 'shape-glyph-square': shape === 'square' }" aria-hidden="true" />
+          </template>
+        </StateSwitch>
+      </div>
+      <div class="appearance-rating appearance-peek">
+        <span :id="`${id}-peek`" class="appearance-title">Details on hover</span>
+        <StateSwitch v-model="postPeekEnabled" :options="onOff" :labelledby="`${id}-peek`" />
+      </div>
+    </template>
     <div v-if="ratings" class="appearance-ratings" role="group" :aria-labelledby="`${id}-blur`">
       <span :id="`${id}-blur`" class="appearance-title">Blur previews</span>
       <div v-for="option in ratingOptions" :key="option.value" class="appearance-rating">

@@ -24,7 +24,6 @@ import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalle
 import { parseTagQuery, searchFilters } from '@/modules/searchQuery'
 import { useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
-import layoutIcon from '@/assets/gallery/layout.svg'
 
 defineOptions({ name: 'PostsGallery' })
 
@@ -45,8 +44,6 @@ const errorNetwork = ref(false)
 // What the banner offers beside the message: unlocking the vault or connecting an account.
 const errorAction = ref<'unlock' | 'connect'>()
 const { size: previewSize, square: cropped, gap } = useGalleryLayout()
-const settings = ref(false)
-const layoutButton = ref<HTMLButtonElement>()
 
 const board = computed(() => resolveBoard(route.query.board))
 const boardName = computed(() => board.value?.label ?? 'Board')
@@ -283,15 +280,6 @@ useEventListener(document, 'visibilitychange', () => {
   if (document.visibilityState === 'hidden') flushPosition()
 })
 
-function closeSettings(restoreFocus = false) {
-  settings.value = false
-  if (restoreFocus) layoutButton.value?.focus()
-}
-
-watch(() => uiState.isOpen, (open) => {
-  if (open) closeSettings()
-})
-
 // --- Shortcuts --------------------------------------------------------------
 
 const pinSearch = ref<{ toggle: () => Promise<void> }>()
@@ -352,33 +340,12 @@ useShortcuts({
 <template>
   <section class="gallery">
     <h1 class="visually-hidden">{{ boardName }} gallery</h1>
-    <button
-      v-if="mobile"
-      ref="layoutButton"
-      type="button"
-      class="trigger glass button-icon layout-toggle"
-      aria-label="Gallery layout"
-      aria-controls="gallery-settings"
-      :aria-expanded="settings"
-      @click="settings = !settings"
-      @keydown.esc.stop="closeSettings(true)"
-    ><img :src="layoutIcon" alt=""></button>
-    <PopTransition origin="0% 100%">
-      <aside
-        v-show="!mobile || settings"
-        id="gallery-settings"
-        class="gallery-settings glass-rim"
-        aria-label="Gallery settings"
-        @keydown.esc.stop="closeSettings(true)"
-      >
-        <TagSearch v-if="!mobile" panel />
-        <!-- The desktop search above already sets blur for each rating. -->
-        <GalleryAppearance :ratings="Boolean(mobile)" />
-        <PinSearch v-if="activitySearch" ref="pinSearch" :search="activitySearch" />
-      </aside>
-    </PopTransition>
-    <div v-if="mobile && settings" class="layout-dismiss" aria-hidden="true" @click="closeSettings()" />
-
+    <GallerySidebar>
+      <TagSearch v-if="!mobile" panel />
+      <!-- The desktop search above already sets blur for each rating. -->
+      <GalleryAppearance :ratings="Boolean(mobile)" />
+      <PinSearch v-if="activitySearch" ref="pinSearch" :search="activitySearch" />
+    </GallerySidebar>
     <div class="gallery-results">
       <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
         Not searched: {{ everywhereFailures.join(', ') }}
@@ -472,30 +439,4 @@ p.gallery-feedback { display: flex; justify-content: center; align-items: center
 .gallery-feedback .loader { --loader-size: 1.75rem; color: hsl(var(--primary-light)); }
 .gallery-feedback-initial .loader { --loader-size: 3.5rem; }
 p.gallery-feedback-initial { flex-direction: column; }
-.layout-toggle {
-  position: fixed;
-  z-index: 980;
-  left: max(1.375rem, env(safe-area-inset-left));
-  bottom: calc(var(--safe-bottom) + 2.625rem);
-  justify-content: center;
-  min-height: var(--size-l);
-  padding: 0;
-}
-.layout-dismiss { position: fixed; inset: 0; z-index: 970; }
-@media (max-width: 1024px) {
-  .gallery-settings {
-    position: fixed;
-    z-index: 980;
-    left: max(1.375rem, env(safe-area-inset-left));
-    bottom: calc(var(--safe-bottom) + 6rem);
-    box-sizing: border-box;
-    width: min(18rem, calc(100vw - 2.75rem));
-    padding: 1.1rem;
-    border-radius: var(--radius-m);
-    background: var(--fill-glass);
-    -webkit-backdrop-filter: var(--popout-filter);
-    backdrop-filter: var(--popout-filter);
-    box-shadow: var(--popout-shadow);
-  }
-}
 </style>
