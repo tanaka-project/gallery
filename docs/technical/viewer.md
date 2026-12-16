@@ -103,9 +103,25 @@ last_noted_at is null without active notes. If omitted, check active notes
 before showing the button and reuse the result. Empty posts must leave
 visibility unchanged and Escape available for navigation. Never carry the
 selected region across posts. Danbooru requests up to 1,000 rows. The low bit of bit_flags
-selects embedded notes. Scale their typography from the sample width even
-on the original. Only rebuild allowed formatting as Vue nodes. Keep external
-resources, positioning and event attributes out of board markup.
+selects embedded notes.
+
+Render embedded notes like Danbooru. Scale their 14px reference type from
+Danbooru's 850px sample (or the smaller original), even on the original.
+Rebuild markup as Vue nodes with the elements, classes and CSS properties of
+Danbooru's `NoteSanitizer`. Browsers expand shorthands, so accept a longhand
+under its allowed shorthand. Values may use only that sanitizer's functions:
+nothing that loads a resource, escapes or reads unknown variables. Absolute
+and relative positioning, transforms and z-index are allowed because each
+note stacks alone and the note layer clips its content to the picture.
+Leave `.note-box-attributes` in place (it can hold the text) and copy only
+its opaque background, radius, rotation, alignment and `level-N` onto the box.
+Centre content with flex like Danbooru, so oversized boxes overflow evenly.
+Inside notes use Danbooru's base font (Verdana), line height 1.25, border-box,
+default box colour #FFFFEE and its note element styles, never Tanaka's
+global type. Turn authored newlines into `<br>` so `white-space: nowrap`
+still breaks lines. Load Danbooru's note fonts from Google Fonts only for
+posts that use them. Mansalva and Covered By Your Grace stand in for Scary
+and Childlike, which have no Google release.
 
 Find in notes (Shift+N) is available beside the toggle even on a single
 note. It temporarily reveals regions without changing saved visibility.
@@ -137,8 +153,9 @@ Dismissal or dragging
 stops travel at the current position. Check two clusters of three notes at
 3.375×, rapid direction changes, grabbing a moving image and reduced motion.
 
-Check Danbooru 11089958 (embedded, rotated boxes) and 3332461 (regular,
-formatted conversation). WebKit fixtures used public note data over
+Check Danbooru 11089958 (embedded, rotated boxes, text inside the box
+attributes, every note font) side by side with Danbooru at the same width,
+and 3332461 (regular, formatted conversation). WebKit fixtures used public note data over
 synthetic images at desktop and phone widths. Physical Safari remains open.
 Check V in both directions at fit and zoom, N, stepping, and Escape.
 Check hidden notes stay hidden on navigation and a cancelled swipe restores visible regions.

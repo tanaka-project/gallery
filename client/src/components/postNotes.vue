@@ -7,7 +7,7 @@ import type { NotePost } from '@/modules/safebooru'
 import { ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { notesVisible as open } from '@/modules/postViewer'
 import { notePan, type usePinchZoom } from '@/modules/pinchZoom'
-import { noteMarkup, noteSearchText } from '@/modules/noteMarkup'
+import { loadNoteFonts, noteMarkup, noteSearchText } from '@/modules/noteMarkup'
 import { noMotion, reduceMotion } from '@/modules/interfaceSettings'
 import { easeInQuad, easeOutExpo } from '@/modules/motion'
 import { cardEnter, placeFor, pushes } from '@/modules/floatingCard'
@@ -50,7 +50,8 @@ const layer = ref<HTMLElement>()
 const surface = ref<InstanceType<typeof FloatingCard>>()
 const card = computed(() => surface.value?.peekElement)
 const embedded = computed(() => props.post.embeddedNotes)
-const sampleWidth = computed(() => props.post.dimensions.sampleWidth || Math.min(1280, props.post.dimensions.width!))
+// Danbooru sizes note type against its 850px sample, or the original when smaller.
+const sampleWidth = computed(() => props.post.dimensions.sampleWidth || Math.min(850, props.post.dimensions.width!))
 const scale = ref(1)
 function resize() {
   if (layer.value) scale.value = layer.value.clientWidth / sampleWidth.value
@@ -79,6 +80,7 @@ async function loadNotes() {
       n.dimensions.width > 0 && n.dimensions.height > 0)
       .map(n => ({ ...n, ...noteMarkup(n.content, props.board.base) }))
       .sort((a, b) => a.position.y - b.position.y || b.position.x - a.position.x)
+    loadNoteFonts(notes.value.flatMap(n => n.fonts))
     if (firstPending && notes.value.length) choose(0, 1)
     if (available.value && shown.value) emit('reveal')
   } catch {
@@ -305,21 +307,21 @@ function region(n: Region, index: number) {
   return {
     left: n.position.x / width! * 100 + '%', top: n.position.y / height! * 100 + '%',
     width: n.dimensions.width / width! * 100 + '%', height: n.dimensions.height / height! * 100 + '%',
-    ...(embedded.value ? n.box : { animationDelay: index * cueStep.value + 'ms' })
+    ...(embedded.value ? { ...n.box, zIndex: n.level } : { animationDelay: index * cueStep.value + 'ms' })
   }
 }
 </script>
 
 <template>
   <div v-if="shown && available && notes?.length" class="note-frame" :style="frame">
-    <div ref="layer" class="note-bounds" :inert="searching" :class="{ embedded, searching, cue: cue && !searching }" :style="bounds">
+    <div ref="layer" class="note-bounds" :inert="searching" :class="{ embedded, searching, cue: cue && !searching }" :style="{ ...bounds, '--note-scale': scale }">
       <div v-for="(n, i) in notes" :key="n.id" class="region" :class="{ pinned: pinned && selected === i, match: searching && matches.has(i), dim: searching && term && !matches.has(i) }" :style="region(n, i)"
         role="button" tabindex="0" :aria-label="'Note ' + (i + 1)" :aria-expanded="selected === i" :aria-pressed="pinned && selected === i"
         @pointerenter="hover(i, $event)" @pointerleave="dismiss.start()"
         @keydown.enter.prevent.self="choose(i)" @keydown.space.prevent.self="choose(i)"
         @click="choose(i)">
-        <div v-if="embedded" class="ink" :style="{ transform: 'scale(' + scale + ')', width: 100 / scale + '%', height: 100 / scale + '%' }">
-          <component :is="n.render" />
+        <div v-if="embedded" class="ink" :style="{ transform: 'scale(' + scale + ')', width: 100 / scale + '%', height: 100 / scale + '%', ...n.align }">
+          <div class="note-content"><component :is="n.render" /></div>
         </div>
       </div>
     </div>
@@ -361,7 +363,7 @@ function region(n: Region, index: number) {
   <FloatingCard v-if="current" ref="surface" peek interactive class="translation"
     :class="{ 'text-only': !showSteps && !current.formatted }"
     @pointerenter="dismiss.stop()" @pointerleave="dismiss.start()" @touchstart.stop>
-    <div class="paper" :class="{ formatted: current.formatted }" aria-live="polite" :key="current.id"><component :is="current.render" /></div>
+    <div class="paper" :class="{ formatted: current.formatted, 'note-content': current.formatted }" aria-live="polite" :key="current.id"><component :is="current.render" /></div>
     <div class="note-actions">
       <template v-if="showSteps">
         <button type="button" class="button button-quiet button-icon button-s" aria-label="Previous note" @click="step(-1)">
@@ -420,25 +422,63 @@ html:not(.reduce-motion) .note-bounds.cue:not(.embedded) .region {
   outline-offset: 0;
   box-shadow: 0 0 0 4px hsl(var(--accent)), 0 0 var(--space-3) hsl(var(--primary-dark) / 75%);
 }
-.embedded .region { background: white; color: black; }
-.ink, .paper {
-  white-space: pre-line;
+.note-bounds.embedded { isolation: isolate; }
+/* Danbooru’s default note box. Box-level em units follow the scaled type. */
+.embedded .region {
+  background: #ffffee;
+  color: black;
+  border-radius: 0;
+  font-size: calc(14px * var(--note-scale));
+}
+.paper {
   overflow-wrap: anywhere;
   font-size: var(--type-body);
 }
-/* Authored layouts use Danbooru’s 14px reference size and light canvas. */
+/* Authored layouts use Danbooru’s 14px reference type and light canvas. */
 .ink, .paper.formatted {
-  font: 14px/1.3 sans-serif;
+  font: 14px/1.25 Verdana, Helvetica, sans-serif;
 }
+/* Centre like Danbooru: oversized content overflows evenly on both sides. */
 .ink {
   position: absolute;
   inset: 0 auto auto 0;
   transform-origin: 0 0;
-  display: grid;
-  align-content: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   text-align: center;
   pointer-events: none;
 }
+/* Mirror Danbooru’s note stylesheet instead of Tanaka’s global type. */
+.note-content { position: relative; }
+.note-content :deep(*) {
+  font-family: inherit;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+.note-content :deep(:is(h1, h2, h3, h4, h5, h6, a, span, div, blockquote, p, ul, li, ol, em, strong, small, big, b, i, font, u, s, code, center)) {
+  line-height: 1.25;
+}
+.note-content :deep(:is(h1, h2, h3, h4, h5, h6)) { font-family: Tahoma, Verdana, Helvetica, sans-serif; font-weight: bold; font-size: 1em; }
+.note-content :deep(h1) { font-size: 2em; }
+.note-content :deep(h2) { font-size: calc(16em / 14); }
+.note-content :deep(:is(b, strong)) { font-weight: bold; }
+.note-content :deep(:is(i, em)) { font-style: italic; }
+.note-content :deep(small) { font-size: 0.8em; }
+.note-content :deep(:is(code, pre)) { font-family: monospace; }
+.note-content :deep(:is(sub, sup)) { font-size: 0.75em; line-height: 0; }
+.note-content :deep(ruby rt) { font-size: 0.8em; }
+.note-content :deep(p) { margin-bottom: 1em; }
+.note-content :deep(:is(ul, ol)) { list-style: none; }
+.note-content :deep(ul) { margin: 0 0 1em 1em; }
+.note-content :deep(ul ul) { margin-bottom: 0; }
+.note-content :deep(ul li) { list-style-type: disc; }
+.note-content :deep(ul li + br) { display: none; }
+.note-content :deep(hr) { margin: 0.5em 0; border: 0; }
+.note-content :deep(:is(tn, .tn)) { font-size: 0.8em; color: #9192a7; }
+.note-content :deep(tn) { display: block; margin-bottom: 1em; }
+.note-content > :deep(:last-child) { margin-bottom: 0; }
 .notes-tools, .status {
   position: absolute;
   z-index: 1;
