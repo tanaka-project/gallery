@@ -44,7 +44,7 @@ Go to sequences name their destination: `g g` opens the gallery (the last
 search, or the home feed) and `g p` opens pools. A quick sequence such as
 `g p` should finish silently. With hints enabled,
 show the available continuations after 400 ms without taking focus: after
-`g`, the pinned searches numbered 1–9 on top (they load late, so the menu
+`g`, the pinned searches as one column numbered 1–9 from the top (they load late, so the menu
 below stays put), then each destination with the menu's own icon and its key
 in one centred row, or in even centred rows when the width runs out, and a
 note that Space opens all commands.

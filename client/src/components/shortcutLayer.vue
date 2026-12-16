@@ -194,7 +194,7 @@ watch(paletteRequest, (mode) => {
           <span class="goto-caps"><kbd class="key-s" v-for="cap in entry.caps" :key="cap">{{ cap }}</kbd></span>
         </li>
       </ul>
-      <p class="goto-more"><kbd class="key-s">Space</kbd> all commands</p>
+      <p class="goto-more"><kbd>Space</kbd> all commands</p>
     </section>
   </Transition>
   <CommandPalette v-if="paletteMode" :mode="paletteMode" @close="paletteMode = undefined" />
@@ -270,16 +270,15 @@ watch(paletteRequest, (mode) => {
   font-size: var(--type-label);
 }
 .goto-heading {
-  margin: var(--space-2) var(--space-2) var(--space-2);
+  margin: var(--space-2) var(--space-2) var(--space-3);
   font-size: var(--type-label);
   color: hsl(var(--text-muted));
 }
 .goto-pins {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2);
   padding-inline: var(--space-2);
-  margin-block-end: var(--space-2);
+  margin-block-end: var(--space-4);
 }
 .goto-pins li {
   display: flex;
@@ -297,8 +296,8 @@ watch(paletteRequest, (mode) => {
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
-  margin: var(--space-2) var(--space-2) 0;
-  font-size: var(--type-label);
+  margin: var(--space-4) var(--space-2) var(--space-1);
+  font-size: var(--type-meta);
   color: hsl(var(--text-muted));
 }
 .goto-enter-active, .goto-leave-active { transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft); }
