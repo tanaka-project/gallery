@@ -87,10 +87,19 @@ on it to detect cross-origin image access. Check copying with glow off.
 When actions are hidden, test shortcut targets and the phone's floating
 favorite separately. For the lazy shortcut editor see [Offline](offline.md).
 
-**Open — image shifts on quality change.** A user observed the fitted
-picture move when switching between sample and original. The files can
-differ in framing or aspect ratio. Compare their dimensions and framing
-before diagnosing a zoom or layout regression. Test both directions at fit.
+## Still image fit and notes
+
+Fit the stage and neighbouring slides using the original width and aspect
+ratio, capped at original size. The sample can scale up inside this frame.
+Keep object-fit contain and account for letterboxing in the note layer.
+Different crops cannot be reconciled from dimensions alone.
+
+Notes loads active regions on demand through the current board. Danbooru
+requests up to 1,000 rows. Read bodies as plain text with line breaks.
+Only the regions follow the zoom transform. Keep the reader at UI scale.
+Check a smaller sample against its original in both directions with V,
+at fit and zoom, then tap a region, step through notes and press Escape.
+Check a new post starts closed and a cancelled swipe restores regions.
 
 ## Swiping between posts
 

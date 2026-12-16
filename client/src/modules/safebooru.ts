@@ -230,6 +230,14 @@ export class MoebooruBoard extends Moebooru {
 }
 
 export class DanbooruBoard extends Danbooru2 {
+  // The default page can cut off translations halfway through a comic.
+  async postNotes(postId: number) {
+    const query = new URLSearchParams({ 'search[post_id]': String(postId), 'search[is_active]': 'true', limit: '1000' })
+    const rows = await this.fetch('/notes.json?' + query)
+    if (!Array.isArray(rows)) throw new Error('Invalid notes response')
+    return rows.map(row => this.converter.note!(row))
+  }
+
   async poolDetail(id: number) {
     const query = new URLSearchParams({
       'search[id]': String(id), only: 'id,name,description,post_ids,category,post_count,is_deleted'

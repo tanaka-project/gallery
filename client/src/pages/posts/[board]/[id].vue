@@ -24,6 +24,7 @@ import type { Post } from '@/modules/safebooru'
 import { recordActivity } from '@/modules/activity'
 import { mediaReferrer } from '@/modules/preferences'
 import { isUgoira, playableFile, stillFile, videoStill } from '@/modules/postMedia'
+import PostNotes from '@/components/postNotes.vue'
 import StageVideo from '@/components/stageVideo.vue'
 import { ambientGlow, whenIdle } from '@/modules/ambient'
 import { usePinchZoom } from '@/modules/pinchZoom'
@@ -371,6 +372,12 @@ const originalAtOnce = computed(() => originalFirst.value && !deferOriginal.valu
 function imageError() {
   if (originalAtOnce.value && displayed.value === originalAtOnce.value) originalBroken.value = originalAtOnce.value
   else mediaFailed.value = true
+}
+// Both quality levels and the incoming slide share one original-sized fit.
+function frame({ width, height }: Post['dimensions']) {
+  if (!width || !height) return
+  const ratio = width / height
+  return { width: `min(100%, ${width}px, calc(var(--media-max-height) * ${ratio}))`, aspectRatio: String(ratio) }
 }
 const displayed = computed(() => preferSample.value ? image.value : sharp.value ?? originalAtOnce.value ?? image.value)
 const loadedSrc = ref<string>()
@@ -773,6 +780,7 @@ function paint(x: number) {
 }
 function engage() {
   if (sliding) return
+  stage.value?.classList.add('is-sliding')
   sliding = true
   const main = mainElement()
   if (main) main.style.transition = 'none'
@@ -780,6 +788,7 @@ function engage() {
 // Hands the elements back to Vue, the picture in the middle.
 function release() {
   flight?.stop()
+  stage.value?.classList.remove('is-sliding')
   sliding = false
   slideX = 0
   const main = mainElement()
@@ -795,6 +804,7 @@ function release() {
   for (const element of ghostElements()) element.style.translate = `${Number(element.dataset.side) * travel}px`
 }
 interface Ghost {
+  frame?: ReturnType<typeof frame>
   /** The picture to draw; none for a post without one. */
   src?: string
   /** A post with nothing to show at all (a hidden post), drawn as the stage draws it. */
@@ -808,7 +818,7 @@ function ghostOf(item?: { post: Post }): Ghost | undefined {
   const files = item.post.files
   const video = Boolean(playableFile(files))
   const src = video ? videoStill(item.post) : stillFile(files)
-  return src ? { src } : { unavailable: !video }
+  return src ? { src, frame: video ? undefined : frame(item.post.dimensions) } : { unavailable: !video }
 }
 // The pictures beside this one. They load once this post's own picture is
 // there, so they never compete with it.
@@ -1249,7 +1259,7 @@ useShortcuts({
           class="stage-ghost"
           :src="ghosts.prev.src"
           :referrerpolicy="mediaReferrer(ghosts.prev.src)"
-          :style="ghostStyle(-1)"
+          :style="{ ...ghosts.prev.frame, ...ghostStyle(-1) }"
           data-side="-1"
           alt=""
           aria-hidden="true"
@@ -1264,7 +1274,7 @@ useShortcuts({
           class="stage-ghost"
           :src="ghosts.next.src"
           :referrerpolicy="mediaReferrer(ghosts.next.src)"
-          :style="ghostStyle(1)"
+          :style="{ ...ghosts.next.frame, ...ghostStyle(1) }"
           data-side="1"
           alt=""
           aria-hidden="true"
@@ -1309,7 +1319,7 @@ useShortcuts({
           :src="displayed"
           :referrerpolicy="mediaReferrer(displayed)"
           :alt="`${boardName} post #${post.id}`"
-          :style="{ viewTransitionName: transitionName, ...zoom.style.value, ...pullStyle }"
+          :style="{ ...frame(post.dimensions), viewTransitionName: transitionName, ...zoom.style.value, ...pullStyle }"
           :class="[`next-${clickCursor}`, { 'is-zoomed': zoomed, 'is-dragging': dragging, 'is-dialing': cursorHidden }]"
           draggable="false"
           @load="imageLoaded"
@@ -1319,6 +1329,14 @@ useShortcuts({
           @click="imageClick"
           @dblclick="imageDoubleClick"
         >
+        <PostNotes
+          v-if="board && !video && !mediaFailed && image && post.dimensions.width && post.dimensions.height"
+          :key="boardKey + ':' + post.id"
+          :board="board"
+          :post="post"
+          :frame="{ ...frame(post.dimensions), ...zoom.style.value }"
+          :size="loadedSize"
+        />
         <Transition name="dial">
           <div
             v-if="dial && dialShown"

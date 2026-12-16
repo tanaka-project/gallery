@@ -330,6 +330,9 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
     artistCommentary: danbooru
       ? async (postId: number) => (await read((adapter) => (adapter as DanbooruBoard).artistCommentary(postId))).value
       : undefined,
+    async notes(postId: number) {
+      return (await read(adapter => adapter instanceof DanbooruBoard ? adapter.postNotes(postId) : adapter.notes({ postId }))).value
+    },
     /** The post's comments, oldest first. */
     async comments(postId: number) {
       return (await read((adapter) => adapter.postComments(postId))).value
@@ -405,6 +408,7 @@ const everywhere = computed(() => {
     wikiUrl: () => '',
     wiki: async () => undefined,
     artistCommentary: undefined,
+    notes: async () => [],
     comments: async (): Promise<PostComments> => ({ comments: [], capped: false }),
     mediaAssets: undefined,
     tagCategories: undefined,
