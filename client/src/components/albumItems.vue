@@ -90,6 +90,7 @@ function itemOf(entry: GalleryEntry) {
     <div v-if="!items.length" class="empty-state">
       <Icon name="page-posts" thickness="1.5" />
       <h2>{{ empty ?? 'This album is empty' }}</h2>
+      <slot name="empty" />
     </div>
     <p v-if="unavailable.length && !loading" class="notice" role="status">
       {{ unavailable.length === 1 ? 'One post' : `${unavailable.length} posts` }} could not be loaded.

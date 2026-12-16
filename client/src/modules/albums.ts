@@ -50,6 +50,9 @@ export function publicPreview(post: Post, size: 'small' | 'medium' = 'medium') {
   }
 }
 
+/** Called with the posts each fetchPosts read from their boards (not the stored ones). */
+export const postsRead = new Set<(posts: { board: string; postId: number; post: Post }[]) => void>()
+
 // Posts being read right now, so two pages asking for the same post share one request.
 const inflight = new Map<string, Promise<Post | null>>()
 
@@ -143,6 +146,7 @@ export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground') 
   }).flat()
   const results = await Promise.allSettled(requests)
   await storePosts(fetched)
+  if (fetched.length) for (const listener of postsRead) listener(fetched)
   const settled = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : [])
   for (const result of settled) {
     for (const [key, post] of result.found) posts[key] = post

@@ -248,7 +248,7 @@ func readMoebooruFavorites(r *web.Request) *web.Response {
 	if err != nil || account.board.Family != "moebooru" {
 		return profileBoardProblem()
 	}
-	items, more, err := account.favorites(r.Context(), input.Page, input.Pages)
+	items, posts, more, err := account.favorites(r.Context(), input.Page, input.Pages)
 	if err != nil {
 		return boardAccountProblem(err, key)
 	}
@@ -256,35 +256,42 @@ func readMoebooruFavorites(r *web.Request) *web.Response {
 	if more {
 		next = input.Page + input.Pages
 	}
-	return web.JSON(map[string]any{"items": items, "next": next})
+	return web.JSON(map[string]any{"items": items, "posts": posts, "next": next})
 }
 
 // favorites lists pages of the account's favorite (score 3) posts from page
 // on, newest vote first, and reports whether more pages follow.
-func (a boardAccount) favorites(ctx context.Context, page, pages int) ([]favoriteItem, bool, error) {
+func (a boardAccount) favorites(ctx context.Context, page, pages int) ([]favoriteItem, []postTagsInput, bool, error) {
 	items := []favoriteItem{}
+	posts := []postTagsInput{}
 	for last := page + pages; page < last; page++ {
 		body, err := a.call(ctx, boardCall{path: "/post.json", query: url.Values{
 			"tags": {"vote:3:" + a.username + " order:vote"}, "limit": {strconv.Itoa(moebooruFavoritePage)}, "page": {strconv.Itoa(page)},
 		}})
 		if err != nil {
-			return nil, false, err
+			return nil, nil, false, err
 		}
 		var rows []struct {
-			ID        int64 `json:"id"`
-			CreatedAt int64 `json:"created_at"`
+			ID        int64  `json:"id"`
+			CreatedAt int64  `json:"created_at"`
+			Tags      string `json:"tags"`
+			Rating    string `json:"rating"`
 		}
 		if json.Unmarshal(body, &rows) != nil {
-			return nil, false, errors.New("the board did not return favorites")
+			return nil, nil, false, errors.New("the board did not return favorites")
 		}
 		for _, row := range rows {
 			if row.ID > 0 {
 				items = append(items, favoriteItem{ID: row.ID, Posted: row.CreatedAt * 1000})
+				// The page already holds each post's tags, so the browser can
+				// store them for favorites search without reading the posts again.
+				rating := map[string]string{"s": "gs", "q": "q", "e": "e"}[row.Rating]
+				posts = append(posts, postTagsInput{Board: a.board.Key, PostID: row.ID, Rating: rating, Tags: row.Tags, Posted: row.CreatedAt * 1000})
 			}
 		}
 		if len(rows) < moebooruFavoritePage {
-			return items, false, nil
+			return items, posts, false, nil
 		}
 	}
-	return items, true, nil
+	return items, posts, true, nil
 }

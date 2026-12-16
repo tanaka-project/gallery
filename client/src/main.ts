@@ -12,6 +12,7 @@ import { installSelectTouch } from '@/modules/selectTouch'
 import { vThumb } from '@/directives/thumb'
 import { startOutboxSync } from '@/modules/outbox'
 import { startMediaCache } from '@/modules/mediaCache'
+import { startTagIndex } from '@/modules/favoriteSearch'
 import { connectServiceWorker } from '@/modules/updates'
 
 import App from './App.vue'
@@ -35,5 +36,6 @@ installNoPageZoom()
 installSelectTouch()
 
 startOutboxSync()
+startTagIndex()
 void startMediaCache()
 if (import.meta.env.PROD) connectServiceWorker()

@@ -72,7 +72,7 @@ func TestMoebooruAccount(t *testing.T) {
 				http.Error(w, "unscoped", http.StatusBadRequest)
 				return
 			}
-			_, _ = w.Write([]byte(`[{"id":30,"created_at":1700000300},{"id":20,"created_at":1700000200}]`))
+			_, _ = w.Write([]byte(`[{"id":30,"created_at":1700000300,"rating":"s","tags":"hatsune_miku 1girl"},{"id":20,"created_at":1700000200,"rating":"e","tags":""}]`))
 		case "POST /post/vote.json":
 			if query.Has("password_hash") || query.Has("login") || query.Has("api_key") {
 				http.Error(w, "credentials in the URL", http.StatusBadRequest)
@@ -100,8 +100,13 @@ func TestMoebooruAccount(t *testing.T) {
 		t.Fatalf("a name missing from the search was not kept as typed: %d %q %v", id, name, err)
 	}
 	account := boardAccount{board: profileBoard{Key: boardKey(upstream.URL), Base: upstream.URL, Family: "moebooru"}, username: "example", secret: "hash"}
-	if items, more, err := account.favorites(ctx, 1, moebooruReadPages); err != nil || more || len(items) != 2 || items[1] != (favoriteItem{ID: 20, Posted: 1700000200000}) {
+	items, posts, more, err := account.favorites(ctx, 1, moebooruReadPages)
+	if err != nil || more || len(items) != 2 || items[1] != (favoriteItem{ID: 20, Posted: 1700000200000}) {
 		t.Fatalf("favorites = %v, %v, %v", items, more, err)
+	}
+	// Moebooru's "s" covers both General and Sensitive.
+	if len(posts) != 2 || posts[0] != (postTagsInput{Board: account.board.Key, PostID: 30, Rating: "gs", Tags: "hatsune_miku 1girl", Posted: 1700000300000}) || posts[1].Rating != "e" {
+		t.Fatalf("favorite tags = %+v", posts)
 	}
 	if err := account.setFavorite(ctx, 7, true); err != nil {
 		t.Fatal(err)

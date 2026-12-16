@@ -16,6 +16,11 @@ import { useUiStore } from '@/stores/ui'
 import moreIcon from '@/assets/search/more.svg'
 import removeIcon from '@/assets/search/remove.svg'
 import { focusResults } from '@/modules/galleryNavigation'
+import {
+  favoriteSearchFrom, favoriteSearchQuery, favoritesScope, favoriteSortOptions, suggestFavoriteTags,
+  type FavoriteSort, type FavoriteSuggestion
+} from '@/modules/favoriteSearch'
+import { defaultRatings } from '@/modules/searchQuery'
 import { controls } from '@/modules/controls'
 import { apple, ariaKeys, keyLabel, shortcut, titled, useShortcuts } from '@/modules/shortcuts'
 import clearIcon from '@/assets/search/clear.svg'
@@ -39,7 +44,7 @@ const terms = ref<string[]>([])
 // While on, every tag added from the field goes in as excluded (-tag).
 const excludeNext = ref(false)
 const editing = ref<{ index: number; original: string }>()
-const sort = ref<SearchSort>('newest')
+const sort = ref<SearchSort | FavoriteSort>('newest')
 const width = ref<number | string>('')
 const height = ref<number | string>('')
 const allRatings = ratingOptions.map((option) => option.value)
@@ -47,7 +52,7 @@ const ratings = ref<SearchRating[]>([...allRatings])
 const selectedSection = ref<'tags' | 'criteria' | 'sorting'>('tags')
 const openMenu = ref<string>()
 const suggest = ref(false)
-const suggestions = ref<TagSuggestion[]>([])
+const suggestions = ref<(TagSuggestion | FavoriteSuggestion)[]>([])
 const suggestionStatus = ref<'idle' | 'loading' | 'unavailable'>('idle')
 const activeIndex = ref(-1)
 const error = ref('')
@@ -119,10 +124,16 @@ watch([() => auth.user?.id, () => uiState.historyVersion], () => {
 })
 
 // The board is part of the search: it applies with the tags on submit.
+// Favorites is a scope beside the boards: the same tags, searched in the
+// user's favorites across every board.
 const selectedBoard = ref('')
-const board = computed(() => resolveBoard(selectedBoard.value))
+const inFavorites = computed(() => selectedBoard.value === favoritesScope)
+const board = computed(() => inFavorites.value ? undefined : resolveBoard(selectedBoard.value))
 // Rating works on every board; size and sort need Danbooru2 metatags.
+// Favorites sort by when they were added or by post date.
 const hasFilters = computed(() => board.value?.family === 'danbooru2')
+const hasSorting = computed(() => hasFilters.value || inFavorites.value)
+const sortOptions = computed(() => inFavorites.value ? favoriteSortOptions : searchSortOptions)
 // The desktop column has room for every option at once; the mobile sheet uses tabs.
 const stacked = computed(() => Boolean(props.panel && !props.inputTarget))
 const boardChoices = computed(() => {
@@ -132,9 +143,20 @@ const boardChoices = computed(() => {
   if (current && !current.aggregate && !choices.some((choice) => choice.key === current.key)) {
     choices.push({ key: current.key, label: current.label })
   }
-  return choices.length > 1 ? [{ key: everywhereId, label: 'All boards' }, ...choices] : choices
+  const listed = choices.length > 1 ? [{ key: everywhereId, label: 'All boards' }, ...choices] : choices
+  return auth.user ? [...listed, { key: favoritesScope, label: 'Favorites' }] : listed
 })
-watch(hasFilters, (available) => { if (!available && selectedSection.value === 'sorting') selectedSection.value = 'tags' })
+watch(hasSorting, (available) => { if (!available && selectedSection.value === 'sorting') selectedSection.value = 'tags' })
+// Boards and favorites order differently, and a board search shows General
+// and Sensitive unless asked, while favorites show every rating. Moving
+// between them keeps the tags, a rating choice of the user's own, and the
+// order where both have it.
+watch(inFavorites, (favorites) => {
+  if (!sortOptions.value.some((option) => option.value === sort.value)) sort.value = 'newest'
+  const from = favorites ? defaultRatings : allRatings
+  const to = favorites ? allRatings : defaultRatings
+  if (ratings.value.length === from.length && from.every((rating) => ratings.value.includes(rating))) ratings.value = [...to]
+})
 
 const suggestionQuery = computed(() => {
   const query = tagName(canonicalTag(input.value))
@@ -150,6 +172,7 @@ const optionCount = computed(() => historyOpen.value ? historyOptions.value.leng
 const expanded = computed(() => optionCount.value > 0)
 const activeOption = computed(() => !historyOpen.value && expanded.value ? options.value[activeIndex.value] : undefined)
 const combobox = computed(() => Boolean(board.value?.suggestTags || auth.user))
+const showHistory = computed(() => Boolean(auth.user) && !inFavorites.value)
 
 // Everything that only applies on submit. While it differs from the search
 // the route last applied, the field pulses to ask for another search. Blur
@@ -163,16 +186,26 @@ const stale = computed(() => pendingKey.value !== appliedKey.value)
 const pulseFlip = ref(false)
 watch(pendingKey, () => { pulseFlip.value = !pulseFlip.value })
 
-function populate(query: Record<string, unknown>) {
-  selectedBoard.value = typeof query.board === 'string' ? query.board : defaultBoard.value?.key ?? ''
+function populate(query: Record<string, unknown>, favorites = false) {
   editing.value = undefined
-  terms.value = parseTagQuery(query.tags)
-  const filters = searchFilters(query)
   selectedSection.value = 'tags'
-  sort.value = filters.sort
-  ratings.value = filters.ratings ? [...filters.ratings] : [...allRatings]
-  width.value = filters.width ?? ''
-  height.value = filters.height ?? ''
+  if (favorites) {
+    const search = favoriteSearchFrom(query)
+    selectedBoard.value = favoritesScope
+    terms.value = search.tags
+    sort.value = search.sort
+    ratings.value = search.ratings ? [...search.ratings] : [...allRatings]
+    width.value = ''
+    height.value = ''
+  } else {
+    selectedBoard.value = typeof query.board === 'string' ? query.board : defaultBoard.value?.key ?? ''
+    terms.value = parseTagQuery(query.tags)
+    const filters = searchFilters(query)
+    sort.value = filters.sort
+    ratings.value = filters.ratings ? [...filters.ratings] : [...allRatings]
+    width.value = filters.width ?? ''
+    height.value = filters.height ?? ''
+  }
   clearInput()
   excludeNext.value = false
   openMenu.value = undefined
@@ -181,9 +214,9 @@ function populate(query: Record<string, unknown>) {
 }
 
 watch(
-  () => [route.query.board, route.query.tags, route.query.sort, route.query.width, route.query.height, route.query.rating],
+  () => [route.name, route.query.board, route.query.tags, route.query.sort, route.query.width, route.query.height, route.query.rating],
   () => {
-    populate(route.query)
+    populate(route.query, route.name === 'favorites')
     appliedKey.value = pendingKey.value
   },
   { immediate: true }
@@ -196,7 +229,7 @@ watch(() => uiState.searchDraft, draft => {
   nextTick(() => field.value?.focus())
 }, { immediate: true })
 
-watch([board, suggestionQuery, suggest], ([currentBoard, query, enabled], _, onCleanup) => {
+watch([board, suggestionQuery, suggest, inFavorites], ([currentBoard, query, enabled, favorites], _, onCleanup) => {
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   onCleanup(() => {
@@ -206,7 +239,14 @@ watch([board, suggestionQuery, suggest], ([currentBoard, query, enabled], _, onC
   suggestions.value = []
   activeIndex.value = -1
   suggestionStatus.value = 'idle'
-  const suggestTags = currentBoard?.suggestTags
+  // In favorites, suggestions are the tags of the favorites the search
+  // already finds, so a suggestion never leads to an empty page.
+  const suggestTags = favorites
+    ? (typed: string) => suggestFavoriteTags(typed, {
+        tags: terms.value, ratings: ratings.value.length < allRatings.length ? ratings.value : undefined,
+        boards: route.name === 'favorites' ? favoriteSearchFrom(route.query).boards : []
+      })
+    : currentBoard?.suggestTags
   if (!query || !enabled || !suggestTags) return
 
   timer = setTimeout(async () => {
@@ -405,7 +445,7 @@ function keydown(event: KeyboardEvent) {
     return
   }
   if (!historyOpen.value && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
-    if (!listAbove.value && event.key === 'ArrowUp' && auth.user && (recalled.value || (!input.value && !editing.value))) {
+    if (!listAbove.value && event.key === 'ArrowUp' && showHistory.value && (recalled.value || (!input.value && !editing.value))) {
       event.preventDefault()
       void browseHistory()
       return
@@ -472,6 +512,17 @@ async function search() {
   if (recalled.value) {
     destination = searchLink({ ...recalled.value, tags: parseTagQuery(input.value).join(' ') })
     clearInput()
+  } else if (inFavorites.value) {
+    if (input.value.trim() && !addTag()) return
+    // A board filter chosen on the Favorites page stays with a new search there.
+    const boards = route.name === 'favorites' ? favoriteSearchFrom(route.query).boards : []
+    destination = {
+      name: 'favorites',
+      query: favoriteSearchQuery({
+        tags: terms.value, boards, sort: sort.value as FavoriteSort,
+        ratings: ratings.value.length < allRatings.length ? ratings.value : undefined
+      })
+    }
   } else {
     const selected = board.value
     if (!selected || (input.value.trim() && !addTag())) return
@@ -559,7 +610,7 @@ async function search() {
       <button type="button" role="tab" :aria-selected="selectedSection === 'criteria'" @click="selectedSection = 'criteria'">
         <img :src="criteriaIcon" alt=""> Criteria
       </button>
-      <button v-if="hasFilters" type="button" role="tab" :aria-selected="selectedSection === 'sorting'" @click="selectedSection = 'sorting'">
+      <button v-if="hasSorting" type="button" role="tab" :aria-selected="selectedSection === 'sorting'" @click="selectedSection = 'sorting'">
         <img :src="sortingIcon" alt=""> Sorting
       </button>
     </div>
@@ -581,13 +632,13 @@ async function search() {
       <RatingPicker v-model="ratings" :labelledby="`${fieldId}-rating`" />
     </div>
 
-    <div v-if="hasFilters && (stacked || selectedSection === 'sorting')" class="search-group">
+    <div v-if="hasSorting && (stacked || selectedSection === 'sorting')" class="search-group">
       <h3 v-if="stacked" :id="`${fieldId}-sort`" class="group-title"><img :src="sortingIcon" alt=""> Sort by</h3>
       <RadioList
         v-model="sort"
         class="sort-options"
         size="s"
-        :options="searchSortOptions"
+        :options="sortOptions"
         :labelledby="stacked ? `${fieldId}-sort` : undefined"
         :label="stacked ? undefined : 'Sort by'"
       />
@@ -645,12 +696,12 @@ async function search() {
         autocomplete="off"
         autocapitalize="off"
         :spellcheck="false"
-        @focus="!listAbove && !recalled && refreshHistory()"
+        @focus="showHistory && !listAbove && !recalled && refreshHistory()"
         @input="updateInput"
         @keydown="keydown"
       >
       <button
-        v-if="auth.user && !input && !recalled"
+        v-if="showHistory && !input && !recalled"
         type="button"
         class="button button-quiet button-icon search-history"
         aria-label="Recent searches"
@@ -728,6 +779,7 @@ async function search() {
           @click="chooseSuggestion(suggestion)"
         >
           {{ displayTag(suggestion.value) }}
+          <span v-if="'count' in suggestion" class="suggestion-count" :aria-label="`${suggestion.count} ${suggestion.count === 1 ? 'favorite' : 'favorites'}`">{{ suggestion.count }}</span>
         </button>
       </li>
     </ul>
@@ -1146,6 +1198,19 @@ html.reduce-motion .tag-input.is-stale {
   font-weight: 700;
   text-align: start;
   overflow-wrap: anywhere;
+}
+
+/* How many favorites carry the tag, at the row's end. */
+.tag-suggestions .list-row:has(.suggestion-count) {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.suggestion-count {
+  color: hsl(var(--text-muted));
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .search-status {
