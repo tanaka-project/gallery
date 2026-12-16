@@ -124,6 +124,20 @@ const goTargets = computed(() => catalog.flatMap(entry => {
     .map(key => ({ label: entry.label, key, icon: goIcons[entry.id], caps: keyCaps(key.split(' ')[1]) }))
 }))
 const showPins = computed(() => pendingSequence.value === 'g')
+
+// The destinations fit one row when they can. Otherwise they split into
+// even rows (3 and 4 rather than 6 and 1) that stay centred.
+const viewportWidth = ref(window.innerWidth)
+window.addEventListener('resize', () => { viewportWidth.value = window.innerWidth })
+const goRows = computed(() => {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  // The hint is min(38rem, 100vw - 2rem) wide with a gap of 0.5rem around the tiles.
+  const inner = Math.min(38 * rem, viewportWidth.value - 2 * rem) - rem
+  const perRow = Math.max(1, Math.floor((inner + 0.5 * rem) / (4.65 * rem + 0.5 * rem)))
+  const rows = Math.ceil(goTargets.value.length / perRow)
+  const rest = [...goTargets.value]
+  return Array.from({ length: rows }, (_, row) => rest.splice(0, Math.floor(rest.length / (rows - row))))
+})
 // The menu's own icons for each destination.
 const goIcons: Record<string, string> = {
   'go-gallery': 'page-posts', 'go-pools': 'page-pools', 'go-recents': 'page-recents',
@@ -164,13 +178,6 @@ watch(paletteRequest, (mode) => {
   <div class="shortcut-toast glass-rim" :class="{ 'is-shown': announcement }" role="status" aria-live="polite">{{ announcement }}</div>
   <Transition name="goto">
     <section v-if="sequenceHint" class="goto-hint glass-rim" aria-label="Shortcut sequence" @pointerdown.prevent="cancelSequence">
-      <ul class="goto-targets">
-        <li v-for="entry in goTargets" :key="entry.key" class="goto-target">
-          <Icon v-if="entry.icon" :name="entry.icon" size="1.5rem" thickness="1.5" />
-          <span class="goto-label">{{ entry.label }}</span>
-          <kbd class="key-s" v-for="cap in entry.caps" :key="cap">{{ cap }}</kbd>
-        </li>
-      </ul>
       <template v-if="showPins && pins?.length">
         <p class="goto-heading">Pinned searches</p>
         <ul class="goto-pins">
@@ -180,6 +187,13 @@ watch(paletteRequest, (mode) => {
           </li>
         </ul>
       </template>
+      <ul v-for="(row, index) in goRows" :key="index" class="goto-targets">
+        <li v-for="entry in row" :key="entry.key" class="goto-target">
+          <Icon v-if="entry.icon" :name="entry.icon" size="1.5rem" thickness="1.5" />
+          <span class="goto-label">{{ entry.label }}</span>
+          <span class="goto-caps"><kbd class="key-s" v-for="cap in entry.caps" :key="cap">{{ cap }}</kbd></span>
+        </li>
+      </ul>
       <p class="goto-more"><kbd class="key-s">Space</kbd> all commands</p>
     </section>
   </Transition>
@@ -217,7 +231,7 @@ watch(paletteRequest, (mode) => {
   z-index: calc(var(--z-toast) + 1);
   left: 50%;
   bottom: calc(var(--safe-bottom, 0px) + 1.25rem);
-  width: min(32rem, calc(100vw - 2rem));
+  width: min(38rem, calc(100vw - 2rem));
   box-sizing: border-box;
   padding: var(--hint-gap);
   border-radius: var(--radius-m);
@@ -229,23 +243,25 @@ watch(paletteRequest, (mode) => {
   transform: translateX(-50%);
 }
 .goto-targets, .goto-pins {
-  display: grid;
-  gap: var(--hint-gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.goto-targets { grid-template-columns: repeat(auto-fit, minmax(var(--size-tile), 1fr)); }
-/* Concentric with the hint: its radius less the gap around the tiles. */
+.goto-targets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--hint-gap);
+}
 .goto-target {
   display: grid;
   justify-items: center;
   align-content: center;
   gap: var(--space-1);
-  padding: var(--space-2);
-  border-radius: calc(var(--radius-m) - var(--hint-gap));
-  background: var(--fill-tonal);
+  width: var(--size-tile);
+  padding-block: var(--space-2);
 }
+.goto-caps { display: flex; gap: var(--space-1); }
 .goto-label {
   max-width: 100%;
   overflow: hidden;
@@ -254,11 +270,17 @@ watch(paletteRequest, (mode) => {
   font-size: var(--type-label);
 }
 .goto-heading {
-  margin: var(--space-3) var(--space-2) var(--space-2);
+  margin: var(--space-2) var(--space-2) var(--space-2);
   font-size: var(--type-label);
   color: hsl(var(--text-muted));
 }
-.goto-pins { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: var(--space-2); }
+.goto-pins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-4);
+  padding-inline: var(--space-2);
+  margin-block-end: var(--space-2);
+}
 .goto-pins li {
   display: flex;
   align-items: center;

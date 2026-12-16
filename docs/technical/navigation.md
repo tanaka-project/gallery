@@ -34,8 +34,8 @@ that a selection still copies and arrows reach a focused video.
 **Go to renamed (2026-12-16):** `g g` is Gallery (it was `g p`, Posts) and
 `g p` is Pools. Not yet checked in a browser.
 
-**Go to hint (2026-12-16):** destination tiles with menu icons over a
-separate pinned-searches list. Not yet checked in a browser, on a phone or
+**Go to hint (2026-12-16):** pinned searches above destinations with
+menu icons, no tile backgrounds, rows split evenly when narrow. Not yet checked in a browser, on a phone or
 with many pins.
 
 **Keys checked (2026-12-16):** the shortcuts, including f, shift+f, p, 1–9
