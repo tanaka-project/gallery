@@ -97,7 +97,9 @@ Different crops cannot be reconciled from dimensions alone.
 N shows regions, pins the first note, then hides all notes. After arrow
 navigation N still hides all notes. A second press during loading queues
 the first note. The fading Notes button always toggles visibility directly.
-Load active regions on demand through the current board. Danbooru requests up to 1,000 rows. The low bit of bit_flags
+Remember visibility in the local viewer preferences across boards and reloads.
+Load each post’s own notes when visible, without carrying over the selected
+region or showing an empty-state notice on automatic loads. Danbooru requests up to 1,000 rows. The low bit of bit_flags
 selects embedded notes. Scale their typography from the sample width even
 on the original. Only rebuild allowed formatting as Vue nodes. Keep external
 resources, positioning and event attributes out of board markup.
@@ -115,7 +117,7 @@ Check Danbooru 11089958 (embedded, rotated boxes) and 3332461 (regular,
 formatted conversation). WebKit fixtures used public note data over
 synthetic images at desktop and phone widths. Physical Safari remains open.
 Check V in both directions at fit and zoom, N, stepping, and Escape.
-Check a new post starts closed and a cancelled swipe restores regions.
+Check hidden notes stay hidden on navigation and a cancelled swipe restores visible regions.
 
 ## Swiping between posts
 

@@ -43,7 +43,7 @@ interface PostViewerConfig {
   /** Width of the side column, in rem. */
   width: number
   wheelZoom: WheelZoom
-  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode; tagOrder?: string[]; tagTools?: boolean; actions?: ActionItem[]; zoomDial?: boolean; originalFirst?: boolean; stageGlow?: boolean | number; swipeNavigation?: boolean }
+  options: { factsMode?: FactsMode; commentaryOriginal?: boolean; commentaryOpen?: boolean; relationsMode?: RelationsMode; tagOrder?: string[]; tagTools?: boolean; actions?: ActionItem[]; zoomDial?: boolean; notesVisible?: boolean; originalFirst?: boolean; stageGlow?: boolean | number; swipeNavigation?: boolean }
 }
 
 const config = useLocalStorage<PostViewerConfig>('tanaka-post-viewer', {
@@ -155,6 +155,11 @@ export const zoomDial = computed<boolean>({
 export const originalFirst = computed<boolean>({
   get: () => config.value.options?.originalFirst === true,
   set: (value) => { config.value.options = { ...config.value.options, originalFirst: value } }
+})
+
+export const notesVisible = computed<boolean>({
+  get: () => config.value.options?.notesVisible === true,
+  set: (value) => { config.value.options = { ...config.value.options, notesVisible: value } }
 })
 
 // Legacy switches stored true (the original 55% opacity) or false (off).

@@ -5,6 +5,7 @@ import type { Note } from 'zen-bridge'
 import type { Board } from '@/modules/boards'
 import type { NotePost } from '@/modules/safebooru'
 import { ariaKeys, useShortcuts } from '@/modules/shortcuts'
+import { notesVisible as open } from '@/modules/postViewer'
 import { noteMarkup } from '@/modules/noteMarkup'
 import { noMotion, reduceMotion } from '@/modules/interfaceSettings'
 import { easeInQuad, easeOutExpo } from '@/modules/motion'
@@ -19,7 +20,7 @@ const props = defineProps<{
   size?: { width: number; height: number }
 }>()
 const emit = defineEmits<{ hold: [held: boolean]; reveal: [] }>()
-const open = ref(false)
+const requestedHere = ref(false)
 const loading = ref(false)
 const busy = computed(() => open.value && loading.value)
 type Region = Note & ReturnType<typeof noteMarkup>
@@ -40,8 +41,11 @@ watch(sampleWidth, resize)
 onMounted(() => emit('reveal'))
 
 let firstPending = false
-async function start() {
+function start() {
+  requestedHere.value = true
   open.value = true
+}
+async function loadNotes() {
   emit('reveal')
   if (notes.value || loading.value) return
   loading.value = true
@@ -104,19 +108,25 @@ function clear() {
     selected.value = -1
   }
 }
+watch(open, visible => {
+  if (visible) void loadNotes()
+  else {
+    firstPending = false
+    requestedHere.value = false
+    clear()
+  }
+}, { immediate: true })
 function close() {
-  firstPending = false
-  clear()
   open.value = false
 }
 function flip() {
   if (open.value) close()
-  else void start()
+  else start()
 }
 useShortcuts({
   'post-notes': event => {
     if (event.repeat) return
-    if (!open.value) void start()
+    if (!open.value) start()
     else if (pinned.value || firstPending) close()
     else if (loading.value) firstPending = true
     else if (notes.value?.length) choose(0)
@@ -253,8 +263,8 @@ function region(n: Region, index: number) {
       <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note" @click="clear">×</button>
     </div>
   </FloatingCard>
-  <div v-if="open && !loading && !notes?.length && (visible || !notes)" class="status glass glass-rim" role="status">
-    <button v-if="!notes" type="button" class="button button-quiet" @click="start">Couldn’t load notes. Retry</button>
+  <div v-if="open && !loading && !notes?.length && ((requestedHere && visible) || !notes)" class="status glass glass-rim" role="status">
+    <button v-if="!notes" type="button" class="button button-quiet" @click="loadNotes">Couldn’t load notes. Retry</button>
     <span v-else>No notes on this post.</span>
   </div>
 </template>
