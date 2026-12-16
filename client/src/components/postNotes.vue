@@ -6,6 +6,8 @@ import type { Board } from '@/modules/boards'
 import type { NotePost } from '@/modules/safebooru'
 import { ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { noteMarkup } from '@/modules/noteMarkup'
+import { noMotion, reduceMotion } from '@/modules/interfaceSettings'
+import { easeInQuad, easeOutExpo } from '@/modules/motion'
 import { cardEnter, placeFor, pushes } from '@/modules/floatingCard'
 import FloatingCard from './floatingCard.vue'
 
@@ -59,9 +61,44 @@ useEventListener(document, 'pointerdown', event => {
   if (!current.value || !(event.target instanceof Node)) return
   if (!card.value?.contains(event.target) && !layer.value?.contains(event.target)) clear()
 }, { capture: true })
+// Sample the moving card before changing its content or interrupting a flight.
+function snapshot(box: HTMLElement) {
+  const rect = box.getBoundingClientRect()
+  const opacity = getComputedStyle(box).opacity
+  box.getAnimations().forEach(animation => animation.cancel())
+  return { rect, opacity }
+}
+function at(box: HTMLElement, rect: DOMRect, opacity: string): Keyframe {
+  if (reduceMotion()) return { opacity }
+  const base = box.getBoundingClientRect()
+  return {
+    opacity, transformOrigin: '0 0',
+    transform: `translate(${rect.x - base.x}px, ${rect.y - base.y}px) scale(${rect.width / base.width}, ${rect.height / base.height})`
+  }
+}
+let exit: Animation | undefined
 function clear() {
   pinned = false
-  selected.value = -1
+  if (exit) return
+  const box = card.value
+  const anchor = layer.value?.children[selected.value]
+  if (!box || !anchor || noMotion()) {
+    selected.value = -1
+    return
+  }
+  const from = snapshot(box)
+  const target = anchor.getBoundingClientRect()
+  const ratio = Math.min(0.65, target.width / box.offsetWidth, target.height / box.offsetHeight)
+  const width = box.offsetWidth * ratio
+  const height = box.offsetHeight * ratio
+  const end = new DOMRect(target.x + (target.width - width) / 2, target.y + (target.height - height) / 2, width, height)
+  box.style.pointerEvents = 'none'
+  exit = box.animate([at(box, from.rect, from.opacity), at(box, end, '0')],
+    { duration: 180, easing: easeInQuad, fill: 'forwards' })
+  exit.onfinish = () => {
+    exit = undefined
+    selected.value = -1
+  }
 }
 function close() {
   clear()
@@ -87,16 +124,38 @@ function place() {
   box.style.transformOrigin = pos.originX + 'px ' + pos.originY + 'px'
   return pos.side
 }
-watch(current, (note, _, cleanup) => {
+let previous: ReturnType<typeof snapshot> | undefined
+function attach(i: number) {
+  const box = card.value
+  if (box && exit) {
+    exit.onfinish = null
+    exit = undefined
+    box.style.pointerEvents = ''
+    if (selected.value === i) {
+      const from = snapshot(box)
+      box.animate([at(box, from.rect, from.opacity), at(box, box.getBoundingClientRect(), '1')], { duration: 180 })
+      return
+    }
+  }
+  if (selected.value === i) return
+  previous = box ? snapshot(box) : undefined
+  selected.value = i
+}
+watch(current, (note) => {
   const box = card.value
   if (!note || !box) return
-  box.showPopover()
+  if (!box.matches(':popover-open')) box.showPopover()
   const side = place()
-  if (side) {
+  if (previous) {
+    if (!reduceMotion() && !noMotion()) {
+      box.animate([at(box, previous.rect, previous.opacity), at(box, box.getBoundingClientRect(), '1')],
+        { duration: 300, easing: easeOutExpo })
+    }
+    previous = undefined
+  } else if (side) {
     const [x, y] = pushes[side]
     cardEnter(box, x * 12 + 'px ' + y * 12 + 'px')
   }
-  cleanup(() => { if (box.matches(':popover-open')) box.hidePopover() })
 }, { flush: 'post' })
 useEventListener(window, 'resize', place)
 useEventListener(window, 'scroll', place, { passive: true })
@@ -106,12 +165,12 @@ const dismiss = useTimeoutFn(() => { if (!pinned) clear() }, 200, { immediate: f
 function hover(i: number, event: PointerEvent) {
   if (event.pointerType !== 'mouse' || pinned || embedded.value) return
   dismiss.stop()
-  selected.value = i
+  attach(i)
 }
 function choose(i: number) {
   if (pinned && selected.value === i) return clear()
   pinned = true
-  selected.value = i
+  attach(i)
 }
 function step(delta: number) {
   const count = notes.value!.length
@@ -136,8 +195,8 @@ function region(n: Region) {
 
 <template>
   <div v-if="open && notes?.length" class="note-frame" :style="frame">
-    <div ref="layer" class="note-bounds" :class="{ embedded, reveal: visible }" :style="bounds">
-      <div v-for="(n, i) in notes" :key="n.id" class="region" :data-near="embedded ? undefined : ''" :style="region(n)"
+    <div ref="layer" class="note-bounds" :class="{ embedded }" :style="bounds">
+      <div v-for="(n, i) in notes" :key="n.id" class="region" :style="region(n)"
         role="button" tabindex="0" :aria-label="'Note ' + (i + 1)" :aria-expanded="selected === i"
         @pointerenter="hover(i, $event)" @pointerleave="dismiss.start()"
         @keydown.enter.prevent.self="choose(i)" @keydown.space.prevent.self="choose(i)"
@@ -193,15 +252,12 @@ function region(n: Region) {
   border-radius: var(--radius-xs);
 }
 .note-bounds:not(.embedded) .region {
-  opacity: var(--near, 0);
+  opacity: 0.72;
   background: radial-gradient(ellipse at center, hsl(var(--neutral-light) / 28%), hsl(var(--primary-light) / 12%));
   box-shadow: inset 0 0 0 1px hsl(var(--neutral-light)), inset 0 0 0 2px hsl(var(--accent));
   transition: opacity var(--dur-glide) var(--ease-out-soft);
 }
 .note-bounds:not(.embedded) .region:is(:hover, :focus-visible, [aria-expanded=true]) { opacity: 1; }
-@media (any-pointer: coarse) {
-  .note-bounds.reveal:not(.embedded) .region { opacity: 1; }
-}
 .embedded .region { background: white; color: black; }
 .ink, .paper {
   white-space: pre-line;

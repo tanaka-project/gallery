@@ -100,8 +100,10 @@ selects embedded notes. Scale their typography from the sample width even
 on the original. Only rebuild allowed formatting as Vue nodes. Keep external
 resources, positioning and event attributes out of board markup.
 
-Regular regions follow the spotlight and briefly show on touch. Hover for
-a preview or tap to pin the non-modal floating card. Keep it at UI scale.
+Regular regions remain visible while notes are on. Hover for a preview or
+tap to pin the non-modal card. Move the same card between regions and
+shrink it back into the last region on dismissal. Check fast reversals and
+dismissal mid-flight. Reduced motion skips travel and keeps the fade.
 Check Danbooru 11089958 (embedded, rotated boxes) and 3332461 (regular,
 formatted conversation). WebKit fixtures used public note data over
 synthetic images at desktop and phone widths. Physical Safari remains open.
