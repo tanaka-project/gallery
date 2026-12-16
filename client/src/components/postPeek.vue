@@ -106,6 +106,7 @@ function anchorRect(element: HTMLElement, source: PeekTarget['source']) {
 }
 
 let placed: Placement | undefined
+let resizing: Animation | undefined
 function apply(element: HTMLElement, next: Placement) {
   placed = next
   side.value = next.side
@@ -161,6 +162,10 @@ watch(() => props.target, async (next, previous) => {
   }
   const element = card.value
   const from = placed
+  // The card as drawn now, mid-glide included, so a quick succession of tiles
+  // carries on from where the card is instead of jumping to the last size.
+  const heightBefore = element.getBoundingClientRect().height
+  resizing?.cancel()
   shown.value = next
   await nextTick()
   if (!card.value || card.value !== element || !shown.value) return
@@ -169,6 +174,13 @@ watch(() => props.target, async (next, previous) => {
   const dx = from.x - placed.x
   const dy = from.y - placed.y
   element.animate({ translate: [`${dx}px ${dy}px`, '0px 0px'] }, { ...glide, composite: 'add' })
+  // The card grows or shrinks to the next post's details; its own overflow
+  // clips the content while it does. It is measured after placing, with no
+  // height animation running, so placement always sees the settled size.
+  const heightAfter = element.getBoundingClientRect().height
+  if (Math.abs(heightBefore - heightAfter) >= 1) {
+    resizing = element.animate({ height: [`${heightBefore}px`, `${heightAfter}px`] }, glide)
+  }
   element.querySelector('.peek-body')?.animate({ opacity: [0.25, 1] }, { duration: 200, easing: easeOutExpo })
 })
 
