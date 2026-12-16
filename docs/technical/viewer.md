@@ -94,8 +94,10 @@ ratio, capped at original size. The sample can scale up inside this frame.
 Keep object-fit contain and account for letterboxing in the note layer.
 Different crops cannot be reconciled from dimensions alone.
 
-N or the fading Notes button loads active regions on demand through the
-current board. Danbooru requests up to 1,000 rows. The low bit of bit_flags
+N shows regions, pins the first note, then hides all notes. After arrow
+navigation N still hides all notes. A second press during loading queues
+the first note. The fading Notes button always toggles visibility directly.
+Load active regions on demand through the current board. Danbooru requests up to 1,000 rows. The low bit of bit_flags
 selects embedded notes. Scale their typography from the sample width even
 on the original. Only rebuild allowed formatting as Vue nodes. Keep external
 resources, positioning and event attributes out of board markup.

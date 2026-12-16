@@ -39,6 +39,7 @@ useResizeObserver(layer, resize)
 watch(sampleWidth, resize)
 onMounted(() => emit('reveal'))
 
+let firstPending = false
 async function start() {
   open.value = true
   emit('reveal')
@@ -50,10 +51,12 @@ async function start() {
       n.dimensions.width > 0 && n.dimensions.height > 0)
       .map(n => ({ ...n, ...noteMarkup(n.content, props.board.base) }))
       .sort((a, b) => a.position.y - b.position.y || b.position.x - a.position.x)
+    if (firstPending && notes.value.length) choose(0)
     emit('reveal')
   } catch {
     notes.value = undefined
   } finally {
+    firstPending = false
     loading.value = false
   }
 }
@@ -102,6 +105,7 @@ function clear() {
   }
 }
 function close() {
+  firstPending = false
   clear()
   open.value = false
 }
@@ -110,7 +114,14 @@ function flip() {
   else void start()
 }
 useShortcuts({
-  'post-notes': event => { if (!event.repeat) flip() },
+  'post-notes': event => {
+    if (event.repeat) return
+    if (!open.value) void start()
+    else if (pinned.value || firstPending) close()
+    else if (loading.value) firstPending = true
+    else if (notes.value?.length) choose(0)
+    else close()
+  },
   close: { when: () => open.value, run: () => pinned.value ? clear() : close() }
 })
 
@@ -210,7 +221,7 @@ function region(n: Region, index: number) {
   <div v-if="open && notes?.length" class="note-frame" :style="frame">
     <div ref="layer" class="note-bounds" :class="{ embedded }" :style="bounds">
       <div v-for="(n, i) in notes" :key="n.id" class="region" :class="{ pinned: pinned && selected === i }" :style="region(n, i)"
-        role="button" tabindex="0" :aria-label="'Note ' + (i + 1)" :aria-expanded="selected === i"
+        role="button" tabindex="0" :aria-label="'Note ' + (i + 1)" :aria-expanded="selected === i" :aria-pressed="pinned && selected === i"
         @pointerenter="hover(i, $event)" @pointerleave="dismiss.start()"
         @keydown.enter.prevent.self="choose(i)" @keydown.space.prevent.self="choose(i)"
         @click="choose(i)">
@@ -234,11 +245,6 @@ function region(n: Region, index: number) {
     @pointerenter="dismiss.stop()" @pointerleave="dismiss.start()" @touchstart.stop>
     <div class="paper" :class="{ formatted: current.formatted }" aria-live="polite" :key="current.id"><component :is="current.render" /></div>
     <div class="button-group">
-      <button type="button" class="button button-quiet button-s note-pin" :aria-pressed="pinned"
-        aria-label="Pin note" :data-tip="pinned ? 'Unpin note' : 'Pin note'" @click="pinned = !pinned">
-        <span class="pin-icon" aria-hidden="true" />
-        {{ pinned ? 'Pinned' : 'Pin' }}
-      </button>
       <template v-if="notes && notes.length > 1">
         <button type="button" class="button button-quiet button-icon button-s" aria-label="Previous note" @click="step(-1)">←</button>
         <span>{{ selected + 1 }} / {{ notes.length }}</span>
@@ -286,9 +292,10 @@ html:not(.reduce-motion) .note-bounds:not(.embedded) .region {
   9%, 18% { background-color: hsl(var(--primary-dark) / 85%); opacity: 1; }
 }
 .note-bounds:not(.embedded) .region:is(:hover, :focus-visible, [aria-expanded=true]) { opacity: 1; }
-.region.pinned {
-  outline: 2px solid hsl(var(--primary-light));
-  outline-offset: 1px;
+.note-bounds .region.pinned {
+  outline: 3px solid hsl(var(--primary-light));
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px hsl(var(--accent)), 0 0 var(--space-3) hsl(var(--primary-dark) / 75%);
 }
 .embedded .region { background: white; color: black; }
 .ink, .paper {
@@ -341,17 +348,6 @@ html:not(.reduce-motion) .note-bounds:not(.embedded) .region {
   background: white;
   color: black;
 }
-/* Reserve the longer label so pinning a preview never shifts its controls. */
-.note-pin { min-width: calc(var(--size-s) * 3); }
-.pin-icon {
-  width: 1.25em;
-  height: 1.25em;
-  background: currentColor;
-  mask: url('@/icons/mode/pin.svg') center / contain no-repeat;
-  transform: rotate(35deg);
-  transition: transform var(--dur-snap) var(--ease-out-soft);
-}
-.note-pin[aria-pressed=true] .pin-icon { transform: none; }
 .button-group { justify-content: center; align-items: center; margin-top: var(--space-1); }
 :global(.post-stage:is(.is-sliding, .is-pulling)) .note-frame { visibility: hidden; }
 </style>
