@@ -1,3 +1,4 @@
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { controls } from '@/modules/controls'
 import { computed, ref, watch, type Ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
@@ -14,6 +15,10 @@ interface Point { x: number; y: number }
 interface Box { left: number; top: number; width: number; height: number }
 
 const minScale = 8
+
+// Short ramps at either end, with a constant slope of 1 / 0.9 in between.
+export const notePanEase = 'linear(0, 0.014 5%, 0.05556 10%, 0.94444 90%, 0.986 95%, 1)'
+const cruisePixelsPerMs = 1.25
 
 // Telling a mouse wheel from a trackpad, on the first event of a burst. A
 // wheel scrolls in lines in Firefox and in multiples of 120 in the legacy
@@ -58,9 +63,10 @@ export function usePinchZoom(
   const focus = ref<Point>()
   const activity = ref(0)
   const zoomed = computed(() => scale.value > 1.01)
+  const notePanMs = ref(0)
   const style = computed(() => scale.value === 1 && !offset.value.x && !offset.value.y ? undefined : {
     transform: `translate(${offset.value.x}px, ${offset.value.y}px) scale(${scale.value})`,
-    transition: gesturing.value ? 'none' : undefined
+    transition: gesturing.value ? 'none' : notePanMs.value ? `transform ${notePanMs.value}ms ${notePanEase}` : undefined
   })
 
   /** The image's untransformed box in viewport coordinates. It is read from
@@ -121,6 +127,7 @@ export function usePinchZoom(
   function zoomAt(point: Point, nextScale: number) {
     const box = base()
     if (!box) return
+    notePanMs.value = 0
     const target = Math.min(maxScale(box), Math.max(1, nextScale))
     const localX = (point.x - box.left - offset.value.x) / scale.value
     const localY = (point.y - box.top - offset.value.y) / scale.value
@@ -133,6 +140,7 @@ export function usePinchZoom(
   function panBy(dx: number, dy: number) {
     const box = base()
     if (!box) return
+    notePanMs.value = 0
     offset.value = clamp({ x: offset.value.x + dx, y: offset.value.y + dy }, scale.value, box)
   }
 
@@ -141,22 +149,50 @@ export function usePinchZoom(
   function projectRegions(frame: DOMRect, regions: DOMRect[], reveal: boolean) {
     const box = base()
     const view = visibleStage()
-    if (!zoomed.value || !box || !view || !frame.width || !frame.height || view.bottom <= view.top) return regions
+    if (!zoomed.value || !box || !view || !frame.width || !frame.height || view.bottom <= view.top) return { regions, duration: 0 }
     const sx = box.width * scale.value / frame.width
     const sy = box.height * scale.value / frame.height
     const local = regions.map(r => new DOMRect(
       (r.left - frame.left) * sx, (r.top - frame.top) * sy, r.width * sx, r.height * sy
     ))
+    let duration = 0
     if (reveal && !gesturing.value) {
       const dx = revealAxis(view.left, view.right, box.left + offset.value.x, local, 'left', 'right')
       const dy = revealAxis(view.top, view.bottom, box.top + offset.value.y, local, 'top', 'bottom')
-      if (dx || dy) panBy(dx, dy)
+      if (dx || dy) {
+        const before = offset.value
+        panBy(dx, dy)
+        if (!reduceMotion() && (before.x !== offset.value.x || before.y !== offset.value.y)) {
+          // Measure the remaining trip from the rendered position, including
+          // when a second keypress redirects an unfinished pan.
+          const distance = Math.hypot(box.left + offset.value.x - frame.left, box.top + offset.value.y - frame.top)
+          duration = Math.max(200, Math.round(distance / (0.9 * cruisePixelsPerMs)))
+          notePanMs.value = duration
+        }
+      }
     }
-    return local.map(r => new DOMRect(box.left + offset.value.x + r.x, box.top + offset.value.y + r.y, r.width, r.height))
+    return {
+      regions: local.map(r => new DOMRect(box.left + offset.value.x + r.x, box.top + offset.value.y + r.y, r.width, r.height)),
+      duration
+    }
+  }
+
+  // Freeze at the drawn position when a drag or dismissal interrupts a trip.
+  function takeOverPan() {
+    notePanMs.value = 0
+    if (!image.value) return
+    const transform = getComputedStyle(image.value).transform
+    if (transform === 'none') return
+    const drawn = new DOMMatrixReadOnly(transform)
+    if (Math.abs(drawn.a - scale.value) < 0.0001) offset.value = { x: drawn.e, y: drawn.f }
+  }
+  function stopNotePan() {
+    if (notePanMs.value) takeOverPan()
   }
 
   /** Back to the fitted image. `announce` shows the dial, for a fit the user asked for. */
   function reset(announce = false) {
+    notePanMs.value = 0
     scale.value = 1
     offset.value = { x: 0, y: 0 }
     if (announce) activity.value++
@@ -198,12 +234,7 @@ export function usePinchZoom(
 
   useEventListener(image, 'pointerdown', (event: PointerEvent) => {
     if (event.pointerType === 'mouse' && (event.button !== 0 || !zoomed.value)) return
-    // A drag cancels the transform transition. Pick up an in-flight pan
-    // where it is drawn instead of jumping to the next character first.
-    if (!pointers.size && zoomed.value && image.value) {
-      const drawn = new DOMMatrixReadOnly(getComputedStyle(image.value).transform)
-      if (Math.abs(drawn.a - scale.value) < 0.0001) offset.value = { x: drawn.e, y: drawn.f }
-    }
+    if (!pointers.size && zoomed.value) takeOverPan()
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
     if (pointers.size === 2) pinch = { distance: spread(), scale: scale.value }
@@ -272,7 +303,7 @@ export function usePinchZoom(
 
   watch(image, () => reset())
 
-  return { scale, zoomed, style, gesturing, reset, zoomTo, zoomAt, panBy, projectRegions, nativeScale, maxScale, focus, activity }
+  return { scale, zoomed, style, gesturing, reset, zoomTo, zoomAt, panBy, projectRegions, stopNotePan, nativeScale, maxScale, focus, activity }
 }
 
 // Leave a comfortable axis alone. When it must move, centre the longest

@@ -6,6 +6,7 @@ import type { Board } from '@/modules/boards'
 import type { NotePost } from '@/modules/safebooru'
 import { ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { notesVisible as open } from '@/modules/postViewer'
+import { notePanEase, type usePinchZoom } from '@/modules/pinchZoom'
 import { noteMarkup } from '@/modules/noteMarkup'
 import { noMotion, reduceMotion } from '@/modules/interfaceSettings'
 import { easeInQuad, easeOutExpo } from '@/modules/motion'
@@ -16,11 +17,11 @@ const props = defineProps<{
   board: Board
   post: NotePost
   frame: CSSProperties
-  projectRegions: (frame: DOMRect, regions: DOMRect[], reveal: boolean) => DOMRect[]
+  projectRegions: ReturnType<typeof usePinchZoom>['projectRegions']
   visible: boolean
   size?: { width: number; height: number }
 }>()
-const emit = defineEmits<{ hold: [held: boolean]; reveal: [] }>()
+const emit = defineEmits<{ hold: [held: boolean]; reveal: []; stopPan: [] }>()
 const failed = ref(false)
 const loading = ref(false)
 const busy = computed(() => open.value && loading.value)
@@ -88,6 +89,7 @@ function at(box: HTMLElement, rect: DOMRect, opacity: string): Keyframe {
 }
 let exit: Animation | undefined
 function clear() {
+  if (pinned.value) emit('stopPan')
   pinned.value = false
   if (exit) return
   const box = card.value
@@ -151,19 +153,19 @@ function place() {
       regions.push(next.getBoundingClientRect())
     }
   }
+  const { regions: [target, upcoming], duration } = props.projectRegions(frame.getBoundingClientRect(), regions, reveal)
   if (reveal && !reduceMotion()) {
     anchor.animate([
       { outlineColor: 'hsl(var(--neutral-light))', outlineOffset: '4px' },
       { outlineColor: 'hsl(var(--primary-light))', outlineOffset: '0px' }
-    ], { delay: 180, duration: 360, easing: easeOutExpo })
+    ], { delay: Math.max(180, duration - 100), duration: 360, easing: easeOutExpo })
   }
-  const [target, upcoming] = props.projectRegions(frame.getBoundingClientRect(), regions, reveal)
   reveal = false
   const pos = placeFor(target, box.offsetWidth, box.offsetHeight, 'beside', 10, upcoming)
   box.style.left = Math.round(pos.x) + 'px'
   box.style.top = Math.round(pos.y) + 'px'
   box.style.transformOrigin = pos.originX + 'px ' + pos.originY + 'px'
-  return pos.side
+  return { side: pos.side, duration }
 }
 let previous: ReturnType<typeof snapshot> | undefined
 function attach(i: number) {
@@ -186,15 +188,15 @@ watch(current, (note) => {
   const box = card.value
   if (!note || !box) return
   if (!box.matches(':popover-open')) box.showPopover()
-  const side = place()
+  const placement = place()
   if (previous) {
     if (!reduceMotion() && !noMotion()) {
       box.animate([at(box, previous.rect, previous.opacity), at(box, box.getBoundingClientRect(), '1')],
-        { duration: 300, easing: easeOutExpo })
+        placement?.duration ? { duration: placement.duration, easing: notePanEase } : { duration: 300, easing: easeOutExpo })
     }
     previous = undefined
-  } else if (side) {
-    const [x, y] = pushes[side]
+  } else if (placement) {
+    const [x, y] = pushes[placement.side]
     cardEnter(box, x * 12 + 'px ' + y * 12 + 'px')
   }
 }, { flush: 'post' })

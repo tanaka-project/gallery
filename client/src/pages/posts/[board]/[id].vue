@@ -1349,6 +1349,7 @@ useShortcuts({
           :frame="{ ...frame(post.dimensions), ...zoom.style.value }"
           :size="loadedSize"
           :project-regions="zoom.projectRegions"
+          @stop-pan="zoom.stopNotePan"
           :visible="fitVisible"
           @hold="holdFit"
           @reveal="showFit"
