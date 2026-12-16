@@ -53,11 +53,15 @@
   and board credentials. Use `server/.env.example` for configuration examples.
 - Follow [docs/design-system.md](docs/design-system.md) for client UI changes.
   `/kitchen/controls` shows the real controls.
-- Prefer self-explanatory controls. Add a heading, hint, or description only
-  when it tells the user something they cannot reasonably infer from the
-  labels, layout, or current state. Keep useful warnings about non-obvious
-  consequences. If a note explains a workaround or an avoidable limitation,
-  first look for a way to fix the underlying behavior.
+- Let the UI speak for itself. Skip routine subtitles, headings that repeat
+  labels, and hints that narrate the obvious. Explain what users can't infer,
+  especially consequences they need to know before acting. Fix avoidable
+  limitations before documenting workarounds.
+- When words help, keep Tanaka's voice from Fate/kaleid liner Prisma Illya
+  (see the emails in [server/mail.go](server/mail.go)). Let her be playful
+  and draw on anime tropes just as the visuals do. The UI should make sense
+  even if the joke goes over someone's head. For important messages, dial
+  back the playfulness and lead with what happened and what to do next.
 - Check mobile changes with touch, keyboard, and mouse controls where applicable.
   Verify the search and gallery return paths with the existing mobile pill and
   preserve one visible set of controls for each mode.
