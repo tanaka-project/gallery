@@ -1,19 +1,15 @@
 <script setup lang="ts">
-defineProps<{ compact?: boolean }>()
 import { computed, ref } from 'vue'
+import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { offlineStatus, syncIssues, type SyncState } from '@/modules/offlineStatus'
 import { dismissFailed, flushOutbox } from '@/modules/outbox'
 import { requestUnlock } from '@/modules/vault'
 import { applyUpdate, formatBytes } from '@/modules/updates'
-import { formatTime, syncHeadline } from '@/modules/syncText'
+import { syncHeadline } from '@/modules/syncText'
 import { announce } from '@/modules/shortcuts'
 
-// Connection and sync, in the account popout (desktop) and the Home sheet
-// (mobile). Each issue gets a row with its glyph, what it means and the next
-// step; with nothing to report, one quiet row says when the account last
-// synced. Below, what this device keeps for offline use.
-
+const ui = useUiStore()
 const auth = useAuthStore()
 const retrying = ref(false)
 
@@ -64,13 +60,7 @@ const rows = computed<Row[]>(() => {
       }
     })
   if (list.length) return list
-  return [{
-    state: 'ok',
-    title: signedIn.value ? 'Synced' : 'Online',
-    text: !signedIn.value
-      ? 'Connected to Tanaka.'
-      : s.lastSync ? `Everything is saved to your account. Last synced at ${formatTime(s.lastSync)}.` : 'Everything is saved to your account.'
-  }]
+  return [{ state: 'ok', title: signedIn.value ? 'Synced' : 'Online', text: '' }]
 })
 
 const storage = computed(() => {
@@ -115,12 +105,12 @@ async function unlock() {
 </script>
 
 <template>
-  <section class="sync-summary" :class="{ compact }" aria-label="Connection and sync">
+  <section class="sync-summary" aria-label="Connection and sync">
     <ul class="sync-rows" role="list">
       <li v-for="(row, index) in rows" :key="row.state" class="sync-row" :data-sync="row.state">
         <SyncGlyph class="sync-row-glyph" :state="row.state" :busy="row.state === 'pending' && offlineStatus.syncing" />
         <p class="sync-row-title">{{ row.title }}</p>
-        <RouterLink v-if="compact && signedIn && index === 0" class="storage-link"
+        <RouterLink v-if="signedIn && index === 0" class="storage-link" @click="ui.close"
           :to="{ name: 'profile/preference', hash: '#offline' }" :data-tip="storageTip"
           :aria-label="'Data & storage · ' + storageTip">
           <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -131,7 +121,7 @@ async function unlock() {
             </g>
           </svg>
         </RouterLink>
-        <div v-if="!compact || row.state !== 'ok'" class="sync-row-body">
+        <div v-if="row.state !== 'ok'" class="sync-row-body">
           <p v-if="row.text" class="sync-row-text">{{ row.text }}</p>
           <ul v-if="row.state === 'failed'" class="sync-failed" role="list">
             <li v-for="item in offlineStatus.failed" :key="item.id" class="sync-failed-item">
@@ -155,29 +145,14 @@ async function unlock() {
       </li>
     </ul>
 
-    <div v-if="signedIn && (!compact || copying)" class="sync-device">
-      <template v-if="!compact">
-        <div class="sync-meter-line">
-          <span>{{ storage.label }}</span>
-          <span class="sync-meter-value">{{ storage.value }}</span>
-        </div>
-        <div v-if="storage.share !== undefined" class="sync-meter" aria-hidden="true">
-          <span :style="{ scale: `${storage.share} 1` }" />
-        </div>
-      </template>
-      <template v-if="copying">
-        <div class="sync-meter-line">
-          <span>Copying favorites{{ offlineStatus.online ? '' : ' (paused)' }}</span>
-          <span class="sync-meter-value">{{ copying.done }} of {{ copying.total }}</span>
-        </div>
-        <div class="sync-meter sync-meter-progress" aria-hidden="true">
-          <span :style="{ scale: `${copying.share} 1` }" />
-        </div>
-      </template>
-      <RouterLink v-if="!compact" class="sync-settings-link" :to="{ name: 'profile/preference', hash: '#offline' }">
-        Offline settings
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
-      </RouterLink>
+    <div v-if="signedIn && copying" class="sync-device">
+      <div class="sync-meter-line">
+        <span>Copying favorites{{ offlineStatus.online ? '' : ' (paused)' }}</span>
+        <span class="sync-meter-value">{{ copying.done }} of {{ copying.total }}</span>
+      </div>
+      <div class="sync-meter" aria-hidden="true">
+        <span :style="{ scale: `${copying.share} 1` }" />
+      </div>
     </div>
   </section>
 </template>
@@ -208,12 +183,12 @@ async function unlock() {
   background: var(--fill-track);
 }
 
-.compact .sync-row:first-child {
+.sync-row:first-child {
   grid-template-columns: auto minmax(0, 1fr) auto;
   padding-block: var(--space-2);
 }
 
-.compact .sync-row[data-sync="ok"] { background: none; }
+.sync-row[data-sync="ok"] { background: none; }
 
 .storage-link {
   display: grid;
@@ -236,9 +211,8 @@ async function unlock() {
   justify-items: start;
   grid-column: 2 / -1;
   min-width: 0;
+  padding-block: var(--space-1);
 }
-
-.compact .sync-row-body { padding-block: var(--space-1); }
 
 .sync-row-title {
   margin: 0;
@@ -317,45 +291,10 @@ async function unlock() {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: hsl(var(--neutral-light) / 55%);
+  background: hsl(var(--aer));
   transform-origin: left;
   transition: scale var(--dur-glide) var(--ease-out-soft);
 }
 
-.sync-meter-progress > span {
-  background: hsl(var(--aer));
-}
-
-.sync-settings-link {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  gap: var(--space-1);
-  margin-block-start: var(--space-2);
-  color: hsl(var(--link));
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.sync-settings-link svg {
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: translate var(--dur-snap) var(--ease-out-soft);
-}
-
-@media (hover: hover) {
-  .sync-settings-link:hover svg {
-    translate: 0.15rem 0;
-  }
-}
-
-html.reduce-motion .sync-meter > span,
-html.reduce-motion .sync-settings-link svg {
-  transition: none;
-}
+html.reduce-motion .sync-meter > span { transition: none; }
 </style>

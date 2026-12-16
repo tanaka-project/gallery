@@ -90,6 +90,10 @@ One family, Sora (variable, 400–800). Nine roles:
   `--space-4`, groups and sections `--space-5`.
 - **R** A glyph and its label inside a control (an icon and text, an avatar
   and a name) are `--space-2` apart, the same as neighbouring controls.
+- **R** When labelled controls sit at opposite ends of a row, place each
+  icon on the outside, nearest its edge of the container. Help leads with
+  its icon and Sign out ends with its icon in the mobile Home header.
+  In centred controls and centred groups, put the icon before the label.
 - **R** Lines of one item (a row's title over its meta, a label over its
   description) take no gap: the leading spaces them, like lines of a
   paragraph, so the space grows with the text and with the user's text

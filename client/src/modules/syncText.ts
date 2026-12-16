@@ -18,7 +18,3 @@ export function syncHeadline(state: SyncState) {
     case 'ok': return 'Synced'
   }
 }
-
-export function formatTime(time: number) {
-  return new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}

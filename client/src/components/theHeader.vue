@@ -141,7 +141,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
             <p v-if="authStore.user?.email" class="page-subtitle">{{ authStore.user.email }}</p>
           </div>
         </div>
-        <SyncSummary compact />
+        <SyncSummary />
         <ProfilePreferences />
         <button v-if="authStore.isLoggedIn" type="button" class="button button-quiet" :disabled="signingOut" @click="signOut">
           <Icon name="page-sign-out" /> Sign out
@@ -150,7 +150,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
         <div class="account-actions">
           <RouterLink class="button button-m button-quiet" to="/help"><Icon name="page-help" /> Help</RouterLink>
-          <RouterLink class="button button-m button-quiet" to="/about"><Icon name="page-about" /> About Tanaka</RouterLink>
+          <RouterLink class="button button-m button-quiet" to="/about">About Tanaka <Icon name="page-about" /></RouterLink>
         </div>
       </section>
     </Modal>
