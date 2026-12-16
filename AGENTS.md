@@ -7,7 +7,7 @@
 - `server/` is the Go module. It runs Laravel Go with Postgres for Tanaka
   accounts, sessions, board connections, albums, and activity.
 - [README.md](README.md) contains the project goals and local setup.
-  [docs/technical-notes.md](docs/technical-notes.md) is the engineering log.
+  [docs/technical-notes.md](docs/technical-notes.md) indexes engineering decisions and checks.
 
 ## Working in this repo
 
@@ -35,12 +35,11 @@
   `./dev start`, `./dev status`, `./dev logs` and `./dev stop`, which run both
   in the background with logs in `.dev/`. Add `--lan` to open the client to a
   phone on the same network.
-- Open the technical notes before changing board networking, pagination,
-  offline behavior, or mobile navigation. Update the relevant entry when work
-  changes an existing decision, resolves a regression, or uncovers a new
-  constraint. Record the observed behavior, implementation, verification,
-  and any remaining check. Mark simulated behavior and physical-device
-  observations separately.
+- Before changing behavior, read the relevant topic in
+  [technical notes](docs/technical-notes.md). Update it in place when a
+  decision, constraint, regression check or unresolved issue changes.
+  Remove superseded advice and leave implementation history to Git.
+  Distinguish simulated checks from physical-device observations.
 - Follow [docs/security.md](docs/security.md) when changing sign-in, sessions,
   the board vault or how board credentials are sent. It holds the security
   decisions and the step-by-step plan for passkeys and two-factor sign-in.
