@@ -12,7 +12,7 @@ function surface(w: number, h: number) {
   return canvas.getContext('2d')
 }
 
-function page(image: HTMLImageElement | undefined, side: 'left' | 'right' | 'cover', ribbon: string) {
+function page(image: HTMLImageElement | undefined, side: 'left' | 'right' | 'cover') {
   const cover = side === 'cover'
   const ctx = surface(width, height)
   if (!ctx) return
@@ -34,14 +34,6 @@ function page(image: HTMLImageElement | undefined, side: 'left' | 'right' | 'cov
     for (let y = 12; y < height; y += 16) {
       for (let x = 8 + (y % 32 === 12 ? 0 : 8); x < width; x += 16) ctx.fillRect(x, y, 2, 2)
     }
-    ctx.fillStyle = ribbon
-    ctx.fillRect(34, 0, 16, 95)
-    ctx.beginPath()
-    ctx.moveTo(34, 95)
-    ctx.lineTo(42, 87)
-    ctx.lineTo(50, 95)
-    ctx.fillStyle = paper
-    ctx.fill()
   }
   if (cover) return ctx.canvas
   // Print the gutter on the paper so a turning leaf covers it, too.
@@ -129,31 +121,31 @@ function display(host: HTMLElement) {
   return ctx
 }
 
-function book(images: HTMLImageElement[], jacket: HTMLImageElement | null, spine: string, ribbon: string) {
-  const cover = page(jacket ?? images[0], 'cover', ribbon)
+function book(images: HTMLImageElement[], jacket: HTMLImageElement | null, spine: string, ribbon: HTMLElement) {
+  const cover = page(jacket ?? images[0], 'cover')
   if (cover) {
     const binding = cover.getContext('2d')!
     binding.fillStyle = spine
     binding.fillRect(0, 0, 12, height)
-    binding.fillStyle = ribbon
-    binding.beginPath()
-    binding.moveTo(246, 0)
-    binding.lineTo(273, 0)
-    binding.lineTo(273, 78)
-    binding.lineTo(259.5, 62)
-    binding.lineTo(246, 78)
-    binding.fill()
   }
-  const lining = page(undefined, 'left', ribbon)
-  const first = page(images[0], 'right', ribbon)
-  const second = images[1] ? page(images[1], 'left', ribbon) : lining
-  const third = images[1] ? page(images[2], 'right', ribbon) : first
+  const lining = page(undefined, 'left')
+  const first = page(images[0], 'right')
+  const second = images[1] ? page(images[1], 'left') : lining
+  const third = images[1] ? page(images[2], 'right') : first
   if (!cover || !lining || !first || !second || !third) return
   return (ctx: Context, progress: number, y: number) => {
     const open = Math.min(1, progress)
     const scale = 1.18 - open * .18
     ctx.save()
-    ctx.translate(320 - width * scale * (1 - open) / 2, 320 - height * scale / 2)
+    const left = 320 - width * scale * (1 - open) / 2
+    const top = 320 - height * scale / 2
+    // The ribbon hinges on the page block, independent of both turning
+    // faces. Drive it from the same spring so closing retraces the flip.
+    const flip = 1 - (1 - open) ** 3
+    const x = left + width * .865 * scale
+    ribbon.style.transform = `translate(${x / 6.4}cqw, ${top / 6.4}cqw) translateX(-50%)
+      scale(${scale}) perspective(60cqw) rotate(${-8 * flip}deg) rotateX(${168 * flip}deg)`
+    ctx.translate(left, top)
     ctx.scale(scale, scale)
     ctx.fillStyle = paper
     ctx.fillRect(width - 1, 4, 10, height - 4)
@@ -181,13 +173,15 @@ export function openPreview(host: HTMLElement, prints: HTMLElement[]) {
   const ready = (image: HTMLImageElement) => image.complete && image.naturalWidth
   if (!images.length || !images.every(ready) || (jacket && !ready(jacket))) return
   const spine = host.style.getPropertyValue('--book-spine')
-  const ribbon = host.style.getPropertyValue('--book-ribbon')
+  const ribbon = host.querySelector<HTMLElement>('.ribbon')
+  if (!ribbon) return
   const spread = book(images, jacket, spine, ribbon)
   if (!spread) return
   const ctx = display(host)
   if (!ctx) return
   return {
     close() {
+      ribbon.style.removeProperty('transform')
       if (ctx.canvas.parentElement === host) ctx.canvas.remove()
     },
     paint(progress: number, y: number) {

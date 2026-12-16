@@ -171,7 +171,11 @@ for visible images. Preserve normal touch scrolling and tap.
 
 Series open on mouse entry, then turn right to left. Invert the vertical
 pointer coordinate for the fold. Seed a coordinated spine and ribbon pair
-per pool. Use the same colors and jacket in the DOM and canvas. Cross-origin images can taint the canvas. Draw from
+per pool. Share the spine color and jacket between DOM and canvas. Keep
+one DOM ribbon anchored to the page block. Flip it above the top edge
+with the opening spring and leave the inside cover unprinted except for
+the dot pattern. Check reversal and canvas reuse between neighboring books.
+Cross-origin images can taint the canvas. Draw from
 existing images without readback or export. Reset on visibility changes.
 Use static swaps for reduced motion or missing canvas support. Stop the
 spring at rest. Two displays allow one book to close while another opens.

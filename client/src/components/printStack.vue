@@ -67,6 +67,7 @@ onBeforeUnmount(reset)
         </span>
       </span>
     </TransitionGroup>
+    <span v-if="series && images.length" class="ribbon" />
     <span v-if="!images.length" class="print empty">
       <img v-if="previews" :src="albumIcon" alt="">
       <Icon v-else name="page-pools" thickness="1.5" />
@@ -139,14 +140,26 @@ onBeforeUnmount(reset)
   background: #faf7ef;
   box-shadow: .922cqw 0 var(--book-spine);
 }
-.series .photo::before {
+.ribbon {
+  position: absolute;
+  pointer-events: none;
+  z-index: 5;
+  inset: 0 auto auto 0;
+  width: 4.22%;
+  height: 12.15%;
+  transform-origin: top center;
+  transform: translate(70.19cqw, 12.39cqw) translateX(-50%) scale(1.18);
+  filter: drop-shadow(.3cqw .55cqw .45cqw hsl(var(--ink) / 36%));
+}
+.ribbon::before {
   content: '';
   position: absolute;
-  z-index: 1;
-  inset: 0 9% auto auto;
-  width: 9%;
-  height: 19%;
-  background: var(--book-ribbon);
+  inset: -3% 0 0;
+  border-radius: 12% 12% 0 0;
+  background:
+    linear-gradient(#fff5, #0002 6%, transparent 16%),
+    linear-gradient(90deg, #0002, transparent 12%, #fff2 36%, transparent 88%, #0002),
+    var(--book-ribbon);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
 }
 .album .print { transition: transform var(--dur-glide) var(--ease-out-soft); }
