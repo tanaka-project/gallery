@@ -13,6 +13,7 @@ export type Inline =
   | { kind: 'wiki'; title: string; label: string }
   | { kind: 'search'; tags: string; label: string }
   | { kind: 'link'; href: string; label: Inline[] }
+  | { kind: 'pool'; id: number; label: Inline[] }
   | { kind: 'post'; id: number }
   /** "!post #id" or "!asset #id": an example picture. Assets are files
       uploaded without a post, so they have no rating. */
@@ -147,8 +148,16 @@ function inlines(text: string, ctx: Context): Inline[] {
   }
   const link = (value: string, label: Inline[] | string) => {
     const href = safeHref(value, base)
-    if (href) push({ kind: 'link', href, label: typeof label === 'string' ? [label] : label })
-    else if (typeof label === 'string') pushText(label)
+    if (href) {
+      const content = typeof label === 'string' ? [label] : label
+      // Numbered references and explicit links share this path. IDs are
+      // board-local, so keep external URLs and more specific subpages intact.
+      const path = family === 'moebooru' ? moebooruPaths.pool : danbooruPaths.pool
+      const prefix = base + path
+      const id = base && href.startsWith(prefix) ? /^([1-9]\d*)\/?$/.exec(href.slice(prefix.length))?.[1] : undefined
+      if (id && Number.isSafeInteger(Number(id))) push({ kind: 'pool', id: Number(id), label: content })
+      else push({ kind: 'link', href, label: content })
+    } else if (typeof label === 'string') pushText(label)
     else label.forEach(push)
   }
 
@@ -442,7 +451,7 @@ function eachNode(blocks: Block[], visit: (node: Exclude<Inline, string>) => voi
       if (typeof node === 'string') continue
       visit(node)
       if ('children' in node) walk(node.children)
-      else if (node.kind === 'link') walk(node.label)
+      else if (node.kind === 'link' || node.kind === 'pool') walk(node.label)
     }
   }
   eachInline(blocks, walk)

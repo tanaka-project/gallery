@@ -6,21 +6,22 @@ import { useClamp } from '@/modules/clamp'
 import { wikiTitle, type AnyBoard } from '@/modules/boards'
 import { openWikiKey } from '@/types/symbols'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
+  lines?: number
   board: AnyBoard
   title?: string
   description?: string
   initiallyOpen?: boolean
   expandLabel: string
-}>()
+}>(), { lines: 3 })
 const bodyId = useId()
 const body = ref<HTMLElement>()
-const { expanded, overflows, setOpen, reset } = useClamp(body, 3, 1.55)
+const { expanded, overflows, setOpen, reset } = useClamp(body, () => props.lines, 1.55)
 const blocks = computed(() => props.description ? parseDText(props.description, props.board.base, props.board.family) : [])
 const wikiHref = (title: string) => props.board.wikiUrl(wikiTitle(title))
 const openWiki = inject(openWikiKey, undefined)
 
-watch(() => [props.board.key, props.title, props.description], () => {
+watch(() => [props.board.key, props.title, props.description, props.lines], () => {
   overflows.value = false
   reset(props.initiallyOpen)
 }, { immediate: true })
@@ -64,7 +65,7 @@ const collapsed = computed(() => overflows.value && !expanded.value)
   line-height: 1.55;
 }
 .commentary-body { position: relative; overflow-wrap: anywhere; }
-.commentary-body.is-clamped { max-height: calc(3 * 1.55em); overflow: hidden; }
+.commentary-body.is-clamped { max-height: calc(v-bind('props.lines') * 1.55em); overflow: hidden; }
 /* The third line fades out, which says that there is more under it. The fade
    is a registered length, so opening the text lets it melt away with the
    height instead of snapping off. */

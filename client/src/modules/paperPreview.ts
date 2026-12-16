@@ -157,7 +157,7 @@ function book(images: HTMLImageElement[]) {
   }
 }
 
-function photograph(print: HTMLElement, image: HTMLImageElement, ratio: number) {
+function photograph(print: HTMLElement, image: HTMLImageElement, ratio: number, index: number) {
   const w = Math.round(print.offsetWidth * ratio)
   const h = Math.round(print.offsetHeight * ratio)
   const front = surface(w, h)
@@ -182,16 +182,19 @@ function photograph(print: HTMLElement, image: HTMLImageElement, ratio: number) 
   back.strokeStyle = '#d7cfc2'
   back.strokeRect(6, 6, w - 12, h - 12)
 
-  return (ctx: Context, t: number, direction: number) => {
-    if (t >= 1) return
+  return (ctx: Context, progress: number, direction: number) => {
+    // Park the first curl farther out so the second edge remains visible.
+    const t = Math.min(1, progress) * (index === 0 ? .79 : .66)
     ctx.save()
-    ctx.translate(320 + matrix.e * ratio, 320 + matrix.f * ratio)
+    // Give the outer corners room when a diagonal fold reaches the rim.
+    const inset = 36 * t * t * Math.abs(Math.sin(2 * direction))
+    ctx.translate(320 + matrix.e * ratio - inset * Math.cos(direction),
+      320 + matrix.f * ratio - inset * Math.sin(direction))
     ctx.rotate(rotation)
     ctx.translate(-w / 2, -h / 2)
     if (t <= 0) ctx.drawImage(front.canvas, 0, 0)
     else {
-      // The leading edge lifts toward the far edge. As it clears the
-      // stack the reverse side turns edge-on instead of crossing the card.
+      // Keep the reverse side curved toward the far edge.
       const angle = direction + Math.PI - rotation
       const reach = (Math.abs(Math.cos(angle)) * w + Math.abs(Math.sin(angle)) * h) / 2
       const radius = reach * .19 * Math.sin(Math.PI * t)
@@ -207,7 +210,7 @@ export function openPreview(host: HTMLElement, prints: HTMLElement[], series: bo
   if (!images.length || images.some(image => !image.complete || !image.naturalWidth)) return
   const spread = series ? book(images) : undefined
   const ratio = 640 / host.clientWidth
-  const photos = series ? [] : prints.map((print, i) => photograph(print, images[i], ratio))
+  const photos = series ? [] : prints.map((print, i) => photograph(print, images[i], ratio, i))
   if (series ? !spread : photos.some(photo => !photo)) return
   const ctx = display(host)
   if (!ctx) return

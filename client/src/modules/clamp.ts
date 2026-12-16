@@ -1,5 +1,5 @@
 import { reduceMotion } from '@/modules/interfaceSettings'
-import { nextTick, ref, type Ref } from 'vue'
+import { nextTick, ref, toValue, type Ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 
 // A text that shows its first few lines and opens to the rest, as the artist's
@@ -19,7 +19,7 @@ import { useResizeObserver } from '@vueuse/core'
 
 const glide = { duration: 280, easing: 'cubic-bezier(0.2, 0.75, 0.22, 1)' }
 
-export function useClamp(body: Ref<HTMLElement | undefined>, lines: number, lineHeight: number) {
+export function useClamp(body: Ref<HTMLElement | undefined>, lines: number | (() => number), lineHeight: number) {
   const expanded = ref(false)
   const overflows = ref(false)
   let motion: Animation | undefined
@@ -31,7 +31,7 @@ export function useClamp(body: Ref<HTMLElement | undefined>, lines: number, line
     const element = body.value
     if (!element || expanded.value || motion) return
     const line = lineHeight * parseFloat(getComputedStyle(element).fontSize)
-    overflows.value = element.scrollHeight > (lines + 1) * line + 1
+    overflows.value = element.scrollHeight > (toValue(lines) + 1) * line + 1
     if (openWhenMeasured) {
       openWhenMeasured = false
       if (overflows.value) expanded.value = true
@@ -52,7 +52,7 @@ export function useClamp(body: Ref<HTMLElement | undefined>, lines: number, line
     element.style.overflow = 'hidden'
     const to = open
       ? element.getBoundingClientRect().height
-      : lines * lineHeight * parseFloat(getComputedStyle(element).fontSize)
+      : toValue(lines) * lineHeight * parseFloat(getComputedStyle(element).fontSize)
     const own = element.animate({ height: [`${from}px`, `${to}px`] }, glide)
     motion = own
     const settle = () => {

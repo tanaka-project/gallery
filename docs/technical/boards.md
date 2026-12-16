@@ -174,3 +174,7 @@ Lock the inward direction on pointer entry and project travel onto it
 to avoid flipping prints on lateral motion. Seed poses by board and pool.
 Two displays allow an outgoing curl to close while the next opens.
 Detach both when idle.
+
+Pool descriptions collapse after six lines, artist commentary after three.
+Route pool references and same-board detail URLs through poolLink. Other
+hosts and pool subpages stay external. Check both board families.

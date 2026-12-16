@@ -82,13 +82,12 @@ export function previewMotion(root: HTMLElement, series: boolean) {
 
   function progress() {
     if (series) return amount > .9 && prints.length > 1 ? 1 + unit((u - .28) / .47) : 1
-    // A little flat travel on either side of every photograph keeps it
-    // fully visible while the pointer rests or moves across the entry axis.
+    // Finish both lifts while the pointer is still over the photographs.
+    // Leave a short pause between them and hold the last pose to the edge.
     const position = projection()
-    const distance = position < .5 ? .5 * unit((position - entry) / (.5 - entry)) : unit(position)
-    const page = distance * (prints.length - 1)
-    const index = Math.floor(page)
-    return index + unit((page - index - .16) / .68)
+    const distance = position < .38 ? .38 * unit((position - entry) / (.38 - entry)) : unit(position)
+    if (prints.length === 2) return unit((distance - .06) / .48)
+    return unit((distance - .04) / .27) + unit((distance - .38) / .28)
   }
 
   function tick(now: number) {

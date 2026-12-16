@@ -2,7 +2,7 @@
 import { h, withDirectives, type VNode } from 'vue'
 import { RouterLink } from 'vue-router'
 import { leadingEmbed, type Block, type Inline, type TableCell } from '@/modules/dtext'
-import { galleryLink, postLink } from '@/modules/boards'
+import { galleryLink, poolLink, postLink } from '@/modules/boards'
 import { plainClick } from '@/modules/galleryNavigation'
 import { wikiTitle } from '@/modules/boards'
 import { tagCategoryKey } from '@/modules/tagCategories'
@@ -88,6 +88,7 @@ function inline(nodes: Inline[]): (VNode | string)[] {
         }
       }, node.label)
       case 'search': return h(RouterLink, { to: galleryLink(props.board, { tags: node.tags }) }, () => node.label)
+      case 'pool': return h(RouterLink, { to: poolLink(props.board, node.id) }, () => inline(node.label))
       case 'post': return reference(node.id, false)
       case 'asset': return reference(node.id, true)
       case 'embed': return example(node.id, node.asset)
