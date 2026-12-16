@@ -15,6 +15,7 @@ import FloatingCard from './floatingCard.vue'
 import { glide } from '@/modules/floatingCard'
 import { isTagCategoryKnown, rememberTagCategory, tagCategoryKey } from '@/modules/tagCategories'
 import { useTagSearchLinks } from '@/modules/tagSearchLinks'
+import { useAuthStore } from '@/stores/auth'
 import type { Artist } from '@/modules/artistLinks'
 import backIcon from '@/assets/gallery/back.svg'
 import sourceIcon from '@/assets/gallery/source.svg'
@@ -26,6 +27,7 @@ import closeIcon from '@/assets/search/clear.svg'
 // a sheet from the bottom edge. It is a modal dialog either way, so focus,
 // Escape and a click outside behave as everywhere else.
 const props = defineProps<{ board: AnyBoard | undefined; boardKey: string }>()
+const auth = useAuthStore()
 
 type WikiPage = NonNullable<Awaited<ReturnType<AnyBoard['wiki']>>>
 interface Loaded { page?: WikiPage; blocks: Block[]; posts: Map<number, Post>; assets: Map<number, Post>; artist?: Artist }
@@ -341,6 +343,13 @@ defineExpose({ show, showTitle })
           aria-label="Search this tag"
           data-tip="Search this tag"
         ><TagGlyph name="search" /></RouterLink>
+        <RouterLink
+          v-if="auth.user"
+          class="button button-icon button-m"
+          :to="{ name: 'favorites', query: { tags: current.title } }"
+          aria-label="Search your favorites"
+          data-tip="Search your favorites"
+        ><Icon name="page-favorites" /></RouterLink>
         <RouterLink
           class="button button-icon button-m"
           :class="{ 'is-on': state === 1 }"

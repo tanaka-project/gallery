@@ -507,32 +507,46 @@ function optionId(suggestion: TagSuggestion) {
   return listId + '-' + options.value.indexOf(suggestion)
 }
 
+function isOwnFavorites(term: string) {
+  return /^(ord)?fav:me$/i.test(term)
+}
+
 async function search() {
   let destination
   if (recalled.value) {
     destination = searchLink({ ...recalled.value, tags: parseTagQuery(input.value).join(' ') })
     clearInput()
-  } else if (inFavorites.value) {
-    if (input.value.trim() && !addTag()) return
-    // A board filter chosen on the Favorites page stays with a new search there.
-    const boards = route.name === 'favorites' ? favoriteSearchFrom(route.query).boards : []
-    destination = {
-      name: 'favorites',
-      query: favoriteSearchQuery({
-        tags: terms.value, boards, sort: sort.value as FavoriteSort,
-        ratings: ratings.value.length < allRatings.length ? ratings.value : undefined
-      })
-    }
   } else {
-    const selected = board.value
-    if (!selected || (input.value.trim() && !addTag())) return
-    const filters = searchFilters({ sort: sort.value, width: width.value, height: height.value, rating: ratings.value })
-    destination = {
-      name: 'posts',
-      query: {
-        board: selected.key,
-        tags: terms.value.join(' ') || undefined,
-        ...searchFilterParams(hasFilters.value ? filters : { sort: 'newest', ratings: filters.ratings })
+    if (input.value.trim() && !addTag()) return
+    // fav:me (or ordfav:me) in a board search means this account's
+    // favorites, which live here across every board.
+    const ownFavorites = Boolean(auth.user) && terms.value.some(isOwnFavorites)
+    if (inFavorites.value || ownFavorites) {
+      terms.value = terms.value.filter((term) => !isOwnFavorites(term))
+      // A board filter chosen on the Favorites page stays with a new search there.
+      const boards = route.name === 'favorites' ? favoriteSearchFrom(route.query).boards : []
+      const favoriteSort = favoriteSortOptions.find((option) => option.value === sort.value)?.value ?? 'newest'
+      // From a board, its default ratings give way to the favorites' default: all.
+      const boardDefault = !inFavorites.value && ratings.value.length === defaultRatings.length &&
+        defaultRatings.every((rating) => ratings.value.includes(rating))
+      destination = {
+        name: 'favorites',
+        query: favoriteSearchQuery({
+          tags: terms.value, boards, sort: favoriteSort,
+          ratings: boardDefault || ratings.value.length >= allRatings.length ? undefined : ratings.value
+        })
+      }
+    } else {
+      const selected = board.value
+      if (!selected) return
+      const filters = searchFilters({ sort: sort.value, width: width.value, height: height.value, rating: ratings.value })
+      destination = {
+        name: 'posts',
+        query: {
+          board: selected.key,
+          tags: terms.value.join(' ') || undefined,
+          ...searchFilterParams(hasFilters.value ? filters : { sort: 'newest', ratings: filters.ratings })
+        }
       }
     }
   }
