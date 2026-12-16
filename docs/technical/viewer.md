@@ -103,7 +103,10 @@ resources, positioning and event attributes out of board markup.
 Regular regions remain visible while notes are on. Pulse their fill once
 on opening in Next order (top to bottom, rightmost first for equal tops).
 Skip the cue for embedded notes and reduced motion. Hover for a preview or
-tap to pin the non-modal card. Move the same card between regions and
+tap to pin the non-modal card. While pinned, Left/Up and Right/Down step
+between notes, even at zoom. Escape dismisses the pin and restores viewer
+keys while leaving regions visible. A second Escape hides the regions.
+Move the same card between regions and
 shrink it back into the last region on dismissal. Check fast reversals and
 dismissal mid-flight. Reduced motion skips travel and keeps the fade.
 Check Danbooru 11089958 (embedded, rotated boxes) and 3332461 (regular,

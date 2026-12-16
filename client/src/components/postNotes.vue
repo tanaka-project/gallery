@@ -57,7 +57,7 @@ async function start() {
     loading.value = false
   }
 }
-let pinned = false
+const pinned = ref(false)
 useEventListener(document, 'pointerdown', event => {
   if (!current.value || !(event.target instanceof Node)) return
   if (!card.value?.contains(event.target) && !layer.value?.contains(event.target)) clear()
@@ -79,7 +79,7 @@ function at(box: HTMLElement, rect: DOMRect, opacity: string): Keyframe {
 }
 let exit: Animation | undefined
 function clear() {
-  pinned = false
+  pinned.value = false
   if (exit) return
   const box = card.value
   const anchor = layer.value?.children[selected.value]
@@ -111,7 +111,7 @@ function flip() {
 }
 useShortcuts({
   'post-notes': event => { if (!event.repeat) flip() },
-  close: { when: () => open.value, run: close }
+  close: { when: () => open.value, run: () => pinned.value ? clear() : close() }
 })
 
 // Keep the non-modal card attached through pinch, animated zoom and pan.
@@ -162,21 +162,31 @@ useEventListener(window, 'resize', place)
 useEventListener(window, 'scroll', place, { passive: true })
 useEventListener(() => layer.value?.parentElement, 'transitionend', place)
 watch(() => props.frame.transform, () => { if (current.value) place() }, { flush: 'post' })
-const dismiss = useTimeoutFn(() => { if (!pinned) clear() }, 200, { immediate: false })
+const dismiss = useTimeoutFn(() => { if (!pinned.value) clear() }, 200, { immediate: false })
 function hover(i: number, event: PointerEvent) {
-  if (event.pointerType !== 'mouse' || pinned || embedded.value) return
+  if (event.pointerType !== 'mouse' || pinned.value || embedded.value) return
   dismiss.stop()
   attach(i)
 }
 function choose(i: number) {
-  if (pinned && selected.value === i) return clear()
-  pinned = true
+  if (pinned.value && selected.value === i) return clear()
+  pinned.value = true
   attach(i)
 }
 function step(delta: number) {
   const count = notes.value!.length
   choose((selected.value + delta + count) % count)
 }
+
+// Only borrow the viewer's directional keys. Letter shortcuts still step posts.
+function handleArrow(event: KeyboardEvent) {
+  if (!pinned.value) return false
+  const delta = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key]
+  if (!delta) return false
+  if (notes.value && notes.value.length > 1) step(delta)
+  return true
+}
+defineExpose({ handleArrow })
 
 // Account for letterboxing if the CDN rounded the sample dimensions.
 const bounds = computed(() => {
@@ -199,7 +209,7 @@ function region(n: Region, index: number) {
 <template>
   <div v-if="open && notes?.length" class="note-frame" :style="frame">
     <div ref="layer" class="note-bounds" :class="{ embedded }" :style="bounds">
-      <div v-for="(n, i) in notes" :key="n.id" class="region" :style="region(n, i)"
+      <div v-for="(n, i) in notes" :key="n.id" class="region" :class="{ pinned: pinned && selected === i }" :style="region(n, i)"
         role="button" tabindex="0" :aria-label="'Note ' + (i + 1)" :aria-expanded="selected === i"
         @pointerenter="hover(i, $event)" @pointerleave="dismiss.start()"
         @keydown.enter.prevent.self="choose(i)" @keydown.space.prevent.self="choose(i)"
@@ -224,6 +234,11 @@ function region(n: Region, index: number) {
     @pointerenter="dismiss.stop()" @pointerleave="dismiss.start()" @touchstart.stop>
     <div class="paper" :class="{ formatted: current.formatted }" aria-live="polite" :key="current.id"><component :is="current.render" /></div>
     <div class="button-group">
+      <button type="button" class="button button-quiet button-s note-pin" :aria-pressed="pinned"
+        aria-label="Pin note" :data-tip="pinned ? 'Unpin note' : 'Pin note'" @click="pinned = !pinned">
+        <span class="pin-icon" aria-hidden="true" />
+        {{ pinned ? 'Pinned' : 'Pin' }}
+      </button>
       <template v-if="notes && notes.length > 1">
         <button type="button" class="button button-quiet button-icon button-s" aria-label="Previous note" @click="step(-1)">←</button>
         <span>{{ selected + 1 }} / {{ notes.length }}</span>
@@ -271,6 +286,10 @@ html:not(.reduce-motion) .note-bounds:not(.embedded) .region {
   9%, 18% { background-color: hsl(var(--primary-dark) / 85%); opacity: 1; }
 }
 .note-bounds:not(.embedded) .region:is(:hover, :focus-visible, [aria-expanded=true]) { opacity: 1; }
+.region.pinned {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 1px;
+}
 .embedded .region { background: white; color: black; }
 .ink, .paper {
   white-space: pre-line;
@@ -322,6 +341,17 @@ html:not(.reduce-motion) .note-bounds:not(.embedded) .region {
   background: white;
   color: black;
 }
+/* Reserve the longer label so pinning a preview never shifts its controls. */
+.note-pin { min-width: calc(var(--size-s) * 3); }
+.pin-icon {
+  width: 1.25em;
+  height: 1.25em;
+  background: currentColor;
+  mask: url('@/icons/mode/pin.svg') center / contain no-repeat;
+  transform: rotate(35deg);
+  transition: transform var(--dur-snap) var(--ease-out-soft);
+}
+.note-pin[aria-pressed=true] .pin-icon { transform: none; }
 .button-group { justify-content: center; align-items: center; margin-top: var(--space-1); }
 :global(.post-stage:is(.is-sliding, .is-pulling)) .note-frame { visibility: hidden; }
 </style>

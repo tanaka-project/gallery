@@ -67,6 +67,7 @@ const actionBlocks = ref<InstanceType<typeof PostInfoActions>[]>([])
 const shortcutAlbum = ref<InstanceType<typeof AddToAlbum>>()
 const inDetails = ref(false)
 const mediaImage = ref<HTMLImageElement>()
+const noteReader = ref<InstanceType<typeof PostNotes>>()
 const stageVideo = ref<InstanceType<typeof StageVideo>>()
 const mediaMessage = ref<{ $el: HTMLElement }>()
 const sharp = ref<string>()
@@ -1178,9 +1179,20 @@ function openExternal(url: string | undefined, missing: string) {
 
 const ready = () => Boolean(post.value)
 useShortcuts({
-  'post-previous': (event) => { if (event.target instanceof HTMLVideoElement) return false; if (zoomed.value && event.key === 'ArrowLeft') pan(event); else void neighbour(-1) },
-  'post-next': (event) => { if (event.target instanceof HTMLVideoElement) return false; if (zoomed.value && event.key === 'ArrowRight') pan(event); else void neighbour(1) },
+  'post-previous': (event) => {
+    if (event.target instanceof HTMLVideoElement) return false
+    if (noteReader.value?.handleArrow(event)) return
+    if (zoomed.value && event.key === 'ArrowLeft') pan(event)
+    else void neighbour(-1)
+  },
+  'post-next': (event) => {
+    if (event.target instanceof HTMLVideoElement) return false
+    if (noteReader.value?.handleArrow(event)) return
+    if (zoomed.value && event.key === 'ArrowRight') pan(event)
+    else void neighbour(1)
+  },
   'post-pan': (event) => {
+    if (noteReader.value?.handleArrow(event)) return
     if (!zoomed.value || event.target instanceof HTMLVideoElement) return false
     pan(event)
   },
@@ -1329,6 +1341,7 @@ useShortcuts({
           @dblclick="imageDoubleClick"
         >
         <PostNotes
+          ref="noteReader"
           v-if="board && !video && !mediaFailed && image && post.dimensions.width && post.dimensions.height"
           :key="boardKey + ':' + post.id"
           :board="board"
