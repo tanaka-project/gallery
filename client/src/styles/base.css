@@ -95,6 +95,20 @@ button:disabled {
   background-color: hsl(var(--surface-sunken) / 80%);
 }
 
+/* For a search pill that draws its own border, background and focus.
+   Inset the text inside the native clipping edge so a leading j keeps
+   its hook. Give the space back to the wrapper to preserve alignment. */
+input.field-inner {
+  min-width: 0;
+  padding: 0 var(--space-1);
+  margin-inline-start: calc(-1 * var(--space-1));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+
 :where(input, select, textarea):disabled {
   opacity: 0.55;
 }
@@ -425,7 +439,8 @@ button:disabled {
   display: none;
 }
 
-.button-group > :where(.button-s, .button-xs)::before {
+/* Beat the later size rules' inset shorthand on the inline axis. */
+.button-group > :is(.button-s, .button-xs)::before {
   inset-inline: 0;
 }
 

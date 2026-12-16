@@ -147,7 +147,7 @@ function apply(remove = false) {
     <div class="tools">
       <div class="search">
         <Icon name="mode-search" size="1.15rem" />
-        <input v-if="!lookup" v-model="query" type="search" placeholder="Search actions or keys" aria-label="Search actions or keys">
+        <input v-if="!lookup" class="field-inner" v-model="query" type="search" placeholder="Search actions or keys" aria-label="Search actions or keys">
         <button v-else class="chip" @click="lookup = ''">{{ keyLabel(lookup) }} ×</button>
         <button class="button button-m button-icon" aria-label="Find by shortcut" data-tip="Find by shortcut" @click="open()">
           <Icon name="preferences-controls" size="1.25rem" />
@@ -246,7 +246,7 @@ function apply(remove = false) {
 }
 .search:focus-within { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
 .search .icon { width: 1.15rem; flex: none; }
-.search input { min-width: 0; min-height: var(--size-s); background: none; padding: 0; border: 0; outline: none; box-shadow: none; font-size: var(--type-field); }
+.search input { min-height: var(--size-s); }
 .search .chip { max-width: calc(100% - 4rem); overflow: hidden; min-height: var(--size-s); }
 .search > :last-child { margin-left: auto; flex: none; }
 h3 { font-size: var(--type-heading); margin: 0; }
@@ -287,6 +287,5 @@ dialog h3 { margin: 0.3rem 0 0.85rem; font-size: var(--type-title); }
 .button-danger { margin-right: auto; }
 @media (max-width: 1024px) {
   .tools { top: 0; gap: var(--space-2); }
-  .search input { font-size: var(--type-field); }
 }
 </style>

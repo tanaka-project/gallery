@@ -628,6 +628,7 @@ async function search() {
       </button>
       <input
         :id="fieldId"
+        class="field-inner"
         ref="field"
         :value="input"
         type="text"
@@ -938,23 +939,7 @@ async function search() {
 
 .tag-input input {
   flex: 1;
-  min-width: 0;
   width: 0;
-  min-height: 2.75rem;
-  /* A little room inside the input's own clip, so the caret and a j or f
-     at the start are not cut; the margin keeps the text where it was. */
-  padding: 0 0.2rem;
-  margin-inline-start: -0.2rem;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font-size: var(--type-field);
-}
-
-/* The pill is the field: it draws the focus, not the bare input inside. */
-.tag-input input:focus {
-  outline: none;
-  background: transparent;
 }
 
 .tag-input:has(> input:focus) {

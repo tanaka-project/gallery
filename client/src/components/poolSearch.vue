@@ -43,7 +43,7 @@ function search() {
     <BoardSelect v-model="key" :choices="boards" @manage="emit('search')" />
     <Teleport defer :to="inputTarget || 'body'" :disabled="!inputTarget">
       <div :class="inputTarget ? 'pool-dock on-light' : 'pool-field'">
-        <input v-model="draft.name" type="search" aria-label="Pool name" placeholder="Pool name"
+        <input v-model="draft.name" :class="{ 'field-inner': inputTarget }" type="search" aria-label="Pool name" placeholder="Pool name"
           enterkeyhint="search" @keydown.enter.prevent="search">
         <button v-if="inputTarget" type="button" class="button button-quiet button-icon" aria-label="Search pools" :disabled="!key" @click="search">
           <Icon name="mode-search" />
@@ -74,14 +74,7 @@ function search() {
   color: hsl(var(--compl-background));
   padding-inline: var(--space-4) var(--space-2);
 }
-.pool-dock input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: inherit;
-}
+.pool-dock input { flex: 1; }
 .pool-dock input::placeholder { color: hsl(var(--compl-background) / 70%); }
 .pool-dock .button { color: hsl(var(--accent)); }
 </style>

@@ -304,6 +304,9 @@ Which control fits which job. All are **D** unless marked **R**.
 - **Fields** (**R** for the shape). Radius half the single-line height: one
   line is a pill, a field that grows becomes a rounded rectangle with the
   same radius, so a round button in its corner stays concentric. Text 1rem.
+  For a pill that owns the surface and focus, use `input.field-inner`.
+  Its padding keeps the browser from clipping the first letter. Check
+  a leading `j` at rest and after scrolling a long query back to the start.
   Fields are not sunk. Inputs, textareas, the
   palette (a pill set in the panel by `--space-2`, the panel concentric
   with it) and the shortcut search all follow it.

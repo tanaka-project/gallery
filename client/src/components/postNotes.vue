@@ -341,21 +341,21 @@ function region(n: Region, index: number) {
       </button>
     </template>
     <template v-else>
-      <input ref="input" v-model="query" aria-label="Find in notes" placeholder="Find in notes" enterkeyhint="search"
+      <input ref="input" class="field-inner" v-model="query" aria-label="Find in notes" placeholder="Find in notes" enterkeyhint="search"
         autocomplete="off" autocapitalize="off" spellcheck="false" @keydown="findKey">
       <Loader v-if="busy" size="1.25em" />
       <output v-else-if="term" aria-live="polite">{{ pinned && position >= 0 ? (position + 1) + ' / ' : '' }}{{ order.length }}</output>
-      <div class="find-actions">
+      <div class="button-group">
         <button type="button" class="button button-quiet button-icon button-s" aria-label="Previous match" :disabled="!order.length" @click="step(-1)">
           <img class="up" :src="chevronIcon" alt="">
         </button>
         <button type="button" class="button button-quiet button-icon button-s" aria-label="Next match" :disabled="!order.length" @click="step(1)">
           <img class="down" :src="chevronIcon" alt="">
         </button>
-        <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note search" @click="endFind">
-          <img :src="closeIcon" alt="">
-        </button>
       </div>
+      <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note search" @click="endFind">
+        <img :src="closeIcon" alt="">
+      </button>
     </template>
   </div>
   <FloatingCard v-if="current" ref="surface" peek interactive class="translation"
@@ -451,7 +451,7 @@ html:not(.reduce-motion) .note-bounds.cue:not(.embedded) .region {
    its entire visible width and extends only toward the outside edge. */
 .notes-toggle::before { inset-inline-end: 0; }
 .notes-tools .button::before, .note-actions .button::before { border-radius: 0; }
-.find-actions, .note-actions {
+.note-actions {
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -460,23 +460,14 @@ html:not(.reduce-motion) .note-bounds.cue:not(.embedded) .region {
 .down { rotate: -90deg; }
 .next { rotate: 180deg; }
 .finding:has(input:focus-visible) { outline: 2px solid hsl(var(--primary-light)); }
-.finding input:focus { outline: none; }
 .finding {
   box-sizing: border-box;
   width: min(22rem, 100% - var(--space-5));
+  padding-inline-start: var(--field-inset);
 }
 .finding input {
-  min-width: 0;
   min-height: var(--size-s);
   flex: 1;
-  color: inherit;
-  font-size: var(--type-field);
-  background: transparent;
-  border: none;
-  /* Keep the leading glyph inside the input’s own clipping edge. */
-  padding: 0;
-  padding-inline-start: calc(var(--field-inset) - var(--stage-inset));
-  border-radius: 0;
 }
 .finding output, .note-actions span {
   font-size: var(--type-control-s);
