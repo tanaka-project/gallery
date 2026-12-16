@@ -82,9 +82,27 @@ const family = computed(() => {
 
 // --- Placement --------------------------------------------------------------
 
-/** The tile's picture as drawn, lift included. */
-function anchorRect(element: HTMLElement) {
-  return (element.querySelector('.post-frame') ?? element).getBoundingClientRect()
+/** The tile's picture as it will be drawn once its lift has settled. The lift
+ *  glides in over the time the card waits, and a card that follows from tile
+ *  to tile opens sooner than that: measuring the frame mid-glide would put
+ *  the card where the picture is about to grow over it. So the settled box is
+ *  worked out from the link's own box and the lift the grid sets. */
+function anchorRect(element: HTMLElement, source: PeekTarget['source']) {
+  const frame = element.querySelector('.post-frame')
+  const box = element.getBoundingClientRect()
+  if (!frame) return box
+  const lifted = source !== 'touch' && (element.matches(':focus-visible') || (matchMedia('(hover: hover)').matches && element.matches(':hover')))
+  if (!lifted) return frame.getBoundingClientRect()
+  const style = getComputedStyle(element)
+  const amount = parseFloat(style.getPropertyValue('--tile-lift-amount')) || 0
+  const scale = 1 + ((parseFloat(style.getPropertyValue('--tile-lift-scale')) || 1) - 1) * amount
+  const rise = (parseFloat(style.getPropertyValue('--tile-lift')) || 0) * amount
+  const origin = (parseFloat(style.getPropertyValue('--tile-lift-origin')) || 50) / 100
+  const width = box.width * scale
+  const height = box.height * scale
+  const left = box.left + box.width * origin - width * origin
+  const top = box.top + box.height / 2 - height / 2 + rise
+  return new DOMRect(left, top, width, height)
 }
 
 let placed: Placement | undefined
@@ -103,7 +121,7 @@ function place(element: HTMLElement, target: PeekTarget) {
   // An anchor out of the page measures as an empty box at 0,0; the card keeps
   // its place and goes with it instead (see modules/postPeek.ts).
   if (!target.element.isConnected) return
-  apply(element, placeFor(anchorRect(target.element), element.offsetWidth, element.offsetHeight, target.source === 'touch' ? 'touch' : 'mouse'))
+  apply(element, placeFor(anchorRect(target.element, target.source), element.offsetWidth, element.offsetHeight, target.source === 'touch' ? 'touch' : 'mouse'))
 }
 
 // --- Motion -----------------------------------------------------------------
