@@ -243,7 +243,7 @@ const sections = [
         </KitchenSpec>
         <KitchenSpec id="I4" name="Mode pill" origin="core" :where="['theHeader mode toggles', 'theMobileInterface Home']">
           <div class="tanaka-floating-pill tanaka-floating-pill-flex-layout">
-            <div v-thumb="'[aria-expanded=true], [aria-pressed=true]'" class="on-gradient kc-modes">
+            <div v-thumb="'[aria-expanded=true], [aria-pressed=true]'" class="tanaka-mode-toggles on-gradient">
               <button type="button" class="button button-quiet button-icon" :aria-expanded="modeOpen === 'pin'" aria-label="Pinned" @click="modeOpen = 'pin'"><Icon name="mode-pin" /></button>
               <button type="button" class="button button-quiet button-icon" :aria-expanded="modeOpen === 'search'" aria-label="Search" @click="modeOpen = 'search'"><Icon name="mode-search" /></button>
             </div>
@@ -599,11 +599,6 @@ const sections = [
 .kc-top {
   align-items: start;
   flex-wrap: wrap;
-}
-
-.kc-modes {
-  display: flex;
-  gap: var(--space-1);
 }
 
 .kc-tiles { width: min(100%, 21.5rem); }

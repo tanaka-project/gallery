@@ -230,6 +230,11 @@ button:disabled {
   text-align: start;
 }
 
+.field > textarea {
+  line-height: 1.45;
+  padding-block: calc((var(--size-l) - 2px - 1lh) / 2);
+}
+
 /* The label sits at the text inset of its control's size; the control
    itself reaches back to the edge. A wrapper around a field (a unit suffix)
    takes .field-box. .field-m and .field-s hold controls of those sizes. */

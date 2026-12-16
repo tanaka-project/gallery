@@ -126,6 +126,7 @@ defineExpose({ random, replay: () => play(preset), value, previous, result })
 .label { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .display, .trace { position: absolute; left: 50%; width: 6rem; margin-left: -3rem; pointer-events: none; }
 .display { top: 50%; height: 1.625rem; margin-top: -.8125rem; }
+.display > svg { width: 100%; height: 100%; }
 .letter { display: inline-block; }
 .label > svg { width: 1.25rem; height: 1.25rem; overflow: visible; }
 .charge { color: hsl(146 95% 78%); filter: drop-shadow(0 0 3px currentColor); }

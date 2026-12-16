@@ -10,7 +10,7 @@
 .tanaka-floating-pill-flex-layout {
   display: flex;
   width: max-content;
-  height: 100%;
+  height: auto;
   align-items: center;
   justify-content: center;
 }
@@ -20,6 +20,13 @@
 .tanaka-mode-toggles {
   display: flex;
   align-items: center;
+}
+
+.tanaka-floating-pill > .tanaka-mode-toggles {
+  gap: var(--space-1);
+  margin: 0.3rem;
+  flex-wrap: nowrap;
+  min-width: max-content;
 }
 
 .tanaka-mode-toggles .button svg {

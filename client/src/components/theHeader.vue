@@ -254,13 +254,6 @@ html.reduce-motion .header-back-leave-to {
   transform: none;
 }
 
-.tanaka-mode-toggles {
-  gap: var(--space-1);
-  margin: 0.3rem;
-  flex-wrap: nowrap;
-  min-width: max-content;
-}
-
 .auth {
   height: 100%;
   display: inline-flex;
