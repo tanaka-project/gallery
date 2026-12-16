@@ -263,12 +263,12 @@ function region(n: Region, index: number) {
 }
 html:not(.reduce-motion) .note-bounds:not(.embedded) .region {
   animation-name: note-cue;
-  animation-duration: calc(var(--dur-spring) + var(--dur-glide));
+  animation-duration: calc(2 * (var(--dur-spring) + var(--dur-glide)));
   animation-timing-function: var(--ease-out-soft);
 }
 @keyframes note-cue {
   0%, 100% { background-color: transparent; }
-  18%, 36% { background-color: hsl(var(--primary-dark) / 85%); opacity: 1; }
+  9%, 18% { background-color: hsl(var(--primary-dark) / 85%); opacity: 1; }
 }
 .note-bounds:not(.embedded) .region:is(:hover, :focus-visible, [aria-expanded=true]) { opacity: 1; }
 .embedded .region { background: white; color: black; }
