@@ -134,7 +134,7 @@ useShortcuts({
     else if (notes.value?.length) choose(0, 1)
     else close()
   },
-  close: { when: () => open.value && available.value, run: () => pinned.value ? clear() : close() }
+  close: { when: () => Boolean(current.value) && !exit, run: clear }
 }, { when: () => available.value })
 
 // Keep the non-modal card attached through pinch, animated zoom and pan.
