@@ -13,7 +13,8 @@ and its position.
 
 Show the monochrome “To Be Continued” arrow only after a nonempty grid
 reaches its last page. Loading, failures and empty searches have their own
-feedback. The arrow’s accessible name is “End of results”.
+feedback. Keep the arrow transparent with only the outline and hand lettering
+in `--line`. Its accessible name is “End of results”.
 
 A page number drifts as new posts arrive. In `pages/index.vue`, check
 cursor eligibility before restoring. Explicit later pages, aggregate

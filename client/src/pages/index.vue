@@ -407,16 +407,24 @@ useShortcuts({
         <button ref="loadMoreButton" type="button" class="button" @click="load('more')">Load more</button>
       </div>
       <div v-else class="gallery-feedback">
-        <svg class="continued" viewBox="0 0 320 66" role="img" aria-label="End of results">
-          <defs>
-            <mask id="continued-cutout">
-              <path fill="white" d="M2 36 65 1 54 15H290L277 32 290 49H54L65 64Z" />
-              <text x="54" y="41" textLength="213" lengthAdjust="spacingAndGlyphs" fill="black">To Be Continued</text>
-            </mask>
-          </defs>
-          <g fill="currentColor">
-            <path mask="url(#continued-cutout)" d="M0 0H292V66H0Z" />
-            <path d="M283 32 296 15H305L292 32 305 49H296ZM298 32 311 15H318L305 32 318 49H311Z" />
+        <svg class="continued" viewBox="0 0 482 112" role="img" aria-label="End of results"
+          fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 58 16 44 31 30 55 4 57 4 57 31 Q161 32 236 31.5 L390 31 Q392 60 390 85 L322 86 177 85.5 57 86 57 109 40 95Z" />
+          <path stroke-width="2.7" d="M402 31 428 84 401 86Z M412 29 446 30 444 85 441 85Z M452 30 479 30 452 83Z" />
+          <!-- Hand lettering shares the outline colour and scales with the arrow. -->
+          <g stroke-width="3.8">
+            <path d="M89 50 102 48 112 49 M101 49 Q99 59 100 70 M119 56 C109 54 109 69 117 67 S127 65 124 59 Q122 55 118 56" />
+            <path d="M142 48 Q140 65 142 72 C154 74 162 62 142 59 C155 60 155 47 142 48
+              M158 66 C179 67 168 53 161 61 C154 69 160 76 173 72" />
+            <path d="M207 49 C198 48 190 61 197 68 Q201 73 210 68
+              M224 59 C218 54 212 69 221 69 C228 69 228 60 222 58
+              M232 59 233 68 Q239 54 242 67
+              M255 46 Q253 57 256 67 L263 70 M250 55 263 54
+              M272 50 272 52 M272 59 270 69
+              M282 57 281 69 Q287 58 292 61 L292 68
+              M301 58 Q299 72 308 68 Q313 66 313 56
+              M321 61 C343 66 327 45 320 60 Q317 74 334 67
+              M354 61 C346 53 334 66 343 69 Q351 72 355 60 L360 42 Q352 63 356 72" />
           </g>
         </svg>
       </div>
@@ -450,8 +458,7 @@ useShortcuts({
 }
 .continued {
   width: min(100%, 16rem);
-  font: italic 900 26px Georgia, serif;
-  transform: rotate(-3deg);
+  color: hsl(var(--line));
 }
 .gallery-feedback p { margin: 0; }
 p.gallery-feedback { display: flex; justify-content: center; align-items: center; gap: var(--space-2); }
