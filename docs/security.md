@@ -4,7 +4,7 @@ This document is the plan for passkeys, two-factor sign-in and the related
 work on the vault, sessions and board credentials. Work through it from top to
 bottom. Each step lists its scope and its acceptance criteria. When a step
 ships, mark it done in the [Plan](#plan) and record the observed behavior and
-verification in [technical-notes.md](technical-notes.md), as AGENTS.md asks.
+verification in [technical/accounts.md](technical/accounts.md), as AGENTS.md asks.
 If a step changes a decision recorded here, update this document first.
 
 Every write to a board is tested on Testbooru first, and each test write needs

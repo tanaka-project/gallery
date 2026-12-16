@@ -9,7 +9,7 @@ they already have. Tanaka-only actions take keys Danbooru leaves free. The
 key (*exists*), an action that got its first key (*new key*), a new action
 (*new*), or one for a feature that is not built yet (*planned*, see
 [Functional inventory](feature-inventory.md)). Implementation notes and
-verification are in the [technical notes](technical-notes.md#keyboard-shortcuts-and-focus).
+verification are in the [technical notes](technical/navigation.md#keyboard-shortcuts-and-focus).
 
 ## Customization
 

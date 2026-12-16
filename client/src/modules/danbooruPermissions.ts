@@ -1,6 +1,6 @@
 // Permissions for a Danbooru API key used with Tanaka, grouped by what they
 // enable. Reads are sent with the key too, so a Member or Gold account keeps
-// its higher rate limit and tag limit. Keep docs/technical-notes.md in sync.
+// its higher rate limit and tag limit. Keep docs/technical/boards.md in sync.
 export const danbooruPermissions = [
   { purpose: 'Check the account', permissions: ['users:profile'] },
   {

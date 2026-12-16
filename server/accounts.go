@@ -30,7 +30,7 @@ type User struct {
 	CreatedAt     time.Time `json:"-"`
 	// EmailVerified is not a column: it comes from email_verifications,
 	// so the users table, which the pooler's cached plans read with
-	// "select *", keeps its shape (docs/technical-notes.md).
+	// "select *", keeps its shape (docs/technical/accounts.md).
 	EmailVerified bool      `json:"-" db:"-"`
 	UpdatedAt     time.Time `json:"-"`
 }
