@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { boardLabel } from '@/modules/boards'
 import { displayTag, ratingOptions, tagName } from '@/modules/searchQuery'
 import { tagCategoryKey } from '@/modules/tagCategories'
@@ -17,10 +17,14 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ change: [search: FavoriteSearch] }>()
 
-// Characters and series first: they are what people look for in their own favorites.
+// Characters and series first: they are what people look for in their own
+// favorites. A few of each show until the list is opened.
 const order = ['character', 'copyright', 'artist', 'general'] as const
+const shortList = 5
+const expanded = ref(false)
+const longer = computed(() => order.some((category) => (props.facets?.[category].length ?? 0) > shortList))
 const suggested = computed(() => order.flatMap((category) =>
-  (props.facets?.[category] ?? []).map((facet) => ({ ...facet, category }))))
+  (props.facets?.[category] ?? []).slice(0, expanded.value ? undefined : shortList).map((facet) => ({ ...facet, category }))))
 
 const ratingLabel = computed(() => props.search.ratings &&
   ratingOptions.filter((option) => props.search.ratings?.includes(option.value)).map((option) => option.label).join(', '))
@@ -95,6 +99,9 @@ function categoryOf(term: string) {
         @click="addTag(facet.tag)"
       >
         {{ displayTag(facet.tag) }} <span class="count">{{ facet.count }}</span>
+      </button>
+      <button v-if="longer" type="button" class="button button-quiet button-s" :aria-expanded="expanded" @click="expanded = !expanded">
+        {{ expanded ? 'Fewer tags' : 'More tags' }}
       </button>
     </div>
   </div>

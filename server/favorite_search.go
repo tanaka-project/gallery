@@ -75,6 +75,13 @@ func createPostTags(ctx context.Context) error {
 	return err
 }
 
+// Danbooru's meta tags (highres, commentary_request) describe the file, not
+// the picture, so the common tags leave them out. They still match a search.
+func addPostTagMetas(ctx context.Context) error {
+	_, err := db.Exec(ctx, "alter table profile_post_tags add column metas text[] not null default '{}'")
+	return err
+}
+
 func registerFavoriteSearchRoutes(route *routing.Router) {
 	profile := route.Prefix("/tanaka-api/profile").JSON()
 	profile.Get("/favorites/search", searchProfileFavorites)
@@ -82,7 +89,7 @@ func registerFavoriteSearchRoutes(route *routing.Router) {
 	profile.Get("/favorites/unindexed", listUnindexedFavorites)
 	// Every post is an object of up to eight members, and the framework counts
 	// each member against its field limit. Tags travel as one string each.
-	profile.Middleware(middleware.ThrottlePerMinute(300).WithBucket("post-tags")).Put("/post-tags", storePostTags).Limits(web.Limits{Fields: 9*postTagsChunk + 16})
+	profile.Middleware(middleware.ThrottlePerMinute(300).WithBucket("post-tags")).Put("/post-tags", storePostTags).Limits(web.Limits{Fields: 10*postTagsChunk + 16})
 }
 
 // postTagsInput is one post's tags. Tags, artists, characters and copyrights
@@ -95,6 +102,7 @@ type postTagsInput struct {
 	Artists    string `json:"artists"`
 	Characters string `json:"characters"`
 	Copyrights string `json:"copyrights"`
+	Metas      string `json:"metas"`
 	Posted     int64  `json:"posted"`
 }
 
@@ -165,16 +173,17 @@ func storePostTags(r *web.Request) *web.Response {
 			}
 			tags := splitTags(post.Tags)
 			result, err := db.Exec(ctx, `
-				insert into profile_post_tags (user_id, board, post_id, rating, tags, artists, characters, copyrights, posted_at, indexed_at)
-				select ?, ?, ?, ?, ?::text[], ?::text[], ?::text[], ?::text[], ?, now()
+				insert into profile_post_tags (user_id, board, post_id, rating, tags, artists, characters, copyrights, metas, posted_at, indexed_at)
+				select ?, ?, ?, ?, ?::text[], ?::text[], ?::text[], ?::text[], ?::text[], ?, now()
 				where exists (select 1 from profile_favorites where user_id = ? and board = ? and post_id = ?)
 					or exists (select 1 from album_items i join albums a on a.id = i.album_id
 						where a.user_id = ? and i.board = ? and i.post_id = ?)
 				on conflict (user_id, board, post_id) do update set rating = excluded.rating, tags = excluded.tags,
-					artists = excluded.artists, characters = excluded.characters, copyrights = excluded.copyrights,
+					artists = excluded.artists, characters = excluded.characters, copyrights = excluded.copyrights, metas = excluded.metas,
 					posted_at = coalesce(excluded.posted_at, profile_post_tags.posted_at), indexed_at = excluded.indexed_at
 			`, user.ID, post.Board, post.PostID, rating, pgArray(tags),
-				pgArray(splitTags(post.Artists)), pgArray(splitTags(post.Characters)), pgArray(splitTags(post.Copyrights)), posted,
+				pgArray(splitTags(post.Artists)), pgArray(splitTags(post.Characters)), pgArray(splitTags(post.Copyrights)),
+				pgArray(splitTags(post.Metas)), posted,
 				user.ID, post.Board, post.PostID, user.ID, post.Board, post.PostID)
 			if err != nil {
 				return err
@@ -374,6 +383,7 @@ type tagCount struct {
 	Artist    bool
 	Character bool
 	Copyright bool
+	Meta      bool
 }
 
 // category names a tag's category, as Tanaka's tag colours do.
@@ -385,6 +395,8 @@ func (c tagCount) category() string {
 		return "copyright"
 	case c.Character:
 		return "character"
+	case c.Meta:
+		return "meta"
 	}
 	return "general"
 }
@@ -392,9 +404,10 @@ func (c tagCount) category() string {
 // countTags counts the tags of the matching favorites. A tag counts as an
 // artist, character or copyright when any matching post's board said so.
 func countTags(ctx context.Context, userID int64, q favoriteQuery, filter string, filterArgs []any, limit int) ([]tagCount, error) {
-	matching, args := q.matching(userID, "t.tags, t.artists, t.characters, t.copyrights")
+	matching, args := q.matching(userID, "t.tags, t.artists, t.characters, t.copyrights, t.metas")
 	sql := `select tag, count(*) as count, bool_or(tag = any(m.artists)) as artist,
-			bool_or(tag = any(m.characters)) as character, bool_or(tag = any(m.copyrights)) as copyright
+			bool_or(tag = any(m.characters)) as character, bool_or(tag = any(m.copyrights)) as copyright,
+			bool_or(tag = any(m.metas)) as meta
 		from (` + matching + `) m, unnest(m.tags) tag
 		where ` + filter + `
 		group by tag order by count desc, tag limit ?`
@@ -444,7 +457,7 @@ func searchProfileFavorites(r *web.Request) *web.Response {
 	for _, count := range counts {
 		list := map[string]*[]favoriteFacet{"artist": &facets.Artist, "copyright": &facets.Copyright,
 			"character": &facets.Character, "general": &facets.General}[count.category()]
-		if len(*list) < favoriteFacetLimit {
+		if list != nil && len(*list) < favoriteFacetLimit {
 			*list = append(*list, favoriteFacet{Tag: count.Tag, Count: count.Count})
 		}
 	}
@@ -501,7 +514,7 @@ func suggestFavoriteTags(r *web.Request) *web.Response {
 		}
 		return 0
 	})
-	numbers := map[string]int{"general": 0, "artist": 1, "copyright": 3, "character": 4}
+	numbers := map[string]int{"general": 0, "artist": 1, "copyright": 3, "character": 4, "meta": 5}
 	suggestions := make([]favoriteSuggestion, 0, favoriteSuggestLimit)
 	for _, count := range counts[:min(len(counts), favoriteSuggestLimit)] {
 		suggestions = append(suggestions, favoriteSuggestion{Value: count.Tag, Category: numbers[count.category()], Count: count.Count})

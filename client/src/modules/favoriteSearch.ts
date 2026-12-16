@@ -59,6 +59,7 @@ export interface PostTags {
   artists?: string
   characters?: string
   copyrights?: string
+  metas?: string
   posted?: number
 }
 
@@ -129,6 +130,7 @@ export function postTags(board: string, post: Post): PostTags {
     artists: list(post.tags.artist),
     characters: list(post.tags.character),
     copyrights: list(post.tags.copyright),
+    metas: list(post.tags.meta),
     posted: Number.isFinite(posted) && posted > 0 ? posted : undefined
   }
 }

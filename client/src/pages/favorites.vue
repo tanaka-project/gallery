@@ -114,8 +114,9 @@ watch(searchKey, () => { if (active) void load() })
 // Back online, a list that could not load tries again on its own.
 watch(() => offlineStatus.online, (online) => { if (online && (waiting.value || onDevice.value)) void load() })
 
-// Favorites whose tags arrived while a search was open may now match it.
-watch(() => tagIndex.running, (running, was) => { if (was && !running && filtered.value && active) void load() })
+// Favorites whose tags arrived while the page was open may now match its
+// search, and the common tags change with them.
+watch(() => tagIndex.running, (running, was) => { if (was && !running && active) void load() })
 
 // Picks up favorites added on a board's own site. The board list and the
 // vault load in the background, so this waits for both.

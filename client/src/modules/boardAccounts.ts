@@ -115,7 +115,7 @@ async function danbooruFavorites(board: BoardDefinition, account: BoardAccount, 
   const text = (value: unknown) => typeof value === 'string' ? value : ''
   await danbooruPages(board, account, apiKey, '/favorites.json', {
     'search[user_id]': String(account.userId),
-    only: 'id,post_id,post[created_at,rating,tag_string,tag_string_artist,tag_string_character,tag_string_copyright]'
+    only: 'id,post_id,post[created_at,rating,tag_string,tag_string_artist,tag_string_character,tag_string_copyright,tag_string_meta]'
   }, limit, (rows) => {
     for (const row of rows) {
       if (!Number.isSafeInteger(row?.post_id)) continue
@@ -126,7 +126,7 @@ async function danbooruFavorites(board: BoardDefinition, account: BoardAccount, 
         tags.push({
           board: board.key, postId: row.post_id, rating: text(row.post.rating), tags: text(row.post.tag_string),
           artists: text(row.post.tag_string_artist), characters: text(row.post.tag_string_character),
-          copyrights: text(row.post.tag_string_copyright), posted
+          copyrights: text(row.post.tag_string_copyright), metas: text(row.post.tag_string_meta), posted
         })
       }
     }

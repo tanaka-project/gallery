@@ -119,7 +119,7 @@ func TestFavoriteSearch(t *testing.T) {
 		t.Fatalf("favorites without tags, newest first: %+v", waiting)
 	}
 	posts, _ := json.Marshal(map[string]any{"posts": []postTagsInput{
-		{Board: dan, PostID: 1, Rating: "g", Tags: "1girl hatsune_miku vocaloid kei_(artist) smile", Artists: "kei_(artist)", Characters: "hatsune_miku", Copyrights: "vocaloid", Posted: 1_700_000_000_000},
+		{Board: dan, PostID: 1, Rating: "g", Tags: "1girl hatsune_miku vocaloid kei_(artist) smile highres", Artists: "kei_(artist)", Characters: "hatsune_miku", Copyrights: "vocaloid", Metas: "highres", Posted: 1_700_000_000_000},
 		{Board: dan, PostID: 2, Rating: "e", Tags: "1girl hatsune_miku vocaloid", Characters: "hatsune_miku", Copyrights: "vocaloid", Posted: 1_600_000_000_000},
 		{Board: moe, PostID: 3, Rating: "gs", Tags: "hatsune_miku kagamine_rin re:zero", Posted: 1_800_000_000_000},
 		// Not a favorite: skipped.
@@ -139,7 +139,7 @@ func TestFavoriteSearch(t *testing.T) {
 	if all.Facets.Character[0].Tag != "hatsune_miku" || all.Facets.Character[0].Count != 3 || all.Facets.Artist[0].Tag != "kei_(artist)" {
 		t.Fatalf("facets by category: %+v", all.Facets)
 	}
-	if slices.ContainsFunc(all.Facets.General, func(f favoriteFacet) bool { return f.Tag == "hatsune_miku" }) {
+	if slices.ContainsFunc(all.Facets.General, func(f favoriteFacet) bool { return f.Tag == "hatsune_miku" || f.Tag == "highres" }) {
 		t.Fatalf("a character listed as a general tag: %+v", all.Facets.General)
 	}
 	for query, want := range map[string][]string{
