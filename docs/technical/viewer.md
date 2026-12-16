@@ -87,6 +87,11 @@ on it to detect cross-origin image access. Check copying with glow off.
 When actions are hidden, test shortcut targets and the phone's floating
 favorite separately. For the lazy shortcut editor see [Offline](offline.md).
 
+**Open — image shifts on quality change.** A user observed the fitted
+picture move when switching between sample and original. The files can
+differ in framing or aspect ratio. Compare their dimensions and framing
+before diagnosing a zoom or layout regression. Test both directions at fit.
+
 ## Swiping between posts
 
 The viewer uses the opening gallery sequence for adjacent previews.

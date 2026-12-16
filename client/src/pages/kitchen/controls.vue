@@ -11,8 +11,6 @@ import { ignite } from '@/modules/ignite'
 // core shows here at once. Each specimen has an id (B1, I2...) for notes.
 // - core: the shared classes from base.css, exactly as the app uses them.
 // - component: the real component.
-// The audit of the controls before the unification (2026-12-12) is in git
-// history and its decisions in docs/controls-review.md.
 //
 // Hover, press and focus cannot be forced from CSS. The state bar adds
 // .kc-hover, .kc-press and .kc-focus to every control on the page; the

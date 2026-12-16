@@ -7,8 +7,7 @@ wherever Tanaka has the same action, so board users can rely on the habits
 they already have. Tanaka-only actions take keys Danbooru leaves free. The
 **Status** column records how each row started: an action that already had a
 key (*exists*), an action that got its first key (*new key*), a new action
-(*new*), or one for a feature that is not built yet (*planned*, see
-[Functional inventory](feature-inventory.md)). Implementation notes and
+(*new*), or one for a feature that is not built yet (*planned*). Implementation notes and
 verification are in the [technical notes](technical/navigation.md#keyboard-shortcuts-and-focus).
 
 ## Customization

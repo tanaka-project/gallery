@@ -1,1 +1,0 @@
-# Tanaka Gallery App

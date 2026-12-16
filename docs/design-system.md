@@ -1,13 +1,8 @@
 # Tanaka design system
 
-The binding reference for how Tanaka's interface looks and behaves. It comes
-from the controls review of 2026-12-12 (`docs/controls-review.md`, which
-records each decision and why). `/kitchen/controls` shows every control as
-it is today next to its target, with an id per variant.
-
-**Status (2026-12-12).** Agreed, not yet implemented. Until a section is
-implemented, the code may still differ from it; new work follows this
-document, not the code around it.
+The binding reference for how Tanaka's interface looks and behaves.
+`/kitchen/controls` renders the shared classes and components with an ID
+for each variant.
 
 ## How binding
 
