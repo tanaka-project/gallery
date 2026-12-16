@@ -220,5 +220,39 @@ func TestFavoriteSearch(t *testing.T) {
 	if stored := call(first, "PUT", "/tanaka-api/profile/post-tags", `{"posts":[{"board":"danbooru.donmai.us","postId":99,"tags":"1girl"}]}`, http.StatusOK); stored["stored"] != float64(1) {
 		t.Errorf("tags of an album post were not stored: %v", stored)
 	}
+	// An album searches its own posts, in the album's order.
+	albumPath := fmt.Sprintf("/tanaka-api/albums/%.0f", album["id"])
+	for _, item := range []string{`{"board":"konachan.net","postId":3}`, `{"board":"danbooru.donmai.us","postId":2}`, `{"board":"danbooru.donmai.us","postId":77}`} {
+		call(first, "POST", albumPath+"/items", item, http.StatusOK)
+	}
+	inAlbum := func(client *browserClient, query url.Values) result {
+		t.Helper()
+		var found result
+		list(client, albumPath+"/items/search?"+query.Encode(), &found)
+		return found
+	}
+	if got := inAlbum(first, url.Values{}); !slices.Equal(ids(got), []string{"danbooru:99", "konachan:3", "danbooru:2", "danbooru:77"}) || got.Waiting != 1 {
+		t.Errorf("album in its order: %v waiting %d", ids(got), got.Waiting)
+	}
+	if got := ids(inAlbum(first, url.Values{"tags": {"hatsune_miku"}})); !slices.Equal(got, []string{"konachan:3", "danbooru:2"}) {
+		t.Errorf("album search: %v", got)
+	}
+	if facets := inAlbum(first, url.Values{"tags": {"1girl"}}).Facets; len(facets.Character) != 1 || facets.Character[0].Count != 1 {
+		t.Errorf("album facets: %+v", facets)
+	}
+	res, err := second.http.Get(server.URL + albumPath + "/items/search")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusNotFound {
+		t.Errorf("another account searched the album: %s", res.Status)
+	}
+	// Posts that wait for tags: favorites first, then album posts, each once.
+	list(first, "/tanaka-api/profile/favorites/unindexed", &waiting)
+	if len(waiting.Items) != 2 || waiting.Items[0] != (albumItem{Board: dan, PostID: 4}) || waiting.Items[1] != (albumItem{Board: dan, PostID: 77}) || waiting.Waiting != 2 {
+		t.Errorf("posts without tags: %+v", waiting)
+	}
+
 	call(first, "PUT", "/tanaka-api/profile/post-tags", `{"posts":[`+strings.Repeat(`{"board":"x","postId":1},`, postTagsChunk)+`{"board":"x","postId":1}]}`, http.StatusBadRequest)
 }

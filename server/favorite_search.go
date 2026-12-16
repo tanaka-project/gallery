@@ -340,19 +340,36 @@ func (q favoriteQuery) where() (string, []any) {
 	return strings.Join(clauses, " and "), args
 }
 
-// matching is a query over the user's favorites that match q, joined to
-// their tag copy t. Without tag conditions it keeps favorites with no copy
-// yet, so a board filter alone still lists them.
-func (q favoriteQuery) matching(userID int64, columns string) (string, []any) {
+// itemSet is the posts one search runs over: a user's favorites or one of
+// their albums. Its from clause names them f, with board and post_id columns.
+type itemSet struct {
+	userID int64
+	from   string
+	where  string
+	args   []any
+}
+
+func favoritesOf(userID int64) itemSet {
+	return itemSet{userID: userID, from: "profile_favorites f", where: "f.user_id = ?", args: []any{userID}}
+}
+
+func albumOf(userID, albumID int64) itemSet {
+	return itemSet{userID: userID, from: "album_items f", where: "f.album_id = ?", args: []any{albumID}}
+}
+
+// matching is a query over the set's posts that match q, joined to the
+// user's tag copy t. Without tag conditions it keeps posts with no copy yet,
+// so a board filter alone still lists them.
+func (q favoriteQuery) matching(set itemSet, columns string) (string, []any) {
 	join := "join"
 	if !q.tagged() {
 		join = "left join"
 	}
 	where, args := q.where()
-	sql := "select " + columns + ` from profile_favorites f ` + join + ` profile_post_tags t
-		on t.user_id = f.user_id and t.board = f.board and t.post_id = f.post_id
-		where f.user_id = ? and (` + where + ")"
-	all := append([]any{userID}, args...)
+	sql := "select " + columns + " from " + set.from + " " + join + ` profile_post_tags t
+		on t.user_id = ? and t.board = f.board and t.post_id = f.post_id
+		where ` + set.where + " and (" + where + ")"
+	all := append(append([]any{set.userID}, set.args...), args...)
 	if len(q.boards) > 0 {
 		sql += " and f.board = any(?::text[])"
 		all = append(all, pgArray(q.boards))
@@ -403,8 +420,8 @@ func (c tagCount) category() string {
 
 // countTags counts the tags of the matching favorites. A tag counts as an
 // artist, character or copyright when any matching post's board said so.
-func countTags(ctx context.Context, userID int64, q favoriteQuery, filter string, filterArgs []any, limit int) ([]tagCount, error) {
-	matching, args := q.matching(userID, "t.tags, t.artists, t.characters, t.copyrights, t.metas")
+func countTags(ctx context.Context, set itemSet, q favoriteQuery, filter string, filterArgs []any, limit int) ([]tagCount, error) {
+	matching, args := q.matching(set, "t.tags, t.artists, t.characters, t.copyrights, t.metas")
 	sql := `select tag, count(*) as count, bool_or(tag = any(m.artists)) as artist,
 			bool_or(tag = any(m.characters)) as character, bool_or(tag = any(m.copyrights)) as copyright,
 			bool_or(tag = any(m.metas)) as meta
@@ -415,9 +432,7 @@ func countTags(ctx context.Context, userID int64, q favoriteQuery, filter string
 }
 
 // searchProfileFavorites lists the favorites that match a search, newest
-// favorite first, with the tags most common among them by category. Favorites
-// whose tags Tanaka has not read yet cannot match tags or ratings; Waiting
-// counts them, so the page can say the results may grow.
+// favorite first, with the tags most common among them by category.
 func searchProfileFavorites(r *web.Request) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
@@ -432,26 +447,40 @@ func searchProfileFavorites(r *web.Request) *web.Response {
 	case "oldest":
 		order = "f.favorited_at asc nulls first, f.id asc"
 	case "posted":
+		// Favorites without a tag copy have no post date and go last.
 		order = "t.posted_at desc nulls last, f.favorited_at desc nulls last, f.id desc"
 	}
-	// Favorites without a tag copy have no post date and go last.
-	sql, args := q.matching(user.ID, "f.board, f.post_id")
-	items, err := db.Select[albumItem](r.Context(), sql+" order by "+order, args...)
+	result, err := searchItems(r.Context(), favoritesOf(user.ID), q, order)
 	if err != nil {
 		return profileBoardProblem()
+	}
+	return web.JSON(result).WithHeader("Cache-Control", "no-store")
+}
+
+// searchItems lists the posts of a set that match a search, in order, with
+// the tags most common among them by category and the boards they come
+// from. Posts whose tags Tanaka has not read yet cannot match tags or
+// ratings; Waiting counts them, so the page can say the results may grow.
+func searchItems(ctx context.Context, set itemSet, q favoriteQuery, order string) (map[string]any, error) {
+	sql, args := q.matching(set, "f.board, f.post_id")
+	items, err := db.Select[albumItem](ctx, sql+" order by "+order, args...)
+	if err != nil {
+		return nil, err
 	}
 	if items == nil {
 		items = []albumItem{}
 	}
-	waiting, err := countUnindexed(r.Context(), user.ID)
+	waiting, err := db.SelectOne[struct{ Count int64 }](ctx, "select count(*) as count from "+set.from+
+		" where "+set.where+` and not exists (select 1 from profile_post_tags t
+			where t.user_id = ? and t.board = f.board and t.post_id = f.post_id)`, append(append([]any{}, set.args...), set.userID)...)
 	if err != nil {
-		return profileBoardProblem()
+		return nil, err
 	}
 	// The tags already in the search are left out of the facets.
 	named := append(append([]string{}, q.include...), q.exclude...)
-	counts, err := countTags(r.Context(), user.ID, q, "not (tag = any(?::text[]))", []any{pgArray(named)}, 400)
+	counts, err := countTags(ctx, set, q, "not (tag = any(?::text[]))", []any{pgArray(named)}, 400)
 	if err != nil {
-		return profileBoardProblem()
+		return nil, err
 	}
 	facets := favoriteFacets{Artist: []favoriteFacet{}, Copyright: []favoriteFacet{}, Character: []favoriteFacet{}, General: []favoriteFacet{}}
 	for _, count := range counts {
@@ -464,15 +493,34 @@ func searchProfileFavorites(r *web.Request) *web.Response {
 	// Boards are counted without the board filter, so each can be turned on.
 	everywhere := q
 	everywhere.boards = nil
-	boardSQL, boardArgs := everywhere.matching(user.ID, "f.board")
-	boards, err := db.Select[boardCount](r.Context(), "select board, count(*) as count from ("+boardSQL+") b group by board order by count desc, board", boardArgs...)
+	boardSQL, boardArgs := everywhere.matching(set, "f.board")
+	boards, err := db.Select[boardCount](ctx, "select board, count(*) as count from ("+boardSQL+") b group by board order by count desc, board", boardArgs...)
 	if err != nil {
-		return profileBoardProblem()
+		return nil, err
 	}
 	if boards == nil {
 		boards = []boardCount{}
 	}
-	return web.JSON(map[string]any{"items": items, "waiting": waiting, "facets": facets, "boards": boards}).WithHeader("Cache-Control", "no-store")
+	return map[string]any{"items": items, "waiting": waiting.Count, "facets": facets, "boards": boards}, nil
+}
+
+// searchAlbum lists the posts of one of the user's albums that match a
+// search, in the album's order.
+func searchAlbum(r *web.Request) *web.Response {
+	row, failure := ownedAlbum(r)
+	if failure != nil {
+		return failure
+	}
+	q, err := parseFavoriteQuery(r)
+	if err != nil {
+		return problem(http.StatusUnprocessableEntity, err.Error())
+	}
+	user := auth.User[User](r.Context())
+	result, err := searchItems(r.Context(), albumOf(user.ID, row.ID), q, "f.id")
+	if err != nil {
+		return albumProblem(err)
+	}
+	return web.JSON(result).WithHeader("Cache-Control", "no-store")
 }
 
 type favoriteSuggestion struct {
@@ -499,7 +547,7 @@ func suggestFavoriteTags(r *web.Request) *web.Response {
 	}
 	pattern := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(typed) + "%"
 	// Tags that start with what was typed come before those that contain it.
-	counts, err := countTags(r.Context(), user.ID, q, "tag like ? and not (tag = any(?::text[]))",
+	counts, err := countTags(r.Context(), favoritesOf(user.ID), q, "tag like ? and not (tag = any(?::text[]))",
 		[]any{pattern, pgArray(append(append([]string{}, q.include...), q.exclude...))}, 200)
 	if err != nil {
 		return profileBoardProblem()
@@ -522,8 +570,9 @@ func suggestFavoriteTags(r *web.Request) *web.Response {
 	return web.JSON(suggestions).WithHeader("Cache-Control", "no-store")
 }
 
-// listUnindexedFavorites lists favorites whose tags Tanaka has not read yet,
-// newest first, for the browser to read from their boards, and counts them.
+// listUnindexedFavorites lists saved posts whose tags Tanaka has not read
+// yet, favorites first and newest first, then album posts, for the browser
+// to read from their boards, and counts them.
 func listUnindexedFavorites(r *web.Request) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
@@ -533,26 +582,28 @@ func listUnindexedFavorites(r *web.Request) *web.Response {
 	if err != nil || limit < 1 || limit > unindexedLimit {
 		limit = unindexedLimit
 	}
-	items, err := db.Select[albumItem](r.Context(), `select f.board, f.post_id from profile_favorites f
-		where f.user_id = ? and not exists (select 1 from profile_post_tags t
-			where t.user_id = f.user_id and t.board = f.board and t.post_id = f.post_id)
-		order by f.favorited_at desc nulls last, f.id desc limit ?`, user.ID, limit)
+	items, err := db.Select[albumItem](r.Context(), `select board, post_id from (`+unindexedSQL+`) u
+		order by kind, at desc nulls last, id desc limit ?`, user.ID, user.ID, user.ID, limit)
 	if err != nil {
 		return profileBoardProblem()
 	}
 	if items == nil {
 		items = []albumItem{}
 	}
-	waiting, err := countUnindexed(r.Context(), user.ID)
+	waiting, err := db.SelectOne[struct{ Count int64 }](r.Context(), "select count(*) as count from ("+unindexedSQL+") u",
+		user.ID, user.ID, user.ID)
 	if err != nil {
 		return profileBoardProblem()
 	}
-	return web.JSON(map[string]any{"items": items, "waiting": waiting}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(map[string]any{"items": items, "waiting": waiting.Count}).WithHeader("Cache-Control", "no-store")
 }
 
-func countUnindexed(ctx context.Context, userID int64) (int64, error) {
-	row, err := db.SelectOne[struct{ Count int64 }](ctx, `select count(*) as count from profile_favorites f
-		where f.user_id = ? and not exists (select 1 from profile_post_tags t
-			where t.user_id = f.user_id and t.board = f.board and t.post_id = f.post_id)`, userID)
-	return row.Count, err
-}
+// unindexedSQL lists a user's saved posts without a tag copy, once each.
+// It takes the user's ID three times.
+const unindexedSQL = `select distinct on (board, post_id) board, post_id, kind, at, id from (
+		select f.board, f.post_id, 0 as kind, f.favorited_at as at, f.id from profile_favorites f where f.user_id = ?
+		union all
+		select i.board, i.post_id, 1, null, i.id from album_items i join albums a on a.id = i.album_id where a.user_id = ?
+	) saved
+	where not exists (select 1 from profile_post_tags t where t.user_id = ? and t.board = saved.board and t.post_id = saved.post_id)
+	order by board, post_id, kind`

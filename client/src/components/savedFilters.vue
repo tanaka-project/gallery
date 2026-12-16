@@ -6,15 +6,17 @@ import { tagCategoryKey } from '@/modules/tagCategories'
 import type { FavoriteFacets, FavoriteSearch } from '@/modules/favoriteSearch'
 import clearIcon from '@/assets/search/clear.svg'
 
-// Under the Favorites title: the tags the search names, the boards the
-// favorites come from, and the tags most common among the favorites shown.
+// Under the Favorites or album title: the tags the search names, the boards
+// the posts come from, and the tags most common among the posts shown.
 // A suggested tag joins the search; a tag in the search turns to "not" on the
 // first tap and leaves on the second.
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   search: FavoriteSearch
   facets?: FavoriteFacets
   boards: { board: string; count: number }[]
-}>()
+  /** What the counts count. */
+  noun?: 'favorite' | 'post'
+}>(), { noun: 'favorite' })
 const emit = defineEmits<{ change: [search: FavoriteSearch] }>()
 
 // Characters and series first: they are what people look for in their own
@@ -95,7 +97,7 @@ function categoryOf(term: string) {
         type="button"
         class="chip"
         :class="`tag-${facet.category}`"
-        :aria-label="`Add ${displayTag(facet.tag)}, ${facet.count} ${facet.count === 1 ? 'favorite' : 'favorites'}`"
+        :aria-label="`Add ${displayTag(facet.tag)}, ${facet.count} ${facet.count === 1 ? noun : noun + 's'}`"
         @click="addTag(facet.tag)"
       >
         {{ displayTag(facet.tag) }} <span class="count">{{ facet.count }}</span>

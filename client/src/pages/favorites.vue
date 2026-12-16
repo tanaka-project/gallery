@@ -21,7 +21,7 @@ import { favoritesList, mirror } from '@/modules/accountMirror'
 import { storedPosts } from '@/modules/postCache'
 import { rememberTagCategory } from '@/modules/tagCategories'
 import {
-  favoriteSearchFrom, favoriteSearchQuery, indexFavorites, isFiltered, matchesOnDevice, searchFavorites, tagIndex,
+  favoriteSearchFrom, favoriteSearchQuery, indexSavedPosts, isFiltered, matchesOnDevice, searchFavorites, tagIndex,
   type FavoriteFacets, type FavoriteSearch, type FavoriteSearchResult
 } from '@/modules/favoriteSearch'
 import { vaultState } from '@/modules/vault'
@@ -30,7 +30,11 @@ defineOptions({ name: 'FavoritesGallery' })
 
 const route = useRoute()
 const router = useRouter()
-const search = computed(() => favoriteSearchFrom(route.query))
+// The page stays alive while a post from it is open; its search follows the
+// address only while the address is its own.
+const query = ref(route.query)
+watch(() => route.name === 'favorites' ? route.query : undefined, (next) => { if (next) query.value = next })
+const search = computed(() => favoriteSearchFrom(query.value))
 const filtered = computed(() => isFiltered(search.value))
 const searchKey = computed(() => JSON.stringify(favoriteSearchQuery(search.value)))
 const items = ref<AlbumItem[]>()
@@ -43,6 +47,8 @@ const error = ref('')
 const waiting = ref(false)
 // Offline, a search runs over the posts this device still has.
 const onDevice = ref(false)
+// Favorites whose tags Tanaka has not read yet; a search cannot find them.
+const untagged = ref(0)
 let generation = 0
 
 // Offline, or while writes wait to be sent, the list comes from this device's
@@ -63,12 +69,12 @@ async function load() {
     items.value = result.items
     facets.value = result.facets
     boardCounts.value = result.boards
-    tagIndex.waiting = result.waiting
+    untagged.value = result.waiting
     for (const category of ['artist', 'copyright', 'character', 'general'] as const) {
       const id = { artist: 1, copyright: 3, character: 4, general: 0 }[category]
       for (const facet of result.facets[category]) rememberTagCategory(facet.tag, id)
     }
-    if (result.waiting > 0) void indexFavorites()
+    if (result.waiting > 0) void indexSavedPosts()
   } catch (reason) {
     if (current !== generation) return
     if (!isNetworkFailure(reason)) error.value = reason instanceof Error ? reason.message : 'Could not load your favorites.'
@@ -137,14 +143,8 @@ watch(
         <GalleryOptions />
       </div>
     </header>
-    <FavoriteFilters v-if="items && !error" :search="search" :facets="facets" :boards="boardCounts" @change="change" />
-    <p v-if="filtered && tagIndex.waiting > 0 && !onDevice" class="notice index-notice" role="status">
-      <Loader v-if="tagIndex.running" />
-      {{ tagIndex.running
-        ? `Tanaka is still reading the tags of ${tagIndex.waiting} ${tagIndex.waiting === 1 ? 'favorite' : 'favorites'}. They join the search as she goes.`
-        : `Tanaka couldn’t read the tags of ${tagIndex.waiting} ${tagIndex.waiting === 1 ? 'favorite' : 'favorites'}, so the search may miss ${tagIndex.waiting === 1 ? 'it' : 'them'}.` }}
-      <button v-if="!tagIndex.running" type="button" class="button button-m" @click="indexFavorites">Try again</button>
-    </p>
+    <SavedFilters v-if="items && !error" :search="search" :facets="facets" :boards="boardCounts" @change="change" />
+    <UntaggedNotice v-if="filtered && untagged > 0 && !onDevice" :count="untagged" kind="favorite" />
     <p v-if="onDevice" class="notice" role="status">Offline, the search covers only favorites this device has seen recently.</p>
     <OfflineNotice v-if="waiting" :state="offlineStatus.online ? 'unreachable' : 'offline'">
       Your favorites will appear when you’re back online.
@@ -167,16 +167,3 @@ watch(
     <p v-else class="loading-state loading-state-initial" role="status"><Loader /> Loading favorites…</p>
   </section>
 </template>
-
-<style scoped>
-.index-notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  margin-block-end: var(--space-4);
-}
-
-.index-notice .button { margin: 0; }
-</style>

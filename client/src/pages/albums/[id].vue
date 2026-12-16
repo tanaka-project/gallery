@@ -6,7 +6,7 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { computed, onActivated, ref, watch } from 'vue'
+import { computed, onActivated, onDeactivated, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
@@ -15,6 +15,12 @@ import { offlineStatus } from '@/modules/offlineStatus'
 import { enqueueAlbumItem } from '@/modules/outbox'
 import { albumItemKey, albumsApi, type Album, type AlbumDetail, type AlbumItem } from '@/modules/albums'
 import { announce, useShortcuts } from '@/modules/shortcuts'
+import { storedPosts } from '@/modules/postCache'
+import { rememberTagCategory } from '@/modules/tagCategories'
+import {
+  favoriteSearchFrom, favoriteSearchQuery, indexSavedPosts, isFiltered, matchesOnDevice, searchAlbum, tagIndex,
+  type FavoriteFacets, type FavoriteSearch, type FavoriteSearchResult
+} from '@/modules/favoriteSearch'
 
 defineOptions({ name: 'AlbumGallery' })
 
@@ -130,8 +136,78 @@ function remove(item: AlbumItem) {
   return change(async (active, address) => {
     await enqueueAlbumItem(Number(albumId.value), item.board, item.postId, false)
     active.items = active.items.filter((row) => albumItemKey(row) !== albumItemKey(item))
+    if (found.value) found.value = found.value.filter((row) => albumItemKey(row) !== albumItemKey(item))
   })
 }
+
+// Searching the album: the tags, ratings and boards in the address narrow
+// it down, as on Favorites. The album keeps its own order.
+// Like the id, the search follows the address only while it is the album's.
+const query = ref(route.query)
+watch(() => route.name === 'album' ? route.query : undefined, (next) => { if (next) query.value = next })
+const search = computed(() => ({ ...favoriteSearchFrom(query.value), sort: 'newest' as const }))
+const filtered = computed(() => isFiltered(search.value))
+const searchKey = computed(() => JSON.stringify(favoriteSearchQuery(search.value)))
+const found = ref<AlbumItem[]>()
+const foundKey = ref('')
+const facets = ref<FavoriteFacets>()
+const boardCounts = ref<FavoriteSearchResult['boards']>([])
+const untagged = ref(0)
+const onDevice = ref(false)
+const shown = computed(() => filtered.value ? found.value : album.value?.items)
+let searchGeneration = 0
+
+async function runSearch() {
+  const current = ++searchGeneration
+  const active = album.value
+  if (!active) return
+  const id = Number(albumId.value)
+  // An album made offline, or any album while offline, searches the posts
+  // this device still has.
+  if (isLocalAlbum(id) || !offlineStatus.online) {
+    facets.value = undefined
+    boardCounts.value = []
+    if (!filtered.value) return
+    const posts = await storedPosts(active.items)
+    if (current !== searchGeneration) return
+    found.value = active.items.filter((item) => {
+      const post = posts.get(albumItemKey(item))
+      return post && matchesOnDevice(item.board, post, search.value)
+    })
+    foundKey.value = searchKey.value
+    onDevice.value = true
+    return
+  }
+  try {
+    const result = await searchAlbum(id, search.value)
+    if (current !== searchGeneration) return
+    onDevice.value = false
+    found.value = result.items
+    foundKey.value = searchKey.value
+    facets.value = result.facets
+    boardCounts.value = result.boards
+    untagged.value = result.waiting
+    for (const category of ['artist', 'copyright', 'character', 'general'] as const) {
+      const categoryId = { artist: 1, copyright: 3, character: 4, general: 0 }[category]
+      for (const facet of result.facets[category]) rememberTagCategory(facet.tag, categoryId)
+    }
+    if (result.waiting > 0) void indexSavedPosts()
+  } catch (reason) {
+    if (current === searchGeneration && filtered.value) error.value = (reason as Error).message
+  }
+}
+
+function changeSearch(next: FavoriteSearch) {
+  void router.push({ name: 'album', params: { id: albumId.value }, query: favoriteSearchQuery(next) })
+}
+
+let showing = true
+onActivated(() => { showing = true })
+onDeactivated(() => { showing = false })
+// Each album read, and each search, asks again; so does the end of a round
+// of reading tags, after which more posts may match.
+watch([() => album.value?.items, searchKey], () => { if (showing) void runSearch() })
+watch(() => tagIndex.running, (running, was) => { if (was && !running && showing) void runSearch() })
 </script>
 
 <template>
@@ -169,12 +245,28 @@ function remove(item: AlbumItem) {
           </div>
         </template>
       </section>
-      <AlbumItems :items="album.items" :busy="pending" empty="Tanaka brought the album. You bring the pictures!" editable @remove="remove" />
+      <SavedFilters v-if="album.items.length" :search="search" :facets="facets" :boards="boardCounts" noun="post" @change="changeSearch" />
+      <UntaggedNotice v-if="filtered && untagged > 0 && !onDevice" :count="untagged" kind="post" />
+      <p v-if="filtered && onDevice" class="notice saved-search-notice" role="status">Offline, the search covers only posts this device has seen recently.</p>
+      <AlbumItems
+        v-if="shown"
+        :key="filtered ? foundKey : 'all'"
+        :items="shown"
+        :busy="pending"
+        :empty="filtered ? 'Tanaka couldn’t find anything.' : 'Tanaka brought the album. You bring the pictures!'"
+        editable
+        @remove="remove"
+      >
+        <template v-if="filtered && search.tags.length > 1" #empty><p>Maybe one fewer tag?</p></template>
+      </AlbumItems>
+      <p v-else-if="!error" class="loading-state" role="status"><Loader /> Searching the album…</p>
     </template>
   </article>
 </template>
 
 <style scoped>
+.saved-search-notice { margin-block-end: var(--space-4); }
+
 .share {
   display: flex;
   flex-wrap: wrap;

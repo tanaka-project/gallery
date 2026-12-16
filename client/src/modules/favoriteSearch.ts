@@ -101,6 +101,11 @@ export function searchFavorites(search: FavoriteSearch) {
   return tanakaRequest<FavoriteSearchResult>('/profile/favorites/search?' + searchParams(search))
 }
 
+/** An album's posts that match a search, in the album's order; sort does not apply. */
+export function searchAlbum(id: number, search: FavoriteSearch) {
+  return tanakaRequest<FavoriteSearchResult>(`/albums/${id}/items/search?` + searchParams({ ...search, sort: 'newest' }))
+}
+
 export interface FavoriteSuggestion { value: string; category: number; count: number }
 
 /** Tags in the favorites the current search finds that contain what was typed. */
@@ -192,7 +197,7 @@ export function startTagIndex() {
 }
 
 export const tagIndex = reactive({
-  /** Favorites still without tags, as the server last counted them. */
+  /** Saved posts (favorites and album posts) still without tags, as last counted. */
   waiting: 0,
   running: false
 })
@@ -201,12 +206,12 @@ const indexBatch = 100
 let indexing: Promise<void> | undefined
 
 /**
- * Reads the posts of favorites that have no tags on the server yet, through
+ * Reads the posts of favorites and albums that have no tags on the server yet, through
  * the background lane, and sends their tags. A post its board no longer has
  * is stored without tags, so it stops waiting. One the board could not
  * answer for waits for the next round.
  */
-export function indexFavorites() {
+export function indexSavedPosts() {
   if (indexing) return indexing
   indexing = (async () => {
     const auth = useAuthStore()
