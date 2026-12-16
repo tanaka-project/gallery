@@ -98,8 +98,11 @@ N shows regions, pins the first note, then hides all notes. After arrow
 navigation N still hides all notes. A second press during loading queues
 the first note. The fading Notes button always toggles visibility directly.
 Remember visibility in the local viewer preferences across boards and reloads.
-Load each post’s own notes when visible, without carrying over the selected
-region or showing an empty-state notice on automatic loads. Danbooru requests up to 1,000 rows. The low bit of bit_flags
+Only offer the button and shortcuts on posts with notes. Danbooru’s
+last_noted_at is null without active notes. If omitted, check active notes
+before showing the button and reuse the result. Empty posts must leave
+visibility unchanged and Escape available for navigation. Never carry the
+selected region across posts. Danbooru requests up to 1,000 rows. The low bit of bit_flags
 selects embedded notes. Scale their typography from the sample width even
 on the original. Only rebuild allowed formatting as Vue nodes. Keep external
 resources, positioning and event attributes out of board markup.

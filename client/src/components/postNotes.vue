@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, watch, type CSSProperties } from 'vue'
+import { computed, ref, shallowRef, watch, type CSSProperties } from 'vue'
 import { useEventListener, useResizeObserver, useTimeoutFn } from '@vueuse/core'
 import type { Note } from 'zen-bridge'
 import type { Board } from '@/modules/boards'
@@ -20,7 +20,7 @@ const props = defineProps<{
   size?: { width: number; height: number }
 }>()
 const emit = defineEmits<{ hold: [held: boolean]; reveal: [] }>()
-const requestedHere = ref(false)
+const failed = ref(false)
 const loading = ref(false)
 const busy = computed(() => open.value && loading.value)
 type Region = Note & ReturnType<typeof noteMarkup>
@@ -38,16 +38,17 @@ function resize() {
 }
 useResizeObserver(layer, resize)
 watch(sampleWidth, resize)
-onMounted(() => emit('reveal'))
+// Boards without a presence flag need one quiet lookup before offering Notes.
+const available = computed(() => props.post.hasNotes !== false &&
+  (notes.value ? notes.value.length > 0 : props.post.hasNotes === true))
+watch(available, show => {
+  if (show) emit('reveal')
+}, { immediate: true })
 
 let firstPending = false
-function start() {
-  requestedHere.value = true
-  open.value = true
-}
 async function loadNotes() {
-  emit('reveal')
   if (notes.value || loading.value) return
+  failed.value = false
   loading.value = true
   try {
     const rows = await props.board.notes(props.post.id)
@@ -56,9 +57,9 @@ async function loadNotes() {
       .map(n => ({ ...n, ...noteMarkup(n.content, props.board.base) }))
       .sort((a, b) => a.position.y - b.position.y || b.position.x - a.position.x)
     if (firstPending && notes.value.length) choose(0)
-    emit('reveal')
+    if (available.value && open.value) emit('reveal')
   } catch {
-    notes.value = undefined
+    failed.value = true
   } finally {
     firstPending = false
     loading.value = false
@@ -108,32 +109,30 @@ function clear() {
     selected.value = -1
   }
 }
-watch(open, visible => {
-  if (visible) void loadNotes()
-  else {
+watch([open, () => props.post.hasNotes], ([visible, hasNotes]) => {
+  if (!visible || hasNotes === false) {
     firstPending = false
-    requestedHere.value = false
     clear()
   }
+  if (hasNotes === undefined || (hasNotes && visible)) void loadNotes()
 }, { immediate: true })
 function close() {
   open.value = false
 }
 function flip() {
-  if (open.value) close()
-  else start()
+  open.value = !open.value
 }
 useShortcuts({
   'post-notes': event => {
     if (event.repeat) return
-    if (!open.value) start()
+    if (!open.value) open.value = true
     else if (pinned.value || firstPending) close()
     else if (loading.value) firstPending = true
     else if (notes.value?.length) choose(0)
     else close()
   },
-  close: { when: () => open.value, run: () => pinned.value ? clear() : close() }
-})
+  close: { when: () => open.value && available.value, run: () => pinned.value ? clear() : close() }
+}, { when: () => available.value })
 
 // Keep the non-modal card attached through pinch, animated zoom and pan.
 function place() {
@@ -228,7 +227,7 @@ function region(n: Region, index: number) {
 </script>
 
 <template>
-  <div v-if="open && notes?.length" class="note-frame" :style="frame">
+  <div v-if="open && available && notes?.length" class="note-frame" :style="frame">
     <div ref="layer" class="note-bounds" :class="{ embedded }" :style="bounds">
       <div v-for="(n, i) in notes" :key="n.id" class="region" :class="{ pinned: pinned && selected === i }" :style="region(n, i)"
         role="button" tabindex="0" :aria-label="'Note ' + (i + 1)" :aria-expanded="selected === i" :aria-pressed="pinned && selected === i"
@@ -241,7 +240,7 @@ function region(n: Region, index: number) {
       </div>
     </div>
   </div>
-  <button type="button" class="button glass button-s notes-toggle"
+  <button v-if="available" type="button" class="button glass button-s notes-toggle"
     :class="{ visible: visible || busy }" :aria-busy="busy" :aria-expanded="open" data-shortcut="post-notes" :aria-keyshortcuts="ariaKeys('post-notes')"
     @pointerenter="$event.pointerType === 'mouse' && emit('hold', true)" @pointerleave="emit('hold', false)"
     @focus="($event.target as Element).matches(':focus-visible') && emit('hold', true)" @blur="emit('hold', false)" @click="flip">
@@ -263,9 +262,8 @@ function region(n: Region, index: number) {
       <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note" @click="clear">×</button>
     </div>
   </FloatingCard>
-  <div v-if="open && !loading && !notes?.length && ((requestedHere && visible) || !notes)" class="status glass glass-rim" role="status">
-    <button v-if="!notes" type="button" class="button button-quiet" @click="loadNotes">Couldn’t load notes. Retry</button>
-    <span v-else>No notes on this post.</span>
+  <div v-if="failed && post.hasNotes !== false && (open || visible)" class="status glass glass-rim" role="status">
+    <button type="button" class="button button-quiet" @click="loadNotes">Couldn’t load notes. Retry</button>
   </div>
 </template>
 

@@ -229,7 +229,7 @@ export class MoebooruBoard extends Moebooru {
   }
 }
 
-export type NotePost = Post & { embeddedNotes?: boolean }
+export type NotePost = Post & { embeddedNotes?: boolean; hasNotes?: boolean }
 
 export class DanbooruBoard extends Danbooru2 {
   constructor(base: string) {
@@ -237,12 +237,16 @@ export class DanbooruBoard extends Danbooru2 {
     const convert = this.converter.post
     this.converter.post = (data): NotePost => {
       const post = convert(data)
-      const row = data as { bit_flags?: number; media_asset?: { variants?: { url: string; width: number }[] } }
+      const row = data as { last_noted_at?: string | null; bit_flags?: number; media_asset?: { variants?: { url: string; width: number }[] } }
       const variants = row.media_asset?.variants
       const sample = Array.isArray(variants) && variants.find(v => v?.url === post.files.sample)
       if (sample && sample.width > 0) post.dimensions.sampleWidth = sample.width
       // Danbooru stores has_embedded_notes in the low bit, independent of tags.
-      return { ...post, embeddedNotes: Boolean(Number(row.bit_flags) & 1) }
+      return {
+        ...post,
+        embeddedNotes: Boolean(Number(row.bit_flags) & 1),
+        hasNotes: row.last_noted_at === undefined ? undefined : Boolean(row.last_noted_at)
+      }
     }
   }
 
