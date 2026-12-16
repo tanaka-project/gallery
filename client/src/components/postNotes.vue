@@ -184,12 +184,14 @@ const bounds = computed(() => {
   const ratio = props.size ? props.size.width / props.size.height * height! / width! : 1
   return { width: Math.min(1, ratio) * 100 + '%', height: Math.min(1, 1 / ratio) * 100 + '%' }
 })
-function region(n: Region) {
+// Keep the last cue within two seconds even on densely annotated pages.
+const cueStep = computed(() => Math.min(150, 1800 / Math.max(1, (notes.value?.length ?? 0) - 1)))
+function region(n: Region, index: number) {
   const { width, height } = props.post.dimensions
   return {
     left: n.position.x / width! * 100 + '%', top: n.position.y / height! * 100 + '%',
     width: n.dimensions.width / width! * 100 + '%', height: n.dimensions.height / height! * 100 + '%',
-    ...(embedded.value ? n.box : {})
+    ...(embedded.value ? n.box : { animationDelay: index * cueStep.value + 'ms' })
   }
 }
 </script>
@@ -197,7 +199,7 @@ function region(n: Region) {
 <template>
   <div v-if="open && notes?.length" class="note-frame" :style="frame">
     <div ref="layer" class="note-bounds" :class="{ embedded }" :style="bounds">
-      <div v-for="(n, i) in notes" :key="n.id" class="region" :style="region(n)"
+      <div v-for="(n, i) in notes" :key="n.id" class="region" :style="region(n, i)"
         role="button" tabindex="0" :aria-label="'Note ' + (i + 1)" :aria-expanded="selected === i"
         @pointerenter="hover(i, $event)" @pointerleave="dismiss.start()"
         @keydown.enter.prevent.self="choose(i)" @keydown.space.prevent.self="choose(i)"
@@ -258,6 +260,15 @@ function region(n: Region) {
   background: radial-gradient(ellipse at center, hsl(var(--neutral-light) / 28%), hsl(var(--primary-light) / 12%));
   box-shadow: inset 0 0 0 1px hsl(var(--neutral-light)), inset 0 0 0 2px hsl(var(--accent));
   transition: opacity var(--dur-glide) var(--ease-out-soft);
+}
+html:not(.reduce-motion) .note-bounds:not(.embedded) .region {
+  animation-name: note-cue;
+  animation-duration: var(--dur-spring);
+  animation-timing-function: var(--ease-out-soft);
+}
+@keyframes note-cue {
+  0%, 100% { background-color: transparent; }
+  24% { background-color: hsl(var(--primary-light) / 38%); }
 }
 .note-bounds:not(.embedded) .region:is(:hover, :focus-visible, [aria-expanded=true]) { opacity: 1; }
 .embedded .region { background: white; color: black; }
