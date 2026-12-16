@@ -113,9 +113,16 @@ Skip the cue for embedded notes and reduced motion. Hover for a preview or
 tap to pin the non-modal card. While pinned, Left/Up and Right/Down step
 between notes, even at zoom. Escape dismisses the pin and restores viewer
 keys while leaving regions visible. A second Escape hides the regions.
-Move the same card between regions and
-shrink it back into the last region on dismissal. Check fast reversals and
+Move the same card between regions and shrink it back into the last region
+on dismissal. Check fast reversals and
 dismissal mid-flight. Reduced motion skips travel and keeps the fade.
+At zoom, N opening the first note and deliberate steps can pan without
+changing scale. Leave each comfortable axis alone. When an axis needs to
+move, include up to two following regions in the travel direction if they
+fit. Prefer a card position clear of the next region. Hover and direct
+selection never reframe the image. Check two clusters of three notes at
+3.375×, rapid direction changes, grabbing a moving image and reduced motion.
+
 Check Danbooru 11089958 (embedded, rotated boxes) and 3332461 (regular,
 formatted conversation). WebKit fixtures used public note data over
 synthetic images at desktop and phone widths. Physical Safari remains open.

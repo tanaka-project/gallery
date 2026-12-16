@@ -28,7 +28,7 @@ export function bounds() {
 
 export interface Placement { x: number; y: number; side: Side; originX: number; originY: number }
 
-export function placeFor(tile: DOMRect, width: number, height: number, preference: 'touch' | 'mouse' | 'beside', gap = 10): Placement {
+export function placeFor(tile: DOMRect, width: number, height: number, preference: 'touch' | 'mouse' | 'beside', gap = 10, avoid?: DOMRect): Placement {
   const area = bounds()
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(Math.max(min, max), value))
   const centreX = clamp(tile.left + tile.width / 2 - width / 2, area.left, area.right - width)
@@ -42,7 +42,13 @@ export function placeFor(tile: DOMRect, width: number, height: number, preferenc
   // Under a finger the hand covers what lies below the tile: above comes first.
   if (preference === 'beside') options.unshift(...options.splice(2, 2).reverse())
   if (preference === 'touch') options.unshift(...options.splice(1, 1))
-  const fitting = options.find((option) => option.room >= 0)
+  const fits = options.filter(option => option.room >= 0)
+  const fitting = fits.find(option => {
+    if (!avoid) return true
+    const x = clamp(option.x, area.left, area.right - width)
+    const y = clamp(option.y, area.top, area.bottom - height)
+    return x + width <= avoid.left || x >= avoid.right || y + height <= avoid.top || y >= avoid.bottom
+  }) ?? fits[0]
   const best = fitting ?? options.reduce((a, b) => (b.room > a.room ? b : a))
   const x = clamp(best.x, area.left, area.right - width)
   const y = clamp(best.y, area.top, area.bottom - height)

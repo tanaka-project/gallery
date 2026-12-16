@@ -16,6 +16,7 @@ const props = defineProps<{
   board: Board
   post: NotePost
   frame: CSSProperties
+  projectRegions: (frame: DOMRect, regions: DOMRect[], reveal: boolean) => DOMRect[]
   visible: boolean
   size?: { width: number; height: number }
 }>()
@@ -56,7 +57,7 @@ async function loadNotes() {
       n.dimensions.width > 0 && n.dimensions.height > 0)
       .map(n => ({ ...n, ...noteMarkup(n.content, props.board.base) }))
       .sort((a, b) => a.position.y - b.position.y || b.position.x - a.position.x)
-    if (firstPending && notes.value.length) choose(0)
+    if (firstPending && notes.value.length) choose(0, 1)
     if (available.value && open.value) emit('reveal')
   } catch {
     failed.value = true
@@ -128,18 +129,37 @@ useShortcuts({
     if (!open.value) open.value = true
     else if (pinned.value || firstPending) close()
     else if (loading.value) firstPending = true
-    else if (notes.value?.length) choose(0)
+    else if (notes.value?.length) choose(0, 1)
     else close()
   },
   close: { when: () => open.value && available.value, run: () => pinned.value ? clear() : close() }
 }, { when: () => available.value })
 
 // Keep the non-modal card attached through pinch, animated zoom and pan.
+let direction = 0
+let reveal = false
 function place() {
   const box = card.value
   const anchor = layer.value?.children[selected.value]
-  if (!box || !anchor) return
-  const pos = placeFor(anchor.getBoundingClientRect(), box.offsetWidth, box.offsetHeight, 'beside')
+  const frame = layer.value?.parentElement
+  if (!box || !anchor || !frame) return
+  const regions = [anchor.getBoundingClientRect()]
+  if (direction) {
+    for (let distance = 1; distance <= 2; distance++) {
+      const next = layer.value?.children[selected.value + distance * direction]
+      if (!next) break
+      regions.push(next.getBoundingClientRect())
+    }
+  }
+  if (reveal && !reduceMotion()) {
+    anchor.animate([
+      { outlineColor: 'hsl(var(--neutral-light))', outlineOffset: '4px' },
+      { outlineColor: 'hsl(var(--primary-light))', outlineOffset: '0px' }
+    ], { delay: 180, duration: 360, easing: easeOutExpo })
+  }
+  const [target, upcoming] = props.projectRegions(frame.getBoundingClientRect(), regions, reveal)
+  reveal = false
+  const pos = placeFor(target, box.offsetWidth, box.offsetHeight, 'beside', 10, upcoming)
   box.style.left = Math.round(pos.x) + 'px'
   box.style.top = Math.round(pos.y) + 'px'
   box.style.transformOrigin = pos.originX + 'px ' + pos.originY + 'px'
@@ -186,16 +206,21 @@ const dismiss = useTimeoutFn(() => { if (!pinned.value) clear() }, 200, { immedi
 function hover(i: number, event: PointerEvent) {
   if (event.pointerType !== 'mouse' || pinned.value || embedded.value) return
   dismiss.stop()
+  direction = 0
   attach(i)
 }
-function choose(i: number) {
+function choose(i: number, travel = 0) {
   if (pinned.value && selected.value === i) return clear()
   pinned.value = true
+  direction = travel
+  reveal = travel !== 0
+  const same = selected.value === i
   attach(i)
+  if (same && reveal) place()
 }
 function step(delta: number) {
   const count = notes.value!.length
-  choose((selected.value + delta + count) % count)
+  choose((selected.value + delta + count) % count, delta)
 }
 
 // Only borrow the viewer's directional keys. Letter shortcuts still step posts.

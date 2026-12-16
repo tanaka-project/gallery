@@ -136,6 +136,25 @@ export function usePinchZoom(
     offset.value = clamp({ x: offset.value.x + dx, y: offset.value.y + dy }, scale.value, box)
   }
 
+  // Project from the drawn frame into the destination transform. Repeated
+  // steps can arrive while the CSS transition is still crossing the image.
+  function projectRegions(frame: DOMRect, regions: DOMRect[], reveal: boolean) {
+    const box = base()
+    const view = visibleStage()
+    if (!zoomed.value || !box || !view || !frame.width || !frame.height || view.bottom <= view.top) return regions
+    const sx = box.width * scale.value / frame.width
+    const sy = box.height * scale.value / frame.height
+    const local = regions.map(r => new DOMRect(
+      (r.left - frame.left) * sx, (r.top - frame.top) * sy, r.width * sx, r.height * sy
+    ))
+    if (reveal && !gesturing.value) {
+      const dx = revealAxis(view.left, view.right, box.left + offset.value.x, local, 'left', 'right')
+      const dy = revealAxis(view.top, view.bottom, box.top + offset.value.y, local, 'top', 'bottom')
+      if (dx || dy) panBy(dx, dy)
+    }
+    return local.map(r => new DOMRect(box.left + offset.value.x + r.x, box.top + offset.value.y + r.y, r.width, r.height))
+  }
+
   /** Back to the fitted image. `announce` shows the dial, for a fit the user asked for. */
   function reset(announce = false) {
     scale.value = 1
@@ -179,6 +198,12 @@ export function usePinchZoom(
 
   useEventListener(image, 'pointerdown', (event: PointerEvent) => {
     if (event.pointerType === 'mouse' && (event.button !== 0 || !zoomed.value)) return
+    // A drag cancels the transform transition. Pick up an in-flight pan
+    // where it is drawn instead of jumping to the next character first.
+    if (!pointers.size && zoomed.value && image.value) {
+      const drawn = new DOMMatrixReadOnly(getComputedStyle(image.value).transform)
+      if (Math.abs(drawn.a - scale.value) < 0.0001) offset.value = { x: drawn.e, y: drawn.f }
+    }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
     if (pointers.size === 2) pinch = { distance: spread(), scale: scale.value }
@@ -247,5 +272,24 @@ export function usePinchZoom(
 
   watch(image, () => reset())
 
-  return { scale, zoomed, style, gesturing, reset, zoomTo, zoomAt, panBy, nativeScale, maxScale, focus, activity }
+  return { scale, zoomed, style, gesturing, reset, zoomTo, zoomAt, panBy, projectRegions, nativeScale, maxScale, focus, activity }
+}
+
+// Leave a comfortable axis alone. When it must move, centre the longest
+// consecutive run that fits, so the following steps can keep this framing.
+function revealAxis(start: number, end: number, origin: number, regions: DOMRect[], low: 'left' | 'top', high: 'right' | 'bottom') {
+  const margin = Math.min(64, (end - start) * 0.1)
+  const room = end - start - 2 * margin
+  let first = regions[0][low]
+  let last = regions[0][high]
+  const inset = Math.min(margin, Math.max(0, (end - start - (last - first)) / 2))
+  if (origin + first >= start + inset - 1 && origin + last <= end - inset + 1) return 0
+  for (const next of regions.slice(1)) {
+    const left = Math.min(first, next[low])
+    const right = Math.max(last, next[high])
+    if (right - left > room) break
+    first = left
+    last = right
+  }
+  return (start + end - first - last) / 2 - origin
 }

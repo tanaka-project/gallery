@@ -1348,6 +1348,7 @@ useShortcuts({
           :post="post"
           :frame="{ ...frame(post.dimensions), ...zoom.style.value }"
           :size="loadedSize"
+          :project-regions="zoom.projectRegions"
           :visible="fitVisible"
           @hold="holdFit"
           @reveal="showFit"
