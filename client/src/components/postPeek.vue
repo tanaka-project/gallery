@@ -166,6 +166,12 @@ watch(() => props.target, async (next, previous) => {
   // carries on from where the card is instead of jumping to the last size.
   const heightBefore = element.getBoundingClientRect().height
   resizing?.cancel()
+  // The old details stay behind as a copy that fades out over the new ones.
+  element.querySelectorAll('.peek-ghost').forEach((old) => old.remove())
+  const body = element.querySelector<HTMLElement>('.peek-body')
+  const ghost = body?.cloneNode(true) as HTMLElement | undefined
+  const ghostFrom = body ? Number(getComputedStyle(body).opacity) : 1
+  const ghostBox = body && { top: body.offsetTop, left: body.offsetLeft, width: body.offsetWidth }
   shown.value = next
   await nextTick()
   if (!card.value || card.value !== element || !shown.value) return
@@ -181,7 +187,15 @@ watch(() => props.target, async (next, previous) => {
   if (Math.abs(heightBefore - heightAfter) >= 1) {
     resizing = element.animate({ height: [`${heightBefore}px`, `${heightAfter}px`] }, glide)
   }
-  element.querySelector('.peek-body')?.animate({ opacity: [0.25, 1] }, { duration: 200, easing: easeOutExpo })
+  element.querySelector('.peek-body')?.animate({ opacity: [0, 1] }, { duration: 220, easing: easeOutExpo })
+  if (ghost && ghostBox) {
+    ghost.classList.add('peek-ghost')
+    ghost.setAttribute('aria-hidden', 'true')
+    Object.assign(ghost.style, { top: `${ghostBox.top}px`, left: `${ghostBox.left}px`, width: `${ghostBox.width}px` })
+    element.append(ghost)
+    const gone = () => ghost.remove()
+    ghost.animate({ opacity: [ghostFrom, 0] }, { duration: 160, easing: easeInQuad }).finished.then(gone, gone)
+  }
 })
 
 // A focused tile's card follows its tile while the page scrolls.
@@ -260,6 +274,11 @@ useEventListener(window, 'resize', follow, { passive: true })
   isolation: isolate;
   overflow: hidden;
   will-change: translate, scale, opacity;
+}
+
+.peek-ghost {
+  position: absolute;
+  pointer-events: none;
 }
 
 .peek-body {
