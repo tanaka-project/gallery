@@ -749,6 +749,18 @@ button:disabled {
   flex: none;
 }
 
+/* Stage tools share one outer size and an equal inset around size-s controls. */
+.stage-pill {
+  --stage-inset: calc((var(--size-m) - var(--size-s)) / 2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--stage-inset);
+  border-radius: calc(var(--size-s) / 2 + var(--stage-inset));
+  background: var(--fill-glass);
+  box-shadow: var(--glass-hi);
+}
+
 /* Tile actions: an icon over a short label, as on the post page */
 
 .tile-grid {

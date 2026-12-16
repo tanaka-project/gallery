@@ -1380,7 +1380,7 @@ useShortcuts({
           <div
             v-if="(image || video) && (zoomed || zoomByMouse)"
             v-show="fitVisible"
-            class="glass glass-rim zoom-controls"
+            class="glass glass-rim stage-pill zoom-controls"
             :class="{ 'below-find': noteReader?.searching && stageWidth < 540 }"
             role="group"
             aria-label="Zoom"
@@ -1591,21 +1591,12 @@ useShortcuts({
   .post-stage > img:not(.is-zoomed) { cursor: auto; }
 }
 .zoom-controls {
-  /* A glass pill around a group of size-s buttons, concentric: the gap is
-     the same on every side. */
-  --_gap: calc((var(--size-m) - var(--size-s)) / 2);
   position: absolute;
   z-index: 1;
-  top: max(0.75rem, calc(var(--safe-top) + 0.5rem));
-  right: max(0.75rem, env(safe-area-inset-right));
-  display: flex;
-  padding: var(--_gap);
-  border-radius: 999px;
-  background: var(--fill-glass);
-  box-shadow: var(--glass-hi);
+  top: max(var(--space-3), calc(var(--safe-top) + var(--space-2)));
+  right: max(var(--space-3), env(safe-area-inset-right));
 }
-.zoom-controls.below-find { translate: 0 calc(var(--size-l) + var(--space-4)); }
-.zoom-controls img { width: 1rem; height: 1rem; }
+.zoom-controls.below-find { translate: 0 calc(var(--size-m) + var(--space-3)); }
 .zoom-readout {
   min-width: 3.25rem;
   justify-content: center;

@@ -12,6 +12,9 @@ import { noMotion, reduceMotion } from '@/modules/interfaceSettings'
 import { easeInQuad, easeOutExpo } from '@/modules/motion'
 import { cardEnter, placeFor, pushes } from '@/modules/floatingCard'
 import FloatingCard from './floatingCard.vue'
+import languageIcon from '@/assets/gallery/language.svg'
+import chevronIcon from '@/assets/gallery/chevron.svg'
+import closeIcon from '@/assets/search/clear.svg'
 
 const props = defineProps<{
   board: Board
@@ -42,6 +45,7 @@ const order = computed(() => (notes.value ?? []).flatMap((note, i) =>
   !searching.value || (term.value && note.text.includes(term.value)) ? [i] : []))
 const matches = computed(() => new Set(order.value))
 const position = computed(() => order.value.indexOf(selected.value))
+const showSteps = computed(() => !searching.value && order.value.length > 1)
 const layer = ref<HTMLElement>()
 const surface = ref<InstanceType<typeof FloatingCard>>()
 const card = computed(() => surface.value?.peekElement)
@@ -320,46 +324,57 @@ function region(n: Region, index: number) {
       </div>
     </div>
   </div>
-  <div v-if="available" ref="toolbar" class="notes-tools glass glass-rim"
+  <div v-if="available" ref="toolbar" class="notes-tools glass glass-rim stage-pill"
     :class="{ visible: visible || busy || searching, finding: searching }" @touchstart.stop
     @pointerenter="$event.pointerType === 'mouse' && emit('hold', true)" @pointerleave="emit('hold', false)"
     @focusin="($event.target as Element).matches(':focus-visible') && emit('hold', true)" @focusout="emit('hold', false)">
-    <div v-if="!searching" class="button-group">
+    <template v-if="!searching">
       <button type="button" class="button button-quiet button-s notes-toggle"
         :aria-busy="busy" :aria-expanded="open" data-shortcut="post-notes" :aria-keyshortcuts="ariaKeys('post-notes')" @click="flip">
-        <Loader v-if="busy" size="0.95rem" />
-        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-          <path d="M8 18 4 22v-6a8 8 0 0 1-2-5C2 6 6 3 12 3s10 3 10 8-4 8-10 8zM8 9h8m-8 4h5"/>
-        </svg>
+        <Loader v-if="busy" size="1.25em" />
+        <img v-else :src="languageIcon" alt="">
         {{ busy ? 'Loading notes' : open ? 'Hide notes' : 'Notes' }}
       </button>
       <button ref="findButton" type="button" class="button button-quiet button-icon button-s find-notes"
         aria-label="Find in notes" data-tip="Find in notes" data-shortcut="post-find-notes" :aria-keyshortcuts="ariaKeys('post-find-notes')" @click="find">
-        <Icon name="mode-search" size="1.15rem" />
+        <Icon name="mode-search" />
       </button>
-    </div>
+    </template>
     <template v-else>
       <input ref="input" v-model="query" aria-label="Find in notes" placeholder="Find in notes" enterkeyhint="search"
         autocomplete="off" autocapitalize="off" spellcheck="false" @keydown="findKey">
-      <Loader v-if="busy" size="0.95rem" />
+      <Loader v-if="busy" size="1.25em" />
       <output v-else-if="term" aria-live="polite">{{ pinned && position >= 0 ? (position + 1) + ' / ' : '' }}{{ order.length }}</output>
-      <div class="button-group">
-        <button type="button" class="button button-quiet button-icon button-s" aria-label="Previous match" :disabled="!order.length" @click="step(-1)">↑</button>
-        <button type="button" class="button button-quiet button-icon button-s" aria-label="Next match" :disabled="!order.length" @click="step(1)">↓</button>
-        <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note search" @click="endFind">×</button>
+      <div class="find-actions">
+        <button type="button" class="button button-quiet button-icon button-s" aria-label="Previous match" :disabled="!order.length" @click="step(-1)">
+          <img class="up" :src="chevronIcon" alt="">
+        </button>
+        <button type="button" class="button button-quiet button-icon button-s" aria-label="Next match" :disabled="!order.length" @click="step(1)">
+          <img class="down" :src="chevronIcon" alt="">
+        </button>
+        <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note search" @click="endFind">
+          <img :src="closeIcon" alt="">
+        </button>
       </div>
     </template>
   </div>
   <FloatingCard v-if="current" ref="surface" peek interactive class="translation"
+    :class="{ 'text-only': !showSteps && !current.formatted }"
     @pointerenter="dismiss.stop()" @pointerleave="dismiss.start()" @touchstart.stop>
     <div class="paper" :class="{ formatted: current.formatted }" aria-live="polite" :key="current.id"><component :is="current.render" /></div>
-    <div class="button-group">
-      <template v-if="!searching && order.length > 1">
-        <button type="button" class="button button-quiet button-icon button-s" aria-label="Previous note" @click="step(-1)">←</button>
+    <div class="note-actions">
+      <template v-if="showSteps">
+        <button type="button" class="button button-quiet button-icon button-s" aria-label="Previous note" @click="step(-1)">
+          <img :src="chevronIcon" alt="">
+        </button>
         <span>{{ selected + 1 }} / {{ order.length }}</span>
-        <button type="button" class="button button-quiet button-icon button-s" aria-label="Next note" @click="step(1)">→</button>
+        <button type="button" class="button button-quiet button-icon button-s" aria-label="Next note" @click="step(1)">
+          <img class="next" :src="chevronIcon" alt="">
+        </button>
       </template>
-      <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note" @click="clear">×</button>
+      <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note" @click="clear">
+        <img :src="closeIcon" alt="">
+      </button>
     </div>
   </FloatingCard>
   <div v-if="failed && post.hasNotes !== false && (shown || visible)" class="status glass glass-rim" role="status">
@@ -430,31 +445,30 @@ html:not(.reduce-motion) .note-bounds.cue:not(.embedded) .region {
   left: max(var(--space-3), env(safe-area-inset-left));
   top: max(var(--space-3), calc(var(--safe-top) + var(--space-2)));
 }
-.notes-tools {
+.notes-tools { transition: opacity var(--dur-glide) var(--ease-out-soft); }
+.notes-tools:not(.visible, :has(:focus-visible)) { opacity: 0; pointer-events: none; }
+/* The search button takes the gap on its left for touch. The label keeps
+   its entire visible width and extends only toward the outside edge. */
+.notes-toggle::before { inset-inline-end: 0; }
+.notes-tools .button::before, .note-actions .button::before { border-radius: 0; }
+.find-actions, .note-actions {
   display: flex;
   align-items: center;
-  border-radius: 999px;
-  padding: calc((var(--size-m) - var(--size-s)) / 2);
-  background: var(--fill-glass);
-  box-shadow: var(--glass-hi);
-  transition: opacity var(--dur-glide) var(--ease-out-soft);
+  gap: var(--space-4);
 }
-.notes-tools:not(.visible, :has(:focus-visible)) { opacity: 0; pointer-events: none; }
-.notes-tools svg { margin: 0; color: hsl(var(--link)); }
-.notes-tools .button-icon { width: var(--size-l); font-size: var(--type-field); }
-.notes-tools .button-group { margin: 0; }
-/* Extend the small pill vertically to 44px without borrowing adjacent taps. */
-.notes-tools .button::before { inset-inline: 0; border-radius: 0; }
+.up { rotate: 90deg; }
+.down { rotate: -90deg; }
+.next { rotate: 180deg; }
 .finding:has(input:focus-visible) { outline: 2px solid hsl(var(--primary-light)); }
 .finding input:focus { outline: none; }
 .finding {
   box-sizing: border-box;
   width: min(22rem, 100% - var(--space-5));
-  padding-left: var(--space-4);
-  gap: var(--space-1);
+  padding-inline-start: var(--field-inset);
 }
 .finding input {
   min-width: 0;
+  min-height: var(--size-s);
   flex: 1;
   color: inherit;
   font-size: var(--type-field);
@@ -462,7 +476,12 @@ html:not(.reduce-motion) .note-bounds.cue:not(.embedded) .region {
   border: none;
   padding: 0;
 }
-.finding output { font-size: var(--type-control-s); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.finding output, .note-actions span {
+  font-size: var(--type-control-s);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .note-bounds.searching .region { pointer-events: none; animation: none; }
 .note-bounds.searching .region.dim { opacity: 0.14; }
 .note-bounds.searching .region.match {
@@ -472,27 +491,49 @@ html:not(.reduce-motion) .note-bounds.cue:not(.embedded) .region {
 .note-bounds.searching .region.match:not(.pinned) { outline: 1px solid hsl(var(--primary-light)); }
 .status {
   top: calc(var(--space-7) + var(--safe-top));
-  border-radius: var(--radius-m);
-  padding: var(--space-3);
+  border-radius: calc(var(--size-l) / 2 + var(--space-1));
+  padding: var(--space-1);
 }
 .translation {
   position: fixed;
   inset: auto;
   width: max-content;
   max-width: min(94vw, 28rem);
-  padding: var(--space-2);
+  --inset: var(--space-2);
+  padding: var(--inset);
+  border-start-start-radius: calc(var(--radius-s) + var(--inset));
+  border-start-end-radius: calc(var(--radius-s) + var(--inset));
+  border-end-start-radius: calc(var(--size-s) / 2 + var(--inset));
+  border-end-end-radius: calc(var(--size-s) / 2 + var(--inset));
 }
 .paper {
   max-height: 55svh;
   overflow: auto;
   overscroll-behavior: contain;
   border-radius: var(--radius-s);
-  padding: var(--space-2);
+  padding: var(--radius-s);
 }
 .paper.formatted {
   background: white;
   color: black;
 }
-.button-group { justify-content: center; align-items: center; margin-top: var(--space-1); }
+/* Short labels have only Close. Keep that corner centred on its button
+   and leave authored layouts their full width above the action row. */
+.translation.text-only:popover-open {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  border-radius: calc(var(--size-s) / 2 + var(--inset));
+}
+.text-only .paper {
+  min-width: 0;
+  box-sizing: border-box;
+  line-height: calc(var(--size-s) - 2 * var(--space-1));
+  padding: var(--space-1) var(--space-1) var(--space-1) calc(var(--size-s) / 2);
+}
+.note-actions { margin-top: var(--space-2); }
+.text-only .note-actions { margin-top: 0; }
+.note-actions span { flex: 1; text-align: center; }
+.note-actions .button:last-child { margin-inline-start: auto; }
 :global(.post-stage:is(.is-sliding, .is-pulling)) .note-frame { visibility: hidden; }
 </style>
