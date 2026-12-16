@@ -67,6 +67,8 @@ onDeactivated(() => closeSettings())
     bottom: calc(var(--safe-bottom) + 6rem);
     box-sizing: border-box;
     width: min(18rem, calc(100vw - 2.75rem));
+    max-height: calc(100dvh - var(--safe-bottom) - var(--safe-top, 0px) - 7rem);
+    overflow-y: auto;
     padding: 1.1rem;
     border-radius: var(--radius-m);
     background: var(--fill-glass);

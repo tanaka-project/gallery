@@ -161,8 +161,10 @@ PoolSearch above the dock so the last sort choices remain reachable.
 Keep the name field and Submit together in the pill. Check description
 expansion, wiki handoff and artist commentary through ExpandableDText.
 
-GallerySidebar shares rating visibility between Posts and Pools. PrintStack
-uses local SVG jackets, protective pages and photo backs for hidden posts.
+The Pools rating picker shares the Posts blur preference. Show and Hide
+change preview visibility immediately, never search inclusion. All four
+ratings can be hidden. Keep Off, Blur and On in post search and retain its
+last-rating safeguard. PrintStack uses local SVG jackets, protective pages and photo backs for hidden posts.
 Select paper before resolving media. Do not fetch hidden cover files or
 fade out previously visible layers. Check mixed ratings, including toggling
 B mid-turn. This applies to pool previews only. The post grid uses blur.
@@ -190,6 +192,8 @@ Pool descriptions collapse after six lines, artist commentary after three.
 Route pool references and same-board detail URLs through poolLink. Other
 hosts and pool subpages stay external. Check both board families.
 
+WebKit fixtures covered the book ribbon, card tilt, mixed ratings, reveal,
+reduced motion, picker and touch navigation at 320 and 390 px.
 Chromium fixtures covered desktop and simulated 320 and 390 px touch,
 paging, return paths, folds, blur and reduced motion. Live boards,
 signed-in albums, Safari, physical touch and performance remain open.

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { liveColumns, useGalleryLayout } from '@/modules/galleryLayout'
-import { blurredRatings, setRatingBlur } from '@/modules/preferences'
+import { blurredRatings, revealBlurred, setRatingBlur } from '@/modules/preferences'
 import { postPeekEnabled } from '@/modules/postPeek'
-import { ratingOptions } from '@/modules/searchQuery'
+import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
 
 // Thumbnail size, shape and blurred ratings for every post grid. The search
 // form also sets blur, beside leaving ratings out of the search.
-withDefaults(defineProps<{ ratings?: boolean; blurOnly?: boolean }>(), { ratings: true })
+withDefaults(defineProps<{ ratings?: boolean; poolPreviews?: boolean }>(), { ratings: true })
 const { square, columns, range, setColumns } = useGalleryLayout()
 const id = useId()
 
@@ -30,12 +30,18 @@ function live(next: number | undefined) {
 
 const shapes = [{ value: 'original', label: 'Original' }, { value: 'square', label: 'Square' }] as const
 const onOff = [{ value: false, label: 'Off' }, { value: true, label: 'On' }]
+// Pools share the blur preference, but hiding artwork never filters pools.
+const allRatings = ratingOptions.map(option => option.value)
+const visiblePreviews = computed<SearchRating[]>({
+  get: () => allRatings.filter(value => !blurredRatings.value.includes(value)),
+  set: visible => { blurredRatings.value = allRatings.filter(value => !visible.includes(value)) }
+})
 const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On' }] as const
 </script>
 
 <template>
   <div class="gallery-appearance">
-    <template v-if="!blurOnly">
+    <template v-if="!poolPreviews">
       <div class="appearance-size">
         <div class="appearance-head">
           <span :id="`${id}-size`" class="appearance-title">Thumbnails</span>
@@ -69,7 +75,14 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
         <StateSwitch v-model="postPeekEnabled" :options="onOff" :labelledby="`${id}-peek`" />
       </div>
     </template>
-    <div v-if="ratings" class="appearance-ratings" role="group" :aria-labelledby="`${id}-blur`">
+    <div v-if="poolPreviews" class="appearance-ratings">
+      <span :id="`${id}-previews`" class="appearance-title">Pool previews</span>
+      <RatingPicker v-model="visiblePreviews" visibility-only :labelledby="`${id}-previews`" />
+      <button v-if="revealBlurred" type="button" class="button button-xs" data-shortcut="reveal"
+        @click="revealBlurred = false">Showing all · Resume hiding</button>
+      <span v-else class="preview-note">Ratings hidden here are blurred in Posts.</span>
+    </div>
+    <div v-else-if="ratings" class="appearance-ratings" role="group" :aria-labelledby="`${id}-blur`">
       <span :id="`${id}-blur`" class="appearance-title">Blur previews</span>
       <div v-for="option in ratingOptions" :key="option.value" class="appearance-rating">
         <span :id="`${id}-${option.value}`">{{ option.label }}</span>
@@ -128,6 +141,11 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
 .appearance-ratings {
   display: grid;
   gap: var(--space-2);
+}
+
+.preview-note {
+  color: hsl(var(--text-muted));
+  font-size: var(--type-meta);
 }
 
 .appearance-title {

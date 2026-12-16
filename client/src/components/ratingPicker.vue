@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { blurredRatings, setRatingBlur } from '@/modules/preferences'
 import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
 
+// In visibility-only mode the model holds visible categories, including
+// an empty selection. The parent owns persistence and the picker skips blur.
 // Ratings in the search. Each rating is on (shown), blurred, or off (left out
 // of the search). Off applies on submit; blur and on are a display preference
 // and apply at once. The pill shows every rating's state by colour and a
@@ -10,38 +12,43 @@ import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
 type RatingMode = 'off' | 'blur' | 'on'
 
 const ratings = defineModel<SearchRating[]>({ required: true })
-defineProps<{ labelledby?: string }>()
+const props = defineProps<{ labelledby?: string; visibilityOnly?: boolean }>()
 
 const id = useId()
 const open = ref(false)
 const allRatings = ratingOptions.map((option) => option.value)
-const modes: { value: RatingMode; label: string }[] = [
+const modes = computed<{ value: RatingMode; label: string }[]>(() => props.visibilityOnly ? [
+  { value: 'off', label: 'Hide' },
+  { value: 'on', label: 'Show' }
+] : [
   { value: 'off', label: 'Off' },
   { value: 'blur', label: 'Blur' },
   { value: 'on', label: 'On' }
-]
+])
 const modeNames: Record<RatingMode, string> = { off: 'off', blur: 'blurred', on: 'shown' }
 const nextMode: Record<RatingMode, RatingMode> = { on: 'blur', blur: 'off', off: 'on' }
 
 function modeOf(rating: SearchRating): RatingMode {
   if (!ratings.value.includes(rating)) return 'off'
-  return blurredRatings.value.includes(rating) ? 'blur' : 'on'
+  return !props.visibilityOnly && blurredRatings.value.includes(rating) ? 'blur' : 'on'
 }
 // At least one rating stays in the search.
 function isLast(rating: SearchRating) {
-  return ratings.value.length === 1 && ratings.value[0] === rating
+  return !props.visibilityOnly && ratings.value.length === 1 && ratings.value[0] === rating
 }
 function setMode(rating: SearchRating, mode: RatingMode) {
   if (mode === 'off' && isLast(rating)) return
   ratings.value = allRatings.filter((value) => value === rating ? mode !== 'off' : ratings.value.includes(value))
-  if (mode !== 'off') setRatingBlur(rating, mode === 'blur')
+  if (!props.visibilityOnly && mode !== 'off') setRatingBlur(rating, mode === 'blur')
 }
 function stateLabel(rating: SearchRating) {
   const option = ratingOptions.find((item) => item.value === rating)!
-  return `${option.label}: ${modeNames[modeOf(rating)]}`
+  const mode = modeOf(rating)
+  return `${option.label}: ${props.visibilityOnly && mode === 'off' ? 'hidden' : modeNames[mode]}`
 }
 
 function onClick(rating: SearchRating) {
+  if (props.visibilityOnly) return setMode(rating, modeOf(rating) === 'on' ? 'off' : 'on')
   let mode = nextMode[modeOf(rating)]
   if (mode === 'off' && isLast(rating)) mode = nextMode[mode]
   setMode(rating, mode)
