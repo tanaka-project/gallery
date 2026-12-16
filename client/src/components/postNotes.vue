@@ -21,6 +21,7 @@ const props = defineProps<{
 const emit = defineEmits<{ hold: [held: boolean]; reveal: [] }>()
 const open = ref(false)
 const loading = ref(false)
+const busy = computed(() => open.value && loading.value)
 type Region = Note & ReturnType<typeof noteMarkup>
 const notes = shallowRef<Region[]>()
 const selected = ref(-1)
@@ -208,13 +209,14 @@ function region(n: Region) {
     </div>
   </div>
   <button type="button" class="button glass button-s notes-toggle"
-    :class="{ visible }" :aria-expanded="open" data-shortcut="post-notes" :aria-keyshortcuts="ariaKeys('post-notes')"
+    :class="{ visible: visible || busy }" :aria-busy="busy" :aria-expanded="open" data-shortcut="post-notes" :aria-keyshortcuts="ariaKeys('post-notes')"
     @pointerenter="$event.pointerType === 'mouse' && emit('hold', true)" @pointerleave="emit('hold', false)"
     @focus="($event.target as Element).matches(':focus-visible') && emit('hold', true)" @blur="emit('hold', false)" @click="flip">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+    <Loader v-if="busy" size="0.95rem" />
+    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
       <path d="M8 18 4 22v-6a8 8 0 0 1-2-5C2 6 6 3 12 3s10 3 10 8-4 8-10 8zM8 9h8m-8 4h5"/>
     </svg>
-    {{ open ? 'Hide notes' : 'Notes' }}
+    {{ busy ? 'Loading notes' : open ? 'Hide notes' : 'Notes' }}
   </button>
   <FloatingCard v-if="current" ref="surface" peek interactive class="translation"
     @pointerenter="dismiss.stop()" @pointerleave="dismiss.start()" @touchstart.stop>
@@ -228,9 +230,9 @@ function region(n: Region) {
       <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note" @click="clear">×</button>
     </div>
   </FloatingCard>
-  <div v-if="open && !notes?.length && (visible || loading || !notes)" class="status glass glass-rim" role="status">
-    <button v-if="!loading && !notes" type="button" class="button button-quiet" @click="start">Couldn’t load notes. Retry</button>
-    <span v-else>{{ loading ? 'Loading notes…' : 'No notes on this post.' }}</span>
+  <div v-if="open && !loading && !notes?.length && (visible || !notes)" class="status glass glass-rim" role="status">
+    <button v-if="!notes" type="button" class="button button-quiet" @click="start">Couldn’t load notes. Retry</button>
+    <span v-else>No notes on this post.</span>
   </div>
 </template>
 
@@ -285,7 +287,7 @@ function region(n: Region) {
 }
 .notes-toggle { transition: opacity var(--dur-glide) var(--ease-out-soft); }
 .notes-toggle:not(.visible, :focus-visible) { opacity: 0; pointer-events: none; }
-.notes-toggle svg { color: hsl(var(--link)); }
+.notes-toggle svg { margin: 0; color: hsl(var(--link)); }
 .status {
   top: calc(var(--space-7) + var(--safe-top));
   border-radius: var(--radius-m);
