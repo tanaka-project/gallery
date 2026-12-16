@@ -94,11 +94,18 @@ ratio, capped at original size. The sample can scale up inside this frame.
 Keep object-fit contain and account for letterboxing in the note layer.
 Different crops cannot be reconciled from dimensions alone.
 
-Notes loads active regions on demand through the current board. Danbooru
-requests up to 1,000 rows. Read bodies as plain text with line breaks.
-Only the regions follow the zoom transform. Keep the reader at UI scale.
-Check a smaller sample against its original in both directions with V,
-at fit and zoom, then tap a region, step through notes and press Escape.
+N or the fading Notes button loads active regions on demand through the
+current board. Danbooru requests up to 1,000 rows. The low bit of bit_flags
+selects embedded notes. Scale their typography from the sample width even
+on the original. Only rebuild allowed formatting as Vue nodes. Keep external
+resources, positioning and event attributes out of board markup.
+
+Regular regions follow the spotlight and briefly show on touch. Hover for
+a preview or tap to pin the non-modal floating card. Keep it at UI scale.
+Check Danbooru 11089958 (embedded, rotated boxes) and 3332461 (regular,
+formatted conversation). WebKit fixtures used public note data over
+synthetic images at desktop and phone widths. Physical Safari remains open.
+Check V in both directions at fit and zoom, N, stepping, and Escape.
 Check a new post starts closed and a cancelled swipe restores regions.
 
 ## Swiping between posts

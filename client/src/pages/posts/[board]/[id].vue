@@ -168,7 +168,6 @@ const zoomByMouse = ref(false)
 let fitTimer: ReturnType<typeof setTimeout> | undefined
 let fitHeld = false
 function showFit() {
-  if (!zoomed.value && !zoomByMouse.value) return
   fitVisible.value = true
   clearTimeout(fitTimer)
   if (!fitHeld) fitTimer = setTimeout(() => { fitVisible.value = false }, 1800)
@@ -1336,6 +1335,9 @@ useShortcuts({
           :post="post"
           :frame="{ ...frame(post.dimensions), ...zoom.style.value }"
           :size="loadedSize"
+          :visible="fitVisible"
+          @hold="holdFit"
+          @reveal="showFit"
         />
         <Transition name="dial">
           <div

@@ -229,7 +229,24 @@ export class MoebooruBoard extends Moebooru {
   }
 }
 
+export type NotePost = Post & { embeddedNotes?: boolean }
+
 export class DanbooruBoard extends Danbooru2 {
+  constructor(base: string) {
+    super(base)
+    const convert = this.converter.post
+    this.converter.post = (data): NotePost => {
+      const post = convert(data)
+      const row = data as { bit_flags?: number; media_asset?: { variants?: { url: string; width: number }[] } }
+      const variants = row.media_asset?.variants
+      const sample = Array.isArray(variants) && variants.find(v => v?.url === post.files.sample)
+      if (sample && sample.width > 0) post.dimensions.sampleWidth = sample.width
+      // Danbooru stores has_embedded_notes in the low bit, independent of tags.
+      return { ...post, embeddedNotes: Boolean(Number(row.bit_flags) & 1) }
+    }
+  }
+
+
   // The default page can cut off translations halfway through a comic.
   async postNotes(postId: number) {
     const query = new URLSearchParams({ 'search[post_id]': String(postId), 'search[is_active]': 'true', limit: '1000' })

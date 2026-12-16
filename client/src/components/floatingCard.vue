@@ -6,7 +6,7 @@ import { bounds, cardEnter, glide, placeFor, pushes, type Side } from '@/modules
 import { noMotion, reduceMotion } from '@/modules/interfaceSettings'
 import { suspended } from '@/modules/shortcuts'
 
-const props = defineProps<{ peek?: boolean }>()
+const props = defineProps<{ peek?: boolean; interactive?: boolean }>()
 const emit = defineEmits<{ dismissed: [] }>()
 const element = ref<HTMLDialogElement>()
 const peekElement = ref<HTMLElement>()
@@ -112,7 +112,7 @@ defineExpose({ element, peekElement, show, close, place, floating, closing: () =
 </script>
 
 <template>
-  <div v-if="peek" ref="peekElement" class="floating-card glass-rim" popover="manual" aria-hidden="true"><slot /></div>
+  <div v-if="peek" ref="peekElement" class="floating-card glass-rim" popover="manual" :aria-hidden="interactive ? undefined : true"><slot /></div>
   <dialog v-else ref="element" class="floating-card glass-rim" :class="floating && ['is-floating', 'from-' + side]"
     closedby="any" @cancel.prevent="close" @close="release" @click="backdrop"><slot /></dialog>
 </template>

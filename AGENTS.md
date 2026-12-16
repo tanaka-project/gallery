@@ -19,9 +19,9 @@
 - Work in the main checkout. Create a local branch from `neoslop` for each
   piece of work and commit there. Before merging, run the CI checks locally:
   `npm run typecheck` and `npm run build` in `client/`, and `go test ./...` in
-  `server/`. For ordinary work, merge into `neoslop` locally. Keep experiments,
-  research, and prototypes on their own branches. Merge them into `neoslop`
-  only when the user explicitly requests it, even after local checks pass.
+  `server/`. Keep work on its local feature branch for review and
+  tweaks. Merge into `neoslop` only when the user explicitly requests it,
+  even after local checks pass.
   Push `neoslop` only when the user wants that release, because the push builds
   and deploys it. Open a pull request or push a work branch only when the user
   asks for one, so GitHub runs no needless builds. Use a git worktree only when
