@@ -7,6 +7,13 @@ with 3rem, the post page with 1rem, and the gallery with the sticky panel's
 0.5rem. Sign-in subtracts the header from its minimum. The gradient SVG is
 fixed. Mobile keeps the pill clearance.
 
+## Profile links
+
+Desktop guests and signed-in users reach Help and About Tanaka in the
+profile flyout. Mobile Home keeps Help in the signed-in top bar and puts
+About below Pins. Guests get both links below sign-in. Keep About out of
+the Preferences section list.
+
 ## Keyboard shortcuts and focus
 
 The catalog combines defaults with per-action

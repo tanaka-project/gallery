@@ -40,6 +40,10 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
       <Auth embedded @done="uiState.close" />
     </section>
 
+    <div class="home-links">
+      <RouterLink v-if="!authStore.isLoggedIn" class="button button-quiet" to="/help" @click="uiState.close">Help</RouterLink>
+      <RouterLink class="button button-quiet" to="/about" @click="uiState.close">About Tanaka</RouterLink>
+    </div>
     <SyncSummary v-if="authStore.isLoggedIn || attention" class="home-sync" />
   </div>
 </template>
@@ -88,10 +92,15 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
   text-align: center;
 }
 
+.home-links {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
 .home-sync {
   justify-self: center;
   max-width: 26rem;
-  margin-block-start: 1.5rem;
 }
 
 .pins {

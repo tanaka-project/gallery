@@ -132,23 +132,24 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
     <Modal v-if="!hasSidebar" :active="uiState.mode == Mode.Search" :dock="[0, 0]">
       <UiPanelSearch />
     </Modal>
-    <Modal :active="uiState.mode == Mode.Account" :dock="[100, 0]" width="19rem">
-      <section v-if="authStore.isLoggedIn" class="account-popout" aria-label="Account">
-        <div class="account-popout-avatar"><Avatar /></div>
-        <h2 class="account-name grad-type">{{ authStore.username }}</h2>
-        <p v-if="authStore.user?.email" class="page-subtitle">{{ authStore.user.email }}</p>
-        <SyncSummary class="account-sync" :settings-link="false" />
-        <ProfilePreferences />
-        <div class="account-actions">
-          <RouterLink class="button button-quiet" to="/help">Help</RouterLink>
-          <button type="button" class="button button-quiet" :disabled="signingOut" @click="signOut">Sign out</button>
+    <Modal :active="uiState.mode == Mode.Account" :dock="[100, 0]" width="21rem">
+      <section class="account-popout" aria-label="Profile">
+        <div v-if="authStore.isLoggedIn" class="account-identity">
+          <div class="account-popout-avatar"><Avatar /></div>
+          <div>
+            <h2 class="account-name grad-type">{{ authStore.username }}</h2>
+            <p v-if="authStore.user?.email" class="page-subtitle">{{ authStore.user.email }}</p>
+          </div>
         </div>
-        <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
-      </section>
-      <section v-else class="account-popout" aria-label="Connection">
         <SyncSummary :settings-link="false" />
         <ProfilePreferences />
-        <RouterLink class="button button-primary button-block account-guest-signin" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
+        <RouterLink v-if="!authStore.isLoggedIn" class="button button-primary" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
+        <div class="account-actions">
+          <RouterLink class="button button-m button-quiet" to="/help">Help</RouterLink>
+          <RouterLink class="button button-m button-quiet" to="/about">About Tanaka</RouterLink>
+          <button v-if="authStore.isLoggedIn" type="button" class="button button-m button-quiet" :disabled="signingOut" @click="signOut">Sign out</button>
+        </div>
+        <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
       </section>
     </Modal>
   </header>
@@ -291,15 +292,23 @@ html.reduce-motion .header-back-leave-to {
 
 .account-popout {
   display: grid;
-  justify-items: center;
-  gap: var(--space-1);
-  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.account-identity {
+  text-align: start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
 }
 
 .account-popout-avatar {
-  width: 4.5rem;
-  height: 4.5rem;
-  margin-block-end: var(--space-2);
+  width: 3rem;
+  height: 3rem;
   border-radius: 50%;
   box-shadow: 0 0 0 4px hsl(var(--surface)), 0 0 0 6px hsl(var(--primary-light) / 50%);
 }
@@ -310,22 +319,15 @@ html.reduce-motion .header-back-leave-to {
   font-weight: 800;
 }
 
-.account-sync {
-  margin-block-start: var(--space-4);
-}
-
-.account-guest-signin {
-  margin-block-start: var(--space-3);
-}
-
-
 .account-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-  width: 100%;
-  margin-block-start: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
   padding-block-start: var(--space-3);
   border-top: 1px solid hsl(var(--line));
 }
+
+.account-actions button { margin-inline-start: auto; }
 </style>

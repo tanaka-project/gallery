@@ -299,7 +299,6 @@ watch(selected, () => {
         <Icon v-else :name="item.icon" thickness="1.6" />
         {{ item.label }}
       </RouterLink>
-      <RouterLink class="button button-quiet" to="/about">About Tanaka</RouterLink>
     </nav>
     <div v-if="!compact || selected" class="content">
       <InterfaceSettings v-if="current.hash === '#interface'" />

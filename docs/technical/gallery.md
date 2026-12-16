@@ -11,7 +11,7 @@ position when it adds cards above the viewport. Existing numbered links still
 open their requested page. Gallery-to-detail transitions retain the gallery
 and its position.
 
-Show the monochrome “To Be Continued” arrow only after a nonempty grid
+Show the monochrome “To Be Continued” arrow at the inline start only after a nonempty grid
 reaches its last page. Loading, failures and empty searches have their own
 feedback. Keep the arrow transparent with only the outline and hand lettering
 in `--line`. Its accessible name is “End of results”.

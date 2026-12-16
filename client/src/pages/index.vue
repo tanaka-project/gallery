@@ -406,7 +406,7 @@ useShortcuts({
       <div v-else-if="!ended" class="gallery-feedback">
         <button ref="loadMoreButton" type="button" class="button" @click="load('more')">Load more</button>
       </div>
-      <div v-else class="gallery-feedback">
+      <div v-else class="gallery-feedback gallery-end">
         <svg class="continued" viewBox="0 0 482 112" role="img" aria-label="End of results"
           fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 58 16 44 31 30 55 4 57 4 57 31 Q161 32 236 31.5 L390 31 Q392 60 390 85 L322 86 177 85.5 57 86 57 109 40 95Z" />
@@ -456,6 +456,7 @@ useShortcuts({
   font-size: var(--type-body);
   text-align: center;
 }
+.gallery-end { justify-items: start; padding-inline: 0; }
 .continued {
   width: min(100%, 16rem);
   color: hsl(var(--line));

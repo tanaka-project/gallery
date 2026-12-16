@@ -4,11 +4,7 @@ const ui = useUiStore()
 </script>
 
 <template>
-  <RouterLink class="button button-m preferences-link" data-tip="Preferences" data-shortcut="go-preferences" :to="{ name: 'profile/preference' }" @click="ui.close">
+  <RouterLink class="button button-block" data-tip="Preferences" data-shortcut="go-preferences" :to="{ name: 'profile/preference' }" @click="ui.close">
     <Icon name="page-preferences" size="1.15rem" /> Preferences
   </RouterLink>
 </template>
-
-<style scoped>
-.preferences-link { justify-self: center; margin-block: 0.5rem; }
-</style>
