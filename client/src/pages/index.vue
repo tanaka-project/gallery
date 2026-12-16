@@ -2,7 +2,7 @@
 name: posts
 alias: /posts
 meta:
-  title: Posts
+  title: Gallery
   nav:
     icon: page-posts
     order: 1

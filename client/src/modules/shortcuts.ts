@@ -39,7 +39,8 @@ export const defaults: ShortcutEntry[] = [
   { id: 'submit', keys: ['mod+Enter'], label: 'Submit the form', group: 'Global', keyOnly: true },
   { id: 'close', keys: ['Escape'], label: 'Close, or go back', group: 'Global', keyOnly: true },
 
-  { id: 'go-posts', keys: ['g p'], label: 'Posts', group: 'Go to' },
+  { id: 'go-gallery', keys: ['g g'], label: 'Gallery', group: 'Go to' },
+  { id: 'go-pools', keys: ['g p'], label: 'Pools', group: 'Go to' },
   { id: 'go-recents', keys: ['g r'], label: 'Recents', group: 'Go to' },
   { id: 'go-favorites', keys: ['g f'], label: 'Favorites', group: 'Go to' },
   { id: 'go-albums', keys: ['g a'], label: 'Albums', group: 'Go to' },

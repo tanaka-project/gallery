@@ -40,7 +40,9 @@ editing, IME composition, dead keys and unassigned modifiers. Preserve
 Space and Enter activation on focused controls. The browser or OS can
 intercept combinations before dispatch.
 
-A quick sequence such as `g p` should finish silently. With hints enabled,
+Go to sequences name their destination: `g g` opens the gallery (the last
+search, or the home feed) and `g p` opens pools. A quick sequence such as
+`g p` should finish silently. With hints enabled,
 show the available continuations after 400 ms without taking focus.
 Announce the hint once. Esc, a pointer press, an unmatched key or timeout
 ends the sequence. Space or the palette shortcut opens the full palette.

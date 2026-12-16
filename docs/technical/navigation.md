@@ -31,6 +31,9 @@ A kept-alive grid must not consume keys while the viewer is active. Preserve
 native editing, IME composition and unhandled modifier combinations. Check
 that a selection still copies and arrows reach a focused video.
 
+**Go to renamed (2026-12-16):** `g g` is Gallery (it was `g p`, Posts) and
+`g p` is Pools. Not yet checked in a browser.
+
 **Keys checked (2026-12-16):** the shortcuts, including f, shift+f, p, 1–9
 and shift+p, work.
 

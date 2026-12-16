@@ -117,7 +117,7 @@ const navigableRoutes = computed(() =>
         <router-link
           class="nav-link"
           :data-tip="route.name === 'posts' && onPosts ? 'Newest posts' : route.meta.title"
-          :data-shortcut="'go-' + String(route.name)"
+          :data-shortcut="route.name === 'posts' ? 'go-gallery' : 'go-' + String(route.name)"
           :to="route.path"
           @click="activate($event, route)"
           :aria-label="route.name === 'recents' ? route.meta.title : undefined"

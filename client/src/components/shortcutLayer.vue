@@ -106,7 +106,8 @@ useShortcuts({
       form.requestSubmit()
     }
   },
-  'go-posts': () => router.push(lastGallery.value ?? { name: 'posts' }),
+  'go-gallery': () => router.push(lastGallery.value ?? { name: 'posts' }),
+  'go-pools': () => router.push({ name: 'pools' }),
   'go-recents': () => router.push({ name: 'recents' }),
   'go-favorites': () => router.push({ name: 'favorites' }),
   'go-albums': () => router.push({ name: 'albums' }),
