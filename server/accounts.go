@@ -83,6 +83,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_13_000013_account_mail", Run: createAccountMail},
 	{Name: "2026_12_13_000014_email_verifications", Run: createEmailVerifications},
 	{Name: "2026_12_14_000015_registrations", Run: createRegistrations},
+	{Name: "2026_12_16_000016_drop_account_vaults", Run: dropAccountVaults},
 }
 
 type accountInput struct {

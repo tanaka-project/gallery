@@ -31,8 +31,10 @@ A kept-alive grid must not consume keys while the viewer is active. Preserve
 native editing, IME composition and unhandled modifier combinations. Check
 that a selection still copies and arrows reach a focused video.
 
-**Not yet checked:** f, shift+f, p, 1–9 and shift+p (left out to avoid writes
-to a real account and board), ⌘C image copy, a physical Czech
+**Keys checked (2026-12-16):** the shortcuts, including f, shift+f, p, 1–9
+and shift+p, work.
+
+**Not yet checked:** ⌘C image copy, a physical Czech
 keyboard, Safari and Firefox, the phone dock's ↑, iPad with a keyboard, and
 screen readers (VoiceOver, NVDA).
 

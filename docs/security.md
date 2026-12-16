@@ -274,15 +274,16 @@ Each step can be merged on its own. The checks from AGENTS.md apply to every
 step: `npm run typecheck`, `npm run build` and `go test ./...`.
 
 1. **Proxy, cookie and throttles** (F1, F2, F3). *Implemented on
-   `account-security`, verified on staging; production check open.*
+   `account-security`, verified on staging and on production (2026-12-16).*
    - `m.Proxies` for Render; `cfg.Session.Secure = SecureAlways` in production.
    - Per-account throttles for sign-in; the limiter store stays in memory.
    - Done when `curl -I` against production shows `Secure` on
      `tanaka_session`, and a test shows two clients behind one proxy have
-     separate limits. The tests pass; the production check waits for the
-     release. After it, also confirm which address Render's
-     `X-Forwarded-For` yields (Render does not document the chain, and a
-     Cloudflare edge in front of it could appear as the last entry).
+     separate limits. The tests pass. On production (2026-12-16) the cookie
+     is `Secure` and sign-in works behind Render. Which address Render's
+     `X-Forwarded-For` yields is not recorded separately (Render does not
+     document the chain, and a Cloudflare edge in front of it could appear
+     as the last entry).
 2. **Sign out other devices, lock the vault on a lost session** (F7 in part,
    F10). *Implemented on `account-security`.*
    - `credentialsChanged` (`server/sessions.go`), `GET /account/sessions`,
@@ -366,8 +367,8 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
      (`parseCreationOptionsFromJSON`, `toJSON`) and `getClientCapabilities`.
      Browsers without them (before Safari 18.4, Chrome 133, Firefox 135)
      are offered no passkeys and keep the password; no polyfill is loaded.
-6. **Vault v2** (F4). *Implemented on `account-security`; passkey checks in
-   browsers and on a phone open.*
+6. **Vault v2** (F4). *Implemented on `account-security`; passkeys opening
+   the vault checked OK (2026-12-16).*
    - `vault_wraps`, the DEK, wrappers for the password and PRF, and the v1
      migration.
    - Unlock after a passkey sign-in through PRF. Without PRF, offer a vault
@@ -486,8 +487,8 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
       the text part. Notices name the change, the time (UTC) and the device
       from the user agent, as the devices list does; no location, which would
       need a GeoIP service.
-11. **Cleanup** (F11). *Done; `account_vaults` is dropped in the next
-    release.*
+11. **Cleanup** (F11). *Done; the migration `drop_account_vaults` removes
+    the table in this release.*
     - Registration that does not reveal a taken email (once verification is
       in place).
     - Remove `account_vaults` and v1 support after migration.
@@ -517,8 +518,9 @@ step: `npm run typecheck`, `npm run build` and `go test ./...`.
     - Done 2026-12-14: the query returned 0 on production, and the v1 code
       is gone (the v1 unlock and migration in `vault.ts`, `migrateVault`,
       `PUT /profile/vault`, the `vault` field of `GET /profile/vault`).
-      `account_vaults` stays one more release, so an instance still running
-      the old code during the deploy finds it; then a migration drops it.
+      `account_vaults` stayed one more release, so an instance still running
+      the old code during the deploy found it; migration
+      `2026_12_16_000016_drop_account_vaults` drops it.
 
 ## Open questions
 
