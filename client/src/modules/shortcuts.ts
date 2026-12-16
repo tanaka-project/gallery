@@ -73,6 +73,7 @@ export const defaults: ShortcutEntry[] = [
   { id: 'post-album-index', keys: ['digit'], label: 'Add to album by number', group: 'Post', keyOnly: true },
   { id: 'post-album-remove', keys: ['shift+p'], label: 'Remove from this album', group: 'Post' },
   { id: 'post-native', keys: ['z'], label: 'Fit or full size', group: 'Post' },
+  { id: 'post-find-notes', keys: ['shift+n'], label: 'Find in notes', group: 'Post' },
   { id: 'post-notes', keys: ['n'], label: 'Show notes, open the first note, or hide notes', group: 'Post' },
   { id: 'post-original', keys: ['v'], label: 'Sample or original file', group: 'Post' },
   { id: 'post-zoom-in', keys: ['Equal'], label: 'Zoom in', group: 'Post' },

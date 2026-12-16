@@ -1381,6 +1381,7 @@ useShortcuts({
             v-if="(image || video) && (zoomed || zoomByMouse)"
             v-show="fitVisible"
             class="glass glass-rim zoom-controls"
+            :class="{ 'below-find': noteReader?.searching && stageWidth < 540 }"
             role="group"
             aria-label="Zoom"
             @pointerenter="holdFit(true)"
@@ -1603,6 +1604,7 @@ useShortcuts({
   background: var(--fill-glass);
   box-shadow: var(--glass-hi);
 }
+.zoom-controls.below-find { translate: 0 calc(var(--size-l) + var(--space-4)); }
 .zoom-controls img { width: 1rem; height: 1rem; }
 .zoom-readout {
   min-width: 3.25rem;

@@ -30,6 +30,10 @@ function styles(el: HTMLElement, box: boolean) {
   return result
 }
 
+export function noteSearchText(text: string) {
+  return text.normalize('NFKC').toLowerCase().replace(/[_\s]+/g, ' ').trim()
+}
+
 export function noteMarkup(body: string, base: string) {
   const template = document.createElement('template')
   template.innerHTML = body
@@ -58,5 +62,10 @@ export function noteMarkup(body: string, base: string) {
     })
   }
   const formatted = Boolean(template.content.querySelector('[style], font, [color]'))
-  return { formatted, box: box ? styles(box, true) : {}, render: () => children(template.content) }
+  // Read only the label, keeping word boundaries across authored line breaks.
+  const label = template.content.cloneNode(true) as DocumentFragment
+  label.querySelectorAll('style, script, iframe, object, template, svg, math').forEach(el => el.remove())
+  label.querySelectorAll('br, div, p').forEach(el => el.after(' '))
+  const text = noteSearchText(label.textContent ?? '')
+  return { formatted, text, box: box ? styles(box, true) : {}, render: () => children(template.content) }
 }

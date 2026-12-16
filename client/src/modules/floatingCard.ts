@@ -28,8 +28,9 @@ export function bounds() {
 
 export interface Placement { x: number; y: number; side: Side; originX: number; originY: number }
 
-export function placeFor(tile: DOMRect, width: number, height: number, preference: 'touch' | 'mouse' | 'beside', gap = 10, avoid?: DOMRect): Placement {
+export function placeFor(tile: DOMRect, width: number, height: number, preference: 'touch' | 'mouse' | 'beside', gap = 10, avoid?: DOMRect, below?: number): Placement {
   const area = bounds()
+  if (below !== undefined) area.top = Math.max(area.top, below + gap)
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(Math.max(min, max), value))
   const centreX = clamp(tile.left + tile.width / 2 - width / 2, area.left, area.right - width)
   const alongY = clamp(tile.top, area.top, area.bottom - height)

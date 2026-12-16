@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch, type CSSProperties } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch, type CSSProperties } from 'vue'
 import { useEventListener, useResizeObserver, useTimeoutFn } from '@vueuse/core'
 import type { Note } from 'zen-bridge'
 import type { Board } from '@/modules/boards'
@@ -7,7 +7,7 @@ import type { NotePost } from '@/modules/safebooru'
 import { ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { notesVisible as open } from '@/modules/postViewer'
 import { notePan, type usePinchZoom } from '@/modules/pinchZoom'
-import { noteMarkup } from '@/modules/noteMarkup'
+import { noteMarkup, noteSearchText } from '@/modules/noteMarkup'
 import { noMotion, reduceMotion } from '@/modules/interfaceSettings'
 import { easeInQuad, easeOutExpo } from '@/modules/motion'
 import { cardEnter, placeFor, pushes } from '@/modules/floatingCard'
@@ -24,11 +24,24 @@ const props = defineProps<{
 const emit = defineEmits<{ hold: [held: boolean]; reveal: []; stopPan: [] }>()
 const failed = ref(false)
 const loading = ref(false)
-const busy = computed(() => open.value && loading.value)
+const searching = ref(false)
+const cue = ref(true)
+const shown = computed(() => open.value || searching.value)
+const busy = computed(() => shown.value && loading.value)
+const toolbar = ref<HTMLElement>()
+const input = ref<HTMLInputElement>()
+const findButton = ref<HTMLButtonElement>()
+const query = ref('')
+const term = computed(() => noteSearchText(query.value))
 type Region = Note & ReturnType<typeof noteMarkup>
 const notes = shallowRef<Region[]>()
 const selected = ref(-1)
 const current = computed(() => notes.value?.[selected.value])
+// Keep original indices so filtering never moves or recreates regions.
+const order = computed(() => (notes.value ?? []).flatMap((note, i) =>
+  !searching.value || (term.value && note.text.includes(term.value)) ? [i] : []))
+const matches = computed(() => new Set(order.value))
+const position = computed(() => order.value.indexOf(selected.value))
 const layer = ref<HTMLElement>()
 const surface = ref<InstanceType<typeof FloatingCard>>()
 const card = computed(() => surface.value?.peekElement)
@@ -45,6 +58,10 @@ const available = computed(() => props.post.hasNotes !== false &&
   (notes.value ? notes.value.length > 0 : props.post.hasNotes === true))
 watch(available, show => {
   if (show) emit('reveal')
+  else {
+    searching.value = false
+    query.value = ''
+  }
 }, { immediate: true })
 
 let firstPending = false
@@ -59,7 +76,7 @@ async function loadNotes() {
       .map(n => ({ ...n, ...noteMarkup(n.content, props.board.base) }))
       .sort((a, b) => a.position.y - b.position.y || b.position.x - a.position.x)
     if (firstPending && notes.value.length) choose(0, 1)
-    if (available.value && open.value) emit('reveal')
+    if (available.value && shown.value) emit('reveal')
   } catch {
     failed.value = true
   } finally {
@@ -70,7 +87,7 @@ async function loadNotes() {
 const pinned = ref(false)
 useEventListener(document, 'pointerdown', event => {
   if (!current.value || !(event.target instanceof Node)) return
-  if (!card.value?.contains(event.target) && !layer.value?.contains(event.target)) clear()
+  if (!toolbar.value?.contains(event.target) && !card.value?.contains(event.target) && !layer.value?.contains(event.target)) clear()
 }, { capture: true })
 // Sample the moving card before changing its content or interrupting a flight.
 function snapshot(box: HTMLElement) {
@@ -112,13 +129,39 @@ function clear() {
     selected.value = -1
   }
 }
-watch([open, () => props.post.hasNotes], ([visible, hasNotes]) => {
+watch([shown, () => props.post.hasNotes], ([visible, hasNotes]) => {
   if (!visible || hasNotes === false) {
+    cue.value = true
     firstPending = false
     clear()
   }
   if (hasNotes === undefined || (hasNotes && visible)) void loadNotes()
 }, { immediate: true })
+async function find() {
+  firstPending = false
+  clear()
+  cue.value = false
+  searching.value = true
+  await nextTick()
+  input.value?.focus({ preventScroll: true })
+  input.value?.select()
+}
+function endFind() {
+  clear()
+  searching.value = false
+  query.value = ''
+  emit('hold', false)
+  void nextTick(() => findButton.value?.focus({ preventScroll: true }))
+}
+watch(query, () => { if (current.value) clear() })
+function findKey(event: KeyboardEvent) {
+  if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return
+  if (event.key === 'Escape') endFind()
+  else if (event.key === 'Enter' || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    step(event.key === 'ArrowUp' || (event.key === 'Enter' && event.shiftKey) ? -1 : 1)
+  } else return
+  event.preventDefault()
+}
 function close() {
   open.value = false
 }
@@ -126,7 +169,9 @@ function flip() {
   open.value = !open.value
 }
 useShortcuts({
+  'post-find-notes': find,
   'post-notes': event => {
+    if (searching.value) return endFind()
     if (event.repeat) return
     if (!open.value) open.value = true
     else if (pinned.value || firstPending) close()
@@ -134,7 +179,10 @@ useShortcuts({
     else if (notes.value?.length) choose(0, 1)
     else close()
   },
-  close: { when: () => Boolean(current.value) && !exit, run: clear }
+  close: {
+    when: () => searching.value || (Boolean(current.value) && !exit),
+    run: () => searching.value ? endFind() : clear()
+  }
 }, { when: () => available.value })
 
 // Keep the non-modal card attached through pinch, animated zoom and pan.
@@ -148,12 +196,15 @@ function place() {
   const regions = [anchor.getBoundingClientRect()]
   if (direction) {
     for (let distance = 1; distance <= 2; distance++) {
-      const next = layer.value?.children[selected.value + distance * direction]
+      const index = order.value[position.value + distance * direction]
+      if (index === undefined) break
+      const next = layer.value?.children[index]
       if (!next) break
       regions.push(next.getBoundingClientRect())
     }
   }
-  const { regions: [target, upcoming], moved } = props.projectRegions(frame.getBoundingClientRect(), regions, reveal)
+  const below = searching.value ? toolbar.value?.getBoundingClientRect().bottom : undefined
+  const { regions: [target, upcoming], moved } = props.projectRegions(frame.getBoundingClientRect(), regions, reveal, below)
   if (reveal && !reduceMotion()) {
     anchor.animate([
       { outlineColor: 'hsl(var(--neutral-light))', outlineOffset: '4px' },
@@ -161,7 +212,7 @@ function place() {
     ], { delay: moved ? notePan.duration - 100 : 180, duration: 360, easing: easeOutExpo })
   }
   reveal = false
-  const pos = placeFor(target, box.offsetWidth, box.offsetHeight, 'beside', 10, upcoming)
+  const pos = placeFor(target, box.offsetWidth, box.offsetHeight, 'beside', 10, upcoming, below)
   box.style.left = Math.round(pos.x) + 'px'
   box.style.top = Math.round(pos.y) + 'px'
   box.style.transformOrigin = pos.originX + 'px ' + pos.originY + 'px'
@@ -206,13 +257,13 @@ useEventListener(() => layer.value?.parentElement, 'transitionend', place)
 watch(() => props.frame.transform, () => { if (current.value) place() }, { flush: 'post' })
 const dismiss = useTimeoutFn(() => { if (!pinned.value) clear() }, 200, { immediate: false })
 function hover(i: number, event: PointerEvent) {
-  if (event.pointerType !== 'mouse' || pinned.value || embedded.value) return
+  if (searching.value || event.pointerType !== 'mouse' || pinned.value || embedded.value) return
   dismiss.stop()
   direction = 0
   attach(i)
 }
 function choose(i: number, travel = 0) {
-  if (pinned.value && selected.value === i) return clear()
+  if (pinned.value && selected.value === i && !travel) return clear()
   pinned.value = true
   direction = travel
   reveal = travel !== 0
@@ -221,19 +272,21 @@ function choose(i: number, travel = 0) {
   if (same && reveal) place()
 }
 function step(delta: number) {
-  const count = notes.value!.length
-  choose((selected.value + delta + count) % count, delta)
+  const count = order.value.length
+  if (!count) return
+  const from = pinned.value ? position.value : (delta > 0 ? -1 : 0)
+  choose(order.value[(from + delta + count) % count], delta)
 }
 
 // Only borrow the viewer's directional keys. Letter shortcuts still step posts.
 function handleArrow(event: KeyboardEvent) {
-  if (!pinned.value) return false
+  if (!pinned.value && !searching.value) return false
   const delta = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key]
   if (!delta) return false
-  if (notes.value && notes.value.length > 1) step(delta)
+  step(delta)
   return true
 }
-defineExpose({ handleArrow })
+defineExpose({ handleArrow, searching })
 
 // Account for letterboxing if the CDN rounded the sample dimensions.
 const bounds = computed(() => {
@@ -254,9 +307,9 @@ function region(n: Region, index: number) {
 </script>
 
 <template>
-  <div v-if="open && available && notes?.length" class="note-frame" :style="frame">
-    <div ref="layer" class="note-bounds" :class="{ embedded }" :style="bounds">
-      <div v-for="(n, i) in notes" :key="n.id" class="region" :class="{ pinned: pinned && selected === i }" :style="region(n, i)"
+  <div v-if="shown && available && notes?.length" class="note-frame" :style="frame">
+    <div ref="layer" class="note-bounds" :inert="searching" :class="{ embedded, searching, cue: cue && !searching }" :style="bounds">
+      <div v-for="(n, i) in notes" :key="n.id" class="region" :class="{ pinned: pinned && selected === i, match: searching && matches.has(i), dim: searching && term && !matches.has(i) }" :style="region(n, i)"
         role="button" tabindex="0" :aria-label="'Note ' + (i + 1)" :aria-expanded="selected === i" :aria-pressed="pinned && selected === i"
         @pointerenter="hover(i, $event)" @pointerleave="dismiss.start()"
         @keydown.enter.prevent.self="choose(i)" @keydown.space.prevent.self="choose(i)"
@@ -267,29 +320,49 @@ function region(n: Region, index: number) {
       </div>
     </div>
   </div>
-  <button v-if="available" type="button" class="button glass button-s notes-toggle"
-    :class="{ visible: visible || busy }" :aria-busy="busy" :aria-expanded="open" data-shortcut="post-notes" :aria-keyshortcuts="ariaKeys('post-notes')"
+  <div v-if="available" ref="toolbar" class="notes-tools glass glass-rim"
+    :class="{ visible: visible || busy || searching, finding: searching }" @touchstart.stop
     @pointerenter="$event.pointerType === 'mouse' && emit('hold', true)" @pointerleave="emit('hold', false)"
-    @focus="($event.target as Element).matches(':focus-visible') && emit('hold', true)" @blur="emit('hold', false)" @click="flip">
-    <Loader v-if="busy" size="0.95rem" />
-    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-      <path d="M8 18 4 22v-6a8 8 0 0 1-2-5C2 6 6 3 12 3s10 3 10 8-4 8-10 8zM8 9h8m-8 4h5"/>
-    </svg>
-    {{ busy ? 'Loading notes' : open ? 'Hide notes' : 'Notes' }}
-  </button>
+    @focusin="($event.target as Element).matches(':focus-visible') && emit('hold', true)" @focusout="emit('hold', false)">
+    <div v-if="!searching" class="button-group">
+      <button type="button" class="button button-quiet button-s notes-toggle"
+        :aria-busy="busy" :aria-expanded="open" data-shortcut="post-notes" :aria-keyshortcuts="ariaKeys('post-notes')" @click="flip">
+        <Loader v-if="busy" size="0.95rem" />
+        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path d="M8 18 4 22v-6a8 8 0 0 1-2-5C2 6 6 3 12 3s10 3 10 8-4 8-10 8zM8 9h8m-8 4h5"/>
+        </svg>
+        {{ busy ? 'Loading notes' : open ? 'Hide notes' : 'Notes' }}
+      </button>
+      <button ref="findButton" type="button" class="button button-quiet button-icon button-s find-notes"
+        aria-label="Find in notes" data-tip="Find in notes" data-shortcut="post-find-notes" :aria-keyshortcuts="ariaKeys('post-find-notes')" @click="find">
+        <Icon name="mode-search" size="1.15rem" />
+      </button>
+    </div>
+    <template v-else>
+      <input ref="input" v-model="query" aria-label="Find in notes" placeholder="Find in notes" enterkeyhint="search"
+        autocomplete="off" autocapitalize="off" spellcheck="false" @keydown="findKey">
+      <Loader v-if="busy" size="0.95rem" />
+      <output v-else-if="term" aria-live="polite">{{ pinned && position >= 0 ? (position + 1) + ' / ' : '' }}{{ order.length }}</output>
+      <div class="button-group">
+        <button type="button" class="button button-quiet button-icon button-s" aria-label="Previous match" :disabled="!order.length" @click="step(-1)">↑</button>
+        <button type="button" class="button button-quiet button-icon button-s" aria-label="Next match" :disabled="!order.length" @click="step(1)">↓</button>
+        <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note search" @click="endFind">×</button>
+      </div>
+    </template>
+  </div>
   <FloatingCard v-if="current" ref="surface" peek interactive class="translation"
     @pointerenter="dismiss.stop()" @pointerleave="dismiss.start()" @touchstart.stop>
     <div class="paper" :class="{ formatted: current.formatted }" aria-live="polite" :key="current.id"><component :is="current.render" /></div>
     <div class="button-group">
-      <template v-if="notes && notes.length > 1">
+      <template v-if="!searching && order.length > 1">
         <button type="button" class="button button-quiet button-icon button-s" aria-label="Previous note" @click="step(-1)">←</button>
-        <span>{{ selected + 1 }} / {{ notes.length }}</span>
+        <span>{{ selected + 1 }} / {{ order.length }}</span>
         <button type="button" class="button button-quiet button-icon button-s" aria-label="Next note" @click="step(1)">→</button>
       </template>
       <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note" @click="clear">×</button>
     </div>
   </FloatingCard>
-  <div v-if="failed && post.hasNotes !== false && (open || visible)" class="status glass glass-rim" role="status">
+  <div v-if="failed && post.hasNotes !== false && (shown || visible)" class="status glass glass-rim" role="status">
     <button type="button" class="button button-quiet" @click="loadNotes">Couldn’t load notes. Retry</button>
   </div>
 </template>
@@ -317,7 +390,7 @@ function region(n: Region, index: number) {
   box-shadow: inset 0 0 0 1px hsl(var(--neutral-light)), inset 0 0 0 2px hsl(var(--accent));
   transition: opacity var(--dur-glide) var(--ease-out-soft);
 }
-html:not(.reduce-motion) .note-bounds:not(.embedded) .region {
+html:not(.reduce-motion) .note-bounds.cue:not(.embedded) .region {
   animation-name: note-cue;
   animation-duration: calc(2 * (var(--dur-spring) + var(--dur-glide)));
   animation-timing-function: var(--ease-out-soft);
@@ -351,15 +424,52 @@ html:not(.reduce-motion) .note-bounds:not(.embedded) .region {
   text-align: center;
   pointer-events: none;
 }
-.notes-toggle, .status {
+.notes-tools, .status {
   position: absolute;
   z-index: 1;
   left: max(var(--space-3), env(safe-area-inset-left));
   top: max(var(--space-3), calc(var(--safe-top) + var(--space-2)));
 }
-.notes-toggle { transition: opacity var(--dur-glide) var(--ease-out-soft); }
-.notes-toggle:not(.visible, :focus-visible) { opacity: 0; pointer-events: none; }
-.notes-toggle svg { margin: 0; color: hsl(var(--link)); }
+.notes-tools {
+  display: flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: calc((var(--size-m) - var(--size-s)) / 2);
+  background: var(--fill-glass);
+  box-shadow: var(--glass-hi);
+  transition: opacity var(--dur-glide) var(--ease-out-soft);
+}
+.notes-tools:not(.visible, :has(:focus-visible)) { opacity: 0; pointer-events: none; }
+.notes-tools svg { margin: 0; color: hsl(var(--link)); }
+.notes-tools .button-icon { width: var(--size-l); font-size: var(--type-field); }
+.notes-tools .button-group { margin: 0; }
+/* Extend the small pill vertically to 44px without borrowing adjacent taps. */
+.notes-tools .button::before { inset-inline: 0; border-radius: 0; }
+.finding:has(input:focus-visible) { outline: 2px solid hsl(var(--primary-light)); }
+.finding input:focus { outline: none; }
+.finding {
+  box-sizing: border-box;
+  width: min(22rem, 100% - var(--space-5));
+  padding-left: var(--space-4);
+  gap: var(--space-1);
+}
+.finding input {
+  min-width: 0;
+  flex: 1;
+  color: inherit;
+  font-size: var(--type-field);
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.finding output { font-size: var(--type-control-s); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note-bounds.searching .region { pointer-events: none; animation: none; }
+.note-bounds.searching .region.dim { opacity: 0.14; }
+.note-bounds.searching .region.match {
+  opacity: 1;
+  box-shadow: inset 0 0 0 2px hsl(var(--primary-light)), 0 0 0 1px hsl(var(--accent));
+}
+.note-bounds.searching .region.match:not(.pinned) { outline: 1px solid hsl(var(--primary-light)); }
 .status {
   top: calc(var(--space-7) + var(--safe-top));
   border-radius: var(--radius-m);

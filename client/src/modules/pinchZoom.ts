@@ -143,7 +143,7 @@ export function usePinchZoom(
 
   // Project from the drawn frame into the destination transform. Repeated
   // steps can arrive while the CSS transition is still crossing the image.
-  function projectRegions(frame: DOMRect, regions: DOMRect[], reveal: boolean) {
+  function projectRegions(frame: DOMRect, regions: DOMRect[], reveal: boolean, below?: number) {
     const box = base()
     const view = visibleStage()
     if (!zoomed.value || !box || !view || !frame.width || !frame.height || view.bottom <= view.top) return { regions, moved: false }
@@ -155,7 +155,8 @@ export function usePinchZoom(
     let moved = false
     if (reveal && !gesturing.value) {
       const dx = revealAxis(view.left, view.right, box.left + offset.value.x, local, 'left', 'right')
-      const dy = revealAxis(view.top, view.bottom, box.top + offset.value.y, local, 'top', 'bottom')
+      const top = below !== undefined && below < view.bottom ? Math.max(view.top, below) : view.top
+      const dy = revealAxis(top, view.bottom, box.top + offset.value.y, local, 'top', 'bottom')
       if (dx || dy) {
         const before = offset.value
         panBy(dx, dy)

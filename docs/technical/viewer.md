@@ -107,6 +107,14 @@ selects embedded notes. Scale their typography from the sample width even
 on the original. Only rebuild allowed formatting as Vue nodes. Keep external
 resources, positioning and event attributes out of board markup.
 
+Find in notes (Shift+N) is available beside the toggle even on a single
+note. It temporarily reveals regions without changing saved visibility.
+Match decoded text locally, folding case, spaces and underscores. Typing
+only highlights matches. Enter, Shift+Enter, Up/Down and the field arrows
+step through matching regions with the usual pan and lookahead. Left/Right
+edit the query while the input has focus. Escape closes Find. Check both
+sides of the toggle/search boundary and zoom controls at 320px width.
+
 Regular regions remain visible while notes are on. Pulse their fill once
 on opening in Next order (top to bottom, rightmost first for equal tops).
 Skip the cue for embedded notes and reduced motion. Hover for a preview or
