@@ -51,7 +51,11 @@
   `APP_KEY` when moving or restarting an environment. It protects session data
   and board credentials. Use `server/.env.example` for configuration examples.
 - Follow [docs/design-system.md](docs/design-system.md) for client UI changes.
-  `/kitchen/controls` shows the real controls.
+  Look for existing icons and components in `client/src/{icons,assets,components}`
+  and `/kitchen/controls`. Reuse them before creating new ones.
+  Compare the rendered UI with related controls on desktop and mobile.
+  Check glyph and control sizes, tap areas, even insets and concentric
+  corners (outer radius = inner radius + inset).
 - Let the UI speak for itself. Skip routine subtitles, headings that repeat
   labels, and hints that narrate the obvious. Explain what users can't infer,
   especially consequences they need to know before acting. Fix avoidable

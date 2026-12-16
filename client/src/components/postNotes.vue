@@ -464,7 +464,6 @@ html:not(.reduce-motion) .note-bounds.cue:not(.embedded) .region {
 .finding {
   box-sizing: border-box;
   width: min(22rem, 100% - var(--space-5));
-  padding-inline-start: var(--field-inset);
 }
 .finding input {
   min-width: 0;
@@ -474,7 +473,10 @@ html:not(.reduce-motion) .note-bounds.cue:not(.embedded) .region {
   font-size: var(--type-field);
   background: transparent;
   border: none;
+  /* Keep the leading glyph inside the input’s own clipping edge. */
   padding: 0;
+  padding-inline-start: calc(var(--field-inset) - var(--stage-inset));
+  border-radius: 0;
 }
 .finding output, .note-actions span {
   font-size: var(--type-control-s);

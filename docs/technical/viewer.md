@@ -114,6 +114,8 @@ only highlights matches. Enter, Shift+Enter, Up/Down and the field arrows
 step through matching regions with the usual pan and lookahead. Left/Right
 edit the query while the input has focus. Escape closes Find. Check both
 sides of the toggle/search boundary and zoom controls at 320px width.
+Check that a leading `j` keeps its hook, including after scrolling back
+to the start of a long query.
 
 Regular regions remain visible while notes are on. Pulse their fill once
 on opening in Next order (top to bottom, rightmost first for equal tops).
