@@ -16,8 +16,8 @@ leaves room for layouts that are one of a kind.
 
 - **Rules (must).** Marked **R**. Code that breaks a rule is a bug.
 - **Defaults (should).** Marked **D**. Which control fits which job. A
-  component may deviate when its layout needs it, and says why in a comment
-  beside the deviation.
+  component may deviate when its layout needs it. Comment on non-obvious
+  deviations.
 - **Exceptions (named).** Listed at the end with their reason. A place that
   needs to break a rule becomes an exception here first; an unlisted
   exception is a bug.
