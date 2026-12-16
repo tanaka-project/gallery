@@ -36,12 +36,39 @@ to a real account and board), ⌘C image copy, a physical Czech
 keyboard, Safari and Firefox, the phone dock's ↑, iPad with a keyboard, and
 screen readers (VoiceOver, NVDA).
 
+**Recents history.** The desktop list and gallery share a header height.
+Below 1025px the segmented control starts on Posts and keeps separate scroll
+positions. Searches use the viewer’s ellipsis and a top-layer action list.
+Position the popover while hidden before playing the shared spring. Native
+toggle events can arrive after the first paint. Keep the timestamp available
+for the app tooltip. Edit search fills the
+existing search panel, including board and criteria. Post removal belongs
+in Edit so the target stays clear of the thumbnail lift.
+
+Select all covers the displayed records in the current view. Clearing a
+kind covers older entries beyond the latest 50 too. Both use the signed-in
+account’s activity IDs or kind through POST /activity/remove. Clear seen_at
+for pins and delete unpinned records. Leave albums and favorites alone.
+Undo is available for ten seconds. POST /activity/undo consumes a one-use
+token scoped to the account. The process keeps only its latest snapshot
+for up to 30 seconds, so a restart or another removal invalidates it.
+Restore IDs and dates for stable ordering and preserve later visits and pins.
+Check mixed selection, clearing beyond 50, and cross-account isolation with
+TestBoardAccountsAlbumsAndActivityRoundTrip.
+
 **Recents divergence meter.** Desktop clicks use the Recents page's activity
 response. Repeat clicks replay the reading. Hash ordered board/post IDs,
 searches with filters and pinned searches separately within one snapshot.
 Ignore timestamps and media availability. Empty activity reads 0.000000.
-The top 1% of the hash range gives 1.048596. Keep the digit roll random.
-Check that restoring the same records in the same order restores the reading.
+The top 1% of the hash range gives 1.048596. Navigation rolls use random
+intermediate digits. Removal uses a reversible sequence, shown in the
+desktop link or the mobile Undo bar. Undo reverses it when the same snapshot
+returns.
+
+Chromium with simulated activity and boards covered mouse, keyboard and
+phone touch controls, timestamp tooltips, switching popovers without a
+visible frame at the viewport origin, and removal and Undo. Physical Safari
+remains unverified.
 
 **Recent searches (2026-12-06).** The empty field opens the signed-in user's
 recent searches only through the history button beside the lens. This leaves
@@ -70,7 +97,8 @@ Back already runs its own transition.
 Recents refreshes on Back and on menu navigation. Let the return transition
 finish before applying the refreshed order and reading together. Check that
 a revisited tile moves to the first visual position even when the set of IDs
-is unchanged. Reuse masonry positions only for an intact ordered run.
+is unchanged. A reordered first tile must not trigger the scroll adjustment
+for a newly prepended page. Reuse masonry positions only for an intact ordered run.
 
 Keep the grid alive so its tile exists on return. Account changes invalidate
 the cache. A deactivated component's watchers still run, so guard album ID

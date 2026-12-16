@@ -1151,6 +1151,11 @@ summary::-webkit-details-marker {
 
 /* The row's link takes focus, but the row draws it: inset, in the row's
    own concentric shape. */
+.list-main.check {
+  display: flex;
+  cursor: pointer;
+}
+
 .list-main:focus-visible {
   outline: none;
 }

@@ -22,6 +22,10 @@ const recents = ref<InstanceType<typeof RecentsLabel>[]>([])
 
 // A first visit waits for the page's activity response. Repeat clicks replay it.
 let waitingForReading = false
+watch(() => uiState.meterShift, shift => {
+  if (!shift || currentRoute.name !== 'recents' || isMobile?.value || reduceMotion()) return
+  recents.value[0]?.play(shift.to, shift)
+})
 watch(() => uiState.recentsReading, reading => {
   if (reading && waitingForReading && currentRoute.name === 'recents') {
     waitingForReading = false

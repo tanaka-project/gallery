@@ -17,6 +17,7 @@ import { usePostPeek, type PeekTarget } from '@/modules/postPeek'
 
 const props = withDefaults(defineProps<{
   edgeToEdge?: boolean
+  selecting?: boolean
   pool?: { id: number; title: string }
   entries: GalleryEntry[]; gap: number; board?: string; restore?: GalleryPosition; label?: string
   /** Whether the entries begin at the start of the results, with nothing earlier to load. */
@@ -221,7 +222,9 @@ watch([layout, () => props.restore], ([next, restore], [previous]) => {
     viewport.value = { ...viewport.value, top: -grid.value.getBoundingClientRect().top }
     emit('restored')
   } else if (width.value && previous.tiles.length && next.tiles.length) {
-    const prepended = tileKey(next.tiles[0]) !== tileKey(previous.tiles[0]) && tileByKey.value.has(tileKey(previous.tiles[0]))
+    // A revisited post moving to the front of Recents isn't a new page.
+    // Anchoring the former first tile would scroll past the new first row.
+    const prepended = !previous.placement.tiles.has(tileKey(next.tiles[0])) && tileByKey.value.has(tileKey(previous.tiles[0]))
     const resized = top > 0 && (next.columns.length !== previous.columns.length || next.tiles[0].height !== previous.tiles[0].height)
     const anchor = (prepended || resized) && (visibleTiles(previous.columns, Math.max(0, top), Math.max(0, top) + 60)[0] ?? previous.tiles[0])
     const after = anchor && tileByKey.value.get(tileKey(anchor))
@@ -958,6 +961,7 @@ function describe(tile: Tile) {
     >
       <Post
         :data="tile.post"
+        :inert="selecting"
         :crop="square"
         :to="postLocation(tile)"
         :fidelity="Fidelity.Sample"

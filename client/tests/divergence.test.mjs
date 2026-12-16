@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { divergence } from '../src/modules/divergence.ts'
+import { divergence, shiftFrame } from '../src/modules/divergence.ts'
 
 const empty = { posts: [], searches: [], pinned: [] }
 const post = { board: 'danbooru', postId: 1 }
@@ -24,4 +24,15 @@ test('the same ordered content restores the reading regardless of dates', () => 
     searches: [{ width: 800, tags: 'sky', board: 'all' }],
     pinned: [{ ...search, pinnedAt: '2026-12-15' }]
   }), reading)
+})
+
+test('Undo plays the same digits backwards including both endpoints', () => {
+  const from = '1048596'
+  const to = '0000000'
+  const frames = Array.from({ length: 13 }, (_, tick) => shiftFrame({ from, to, reverse: false }, tick))
+  assert.equal(frames[0], from)
+  assert.equal(frames[12], to)
+  for (const [tick, frame] of frames.reverse().entries()) {
+    assert.equal(shiftFrame({ from: to, to: from, reverse: true }, tick), frame)
+  }
 })

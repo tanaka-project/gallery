@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"go.laravel.com/auth"
@@ -26,12 +27,14 @@ type activityItem struct {
 }
 
 type activityRow struct {
+	ID       int64
 	Payload  string
 	SeenAt   *time.Time
 	PinnedAt *time.Time
 }
 
 type activityEntry struct {
+	ID int64 `json:"id"`
 	activityItem
 	SeenAt   *time.Time `json:"seenAt,omitempty"`
 	PinnedAt *time.Time `json:"pinnedAt,omitempty"`
@@ -56,6 +59,8 @@ func registerActivityRoutes(route *routing.Router) {
 	activity.Get("", listActivity)
 	activity.Post("", recordActivity)
 	activity.Put("/pin", pinSearch)
+	activity.Post("/remove", removeActivity)
+	activity.Post("/undo", undoActivity)
 }
 
 func listActivity(r *web.Request) *web.Response {
@@ -72,13 +77,13 @@ func listActivity(r *web.Request) *web.Response {
 		{"posts", "kind = 'post' and seen_at is not null order by seen_at desc, id desc limit 50"},
 		{"pinned", "pinned_at is not null order by pinned_at desc, id desc"},
 	} {
-		rows, err := db.Select[activityRow](r.Context(), "select payload, seen_at, pinned_at from gallery_activity where user_id = ? and "+group.sql, user.ID)
+		rows, err := db.Select[activityRow](r.Context(), "select id, payload, seen_at, pinned_at from gallery_activity where user_id = ? and "+group.sql, user.ID)
 		if err != nil {
 			return activityProblem()
 		}
 		entries := make([]activityEntry, 0, len(rows))
 		for _, row := range rows {
-			entry := activityEntry{SeenAt: row.SeenAt, PinnedAt: row.PinnedAt}
+			entry := activityEntry{ID: row.ID, SeenAt: row.SeenAt, PinnedAt: row.PinnedAt}
 			if err := json.Unmarshal([]byte(row.Payload), &entry.activityItem); err != nil {
 				return activityProblem()
 			}
@@ -202,4 +207,99 @@ func pinSearch(r *web.Request) *web.Response {
 
 func activityProblem() *web.Response {
 	return problem(http.StatusInternalServerError, "Could not load or update your activity.")
+}
+
+// Keep one short-lived undo per account in this process. No history payloads
+// go into cookies, client storage or a persistent trash table.
+type removedHistory struct {
+	token string
+	rows  string
+}
+
+var historyUndo sync.Map
+
+func removeActivity(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
+	var input struct {
+		IDs   []int64 `json:"ids"`
+		Clear string  `json:"clear"`
+	}
+	if r.JSONInto(&input) != nil {
+		return problem(http.StatusBadRequest, "Choose history to remove.")
+	}
+	selection := input.Clear == "" && len(input.IDs) > 0 && len(input.IDs) <= 100
+	clearKind := (input.Clear == "search" || input.Clear == "post") && len(input.IDs) == 0
+	if !selection && !clearKind {
+		return problem(http.StatusBadRequest, "Choose history to remove.")
+	}
+	ids, _ := json.Marshal(input.IDs)
+	where := "id in (select jsonb_array_elements_text(?::jsonb)::bigint)"
+	arg := string(ids)
+	if input.Clear != "" {
+		where = "kind = ?"
+		arg = input.Clear
+	}
+	// The locked snapshot gives Undo the exact old order, including ties.
+	result, err := db.SelectOne[struct {
+		Rows  string
+		Total int
+	}](r.Context(), `
+ with selected as (
+   select id,kind,payload,seen_at,pinned_at from gallery_activity
+   where user_id = ? and seen_at is not null and `+where+` order by id for update
+ ), kept as (
+   update gallery_activity set seen_at = null where user_id = ?
+   and id in (select id from selected where pinned_at is not null)
+ ), removed as (
+   delete from gallery_activity where user_id = ?
+   and id in (select id from selected where pinned_at is null)
+ )
+ select coalesce(json_agg(selected)::text,'[]') as rows, count(*) as total from selected
+ `, user.ID, arg, user.ID, user.ID)
+	if err != nil {
+		return activityProblem()
+	}
+	if result.Total == 0 {
+		return problem(http.StatusConflict, "History already changed. Refresh Recents.")
+	}
+	id := user.ID
+	undo := &removedHistory{randomToken(), result.Rows}
+	historyUndo.Store(id, undo)
+	token := undo.token
+	time.AfterFunc(30*time.Second, func() {
+		if current, ok := historyUndo.Load(id); ok && current.(*removedHistory).token == token {
+			historyUndo.CompareAndDelete(id, current)
+		}
+	})
+	return web.JSON(map[string]any{"token": undo.token, "count": result.Total}).WithHeader("Cache-Control", "no-store")
+}
+
+func undoActivity(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	r.Body = http.MaxBytesReader(nil, r.Body, 1024)
+	var input struct {
+		Token string `json:"token"`
+	}
+	value, _ := historyUndo.Load(user.ID)
+	undo, _ := value.(*removedHistory)
+	if r.JSONInto(&input) != nil || undo == nil || input.Token != undo.token || !historyUndo.CompareAndDelete(user.ID, undo) {
+		return problem(http.StatusConflict, "This removal can no longer be undone.")
+	}
+	// Never overwrite a newer visit or change a pin made since removal.
+	_, err := db.Exec(r.Context(), `
+ insert into gallery_activity (id,user_id,kind,payload,seen_at)
+ select id,?,kind,payload,seen_at from json_populate_recordset(null::gallery_activity,?::json)
+ on conflict (user_id,payload) do update set seen_at=greatest(gallery_activity.seen_at,excluded.seen_at)
+ `, user.ID, undo.rows)
+	if err != nil {
+		return activityProblem()
+	}
+	return web.JSON(map[string]bool{"restored": true})
 }

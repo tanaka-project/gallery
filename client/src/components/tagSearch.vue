@@ -38,6 +38,7 @@ const input = ref('')
 const terms = ref<string[]>([])
 // While on, every tag added from the field goes in as excluded (-tag).
 const excludeNext = ref(false)
+const editing = ref<{ index: number; original: string }>()
 const sort = ref<SearchSort>('newest')
 const width = ref<number | string>('')
 const height = ref<number | string>('')
@@ -107,7 +108,7 @@ function recallSearch(index: number) {
 
 onClickOutside(inputControls, closeHistory, { ignore: [historyList] })
 
-watch(() => auth.user?.id, () => {
+watch([() => auth.user?.id, () => uiState.historyVersion], () => {
   historyGeneration++
   historyRequest = undefined
   historyLoading.value = false
@@ -162,26 +163,38 @@ const stale = computed(() => pendingKey.value !== appliedKey.value)
 const pulseFlip = ref(false)
 watch(pendingKey, () => { pulseFlip.value = !pulseFlip.value })
 
+function populate(query: Record<string, unknown>) {
+  selectedBoard.value = typeof query.board === 'string' ? query.board : defaultBoard.value?.key ?? ''
+  editing.value = undefined
+  terms.value = parseTagQuery(query.tags)
+  const filters = searchFilters(query)
+  selectedSection.value = 'tags'
+  sort.value = filters.sort
+  ratings.value = filters.ratings ? [...filters.ratings] : [...allRatings]
+  width.value = filters.width ?? ''
+  height.value = filters.height ?? ''
+  clearInput()
+  excludeNext.value = false
+  openMenu.value = undefined
+  error.value = ''
+  history.value = []
+}
+
 watch(
   () => [route.query.board, route.query.tags, route.query.sort, route.query.width, route.query.height, route.query.rating],
   () => {
-    selectedBoard.value = typeof route.query.board === 'string' ? route.query.board : defaultBoard.value?.key ?? ''
-    terms.value = parseTagQuery(route.query.tags)
-    const filters = searchFilters(route.query)
-    selectedSection.value = 'tags'
-    sort.value = filters.sort
-    ratings.value = filters.ratings ? [...filters.ratings] : [...allRatings]
-    width.value = filters.width ?? ''
-    height.value = filters.height ?? ''
-    clearInput()
-    excludeNext.value = false
-    openMenu.value = undefined
-    error.value = ''
-    history.value = []
+    populate(route.query)
     appliedKey.value = pendingKey.value
   },
   { immediate: true }
 )
+
+watch(() => uiState.searchDraft, draft => {
+  if (!draft || route.name !== 'recents' || !props.panel) return
+  populate({ ...draft })
+  uiState.searchDraft = null
+  nextTick(() => field.value?.focus())
+}, { immediate: true })
 
 watch([board, suggestionQuery, suggest], ([currentBoard, query, enabled], _, onCleanup) => {
   const controller = new AbortController()
@@ -312,7 +325,6 @@ function removeTag(term: string) {
 // the list sits under the field, up in the phone's dock, where it sits above.
 const tagFocus = ref(0)
 const termList = ref<HTMLElement>()
-const editing = ref<{ index: number; original: string }>()
 const listAbove = computed(() => Boolean(props.inputTarget))
 
 function focusTerm(index: number) {

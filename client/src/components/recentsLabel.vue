@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
 import { reduceMotion, lightingEnabled } from '@/modules/interfaceSettings'
-import { steinsGate as preset } from '@/modules/divergence'
+import { shiftFrame, steinsGate as preset, type MeterShift } from '@/modules/divergence'
 import DivergenceMeter from './divergenceMeter.vue'
 
 const value = ref(preset)
@@ -17,8 +17,9 @@ function cancel() {
   })
 }
 
-function play(target: string) {
+function play(target: string, shift?: MeterShift) {
   cancel()
+  if (shift) value.value = shift.from
   previous.value = ''
   if (reduceMotion()) {
     result.value = value.value = target
@@ -84,7 +85,7 @@ function play(target: string) {
     const tick = Math.min(12, Math.max(0, Math.floor((ms - reveal) / 90)))
     if (tick !== last) {
       previous.value = last < 0 ? '' : value.value
-      value.value = [...target].map((digit, i) => {
+      value.value = shift ? shiftFrame(shift, tick) : [...target].map((digit, i) => {
         if (tick >= 6 + i) return digit
         return (Number(value.value[i]) + 1 + Math.floor(Math.random() * 9)) % 10
       }).join('')

@@ -24,6 +24,7 @@ export interface ViewedPost {
 }
 
 interface ActivityDates {
+  id: number
   seenAt?: string
   pinnedAt?: string
 }

@@ -225,6 +225,46 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 		pinned[0].(map[string]any)["width"] != float64(900) || len(data["searches"].([]any)) != 1 || len(data["posts"].([]any)) != 2 {
 		t.Fatalf("activity after restart was incorrect: %v", data)
 	}
+	remove := activityPath + "/remove"
+	undo := activityPath + "/undo"
+	call(anonymous, "GET", accountPrefix, "", http.StatusOK)
+	call(anonymous, "POST", remove, `{"clear":"post"}`, http.StatusUnauthorized)
+	call(first, "POST", remove, `{}`, http.StatusBadRequest)
+	call(first, "POST", remove, `{"clear":"all"}`, http.StatusBadRequest)
+	ids := fmt.Sprintf(`{"ids":[%.0f,%.0f]}`, pinned[0].(map[string]any)["id"], data["posts"].([]any)[0].(map[string]any)["id"])
+	call(second, "POST", remove, ids, http.StatusConflict)
+	deleted := call(first, "POST", remove, ids, http.StatusOK)
+	left := call(first, "GET", activityPath, "", http.StatusOK)
+	if deleted["count"] != float64(2) || len(left["posts"].([]any)) != 1 || len(left["searches"].([]any)) != 0 || len(left["pinned"].([]any)) != 1 {
+		t.Fatalf("unexpected remaining history: %v", left)
+	}
+	restore := fmt.Sprintf(`{"token":%q}`, deleted["token"])
+	call(second, "POST", undo, restore, http.StatusConflict)
+	call(first, "POST", undo, restore, http.StatusOK)
+	call(first, "POST", undo, restore, http.StatusConflict)
+	before, _ := json.Marshal(data)
+	after, _ := json.Marshal(call(first, "GET", activityPath, "", http.StatusOK))
+	if !bytes.Equal(before, after) {
+		t.Fatalf("undo changed history: %s vs %s", before, after)
+	}
+	// Clear includes history older than the 50 displayed entries.
+	for i := 1; i <= 50; i++ {
+		call(first, "POST", activityPath, fmt.Sprintf(`{"kind":"post","board":"testbooru.donmai.us","postId":%d}`, i), http.StatusOK)
+	}
+	cleared := call(first, "POST", remove, `{"clear":"post"}`, http.StatusOK)
+	if cleared["count"] != float64(52) {
+		t.Fatalf("clear missed older entries: %v", cleared)
+	}
+	left = call(first, "GET", activityPath, "", http.StatusOK)
+	if len(left["posts"].([]any)) != 0 || len(left["searches"].([]any)) != 1 {
+		t.Fatalf("wrong scope: %v", left)
+	}
+	call(first, "POST", activityPath, `{"kind":"post","board":"testbooru.donmai.us","postId":1}`, http.StatusOK)
+	call(first, "POST", undo, fmt.Sprintf(`{"token":%q}`, cleared["token"]), http.StatusOK)
+	restored := call(first, "GET", activityPath, "", http.StatusOK)["posts"].([]any)
+	if len(restored) != 50 || restored[0].(map[string]any)["postId"] != float64(1) {
+		t.Fatalf("undo overwrote a newer view: %v", restored)
+	}
 	call(first, "PUT", activityPath+"/pin", unpin, http.StatusOK)
 	call(first, "PUT", favoritePath, `{"favorite":false,"secret":"test-hash"}`, http.StatusOK)
 	mu.Lock()
