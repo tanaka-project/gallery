@@ -82,7 +82,9 @@ onBeforeUnmount(reset)
   pointer-events: none;
   z-index: 4;
 }
-.print-stack:has(canvas) .print { display: none; }
+/* Only the sheets above the bottom photograph move to the canvas. */
+.series:has(canvas) .print,
+.print-stack:has(canvas) .print:has(~ .print) { display: none; }
 .print {
   pointer-events: none;
   position: absolute;

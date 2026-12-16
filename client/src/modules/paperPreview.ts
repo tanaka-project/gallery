@@ -184,7 +184,7 @@ function photograph(print: HTMLElement, image: HTMLImageElement, ratio: number, 
 
   return (ctx: Context, progress: number, direction: number) => {
     // Park the first curl farther out so the second edge remains visible.
-    const t = Math.min(1, progress) * (index === 0 ? .79 : .66)
+    const t = Math.max(0, Math.min(1, progress)) * (index === 0 ? .79 : .66)
     ctx.save()
     // Give the outer corners room when a diagonal fold reaches the rim.
     const inset = 36 * t * t * Math.abs(Math.sin(2 * direction))
@@ -210,7 +210,7 @@ export function openPreview(host: HTMLElement, prints: HTMLElement[], series: bo
   if (!images.length || images.some(image => !image.complete || !image.naturalWidth)) return
   const spread = series ? book(images) : undefined
   const ratio = 640 / host.clientWidth
-  const photos = series ? [] : prints.map((print, i) => photograph(print, images[i], ratio, i))
+  const photos = series ? [] : prints.slice(0, -1).map((print, i) => photograph(print, images[i], ratio, i))
   if (series ? !spread : photos.some(photo => !photo)) return
   const ctx = display(host)
   if (!ctx) return

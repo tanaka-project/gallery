@@ -178,3 +178,11 @@ Detach both when idle.
 Pool descriptions collapse after six lines, artist commentary after three.
 Route pool references and same-board detail URLs through poolLink. Other
 hosts and pool subpages stay external. Check both board families.
+
+Clamp each curl to [0, 1] so negative progress cannot move a waiting
+sheet. Keep the bottom print in its DOM layer throughout. Check its
+bounds on diagonal entry and reversal for two and three prints.
+
+Chromium fixtures covered desktop and simulated 320 and 390 px touch,
+paging, return paths, folds, blur and reduced motion. Live boards,
+signed-in albums, Safari, physical touch and performance remain open.
