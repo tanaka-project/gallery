@@ -257,13 +257,14 @@ watch(paletteRequest, (mode) => {
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   width: var(--size-tile);
   padding-block: var(--space-2);
 }
 .goto-caps { display: flex; gap: var(--space-1); }
 .goto-label {
   max-width: 100%;
+  margin-block-end: var(--space-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
