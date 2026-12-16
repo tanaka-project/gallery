@@ -386,7 +386,10 @@ h3.day:first-child { margin-top: 0; }
   font-size: var(--type-body);
 }
 .editing { padding-bottom: 10rem; }
-.editing .history-bar { padding-left: var(--space-2); }
+.history-bar:has(> .button:first-child) {
+  padding: var(--space-2);
+  border-radius: calc(var(--size-m) / 2 + var(--space-2));
+}
 dialog { width: min(24rem, 90vw); padding: var(--space-5); }
 dialog::backdrop { background: #0008; }
 dialog h2 { font-size: var(--type-title); margin: 0; }
