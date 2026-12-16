@@ -161,27 +161,29 @@ PoolSearch above the dock so the last sort choices remain reachable.
 Keep the name field and Submit together in the pill. Check description
 expansion, wiki handoff and artist commentary through ExpandableDText.
 
-GallerySidebar shares blur controls between Posts and Pools. Apply blur
-to every cover layer. Use small previews with fallback. Preserve normal
-touch scrolling and tap while pointer position selects preview images.
+GallerySidebar shares rating visibility between Posts and Pools. PrintStack
+uses local SVG jackets, protective pages and photo backs for hidden posts.
+Select paper before resolving media. Do not fetch hidden cover files or
+fade out previously visible layers. Check mixed ratings, including toggling
+B mid-turn. This applies to pool previews only. The post grid uses blur.
+Seed paper and poses by board and pool. Use small previews with fallback
+for visible images. Preserve normal touch scrolling and tap.
 
-PrintStack fits mixed aspect ratios inside fixed margins. Cross-origin
-images can taint the canvas. Draw from existing images without readback
-or export. Reset on rating visibility changes. Use static swaps for
-reduced motion or missing canvas support. Stop the spring at rest.
+Series open on mouse entry, then turn right to left. Use the same jacket
+in the DOM and canvas. Cross-origin images can taint the canvas. Draw from
+existing images without readback or export. Reset on visibility changes.
+Use static swaps for reduced motion or missing canvas support. Stop the
+spring at rest. Two displays allow one book to close while another opens.
 
-Lock the inward direction on pointer entry and project travel onto it
-to avoid flipping prints on lateral motion. Seed poses by board and pool.
-Two displays allow an outgoing curl to close while the next opens.
-Detach both when idle.
+Collections use DOM cards. Project travel onto the entry direction to
+avoid flipping on lateral motion. Tilt the moving card around the vertical
+axis and shift the stack only as needed for clearance. Check that the card
+clears the stack at both depth changes, including landscape cards, diagonal
+entry and reversal with two or three images.
 
 Pool descriptions collapse after six lines, artist commentary after three.
 Route pool references and same-board detail URLs through poolLink. Other
 hosts and pool subpages stay external. Check both board families.
-
-Clamp each curl to [0, 1] so negative progress cannot move a waiting
-sheet. Keep the bottom print in its DOM layer throughout. Check its
-bounds on diagonal entry and reversal for two and three prints.
 
 Chromium fixtures covered desktop and simulated 320 and 390 px touch,
 paging, return paths, folds, blur and reduced motion. Live boards,

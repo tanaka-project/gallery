@@ -1,4 +1,4 @@
-import { lightingEnabled, reduceMotion } from './interfaceSettings'
+import { reduceMotion } from './interfaceSettings'
 import { openPreview } from './paperPreview'
 
 const unit = (value: number) => Math.max(0, Math.min(1, value))
@@ -50,6 +50,19 @@ export function printPose(key: string, index: number) {
 
 export function previewMotion(root: HTMLElement, series: boolean) {
   const prints = Array.from(root.querySelectorAll<HTMLElement>('.print:not(.empty)'))
+  // Measure once, before the first frame. Work in percentages of the
+  // square preview so the arc stays the same size across grid densities.
+  const poses = !series ? prints.map(print => {
+    const m = new DOMMatrixReadOnly(getComputedStyle(print).transform)
+    const unit = 100 / root.clientWidth
+    return {
+      original: print.style.transform,
+      x: m.e * unit,
+      y: m.f * unit,
+      tilt: Math.atan2(m.b, m.a),
+      halfWidth: (Math.abs(m.a) * print.offsetWidth + Math.abs(m.c) * print.offsetHeight) * unit / 2
+    }
+  }) : []
   const opening = spring(0)
   const vertical = spring(.5)
   let preview: ReturnType<typeof openPreview>
@@ -71,7 +84,10 @@ export function previewMotion(root: HTMLElement, series: boolean) {
     vertical.reset()
     preview?.close()
     preview = undefined
-    for (const print of prints) print.style.removeProperty('visibility')
+    poses.forEach(({ original }, i) => { prints[i].style.transform = original })
+    for (const print of prints) {
+      for (const prop of ['visibility', 'z-index']) print.style.removeProperty(prop)
+    }
   }
 
   function projection() {
@@ -99,20 +115,44 @@ export function previewMotion(root: HTMLElement, series: boolean) {
     amount = opening.step(goal, dt, series ? 15 : 14)
     const y = vertical.step(series && inside ? v : .5, dt, 23)
     if (!inside && opening.settled) return stop()
-    if (!reduceMotion() && !preview) {
-      preview = openPreview(root, prints, series)
-      if (preview) prints.forEach(print => print.style.removeProperty('visibility'))
+    if (!series && !reduceMotion()) {
+      if (prints.length < 2) return stop()
+      const moving = Math.min(Math.floor(amount), prints.length - 2)
+      const t = amount - moving
+      const arc = Math.sin(Math.PI * t)
+      const side = (Math.cos(angle) >= 0 ? 1 : -1) * (moving ? -1 : 1)
+      // Only nudge the resting stack if a wide or offset card would
+      // occupy the outer edge where the tilted print changes depth.
+      const edge = Math.max(...poses.map(({ x, halfWidth }, i) =>
+        i === moving ? 0 : side * x + halfWidth * (i < moving ? .78 : 1)))
+      const clearance = Math.max(0, edge - 34) * arc
+      prints.forEach((print, i) => {
+        const { x, y, tilt } = poses[i]
+        const lift = i === moving ? arc : 0
+        const progress = unit(amount - i)
+        const dx = i === moving ? x + (side * 43 - x) * lift : x - side * clearance
+        const dy = y + (i ? 7 : -7) * progress
+        // Y is perpendicular to the horizontal sweep. Apply perspective
+        // outside the seeded rotation so the entire silhouette narrows.
+        print.style.transform = `translate(${dx}cqw, ${dy}cqw) perspective(250cqw)
+          rotateY(${-side * 82 * lift}deg) rotate(${tilt + side * .21 * lift}rad) scale(${1 - .22 * progress})`
+        print.style.zIndex = String(i < Math.round(amount) ? i : 5 - i)
+      })
+    } else {
+      if (!reduceMotion() && !preview) {
+        preview = openPreview(root, prints)
+        if (preview) prints.forEach(print => print.style.removeProperty('visibility'))
+      }
+      if (reduceMotion() || !preview) {
+        if (!inside) return stop()
+        preview?.close()
+        preview = undefined
+        const index = series ? Math.min(prints.length - 1, Math.floor(u * prints.length)) : Math.round(target)
+        prints.forEach((print, i) => { print.style.visibility = i === index ? 'visible' : 'hidden' })
+        return
+      }
+      if (!preview.paint(amount, y)) return stop()
     }
-    if (reduceMotion() || !preview) {
-      if (!inside) return stop()
-      preview?.close()
-      preview = undefined
-      const index = series ? Math.min(prints.length - 1, Math.floor(u * prints.length)) : Math.round(target)
-      prints.forEach((print, i) => { print.style.visibility = i === index ? 'visible' : 'hidden' })
-      return
-    }
-    const glare = !series && lightingEnabled()
-    if (!preview.paint(amount, series ? y : angle, glare ? { u, v } : undefined)) return stop()
     if (!opening.settled || !vertical.settled) {
       last = now
       frame = requestAnimationFrame(tick)
@@ -124,6 +164,8 @@ export function previewMotion(root: HTMLElement, series: boolean) {
       const width = root.clientWidth
       if (!width || !prints.length || (!series && prints.length === 1)) return
       u = unit(event.offsetX / width)
+      // Follow the free edge from right to left.
+      if (series) u = 1 - u
       v = unit(event.offsetY / width)
       if (!inside && amount < .05) {
         angle = Math.atan2(.5 - v, .5 - u)

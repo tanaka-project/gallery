@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
+import { poolPaper } from '@/modules/poolPaper'
 import { previewMotion, printPose } from '@/modules/printMotion'
 import { publicPreview } from '@/modules/albums'
 import { blurred, mediaReferrer } from '@/modules/preferences'
@@ -9,11 +10,9 @@ import albumIcon from '@/assets/gallery/album.svg'
 // The first image is always on top. Albums already have resolved preview URLs.
 const props = defineProps<{ posts?: Post[]; previews?: string[]; series?: boolean; poolKey?: string }>()
 const failed = ref(new Set<string>())
-// Fit the picture inside its mat without forcing every print to be square.
-// The image occupies 92% of the paper width and 83% of its height.
 function mat(post: Post, index: number) {
   const { width, height } = post.dimensions
-  const aspect = width > 0 && height > 0 ? width / height * .83 / .92 : .8
+  const aspect = width > 0 && height > 0 ? width / height : .8
   const ratio = Math.min(1.8, Math.max(.54, aspect))
   return {
     transform: printPose(props.poolKey ?? String(post.id), index),
@@ -23,11 +22,19 @@ function mat(post: Post, index: number) {
 }
 
 const images = computed(() => {
-  const sources = props.previews?.map(url => ({ url, blur: false, style: undefined })) ?? props.posts?.map((post, index) => {
+  if (props.previews) return props.previews.filter(url => url && !failed.value.has(url)).slice(0, 3)
+    .map(url => ({ url, jacket: undefined, style: undefined }))
+  const paper = poolPaper(props.poolKey ?? '')
+  return (props.posts ?? []).flatMap((post, index) => {
+    const style = props.series ? undefined : mat(post, index)
+    // Select the paper before resolving media, including on fallback.
+    if (blurred(post)) {
+      return [{ url: props.series ? paper.page : paper.photo, jacket: props.series ? paper.jacket : undefined, style }]
+    }
     const preview = publicPreview(post, 'small')
-    return { url: preview && failed.value.has(preview) ? post.files.preview : preview, blur: blurred(post), style: props.series ? undefined : mat(post, index) }
-  }) ?? []
-  return sources.flatMap(({ url, blur, style }) => url && !failed.value.has(url) ? [{ url, blur, style }] : []).slice(0, 3)
+    const url = preview && failed.value.has(preview) ? post.files.preview : preview
+    return url && !failed.value.has(url) ? [{ url, jacket: undefined, style }] : []
+  }).slice(0, 3)
 })
 
 let motion: ReturnType<typeof previewMotion> | undefined
@@ -47,13 +54,15 @@ onBeforeUnmount(reset)
 </script>
 
 <template>
-  <div class="print-stack" :class="{ series, album: previews }" aria-hidden="true"
+  <div class="print-stack" :class="{ series, album: previews, cards: !series && !previews }" aria-hidden="true"
     @pointerenter="point" @pointermove="point" @pointerleave="motion?.leave()" @pointercancel="reset">
-    <TransitionGroup name="print">
-      <span v-for="image in images" :key="image.url" class="print" :style="image.style">
+    <!-- Pool rating changes must remove old images without a leave frame. -->
+    <TransitionGroup name="print" :css="!!previews">
+      <span v-for="(image, index) in images" :key="index + image.url" class="print" :style="image.style">
         <span class="photo">
           <img :src="image.url" alt="" loading="lazy" :referrerpolicy="mediaReferrer(image.url)"
-            :class="{ blurred: image.blur }" @error="failed.add(image.url)">
+            @error="failed.add(image.url)">
+          <img v-if="!index && image.jacket" class="jacket" :src="image.jacket" alt="">
         </span>
       </span>
     </TransitionGroup>
@@ -71,7 +80,6 @@ onBeforeUnmount(reset)
   container-type: inline-size;
   aspect-ratio: 1;
   width: 100%;
-  --paper: hsl(var(--neutral-light));
   --ink: var(--surface-sunken);
 }
 .print-stack :deep(canvas) {
@@ -82,55 +90,63 @@ onBeforeUnmount(reset)
   pointer-events: none;
   z-index: 4;
 }
-/* Only the sheets above the bottom photograph move to the canvas. */
-.series:has(canvas) .print,
-.print-stack:has(canvas) .print:has(~ .print) { display: none; }
+.series:has(canvas) .print { display: none; }
 .print {
   pointer-events: none;
   position: absolute;
-  inset: 12% 15%;
-  background: linear-gradient(125deg, white, var(--paper) 60%, #dedad2);
-  border-radius: 1.4%;
-  outline: 1px solid hsl(var(--ink) / 14%);
   transform: rotate(6deg) translate(5%, -2%);
   z-index: 3;
 }
-.photo { position: absolute; inset: 4% 4% 13%; overflow: hidden; }
-.photo img { width: 100%; height: 100%; object-fit: cover; }
-.photo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(132deg, #fff3, transparent 38%, transparent 76%, #fff1);
-}
-.blurred { filter: blur(10px) saturate(.8); transform: scale(1.3); }
+.photo { position: absolute; inset: 0; overflow: hidden; }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.photo .jacket { position: absolute; inset: 0; }
 .print:nth-child(2) { z-index: 2; transform: translate(-9%, 2%) rotate(-12deg); }
 .print:nth-child(3) { z-index: 1; transform: translate(6%, 5%) rotate(14deg); }
 .print:only-child { transform: rotate(3deg); }
 
-.print-stack:not(.series, .album) .print:not(.empty) {
+.cards { overflow: clip; }
+.cards .print:not(.empty) {
   inset: 0;
   margin: auto;
+  border-radius: var(--radius-s);
+  background: hsl(var(--surface-raised));
+  overflow: hidden;
+  box-shadow: 0 1cqw 2cqw hsl(var(--ink) / 32%);
 }
 
 /* Closed book and the first frame of the spread share a silhouette. */
 .series .print {
   inset: 12.4% 22.35%;
-  border-radius: 1% 2% 2% 1%;
+  border-radius: 4% 0 0 4% / 2.94% 0 0 2.94%;
+  background: #faf7ef;
   transform: none;
 }
 .series .print:not(:first-child) { visibility: hidden; }
 .series .photo { inset: 0; border-radius: inherit; }
 .series .photo img { object-position: center top; }
 .series .photo::after {
-  background: linear-gradient(90deg, #0003, #fff2 2%, #0001 4%, transparent 8%);
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: hsl(var(--primary-light));
+  width: 4%;
 }
 .series .print:first-child::before {
   content: '';
   position: absolute;
-  inset: 1% -3% 0 96%;
-  border-radius: 0 20% 20% 0;
-  background: repeating-linear-gradient(90deg, #ccc6bc 0 1px, var(--paper) 1px 3px);
+  inset: .98% -3% 0 96%;
+  background: #faf7ef;
+  box-shadow: .922cqw 0 hsl(var(--primary-light));
+}
+.series .photo::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 9% auto auto;
+  width: 9%;
+  height: 19%;
+  background: hsl(var(--primary-light));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
 }
 .album .print { transition: transform var(--dur-glide) var(--ease-out-soft); }
 .album .print, .print.empty {
@@ -148,5 +164,5 @@ onBeforeUnmount(reset)
 }
 .print-enter-active, .print-leave-active { transition: opacity var(--dur-snap) var(--ease-out-soft); }
 .print-enter-from, .print-leave-to { opacity: 0; }
-html.reduce-motion .print-stack .print { transition: none; }
+html.reduce-motion .album .print { transition: none; }
 </style>

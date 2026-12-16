@@ -12,16 +12,6 @@ function surface(w: number, h: number) {
   return canvas.getContext('2d')
 }
 
-function preview(image: HTMLImageElement) {
-  if (!image.classList.contains('blurred')) return image
-  const tiny = surface(6, 8)
-  if (!tiny) return
-  tiny.drawImage(image, 0, 0, 6, 8)
-  return tiny.canvas
-}
-
-// Prepare each side once, not once per strip of the moving sheet. Keep
-// blurred content out of the full-size page even without canvas filters.
 function page(image: HTMLImageElement | undefined, side: 'left' | 'right' | 'cover') {
   const cover = side === 'cover'
   const ctx = surface(width, height)
@@ -33,13 +23,11 @@ function page(image: HTMLImageElement | undefined, side: 'left' | 'right' | 'cov
     const h = image.naturalHeight
     const margin = cover ? 0 : 15
     const scale = (cover ? Math.max : Math.min)((width - 2 * margin) / w, (height - 2 * margin) / h)
-    const source = preview(image)
-    if (!source) return
     ctx.save()
     ctx.beginPath()
     ctx.rect(margin, margin, width - margin * 2, height - margin * 2)
     ctx.clip()
-    ctx.drawImage(source, (width - w * scale) / 2, cover ? margin : (height - h * scale) / 2, w * scale, h * scale)
+    ctx.drawImage(image, (width - w * scale) / 2, cover ? margin : (height - h * scale) / 2, w * scale, h * scale)
     ctx.restore()
   } else {
     ctx.fillStyle = '#e6dfd0'
@@ -55,13 +43,19 @@ function page(image: HTMLImageElement | undefined, side: 'left' | 'right' | 'cov
     ctx.fillStyle = paper
     ctx.fill()
   }
+  if (cover) return ctx.canvas
   // Print the gutter on the paper so a turning leaf covers it, too.
   const spine = side === 'left' ? width : 0
-  const gutter = ctx.createLinearGradient(spine, 0, spine ? width - 18 : 18, 0)
-  gutter.addColorStop(0, '#59482d38')
-  gutter.addColorStop(1, '#59482d00')
+  const reach = 36
+  const gutter = ctx.createLinearGradient(spine, 0, spine ? width - reach : reach, 0)
+  // A soft contact shadow falls off quickly at the fold, then fades
+  // across the margin without drawing a hard line on the artwork.
+  gutter.addColorStop(0, '#58314550')
+  gutter.addColorStop(.12, '#58314530')
+  gutter.addColorStop(.4, '#58314512')
+  gutter.addColorStop(1, '#58314500')
   ctx.fillStyle = gutter
-  ctx.fillRect(spine ? width - 18 : 0, 0, 18, height)
+  ctx.fillRect(spine ? width - reach : 0, 0, reach, height)
   return ctx.canvas
 }
 
@@ -81,11 +75,11 @@ function turn(ctx: Context, front: HTMLCanvasElement, back: HTMLCanvasElement, t
 }
 
 function curl(ctx: Context, front: HTMLCanvasElement, back: HTMLCanvasElement,
-  angle: number, start: number, radius: number, pivot = 0, returnScale = 1) {
+  angle: number, start: number, radius: number) {
   const { width, height } = front
   const extent = width + height
   ctx.save()
-  ctx.translate(pivot, height / 2)
+  ctx.translate(0, height / 2)
   ctx.rotate(angle)
 
   function strip(from: number, to: number, a: number, b: number, reverse: boolean, shade = 0) {
@@ -97,7 +91,7 @@ function curl(ctx: Context, front: HTMLCanvasElement, back: HTMLCanvasElement,
     ctx.scale((b - a) / (to - from), 1)
     ctx.translate(-from, 0)
     ctx.rotate(-angle)
-    ctx.translate(-pivot, -height / 2)
+    ctx.translate(0, -height / 2)
     if (reverse) {
       ctx.translate(width, 0)
       ctx.scale(-1, 1)
@@ -119,7 +113,7 @@ function curl(ctx: Context, front: HTMLCanvasElement, back: HTMLCanvasElement,
       start + Math.sin(b) * radius, i >= steps / 2, .19 * Math.sin((a + b) / 2))
   }
   const end = start + Math.PI * radius
-  strip(end, extent, start, start - (extent - end) * returnScale, true)
+  strip(end, extent, start, start - (extent - end), true)
   ctx.restore()
 }
 
@@ -135,8 +129,20 @@ function display(host: HTMLElement) {
   return ctx
 }
 
-function book(images: HTMLImageElement[]) {
-  const cover = page(images[0], 'cover')
+function book(images: HTMLImageElement[], jacket: HTMLImageElement | null) {
+  const cover = page(jacket ?? images[0], 'cover')
+  if (cover) {
+    const binding = cover.getContext('2d')!
+    binding.fillStyle = 'hsl(6deg 84% 75%)'
+    binding.fillRect(0, 0, 12, height)
+    binding.beginPath()
+    binding.moveTo(246, 0)
+    binding.lineTo(273, 0)
+    binding.lineTo(273, 78)
+    binding.lineTo(259.5, 62)
+    binding.lineTo(246, 78)
+    binding.fill()
+  }
   const lining = page(undefined, 'left')
   const first = page(images[0], 'right')
   const second = images[1] ? page(images[1], 'left') : lining
@@ -148,6 +154,17 @@ function book(images: HTMLImageElement[]) {
     ctx.save()
     ctx.translate(320 - width * scale * (1 - open) / 2, 320 - height * scale / 2)
     ctx.scale(scale, scale)
+    ctx.fillStyle = paper
+    ctx.fillRect(width - 1, 4, 10, height - 4)
+    ctx.fillStyle = 'hsl(6deg 84% 75%)'
+    ctx.fillRect(width + 9, 4, 5, height - 4)
+    if (open < .25) {
+      // The cover and the page beneath share the same rounded binding.
+      const radius = 12 * (1 - 4 * open)
+      ctx.beginPath()
+      ctx.roundRect(0, 0, width, height, [radius, 0, 0, radius])
+      ctx.clip()
+    }
     const inside = progress > 1
     if (inside) ctx.drawImage(lining, -width, 0)
     ctx.drawImage(inside ? third : first, 0, 0)
@@ -157,84 +174,23 @@ function book(images: HTMLImageElement[]) {
   }
 }
 
-function photograph(print: HTMLElement, image: HTMLImageElement, ratio: number, index: number) {
-  const w = Math.round(print.offsetWidth * ratio)
-  const h = Math.round(print.offsetHeight * ratio)
-  const front = surface(w, h)
-  const back = surface(w, h)
-  const source = preview(image)
-  if (!front || !back || !source || !w || !h) return
-  const matrix = new DOMMatrixReadOnly(getComputedStyle(print).transform)
-  const rotation = Math.atan2(matrix.b, matrix.a)
-  front.fillStyle = paper
-  front.fillRect(0, 0, w, h)
-  const scale = Math.max(.92 * w / image.naturalWidth, .83 * h / image.naturalHeight)
-  const iw = image.naturalWidth * scale
-  const ih = image.naturalHeight * scale
-  front.save()
-  front.beginPath()
-  front.rect(.04 * w, .04 * h, .92 * w, .83 * h)
-  front.clip()
-  front.drawImage(source, (w - iw) / 2, .455 * h - ih / 2, iw, ih)
-  front.restore()
-  back.fillStyle = '#ede7dc'
-  back.fillRect(0, 0, w, h)
-  back.strokeStyle = '#d7cfc2'
-  back.strokeRect(6, 6, w - 12, h - 12)
-
-  return (ctx: Context, progress: number, direction: number) => {
-    // Park the first curl farther out so the second edge remains visible.
-    const t = Math.max(0, Math.min(1, progress)) * (index === 0 ? .79 : .66)
-    ctx.save()
-    // Give the outer corners room when a diagonal fold reaches the rim.
-    const inset = 36 * t * t * Math.abs(Math.sin(2 * direction))
-    ctx.translate(320 + matrix.e * ratio - inset * Math.cos(direction),
-      320 + matrix.f * ratio - inset * Math.sin(direction))
-    ctx.rotate(rotation)
-    ctx.translate(-w / 2, -h / 2)
-    if (t <= 0) ctx.drawImage(front.canvas, 0, 0)
-    else {
-      // Keep the reverse side curved toward the far edge.
-      const angle = direction + Math.PI - rotation
-      const reach = (Math.abs(Math.cos(angle)) * w + Math.abs(Math.sin(angle)) * h) / 2
-      const radius = reach * .19 * Math.sin(Math.PI * t)
-      curl(ctx, front.canvas, back.canvas, angle, reach * (1 - 2 * t),
-        radius, w / 2, Math.min(1, (1 - t) / t))
-    }
-    ctx.restore()
-  }
-}
-
-export function openPreview(host: HTMLElement, prints: HTMLElement[], series: boolean) {
-  const images = prints.map(print => print.querySelector('img')!)
-  if (!images.length || images.some(image => !image.complete || !image.naturalWidth)) return
-  const spread = series ? book(images) : undefined
-  const ratio = 640 / host.clientWidth
-  const photos = series ? [] : prints.slice(0, -1).map((print, i) => photograph(print, images[i], ratio, i))
-  if (series ? !spread : photos.some(photo => !photo)) return
+export function openPreview(host: HTMLElement, prints: HTMLElement[]) {
+  const images = prints.map(print => print.querySelector<HTMLImageElement>('.photo img')!)
+  const jacket = host.querySelector<HTMLImageElement>('.jacket')
+  const ready = (image: HTMLImageElement) => image.complete && image.naturalWidth
+  if (!images.length || !images.every(ready) || (jacket && !ready(jacket))) return
+  const spread = book(images, jacket)
+  if (!spread) return
   const ctx = display(host)
   if (!ctx) return
   return {
     close() {
       if (ctx.canvas.parentElement === host) ctx.canvas.remove()
     },
-    paint(progress: number, direction: number, glare?: { u: number; v: number }) {
+    paint(progress: number, y: number) {
       if (ctx.canvas.parentElement !== host) return false
       ctx.clearRect(0, 0, 640, 640)
-      if (spread) spread(ctx, progress, direction)
-      for (let i = photos.length - 1; i >= 0; i--) photos[i]?.(ctx, progress - i, direction)
-      if (glare) {
-        const x = glare.u * 640
-        const y = glare.v * 640
-        const light = ctx.createRadialGradient(x, y, 0, x, y, 245)
-        light.addColorStop(0, '#ffffff34')
-        light.addColorStop(1, '#ffffff00')
-        ctx.save()
-        ctx.globalCompositeOperation = 'source-atop'
-        ctx.fillStyle = light
-        ctx.fillRect(0, 0, 640, 640)
-        ctx.restore()
-      }
+      spread(ctx, progress, y)
       return true
     }
   }
