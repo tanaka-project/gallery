@@ -30,7 +30,7 @@ import (
 const moebooruFavoritePage = 100
 
 // createAccountVaults made the v1 vault (a key derived from the password);
-// every account has moved to v2 since, and the table goes in a later release.
+// every account has moved to v2 since, and dropAccountVaults removes it.
 func createAccountVaults(ctx context.Context) error {
 	if err := schema.Create(ctx, "account_vaults", func(table *schema.Blueprint) {
 		table.ForeignID("user_id").Primary().Constrained().CascadeOnDelete()
@@ -43,6 +43,13 @@ func createAccountVaults(ctx context.Context) error {
 	// Secrets encrypted with APP_KEY cannot be re-encrypted without the
 	// password, so earlier connections are dropped and connected again.
 	_, err := db.Exec(ctx, "delete from board_connections")
+	return err
+}
+
+// dropAccountVaults removes the v1 vault table. Every account moved to
+// vault_wraps (v2) before this release, and no code reads the table any more.
+func dropAccountVaults(ctx context.Context) error {
+	_, err := db.Exec(ctx, "drop table if exists account_vaults")
 	return err
 }
 
