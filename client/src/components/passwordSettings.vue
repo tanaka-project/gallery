@@ -11,11 +11,11 @@ const linkSent = ref(false)
 
 const emailHelp = computed(() => {
   const user = auth.user
-  if (!user?.email) return 'None. Add one to get back in with a link if you lose your passkeys.'
+  if (!user?.email) return 'Add an email so Tanaka can help you sign in if you lose your passkeys.'
   if (user.emailVerified) return `${user.email} · Verified`
   return linkSent.value
     ? `${user.email} · A link to verify it is on its way.`
-    : `${user.email} · Not verified, so it cannot get the account back yet.`
+    : `${user.email} · Verify this email before you can use it for account recovery.`
 })
 
 async function editEmail() {
@@ -111,10 +111,10 @@ async function remove() {
     v-if="auth.user?.hasPassword"
     name="password"
     label="Password"
-    :help="confirmingRemoval ? 'Remove it? You will sign in with passkeys only, and the vault password goes with it.' : 'Signs in with your email.'"
+    :help="confirmingRemoval ? 'Removing your password also removes your vault password. You’ll need a passkey to sign in.' : undefined"
   >
     <div v-if="confirmingRemoval" class="password-actions">
-      <button type="button" class="button button-m button-quiet" :disabled="busy !== ''" @click="confirmingRemoval = false">Keep</button>
+      <button type="button" class="button button-m button-quiet" :disabled="busy !== ''" @click="confirmingRemoval = false">Cancel</button>
       <button type="button" class="button button-m button-quiet button-danger" :disabled="busy !== ''" @click="remove">
         {{ busy === 'remove' ? 'Removing…' : 'Remove password' }}
       </button>

@@ -43,23 +43,23 @@ async function startOver() {
     <SettingRow
       v-if="vaultState === 'locked'"
       name="reset"
-      label="Start over"
+      label="Reset board accounts"
       :help="confirmingReset
-        ? 'Disconnect every board account and end your recovery codes? You connect the boards again afterwards.'
-        : 'If nothing opens your board accounts any more.'"
+        ? 'This will disconnect every board account and invalidate your recovery codes. You’ll need to reconnect each board.'
+        : 'Use this if you can no longer unlock your vault.'"
     >
       <div v-if="confirmingReset" class="reset-actions">
-        <button type="button" class="button button-m button-quiet" :disabled="resetting" @click="confirmingReset = false">Keep</button>
+        <button type="button" class="button button-m button-quiet" :disabled="resetting" @click="confirmingReset = false">Cancel</button>
         <button type="button" class="button button-m button-quiet button-danger" :disabled="resetting" @click="startOver">
           {{ resetting ? 'Resetting…' : 'Reset board accounts' }}
         </button>
       </div>
-      <button v-else type="button" class="button button-m button-quiet button-danger" @click="confirmingReset = true">Start over</button>
+      <button v-else type="button" class="button button-m button-quiet button-danger" @click="confirmingReset = true">Reset board accounts</button>
     </SettingRow>
     <p v-if="resetError" class="notice notice-error inset" role="alert">{{ resetError }}</p>
   </PreferencePanel>
   <PreferencePanel title="Automatic locking" planned>
-    <SettingRow name="timeout" label="Auto-lock vault" help="Lock saved board credentials after a period of inactivity." />
+    <SettingRow name="timeout" label="Auto-lock vault" />
   </PreferencePanel>
 </template>
 

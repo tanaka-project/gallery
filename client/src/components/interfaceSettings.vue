@@ -6,14 +6,14 @@ const motionOptions = ['none', 'reduced', 'system', 'full'] as const
 const gridMotions = ['none', 'gifs', 'all'] as const
 const gridMotionLabels = { gifs: 'GIFs', all: 'All' }
 const motions = {
-  system: 'Follow the motion preference on this device.',
+  system: undefined,
   full: 'Show transitions, springs and animated effects.',
-  reduced: 'Keep short fades and skip sliding and spring effects.',
-  none: 'Switch instantly. Dragging and swiping still work.'
+  reduced: 'Keeps short fades. Removes sliding and spring effects.',
+  none: 'Dragging and swiping still work.'
 }
 const effects = [
-  { key: 'lighting', label: 'Lighting', help: 'Add glow and pointer lighting. Turn off to keep a fixed highlight along the top edge.' },
-  { key: 'grain', label: 'Background grain', help: 'Add a fine texture to the app background.' }
+  { key: 'lighting', label: 'Lighting', help: 'Turn off to keep a fixed edge highlight.' },
+  { key: 'grain', label: 'Background grain', help: undefined }
 ] as const
 </script>
 
@@ -25,14 +25,14 @@ const effects = [
       <div class="setting">
         <div>
           <strong>Transparency</strong>
-          <p>Blur the content behind translucent panels and controls. Turn off for solid surfaces.</p>
+          <p>Turn off for solid surfaces.</p>
         </div>
         <PreferenceChoice v-model="preferences.transparency" label="Transparency" :options="switches" />
       </div>
       <div v-for="effect in effects" :key="effect.key" class="setting">
         <div>
           <strong>{{ effect.label }}</strong>
-          <p>{{ effect.help }}</p>
+          <p v-if="effect.help">{{ effect.help }}</p>
         </div>
         <PreferenceChoice v-model="preferences[effect.key]" :label="effect.label" :options="[false, true]" />
       </div>
@@ -40,21 +40,21 @@ const effects = [
     <h3>Motion</h3>
     <div class="card">
       <PreferenceChoice v-model="preferences.motion" label="Motion" :options="motionOptions" />
-      <p aria-live="polite">{{ motions[preferences.motion] }}</p>
+      <p v-if="motions[preferences.motion]" aria-live="polite">{{ motions[preferences.motion] }}</p>
     </div>
     <h3>Gallery</h3>
     <div class="card">
       <div class="setting">
         <div>
           <strong>Moving thumbnails</strong>
-          <p>Play GIFs, or also videos and ugoira, in the gallery. Videos play muted.</p>
+          <p>Videos play muted.</p>
         </div>
         <PreferenceChoice v-model="preferences.gridMotion" label="Moving thumbnails" :options="gridMotions" :labels="gridMotionLabels" />
       </div>
       <div v-if="preferences.gridMotion !== 'none'" class="setting">
         <div>
           <strong>Play on hover or hold</strong>
-          <p>Start a thumbnail only while the pointer rests on it or a finger holds it.</p>
+          <p>On touchscreens, hold a thumbnail to play it.</p>
         </div>
         <PreferenceChoice v-model="preferences.motionOnRest" label="Play on hover or hold" :options="[false, true]" />
       </div>

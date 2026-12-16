@@ -9,6 +9,13 @@ board list can change without invalidating links. See `modules/boards.ts`
 and `router.ts` for normalization and legacy redirects. Danbooru is the
 default. Testbooru is a development preset.
 
+The Add board form defaults bare hosts to HTTPS. Before detection or saving,
+it removes queries, fragments and recognized Danbooru and Moebooru page
+suffixes, preserving any preceding installation path. Reject embedded
+credentials. Unknown paths are treated as installation paths. Keep this
+interpretation separate from stored base validation so existing board keys
+stay stable. Run `node --test client/tests/boardAddress.test.mjs` with Node 24.
+
 ## Public reads and failures
 
 The adapter family determines the API. The instance supplies the base URL.

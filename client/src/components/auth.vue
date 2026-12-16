@@ -202,7 +202,7 @@ onBeforeUnmount(() => {
 
       <template v-if="mailedTo">
         <p class="auth-sent" role="status">
-          Tanaka sent a link to <strong>{{ mailedTo }}</strong>. Open it to finish your account. It works for an hour.
+          Tanaka sent a link to <strong>{{ mailedTo }}</strong>. Open it within an hour to finish creating your account.
         </p>
         <button class="button button-quiet button-block" type="button" @click="mailedTo = ''">Back</button>
       </template>

@@ -1,3 +1,4 @@
+import { boardBase } from '@/modules/boardAddress'
 import { computed, shallowRef, watch } from 'vue'
 import ZenBridge, { BoardHttpError, BoardNetworkError, Danbooru2, Moebooru, type BooruResult } from 'zen-bridge'
 import { gated, type Lane } from '@/modules/boardGate'
@@ -27,18 +28,6 @@ export interface BoardDefinition {
   base: string
   family: BoardFamily
   account?: BoardAccount
-}
-
-export function boardBase(input: string) {
-  try {
-    const url = new URL(input.trim())
-    if ((url.protocol === 'https:' || url.protocol === 'http:') &&
-        !url.username && !url.password && !url.search && !url.hash && !url.pathname.includes('~')) {
-      return url.origin + url.pathname.replace(/\/+$/, '')
-    }
-  } catch {
-    // Only absolute board URLs are supported.
-  }
 }
 
 export function boardKey(base: string) {

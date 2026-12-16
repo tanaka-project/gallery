@@ -88,7 +88,7 @@ async function unpin(pin: Pin, position: number) {
 <template>
   <p v-if="status === 'loading'" class="loading-state" role="status"><Loader /> Loading pins…</p>
   <p v-else-if="status === 'failed'" class="pins-note" role="alert">Pins could not be loaded.</p>
-  <p v-else-if="!pins.length" class="pins-note">No pins yet.</p>
+  <p v-else-if="!pins.length" class="pins-note">Pin a search and Tanaka will keep it here!</p>
   <ul v-else ref="pinList" class="pin-list">
     <li v-for="pin in pins" :key="searchKey(pin.search)" class="pin-card">
       <RouterLink class="nav-link pin-header" :to="searchLink(pin.search)" :aria-keyshortcuts="ariaKeys('pins-unpin')" @click="uiState.close">

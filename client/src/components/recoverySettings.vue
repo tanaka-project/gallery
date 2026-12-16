@@ -10,9 +10,9 @@ const error = ref('')
 
 const help = computed(() => {
   if (remaining.value === undefined) return undefined
-  if (remaining.value > 0) return `${remaining.value} of 10 left. New codes end the old ones.`
+  if (remaining.value > 0) return `${remaining.value} of 10 left. Creating new codes invalidates the old ones.`
   // Without a password, the codes are the only way back without a passkey.
-  return auth.user?.hasPassword ? 'None yet.' : 'None left. Without a passkey you could not get back into this account.'
+  return auth.user?.hasPassword ? 'None yet.' : 'You have no recovery codes. Create some in case you lose your passkeys.'
 })
 
 async function create() {

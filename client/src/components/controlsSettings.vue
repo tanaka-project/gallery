@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, h } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { controls, holdDelay, hoverDelay, sequenceDelay } from '@/modules/controls'
+import { controls, holdTimes, hoverDelay, sequenceTimes } from '@/modules/controls'
 import { swipeNavigation, wheelZoom } from '@/modules/postViewer'
 import { settingsLink, useSettingsPath } from '@/modules/settingsNavigation'
 
@@ -24,6 +24,8 @@ const { panel } = useSettingsPath()
 const active = computed(() => Object.hasOwn(tabs, panel.value) ? panel.value : compact.value ? 'touch' : 'keyboard')
 const toggle = [false, true] as const
 const durations = ['short', 'normal', 'long'] as const
+const holdLabels = Object.fromEntries(durations.map(key => [key, holdTimes[key] + ' ms']))
+const sequenceLabels = Object.fromEntries(durations.map(key => [key, sequenceTimes[key] / 1000 + ' s']))
 const imageModes = ['nothing', 'zoom', 'full size'] as const
 const wheel = computed({
   get: () => ({ off: 'scroll', auto: 'auto', on: 'zoom' } as const)[wheelZoom.value],
@@ -43,14 +45,14 @@ const wheel = computed({
         <SettingRow name="shortcuts" label="Keyboard shortcuts" help="Standard navigation and form controls stay available.">
           <PreferenceChoice v-model="controls.keyboard" label="Keyboard shortcuts" :options="toggle" />
         </SettingRow>
-        <SettingRow name="single" label="Single-key shortcuts" help="Allow unmodified characters, including the first key of a sequence.">
+        <SettingRow name="single" label="Single-key shortcuts" help="Also applies to shortcuts that start with a single letter.">
           <PreferenceChoice v-model="controls.singleKeys" label="Single-key shortcuts" :options="toggle" />
         </SettingRow>
         <SettingRow name="hints" label="Shortcut hints" help="Show keys in tooltips and suggestions while typing a sequence.">
           <PreferenceChoice v-model="controls.hints" label="Shortcut hints" :options="toggle" />
         </SettingRow>
-        <SettingRow name="timeout" label="Sequence timeout" :help="'Wait ' + sequenceDelay / 1000 + ' seconds for the second key.'">
-          <PreferenceChoice v-model="controls.timeout" label="Sequence timeout" :options="durations" />
+        <SettingRow name="timeout" label="Sequence timeout">
+          <PreferenceChoice v-model="controls.timeout" label="Sequence timeout" :options="durations" :labels="sequenceLabels" />
         </SettingRow>
       </div>
       <ShortcutEditor />
@@ -80,7 +82,7 @@ const wheel = computed({
           <span aria-hidden="true">{{ controls.sensitivity }}%</span>
         </div>
       </SettingRow>
-      <SettingRow name="trackpad" label="Trackpad pinch in gallery" help="Pinch to resize thumbnails. Hold Shift to change their shape.">
+      <SettingRow name="trackpad" label="Trackpad pinch in gallery" help="Hold Shift to change the shape of thumbnails.">
         <PreferenceChoice v-model="controls.trackpad" label="Trackpad pinch in gallery" :options="toggle" />
       </SettingRow>
     </div>
@@ -93,7 +95,7 @@ const wheel = computed({
         <SettingRow name="pull" label="Pull down to close">
           <PreferenceChoice v-model="controls.pull" label="Pull down to close" :options="toggle" />
         </SettingRow>
-        <SettingRow name="double-tap" label="Double tap image" :help="controls.doubleTap === 'favorite' ? 'Double tap to add a favorite. A second double tap keeps it saved.' : undefined">
+        <SettingRow name="double-tap" label="Double tap image" :help="controls.doubleTap === 'favorite' ? 'Double-tapping again won’t remove the favorite.' : undefined">
           <PreferenceChoice v-model="controls.doubleTap" label="Double tap image" :options="[...imageModes, 'favorite'] as const" />
         </SettingRow>
       </div>
@@ -103,8 +105,8 @@ const wheel = computed({
           <PreferenceChoice v-model="controls.hold" label="Long press thumbnail" :options="['nothing', 'preview', 'system menu'] as const" />
         </SettingRow>
         <template v-if="controls.hold === 'preview'">
-          <SettingRow name="duration" label="Long press duration" :help="'Hold for ' + holdDelay + ' ms to preview.'">
-            <PreferenceChoice v-model="controls.holdTime" label="Long press duration" :options="durations" />
+          <SettingRow name="duration" label="Long press duration">
+            <PreferenceChoice v-model="controls.holdTime" label="Long press duration" :options="durations" :labels="holdLabels" />
           </SettingRow>
           <SettingRow name="reveal" label="Reveal blurred thumbnails on hold">
             <PreferenceChoice v-model="controls.reveal" label="Reveal blurred thumbnails on hold" :options="toggle" />

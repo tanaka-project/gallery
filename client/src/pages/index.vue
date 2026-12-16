@@ -395,15 +395,30 @@ useShortcuts({
       </p>
       <div v-else-if="!board && !boards.length" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
         <Icon name="page-posts" thickness="1.5" />
-        <h2>No boards yet</h2>
+        <h2>Where should Tanaka look?</h2>
         <RouterLink class="button button-primary" :to="{ name: 'profile/preference', hash: '#boards' }">Add a board</RouterLink>
       </div>
       <div v-else-if="!entries.length" class="gallery-feedback empty-state" role="status">
         <Icon name="page-posts" thickness="1.5" />
-        <h2>No matching posts</h2>
+        <h2>Tanaka couldn’t find anything.</h2>
+        <p v-if="tags.length > 1">Maybe one fewer tag?</p>
       </div>
       <div v-else-if="!ended" class="gallery-feedback">
         <button ref="loadMoreButton" type="button" class="button" @click="load('more')">Load more</button>
+      </div>
+      <div v-else class="gallery-feedback">
+        <svg class="continued" viewBox="0 0 320 66" role="img" aria-label="End of results">
+          <defs>
+            <mask id="continued-cutout">
+              <path fill="white" d="M2 36 65 1 54 15H290L277 32 290 49H54L65 64Z" />
+              <text x="54" y="41" textLength="213" lengthAdjust="spacingAndGlyphs" fill="black">To Be Continued</text>
+            </mask>
+          </defs>
+          <g fill="currentColor">
+            <path mask="url(#continued-cutout)" d="M0 0H292V66H0Z" />
+            <path d="M283 32 296 15H305L292 32 305 49H296ZM298 32 311 15H318L305 32 318 49H311Z" />
+          </g>
+        </svg>
       </div>
     </div>
   </section>
@@ -432,6 +447,11 @@ useShortcuts({
   color: hsl(var(--text-muted));
   font-size: var(--type-body);
   text-align: center;
+}
+.continued {
+  width: min(100%, 16rem);
+  font: italic 900 26px Georgia, serif;
+  transform: rotate(-3deg);
 }
 .gallery-feedback p { margin: 0; }
 p.gallery-feedback { display: flex; justify-content: center; align-items: center; gap: var(--space-2); }

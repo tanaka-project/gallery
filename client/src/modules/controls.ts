@@ -31,5 +31,7 @@ export const controls = useLocalStorage<Controls>('tanaka-controls', {
 }, { mergeDefaults: true })
 
 export const hoverDelay = computed(() => ({ short: 250, normal: 520, long: 900 })[controls.value.hover])
-export const holdDelay = computed(() => ({ short: 280, normal: 420, long: 700 })[controls.value.holdTime])
-export const sequenceDelay = computed(() => ({ short: 900, normal: 1800, long: 4000 })[controls.value.timeout])
+export const holdTimes = { short: 280, normal: 420, long: 700 }
+export const holdDelay = computed(() => holdTimes[controls.value.holdTime])
+export const sequenceTimes = { short: 900, normal: 1800, long: 4000 }
+export const sequenceDelay = computed(() => sequenceTimes[controls.value.timeout])

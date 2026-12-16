@@ -108,7 +108,7 @@ onActivated(async () => {
           <h2 id="recent-posts" class="section-title">Viewed posts</h2>
           <GalleryOptions />
         </div>
-        <p v-if="!activity.posts.length" class="notice">No viewed posts.</p>
+        <p v-if="!activity.posts.length" class="notice">Nothing viewed yet.</p>
         <p v-else-if="postsLoading" class="loading-state" role="status"><Loader /> Loading posts…</p>
         <PostList
           v-else-if="viewedEntries.length"

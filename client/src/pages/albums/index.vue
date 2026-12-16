@@ -82,11 +82,11 @@ function covers(album: Album) {
     <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <p v-if="loading" class="loading-state loading-state-initial" role="status"><Loader /> Loading albums…</p>
     <OfflineNotice v-else-if="!albums.length && !error && !offlineStatus.online">
-      No albums on this device yet. Yours load once you are connected; a new one is saved here until then.
+      Your albums will appear when you’re back online. You can still create one now.
     </OfflineNotice>
     <div v-else-if="!albums.length && !error" class="empty-state">
       <Icon name="page-albums" thickness="1.5" />
-      <h2>No albums yet</h2>
+      <h2>Every collection starts somewhere!</h2>
     </div>
     <ul v-else class="album-cards">
       <li v-for="album in albums" :key="album.id">

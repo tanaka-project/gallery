@@ -11,6 +11,10 @@ position when it adds cards above the viewport. Existing numbered links still
 open their requested page. Gallery-to-detail transitions retain the gallery
 and its position.
 
+Show the monochrome “To Be Continued” arrow only after a nonempty grid
+reaches its last page. Loading, failures and empty searches have their own
+feedback. The arrow’s accessible name is “End of results”.
+
 A page number drifts as new posts arrive. In `pages/index.vue`, check
 cursor eligibility before restoring. Explicit later pages, aggregate
 searches and ordered pools need numbered pages. Test a deep return after

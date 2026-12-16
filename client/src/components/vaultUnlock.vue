@@ -110,7 +110,7 @@ async function submit() {
           so not even the Tanaka server can read them.
           <template v-if="withPassword">Enter your vault password{{ passkey ? ' or use a passkey' : '' }} to use them here. Unless you set another, it is your <strong>Tanaka</strong> password.</template>
           <template v-else-if="passkey">Use a passkey to open them here.</template>
-          <template v-else>No passkey on this account opens them yet. Sign out and use a recovery code, or start over in Preferences › Board connections.</template>
+          <template v-else>No passkey on this account opens them yet. Sign out and use a recovery code, or reset board accounts in Preferences › Board connections.</template>
         </p>
       </template>
       <input v-if="auth.user?.email" class="visually-hidden" type="email" autocomplete="username" :value="auth.user?.email" tabindex="-1" aria-hidden="true" readonly>

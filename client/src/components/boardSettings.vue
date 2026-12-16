@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { boardAddress } from '@/modules/boardAddress'
 import VaultSettings from '@/components/vaultSettings.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { springEnter, springLeave, stopMotion } from '@/modules/motion'
 import { useRoute } from 'vue-router'
 import {
-  addBoard, boardBase, boardCatalog, boardKey, boards, canConnectAccount, detectBoard, moebooruPasswordSignIn,
+  addBoard, boardCatalog, boardKey, boards, canConnectAccount, detectBoard, moebooruPasswordSignIn,
   galleryLink, removeBoard, type Board, type BoardFamily
 } from '@/modules/boards'
 import { connectBoardAccount, disconnectBoardAccount, setFavoriteSync, syncFavoritesNow, type SyncProgress } from '@/modules/boardAccounts'
@@ -64,9 +65,9 @@ function accountLine(board: Board) {
 async function save() {
   error.value = ''
   added.value = ''
-  const base = boardBase(url.value)
+  const base = boardAddress(url.value)
   if (!base) {
-    error.value = 'Enter an absolute HTTP or HTTPS board URL without credentials, a query, or a fragment.'
+    error.value = 'Enter a board address like danbooru.donmai.us.'
     return
   }
   checking.value = true
@@ -78,7 +79,7 @@ async function save() {
         family = known ?? await detectBoard(base)
       } catch {
         error.value = auth.user
-          ? 'Could not detect the board. Choose Danbooru2 or Moebooru and try again.'
+          ? 'Tanaka couldn’t identify this board. Choose its software and try again.'
           : 'Could not reach the board from this browser. Choose its software, or sign in so Tanaka can check it for you.'
         return
       }
@@ -147,7 +148,7 @@ function connect(board: Board) {
     await withVault(() => connectBoardAccount(board.key, username.value, secret.value, kind))
     secret.value = ''
     accountNote.value = board.family === 'moebooru' && kind === 'password'
-      ? 'Account saved. The board checks the password on your first favorite.'
+      ? 'Account saved. The board will check your password when you favorite your first post.'
       : 'Account connected.'
   })
 }
@@ -156,7 +157,7 @@ function sync(board: Board, enabled: boolean) {
   accountNote.value = ''
   void run(board.key, async () => {
     const imported = await withVault(() => setFavoriteSync(board.key, enabled, showProgress))
-    accountNote.value = enabled ? importedText(imported) : 'Favorites stay in Tanaka only.'
+    accountNote.value = enabled ? importedText(imported) : 'New favorites will stay in Tanaka.'
   })
 }
 
@@ -181,7 +182,7 @@ async function copyPermissions() {
 }
 
 function importedText(count: number) {
-  return count ? `Imported ${count} favorite${count === 1 ? '' : 's'} from the board.` : 'Favorites are up to date.'
+  return count ? `Tanaka brought back ${count.toLocaleString()} favorite${count === 1 ? '' : 's'} from the board!` : 'All caught up!'
 }
 </script>
 
@@ -212,7 +213,7 @@ function importedText(count: number) {
           </div>
           <div v-if="opened === board.key" :id="`account-${board.key}`" class="account-panel stack">
             <template v-if="!canConnectAccount(board)">
-              <p class="page-subtitle">Tanaka cannot sign in to this Moebooru board yet.</p>
+              <p class="page-subtitle">Tanaka can browse this board, but can’t sign in yet.</p>
             </template>
             <div v-else-if="vaultState === 'locked'" class="locked-accounts">
               <p>Board accounts are locked in this browser.</p>
@@ -292,7 +293,7 @@ function importedText(count: number) {
           <form class="stack" @submit.prevent="!checking && !busy && save()">
             <label class="field">
               Board URL
-              <input v-model="url" type="url" placeholder="https://board.example" required :disabled="checking">
+              <input v-model="url" type="text" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="board.example" required :disabled="checking">
             </label>
             <div class="field">
               Board software

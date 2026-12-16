@@ -169,7 +169,7 @@ function remove(item: AlbumItem) {
           </div>
         </template>
       </section>
-      <AlbumItems :items="album.items" :busy="pending" editable @remove="remove" />
+      <AlbumItems :items="album.items" :busy="pending" empty="Tanaka brought the album. You bring the pictures!" editable @remove="remove" />
     </template>
   </article>
 </template>

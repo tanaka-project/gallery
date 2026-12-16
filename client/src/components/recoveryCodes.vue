@@ -48,7 +48,7 @@ function done() {
       <h2 id="recovery-codes-title">Save your recovery codes</h2>
       <p>
         If you lose your passkeys, a code signs you in and unlocks your board accounts.
-        Each works once. Tanaka cannot show them again.
+        Each code works once. Tanaka can’t show them again. Don’t share them with anyone. Not even Tanaka!
       </p>
       <ol class="recovery-list">
         <li v-for="code in shownCodes.codes" :key="code"><code>{{ code }}</code></li>

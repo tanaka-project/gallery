@@ -34,23 +34,23 @@ const rows = computed<Row[]>(() => {
         case 'offline': return {
           state, title,
           text: signedIn.value
-            ? 'Showing what this device saved. Your changes are kept here and sent when you reconnect.'
+            ? 'Your changes are saved on this device. Tanaka will sync them when you’re back online.'
             : 'Showing what this device saved.'
         }
         case 'unreachable': return {
           state, title,
-          text: signedIn.value ? 'Your changes are kept here and sent once it answers.' : 'Account features wait until it answers.',
+          text: signedIn.value ? 'Your changes are safe on this device. Tanaka will sync them when the server is back.' : 'Account features are temporarily unavailable.',
           action: { label: retrying.value ? 'Trying…' : 'Try again', run: retry, disabled: retrying.value }
         }
-        case 'failed': return { state, title, text: 'The server refused these. They stay listed until you dismiss them.' }
+        case 'failed': return { state, title, text: 'The server rejected these changes. They’ll stay here until you dismiss them.' }
         case 'pending': return {
           state, title,
-          text: s.online ? 'Saved on this device and sent in a moment.' : 'Saved on this device. They go out when you reconnect.',
+          text: s.online ? 'Saved on this device. Tanaka will sync them shortly.' : 'Saved on this device until you reconnect.',
           action: s.online ? { label: s.syncing ? 'Syncing…' : 'Sync now', run: syncNow, disabled: s.syncing } : undefined
         }
         case 'locked': return {
           state, title,
-          text: 'Saved on Tanaka. Your boards get them once you unlock your board accounts.',
+          text: 'Saved to your Tanaka account. Unlock your board accounts to finish syncing.',
           action: { label: 'Unlock', run: unlock }
         }
         case 'connecting': return {
@@ -59,7 +59,7 @@ const rows = computed<Row[]>(() => {
         }
         case 'update': return {
           state, title,
-          text: 'A new version of Tanaka is ready. Changes waiting here are kept.',
+          text: 'A new episode of Tanaka is ready! You can reload without losing pending changes.',
           action: { label: 'Reload', run: applyUpdate }
         }
         default: return { state, title, text: '' }

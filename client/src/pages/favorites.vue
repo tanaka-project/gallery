@@ -75,7 +75,7 @@ watch(
       </div>
     </header>
     <OfflineNotice v-if="waiting" :state="offlineStatus.online ? 'unreachable' : 'offline'">
-      Your favorites load once you are connected.
+      Your favorites will appear when you’re back online.
       <template v-if="offlineStatus.online" #actions>
         <button type="button" class="button button-m" @click="load">Try again</button>
       </template>
@@ -84,7 +84,7 @@ watch(
       {{ error }}
       <button type="button" class="button button-m" @click="load">Try again</button>
     </p>
-    <AlbumItems v-else-if="items" :items="items" empty="No favorites yet" />
+    <AlbumItems v-else-if="items" :items="items" empty="Tanaka is still waiting for your first favorite!" />
     <p v-else class="loading-state loading-state-initial" role="status"><Loader /> Loading favorites…</p>
   </section>
 </template>
