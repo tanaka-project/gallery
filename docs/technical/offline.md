@@ -1,5 +1,13 @@
 # Offline
 
+## Profile status
+
+On desktop the healthy row shows the sync icon and label without a fill.
+Keep the signed-in storage shortcut in the first row when issues expand
+below it. Its ring shows used bytes as a share of the configured budget.
+Omit the ring when there is no budget. Hover or focus for exact figures.
+Mobile Home keeps the detailed summary and storage values.
+
 ## Local writes
 
 One IndexedDB database,

@@ -141,15 +141,17 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
             <p v-if="authStore.user?.email" class="page-subtitle">{{ authStore.user.email }}</p>
           </div>
         </div>
-        <SyncSummary :settings-link="false" />
+        <SyncSummary compact />
         <ProfilePreferences />
-        <RouterLink v-if="!authStore.isLoggedIn" class="button button-primary" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
-        <div class="account-actions">
-          <RouterLink class="button button-m button-quiet" to="/help">Help</RouterLink>
-          <RouterLink class="button button-m button-quiet" to="/about">About Tanaka</RouterLink>
-          <button v-if="authStore.isLoggedIn" type="button" class="button button-m button-quiet" :disabled="signingOut" @click="signOut">Sign out</button>
-        </div>
+        <button v-if="authStore.isLoggedIn" type="button" class="button button-quiet" :disabled="signingOut" @click="signOut">
+          <Icon name="page-sign-out" /> Sign out
+        </button>
+        <RouterLink v-else class="button button-primary" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
         <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
+        <div class="account-actions">
+          <RouterLink class="button button-m button-quiet" to="/help"><Icon name="page-help" /> Help</RouterLink>
+          <RouterLink class="button button-m button-quiet" to="/about"><Icon name="page-about" /> About Tanaka</RouterLink>
+        </div>
       </section>
     </Modal>
   </header>
@@ -321,13 +323,8 @@ html.reduce-motion .header-back-leave-to {
 
 .account-actions {
   display: flex;
+  justify-content: space-between;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
   gap: var(--space-1);
-  padding-block-start: var(--space-3);
-  border-top: 1px solid hsl(var(--line));
 }
-
-.account-actions button { margin-inline-start: auto; }
 </style>

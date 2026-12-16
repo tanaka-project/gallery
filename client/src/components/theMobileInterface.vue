@@ -135,8 +135,7 @@ function reopenSheet() {
   openSheet()
 }
 
-// The connection icon opens Home and brings its summary, at the bottom of the
-// sheet below the menu and pins, into view.
+// The connection icon opens Home and brings its summary below the pins into view.
 let revealSummary = false
 function openSyncSummary() {
   revealSummary = true

@@ -18,12 +18,12 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
     <Teleport defer to="#mobile-sheet-topbar">
     <div v-if="authStore.isLoggedIn && uiState.mode === Mode.Home" class="home-topbar home-topbar-floating">
       <RouterLink class="button button-quiet topbar-action" to="/help" @click="uiState.close">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><circle cx="12" cy="12" r="4" /><path d="m5.3 5.3 3.9 3.9m5.6 0 3.9-3.9m0 13.4-3.9-3.9m-5.6 0-3.9 3.9" /></svg>
+        <Icon name="page-help" />
         Help
       </RouterLink>
       <button class="button button-quiet topbar-action" type="button" :disabled="signingOut" @click="signOut">
-        Sign Out
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 12h9m-3 3 3-3-3-3M19 5V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1" /></svg>
+        Sign out
+        <Icon name="page-sign-out" />
       </button>
     </div>
     </Teleport>
@@ -40,11 +40,11 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
       <Auth embedded @done="uiState.close" />
     </section>
 
-    <div class="home-links">
-      <RouterLink v-if="!authStore.isLoggedIn" class="button button-quiet" to="/help" @click="uiState.close">Help</RouterLink>
-      <RouterLink class="button button-quiet" to="/about" @click="uiState.close">About Tanaka</RouterLink>
-    </div>
     <SyncSummary v-if="authStore.isLoggedIn || attention" class="home-sync" />
+    <div class="home-links">
+      <RouterLink v-if="!authStore.isLoggedIn" class="button button-quiet" to="/help" @click="uiState.close"><Icon name="page-help" /> Help</RouterLink>
+      <RouterLink class="button button-quiet" to="/about" @click="uiState.close"><Icon name="page-about" /> About Tanaka</RouterLink>
+    </div>
   </div>
 </template>
 
@@ -70,16 +70,6 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 .topbar-action {
   padding-inline: 0.75rem;
   font-size: var(--type-control-m);
-}
-
-.topbar-action svg {
-  width: 1.5rem;
-  height: 1.5rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .username-display {

@@ -10,9 +10,9 @@ fixed. Mobile keeps the pill clearance.
 ## Profile links
 
 Desktop guests and signed-in users reach Help and About Tanaka in the
-profile flyout. Mobile Home keeps Help in the signed-in top bar and puts
-About below Pins. Guests get both links below sign-in. Keep About out of
-the Preferences section list.
+profile footer below the sign-in or sign-out action. Mobile Home keeps
+Help in the signed-in top bar. About is last, after any sync summary,
+with Help alongside it for guests.
 
 ## Keyboard shortcuts and focus
 

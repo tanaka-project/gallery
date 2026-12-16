@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The account popout lists Preferences right below, so it leaves out the
-// link to the offline settings.
-defineProps<{ settingsLink?: boolean }>()
+defineProps<{ compact?: boolean }>()
 import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { offlineStatus, syncIssues, type SyncState } from '@/modules/offlineStatus'
@@ -85,6 +83,8 @@ const storage = computed(() => {
   return { label, value, share: budget ? Math.min(1, used / budget) : undefined }
 })
 
+const storageTip = computed(() => [storage.value.label, storage.value.value].filter(Boolean).join(' · '))
+
 const copying = computed(() => {
   const { active, done, total } = offlineStatus.prefetch
   return active && total > 0 ? { done, total, share: done / total } : undefined
@@ -115,12 +115,23 @@ async function unlock() {
 </script>
 
 <template>
-  <section class="sync-summary" aria-label="Connection and sync">
+  <section class="sync-summary" :class="{ compact }" aria-label="Connection and sync">
     <ul class="sync-rows" role="list">
-      <li v-for="row in rows" :key="row.state" class="sync-row" :data-sync="row.state">
+      <li v-for="(row, index) in rows" :key="row.state" class="sync-row" :data-sync="row.state">
         <SyncGlyph class="sync-row-glyph" :state="row.state" :busy="row.state === 'pending' && offlineStatus.syncing" />
-        <div class="sync-row-body">
-          <p class="sync-row-title">{{ row.title }}</p>
+        <p class="sync-row-title">{{ row.title }}</p>
+        <RouterLink v-if="compact && signedIn && index === 0" class="storage-link"
+          :to="{ name: 'profile/preference', hash: '#offline' }" :data-tip="storageTip"
+          :aria-label="'Data & storage · ' + storageTip">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <use href="#icon-preferences-data" x="6" y="6" width="20" height="20" />
+            <g v-if="storage.share !== undefined" fill="none" stroke-width="2" transform="rotate(-90 16 16)">
+              <circle cx="16" cy="16" r="14" stroke="currentColor" opacity=".18" />
+              <circle cx="16" cy="16" r="14" stroke="hsl(var(--aer))" pathLength="1" :stroke-dasharray="storage.share + ' 1'" />
+            </g>
+          </svg>
+        </RouterLink>
+        <div v-if="!compact || row.state !== 'ok'" class="sync-row-body">
           <p v-if="row.text" class="sync-row-text">{{ row.text }}</p>
           <ul v-if="row.state === 'failed'" class="sync-failed" role="list">
             <li v-for="item in offlineStatus.failed" :key="item.id" class="sync-failed-item">
@@ -144,14 +155,16 @@ async function unlock() {
       </li>
     </ul>
 
-    <div v-if="signedIn" class="sync-device">
-      <div class="sync-meter-line">
-        <span>{{ storage.label }}</span>
-        <span class="sync-meter-value">{{ storage.value }}</span>
-      </div>
-      <div v-if="storage.share !== undefined" class="sync-meter" aria-hidden="true">
-        <span :style="{ scale: `${storage.share} 1` }" />
-      </div>
+    <div v-if="signedIn && (!compact || copying)" class="sync-device">
+      <template v-if="!compact">
+        <div class="sync-meter-line">
+          <span>{{ storage.label }}</span>
+          <span class="sync-meter-value">{{ storage.value }}</span>
+        </div>
+        <div v-if="storage.share !== undefined" class="sync-meter" aria-hidden="true">
+          <span :style="{ scale: `${storage.share} 1` }" />
+        </div>
+      </template>
       <template v-if="copying">
         <div class="sync-meter-line">
           <span>Copying favorites{{ offlineStatus.online ? '' : ' (paused)' }}</span>
@@ -161,7 +174,7 @@ async function unlock() {
           <span :style="{ scale: `${copying.share} 1` }" />
         </div>
       </template>
-      <RouterLink v-if="settingsLink !== false" class="sync-settings-link" :to="{ name: 'profile/preference', hash: '#offline' }">
+      <RouterLink v-if="!compact" class="sync-settings-link" :to="{ name: 'profile/preference', hash: '#offline' }">
         Offline settings
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
       </RouterLink>
@@ -188,12 +201,31 @@ async function unlock() {
 .sync-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-3);
+  align-items: center;
+  column-gap: var(--space-3);
   padding: var(--space-3);
   border-radius: var(--radius-s);
   background: var(--fill-track);
 }
+
+.compact .sync-row:first-child {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding-block: var(--space-2);
+}
+
+.compact .sync-row[data-sync="ok"] { background: none; }
+
+.storage-link {
+  display: grid;
+  place-items: center;
+  width: var(--size-m);
+  height: var(--size-m);
+  color: hsl(var(--text-muted));
+  border-radius: 50%;
+}
+
+.storage-link:is(:hover, :focus-visible) { color: hsl(var(--neutral-light)); }
+.storage-link svg { width: 2rem; height: 2rem; }
 
 .sync-row-glyph {
   color: var(--sync-tone);
@@ -202,10 +234,11 @@ async function unlock() {
 .sync-row-body {
   display: grid;
   justify-items: start;
-  /* Lines of one item: the leading spaces them, not a gap */
-  /* The title's first line sits on the glyph's centre */
-  padding-block-start: 0.1rem;
+  grid-column: 2 / -1;
+  min-width: 0;
 }
+
+.compact .sync-row-body { padding-block: var(--space-1); }
 
 .sync-row-title {
   margin: 0;
