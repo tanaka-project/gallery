@@ -11,7 +11,7 @@ meta:
 
 <script setup lang="ts">
 import { computed, onActivated, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { until } from '@vueuse/core'
 import { divergence } from '@/modules/divergence'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
@@ -20,14 +20,13 @@ import {
 } from '@/modules/activity'
 import { albumItemKey, fetchPosts } from '@/modules/albums'
 import { useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
-import { returnedFromPost } from '@/modules/galleryNavigation'
+import { activePostTransition } from '@/modules/galleryNavigation'
 import type { Post } from '@/modules/safebooru'
 
 defineOptions({ name: 'RecentsGallery' })
 
 const ui = useUiStore()
 const auth = useAuthStore()
-const router = useRouter()
 const activity = ref<Activity>()
 const posts = ref<Record<string, Post>>({})
 const postsLoading = ref(false)
@@ -63,13 +62,12 @@ watch([() => auth.user?.id, retry], async ([id], _, onCleanup) => {
   }
 }, { immediate: true })
 
-// The page stays alive between visits. Coming back from a post opened here
-// keeps the grid as it was, so the post returns into its tile instead of
-// jumping to the front; any other visit picks up new activity in place.
+// Fetch on every return, but let the post land in its original tile before
+// publishing the new order and meter reading together.
 let refresh = 0
 let visited = false
 onActivated(async () => {
-  if (!visited || returnedFromPost(router) || !activity.value) {
+  if (!visited || !activity.value) {
     visited = true
     return
   }
@@ -79,10 +77,11 @@ onActivated(async () => {
   try {
     const result = await loadActivity()
     if (request !== refresh || activity.value !== previous) return
-    ui.recentsReading = divergence(result)
     const missing = result.posts.filter((post) => !posts.value[albumItemKey(post)])
     const loaded = missing.length ? await fetchPosts(missing.map(({ board, postId }) => ({ board, postId }))) : { posts: {} }
+    if (activePostTransition.value !== undefined) await until(activePostTransition).toBeUndefined()
     if (request !== refresh || activity.value !== previous) return
+    ui.recentsReading = divergence(result)
     posts.value = { ...posts.value, ...loaded.posts }
     activity.value = result
   } catch {

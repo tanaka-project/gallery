@@ -67,6 +67,11 @@ through `popstate` and a router guard. Match the opening grid's full path
 and restore scroll before the transition takes its snapshot. App-initiated
 Back already runs its own transition.
 
+Recents refreshes on Back and on menu navigation. Let the return transition
+finish before applying the refreshed order and reading together. Check that
+a revisited tile moves to the first visual position even when the set of IDs
+is unchanged. Reuse masonry positions only for an intact ordered run.
+
 Keep the grid alive so its tile exists on return. Account changes invalidate
 the cache. A deactivated component's watchers still run, so guard album ID
 and share-token watchers by route. Otherwise an album can fetch the post ID

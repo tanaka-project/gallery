@@ -56,12 +56,6 @@ export async function transitionPost(update: () => void | Promise<unknown>) {
   }
 }
 
-/** Whether the page was reached by going back from a post. */
-export function returnedFromPost(router: Router) {
-  const forward: unknown = window.history.state?.forward
-  return typeof forward === 'string' && router.resolve(forward).name === 'post'
-}
-
 /**
  * The browser's back and forward buttons morph between a gallery tile and its
  * post like Tanaka's own back button does. It applies when the post is the

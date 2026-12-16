@@ -104,7 +104,7 @@ export interface Tile extends GalleryEntry {
 /** Where a layout put each post, so the next layout can keep them there. */
 export interface Placement {
   signature: string
-  keys: Set<string>
+  keys: string[]
   tiles: Map<string, { column: number; y: number }>
 }
 
@@ -146,9 +146,10 @@ export function masonry(
   const columnWidth = Math.max(0, (width - gap * (count - 1)) / count)
   const signature = `${count}:${columnWidth}:${gap}:${square}`
   const keys = entries.map(keyOf)
-  const present = new Set(keys)
-  const reuse = previous?.signature === signature && [...previous.keys].every((key) => present.has(key))
-  const first = reuse ? keys.findIndex((key) => previous.tiles.has(key)) : -1
+  // Paging extends an ordered run. A reorder (such as revisiting a post in
+  // Recents) must move the tiles even when every key is still present.
+  const offset = previous?.signature === signature ? keys.indexOf(previous.keys[0]) : -1
+  const first = offset >= 0 && previous?.keys.every((key, i) => keys[offset + i] === key) ? offset : -1
   const heightOf = (entry: GalleryEntry) => {
     const { width, height } = entry.post.dimensions
     return columnWidth * (!square && width > 0 && height > 0 ? height / width : 1)
@@ -195,7 +196,7 @@ export function masonry(
   })
   for (const column of columns) column.sort((a, b) => a.top - b.top)
   const placement: Placement = {
-    signature, keys: present,
+    signature, keys,
     tiles: new Map(tiles.map((tile, index) => [keys[index], { column: placed[index].column, y: tile.y }]))
   }
   const height = tiles.length ? origin + Math.max(...bottoms) - gap : 0
