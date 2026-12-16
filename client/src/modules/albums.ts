@@ -157,12 +157,3 @@ export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground') 
   }
 }
 
-export async function albumPreviews(items: AlbumItem[], size: 'small' | 'medium' = 'medium') {
-  const { posts, failed } = await fetchPosts(items)
-  const previews: Record<string, string> = {}
-  for (const [key, post] of Object.entries(posts)) {
-    const url = publicPreview(post, size)
-    if (url) previews[key] = url
-  }
-  return { previews, posts, failed }
-}

@@ -174,8 +174,8 @@ ratings can be hidden. Keep Off, Blur and On in post search and retain its
 last-rating safeguard. PrintStack uses local SVG jackets, protective pages and photo backs for hidden posts.
 Select paper before resolving media. Do not fetch hidden cover files or
 fade out previously visible layers. Check mixed ratings, including toggling
-B mid-turn. This applies to pool previews only. The post grid uses blur.
-Seed paper and poses by board and pool. Use small previews with fallback
+B mid-turn. This applies to pool and album covers only. The post grid uses blur.
+Seed paper and poses by board and pool, or by album ID. Use small previews with fallback
 for visible images. Preserve normal touch scrolling and tap.
 
 Series open on mouse entry, then turn right to left. Invert the vertical
@@ -189,7 +189,7 @@ existing images without readback or export. Reset on visibility changes.
 Use static swaps for reduced motion or missing canvas support. Stop the
 spring at rest. Two displays allow one book to close while another opens.
 
-Collections use DOM cards. Project travel onto the entry direction to
+Collections and album covers use DOM cards. Project travel onto the entry direction to
 avoid flipping on lateral motion. Tilt the moving card around the vertical
 axis and shift the stack only as needed for clearance. Check that the card
 clears the stack at both depth changes, including landscape cards, diagonal

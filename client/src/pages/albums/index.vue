@@ -10,18 +10,19 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { offlineStatus } from '@/modules/offlineStatus'
 import { readAlbums } from '@/modules/accountMirror'
 import { enqueueAlbumCreate, flushOutbox, resolvedAlbumId } from '@/modules/outbox'
-import { albumItemKey, albumPreviews, albumsApi, type Album, type AlbumItem } from '@/modules/albums'
+import { albumItemKey, fetchPosts, type Album } from '@/modules/albums'
+import type { Post } from '@/modules/safebooru'
 
 const auth = useAuthStore()
 const router = useRouter()
 const albums = ref<Album[]>([])
-const previews = ref<Record<string, string>>({})
+const posts = shallowRef<Record<string, Post>>({})
 const title = ref('')
 const loading = ref(true)
 const creating = ref(false)
@@ -33,7 +34,7 @@ async function load() {
   try {
     albums.value = await readAlbums()
     const items = albums.value.flatMap((album) => album.covers ?? [])
-    void albumPreviews(items, 'small').then((result) => { previews.value = result.previews })
+    void fetchPosts(items).then((result) => { posts.value = result.posts }).catch(() => {})
   } catch (reason) {
     error.value = (reason as Error).message
   } finally {
@@ -61,9 +62,9 @@ onMounted(load)
 // Back online, an empty list from this device is read again from the server.
 watch(() => offlineStatus.online, (online) => { if (online && !albums.value.length && !loading.value) void load() })
 
-// Up to three of the newest posts, stacked like prints; the newest is on top.
+// Up to three of the newest posts, stacked like a pool collection; the newest is on top.
 function covers(album: Album) {
-  return (album.covers ?? []).flatMap(item => previews.value[albumItemKey(item)] ?? [])
+  return (album.covers ?? []).flatMap(item => posts.value[albumItemKey(item)] ?? [])
 }
 </script>
 
@@ -91,7 +92,7 @@ function covers(album: Album) {
     <ul v-else class="album-cards">
       <li v-for="album in albums" :key="album.id">
         <RouterLink class="album-card" :to="{ name: 'album', params: { id: album.id } }">
-          <PrintStack :previews="covers(album)" />
+          <PrintStack album :pool-key="'album:' + album.id" :posts="covers(album)" />
           <span class="album-name">{{ album.title }}</span>
           <span v-if="album.shareToken" class="album-meta">Shared</span>
         </RouterLink>

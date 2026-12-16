@@ -7,8 +7,9 @@ import { blurred, mediaReferrer } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
 import albumIcon from '@/assets/gallery/album.svg'
 
-// The first image is always on top. Albums already have resolved preview URLs.
-const props = defineProps<{ posts?: Post[]; previews?: string[]; series?: boolean; poolKey?: string }>()
+// The first image is always on top. Albums stack like collections and only
+// differ in their empty cover.
+const props = defineProps<{ posts?: Post[]; series?: boolean; album?: boolean; poolKey?: string }>()
 const failed = ref(new Set<string>())
 function mat(post: Post, index: number) {
   const { width, height } = post.dimensions
@@ -23,8 +24,6 @@ function mat(post: Post, index: number) {
 
 const paper = computed(() => poolPaper(props.poolKey ?? ''))
 const images = computed(() => {
-  if (props.previews) return props.previews.filter(url => url && !failed.value.has(url)).slice(0, 3)
-    .map(url => ({ url, jacket: undefined, style: undefined }))
   return (props.posts ?? []).flatMap((post, index) => {
     const style = props.series ? undefined : mat(post, index)
     // Select the paper before resolving media, including on fallback.
@@ -39,7 +38,7 @@ const images = computed(() => {
 
 let motion: ReturnType<typeof previewMotion> | undefined
 function point(event: PointerEvent) {
-  if (props.previews || event.pointerType !== 'mouse' || !images.value.length) return
+  if (event.pointerType !== 'mouse' || !images.value.length) return
   motion ??= previewMotion(event.currentTarget as HTMLElement, Boolean(props.series))
   motion.move(event)
 }
@@ -54,22 +53,20 @@ onBeforeUnmount(reset)
 </script>
 
 <template>
-  <div class="print-stack" :class="{ series, album: previews, cards: !series && !previews }" aria-hidden="true"
+  <div class="print-stack" :class="{ series, cards: !series }" aria-hidden="true"
     :style="series ? { '--book-spine': paper.spine, '--book-ribbon': paper.ribbon } : undefined"
     @pointerenter="point" @pointermove="point" @pointerleave="motion?.leave()" @pointercancel="reset">
     <!-- Pool rating changes must remove old images without a leave frame. -->
-    <TransitionGroup name="print" :css="!!previews">
-      <span v-for="(image, index) in images" :key="index + image.url" class="print" :style="image.style">
-        <span class="photo">
-          <img :src="image.url" alt="" loading="lazy" :referrerpolicy="mediaReferrer(image.url)"
-            @error="failed.add(image.url)">
-          <img v-if="!index && image.jacket" class="jacket" :src="image.jacket" alt="">
-        </span>
+    <span v-for="(image, index) in images" :key="index + image.url" class="print" :style="image.style">
+      <span class="photo">
+        <img :src="image.url" alt="" loading="lazy" :referrerpolicy="mediaReferrer(image.url)"
+          @error="failed.add(image.url)">
+        <img v-if="!index && image.jacket" class="jacket" :src="image.jacket" alt="">
       </span>
-    </TransitionGroup>
+    </span>
     <span v-if="series && images.length" class="ribbon" />
     <span v-if="!images.length" class="print empty">
-      <img v-if="previews" :src="albumIcon" alt="">
+      <img v-if="album" :src="albumIcon" alt="">
       <Icon v-else name="page-pools" thickness="1.5" />
     </span>
   </div>
@@ -162,21 +159,11 @@ onBeforeUnmount(reset)
     var(--book-ribbon);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
 }
-.album .print { transition: transform var(--dur-glide) var(--ease-out-soft); }
-.album .print, .print.empty {
+.print.empty {
   inset: 14%;
   background: hsl(var(--surface-raised));
   border-radius: var(--radius-s);
 }
-.album .photo { inset: 3px; border-radius: calc(var(--radius-s) - 3px); }
 .empty { display: grid; place-items: center; color: hsl(var(--text-muted)); }
 .empty img { width: 2.5rem; opacity: .5; }
-@media (hover: hover) {
-  a:is(:hover, :focus-visible) .album .print:first-child { transform: translate(4%, -8%) rotate(2deg); }
-  a:is(:hover, :focus-visible) .album .print:nth-child(2) { transform: translate(-14%, 4%) rotate(-17deg); }
-  a:is(:hover, :focus-visible) .album .print:nth-child(3) { transform: translate(13%, 6%) rotate(18deg); }
-}
-.print-enter-active, .print-leave-active { transition: opacity var(--dur-snap) var(--ease-out-soft); }
-.print-enter-from, .print-leave-to { opacity: 0; }
-html.reduce-motion .album .print { transition: none; }
 </style>
