@@ -144,7 +144,7 @@ function returnToPools(event: MouseEvent) {
         <GalleryOptions v-if="pool" />
       </div>
       <div v-if="pool && board" class="pool-summary">
-        <PrintStack :series="pool.category === 'series'" :posts="covers" />
+        <PrintStack :pool-key="board.key + ':' + pool.id" :series="pool.category === 'series'" :posts="covers" />
         <div class="pool-info">
           <p class="page-subtitle">{{ board.label }} · {{ poolMeta(pool) }}</p>
           <ExpandableDText v-if="description" :board="board" :description="description" expand-label="Show the full pool description" />

@@ -169,3 +169,8 @@ PrintStack fits mixed aspect ratios inside fixed margins. Cross-origin
 images can taint the canvas. Draw from existing images without readback
 or export. Reset on rating visibility changes. Use static swaps for
 reduced motion or missing canvas support. Stop the spring at rest.
+
+Lock the inward direction on pointer entry and project travel onto it
+to avoid flipping prints on lateral motion. Seed poses by board and pool.
+Two displays allow an outgoing curl to close while the next opens.
+Detach both when idle.

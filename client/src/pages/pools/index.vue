@@ -120,7 +120,7 @@ useIntersectionObserver(more, ([entry]) => {
         <ul v-if="pools.length" class="pool-grid">
           <li v-for="pool in pools" :key="board.key + ':' + pool.id" ref="cards" :data-pool="pool.id">
             <RouterLink :to="poolLink(board.key, pool.id)">
-              <PrintStack :series="pool.category === 'series'" :posts="covers[pool.id] ?? []" />
+              <PrintStack :pool-key="board.key + ':' + pool.id" :series="pool.category === 'series'" :posts="covers[pool.id] ?? []" />
               <strong :title="poolTitle(pool)">{{ poolTitle(pool) }}</strong>
               <span>{{ poolMeta(pool) }}</span>
             </RouterLink>

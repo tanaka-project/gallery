@@ -1,27 +1,31 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
-import { previewMotion } from '@/modules/printMotion'
+import { previewMotion, printPose } from '@/modules/printMotion'
 import { publicPreview } from '@/modules/albums'
 import { blurred, mediaReferrer } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
 import albumIcon from '@/assets/gallery/album.svg'
 
 // The first image is always on top. Albums already have resolved preview URLs.
-const props = defineProps<{ posts?: Post[]; previews?: string[]; series?: boolean }>()
+const props = defineProps<{ posts?: Post[]; previews?: string[]; series?: boolean; poolKey?: string }>()
 const failed = ref(new Set<string>())
 // Fit the picture inside its mat without forcing every print to be square.
 // The image occupies 92% of the paper width and 83% of its height.
-function mat(post: Post) {
+function mat(post: Post, index: number) {
   const { width, height } = post.dimensions
   const aspect = width > 0 && height > 0 ? width / height * .83 / .92 : .8
   const ratio = Math.min(1.8, Math.max(.54, aspect))
-  return { width: Math.min(64, 72 * ratio) + '%', height: Math.min(72, 64 / ratio) + '%' }
+  return {
+    transform: printPose(props.poolKey ?? String(post.id), index),
+    width: Math.min(64, 72 * ratio) + '%',
+    height: Math.min(72, 64 / ratio) + '%'
+  }
 }
 
 const images = computed(() => {
-  const sources = props.previews?.map(url => ({ url, blur: false, style: undefined })) ?? props.posts?.map(post => {
+  const sources = props.previews?.map(url => ({ url, blur: false, style: undefined })) ?? props.posts?.map((post, index) => {
     const preview = publicPreview(post, 'small')
-    return { url: preview && failed.value.has(preview) ? post.files.preview : preview, blur: blurred(post), style: props.series ? undefined : mat(post) }
+    return { url: preview && failed.value.has(preview) ? post.files.preview : preview, blur: blurred(post), style: props.series ? undefined : mat(post, index) }
   }) ?? []
   return sources.flatMap(({ url, blur, style }) => url && !failed.value.has(url) ? [{ url, blur, style }] : []).slice(0, 3)
 })
@@ -105,19 +109,16 @@ onBeforeUnmount(reset)
 .print-stack:not(.series, .album) .print:not(.empty) {
   inset: 0;
   margin: auto;
-  transform: translate(3cqw, -1.5cqw) rotate(6deg);
 }
-.print-stack:not(.series, .album) .print:nth-child(2) { transform: translate(-7.5cqw, 3.5cqw) rotate(-13deg); }
-.print-stack:not(.series, .album) .print:nth-child(3) { transform: translate(7.5cqw, 3.5cqw) rotate(13deg); }
 
 /* Closed book and the first frame of the spread share a silhouette. */
 .series .print {
   inset: 12.4% 22.35%;
-  border-radius: 1% 3% 3% 1%;
+  border-radius: 1% 2% 2% 1%;
   transform: none;
 }
 .series .print:not(:first-child) { visibility: hidden; }
-.series .photo { inset: 1.2% 1.6%; }
+.series .photo { inset: 0; border-radius: inherit; }
 .series .photo img { object-position: center top; }
 .series .photo::after {
   background: linear-gradient(90deg, #0003, #fff2 2%, #0001 4%, transparent 8%);
@@ -125,7 +126,8 @@ onBeforeUnmount(reset)
 .series .print:first-child::before {
   content: '';
   position: absolute;
-  inset: 1% -4% -1% 100%;
+  inset: 1% -3% 0 96%;
+  border-radius: 0 20% 20% 0;
   background: repeating-linear-gradient(90deg, #ccc6bc 0 1px, var(--paper) 1px 3px);
 }
 .album .print { transition: transform var(--dur-glide) var(--ease-out-soft); }
@@ -137,13 +139,6 @@ onBeforeUnmount(reset)
 .album .photo { inset: 3px; border-radius: calc(var(--radius-s) - 3px); }
 .empty { display: grid; place-items: center; color: hsl(var(--text-muted)); }
 .empty img { width: 2.5rem; opacity: .5; }
-html:not(.no-lighting, .reduce-motion) .fanning .photo::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: radial-gradient(ellipse at var(--shine-x) var(--shine-y), #fff4, transparent 62%);
-}
 @media (hover: hover) {
   a:is(:hover, :focus-visible) .album .print:first-child { transform: translate(4%, -8%) rotate(2deg); }
   a:is(:hover, :focus-visible) .album .print:nth-child(2) { transform: translate(-14%, 4%) rotate(-17deg); }

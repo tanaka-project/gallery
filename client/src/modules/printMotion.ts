@@ -1,5 +1,5 @@
 import { lightingEnabled, reduceMotion } from './interfaceSettings'
-import { openBook } from './poolBook'
+import { openPreview } from './paperPreview'
 
 const unit = (value: number) => Math.max(0, Math.min(1, value))
 
@@ -31,96 +31,90 @@ function spring(initial: number) {
   }
 }
 
-function fan(prints: HTMLElement[], amount: number, x: number, y: number, width: number) {
-  const aim = prints.length === 1 ? 0 : prints.length === 2 ? x - 1 : (x - .5) * 2
-  const side = Math.sign(aim)
-  const travel = unit((Math.abs(aim) - .08) / .76) * unit((amount - .65) / .35)
-  // At the halfway point the passing pair are at opposite ends of their
-  // arcs and clear each other. Only then change their stacking order.
-  const arc = Math.sin(travel * Math.PI)
-  for (const [i, print] of prints.entries()) {
-    const direction = i === 1 ? -1 : i === 2 ? 1 : 0
-    const centre = i === 0
-    const moving = direction === side && !centre
-    const front = centre ? 1 - travel : moving ? travel : 0
-    const origin = centre ? .03 : direction * .075
-    const restAngle = centre ? 6 : direction * 13
-    const target = centre ? -side * (.185 * travel + .105 * arc)
-      : direction * (.18 * (1 - front) + (moving ? .195 * arc : 0))
-    const dx = origin + (target - origin) * amount
-    const dy = (centre ? -.015 : .035) * (1 - amount) + amount * (.055 - front * .135 + (y - .5) * front * .06)
-    const rotation = restAngle * (1 - amount) + amount * (target * 39 + (x - .5) * 7 * front)
-    const scale = 1 - amount * (.23 * (1 - front) + (centre || moving ? .235 * arc : 0))
-    print.style.transform = `translate(${dx * width}px,${dy * width}px) rotate(${rotation}deg) scale(${scale})`
-    print.style.zIndex = String(moving && travel > .5 ? 4 : 3 - i)
+// A stable seed keeps the three prints in the same places in both views.
+export function printPose(key: string, index: number) {
+  let hash = 2166136261
+  for (const char of key) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619)
+  const mirror = hash & 1 ? 1 : -1
+  hash = Math.imul(hash ^ index, 16777619)
+  function random() {
+    hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b)
+    return (hash >>> 0) / 4294967296 - .5
   }
+  const side = ([0, -1, 1][index] ?? 0) * mirror
+  const x = side * 7 + random() * 6
+  const y = (index ? 3 : -2) + random() * 6
+  const angle = side * 14 + random() * (index ? 10 : 15)
+  return `translate(${x}cqw, ${y}cqw) rotate(${angle}deg)`
 }
 
 export function previewMotion(root: HTMLElement, series: boolean) {
   const prints = Array.from(root.querySelectorAll<HTMLElement>('.print:not(.empty)'))
-  const images = prints.map(print => print.querySelector('img')!)
   const opening = spring(0)
-  const horizontal = spring(.5)
   const vertical = spring(.5)
-  let book: ReturnType<typeof openBook>
+  let preview: ReturnType<typeof openPreview>
   let frame = 0
   let last = 0
   let u = .5
   let v = .5
-  let width = 0
+  let angle = 0
+  let pendingDirection = false
+  let entry = 0
   let inside = false
-  let unfolded = false
+  let amount = 0
 
   function stop() {
     cancelAnimationFrame(frame)
-    frame = last = 0
-    inside = unfolded = false
+    frame = last = amount = 0
+    inside = false
     opening.reset()
-    horizontal.reset()
     vertical.reset()
-    book?.close()
-    book = undefined
-    root.classList.remove('fanning')
-    for (const print of prints) {
-      print.style.removeProperty('transform')
-      print.style.removeProperty('z-index')
-      print.style.removeProperty('visibility')
-    }
+    preview?.close()
+    preview = undefined
+    for (const print of prints) print.style.removeProperty('visibility')
+  }
+
+  function projection() {
+    const dx = Math.cos(angle)
+    const dy = Math.sin(angle)
+    return ((u - .5) * dx + (v - .5) * dy) / (Math.abs(dx) + Math.abs(dy)) + .5
+  }
+
+  function progress() {
+    if (series) return amount > .9 && prints.length > 1 ? 1 + unit((u - .28) / .47) : 1
+    // A little flat travel on either side of every photograph keeps it
+    // fully visible while the pointer rests or moves across the entry axis.
+    const position = projection()
+    const distance = position < .5 ? .5 * unit((position - entry) / (.5 - entry)) : unit(position)
+    const page = distance * (prints.length - 1)
+    const index = Math.floor(page)
+    return index + unit((page - index - .16) / .68)
   }
 
   function tick(now: number) {
     frame = 0
     const dt = last ? Math.min(.06, (now - last) / 1000) : 1 / 60
-    const target = series && unfolded && prints.length > 1 ? 1 + unit((u - .28) / .47) : 1
-    const amount = opening.step(inside ? target : 0, dt, series ? 15 : 18)
-    if (amount > .9) unfolded = true
-    if (amount < .1) unfolded = false
-    const x = horizontal.step(inside ? u : .5, dt, 23)
-    const y = vertical.step(inside ? v : .5, dt, 23)
+    const target = inside ? progress() : 0
+    // Bound the spring's pull even if a single event spans the whole stack.
+    const goal = series ? target : amount + Math.max(-.55, Math.min(.55, target - amount))
+    amount = opening.step(goal, dt, series ? 15 : 14)
+    const y = vertical.step(series && inside ? v : .5, dt, 23)
     if (!inside && opening.settled) return stop()
-    if (series && !reduceMotion() && !book) {
-      book = openBook(root, images)
-      if (book) prints.forEach(print => print.style.removeProperty('visibility'))
+    if (!reduceMotion() && !preview) {
+      preview = openPreview(root, prints, series)
+      if (preview) prints.forEach(print => print.style.removeProperty('visibility'))
     }
-    if (reduceMotion() || (series && !book)) {
+    if (reduceMotion() || !preview) {
       if (!inside) return stop()
-      book?.close()
-      book = undefined
-      const index = Math.min(prints.length - 1, Math.floor(u * prints.length))
+      preview?.close()
+      preview = undefined
+      const index = series ? Math.min(prints.length - 1, Math.floor(u * prints.length)) : Math.round(target)
       prints.forEach((print, i) => { print.style.visibility = i === index ? 'visible' : 'hidden' })
       return
     }
-    if (book) {
-      if (!book.paint(amount, y)) return stop()
-    } else {
-      root.classList.add('fanning')
-      fan(prints, amount, x, y, width)
-      if (lightingEnabled()) {
-        root.style.setProperty('--shine-x', x * 100 + '%')
-        root.style.setProperty('--shine-y', y * 100 + '%')
-      }
-    }
-    if (!opening.settled || !horizontal.settled || !vertical.settled) {
+    const glare = !series && lightingEnabled()
+    if (!preview.paint(amount, series ? y : angle, glare ? { u, v } : undefined)) return stop()
+    if (!opening.settled || !vertical.settled) {
       last = now
       frame = requestAnimationFrame(tick)
     } else last = 0
@@ -128,10 +122,23 @@ export function previewMotion(root: HTMLElement, series: boolean) {
 
   return {
     move(event: PointerEvent) {
-      width = root.clientWidth
-      if (!width) return
+      const width = root.clientWidth
+      if (!width || !prints.length || (!series && prints.length === 1)) return
       u = unit(event.offsetX / width)
       v = unit(event.offsetY / width)
+      if (!inside && amount < .05) {
+        angle = Math.atan2(.5 - v, .5 - u)
+        entry = Math.min(.25, projection())
+        pendingDirection = true
+      }
+      if (pendingDirection && event.type === 'pointermove') {
+        const { movementX: dx, movementY: dy } = event
+        // Entry events can report zero deltas. Fall back to the inward
+        // normal if movement is missing or points out of the card.
+        if (dx * (.5 - u) + dy * (.5 - v) > 0) angle = Math.atan2(dy, dx)
+        entry = Math.min(.25, projection())
+        pendingDirection = false
+      }
       inside = true
       if (!frame) frame = requestAnimationFrame(tick)
     },
