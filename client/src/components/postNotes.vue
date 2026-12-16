@@ -184,8 +184,8 @@ const bounds = computed(() => {
   const ratio = props.size ? props.size.width / props.size.height * height! / width! : 1
   return { width: Math.min(1, ratio) * 100 + '%', height: Math.min(1, 1 / ratio) * 100 + '%' }
 })
-// Keep the last cue within two seconds even on densely annotated pages.
-const cueStep = computed(() => Math.min(150, 1800 / Math.max(1, (notes.value?.length ?? 0) - 1)))
+// Keep the last cue within three seconds even on densely annotated pages.
+const cueStep = computed(() => Math.min(240, 2800 / Math.max(1, (notes.value?.length ?? 0) - 1)))
 function region(n: Region, index: number) {
   const { width, height } = props.post.dimensions
   return {
@@ -263,12 +263,12 @@ function region(n: Region, index: number) {
 }
 html:not(.reduce-motion) .note-bounds:not(.embedded) .region {
   animation-name: note-cue;
-  animation-duration: var(--dur-spring);
+  animation-duration: calc(var(--dur-spring) + var(--dur-glide));
   animation-timing-function: var(--ease-out-soft);
 }
 @keyframes note-cue {
   0%, 100% { background-color: transparent; }
-  24% { background-color: hsl(var(--primary-light) / 38%); }
+  18%, 36% { background-color: hsl(var(--primary-dark) / 85%); opacity: 1; }
 }
 .note-bounds:not(.embedded) .region:is(:hover, :focus-visible, [aria-expanded=true]) { opacity: 1; }
 .embedded .region { background: white; color: black; }
