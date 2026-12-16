@@ -43,7 +43,9 @@ intercept combinations before dispatch.
 Go to sequences name their destination: `g g` opens the gallery (the last
 search, or the home feed) and `g p` opens pools. A quick sequence such as
 `g p` should finish silently. With hints enabled,
-show the available continuations after 400 ms without taking focus.
+show the available continuations after 400 ms without taking focus: after
+`g`, a tile for each destination with the menu's own icon and its key, then
+the pinned searches numbered 1–9, and a note that Space opens all commands.
 Announce the hint once. Esc, a pointer press, an unmatched key or timeout
 ends the sequence. Space or the palette shortcut opens the full palette.
 

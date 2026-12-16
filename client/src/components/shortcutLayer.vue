@@ -121,9 +121,15 @@ useShortcuts({
 const goTargets = computed(() => catalog.flatMap(entry => {
   if (!activeIds.value.has(entry.id) || entry.id === 'go-pin') return []
   return entry.keys.filter(key => key.startsWith(pendingSequence.value + ' '))
-    .map(key => ({ label: entry.label, key, caps: keyCaps(key.split(' ')[1]) }))
+    .map(key => ({ label: entry.label, key, icon: goIcons[entry.id], caps: keyCaps(key.split(' ')[1]) }))
 }))
 const showPins = computed(() => pendingSequence.value === 'g')
+// The menu's own icons for each destination.
+const goIcons: Record<string, string> = {
+  'go-gallery': 'page-posts', 'go-pools': 'page-pools', 'go-recents': 'page-recents',
+  'go-favorites': 'page-favorites', 'go-albums': 'page-albums', 'go-account': 'preferences-account',
+  'go-preferences': 'page-preferences'
+}
 watch(sequenceHint, (shown) => { if (shown && showPins.value) void loadPins() })
 
 // --- Route focus ----------------------------------------------------------
@@ -158,17 +164,23 @@ watch(paletteRequest, (mode) => {
   <div class="shortcut-toast glass-rim" :class="{ 'is-shown': announcement }" role="status" aria-live="polite">{{ announcement }}</div>
   <Transition name="goto">
     <section v-if="sequenceHint" class="goto-hint glass-rim" aria-label="Shortcut sequence" @pointerdown.prevent="cancelSequence">
-      <p class="goto-title">{{ showPins ? 'Go to' : 'Shortcuts' }} <span class="goto-note">press a key · Space for all commands · Esc to cancel</span></p>
-      <ul class="goto-list">
-        <li v-for="entry in goTargets" :key="entry.key">
-          <kbd v-for="cap in entry.caps" :key="cap">{{ cap }}</kbd>
-          {{ entry.label }}
-        </li>
-        <li v-for="(pin, index) in (showPins ? pins ?? [] : []).slice(0, 9)" :key="index">
-          <kbd>{{ index + 1 }}</kbd>
-          <span class="goto-pin">{{ searchLabel(pin) }}</span>
+      <ul class="goto-targets">
+        <li v-for="entry in goTargets" :key="entry.key" class="goto-target">
+          <Icon v-if="entry.icon" :name="entry.icon" size="1.5rem" thickness="1.5" />
+          <span class="goto-label">{{ entry.label }}</span>
+          <kbd class="key-s" v-for="cap in entry.caps" :key="cap">{{ cap }}</kbd>
         </li>
       </ul>
+      <template v-if="showPins && pins?.length">
+        <p class="goto-heading">Pinned searches</p>
+        <ul class="goto-pins">
+          <li v-for="(pin, index) in pins.slice(0, 9)" :key="index">
+            <kbd class="key-s">{{ index + 1 }}</kbd>
+            <span class="goto-pin">{{ searchLabel(pin) }}</span>
+          </li>
+        </ul>
+      </template>
+      <p class="goto-more"><kbd class="key-s">Space</kbd> all commands</p>
     </section>
   </Transition>
   <CommandPalette v-if="paletteMode" :mode="paletteMode" @close="paletteMode = undefined" />
@@ -200,12 +212,14 @@ watch(paletteRequest, (mode) => {
 }
 
 .goto-hint {
+  --hint-gap: var(--space-2);
   position: fixed;
   z-index: calc(var(--z-toast) + 1);
   left: 50%;
   bottom: calc(var(--safe-bottom, 0px) + 1.25rem);
-  width: min(30rem, calc(100vw - 2rem));
-  padding: 0.85rem 1rem 1rem;
+  width: min(32rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  padding: var(--hint-gap);
   border-radius: var(--radius-m);
   background: var(--fill-glass);
   -webkit-backdrop-filter: var(--popout-filter);
@@ -214,25 +228,38 @@ watch(paletteRequest, (mode) => {
   color: hsl(var(--neutral-light));
   transform: translateX(-50%);
 }
-.goto-title {
-  margin: 0 0 0.6rem;
-  font-weight: 700;
-}
-.goto-note {
-  margin-inline-start: 0.4rem;
-  font-weight: 400;
-  font-size: var(--type-meta);
-  color: hsl(var(--text-muted));
-}
-.goto-list {
+.goto-targets, .goto-pins {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-4);
+  gap: var(--hint-gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.goto-list li {
+.goto-targets { grid-template-columns: repeat(auto-fit, minmax(var(--size-tile), 1fr)); }
+/* Concentric with the hint: its radius less the gap around the tiles. */
+.goto-target {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: calc(var(--radius-m) - var(--hint-gap));
+  background: var(--fill-tonal);
+}
+.goto-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-label);
+}
+.goto-heading {
+  margin: var(--space-3) var(--space-2) var(--space-2);
+  font-size: var(--type-label);
+  color: hsl(var(--text-muted));
+}
+.goto-pins { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: var(--space-2); }
+.goto-pins li {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -242,6 +269,15 @@ watch(paletteRequest, (mode) => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.goto-more {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: var(--space-2) var(--space-2) 0;
+  font-size: var(--type-label);
+  color: hsl(var(--text-muted));
 }
 .goto-enter-active, .goto-leave-active { transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft); }
 .goto-enter-from, .goto-leave-to { opacity: 0; transform: translate(-50%, 0.5rem); }
