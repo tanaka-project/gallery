@@ -6,7 +6,7 @@ import type { Board } from '@/modules/boards'
 import type { NotePost } from '@/modules/safebooru'
 import { ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { notesVisible as open } from '@/modules/postViewer'
-import { notePanEase, type usePinchZoom } from '@/modules/pinchZoom'
+import { notePan, type usePinchZoom } from '@/modules/pinchZoom'
 import { noteMarkup } from '@/modules/noteMarkup'
 import { noMotion, reduceMotion } from '@/modules/interfaceSettings'
 import { easeInQuad, easeOutExpo } from '@/modules/motion'
@@ -153,19 +153,19 @@ function place() {
       regions.push(next.getBoundingClientRect())
     }
   }
-  const { regions: [target, upcoming], duration } = props.projectRegions(frame.getBoundingClientRect(), regions, reveal)
+  const { regions: [target, upcoming], moved } = props.projectRegions(frame.getBoundingClientRect(), regions, reveal)
   if (reveal && !reduceMotion()) {
     anchor.animate([
       { outlineColor: 'hsl(var(--neutral-light))', outlineOffset: '4px' },
       { outlineColor: 'hsl(var(--primary-light))', outlineOffset: '0px' }
-    ], { delay: Math.max(180, duration - 100), duration: 360, easing: easeOutExpo })
+    ], { delay: moved ? notePan.duration - 100 : 180, duration: 360, easing: easeOutExpo })
   }
   reveal = false
   const pos = placeFor(target, box.offsetWidth, box.offsetHeight, 'beside', 10, upcoming)
   box.style.left = Math.round(pos.x) + 'px'
   box.style.top = Math.round(pos.y) + 'px'
   box.style.transformOrigin = pos.originX + 'px ' + pos.originY + 'px'
-  return { side: pos.side, duration }
+  return { side: pos.side, moved }
 }
 let previous: ReturnType<typeof snapshot> | undefined
 function attach(i: number) {
@@ -192,7 +192,7 @@ watch(current, (note) => {
   if (previous) {
     if (!reduceMotion() && !noMotion()) {
       box.animate([at(box, previous.rect, previous.opacity), at(box, box.getBoundingClientRect(), '1')],
-        placement?.duration ? { duration: placement.duration, easing: notePanEase } : { duration: 300, easing: easeOutExpo })
+        placement?.moved ? notePan : { duration: 300, easing: easeOutExpo })
     }
     previous = undefined
   } else if (placement) {

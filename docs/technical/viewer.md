@@ -120,9 +120,9 @@ At zoom, N opening the first note and deliberate steps can pan without
 changing scale. Leave each comfortable axis alone. When an axis needs to
 move, include up to two following regions in the travel direction if they
 fit. Prefer a card position clear of the next region. Hover and direct
-selection never reframe the image. Time pans from the remaining on-screen
-distance, with short ramps around a steady 1,250 CSS px/s and a 200 ms
-minimum. Keep the image and note layer together. Dismissal or dragging
+selection never reframe the image. Use a fixed 500 ms ease-in-out for note pans
+and move the card with the image.
+Dismissal or dragging
 stops travel at the current position. Check two clusters of three notes at
 3.375×, rapid direction changes, grabbing a moving image and reduced motion.
 
