@@ -113,7 +113,7 @@ export function previewMotion(root: HTMLElement, series: boolean) {
     // Bound the spring's pull even if a single event spans the whole stack.
     const goal = series ? target : amount + Math.max(-.55, Math.min(.55, target - amount))
     amount = opening.step(goal, dt, series ? 15 : 14)
-    const y = vertical.step(series && inside ? v : .5, dt, 23)
+    const y = vertical.step(series && inside ? 1 - v : .5, dt, 23)
     if (!inside && opening.settled) return stop()
     if (!series && !reduceMotion()) {
       if (prints.length < 2) return stop()

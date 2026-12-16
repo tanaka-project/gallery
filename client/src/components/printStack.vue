@@ -21,15 +21,15 @@ function mat(post: Post, index: number) {
   }
 }
 
+const paper = computed(() => poolPaper(props.poolKey ?? ''))
 const images = computed(() => {
   if (props.previews) return props.previews.filter(url => url && !failed.value.has(url)).slice(0, 3)
     .map(url => ({ url, jacket: undefined, style: undefined }))
-  const paper = poolPaper(props.poolKey ?? '')
   return (props.posts ?? []).flatMap((post, index) => {
     const style = props.series ? undefined : mat(post, index)
     // Select the paper before resolving media, including on fallback.
     if (blurred(post)) {
-      return [{ url: props.series ? paper.page : paper.photo, jacket: props.series ? paper.jacket : undefined, style }]
+      return [{ url: props.series ? paper.value.page : paper.value.photo, jacket: props.series ? paper.value.jacket : undefined, style }]
     }
     const preview = publicPreview(post, 'small')
     const url = preview && failed.value.has(preview) ? post.files.preview : preview
@@ -55,6 +55,7 @@ onBeforeUnmount(reset)
 
 <template>
   <div class="print-stack" :class="{ series, album: previews, cards: !series && !previews }" aria-hidden="true"
+    :style="series ? { '--book-spine': paper.spine, '--book-ribbon': paper.ribbon } : undefined"
     @pointerenter="point" @pointermove="point" @pointerleave="motion?.leave()" @pointercancel="reset">
     <!-- Pool rating changes must remove old images without a leave frame. -->
     <TransitionGroup name="print" :css="!!previews">
@@ -128,7 +129,7 @@ onBeforeUnmount(reset)
   content: '';
   position: absolute;
   inset: 0 auto 0 0;
-  background: hsl(var(--primary-light));
+  background: var(--book-spine);
   width: 4%;
 }
 .series .print:first-child::before {
@@ -136,7 +137,7 @@ onBeforeUnmount(reset)
   position: absolute;
   inset: .98% -3% 0 96%;
   background: #faf7ef;
-  box-shadow: .922cqw 0 hsl(var(--primary-light));
+  box-shadow: .922cqw 0 var(--book-spine);
 }
 .series .photo::before {
   content: '';
@@ -145,7 +146,7 @@ onBeforeUnmount(reset)
   inset: 0 9% auto auto;
   width: 9%;
   height: 19%;
-  background: hsl(var(--primary-light));
+  background: var(--book-ribbon);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
 }
 .album .print { transition: transform var(--dur-glide) var(--ease-out-soft); }

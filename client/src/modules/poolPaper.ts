@@ -5,6 +5,13 @@ const inks = [
   ['#eee5f2', '#554363', '#98759f'],
   ['#ecd5b7', '#644036', '#bd7045']
 ]
+// Two cloth and ribbon combinations per paper stock.
+const bindings = [
+  [['#ad5253', '#f4aa52'], ['#347875', '#ec7765']],
+  [['#357573', '#ec7664'], ['#486486', '#e3a34b']],
+  [['#745685', '#db7995'], ['#52669b', '#e6ab55']],
+  [['#984e3f', '#4b9990'], ['#544f72', '#e77854']]
+]
 const patterns = [
   '<path d="M0 12 12 0l12 12-12 12Z M6 12l6-6 6 6-6 6Z"/>',
   '<path d="M0 24a12 12 0 0 1 24 0M4 24a8 8 0 0 1 16 0M0 0v12a12 12 0 0 1 12 12 12 12 0 0 1 12-12V0"/>',
@@ -28,7 +35,10 @@ const stamp = `<g fill="none" stroke-width="4" stroke-linecap="round">
 export function poolPaper(key: string) {
   let seed = 0
   for (const char of key) seed = Math.imul(seed, 31) + char.charCodeAt(0)
-  return designs[(seed >>> 0) % designs.length]
+  const stock = (seed >>> 0) % designs.length
+  const pair = bindings[stock]
+  const [spine, ribbon] = pair[(Math.imul(seed, 0x9e3779b1) >>> 16) % pair.length]
+  return { ...designs[stock], spine, ribbon }
 }
 
 const designs = inks.map(([paper, ink, accent], index) => {
