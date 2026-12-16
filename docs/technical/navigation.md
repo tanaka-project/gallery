@@ -36,6 +36,13 @@ to a real account and board), ⌘C image copy, a physical Czech
 keyboard, Safari and Firefox, the phone dock's ↑, iPad with a keyboard, and
 screen readers (VoiceOver, NVDA).
 
+**Recents divergence meter.** Desktop clicks use the Recents page's activity
+response. Repeat clicks replay the reading. Hash ordered board/post IDs,
+searches with filters and pinned searches separately within one snapshot.
+Ignore timestamps and media availability. Empty activity reads 0.000000.
+The top 1% of the hash range gives 1.048596. Keep the digit roll random.
+Check that restoring the same records in the same order restores the reading.
+
 **Recent searches (2026-12-06).** The empty field opens the signed-in user's
 recent searches only through the history button beside the lens. This leaves
 the arrow toward the added tags available as soon as the field gets focus.

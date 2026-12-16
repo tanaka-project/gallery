@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
 import { reduceMotion, lightingEnabled } from '@/modules/interfaceSettings'
+import { steinsGate as preset } from '@/modules/divergence'
 import DivergenceMeter from './divergenceMeter.vue'
 
-const preset = '1048596'
 const value = ref(preset)
 const previous = ref('')
 const result = ref(preset)
@@ -101,7 +101,7 @@ function random() {
 }
 
 onBeforeUnmount(cancel)
-defineExpose({ random, replay: () => play(preset), value, previous, result })
+defineExpose({ play, random, replay: () => play(preset), value, previous, result })
 </script>
 
 <template>

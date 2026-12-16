@@ -6,7 +6,7 @@ import { shufflePool } from '@/modules/shufflePool'
 import { turnHem } from '@/modules/turnHem'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type RouteRecordNormalized } from 'vue-router'
 import RecentsLabel from '@/components/recentsLabel.vue'
-import { inject, computed, ref } from 'vue'
+import { inject, computed, ref, watch } from 'vue'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { isMobileKey } from '@/types/symbols'
@@ -19,6 +19,18 @@ const currentRoute = useRoute()
 
 // Only one desktop Recents link is rendered by the route loop.
 const recents = ref<InstanceType<typeof RecentsLabel>[]>([])
+
+// A first visit waits for the page's activity response. Repeat clicks replay it.
+let waitingForReading = false
+watch(() => uiState.recentsReading, reading => {
+  if (reading && waitingForReading && currentRoute.name === 'recents') {
+    waitingForReading = false
+    recents.value[0]?.play(reading)
+  }
+})
+watch(() => currentRoute.name, name => {
+  if (name !== 'recents') waitingForReading = false
+})
 
 // On the posts page, the Posts link runs the search again from its newest
 // results. The grid's saved page is dropped from the query; without one the
@@ -46,7 +58,12 @@ function activate(event: MouseEvent, route: RouteRecordNormalized) {
     return
   }
   if (isMobile?.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
-  if (route.name === 'recents') return recents.value[0]?.random()
+  if (route.name === 'recents') {
+    const reading = currentRoute.name === 'recents' && uiState.recentsReading
+    waitingForReading = !reading
+    if (reading) recents.value[0]?.play(reading)
+    return
+  }
   const link = event.currentTarget as HTMLElement
   const icon = link.querySelector('svg')
   if (icon?.classList.contains('favorite-star')) ignite(link, 'menu')

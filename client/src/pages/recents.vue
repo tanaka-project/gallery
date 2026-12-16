@@ -12,6 +12,8 @@ meta:
 <script setup lang="ts">
 import { computed, onActivated, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { divergence } from '@/modules/divergence'
+import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import {
   boardLabel, loadActivity, searchFiltersLabel, searchKey, searchLabel, searchLink, type Activity, type SavedSearch
@@ -23,6 +25,7 @@ import type { Post } from '@/modules/safebooru'
 
 defineOptions({ name: 'RecentsGallery' })
 
+const ui = useUiStore()
 const auth = useAuthStore()
 const router = useRouter()
 const activity = ref<Activity>()
@@ -40,6 +43,7 @@ const viewedEntries = computed<GalleryEntry[]>(() => (activity.value?.posts ?? [
 watch([() => auth.user?.id, retry], async ([id], _, onCleanup) => {
   let current = true
   onCleanup(() => { current = false })
+  ui.recentsReading = null
   activity.value = undefined
   posts.value = {}
   error.value = ''
@@ -48,6 +52,7 @@ watch([() => auth.user?.id, retry], async ([id], _, onCleanup) => {
     const result = await loadActivity()
     if (!current) return
     activity.value = result
+    ui.recentsReading = divergence(result)
     postsLoading.value = true
     const loaded = await fetchPosts(result.posts.map((post) => ({ board: post.board, postId: post.postId })))
     if (current) posts.value = loaded.posts
@@ -61,20 +66,27 @@ watch([() => auth.user?.id, retry], async ([id], _, onCleanup) => {
 // The page stays alive between visits. Coming back from a post opened here
 // keeps the grid as it was, so the post returns into its tile instead of
 // jumping to the front; any other visit picks up new activity in place.
+let refresh = 0
 let visited = false
 onActivated(async () => {
   if (!visited || returnedFromPost(router) || !activity.value) {
     visited = true
     return
   }
+  const request = ++refresh
+  const previous = activity.value
+  ui.recentsReading = null
   try {
     const result = await loadActivity()
+    if (request !== refresh || activity.value !== previous) return
+    ui.recentsReading = divergence(result)
     const missing = result.posts.filter((post) => !posts.value[albumItemKey(post)])
     const loaded = missing.length ? await fetchPosts(missing.map(({ board, postId }) => ({ board, postId }))) : { posts: {} }
+    if (request !== refresh || activity.value !== previous) return
     posts.value = { ...posts.value, ...loaded.posts }
     activity.value = result
   } catch {
-    // Keep what is shown; the next visit tries again.
+    if (request === refresh && activity.value === previous) ui.recentsReading = divergence(previous)
   }
 })
 </script>
