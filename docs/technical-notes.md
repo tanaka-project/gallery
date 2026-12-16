@@ -6,7 +6,7 @@ regression checks and outstanding questions. Paths beginning with
 
 | Topic | Look here for |
 | --- | --- |
-| [Boards](technical/boards.md) | Board keys, adapters, relay failures, connected accounts, imports, ratings, aggregate searches and pools |
+| [Boards](technical/boards.md) | Board keys, adapters, relay failures, connected accounts, imports, ratings, aggregate searches, favorites and album search, and pools |
 | [Gallery](technical/gallery.md) | Pagination, masonry, scroll restoration, Posts restart, blur and loading failures |
 | [Navigation](technical/navigation.md) | Keyboard focus, search history, browser Back, grid transitions and stage zoom |
 | [Viewer](technical/viewer.md) | Previews, wiki, removed posts, comments, related posts, preferences, swipes, animations and video |

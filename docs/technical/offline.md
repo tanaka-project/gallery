@@ -30,7 +30,9 @@ favorites and albums, settings, and media metadata.
   offline as signed in. The session and CSRF token are never stored.
 
 Not covered yet: renaming and sharing albums, search pins and activity (still
-server round trips); tag searches and cursor pages (still not cached). Signing
+server round trips); tag searches and cursor pages (still not cached).
+Favorites and album search filters the posts the device still has, so it
+can miss saved posts it has not shown within the post cache's week. Signing
 out with unsent writes keeps them for that account until it signs in again. An
 album URL opened before its first sync holds a local id; after the sync the
 album reads from its server id on the next navigation.
