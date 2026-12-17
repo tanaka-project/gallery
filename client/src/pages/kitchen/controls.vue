@@ -31,7 +31,6 @@ import albumIcon from '@/assets/gallery/album.svg'
 import copyLinkIcon from '@/assets/gallery/copy-link.svg'
 import chevronIcon from '@/assets/gallery/chevron.svg'
 import layoutIcon from '@/assets/gallery/layout.svg'
-import boardIcon from '@/assets/gallery/board.svg'
 import languageIcon from '@/assets/gallery/language.svg'
 import moreIcon from '@/assets/search/more.svg'
 
@@ -400,7 +399,7 @@ const sections = [
               Favorite
             </button>
             <button type="button" class="tile-action"><img :src="copyLinkIcon" alt="">Copy link</button>
-            <button type="button" class="tile-action" disabled><img :src="boardIcon" alt="">Disabled</button>
+            <button type="button" class="tile-action" disabled><Icon name="gallery-board" />Disabled</button>
           </div>
         </KitchenSpec>
         <KitchenSpec id="A2" name="Favorites · Activation" origin="component" wide>

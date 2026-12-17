@@ -825,6 +825,9 @@ input.field-inner {
 
 :where(.tile-action), a:where(.tile-action) { color: inherit; }
 
+/* An Icon in a tile is as large as the tiles' drawn pictures (24px). */
+.tile-action .icon { width: 1.5rem; height: 1.5rem; flex: none; }
+
 .tile-action[aria-pressed='true'] :is(img, svg) {
   filter: drop-shadow(0 0 0.4rem hsl(var(--primary-dark) / 70%));
 }

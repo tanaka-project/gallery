@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ageOf } from '@/modules/age'
-import boardIcon from '@/assets/gallery/board.svg'
 
 const props = defineProps<{ postId: number; createdAt?: string; boardName: string; postUrl?: string }>()
 const age = computed(() => ageOf(props.createdAt))
@@ -11,7 +10,7 @@ const createdLabel = computed(() => props.createdAt ? new Date(props.createdAt).
 <template>
   <div class="post-origin">
     <a class="origin-board" data-shortcut="post-board" :href="postUrl" target="_blank" rel="noopener noreferrer" :data-tip="`Open on ${boardName}`">
-      <img :src="boardIcon" alt=""><span class="origin-name">{{ boardName }}</span><span class="origin-id">#{{ postId }}</span>
+      <Icon name="gallery-board" /><span class="origin-name">{{ boardName }}</span><span class="origin-id">#{{ postId }}</span>
     </a>
     <time v-if="age" class="origin-age" :datetime="createdAt" :data-tip="createdLabel">{{ age }}</time>
   </div>
@@ -33,7 +32,7 @@ const createdLabel = computed(() => props.createdAt ? new Date(props.createdAt).
   font-weight: 700;
   text-decoration: none;
 }
-.origin-board img { align-self: center; width: 1.3rem; flex: none; }
+.origin-board .icon { align-self: center; width: 1.55rem; height: 1.55rem; flex: none; }
 .origin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .origin-id { flex: none; color: hsl(var(--text-muted) / 70%); font-size: var(--type-meta); font-weight: 700; }
 .origin-board:is(:hover, :focus-visible) .origin-name { text-decoration: underline; }

@@ -418,7 +418,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             <Icon v-if="item.id === 'favorites'" name="page-favorites" />
             <Icon v-else-if="item.kind === 'yours'" name="page-albums" />
             <Icon v-else-if="item.kind === 'all'" name="page-posts" />
-            <Icon v-else name="page-boards" />
+            <Icon v-else name="gallery-board" />
             <span>{{ item.label }}</span>
             <small v-if="item.size">{{ shortCount(item.size) }}</small>
           </button>

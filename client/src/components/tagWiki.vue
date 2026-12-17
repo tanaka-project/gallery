@@ -19,7 +19,6 @@ import { useAuthStore } from '@/stores/auth'
 import type { Artist } from '@/modules/artistLinks'
 import backIcon from '@/assets/gallery/back.svg'
 import sourceIcon from '@/assets/gallery/source.svg'
-import boardIcon from '@/assets/gallery/board.svg'
 import closeIcon from '@/assets/search/clear.svg'
 
 // A tag's wiki page. On desktop it floats beside the tag column, grown out
@@ -370,7 +369,7 @@ defineExpose({ show, showTitle })
           :href="viewUrl"
           target="_blank"
           rel="noopener noreferrer"
-        ><img :src="boardIcon" alt="">View on {{ boardName }}</a>
+        ><Icon name="gallery-board" />View on {{ boardName }}</a>
       </footer>
     </template>
   </FloatingCard>
