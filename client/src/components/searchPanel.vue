@@ -813,7 +813,17 @@ watch(active, async (index) => {
 // use show; the rest wait in the Add criterion menu.
 const criteriaList = ref<HTMLElement>()
 const available = computed(() => criteriaFor(scope.value.kind))
-const boardChoices = computed(() => boards.value.map((board) => ({ value: board.key, label: board.label })))
+// Favorites and albums offer the boards their posts come from, with how
+// many each has; before the first answer, and on a board's own search,
+// every board without a count.
+const boardChoices = computed((): { value: string; label: string; count?: number }[] => {
+  const counted = facetsShown.value && savedResults.value?.boards
+  if (!counted) return boards.value.map((board) => ({ value: board.key, label: board.label }))
+  const chosen = criteria.value.find((criterion) => criterion.id === 'board')?.value ?? []
+  const listed = counted.filter((entry) => entry.count > 0 || chosen.includes(entry.board))
+  for (const board of chosen) if (!listed.some((entry) => entry.board === board)) listed.push({ board, count: 0 })
+  return listed.map((entry) => ({ value: entry.board, label: resolveBoard(entry.board)?.label ?? entry.board, count: entry.count }))
+})
 function choicesOf(def: CriterionDef) {
   return def.id === 'board' ? boardChoices.value : def.choices ?? []
 }
@@ -1204,7 +1214,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
           <span v-else-if="criterionDef(criterion.id).multiple" class="sp-choices" role="group" :aria-label="criterionDef(criterion.id).label">
             <label v-for="choice in choicesOf(criterionDef(criterion.id))" :key="choice.value" class="chip chip-check">
               <input type="checkbox" :checked="criterion.value.includes(choice.value)" @change="toggleChoice(criterion, choice.value)">
-              {{ choice.label }}
+              {{ choice.label }}<span v-if="'count' in choice && choice.count !== undefined" class="sp-choice-count">{{ choice.count }}</span>
             </label>
           </span>
           <!-- One of several: the segmented selector with its sliding thumb. -->
@@ -1823,6 +1833,8 @@ html.reduce-motion .tag-input.is-stale {
 .sp-min input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .sp-min input:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
 .sp-choices { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* As the list's counts: muted, after the board's name. */
+.sp-choice-count { margin-inline-start: var(--space-1); color: hsl(var(--text-muted)); font-variant-numeric: tabular-nums; }
 .sp-segments { grid-column: 1 / -1; grid-row: 2; }
 .sp-filters > :not(.sp-criteria) { flex: none; }
 

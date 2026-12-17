@@ -192,7 +192,8 @@ when any matching post's board said so. Moebooru posts read through Tanaka
 carry categories too.
 
 The search panel offers Favorites beside the boards, with the boards as its
-one criterion. It suggests tags from
+one criterion. That criterion lists the boards the saved posts come from,
+each with its count as if no board were chosen. It suggests tags from
 the favorites the current search finds, with counts. `fav:me` or
 `ordfav:me` in any search opens Favorites with the other tags. A board
 metatag such as `order:` is refused with a message, and `*` works only at a

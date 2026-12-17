@@ -15,7 +15,13 @@ export const galleryResults = shallowRef<{ board: string; key: string; posts: Po
  * the server counts them over the whole result, for the same list, with the
  * panel scope they belong to.
  */
-export const savedResults = shallowRef<{ scope: string; key: string; facets: FavoriteFacets }>()
+export const savedResults = shallowRef<{
+  scope: string
+  key: string
+  facets: FavoriteFacets
+  /** Saved posts per board, counted as if no board were chosen. */
+  boards: { board: string; count: number }[]
+}>()
 
 /** The album its page shows, which the search panel offers as a scope there. */
 export const openAlbum = shallowRef<{ id: number; title: string }>()

@@ -66,7 +66,7 @@ async function load() {
     onDevice.value = false
     itemsKey.value = searchKey.value
     items.value = result.items
-    savedResults.value = { scope: favoritesScope, key: searchKey.value, facets: result.facets }
+    savedResults.value = { scope: favoritesScope, key: searchKey.value, facets: result.facets, boards: result.boards }
     untagged.value = result.waiting
     for (const category of ['artist', 'copyright', 'character', 'general'] as const) {
       const id = { artist: 1, copyright: 3, character: 4, general: 0 }[category]
