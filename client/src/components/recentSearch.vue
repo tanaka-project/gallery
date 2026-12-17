@@ -8,6 +8,7 @@ import { tagCategoryKey } from '@/modules/tagCategories'
 import { Mode, useUiStore } from '@/stores/ui'
 
 const props = defineProps<{
+  timeline?: boolean
   search: Activity['searches'][number]
   now: number
   editing: boolean
@@ -95,10 +96,10 @@ function swipe(event: TouchEvent) {
 </script>
 
 <template>
-  <li class="list-row" @touchstart.passive="start = $event.touches.length === 1 ? $event.touches[0] : undefined" @touchend="swipe">
-    <component :is="editing ? 'label' : 'RouterLink'" class="list-main" :class="{ check: editing }"
+  <li class="list-row" :class="{ inline: timeline }" @touchstart.passive="start = $event.touches.length === 1 ? $event.touches[0] : undefined" @touchend="swipe">
+    <component :is="editing ? (timeline ? 'span' : 'label') : 'RouterLink'" class="list-main" :class="{ check: editing && !timeline }"
       :to="editing ? undefined : searchLink(search)" :aria-label="editing ? undefined : description">
-      <input v-if="editing" type="checkbox" :checked="selected" :aria-label="description" :disabled="busy" @change="emit('select')">
+      <input v-if="editing && !timeline" type="checkbox" :checked="selected" :aria-label="description" :disabled="busy" @change="emit('select')">
       <span class="summary">
         <span class="list-title terms" :data-tip="description">
           <template v-for="(tag, i) in tags" :key="i">
@@ -108,6 +109,7 @@ function swipe(event: TouchEvent) {
           <template v-if="!tags.length">All posts</template>
         </span>
         <span class="list-meta details">
+          <svg v-if="timeline && search.pinnedAt" viewBox="0 0 24 24" aria-label="Pinned" class="pinned"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" /></svg>
           <span class="board">{{ boardLabel(search.board) }}</span>
           <span class="ratings">
             <Icon v-for="rating in ratings" :key="rating.value" :name="'rating-' + rating.value" size="1rem"
@@ -141,7 +143,7 @@ function swipe(event: TouchEvent) {
         </div>
       </div>
     </template>
-    <div class="list-meta stamp">
+    <div v-if="!timeline" class="list-meta stamp">
       <time v-if="search.seenAt" :datetime="search.seenAt" :data-tip="timestamp.toLocaleString()" :aria-label="timestamp.toLocaleString()">{{ age }}</time>
       <svg v-if="search.pinnedAt" viewBox="0 0 24 24" aria-label="Pinned" class="pinned"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" /></svg>
     </div>
@@ -152,6 +154,11 @@ function swipe(event: TouchEvent) {
 /* The time ends the row, inset as the row's text starts. */
 li.list-row { gap: var(--space-2); padding-inline-end: 0.75rem; touch-action: pan-y pinch-zoom; }
 .list-main { padding-block: var(--space-2); padding-inline-end: 0; }
+li.inline { padding: 0; gap: var(--space-1); }
+.inline .list-main { padding: 0; }
+.inline .terms { -webkit-line-clamp: unset; }
+.inline .details { row-gap: var(--space-1); }
+.inline .board { max-width: 100%; }
 .summary { display: grid; min-width: 0; }
 .terms {
   white-space: normal;

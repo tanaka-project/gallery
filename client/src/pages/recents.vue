@@ -39,6 +39,12 @@ const editing = ref(false)
 const selected = ref(new Set<number>())
 const { size, square, gap, mobile } = useGalleryLayout()
 const compact = computed(() => mobile?.value ?? false)
+const showPosts = computed(() => section.value === 'Posts' || (!compact.value && section.value === 'Searches'))
+const showSearches = computed(() => section.value === 'Searches' || (!compact.value && section.value === 'Posts'))
+const desktopView = computed({
+  get: () => section.value === 'Timeline' ? 'Timeline' : 'Posts & Searches',
+  set: (value: string) => { section.value = value === 'Timeline' ? 'Timeline' : 'Posts' }
+})
 const visits = ref<Visit[]>([])
 const more = ref(false)
 const paging = ref(false)
@@ -127,8 +133,8 @@ function toggle(id: number) {
   if (!selected.value.delete(id)) selected.value.add(id)
 }
 const visible = computed(() => [
-  ...(section.value === 'Searches' ? activity.value?.searches ?? [] : []),
-  ...(section.value === 'Posts' ? activity.value?.posts ?? [] : [])
+  ...(showSearches.value ? activity.value?.searches ?? [] : []),
+  ...(showPosts.value ? activity.value?.posts ?? [] : [])
 ])
 const all = computed(() => visible.value.length > 0 && visible.value.every(item => selected.value.has(item.id)))
 function toggleAll() {
@@ -191,7 +197,7 @@ async function refresh(shift?: Change) {
     const initial = !activity.value
     publish(result, shift)
     if (section.value === 'Timeline') void refreshVisits()
-    if (section.value === 'Posts') loadPreviews(result, request, initial)
+    if (showPosts.value) loadPreviews(result, request, initial)
   } catch {
     if (request !== generation) return
     if (activity.value) ui.recentsReading = divergence(activity.value)
@@ -289,7 +295,7 @@ watch(section, async (next, previous) => {
   if (!active) return
   finish()
   if (next === 'Timeline') void refreshVisits()
-  if (next === 'Posts' && activity.value) loadPreviews(activity.value, generation, !viewedEntries.value.length)
+  if (showPosts.value && activity.value) loadPreviews(activity.value, generation, !viewedEntries.value.length)
   offsets[previous] = window.scrollY
   await nextTick()
   // The posts grid measures its columns on the first frame after mounting.
@@ -299,18 +305,21 @@ watch(section, async (next, previous) => {
 })
 
 // The header (or the phone's corner) shows the grid's appearance control.
-useAppearanceControl(() => section.value !== 'Searches')
+watch(compact, () => {
+  finish()
+  if (active && showPosts.value && activity.value) loadPreviews(activity.value, generation, false)
+})
+useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
 </script>
 
 <template>
   <section class="page page-wide" :class="{ editing, 'timeline-page': section === 'Timeline' }">
     <header class="page-header">
-      <div class="page-title-row">
-        <h1 class="page-title grad-type">Recents</h1>
-        <button v-if="activity && (editing || activity.posts.length || activity.searches.length)" class="button button-m"
-          :aria-pressed="editing" :disabled="busy" @click="editing ? finish() : editing = true">{{ editing ? 'Done' : 'Edit' }}</button>
-      </div>
-      <PreferenceChoice v-if="activity" v-model="section" label="History" :options="historyViews" />
+      <h1 class="visually-hidden">Recents</h1>
+      <PreferenceChoice v-if="compact" v-model="section" label="History" :options="historyViews" />
+      <PreferenceChoice v-else v-model="desktopView" label="History" :options="['Timeline', 'Posts & Searches']" />
+      <button v-if="activity && (editing || (section === 'Timeline' ? visits.length : visible.length))" class="button button-m"
+        :aria-pressed="editing" :disabled="busy" @click="editing ? finish() : editing = true">{{ editing ? 'Done' : 'Edit' }}</button>
     </header>
     <p v-if="error" class="notice notice-error" role="alert">
       {{ error }} <button class="button button-m" @click="refresh()">Try again</button>
@@ -318,12 +327,13 @@ useAppearanceControl(() => section.value !== 'Searches')
     <p v-else-if="!activity" class="loading-state loading-state-initial" role="status"><Loader /> Loading your activity…</p>
     <div v-if="activity" class="recents">
       <section v-if="section === 'Timeline'">
-        <RecentTimeline :visits :posts :now :editing :busy @remove="visit => confirmRemoval({ visit })" />
+        <RecentTimeline :visits :posts :now :editing :busy @remove="visit => confirmRemoval({ visit })"
+          @pin="pin => change({ pin })" @remove-search="id => confirmRemoval({ ids: [id] })" />
         <p v-if="paging" class="loading-state" role="status"><Loader /> Loading visits…</p>
         <button v-else-if="more" class="button button-m" @click="refreshVisits(true)">Load earlier visits</button>
         <p v-else-if="!visits.length && !error" class="notice">New visits will appear here.</p>
       </section>
-      <section v-if="section === 'Searches'" class="recent-searches" aria-labelledby="recent-searches">
+      <section v-if="showSearches" class="recent-searches" aria-labelledby="recent-searches">
         <div class="section-head">
           <h2 id="recent-searches" :class="compact ? 'visually-hidden' : 'section-title'">Searches</h2>
           <button v-if="editing && activity.searches.length" class="button button-danger button-quiet button-s"
@@ -341,7 +351,7 @@ useAppearanceControl(() => section.value !== 'Searches')
           </template>
         </div>
       </section>
-      <section v-if="section === 'Posts'" class="recent-posts" aria-labelledby="recent-posts">
+      <section v-if="showPosts" class="recent-posts" aria-labelledby="recent-posts">
         <div class="section-head">
           <h2 id="recent-posts" :class="compact ? 'visually-hidden' : 'section-title'">Viewed posts</h2>
           <button v-if="editing && activity.posts.length" class="button button-danger button-quiet button-s"
@@ -404,7 +414,9 @@ useAppearanceControl(() => section.value !== 'Searches')
 
 <style scoped>
 .page-header { gap: var(--space-3); margin-bottom: var(--space-3); }
-.page-title-row { justify-content: space-between; }
+.page-header { grid-template-columns: 1fr auto 1fr; align-items: center; }
+.page-header :deep(.segmented) { grid-column: 2; justify-self: center; box-sizing: border-box; }
+.page-header > .button { grid-column: 3; justify-self: end; }
 .recents { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr); }
 .section-head {
   display: flex;
@@ -447,16 +459,30 @@ dialog::backdrop { background: #0008; }
 dialog h2 { font-size: var(--type-title); margin: 0; }
 dialog p { color: hsl(var(--text-muted)); }
 .actions { justify-content: end; }
-.timeline-page { width: 100%; }
-.page-header :deep(.segmented) { width: min(100%, 28rem); align-self: center; }
-.recent-searches { width: min(100%, 46rem); margin-inline: auto; }
+@media (min-width: 1025px) {
+  .page-header :deep(.segmented) { width: 24rem; }
+  .page-header :deep(.segmented button) { flex: 1; }
+  .page:not(.timeline-page) .recents { grid-template-columns: minmax(18rem, 20rem) minmax(0, 1fr); align-items: start; }
+  .recent-searches { position: sticky; top: calc(var(--header-bottom) + var(--header-overhang)); }
+  .history-list { max-height: calc(100dvh - var(--header-bottom) - 6rem); overflow: auto; scrollbar-width: thin; }
+  .editing .history-list { max-height: calc(100dvh - var(--header-bottom) - 10rem); }
+}
 @media (max-width: 1024px) {
-  .timeline-page { padding-inline: var(--space-3); }
-  .page-header :deep(.segmented) { width: 100%; }
+  .page { padding-inline: var(--space-3); }
+  .page-header :deep(.segmented) { width: min(24rem, 60vw); }
   .page-header :deep(.segmented button) { flex: 1; min-width: 0; }
   .history-bar { bottom: calc(var(--safe-bottom, 0px) + 7rem); font-size: var(--type-meta); gap: var(--space-1); }
   .section-head { height: var(--size-m); }
   .recent-searches .section-head:not(:has(button)) { height: 0; margin: 0; }
   .editing { padding-bottom: 12rem; }
+}
+@media (max-width: 600px) {
+  .page-header { grid-template-columns: 3rem minmax(0, 1fr) 3rem; gap: var(--space-2); }
+  .page-header :deep(.segmented) { width: 100%; }
+  .page-header > .button { width: 100%; padding-inline: 0; font-size: var(--type-control-s); }
+}
+@media (max-width: 360px) {
+  .page-header { gap: var(--space-1); }
+  .page-header :deep(.segmented button) { padding-inline: 0; font-size: var(--type-meta); }
 }
 </style>

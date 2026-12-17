@@ -306,3 +306,14 @@ export function visibleTiles(columns: Tile[][], top: number, bottom: number) {
     return visible
   }).sort((a, b) => a.index - b.index)
 }
+
+// How far a hovered tile lifts, from 0 to 1. A tile a third of the screen
+// wide or wider is big enough to read without help and stays still; smaller
+// tiles lift more, up to full at a fourteenth of the screen, where the lift
+// is a look at the picture rather than a nudge. The fifth power keeps the
+// lift faint through the middle sizes and saves it for the smallest previews.
+export function tileLift(tile: number | undefined, screenWidth: number) {
+  if (!tile || !screenWidth) return 0
+  const reach = Math.min(1, Math.max(0, (1 / 3 - tile / screenWidth) / (1 / 3 - 1 / 14)))
+  return Math.round(reach ** 5 * 1000) / 1000
+}

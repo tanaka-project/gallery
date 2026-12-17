@@ -1,3 +1,4 @@
+import { gallerySequence } from '@/modules/galleryNavigation'
 import type { Router } from 'vue-router'
 import { ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
@@ -106,6 +107,9 @@ export async function loadActivity() {
 export const historySettings = useLocalStorage('tanaka-recents', { post: true, search: true }, { mergeDefaults: true })
 
 export interface Visit {
+  sourceId?: number
+  title?: string
+  shareToken?: string
   visit: string
   source: string
   at: string
@@ -121,6 +125,9 @@ export async function loadTimeline(offset = 0) {
 // The tab owns a visit until it leaves the results. Sealing ends editing,
 // but the viewer and subsequent grid clicks still use that same visit.
 interface Session {
+  sourceId?: number
+  poolTitle?: string
+  shareToken?: string
   grid?: string
   source: string
   visit?: string
@@ -143,7 +150,14 @@ export function installVisitTracking(router: Router) {
     // different gallery starts its own context.
     if (from.name === 'post' && current.grid === to.fullPath) return
     if (to.name === 'post') {
-      if (from.name !== 'post') current.grid = from.fullPath
+      if (from.name !== 'post') {
+        current.grid = from.fullPath
+        if (from.name === 'album' || from.name === 'pool') current.sourceId = Number(from.params.id)
+        if (from.name === 'pool' && gallerySequence.value?.returnTo === from.fullPath) {
+          current.poolTitle = gallerySequence.value.pool?.title
+        }
+        if (from.name === 'shared-album') current.shareToken = String(from.params.token)
+      }
       sealSearch()
       return
     }
@@ -172,7 +186,10 @@ export function recordActivity(activity: SavedSearch | ViewedPost) {
     await auth.ensureSession()
     if (!historySettings.value[activity.kind] || !auth.user || (owner !== undefined && owner !== auth.user.id)) return
     const context = activity.kind === 'search' ? { replace: session.searchId } :
-      { visit: session.visit, source: session.source }
+      {
+        visit: session.visit, source: session.source, sourceId: session.sourceId,
+        poolTitle: session.poolTitle, shareToken: session.visit ? undefined : session.shareToken
+      }
     const saved = await tanakaRequest<{ id: number; visit: string }>('/activity', 'POST', { ...activity, ...context }, auth.csrfToken)
     session.visit = saved.visit
     if (activity.kind === 'search') session.searchId = saved.id

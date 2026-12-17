@@ -51,7 +51,7 @@ const items = visits.map(([key, , , count], i) => ({
               </button>
             </div>
             <strong id="thumb-size">Thumbnails</strong>
-            <RangeSlider v-model="height" continuous :min="64" :max="300" labelledby="thumb-size" />
+            <RangeSlider v-model="height" continuous :min="64" :max="600" labelledby="thumb-size" />
             <div class="shape">
               <span id="thumb-shape">Shape</span>
               <StateSwitch v-model="square" :options="shapes" labelledby="thumb-shape">
@@ -132,6 +132,8 @@ header > * { pointer-events: auto; }
 }
 time { font-variant-numeric: tabular-nums; margin-right: var(--space-2); color: hsl(var(--link)); }
 .art {
+  overflow: hidden;
+  border-radius: inherit;
   height: 100%;
   color: hsl(var(--hue) 40% 24%);
   background: linear-gradient(hsl(var(--hue) 60% 48%), hsl(calc(var(--hue) + 60) 85% 85%) 65%, hsl(var(--hue) 45% 60%));

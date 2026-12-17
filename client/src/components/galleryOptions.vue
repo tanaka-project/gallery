@@ -41,7 +41,7 @@ const revealing = computed(() => revealBlurred.value && blurredRatings.value.len
 let wheel = 0
 function onWheel(event: WheelEvent) {
   if (timeline.value) {
-    timelineHeight.value = Math.max(64, Math.min(300, timelineHeight.value - event.deltaY / 4))
+    timelineHeight.value = Math.max(64, Math.min(600, timelineHeight.value - event.deltaY / 4))
     return
   }
   wheel += event.deltaY

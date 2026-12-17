@@ -81,11 +81,11 @@ export const vPostPeek: Directive<HTMLElement, PostPeekLink> = {
       ['pointerleave', ((event: PointerEvent) => {
         if (event.pointerType !== 'touch') loosePeek.value?.release(key(), 'pointer')
       }) as EventListener],
-      ['focus', () => {
+      ['focusin', (event) => {
         // Only keyboard focus: a click focuses the link too, and opens it.
-        if (element.matches(':focus-visible')) loosePeek.value?.want(request(element, state, 'focus'))
+        if ((event.target as HTMLElement).matches(':focus-visible')) loosePeek.value?.want(request(element, state, 'focus'))
       }],
-      ['blur', () => loosePeek.value?.release(key(), 'focus')],
+      ['focusout', () => loosePeek.value?.release(key(), 'focus')],
       ['pointerdown', ((event: PointerEvent) => {
         if (event.pointerType !== 'touch' || !event.isPrimary) return
         state.start = { x: event.clientX, y: event.clientY }

@@ -126,7 +126,7 @@ watch([beside, square], async () => {
         <div v-if="items[i].ratios.length" :ref="el => { if (i === firstMedia) firstStrip = el as HTMLElement }" class="strip" :style="{ '--gap': gap + 'px' }">
           <div v-for="(row, r) in group.visible" :key="r" class="preview-row" :style="{ height: row.size + 'px' }">
             <div v-for="(tile, j) in row.tiles" :data-motion-key="`${i}-${tile.id}`" :key="tile.id" class="preview-tile" :style="{ left: (tile.before * row.size + j * gap) + 'px', width: tile.ratio * row.size + 'px' }">
-              <slot name="tile" :index="i" :position="tile.id" />
+              <slot name="tile" :index="i" :position="tile.id" :size="row.size" :ratio="tile.ratio" />
             </div>
           </div>
           <button v-if="group.more" :data-motion-key="`more-${i}`" class="button button-quiet button-m" :aria-expanded="expanded.has(group.key)" @click="expanded.has(group.key) ? expanded.delete(group.key) : expanded.add(group.key)">
@@ -165,14 +165,17 @@ article {
   background: var(--primary-gradient);
 }
 .beside article { grid-template-columns: min(26%, 21rem) minmax(0, 1fr); }
-.context { position: relative; line-height: 1.5; }
+.context { min-width: 0; position: relative; line-height: 1.5; }
 .preview-row { position: relative; }
 .strip { display: flex; gap: var(--gap); flex-direction: column; min-width: 0; }
 .strip button { align-self: flex-start; }
+.preview-tile:focus-within { z-index: 1; }
+@media (hover: hover) {
+  .preview-tile:hover { z-index: 2; }
+}
 .preview-tile {
   position: absolute;
   height: 100%;
-  overflow: hidden;
   border-radius: var(--radius-s);
 }
 @media (max-width: 700px) {

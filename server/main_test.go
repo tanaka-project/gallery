@@ -365,6 +365,32 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	if kept["id"] == pinDraft["id"] || kept["draft"] != true || fmt.Sprint(searchTags()) != "[draft_d pin_me sealed draft_a draft_b]" {
 		t.Fatalf("a pinned search was replaced: %v %v", kept, searchTags())
 	}
+	// A visit may link only to its owner's album or the exact public
+	// share that was open. Re-sharing must not grant access through history.
+	origin := func(client *browserClient, fields string) map[string]any {
+		call(client, "POST", activityPath, `{"kind":"post","board":"testbooru.donmai.us","postId":921,`+fields+"}", http.StatusOK)
+		return call(client, "GET", path, "", http.StatusOK)["visits"].([]any)[0].(map[string]any)
+	}
+	albumRef := fmt.Sprintf(`"source":"album","sourceId":%.0f`, private["id"])
+	if v := origin(first, albumRef); v["title"] != "Mixed album" || v["sourceId"] != private["id"] || v["shareToken"] != nil {
+		t.Fatalf("album: %v", v)
+	}
+	if v := origin(second, albumRef); v["title"] != nil || v["sourceId"] != nil {
+		t.Fatalf("private album reference: title %v id %v", v["title"], v["sourceId"])
+	}
+	if v := origin(first, `"source":"pool","sourceId":77,"poolTitle":"Moon"`); v["title"] != "Moon" || v["sourceId"] != float64(77) {
+		t.Fatalf("pool: %v", v)
+	}
+	v := origin(second, fmt.Sprintf(`"source":"shared-album","shareToken":%q`, shared["shareToken"]))
+	if v["title"] != "Mixed album" || v["shareToken"] != shared["shareToken"] || v["sourceId"] != nil {
+		t.Fatalf("shared album: %v", v)
+	}
+	call(first, "DELETE", ownerPath+"/share", "", http.StatusOK)
+	call(first, "PUT", ownerPath+"/share", "", http.StatusOK)
+	v = call(second, "GET", path, "", http.StatusOK)["visits"].([]any)[0].(map[string]any)
+	if v["title"] != nil || v["shareToken"] != nil {
+		t.Fatal("revoked link revealed a new share")
+	}
 	call(first, "POST", accountPrefix+"/logout", "", http.StatusOK)
 	call(first, "GET", favoritePath, "", http.StatusUnauthorized)
 }

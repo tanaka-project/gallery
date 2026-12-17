@@ -87,6 +87,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_17_000017_post_tags", Run: createPostTags},
 	{Name: "2026_12_17_000018_post_tag_metas", Run: addPostTagMetas},
 	{Name: "2026_12_17_000019_history_visits", Run: migrateVisits},
+	{Name: "2026_12_17_000020_visit_sources", Run: addVisitSources},
 }
 
 type accountInput struct {

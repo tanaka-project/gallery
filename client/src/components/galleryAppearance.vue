@@ -54,7 +54,7 @@ const revealCaps = computed(() => {
           <span :id="`${id}-size`" class="appearance-title">Thumbnails</span>
           <span v-if="!timeline" class="appearance-count" aria-hidden="true">{{ valueText }}</span>
         </div>
-        <RangeSlider v-if="timeline" v-model="timelineHeight" continuous :min="64" :max="300" :labelledby="`${id}-size`" />
+        <RangeSlider v-if="timeline" v-model="timelineHeight" continuous :min="64" :max="600" :labelledby="`${id}-size`" />
         <RangeSlider v-else
           v-model="settled"
           :max="Math.max(1, steps)"
@@ -98,7 +98,7 @@ const revealCaps = computed(() => {
         <kbd v-for="cap in revealCaps" :key="cap">{{ cap }}</kbd>
       </button>
     </div>
-    <div v-if="!poolPreviews && !mobile && !timeline" class="appearance-row">
+    <div v-if="!poolPreviews && !mobile" class="appearance-row">
       <span :id="`${id}-peek`" class="appearance-title">Details on hover</span>
       <StateSwitch v-model="postPeekEnabled" :options="onOff" :labelledby="`${id}-peek`" />
     </div>

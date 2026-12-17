@@ -77,6 +77,14 @@ func migrateVisits(ctx context.Context) error {
 	})
 }
 
+// Only pool names are snapshots. Resolve private albums under their owner
+// and shared albums through the exact share the visitor originally opened.
+func addVisitSources(ctx context.Context) error {
+	_, err := db.Exec(ctx, `alter table gallery_activity
+ add column source_id bigint, add column pool_title text, add column share_hash bytea`)
+	return err
+}
+
 func registerActivityRoutes(route *routing.Router) {
 	activity := route.Prefix("/tanaka-api/activity").JSON()
 	activity.Get("", listActivity)
@@ -126,11 +134,14 @@ func listActivity(r *web.Request) *web.Response {
 }
 
 type historyVisit struct {
-	Visit  string          `json:"visit"`
-	Source string          `json:"source"`
-	At     time.Time       `json:"at"`
-	Search *activityEntry  `json:"search,omitempty"`
-	Posts  []activityEntry `json:"posts"`
+	SourceID   int64           `json:"sourceId,omitempty,omitzero"`
+	Title      string          `json:"title,omitempty"`
+	ShareToken string          `json:"shareToken,omitempty"`
+	Visit      string          `json:"visit"`
+	Source     string          `json:"source"`
+	At         time.Time       `json:"at"`
+	Search     *activityEntry  `json:"search,omitempty"`
+	Posts      []activityEntry `json:"posts"`
 }
 
 // Page whole visits independently of the two latest-50 projections.
@@ -147,14 +158,21 @@ func timeline(r *web.Request) *web.Response {
 	rows, err := db.Select[struct {
 		ID                     int64
 		Visit, Source, Payload string
+		SourceID               int64
+		Title, ShareToken      string
 		SeenAt, Latest         time.Time
 		PinnedAt               *time.Time
 	}](r.Context(), `with recent as (
  select visit,max(seen_at) as latest from gallery_activity where user_id=? and visit is not null
  group by visit order by latest desc,visit desc limit 21 offset ?)
- select a.id,a.visit,a.source,a.payload,a.seen_at,v.latest,p.pinned_at
+ select a.id,a.visit,a.source,a.payload,a.seen_at,v.latest,p.pinned_at,
+ coalesce(case when a.source='pool' then a.source_id when a.source='album' then own.id end,0) as source_id,
+ coalesce(own.title,shared.title,a.pool_title,'') as title, coalesce(shared.share_token,'') as share_token
  from recent v join gallery_activity a on a.user_id=? and a.visit=v.visit
  left join pinned_searches p on p.user_id=a.user_id and p.payload=a.payload
+ left join albums own on a.source='album' and own.user_id=a.user_id and own.id=a.source_id
+ left join albums shared on a.source='shared-album' and shared.id=a.source_id
+   and sha256(convert_to(shared.share_token,'UTF8'))=a.share_hash
  order by v.latest desc,v.visit desc,a.id`, user.ID, offset, user.ID)
 	if err != nil {
 		return activityProblem()
@@ -167,7 +185,10 @@ func timeline(r *web.Request) *web.Response {
 				more = true
 				break
 			}
-			visits = append(visits, historyVisit{Visit: row.Visit, Source: row.Source, At: row.Latest, Posts: []activityEntry{}})
+			visits = append(visits, historyVisit{
+				Visit: row.Visit, Source: row.Source, At: row.Latest, Posts: []activityEntry{},
+				SourceID: row.SourceID, Title: row.Title, ShareToken: row.ShareToken,
+			})
 		}
 		v := &visits[len(visits)-1]
 		entry := activityEntry{ID: row.ID, SeenAt: &row.SeenAt, PinnedAt: row.PinnedAt}
@@ -184,6 +205,9 @@ func timeline(r *web.Request) *web.Response {
 }
 
 type activityInput struct {
+	SourceID   int64  `json:"sourceId"`
+	PoolTitle  string `json:"poolTitle"`
+	ShareToken string `json:"shareToken"`
 	activityItem
 	Pinned  *bool  `json:"pinned"`
 	Replace int64  `json:"replace"`
@@ -299,18 +323,43 @@ func recordActivity(r *web.Request) *web.Response {
 		default:
 			return problem(400, "Invalid history source.")
 		}
+		var sourceID, title, hash any
+		switch input.Source {
+		case "album", "pool":
+			if input.SourceID > 0 && input.SourceID <= 9007199254740991 {
+				sourceID = input.SourceID
+			}
+			if input.Source == "pool" && len(input.PoolTitle) <= 2048 && !strings.ContainsRune(input.PoolTitle, 0) {
+				title = input.PoolTitle
+			}
+		case "shared-album":
+			if len(input.ShareToken) == 26 {
+				rows, e := db.Select[struct{ ID int64 }](r.Context(), "select id from albums where share_token=?", input.ShareToken)
+				if e != nil {
+					return activityProblem()
+				}
+				if len(rows) > 0 {
+					sourceID = rows[0].ID
+					hash = linkHash(input.ShareToken)
+				}
+			}
+		}
 		// Accept only a visit issued to this account. A removed visit cannot
 		// resurrect its search or inherit another account's context.
 		saved, err = db.SelectOne[savedEntry](r.Context(), `
  with origin as (
- select visit,source from gallery_activity where user_id=? and visit=? order by id limit 1 for update
+ select visit,source,source_id,pool_title,share_hash from gallery_activity where user_id=? and visit=? order by id limit 1 for update
  ), locked as (
  update gallery_activity set sealed=true where not sealed and user_id=? and kind='search' and visit=(select visit from origin)
  )
- insert into gallery_activity(user_id,kind,payload,seen_at,visit,source)
- values (?,'post',?,now(),coalesce((select visit from origin),?),coalesce((select source from origin),?))
+ insert into gallery_activity(user_id,kind,payload,seen_at,visit,source,source_id,pool_title,share_hash)
+ select ?,'post',?,now(),coalesce(o.visit,?),coalesce(o.source,?),
+ case when o.visit is null then ? else o.source_id end,
+ case when o.visit is null then ? else o.pool_title end,
+ case when o.visit is null then ? else o.share_hash end
+ from (values(1)) dummy left join origin o on true
  on conflict(user_id,visit,payload) do update set seen_at=greatest(gallery_activity.seen_at,excluded.seen_at)
- returning id,visit`, user.ID, input.Visit, user.ID, user.ID, string(payload), randomToken(), input.Source)
+ returning id,visit`, user.ID, input.Visit, user.ID, user.ID, string(payload), randomToken(), input.Source, sourceID, title, hash)
 	}
 	if err != nil {
 		return activityProblem()
@@ -393,7 +442,7 @@ func removeActivity(r *web.Request) *web.Response {
 	}](r.Context(), `
  with selected as (
  delete from gallery_activity a where user_id=? and `+where+`
- returning id,kind,payload,seen_at,visit,source,sealed
+ returning id,kind,payload,seen_at,visit,source,sealed,source_id,pool_title,share_hash
  )
  select coalesce(json_agg(selected)::text,'[]') as rows, count(distinct payload) as total from selected
  `, user.ID, arg)
@@ -431,8 +480,8 @@ func undoActivity(r *web.Request) *web.Response {
 	}
 	// Never overwrite a newer visit or change a pin made since removal.
 	_, err := db.Exec(r.Context(), `
- insert into gallery_activity (id,user_id,kind,payload,seen_at,visit,source,sealed)
- select id,?,kind,payload,seen_at,visit,source,sealed from json_populate_recordset(null::gallery_activity,?::json)
+ insert into gallery_activity (id,user_id,kind,payload,seen_at,visit,source,sealed,source_id,pool_title,share_hash)
+ select id,?,kind,payload,seen_at,visit,source,sealed,source_id,pool_title,share_hash from json_populate_recordset(null::gallery_activity,?::json)
  on conflict (user_id,visit,payload) do update set seen_at=greatest(gallery_activity.seen_at,excluded.seen_at)
  `, user.ID, undo.rows)
 	if err != nil {

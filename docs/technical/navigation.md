@@ -45,12 +45,14 @@ and shift+p, work.
 keyboard, Safari and Firefox, the phone dock's ↑, iPad with a keyboard, and
 screen readers (VoiceOver, NVDA).
 
-**Recents history.** Timeline, Posts and Searches share a segmented
-selector on desktop and mobile. Remember the view for the tab and maintain
+**Recents history.** The centered selector offers Timeline or a paired
+Posts & Searches view above 1024px. On smaller screens the flat views have
+separate tabs. All views share the same page width. Remember the view for the tab and maintain
 separate scroll positions. The gallery pill on Timeline controls its own
-continuous target row height and Justified/Square shape. Above 700px its
+continuous 64–600px target row height and Justified/Square shape. Above 700px its
 popout also chooses Side by side or Full width. The last row stays left
 aligned. Kitchen and Recents use the same timeline layout and animation.
+Timeline uses the shared Post renderer, grid lift curve and post peek card.
 Respect reduced motion. Check the phone dock remains the sole navigation
 on Searches even though that view has no gallery pill.
 
@@ -73,8 +75,13 @@ refuses replacement after a post has been attached or while pinned.
 The viewer, its neighbours and a return to the same grid retain the visit.
 Empty searches, rating or order alone, and disabled search recording
 start a context without storing query data. Other grids start visits
-on the first recorded post. Store only a source category for these,
-never an album share token or route URL. Each accepted write flashes
+on the first recorded post. Migration 20 adds source references to history.
+Pool links use the post board and pool ID, with a snapshot of the title.
+Resolve album names under their owner or through the original share.
+Keep only the share digest and internal album ID in history. Revoking and
+reissuing a share must never grant the earlier visitor the new link.
+Older visits without IDs can only open the source list. Never guess which
+album or pool a post came from. Each accepted write flashes
 the desktop Recents charge for 0.9 s subject to the motion and lighting
 settings.
 
@@ -83,8 +90,8 @@ occurrence of the selected items across visits. Removing searches leaves
 viewed posts intact and vice versa. Select all covers displayed records,
 while clearing a kind includes entries beyond the latest 50. POST
 /activity/remove only affects the signed-in account's history. Keep pins,
-albums, favorites and the synced library separate. Search actions in
-Searches retain the top-layer popover, Edit search and pin controls.
+albums, favorites and the synced library separate. Search actions in both
+Timeline and Searches retain the top-layer popover, Edit search and pin controls.
 
 Undo is available for ten seconds. POST /activity/undo consumes a one-use
 token scoped to the account. The process keeps only its latest snapshot
