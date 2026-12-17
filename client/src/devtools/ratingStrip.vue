@@ -29,7 +29,30 @@ function list(ratings: SearchRating[]) {
   return ratings.map(nameOf).join(', ')
 }
 
+// The caption changes like a ticker: from the summary to a rating it slides
+// down (and back up), from one rating to the next it slides the way the
+// pointer went, and a changed state only cross-fades.
+type Tick = 'down' | 'up' | 'left' | 'right' | 'fade'
 const pointed = ref<SearchRating>()
+const tick = ref<Tick>('fade')
+const order = ratingOptions.map(option => option.value)
+function point(rating: SearchRating | undefined) {
+  if (rating === pointed.value) return
+  if (!pointed.value) tick.value = 'down'
+  else if (!rating) tick.value = 'up'
+  else tick.value = order.indexOf(rating) > order.indexOf(pointed.value) ? 'left' : 'right'
+  pointed.value = rating
+}
+// Tabbing between toggles stays on the ratings instead of passing the summary.
+function leave(event: FocusEvent) {
+  const next = event.relatedTarget as Node | null
+  if (!next || !(event.currentTarget as HTMLElement).parentElement?.contains(next)) point(undefined)
+}
+function press(rating: SearchRating) {
+  tick.value = 'fade'
+  toggle(rating)
+}
+
 const caption = computed(() => {
   if (pointed.value) {
     const rating = pointed.value
@@ -43,11 +66,12 @@ const caption = computed(() => {
   }
   return { name: '', state: model.value.length ? `Blurring ${list(ratingOptions.map(o => o.value).filter(marked))}` : 'Nothing blurred' }
 })
+const captionKey = computed(() => `${caption.value.name}|${caption.value.state}`)
 </script>
 
 <template>
   <div class="rating-strip" :class="[`strip-${kind}`, { 'is-revealed': revealed }]">
-    <div class="strip-track" role="group" :aria-labelledby="labelledby" @pointerleave="pointed = undefined">
+    <div class="strip-track" role="group" :aria-labelledby="labelledby" @pointerleave="point(undefined)">
       <button
         v-for="option in ratingOptions"
         :key="option.value"
@@ -57,10 +81,10 @@ const caption = computed(() => {
         :aria-pressed="marked(option.value)"
         :aria-label="`${option.label}: ${stateOf(option.value).toLowerCase()}`"
         :aria-disabled="locked(option.value) || undefined"
-        @pointerenter="pointed = option.value"
-        @focus="pointed = option.value"
-        @blur="pointed = undefined"
-        @click="toggle(option.value)"
+        @pointerenter="point(option.value)"
+        @focus="point(option.value)"
+        @blur="leave"
+        @click="press(option.value)"
       >
         <span class="strip-glyph">
           <Icon :name="`rating-${option.value}`" size="1.5rem" />
@@ -69,8 +93,12 @@ const caption = computed(() => {
       </button>
     </div>
     <p class="strip-caption" aria-hidden="true">
-      <b v-if="caption.name">{{ caption.name }}</b>
-      <span>{{ caption.state }}</span>
+      <Transition :name="`tick-${tick}`" @after-enter="tick = 'fade'">
+        <span :key="captionKey" class="strip-line">
+          <b v-if="caption.name">{{ caption.name }}</b>
+          <span>{{ caption.state }}</span>
+        </span>
+      </Transition>
     </p>
   </div>
 </template>
@@ -153,15 +181,43 @@ const caption = computed(() => {
 }
 
 .strip-caption {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 0.35rem;
+  display: grid;
   min-height: 1.2em;
   margin: 0;
   padding-inline: var(--inset-m);
+  overflow: clip;
+  overflow-clip-margin: 0.2em;
   color: hsl(var(--neutral-light) / 70%);
   font-size: var(--type-meta);
 }
+
+/* Both lines share one cell while they pass, so nothing jumps. */
+.strip-line {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.35rem;
+}
+
+.strip-line:is([class*='-enter-active'], [class*='-leave-active']) {
+  transition: opacity 180ms var(--ease-out-soft), translate 180ms var(--ease-out-soft);
+}
+
+.strip-line[class*='-enter-from'],
+.strip-line[class*='-leave-to'] {
+  opacity: 0;
+}
+
+.tick-down-enter-from { translate: 0 -0.6em; }
+.tick-down-leave-to { translate: 0 0.6em; }
+.tick-up-enter-from { translate: 0 0.6em; }
+.tick-up-leave-to { translate: 0 -0.6em; }
+.tick-left-enter-from { translate: 0.8em 0; }
+.tick-left-leave-to { translate: -0.8em 0; }
+.tick-right-enter-from { translate: -0.8em 0; }
+.tick-right-leave-to { translate: 0.8em 0; }
+
+html.reduce-motion .strip-line { translate: none !important; }
 
 .strip-caption b {
   color: hsl(var(--neutral-light));
