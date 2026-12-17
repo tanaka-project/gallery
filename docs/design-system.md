@@ -320,13 +320,46 @@ Which control fits which job. All are **D** unless marked **R**.
   Not `aria-pressed` on a chip: its wine tint barely shows on a surface.
 - **Triggers and selects.** A trigger opens a popout or expands in place.
   Every select is a trigger: a tonal pill with the chevron, since it picks
-  rather than takes typing. Its text stays 1rem (an iPhone zooms in on a smaller
+  rather than takes typing. A choice of plain words (an order, a limit) is
+  a native select; one that needs more than words is a pop menu (below). Its text stays 1rem (an iPhone zooms in on a smaller
   one). A native select cannot carry the pointer light, so it sits inside
   `<span class="trigger select">` with a `.chevron`: the wrapper has the
   fill, light, ripple and focus, and the select keeps the platform picker. One chevron everywhere, at 1em, turned with
   `rotate` over `--dur-glide` (`.chevron`, turned by `aria-expanded` or an
   open `<details>`). `<details>` has no native marker; its summary is a
   trigger (`.trigger-s` beside text).
+- **Popouts and menus** (**R**). One component for a menu that pops out
+  of its trigger: `PopMenu` (popMenu.vue, Controls kitchen D5). Use it for
+  a choice whose items carry icons, groups, counts or an action beside them
+  (the search scope), and for a list of actions (Add criterion). A plain
+  choice of words stays a native select, which brings the platform's picker
+  and needs none of this.
+  - Mechanics: a popover (`popover="auto"`) in the top layer, opened by the
+    trigger's `popovertarget`, so a second press on the trigger, a click
+    outside and Escape close it. Escape closes only the menu, never a dialog
+    or sheet around it. Choosing an item closes it.
+  - Roles and keys: `role="menu"` with a label; items are buttons with
+    `menuitem` or `menuitemradio` (`aria-checked`), `tabindex="-1"`, class
+    `.pop-menu-item`; a group's heading is `.pop-menu-label`, hidden from
+    assistive tech. The trigger has `aria-haspopup="menu"` and
+    `aria-expanded`. On opening, focus goes to the checked item or the
+    first; arrows, Home and End move it; on closing from inside, focus goes
+    back to the trigger.
+  - Look: glass, `--radius-m`, items with radius `--radius-m` minus the
+    menu's padding; the checked item is lit with the sun, as the current
+    place is. At most 28rem tall, then it scrolls without chaining.
+  - Placement: under the trigger, lined up with its start (`align="end"`:
+    its end; `hang` when the trigger hangs into the margin), above it when
+    there is no room below. It anchors to a wrapper, not the trigger, which
+    scales when pressed. CSS anchor positioning places it; PopMenu also
+    measures it, since Safari 26 never flips on a scrolling page.
+  - On the phone (`sheet`): a card from the bottom edge, full width, with
+    tall rows and the safe area below them; it slides up and back down.
+  - Motion: the popout motion above (grows from the point that opened it,
+    leaves through `popoverLeave`).
+  - Older popouts (galleryOptions, gallerySidebar) toggle with `v-if` or
+    `v-show` inside PopTransition; they move to PopMenu or to a popover
+    when they next change.
 - **Fields** (**R** for the shape). Radius half the single-line height: one
   line is a pill, a field that grows becomes a rounded rectangle with the
   same radius, so a round button in its corner stays concentric. Text 1rem.

@@ -54,6 +54,7 @@ declare module 'vue' {
     Pins: typeof import('./src/components/pins.vue')['default']
     PinSearch: typeof import('./src/components/pinSearch.vue')['default']
     PoolSearch: typeof import('./src/components/poolSearch.vue')['default']
+    PopMenu: typeof import('./src/components/popMenu.vue')['default']
     PopTransition: typeof import('./src/components/popTransition.vue')['default']
     Post: typeof import('./src/components/post.vue')['default']
     PostColumnHandle: typeof import('./src/components/postColumnHandle.vue')['default']

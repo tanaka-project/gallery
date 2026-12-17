@@ -64,6 +64,8 @@ const shape = ref<'original' | 'square'>('square')
 const mode = ref<'off' | 'blur' | 'on'>('blur')
 const section = ref<'tags' | 'criteria' | 'sorting'>('tags')
 const sort = ref('newest')
+const menuScope = ref('danbooru')
+const menuScopes = [{ value: 'all', label: 'All boards' }, { value: 'danbooru', label: 'Danbooru' }, { value: 'konachan', label: 'Konachan' }]
 const pinned = ref(true)
 const favorite = ref(false)
 const translated = ref(true)
@@ -330,7 +332,8 @@ const sections = [
       <h2 class="section-title">Triggers and disclosures</h2>
       <p class="kind-intro">
         Things that open a popout or expand in place. One chevron turns with <code>aria-expanded</code> or an open
-        details. A select is a core trigger around a native select, so it lights and keeps the native picker.
+        details. A select is a core trigger around a native select, so it lights and keeps the native picker; a
+        choice that needs more than words (icons, groups, counts, an action) is a PopMenu.
       </p>
       <div class="specs">
         <KitchenSpec id="D1" name="Triggers" origin="core" :where="['base.css .trigger', 'galleryOptions', 'theHeader account']">
@@ -351,6 +354,27 @@ const sections = [
             <summary class="trigger trigger-s">Quoting kotone <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
             <p class="kc-prose">The quoted text.</p>
           </details>
+        </KitchenSpec>
+        <KitchenSpec id="D5" name="Pop menu" origin="component" :where="['popMenu.vue', 'search panel scope', 'search panel Add criterion']">
+          <PopMenu label="Search in">
+            <template #trigger="{ id: menuId, open }">
+              <button type="button" class="trigger" aria-haspopup="menu" :aria-expanded="open" :popovertarget="menuId">
+                {{ menuScopes.find((item) => item.value === menuScope)?.label }}
+                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </button>
+            </template>
+            <p class="tag-category-title pop-menu-label" aria-hidden="true">Boards</p>
+            <button
+              v-for="item in menuScopes"
+              :key="item.value"
+              type="button"
+              class="list-row pop-menu-item"
+              role="menuitemradio"
+              tabindex="-1"
+              :aria-checked="item.value === menuScope"
+              @click="menuScope = item.value"
+            ><Icon name="page-boards" /><span>{{ item.label }}</span></button>
+          </PopMenu>
         </KitchenSpec>
       </div>
     </section>

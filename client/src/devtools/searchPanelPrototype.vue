@@ -3,8 +3,7 @@ import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import RatingPicker from '@/components/ratingPicker.vue'
 import TagGlyph from '@/components/tagGlyph.vue'
 import { displayTag, type SearchRating } from '@/modules/searchQuery'
-import { noMotion, reduceMotion } from '@/modules/interfaceSettings'
-import { cssEase, growFrom, popoverLeave, springEnter, stopMotion } from '@/modules/motion'
+import { reduceMotion } from '@/modules/interfaceSettings'
 import clearIcon from '@/assets/search/clear.svg'
 import removeIcon from '@/assets/search/remove.svg'
 import tagIcon from '@/assets/search/tag.svg'
@@ -41,10 +40,6 @@ const termList = ref<HTMLElement>()
 /** The chosen tag that has the focus, for the roving tab stop. */
 const termFocus = ref(0)
 const list = ref<HTMLElement>()
-/** Which of the panel's menus is open: the scope, the order or adding a criterion. */
-const openMenu = ref<'scope' | 'sort' | 'add'>()
-/** An anchor name per instance, for the menus' CSS anchor positioning. */
-const anchor = `--sp${id.replace(/[^a-z0-9]/gi, '')}`
 /** The tag travelling from the list to the chosen terms, for the view transition. */
 const flying = ref<string>()
 
@@ -297,79 +292,10 @@ watch(active, async (index) => {
   reveal(list.value, list.value?.querySelector(`[data-index="${index}"]`))
 })
 
-// The menus: popovers anchored to the line that holds their trigger (not
-// the trigger, which shrinks when pressed and would carry the menu along),
-// cards from the bottom edge on the phone. Triggers open them through
-// popovertarget, so a second click closes them.
-function placeMenu(event: Event) {
-  const element = event.currentTarget as HTMLElement
-  if ((event as ToggleEvent).newState !== 'open') {
-    popoverLeave(element, props.mobile && !reduceMotion() ? { translate: '0 100%' } : undefined)
-    return
-  }
-  if (!props.mobile && !CSS.supports('position-area: block-end')) {
-    const line = element.parentElement?.getBoundingClientRect()
-    const inset = parseFloat(getComputedStyle(element).marginInlineStart) || 0
-    if (line) {
-      element.style.top = `${line.bottom + 4}px`
-      element.style.left = `${line.left + inset}px`
-    }
-  }
-  // Held unseen until toggle, when it is laid out and can grow from the
-  // point that opened it.
-  stopMotion(element)
-  if (!noMotion()) element.style.opacity = '0'
-}
-
-// The entry, as every popout's (springEnter): from the point that opened
-// it, on the pop spring. The phone's card slides up instead.
-function enterMenu(element: HTMLElement) {
-  element.style.opacity = ''
-  if (noMotion()) return
-  if (props.mobile) {
-    if (!reduceMotion()) element.animate({ translate: ['0 100%', '0 0'] }, { duration: 280, easing: cssEase('--ease-out-soft') })
-    return
-  }
-  growFrom(element, document.querySelector(`[popovertarget="${element.id}"]`))
-  springEnter(element, () => {})
-}
-
-function closeMenu(name: 'scope' | 'sort' | 'add') {
-  document.getElementById(`${id}-${name}`)?.hidePopover()
-}
-
 function chooseScope(item: Scope) {
-  closeMenu('scope')
   if (item.id === scopeId.value) return
   void morph(() => { scopeId.value = item.id })
 }
-
-function menuKeydown(event: KeyboardEvent) {
-  // Escape closes only the menu; Safari would also close the sheet around it.
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    event.stopPropagation()
-    ;(event.currentTarget as HTMLElement).hidePopover()
-    return
-  }
-  const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role^="menuitem"]')]
-  const index = items.indexOf(document.activeElement as HTMLElement)
-  const next = event.key === 'ArrowDown' ? index + 1 : event.key === 'ArrowUp' ? index - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : undefined
-  if (next === undefined) return
-  event.preventDefault()
-  items[(next + items.length) % items.length]?.focus()
-}
-
-function menuToggled(event: Event, name: 'scope' | 'sort' | 'add') {
-  const open = (event as ToggleEvent).newState === 'open'
-  if (open) openMenu.value = name
-  else if (openMenu.value === name) openMenu.value = undefined
-  const element = event.currentTarget as HTMLElement
-  if (open) enterMenu(element)
-  if (open) void nextTick(() => (element.querySelector<HTMLElement>('[aria-checked="true"]') ?? element.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus())
-}
-
-const sortLabel = computed(() => sortOptions.value.find((option) => option.value === sort.value)?.label ?? 'Newest')
 
 // Criteria: rows the user added, each a small form for one metatag. Only
 // the ones in use show; the rest wait in the Add criterion menu.
@@ -397,7 +323,6 @@ function focusCriterion(criterionId: string) {
 }
 
 function addCriterion(def: CriterionDef) {
-  closeMenu('add')
   criteria.value = [...criteria.value, { id: def.id, value: def.editor === 'min' ? [''] : [] }]
   focusCriterion(def.id)
 }
@@ -464,37 +389,27 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
     role="search"
     @submit.prevent="submit"
   >
-    <!-- The menu anchors to the heading, not the button: the button shrinks
-         when pressed, and an anchor's transform would carry the menu along. -->
-    <h2 class="sp-title" :style="{ anchorName: `${anchor}-scope` }">
-      <button
-        type="button"
-        class="button button-quiet sp-scope grad-type"
-        aria-haspopup="menu"
-        :aria-expanded="openMenu === 'scope'"
-        :popovertarget="`${id}-scope`"
-      >
-        {{ scope.label }}
-        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-      </button>
-      <div
-        :id="`${id}-scope`"
-        popover="auto"
-        class="sp-menu glass-rim"
-        role="menu"
-        aria-label="Search in"
-        :style="{ positionAnchor: `${anchor}-scope` }"
-        @beforetoggle="placeMenu"
-        @toggle="menuToggled($event, 'scope')"
-        @keydown="menuKeydown"
-      >
+    <h2 class="sp-title">
+      <PopMenu label="Search in" :sheet="mobile" hang>
+        <template #trigger="{ id: menuId, open }">
+          <button
+            type="button"
+            class="button button-quiet sp-scope grad-type"
+            aria-haspopup="menu"
+            :aria-expanded="open"
+            :popovertarget="menuId"
+          >
+            {{ scope.label }}
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+        </template>
         <template v-for="group in scopeGroups" :key="group.label">
-          <p v-if="group.label" class="tag-category-title sp-menu-label" aria-hidden="true">{{ group.label }}</p>
+          <p v-if="group.label" class="tag-category-title pop-menu-label" aria-hidden="true">{{ group.label }}</p>
           <button
             v-for="item in group.items"
             :key="item.id"
             type="button"
-            class="list-row sp-menu-item"
+            class="list-row pop-menu-item"
             role="menuitemradio"
             :aria-checked="item.id === scopeId"
             tabindex="-1"
@@ -508,8 +423,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             <small v-if="item.size">{{ shortCount(item.size) }}</small>
           </button>
         </template>
-        <button type="button" class="list-row sp-menu-item sp-manage" role="menuitem" tabindex="-1" @click="closeMenu('scope')">Manage boards…</button>
-      </div>
+        <button type="button" class="list-row pop-menu-item sp-manage" role="menuitem" tabindex="-1">Manage boards…</button>
+      </PopMenu>
     </h2>
 
     <div class="sp-entry">
@@ -693,42 +608,16 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         <RatingPicker v-model="ratings" :labelledby="`${id}-rating`" />
       </div>
 
-      <div v-if="sortOptions.length" class="sp-line" :style="{ anchorName: `${anchor}-sort` }">
-        <span :id="`${id}-sort-label`" class="sp-line-label">Sort by</span>
-        <button
-          type="button"
-          class="trigger trigger-s sp-sort"
-          aria-haspopup="menu"
-          :aria-expanded="openMenu === 'sort'"
-          :aria-labelledby="`${id}-sort-label ${id}-sort-value`"
-          :popovertarget="`${id}-sort`"
-        >
-          <span :id="`${id}-sort-value`">{{ sortLabel }}</span>
+      <!-- A plain choice of words: the platform's own picker. -->
+      <label v-if="sortOptions.length" class="sp-line">
+        <span class="sp-line-label">Sort by</span>
+        <span class="trigger select sp-sort">
+          <select v-model="sort">
+            <option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
           <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-        </button>
-        <div
-          :id="`${id}-sort`"
-          popover="auto"
-          class="sp-menu sp-menu-end glass-rim"
-          role="menu"
-          aria-label="Sort by"
-          :style="{ positionAnchor: `${anchor}-sort` }"
-          @beforetoggle="placeMenu"
-          @toggle="menuToggled($event, 'sort')"
-          @keydown="menuKeydown"
-        >
-          <button
-            v-for="option in sortOptions"
-            :key="option.value"
-            type="button"
-            class="list-row sp-menu-item"
-            role="menuitemradio"
-            tabindex="-1"
-            :aria-checked="option.value === sort"
-            @click="sort = option.value; closeMenu('sort')"
-          >{{ option.label }}</button>
-        </div>
-      </div>
+        </span>
+      </label>
 
       <ul v-if="criteria.length" ref="criteriaList" class="sp-criteria" aria-label="Criteria">
         <li v-for="criterion in criteria" :key="criterion.id" class="sp-criterion" :class="{ 'is-unset': !isSet(criterion) }" :data-criterion="criterion.id">
@@ -783,38 +672,30 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </li>
       </ul>
 
-      <div v-if="addGroups.length" class="sp-add" :style="{ anchorName: `${anchor}-add` }">
-        <button
-          type="button"
-          class="button button-quiet button-s button-hang sp-add-button"
-          aria-haspopup="menu"
-          :aria-expanded="openMenu === 'add'"
-          :popovertarget="`${id}-add`"
-        ><TagGlyph name="add" /> Add criterion</button>
-        <div
-          :id="`${id}-add`"
-          popover="auto"
-          class="sp-menu glass-rim"
-          role="menu"
-          aria-label="Add criterion"
-          :style="{ positionAnchor: `${anchor}-add` }"
-          @beforetoggle="placeMenu"
-          @toggle="menuToggled($event, 'add')"
-          @keydown="menuKeydown"
-        >
+      <div v-if="addGroups.length" class="sp-add">
+        <PopMenu label="Add criterion" :sheet="mobile" hang>
+          <template #trigger="{ id: menuId, open }">
+            <button
+              type="button"
+              class="button button-quiet button-s button-hang sp-add-button"
+              aria-haspopup="menu"
+              :aria-expanded="open"
+              :popovertarget="menuId"
+            ><TagGlyph name="add" /> Add criterion</button>
+          </template>
           <template v-for="group in addGroups" :key="group.label">
-            <p class="tag-category-title sp-menu-label" aria-hidden="true">{{ group.label }}</p>
+            <p class="tag-category-title pop-menu-label" aria-hidden="true">{{ group.label }}</p>
             <button
               v-for="def in group.items"
               :key="def.id"
               type="button"
-              class="list-row sp-menu-item"
+              class="list-row pop-menu-item"
               role="menuitem"
               tabindex="-1"
               @click="addCriterion(def)"
             >{{ def.label }}</button>
           </template>
-        </div>
+        </PopMenu>
       </div>
     </div>
   </form>
@@ -878,74 +759,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 }
 .sp-scope[aria-expanded='true'] .chevron { rotate: 180deg; }
 
-.sp-menu {
-  min-width: 15rem;
-  max-height: min(28rem, 80dvh);
-  margin: 0;
-  padding: var(--space-2);
-  overflow: auto;
-  border: 0;
-  border-radius: var(--radius-m);
-  background: var(--fill-glass);
-  -webkit-backdrop-filter: var(--popout-filter);
-  backdrop-filter: var(--popout-filter);
-  box-shadow: var(--popout-shadow);
-  color: hsl(var(--neutral-light));
-  font-size: var(--type-control-l);
-}
-@supports (position-area: block-end) {
-  .sp-menu:not(.sp-mobile *) {
-    inset: auto;
-    position-area: block-end span-inline-end;
-    position-try-fallbacks: flip-block;
-    margin-block-start: var(--space-1);
-    /* lines up with the trigger's shape, which hangs into the margin */
-    margin-inline-start: calc(var(--inset-m) * -1);
-  }
-  /* The order's menu opens from the end of its line, under its trigger. */
-  .sp-menu-end:not(.sp-mobile *) {
-    position-area: block-end span-inline-start;
-    margin-inline-start: 0;
-  }
-}
-.sp-menu:popover-open { display: grid; gap: var(--space-1); }
-
-.sp-menu-label { padding: var(--space-2) var(--inset-m) 0; }
-.sp-menu-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--size-m);
-  padding-inline: var(--inset-m);
-  border: 0;
-  border-radius: calc(var(--radius-m) - var(--space-2));
-  font: inherit;
-  font-weight: 700;
-  text-align: start;
-  /* iOS paints button text in its system blue unless told otherwise. */
-  color: inherit;
-}
-.sp-menu-item .icon { width: 1.25em; height: 1.25em; flex: none; }
-.sp-menu-item small { margin-inline-start: auto; color: hsl(var(--text-muted)); font-size: var(--type-meta); font-weight: 600; }
-/* The current scope is marked with the sun, as the current place is. */
-.sp-menu-item[aria-checked='true'] {
-  background: linear-gradient(to bottom, hsl(var(--primary-light) / 22%), hsl(var(--primary-light) / 12%));
-}
 .sp-manage { margin-block-start: var(--space-2); color: hsl(var(--link)); }
-
-/* The phone: the scope menu is a card from the bottom edge. */
-.sp-mobile .sp-menu {
-  position: fixed;
-  inset: auto 0 0;
-  width: 100%;
-  max-width: none;
-  max-height: 70dvh;
-  box-sizing: border-box;
-  padding: var(--space-3) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
-  border-radius: var(--radius-m) var(--radius-m) 0 0;
-  background: hsl(var(--surface-raised));
-}
-.sp-mobile .sp-menu-item { min-height: var(--size-l); }
 
 /* The field, as TagSearch draws it */
 .tag-input {
@@ -1168,9 +982,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 /* Sort by: one line, its menu from the trigger. */
 .sp-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .sp-line-label { color: hsl(var(--text-muted)); font-size: var(--type-meta); font-weight: 600; }
-.sp-sort { gap: var(--space-1); font: inherit; font-size: var(--type-control-s); font-weight: 700; }
-.sp-sort .chevron { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2.4; }
-.sp-sort[aria-expanded='true'] .chevron { rotate: 180deg; }
+.sp-sort { min-width: 0; }
 
 /* The criteria in use: a list capped in height that scrolls, fading at its
    ends like the tag list, so many criteria never push the tags shut. */
