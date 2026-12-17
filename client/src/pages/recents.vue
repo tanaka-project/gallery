@@ -22,6 +22,7 @@ import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumItemKey, fetchPosts } from '@/modules/albums'
 import { useGalleryLayout, type GalleryEntry, useAppearanceControl } from '@/modules/galleryLayout'
 import { activePostTransition } from '@/modules/galleryNavigation'
+import { growFrom, springEnter, springLeave, stopMotion } from '@/modules/motion'
 import type { Post } from '@/modules/safebooru'
 
 defineOptions({ name: 'RecentsGallery' })
@@ -128,8 +129,7 @@ function finish() {
   selected.value.clear()
   selectedVisits.value.clear()
   editing.value = false
-  confirmation.value?.close()
-  pending.value = undefined
+  closeConfirmation()
 }
 function toggle(id: number) {
   if (!selected.value.delete(id)) selected.value.add(id)
@@ -161,10 +161,43 @@ function toggleAll() {
     else selected.value.add(item.id)
   }
 }
+// The confirmation moves as every dialog does: it grows from what opened
+// it and shrinks away. Its text stays until it has gone (pending clears on
+// close), so it never blanks while fading.
+let closing = false
 function confirmRemoval(action: Removal) {
+  const el = confirmation.value
+  if (!el) return
+  const trigger = document.activeElement
   pending.value = action
-  confirmation.value?.showModal()
+  closing = false
+  stopMotion(el)
+  if (!el.open) el.showModal()
+  growFrom(el, trigger)
+  springEnter(el, () => {})
 }
+function closeConfirmation() {
+  const el = confirmation.value
+  if (!el?.open || closing) return
+  closing = true
+  springLeave(el, () => {
+    if (closing) el.close()
+    closing = false
+  })
+}
+// A click on the backdrop lands on the dialog itself, outside its box.
+function backdropClick(event: MouseEvent) {
+  const el = confirmation.value
+  const box = el?.getBoundingClientRect()
+  if (event.target !== el || !box) return
+  if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeConfirmation()
+}
+const consequence = computed(() => {
+  const action = pending.value
+  if (action && 'clear' in action) return 'This includes older entries beyond the latest 50.'
+  if (action && 'ids' in action) return 'This removes every occurrence across visits.'
+  return ''
+})
 const question = computed(() => {
   const action = pending.value
   if (!action) return ''
@@ -232,7 +265,7 @@ async function change(action: Removal | { token: string } | { pin: Activity['sea
   paging.value = false
   ++generation
   postsLoading.value = false
-  confirmation.value?.close()
+  closeConfirmation()
   try {
     if ('pin' in action) {
       await setPinned(action.pin, !action.pin.pinnedAt, auth.csrfToken)
@@ -420,13 +453,12 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
       </template>
       <span v-else-if="!editing && !notice && restored" role="status">History restored</span>
     </div>
-    <dialog ref="confirmation" class="popover glass-rim" aria-labelledby="remove-question">
+    <dialog ref="confirmation" class="popover glass-rim" aria-labelledby="remove-question" aria-describedby="remove-consequence"
+      @cancel.prevent="closeConfirmation" @close="pending = undefined" @click="backdropClick">
       <h2 id="remove-question">{{ question }}</h2>
-      <p v-if="pending && 'clear' in pending">This includes older entries beyond the latest 50.</p>
-      <p v-if="pending && 'ids' in pending">This removes every occurrence across visits.</p>
-      <p>Pins, favorites and albums stay as they are.</p>
+      <p id="remove-consequence">{{ consequence }} Pins, favorites and albums stay as they are.</p>
       <div class="actions">
-        <button class="button button-m" autofocus @click="confirmation?.close()">Cancel</button>
+        <button class="button button-m" autofocus @click="closeConfirmation">Cancel</button>
         <button class="button button-danger button-m" :disabled="busy" @click="pending && change(pending)">Remove</button>
       </div>
     </dialog>
@@ -475,10 +507,12 @@ h3.day:first-child { margin-top: 0; }
   padding: var(--space-2);
   border-radius: calc(var(--size-m) / 2 + var(--space-2));
 }
-dialog { width: min(24rem, 90vw); padding: var(--space-5); }
-dialog::backdrop { background: #0008; }
-dialog h2 { font-size: var(--type-title); margin: 0; }
-dialog p { color: hsl(var(--text-muted)); }
+dialog { width: min(24rem, calc(100vw - 2 * var(--space-4))); padding: var(--space-5); }
+dialog[open] { display: grid; gap: var(--space-4); }
+dialog::backdrop { background: hsl(var(--surface-sunken) / 65%); }
+/* Balanced and pretty wrapping: no word left alone on the last line. */
+dialog h2 { font-size: var(--type-title); margin: 0; text-wrap: balance; }
+dialog p { margin: 0; color: hsl(var(--text-muted)); font-size: var(--type-body); text-wrap: pretty; }
 .actions { justify-content: end; }
 @media (min-width: 1025px) {
   .page-header :deep(.segmented) { width: 24rem; }
