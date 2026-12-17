@@ -718,7 +718,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
           <!-- Any of several: chips that check on and off, each with a small
                checkbox at its start, so they read apart from plain chips. -->
           <span v-else-if="criterionDef(criterion.id).multiple" class="sp-choices" role="group" :aria-label="criterionDef(criterion.id).label">
-            <label v-for="choice in criterionDef(criterion.id).choices" :key="choice.value" class="chip sp-check-chip">
+            <label v-for="choice in criterionDef(criterion.id).choices" :key="choice.value" class="chip chip-check">
               <input type="checkbox" :checked="criterion.value.includes(choice.value)" @change="toggleChoice(criterion, choice.value)">
               {{ choice.label }}
             </label>
@@ -1220,14 +1220,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 .sp-choices { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .sp-segments { grid-column: 1 / -1; grid-row: 2; }
 .sp-filters > :not(.sp-criteria) { flex: none; }
-/* The small box sits as far from the chip's start as from its top. */
-.sp-check-chip {
-  --box: 1rem;
-  gap: var(--space-2);
-  padding-inline-start: calc((var(--size-m) - var(--box)) / 2);
-}
-.sp-check-chip input { width: var(--box); height: var(--box); }
-.sp-check-chip input:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
+
 .sp-criterion-label { grid-row: 1; }
 .sp-segments > :not(.seg-thumb) { flex: 1; }
 

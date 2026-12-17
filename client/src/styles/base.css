@@ -942,6 +942,21 @@ summary::-webkit-details-marker {
   flex: none;
 }
 
+/* A chip that checks on and off (a filter toggle): a label around a small
+   native checkbox at its start, which carries the state. The box sits as far
+   from the chip's start as from its top, and the whole chip toggles it.
+   Chips without the box only inform or act. --chip-size follows a smaller
+   chip (size s), with a smaller box. */
+.chip-check {
+  --chip-size: var(--size-m);
+  --box: 1rem;
+  padding-inline-start: calc((var(--chip-size) - var(--box)) / 2);
+}
+.chip-check > input[type='checkbox'] {
+  width: var(--box);
+  height: var(--box);
+}
+
 :where(.segmented > :not(.seg-thumb), .chip), a:where(.segmented > *, .chip) { color: inherit; }
 :where(.chip) { --_fill: var(--fill-tonal); }
 

@@ -254,14 +254,15 @@ const sections = [
     <section id="choices" class="kind">
       <h2 class="section-title">Toggles and choices</h2>
       <p class="kind-intro">
-        One thing on or off is <code>aria-pressed</code> with the wine tint (sunset on glass). One of a few short options
+        One thing on or off is <code>aria-pressed</code> with the wine tint (sunset on glass); a chip that checks on
+        and off holds a small checkbox instead (<code>.chip-check</code>). One of a few short options
         is a segmented control or a StateSwitch; options that want a description are a RadioList, always stacked.
         Every track is sunk.
       </p>
       <div class="specs">
         <KitchenSpec id="G1" name="Toggle button and filter chip" origin="core" :where="['pinSearch Pin this search', 'shortcutEditor Modified']">
           <button type="button" class="button button-m" :aria-pressed="pinned" @click="pinned = !pinned"><Icon name="mode-pin" />Pinned</button>
-          <button type="button" class="chip" :aria-pressed="pinned" @click="pinned = !pinned">Modified</button>
+          <label class="chip chip-check"><input v-model="pinned" type="checkbox"> Modified</label>
         </KitchenSpec>
         <KitchenSpec id="S1" name="Segmented and PreferenceChoice" origin="component" :where="['preferenceChoice.vue', 'tagSearch sections', 'viewerSettings panels']">
           <div class="kc-column stack">
@@ -309,12 +310,17 @@ const sections = [
     <!-- Chips -->
     <section id="chips" class="kind">
       <h2 class="section-title">Chips</h2>
-      <p class="kind-intro">Tokens only: a filter, a label, a quick suggestion or a filter toggle. A choice between panels is segmented, never chips.</p>
+      <p class="kind-intro">Tokens only: a filter, a label, a quick suggestion or a filter toggle. A choice between panels is segmented, never chips. A filter toggle holds a small checkbox at its start, so it reads apart from chips that only inform or act.</p>
       <div class="specs">
         <KitchenSpec id="C1" name="Chips" origin="core" :where="['boardSettings suggested boards', 'shortcutEditor lookup']">
           <button type="button" class="chip">+ Danbooru</button>
           <button type="button" class="chip">⌘K ×</button>
           <button type="button" class="chip" disabled>busy</button>
+        </KitchenSpec>
+        <KitchenSpec id="C2" name="Filter toggle chips" origin="core" :where="['savedFilters boards', 'shortcutEditor Modified', 'search panel criteria']">
+          <label class="chip chip-check"><input type="checkbox" checked> png</label>
+          <label class="chip chip-check"><input type="checkbox"> gif</label>
+          <label class="chip chip-check" style="--chip-size: var(--size-s); --box: 0.85rem; min-height: var(--size-s); font-size: var(--type-control-s)"><input type="checkbox" checked> Danbooru 30</label>
         </KitchenSpec>
       </div>
     </section>

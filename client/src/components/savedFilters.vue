@@ -79,16 +79,10 @@ function categoryOf(term: string) {
       </button>
     </div>
     <div v-if="boards.length > 1 || search.boards.length" class="filter-row" role="group" aria-label="Boards">
-      <button
-        v-for="item in boards"
-        :key="item.board"
-        type="button"
-        class="chip"
-        :aria-pressed="search.boards.includes(item.board)"
-        @click="toggleBoard(item.board)"
-      >
+      <label v-for="item in boards" :key="item.board" class="chip chip-check">
+        <input type="checkbox" :checked="search.boards.includes(item.board)" @change="toggleBoard(item.board)">
         {{ boardLabel(item.board) }} <span class="count">{{ item.count }}</span>
-      </button>
+      </label>
     </div>
     <div v-if="suggested.length" class="filter-row facets" role="group" aria-label="Common tags">
       <button
@@ -139,6 +133,11 @@ function categoryOf(term: string) {
   min-height: var(--size-s);
   padding: 0.2rem 0.75rem;
   font-size: var(--type-control-s);
+}
+
+.chip-check {
+  --chip-size: var(--size-s);
+  --box: 0.85rem;
 }
 
 .chip img {

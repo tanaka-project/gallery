@@ -264,7 +264,8 @@ Which control fits which job. All are **D** unless marked **R**.
   the strongest in its row.
 - **Icon buttons.** Round, tonal, quiet or glass, sizes l to xs. Tight
   clusters of quiet ones form a button group.
-- **Toggle.** A button with `aria-pressed`: one thing on or off.
+- **Toggle.** A button with `aria-pressed`: one thing on or off. A chip
+  that toggles is a filter toggle chip instead (below).
 - **Segmented selector.** One of several, side by side, with text labels:
   choosing between views or sections (search sections, settings tabs,
   control types, viewer panels). Sliding thumb, arrow keys.
@@ -292,6 +293,13 @@ Which control fits which job. All are **D** unless marked **R**.
   on real inputs through the label.
 - **Chips.** Tokens only: a filter, a label, a quick suggestion, or a filter
   toggle. Never one of several.
+- **Filter toggle chips** (**R**). A chip that checks on and off (any of
+  several: boards, file types, Modified) is `.chip-check`: a label around a
+  small native checkbox at its start, which carries the state, so the chip
+  keeps its tonal fill and reads apart from chips that only inform or act.
+  The box sits as far from the chip's start as from its top (`--chip-size`,
+  `--box` for a size-s chip), and a click anywhere on the chip toggles it.
+  Not `aria-pressed` on a chip: its wine tint barely shows on a surface.
 - **Triggers and selects.** A trigger opens a popout or expands in place.
   Every select is a trigger: a tonal pill with the chevron, since it picks
   rather than takes typing. Its text stays 1rem (an iPhone zooms in on a smaller

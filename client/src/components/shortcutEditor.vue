@@ -153,7 +153,7 @@ function apply(remove = false) {
           <Icon name="preferences-controls" size="1.25rem" />
         </button>
       </div>
-      <button class="chip" :aria-pressed="modified" @click="modified = !modified">Modified ({{ changes.size }})</button>
+      <label class="chip chip-check"><input v-model="modified" type="checkbox"> Modified ({{ changes.size }})</label>
       <button class="button button-quiet button-m" :disabled="!changes.size" @click="open(undefined, '', '*')">Reset all</button>
     </div>
     <p v-if="resetError" role="alert">{{ resetError }}</p>
