@@ -115,7 +115,7 @@ export function recordActivity(activity: SavedSearch | ViewedPost) {
 /**
  * Searches run at once as the panel changes, so tuning one would fill Recents
  * with its steps. The search being tuned is one record, the draft, which each
- * change replaces. Working with the results seals it: the next page, leaving
+ * change replaces. Working with the results seals it: scrolling on, leaving
  * the grid (opening a post included) and pinning. After a long pause the next
  * change starts a new record too. Time never writes anything by itself.
  */
@@ -130,8 +130,20 @@ export function sealSearch() {
   sealed++
 }
 
+/**
+ * Whether a search says more than its board, ratings and order: All posts
+ * sorted or filtered by rating alone is not worth a place in Recents.
+ */
+function narrowsResults(search: SavedSearch) {
+  const kind = search.board === everywhereId ? 'all' : resolveBoard(search.board)?.family ?? 'danbooru2'
+  const { tags, criteria } = splitTerms(boardSearch({ ...search }).terms, kind)
+  return tags.length > 0 || criteria.length > 0
+}
+
 export function recordSearch(search: SavedSearch) {
   if (!historySettings.value.search) return
+  // Clearing the search starts over: the draft keeps its last real search.
+  if (!narrowsResults(search)) return sealSearch()
   const auth = useAuthStore()
   const originalUser = auth.user?.id
   const turn = sealed

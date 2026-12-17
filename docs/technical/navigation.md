@@ -68,6 +68,8 @@ after two minutes without one starts a new record as well; time alone writes
 nothing. The draft never replaces a pinned search or one the tab did not
 create, and a draft that becomes a search already in the history folds into
 it, which comes to the top. A search that is visited again only moves up.
+A search with no tags or criteria is not recorded, whatever its board,
+ratings or order, and clearing to it seals the draft.
 **Simulated.** The server rules run in the activity round trip against
 Postgres. **Open.** Tune a search on desktop and phone and check Recents.
 Undo is available for ten seconds. POST /activity/undo consumes a one-use
