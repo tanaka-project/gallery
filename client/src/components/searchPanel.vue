@@ -811,7 +811,12 @@ if (props.column && !CSS.supports('container-type: scroll-state')) {
 // it keeps what it had.
 watch(() => [route.name, route.query.board, route.query.tags, route.query.rating, route.query.sort] as const, () => {
   const draft = routeDraft()
-  if (!draft) return
+  // Elsewhere what the panel holds when it opens counts as sent, so a
+  // change pulses until the search runs.
+  if (!draft) {
+    if (!appliedKey.value) appliedKey.value = draftKey(current.value)
+    return
+  }
   populate(draft)
   appliedKey.value = draftKey(draft)
 }, { immediate: true })
@@ -945,8 +950,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             <button
               type="button"
               class="button button-quiet button-icon search-submit"
-              :aria-label="stale ? 'Search' : 'Search again'"
-              :data-tip="stale ? 'Search' : 'Search again'"
+              :aria-label="stale || !live ? 'Search' : 'Search again'"
+              :data-tip="stale || !live ? 'Search' : 'Search again'"
               data-shortcut="submit"
               @click="run()"
             >
