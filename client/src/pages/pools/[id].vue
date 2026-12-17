@@ -8,7 +8,7 @@ meta:
 <script setup lang="ts">
 import { computed, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { defaultBoard, ensureBoard, type AnyBoard } from '@/modules/boards'
+import { defaultBoard, ensureBoard, galleryLink, type AnyBoard } from '@/modules/boards'
 import { fetchPosts } from '@/modules/albums'
 import { useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
 import { coverIds, poolMeta, poolTitle } from '@/modules/pools'
@@ -148,9 +148,13 @@ function returnToPools(event: MouseEvent) {
         <div class="pool-info">
           <p class="page-subtitle">{{ board.label }} · {{ poolMeta(pool) }}</p>
           <ExpandableDText v-if="description" :lines="6" :board="board" :description="description" expand-label="Show the full pool description" />
-          <button v-if="entries.length" class="button button-primary" @click="grid?.openFirst($event)">
-            Open first post
-          </button>
+          <div class="pool-actions">
+            <button v-if="entries.length" class="button button-primary" @click="grid?.openFirst($event)">
+              Open first post
+            </button>
+            <!-- The gallery narrows the pool with tags; its order gives way to the search's. -->
+            <RouterLink class="button" :to="galleryLink(board.key, { tags: `pool:${pool.id}` })">Search in this pool</RouterLink>
+          </div>
         </div>
       </div>
     </header>
@@ -189,6 +193,7 @@ function returnToPools(event: MouseEvent) {
   padding-block-start: var(--space-5);
 }
 .pool-info .commentary { width: 100%; }
+.pool-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 @media (max-width: 640px) {
   .pool-summary { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .print-stack { width: min(60%, 13rem); justify-self: center; }
