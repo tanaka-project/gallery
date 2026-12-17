@@ -361,7 +361,7 @@ function focusCriterion(criterionId: string) {
   void nextTick(() => {
     const row = criteriaList.value?.querySelector<HTMLElement>(`[data-criterion="${criterionId}"]`)
     reveal(criteriaList.value, row)
-    row?.querySelector<HTMLElement>('input, .chip')?.focus({ preventScroll: true })
+    row?.querySelector<HTMLElement>('input, [role="radio"]')?.focus({ preventScroll: true })
   })
 }
 
@@ -715,17 +715,13 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             >
             <span v-if="criterionDef(criterion.id).unit" aria-hidden="true">{{ criterionDef(criterion.id).unit }}</span>
           </span>
-          <!-- Any of several: chips that check on and off. -->
+          <!-- Any of several: chips that check on and off, each with a small
+               checkbox at its start, so they read apart from plain chips. -->
           <span v-else-if="criterionDef(criterion.id).multiple" class="sp-choices" role="group" :aria-label="criterionDef(criterion.id).label">
-            <button
-              v-for="choice in criterionDef(criterion.id).choices"
-              :key="choice.value"
-              type="button"
-              class="chip"
-              role="checkbox"
-              :aria-checked="criterion.value.includes(choice.value)"
-              @click="toggleChoice(criterion, choice.value)"
-            >{{ choice.label }}</button>
+            <label v-for="choice in criterionDef(criterion.id).choices" :key="choice.value" class="chip sp-check-chip">
+              <input type="checkbox" :checked="criterion.value.includes(choice.value)" @change="toggleChoice(criterion, choice.value)">
+              {{ choice.label }}
+            </label>
           </span>
           <!-- One of several: the segmented selector with its sliding thumb. -->
           <div
@@ -822,7 +818,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 .sp-mobile .sp-filters { order: 1; flex: 1 1 0; }
 /* Filters sit at the bottom, next to the tabs; the criteria scroll when they outgrow it. */
 .sp-mobile .sp-filters { display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; padding: 0; border: 0; }
-.sp-mobile .sp-criteria { flex: 0 1 auto; max-height: none; min-height: 0; }
+.sp-mobile .sp-filters { max-height: none; }
 .sp-mobile .sp-divider { order: 2; }
 .sp-mobile .sp-terms { order: 3; }
 .sp-mobile .sp-tabs { order: 4; }
@@ -1151,6 +1147,11 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  /* At most half the panel, so the tags keep the other half; inside it
+     only the criteria shrink, and scroll. */
+  box-sizing: border-box;
+  max-height: 50%;
+  min-height: 0;
   padding-block-start: var(--space-3);
   border-block-start: 1px solid hsl(var(--line));
 }
@@ -1169,7 +1170,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   --fade-size: 2rem;
   display: grid;
   gap: var(--space-2);
-  max-height: 12rem;
+  flex: 0 1 auto;
+  min-height: 0;
   margin: 0 calc(var(--space-2) * -1);
   padding: var(--space-1) var(--space-2);
   list-style: none;
@@ -1217,6 +1219,15 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 .sp-min input:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
 .sp-choices { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .sp-segments { grid-column: 1 / -1; grid-row: 2; }
+.sp-filters > :not(.sp-criteria) { flex: none; }
+/* The small box sits as far from the chip's start as from its top. */
+.sp-check-chip {
+  --box: 1rem;
+  gap: var(--space-2);
+  padding-inline-start: calc((var(--size-m) - var(--box)) / 2);
+}
+.sp-check-chip input { width: var(--box); height: var(--box); }
+.sp-check-chip input:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
 .sp-criterion-label { grid-row: 1; }
 .sp-segments > :not(.seg-thumb) { flex: 1; }
 
