@@ -321,10 +321,14 @@ Which control fits which job. All are **D** unless marked **R**.
 - **Triggers and selects.** A trigger opens a popout or expands in place.
   Every select is a trigger: a tonal pill with the chevron, since it picks
   rather than takes typing. A choice of plain words (an order, a limit) is
-  a native select; one that needs more than words is a pop menu (below). Its text stays 1rem (an iPhone zooms in on a smaller
-  one). A native select cannot carry the pointer light, so it sits inside
+  a native select; one that needs more than words is a pop menu (below).
+  Its text stays 1rem (an iPhone zooms in on a smaller one). A native
+  select cannot carry the pointer light, so it sits inside
   `<span class="trigger select">` with a `.chevron`: the wrapper has the
-  fill, light, ripple and focus, and the select keeps the platform picker. One chevron everywhere, at 1em, turned with
+  fill, light, ripple and focus, and the select keeps the platform picker.
+  Beside compact controls (a panel's order) it is `.select-s`, sized as
+  `.trigger-s`; its smaller text relies on the viewport's `maximum-scale=1`
+  to keep an iPhone from zooming in. One chevron everywhere, at 1em, turned with
   `rotate` over `--dur-glide` (`.chevron`, turned by `aria-expanded` or an
   open `<details>`). `<details>` has no native marker; its summary is a
   trigger (`.trigger-s` beside text).

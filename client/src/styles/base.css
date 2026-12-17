@@ -157,6 +157,22 @@ input.field-inner {
   pointer-events: none;
 }
 
+/* A small select, sized as .trigger-s, beside compact controls. Its text is
+   below 1rem; the viewport's maximum-scale=1 keeps an iPhone from zooming. */
+.trigger.select-s {
+  min-height: var(--size-s);
+  font-size: var(--type-control-s);
+}
+
+.select-s > select {
+  min-height: var(--size-s);
+  padding: 0 calc(var(--inset-s) + 1.4em) 0 var(--inset-s);
+}
+
+.select-s > .chevron {
+  inset-inline-end: var(--inset-s);
+}
+
 .select:has(> select:focus-visible) {
   outline: 2px solid hsl(var(--primary-light));
   outline-offset: 2px;

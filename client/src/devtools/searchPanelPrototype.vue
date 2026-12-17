@@ -611,7 +611,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
       <!-- A plain choice of words: the platform's own picker. -->
       <label v-if="sortOptions.length" class="sp-line">
         <span class="sp-line-label">Sort by</span>
-        <span class="trigger select sp-sort">
+        <span class="trigger select select-s sp-sort">
           <select v-model="sort">
             <option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>

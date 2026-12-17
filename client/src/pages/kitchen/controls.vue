@@ -348,6 +348,10 @@ const sections = [
             <select aria-label="Board"><option>Danbooru</option><option>Konachan</option><option>Testbooru</option></select>
             <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </span>
+          <span class="trigger select select-s">
+            <select aria-label="Sort by"><option>Newest</option><option>Score</option><option>Favorites</option></select>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </span>
         </KitchenSpec>
         <KitchenSpec id="D4" name="Details" origin="core" :where="['commentItem quote', 'boardSettings permissions', 'tagWiki old links']">
           <details class="kc-details">
