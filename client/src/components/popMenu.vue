@@ -103,7 +103,7 @@ function toggled(event: Event) {
   element.style.opacity = ''
   if (!noMotion()) {
     if (props.sheet) {
-      element.animate({ opacity: [0, 1] }, { duration: 280, easing: cssEase('--ease-out-soft') })
+      element.querySelector('.pop-menu-scrim')?.animate({ opacity: [0, 1] }, { duration: 280, easing: cssEase('--ease-out-soft') })
       if (!reduceMotion()) element.querySelector('.pop-menu-card')?.animate({ translate: ['0 100%', '0 0'] }, { duration: 280, easing: cssEase('--ease-out-soft') })
     } else {
       growFrom(element, trigger())
@@ -111,7 +111,9 @@ function toggled(event: Event) {
     }
   }
   emit('open')
-  void nextTick(() => (menu.value?.querySelector<HTMLElement>('[aria-checked="true"]') ?? items()[0])?.focus())
+  // Without scrolling: the sheet's card is still below the edge, and focus
+  // would scroll the sheet up by its height until the slide ended.
+  void nextTick(() => (menu.value?.querySelector<HTMLElement>('[aria-checked="true"]') ?? items()[0])?.focus({ preventScroll: true }))
 }
 
 // The sheet is a manual popover that covers the window: the scrim around
@@ -120,11 +122,11 @@ function toggled(event: Event) {
 // long press) does not close it on release: only a press on the scrim does.
 let pressedScrim = false
 function scrimDown(event: PointerEvent) {
-  pressedScrim = props.sheet && event.target === menu.value
+  pressedScrim = props.sheet && (event.target as HTMLElement).classList.contains('pop-menu-scrim')
 }
 function clicked(event: MouseEvent) {
   if ((event.target as HTMLElement).closest('[role=menuitem], [role=menuitemradio]')) return close()
-  if (pressedScrim && event.target === menu.value) close()
+  if (pressedScrim && (event.target as HTMLElement).classList.contains('pop-menu-scrim')) close()
   pressedScrim = false
 }
 
@@ -165,7 +167,10 @@ defineExpose({ close })
       @pointerdown="scrimDown"
       @click="clicked"
     >
-      <div v-if="sheet" class="pop-menu-card"><slot :close="close" /></div>
+      <template v-if="sheet">
+        <div class="pop-menu-scrim" />
+        <div class="pop-menu-card"><slot :close="close" /></div>
+      </template>
       <slot v-else :close="close" />
     </div>
   </span>
@@ -241,18 +246,26 @@ defineExpose({ close })
   max-width: none;
   max-height: none;
   padding: 0;
-  overflow: hidden;
+  /* clip, not hidden: nothing may scroll it to show the card mid-slide */
+  overflow: clip;
   border-radius: 0;
-  /* The scrim: the page dims toward the card. */
-  background: linear-gradient(to top, hsl(var(--compl-background) / 70%), hsl(var(--compl-background) / 30%) 55%, hsl(var(--compl-background) / 0%));
+  background: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;
 }
-.pop-menu-sheet:popover-open { display: flex; flex-direction: column; justify-content: flex-end; }
+.pop-menu-sheet:popover-open { display: block; }
 /* No rim on the scrim; the card is the sheet. */
 .pop-menu-sheet.glass-rim::after { content: none; }
+/* The scrim: the page dims toward the card. */
+.pop-menu-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, hsl(var(--compl-background) / 70%), hsl(var(--compl-background) / 30%) 55%, hsl(var(--compl-background) / 0%));
+}
 .pop-menu-card {
+  position: absolute;
+  inset: auto 0 0;
   display: grid;
   align-content: start;
   gap: var(--space-1);

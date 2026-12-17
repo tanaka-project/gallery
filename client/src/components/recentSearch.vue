@@ -117,10 +117,6 @@ function swipe(event: TouchEvent) {
         </span>
       </span>
     </component>
-    <div class="list-meta stamp">
-      <time v-if="search.seenAt" :datetime="search.seenAt" :data-tip="timestamp.toLocaleString()" :aria-label="timestamp.toLocaleString()">{{ age }}</time>
-      <svg v-if="search.pinnedAt" viewBox="0 0 24 24" aria-label="Pinned" class="pinned"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" /></svg>
-    </div>
     <template v-if="!editing">
       <button ref="trigger" class="button button-quiet button-icon button-m" aria-label="Search actions"
         data-tip="Search actions" :aria-expanded="open" :popovertarget="menuId">
@@ -145,12 +141,16 @@ function swipe(event: TouchEvent) {
         </div>
       </div>
     </template>
+    <div class="list-meta stamp">
+      <time v-if="search.seenAt" :datetime="search.seenAt" :data-tip="timestamp.toLocaleString()" :aria-label="timestamp.toLocaleString()">{{ age }}</time>
+      <svg v-if="search.pinnedAt" viewBox="0 0 24 24" aria-label="Pinned" class="pinned"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" /></svg>
+    </div>
   </li>
 </template>
 
 <style scoped>
-/* The actions button keeps clear of the row's corner, so it stays round. */
-li.list-row { gap: var(--space-2); padding-inline-end: var(--row-radius); touch-action: pan-y pinch-zoom; }
+/* The time ends the row, inset as the row's text starts. */
+li.list-row { gap: var(--space-2); padding-inline-end: 0.75rem; touch-action: pan-y pinch-zoom; }
 .list-main { padding-block: var(--space-2); padding-inline-end: 0; }
 .summary { display: grid; min-width: 0; }
 .terms {

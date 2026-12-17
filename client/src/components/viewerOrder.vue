@@ -46,7 +46,9 @@ function toggle(item: T) {
 .list { position: relative; background: none; padding: 0; }
 /* The controls are a size below the row, so the handle sits evenly inset at
    its end and takes the row's corner less that inset. */
-.list-row { --row-inset: calc((var(--size-m) - var(--size-s)) / 2); padding-inline: var(--space-1) var(--row-inset); gap: var(--space-2); }
+.list-row { --row-inset: calc((var(--size-m) - var(--size-s)) / 2); padding-inline: var(--inset-m) var(--row-inset); gap: var(--space-2); }
+/* A checkbox at the start sits evenly inset, as the handle does at the end. */
+.list-row:has(> .check) { padding-inline-start: calc((var(--size-m) - var(--size-xs)) / 2); }
 .list-row > .grip { border-radius: calc(var(--row-radius) - var(--row-inset)); }
 .name { flex: 1; min-width: 0; min-height: var(--size-m); display: flex; align-items: center; font-size: var(--type-control-m); font-weight: 700; }
 .dragging .list-row:not(.lifted) { transition: translate var(--dur-glide) var(--ease-out-soft); }
