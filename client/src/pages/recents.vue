@@ -168,12 +168,15 @@ let closing = false
 function confirmRemoval(action: Removal) {
   const el = confirmation.value
   if (!el) return
-  const trigger = document.activeElement
+  // Safari leaves focus on the page when a button is clicked: then only the
+  // press point places the origin, never the body's box.
+  const focused = document.activeElement
+  const trigger = focused instanceof HTMLElement && focused !== document.body ? focused : undefined
   pending.value = action
   closing = false
   stopMotion(el)
   if (!el.open) el.showModal()
-  growFrom(el, trigger)
+  if (!growFrom(el, trigger)) el.style.transformOrigin = ''
   springEnter(el, () => {})
 }
 function closeConfirmation() {
