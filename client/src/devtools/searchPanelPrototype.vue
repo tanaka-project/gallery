@@ -629,6 +629,30 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   }
 }
 .sp-menu:popover-open { display: grid; gap: var(--space-1); }
+
+/* Entry and exit, as PopTransition draws popouts: it grows from the title
+   on the spring and leaves quickly, shrinking back. The phone's card slides
+   up from the bottom edge instead. Closing keeps it shown (display, overlay)
+   until it has left; the starting style is in the unscoped block below. */
+.sp-menu {
+  transform-origin: 0 0;
+  transition:
+    opacity 200ms cubic-bezier(0.55, 0.085, 0.68, 0.53),
+    scale 200ms cubic-bezier(0.55, 0.085, 0.68, 0.53),
+    translate 200ms cubic-bezier(0.55, 0.085, 0.68, 0.53),
+    display 200ms allow-discrete,
+    overlay 200ms allow-discrete;
+}
+.sp-menu:not(:popover-open) { opacity: 0; scale: 0.5; }
+.sp-menu:popover-open {
+  transition:
+    opacity 400ms var(--ease-out-soft),
+    scale var(--dur-spring) var(--ease-spring),
+    translate var(--dur-glide) var(--ease-out-soft),
+    display 400ms allow-discrete,
+    overlay 400ms allow-discrete;
+}
+.sp-mobile .sp-menu:not(:popover-open) { opacity: 1; scale: none; translate: 0 100%; }
 .sp-menu-label { padding: var(--space-2) var(--inset-m) 0; }
 .sp-menu-item {
   display: flex;
@@ -641,6 +665,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   font: inherit;
   font-weight: 700;
   text-align: start;
+  /* iOS paints button text in its system blue unless told otherwise. */
+  color: inherit;
 }
 .sp-menu-item .icon { width: 1.25em; height: 1.25em; flex: none; }
 .sp-menu-item small { margin-inline-start: auto; color: hsl(var(--text-muted)); font-size: var(--type-meta); font-weight: 600; }
@@ -836,7 +862,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 }
 .sp-tools .button { color: hsl(var(--neutral-light)); }
 
-.sp-past { flex-direction: column; align-items: stretch; gap: 0; }
+.sp-past { flex-direction: column; align-items: stretch; gap: 0; color: inherit; }
 .sp-past-terms { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); }
 .sp-past-terms .is-excluded { text-decoration: line-through 1.5px hsl(var(--link)); color: hsl(var(--text-muted)); }
 .sp-past small { color: hsl(var(--text-muted)); font-size: var(--type-meta); font-weight: 600; }
@@ -882,6 +908,11 @@ html.sp-vt::view-transition-group(*) {
   animation-duration: var(--dur-glide);
   animation-timing-function: var(--ease-out-soft);
 }
+@starting-style {
+  .sp-menu:popover-open { opacity: 0; scale: 0.5; }
+  .sp-mobile .sp-menu:popover-open { opacity: 1; scale: none; translate: 0 100%; }
+}
+
 html.sp-vt::view-transition-old(root),
 html.sp-vt::view-transition-new(root) { animation: none; }
 </style>
