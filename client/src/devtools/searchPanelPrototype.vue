@@ -37,6 +37,9 @@ const historyOpen = ref(false)
 const active = ref(-1)
 const tab = ref<'tags' | 'criteria' | 'sorting'>('tags')
 const field = ref<HTMLInputElement>()
+const termList = ref<HTMLElement>()
+/** The chosen tag that has the focus, for the roving tab stop. */
+const termFocus = ref(0)
 const list = ref<HTMLElement>()
 const menu = ref<HTMLElement>()
 const menuOpen = ref(false)
@@ -66,7 +69,32 @@ const groups = computed(() => {
     .filter((group) => group.tags.length)
 })
 
-const options = computed(() => mode.value === 'suggest' ? shown.value : [])
+/** The options in their own order, the one next to the field first. */
+const options = computed<(ListTag | PastSearch)[]>(() => mode.value === 'history' ? history : groups.value.flatMap((group) => group.tags))
+
+type Entry =
+  | { kind: 'label'; key: string; text: string }
+  | { kind: 'tag'; key: string; tag: ListTag; index: number }
+  | { kind: 'past'; key: string; item: PastSearch; index: number }
+
+/** What the region draws, top to bottom. Where the field is below, the
+    groups and their rows run upward, each group's label above its rows. */
+const entries = computed<Entry[]>(() => {
+  const rows: Entry[] = []
+  if (mode.value === 'history') {
+    const past = history.map((item, index) => ({ kind: 'past' as const, key: `past-${index}`, item, index }))
+    return fieldBelow.value ? past.reverse() : past
+  }
+  let index = 0
+  const blocks = groups.value.map((group) => {
+    const block: Entry[] = group.tags.map((tag) => ({ kind: 'tag' as const, key: tag.name, tag, index: index++ }))
+    if (fieldBelow.value) block.reverse()
+    return mode.value === 'results' ? [{ kind: 'label' as const, key: `label-${group.key}`, text: group.label }, ...block] : block
+  })
+  if (fieldBelow.value) blocks.reverse()
+  for (const block of blocks) rows.push(...block)
+  return rows
+})
 
 const heading = computed(() => {
   if (mode.value === 'history') return 'Recent searches'
@@ -139,8 +167,9 @@ function useHistory(item: PastSearch) {
 
 function submit() {
   const typed = input.value.trim()
-  if (mode.value === 'history' && history[active.value]) return useHistory(history[active.value])
-  if (mode.value === 'suggest' && options.value[active.value]) return addTag(options.value[active.value].name)
+  const chosen = options.value[active.value]
+  if (mode.value === 'history' && chosen) return useHistory(chosen as PastSearch)
+  if (chosen) return addTag((chosen as ListTag).name)
   if (typed) {
     const exclude = typed.startsWith('-') || excludeNext.value
     return addTag(typed.replace(/^-/, '').replace(/_/g, ' '), exclude)
@@ -148,51 +177,112 @@ function submit() {
   if (props.mobile) emit('close')
 }
 
+// The arrows walk away from the field and back: through the chosen tags
+// (when nothing is typed), then the list's options. Away is down on the
+// desktop column and up where the field is below the list.
+const away = computed(() => fieldBelow.value ? 'ArrowUp' : 'ArrowDown')
+const back = computed(() => fieldBelow.value ? 'ArrowDown' : 'ArrowUp')
+/** The chosen tags in walking order, the one next to the field first. */
+const walkTerms = computed(() => mode.value === 'results' ? (props.mobile ? [...terms.value].reverse() : terms.value) : [])
+
+function focusTerm(term: string | undefined) {
+  if (term === undefined) return field.value?.focus()
+  termFocus.value = terms.value.indexOf(term)
+  active.value = -1
+  void nextTick(() => termList.value?.querySelectorAll<HTMLElement>('.sp-term')[termFocus.value]?.focus())
+}
+
 function keydown(event: KeyboardEvent) {
-  const items = mode.value === 'history' ? history.length : options.value.length
-  // "Away from the field" moves through the list: up when the list is above.
-  const away = fieldBelow.value ? 'ArrowUp' : 'ArrowDown'
-  const back = fieldBelow.value ? 'ArrowDown' : 'ArrowUp'
-  if (event.key === 'ArrowUp' && mode.value === 'results' && !input.value) {
+  if (event.isComposing) return
+  const items = options.value.length
+  if (event.key === 'ArrowUp' && !props.mobile && mode.value === 'results' && !input.value && active.value < 0) {
     event.preventDefault()
     openHistory(true)
-  } else if (event.key === away && items) {
+  } else if (event.key === away.value) {
     event.preventDefault()
-    active.value = Math.min(items - 1, active.value + 1)
-  } else if (event.key === back && items) {
+    if (active.value < 0 && walkTerms.value.length) focusTerm(walkTerms.value[0])
+    else if (items) active.value = Math.min(items - 1, active.value + 1)
+  } else if (event.key === back.value && active.value >= 0) {
     event.preventDefault()
-    if (active.value <= 0 && mode.value === 'history') openHistory(false)
-    else active.value = Math.max(-1, active.value - 1)
-  } else if (event.key === 'Escape' && mode.value !== 'results') {
+    if (active.value === 0 && walkTerms.value.length) focusTerm(walkTerms.value[walkTerms.value.length - 1])
+    else active.value -= 1
+  } else if (event.key === back.value && mode.value === 'history') {
+    event.preventDefault()
+    openHistory(false)
+  } else if (event.key === 'Escape' && (mode.value !== 'results' || active.value >= 0)) {
     event.preventDefault()
     event.stopPropagation()
     if (historyOpen.value) openHistory(false)
-    else input.value = ''
+    else if (input.value) input.value = ''
+    else active.value = -1
   } else if (event.key === 'Backspace' && !input.value && terms.value.length && !historyOpen.value) {
     removeTerm(terms.value[terms.value.length - 1])
   }
 }
 
+// On a chosen tag: the arrows walk on, Delete removes it, E excludes or
+// includes it, Enter takes it back into the field to edit, Escape returns.
+function termKeydown(event: KeyboardEvent, term: string) {
+  if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.target !== event.currentTarget) return
+  const order = walkTerms.value
+  const at = order.indexOf(term)
+  if (event.key === away.value) {
+    event.preventDefault()
+    if (at < order.length - 1) focusTerm(order[at + 1])
+    else if (options.value.length) {
+      field.value?.focus()
+      active.value = 0
+    }
+  } else if (event.key === back.value) {
+    event.preventDefault()
+    focusTerm(at > 0 ? order[at - 1] : undefined)
+  } else if (event.key === 'Delete' || event.key === 'Backspace') {
+    event.preventDefault()
+    const next = order[at + 1] ?? order[at - 1]
+    removeTerm(term)
+    focusTerm(next)
+  } else if (event.key === 'e' || event.key === 'E') {
+    event.preventDefault()
+    const flipped = term.startsWith('-') ? term.slice(1) : '-' + term
+    toggleTerm(term)
+    focusTerm(flipped)
+  } else if (event.key === 'Enter') {
+    event.preventDefault()
+    terms.value = terms.value.filter((item) => item !== term)
+    excludeNext.value = term.startsWith('-')
+    input.value = displayTag(term.replace(/^-/, ''))
+    field.value?.focus()
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    field.value?.focus()
+  }
+}
+
 watch(input, () => { active.value = input.value.trim() ? 0 : -1 })
-// A new search starts the list from its first item, next to the field.
-watch([terms, scopeId, () => mode.value], () => { void nextTick(() => list.value?.scrollTo({ top: 0 })) })
+/** Scrolls the list to its first item, next to the field: the top, or the bottom where the field is below. */
+function settle() {
+  void nextTick(() => {
+    const element = list.value
+    if (element) element.scrollTop = fieldBelow.value ? element.scrollHeight : 0
+  })
+}
+watch([terms, scopeId, () => mode.value, () => props.found, tab], settle)
 watch(active, async (index) => {
   await nextTick()
   list.value?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: 'nearest' })
 })
 
-// The scope menu: a popover on the title, a bottom card on the phone.
-function toggleMenu() {
+// The scope menu: a popover on the title, a bottom card on the phone. The
+// title opens it through popovertarget, so a second click closes it.
+function placeMenu(event: Event) {
   const element = menu.value
-  if (!element) return
-  if (!CSS.supports('position-area: block-end') && !props.mobile) {
-    const trigger = element.previousElementSibling?.getBoundingClientRect()
-    if (trigger) {
-      element.style.top = `${trigger.bottom + 4}px`
-      element.style.left = `${trigger.left}px`
-    }
+  if ((event as ToggleEvent).newState !== 'open' || !element || props.mobile || CSS.supports('position-area: block-end')) return
+  const trigger = element.previousElementSibling?.getBoundingClientRect()
+  if (trigger) {
+    element.style.top = `${trigger.bottom + 4}px`
+    element.style.left = `${trigger.left}px`
   }
-  element.togglePopover()
 }
 
 function chooseScope(item: Scope) {
@@ -223,8 +313,11 @@ const scopeGroups = computed(() => [
 
 const readingLeft = computed(() => props.reading ? props.reading.total - props.reading.done : 0)
 
-onMounted(() => { if (!props.mobile) field.value?.focus({ preventScroll: true }) })
-defineExpose({ focus: () => field.value?.focus() })
+onMounted(() => {
+  if (!props.mobile) field.value?.focus({ preventScroll: true })
+  settle()
+})
+defineExpose({ focus: () => { field.value?.focus(); settle() } })
 </script>
 
 <template>
@@ -241,18 +334,20 @@ defineExpose({ focus: () => field.value?.focus() })
         :style="{ anchorName: `--${id.replace(/[^a-z0-9]/gi, '')}` }"
         aria-haspopup="menu"
         :aria-expanded="menuOpen"
-        @click="toggleMenu"
+        :popovertarget="`${id}-menu`"
       >
         {{ scope.label }}
         <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       <div
+        :id="`${id}-menu`"
         ref="menu"
         popover="auto"
         class="sp-menu glass-rim"
         role="menu"
         aria-label="Search in"
         :style="{ positionAnchor: `--${id.replace(/[^a-z0-9]/gi, '')}` }"
+        @beforetoggle="placeMenu"
         @toggle="menuToggled"
         @keydown="menuKeydown"
       >
@@ -298,7 +393,7 @@ defineExpose({ focus: () => field.value?.focus() })
           role="combobox"
           aria-label="Add tag"
           aria-autocomplete="list"
-          :aria-expanded="mode !== 'results'"
+          aria-expanded="true"
           :aria-controls="`${id}-list`"
           :aria-activedescendant="active >= 0 ? `${id}-option-${active}` : undefined"
           :placeholder="excludeNext ? 'Exclude tag...' : 'Add tag...'"
@@ -330,28 +425,39 @@ defineExpose({ focus: () => field.value?.focus() })
       </div>
     </div>
 
-    <ul v-if="terms.length && mode !== 'history'" class="sp-terms" aria-label="Search tags">
+    <p :id="`${id}-term-keys`" class="visually-hidden">Delete removes the tag. E excludes or includes it. Enter edits it.</p>
+    <ul v-if="terms.length && mode !== 'history'" ref="termList" class="sp-terms" aria-label="Search tags">
       <li
-        v-for="term in terms"
-        :key="term"
+        v-for="(term, index) in terms"
+        :key="term.replace(/^-/, '')"
         class="sp-term"
         :class="{ 'is-excluded': term.startsWith('-') }"
+        :tabindex="index === Math.min(termFocus, terms.length - 1) ? 0 : -1"
+        :aria-label="(term.startsWith('-') ? 'not ' : '') + displayTag(term.replace(/^-/, ''))"
+        :aria-describedby="`${id}-term-keys`"
+        aria-keyshortcuts="Delete Backspace E Enter"
+        @focus="termFocus = index"
+        @keydown="termKeydown($event, term)"
         :style="flying === term.replace(/^-/, '') ? { viewTransitionName: 'sp-fly' } : undefined"
       >
         <span class="sp-term-name" :class="`tag-${categories.get(term.replace(/^-/, '')) ?? 'general'}`">
           <span class="visually-hidden">{{ term.startsWith('-') ? 'not ' : '' }}</span>{{ displayTag(term.replace(/^-/, '')) }}
         </span>
-        <span class="button-group">
+        <span class="sp-term-tools">
           <button
             type="button"
-            class="button button-quiet button-icon button-xs"
+            tabindex="-1"
+            class="button button-quiet button-icon"
+            :class="mobile ? 'button-m' : 'button-s'"
             :aria-label="`${term.startsWith('-') ? 'Include' : 'Exclude'} ${displayTag(term.replace(/^-/, ''))}`"
             :data-tip="term.startsWith('-') ? 'Include' : 'Exclude'"
             @click="toggleTerm(term)"
           ><TagGlyph :name="term.startsWith('-') ? 'add' : 'exclude'" /></button>
           <button
             type="button"
-            class="button button-quiet button-icon button-xs"
+            tabindex="-1"
+            class="button button-quiet button-icon"
+            :class="mobile ? 'button-m' : 'button-s'"
             :aria-label="`Remove ${displayTag(term.replace(/^-/, ''))}`"
             data-tip="Remove"
             @click="removeTerm(term)"
@@ -370,68 +476,57 @@ defineExpose({ focus: () => field.value?.focus() })
       <button v-if="sortOptions.length" type="button" role="tab" :aria-selected="tab === 'sorting'" @click="tab = 'sorting'"><img :src="sortingIcon" alt=""> Sorting</button>
     </div>
 
-    <section v-show="!mobile || tab === 'tags'" class="sp-region" :class="{ 'is-reversed': fieldBelow }" :aria-label="heading" style="view-transition-name: sp-list">
+    <section v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="heading" style="view-transition-name: sp-list">
       <div ref="list" class="sp-scroll">
-        <div class="sp-content">
-          <p class="sp-heading tag-category-title" aria-hidden="true">{{ heading }}</p>
-          <ul v-if="mode === 'history'" :id="`${id}-list`" class="sp-rows" role="listbox" aria-label="Recent searches">
-            <li v-for="(item, index) in history" :key="index" role="presentation">
+        <p class="sp-heading tag-category-title" aria-hidden="true">{{ heading }}</p>
+        <ul :id="`${id}-list`" class="sp-rows" role="listbox" :aria-label="heading">
+          <template v-for="entry in entries" :key="entry.key">
+            <li v-if="entry.kind === 'label'" class="sp-group tag-category-title" role="presentation" aria-hidden="true">{{ entry.text }}</li>
+            <li v-else-if="entry.kind === 'past'" role="presentation">
               <button
-                :id="`${id}-option-${index}`"
-                :data-index="index"
+                :id="`${id}-option-${entry.index}`"
+                :data-index="entry.index"
                 type="button"
                 class="list-row sp-row sp-past"
                 role="option"
                 tabindex="-1"
-                :aria-selected="index === active"
+                :aria-selected="entry.index === active"
                 @mousedown.prevent
-                @click="useHistory(item)"
+                @click="useHistory(entry.item)"
               >
                 <span class="sp-past-terms">
-                  <span v-for="term in item.terms" :key="term" :class="{ 'is-excluded': term.startsWith('-') }">{{ displayTag(term.replace(/^-/, '')) }}</span>
+                  <span v-for="term in entry.item.terms" :key="term" :class="{ 'is-excluded': term.startsWith('-') }">{{ displayTag(term.replace(/^-/, '')) }}</span>
                 </span>
-                <small>{{ scopes.find((s) => s.id === item.scope)?.label }} · {{ item.when }}</small>
+                <small>{{ scopes.find((s) => s.id === entry.item.scope)?.label }} · {{ entry.item.when }}</small>
               </button>
             </li>
-          </ul>
-          <template v-else>
-            <ul
-              v-for="group in groups"
-              :id="mode === 'suggest' ? `${id}-list` : undefined"
-              :key="group.key"
-              class="sp-rows"
-              :role="mode === 'suggest' ? 'listbox' : undefined"
-              :aria-label="group.label"
-            >
-              <li v-if="mode === 'results'" class="sp-group tag-category-title" aria-hidden="true">{{ group.label }}</li>
-              <li v-for="tag in group.tags" :key="tag.name" class="sp-row-wrap" :role="mode === 'suggest' ? 'presentation' : undefined">
-                <button
-                  :id="mode === 'suggest' ? `${id}-option-${options.indexOf(tag)}` : undefined"
-                  :data-index="mode === 'suggest' ? options.indexOf(tag) : undefined"
-                  type="button"
-                  class="list-row sp-row"
-                  :class="`tag-${tag.category}`"
-                  :role="mode === 'suggest' ? 'option' : undefined"
-                  :tabindex="mode === 'suggest' ? -1 : undefined"
-                  :aria-selected="mode === 'suggest' ? options.indexOf(tag) === active : undefined"
-                  :style="flying === tag.name ? { viewTransitionName: 'sp-fly' } : undefined"
-                  @mousedown.prevent
-                  @click="addTag(tag.name)"
-                >
-                  <span class="sp-name">{{ displayTag(tag.name) }}</span>
-                  <span v-if="tag.count !== undefined" class="sp-count" :title="countTitle(tag)">{{ countLabel(tag) }}</span>
-                </button>
-                <span class="button-group sp-tools" aria-hidden="true">
-                  <button type="button" class="button button-quiet button-icon button-xs" tabindex="-1" :aria-label="`Add ${displayTag(tag.name)}`" data-tip="Add" @mousedown.prevent @click="addTag(tag.name, false)"><TagGlyph name="add" /></button>
-                  <button type="button" class="button button-quiet button-icon button-xs" tabindex="-1" :aria-label="`Exclude ${displayTag(tag.name)}`" data-tip="Exclude" @mousedown.prevent @click="addTag(tag.name, true)"><TagGlyph name="exclude" /></button>
-                </span>
-              </li>
-            </ul>
-            <p v-if="!groups.length" class="sp-empty">
-              {{ mode === 'suggest' ? 'Nothing like that here. Enter adds it anyway.' : found.length ? 'Every result shares these tags.' : 'Tanaka couldn’t find anything.' }}
-            </p>
+            <li v-else class="sp-row-wrap" role="presentation">
+              <button
+                :id="`${id}-option-${entry.index}`"
+                :data-index="entry.index"
+                type="button"
+                class="list-row sp-row"
+                :class="`tag-${entry.tag.category}`"
+                role="option"
+                tabindex="-1"
+                :aria-selected="entry.index === active"
+                :style="flying === entry.tag.name ? { viewTransitionName: 'sp-fly' } : undefined"
+                @mousedown.prevent
+                @click="addTag(entry.tag.name)"
+              >
+                <span class="sp-name">{{ displayTag(entry.tag.name) }}</span>
+                <span v-if="entry.tag.count !== undefined" class="sp-count" :title="countTitle(entry.tag)">{{ countLabel(entry.tag) }}</span>
+              </button>
+              <span class="button-group sp-tools" aria-hidden="true">
+                <button type="button" class="button button-quiet button-icon button-xs" tabindex="-1" data-tip="Add" @mousedown.prevent @click="addTag(entry.tag.name, false)"><TagGlyph name="add" /></button>
+                <button type="button" class="button button-quiet button-icon button-xs" tabindex="-1" data-tip="Exclude" @mousedown.prevent @click="addTag(entry.tag.name, true)"><TagGlyph name="exclude" /></button>
+              </span>
+            </li>
           </template>
-        </div>
+        </ul>
+        <p v-if="!entries.length" class="sp-empty">
+          {{ mode === 'suggest' ? 'Nothing like that here. Enter adds it anyway.' : found.length ? 'Every result shares these tags.' : 'Tanaka couldn’t find anything.' }}
+        </p>
       </div>
       <div v-if="reading && readingLeft > 0 && scope.kind === 'yours' && mode !== 'history'" class="sp-reading" role="status">
         <p><Loader /> Tanaka is reading the tags of {{ readingLeft }} favorites. Counts grow as she goes.</p>
@@ -466,7 +561,7 @@ defineExpose({ focus: () => field.value?.focus() })
 .sp-entry { order: 1; }
 .sp-terms { order: 2; }
 .sp-divider { order: 3; }
-.sp-region { order: 4; flex: 1 1 0; min-height: 7rem; }
+.sp-region { order: 4; flex: 1 1 0; }
 .sp-criteria { order: 6; }
 .sp-sorting { order: 7; }
 
@@ -478,7 +573,8 @@ defineExpose({ focus: () => field.value?.focus() })
 .sp-mobile .sp-title { order: 0; }
 .sp-mobile .sp-region,
 .sp-mobile .sp-criteria,
-.sp-mobile .sp-sorting { order: 1; flex: 1 1 0; min-height: 0; }
+.sp-mobile .sp-sorting { order: 1; flex: 1 1 0; }
+.sp-mobile :is(.sp-criteria, .sp-sorting) { min-height: 0; }
 .sp-mobile .sp-criteria,
 .sp-mobile .sp-sorting { display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-2); }
 .sp-mobile .sp-divider { order: 2; }
@@ -613,25 +709,28 @@ defineExpose({ focus: () => field.value?.focus() })
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  --sp-term-gap: calc((var(--size-m) - var(--size-s)) / 2);
   min-height: var(--size-m);
   box-sizing: border-box;
-  padding-inline: var(--inset-m) var(--space-1);
-  border: 1.5px solid transparent;
+  padding-inline: var(--inset-m) var(--sp-term-gap);
   border-radius: 999px;
   background: var(--fill-tonal);
   font-size: var(--type-control-m);
   font-weight: 700;
 }
 .sp-term-name { min-width: 0; overflow-wrap: anywhere; }
-.sp-term.is-excluded {
-  background: transparent;
-  border: 1.5px dashed hsl(var(--link) / 55%);
-}
+.sp-term:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
+/* Excluded: the wine tint of a toggle that is on, the name struck and faded. */
+.sp-term.is-excluded { background: var(--fill-tint); }
+/* Include or exclude, and remove: the same size, apart, each its own target. */
+.sp-term-tools { display: flex; gap: var(--space-2); }
+.sp-term .button img { width: 1.1em; height: 1.1em; }
+.sp-term .button .tag-glyph { width: 1.27em; height: 1.27em; }
+.sp-mobile .sp-term { --sp-term-gap: calc((var(--size-l) - var(--size-m)) / 2); min-height: var(--size-l); }
 .sp-term.is-excluded .sp-term-name {
   color: hsl(var(--text-muted));
   text-decoration: line-through 1.5px hsl(var(--link));
 }
-.sp-term .button img { width: 0.85rem; height: 0.85rem; }
 
 /* A thin line between what is chosen and what can be added, Clear all in it. */
 .sp-divider {
@@ -655,14 +754,17 @@ defineExpose({ focus: () => field.value?.focus() })
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  min-height: 0;
 }
 @property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
 .sp-scroll {
   --fade-size: 3rem;
+  /* No height of its own beyond room for a few rows, so the region never
+     grows with the list and the card under it never pushes it shut. */
   flex: 1 1 auto;
-  min-height: 0;
+  height: 0;
+  min-height: 5rem;
+  padding-block: var(--space-1);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -681,22 +783,7 @@ defineExpose({ focus: () => field.value?.focus() })
 @keyframes sp-fade-start { to { --fade-start: var(--fade-size); } }
 @keyframes sp-fade-end { from { --fade-end: var(--fade-size); } }
 
-/* Upward: the first item sits at the bottom, next to the field, and the
-   list opens scrolled to it. */
-.sp-region.is-reversed .sp-scroll { display: flex; flex-direction: column-reverse; }
-.sp-region.is-reversed .sp-content { display: flex; flex-direction: column-reverse; }
-.sp-region.is-reversed .sp-rows { flex-direction: column-reverse; }
-.sp-region.is-reversed :is(.sp-group, .sp-heading) { order: 99; }
-/* Its scroll starts at the bottom, so the fades trade ends. */
-.sp-region.is-reversed .sp-scroll {
-  mask:
-    linear-gradient(black, black) no-clip subtract,
-    linear-gradient(to top, black, transparent) 0 100% / 100% var(--fade-start) no-repeat no-clip,
-    linear-gradient(to top, transparent, black) 0 0 / 100% var(--fade-end) no-repeat no-clip;
-}
-
-.sp-content { display: grid; gap: var(--space-3); padding-block: var(--space-1); }
-.sp-heading { margin: 0; padding-inline: var(--inset-m); }
+.sp-heading { margin: 0 0 var(--space-2); padding-inline: var(--inset-m); }
 .sp-rows {
   display: flex;
   flex-direction: column;
@@ -705,7 +792,8 @@ defineExpose({ focus: () => field.value?.focus() })
   padding: 0;
   list-style: none;
 }
-.sp-group { padding: 0 var(--inset-m); font-size: 0.65rem; opacity: 0.8; }
+.sp-group { padding: var(--space-3) var(--inset-m) 0; font-size: 0.65rem; opacity: 0.8; }
+.sp-group:first-child { padding-block-start: 0; }
 .sp-row-wrap { position: relative; }
 .sp-row {
   display: flex;

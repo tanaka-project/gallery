@@ -44,12 +44,12 @@ function simulateReading() {
   reading.value = { done: 0, total: 240 }
   timer = setInterval(() => {
     if (!reading.value) return
-    reading.value = { ...reading.value, done: Math.min(reading.value.total, reading.value.done + 4) }
+    reading.value = { ...reading.value, done: Math.min(reading.value.total, reading.value.done + 2) }
     if (reading.value.done >= reading.value.total) {
       clearInterval(timer)
       setTimeout(() => { reading.value = undefined }, 600)
     }
-  }, 120)
+  }, 150)
 }
 onBeforeUnmount(() => clearInterval(timer))
 
@@ -148,6 +148,8 @@ function backdropClose(event: MouseEvent) {
     padding: 1.25rem;
     border-radius: var(--radius-m);
     background: hsl(var(--surface));
+    /* A window too short for the panel scrolls the column rather than crushing the list. */
+    overflow-y: auto;
   }
 }
 
