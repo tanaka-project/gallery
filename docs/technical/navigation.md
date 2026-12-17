@@ -62,7 +62,7 @@ on Searches even though that view has no gallery pill.
 
 GET /activity/timeline pages 20 whole visits by latest activity. A post
 appears once per visit in first-open order. Reopening updates its last seen
-time. GET /activity returns the latest 50 distinct posts and 50 distinct
+time. GET /activity returns the latest 100 distinct posts and 50 distinct
 searches across visits, plus independent pins. Legacy rows have no visit
 and remain in these flat views. Never infer a source from time proximity.
 Migration 19 changes gallery_activity in place and moves pins to
@@ -97,7 +97,8 @@ Edit on Timeline selects whole visits with checkboxes, and POST
 Posts and Searches remove every
 occurrence of the selected items across visits. Removing searches leaves
 viewed posts intact and vice versa. Select all covers displayed records,
-while clearing a kind includes entries beyond the latest 50. POST
+while clearing a kind includes entries beyond the latest 100 posts or 50
+searches. POST
 /activity/remove only affects the signed-in account's history. Keep pins,
 albums, favorites and the synced library separate. Search actions in both
 Timeline and Searches are a PopMenu (a sheet on the phone, also opened by a
@@ -110,7 +111,7 @@ removed. Undo is available for ten seconds, shown by its countdown line. POST /a
 token scoped to the account. The process keeps only its latest snapshot
 for up to 30 seconds, so a restart or another removal invalidates it.
 Restore IDs and dates for stable ordering and preserve later visits and pins.
-Check mixed selection, clearing beyond 50, and cross-account isolation with
+Check mixed selection, clearing beyond the shown entries, and cross-account isolation with
 TestBoardAccountsAlbumsAndActivityRoundTrip.
 
 **Recents divergence meter.** Desktop clicks use the Recents page's activity

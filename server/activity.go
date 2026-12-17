@@ -101,17 +101,18 @@ func listActivity(r *web.Request) *web.Response {
 		return loginRequired()
 	}
 	result := make(map[string][]activityEntry)
+	// Recents shows the latest 50 searches and the latest 100 viewed posts.
 	for _, name := range []string{"searches", "posts", "pinned"} {
-		kind := "search"
+		kind, limit := "search", 50
 		if name == "posts" {
-			kind = "post"
+			kind, limit = "post", 100
 		}
 		q := `with latest as (
  select distinct on (payload) id,payload,seen_at from gallery_activity where user_id=? and kind=?
  order by payload,seen_at desc,id desc)
  select l.id,l.payload,l.seen_at,p.pinned_at from latest l left join pinned_searches p on p.user_id=? and p.payload=l.payload
- order by l.seen_at desc,l.id desc limit 50`
-		args := []any{user.ID, kind, user.ID}
+ order by l.seen_at desc,l.id desc limit ?`
+		args := []any{user.ID, kind, user.ID, limit}
 		if name == "pinned" {
 			q = `select id,payload,pinned_at from pinned_searches where user_id=? order by pinned_at desc,id desc`
 			args = []any{user.ID}
@@ -144,7 +145,7 @@ type historyVisit struct {
 	Posts      []activityEntry `json:"posts"`
 }
 
-// Page whole visits independently of the two latest-50 projections.
+// Page whole visits independently of the two latest-N projections.
 func timeline(r *web.Request) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
@@ -411,7 +412,9 @@ func removeActivity(r *web.Request) *web.Response {
 	if user == nil {
 		return loginRequired()
 	}
-	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
+	// Room for a selection of every shown entry: 100 visits of 52-character
+	// tokens, or the 150 searches and posts that Select all can pick.
+	r.Body = http.MaxBytesReader(nil, r.Body, 16384)
 	var input struct {
 		Visits []string `json:"visits"`
 		IDs    []int64  `json:"ids"`
@@ -420,7 +423,7 @@ func removeActivity(r *web.Request) *web.Response {
 	if r.JSONInto(&input) != nil {
 		return problem(http.StatusBadRequest, "Choose history to remove.")
 	}
-	selection := input.Clear == "" && len(input.IDs) > 0 && len(input.IDs) <= 100
+	selection := input.Clear == "" && len(input.IDs) > 0 && len(input.IDs) <= 150
 	clearKind := (input.Clear == "search" || input.Clear == "post") && len(input.IDs) == 0
 	visits := len(input.Visits) > 0
 	if visits && (len(input.Visits) > 100 || len(input.IDs) > 0 || input.Clear != "") || !visits && !selection && !clearKind {

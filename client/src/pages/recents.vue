@@ -218,7 +218,7 @@ const wording = computed(() => {
     ? { title: 'Clear all searches?', button: 'Clear searches',
         text: 'Every search leaves Recents, including those older than the 50 shown. Visits keep their viewed posts. Pinned searches stay on Home.' }
     : { title: 'Clear all viewed posts?', button: 'Clear viewed posts',
-        text: 'Every viewed post leaves Recents, including those older than the 50 shown. Visits keep their searches; a visit without one disappears. Favorites and albums aren\'t affected.' }
+        text: 'Every viewed post leaves Recents, including those older than the 100 shown. Visits keep their searches; a visit without one disappears. Favorites and albums aren\'t affected.' }
   const parts = removalParts(action)
   const viewed = (them: string) => parts.posts === 1 ? `the post viewed in ${them}` : `the ${parts.posts} posts viewed in ${them}`
   if ('visits' in action) {
@@ -280,11 +280,11 @@ function publish(result: Activity, shift?: Change) {
   if (active && shift) ui.meterShift = { ...shift, to }
 }
 
-// Opening Timeline or Searches must not fetch the old 50-post gallery.
+// Opening Timeline or Searches must not fetch the 100-post gallery.
 function loadPreviews(result: Activity, request: number, initial: boolean) {
   const needed = result.posts.filter(item => !posts.value[albumItemKey(item)])
   if (!needed.length) return
-  // Older entries may enter the latest 50. Board latency must not block Undo.
+  // Older entries may enter the latest 100. Board latency must not block Undo.
   postsLoading.value = initial
   const previews = fetchPosts(needed.map(({ board, postId }) => ({ board, postId })))
   void previews.then(loaded => {

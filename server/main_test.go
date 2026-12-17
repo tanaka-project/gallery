@@ -247,12 +247,12 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	if !bytes.Equal(before, after) {
 		t.Fatalf("undo changed history: %s vs %s", before, after)
 	}
-	// Clear includes history older than the 50 displayed entries.
-	for i := 1; i <= 50; i++ {
+	// Clear includes history older than the 100 displayed posts.
+	for i := 1; i <= 100; i++ {
 		call(first, "POST", activityPath, fmt.Sprintf(`{"kind":"post","board":"testbooru.donmai.us","postId":%d}`, i), http.StatusOK)
 	}
 	cleared := call(first, "POST", remove, `{"clear":"post"}`, http.StatusOK)
-	if cleared["count"] != float64(52) {
+	if cleared["count"] != float64(102) {
 		t.Fatalf("clear missed older entries: %v", cleared)
 	}
 	left = call(first, "GET", activityPath, "", http.StatusOK)
@@ -262,7 +262,7 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	call(first, "POST", activityPath, `{"kind":"post","board":"testbooru.donmai.us","postId":1}`, http.StatusOK)
 	call(first, "POST", undo, fmt.Sprintf(`{"token":%q}`, cleared["token"]), http.StatusOK)
 	restored := call(first, "GET", activityPath, "", http.StatusOK)["posts"].([]any)
-	if len(restored) != 50 || restored[0].(map[string]any)["postId"] != float64(1) {
+	if len(restored) != 100 || restored[0].(map[string]any)["postId"] != float64(1) {
 		t.Fatalf("undo overwrote a newer view: %v", restored)
 	}
 	call(first, "PUT", activityPath+"/pin", unpin, http.StatusOK)
