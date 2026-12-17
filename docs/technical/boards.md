@@ -196,12 +196,13 @@ one criterion. It suggests tags from
 the favorites the current search finds, with counts. `fav:me` or
 `ordfav:me` in any search opens Favorites with the other tags. A board
 metatag such as `order:` is refused with a message, and `*` works only at a
-tag's end. The Favorites page shows the search panel as the gallery does (a column on
-the desktop, the pill's sheet on the phone); its list shows the tags most
-common among the favorites found, as the server counts them
-(`favoriteResults` in `galleryResults.ts`). Albums still use `SavedFilters`,
-where tags in the search turn to "not" on the first tap and leave on the
-second and boards are counted as if no board were chosen. A post seen on, or opened from, Favorites
+tag's end. Favorites and an album show the search panel as the gallery does (a column
+on the desktop, the pill's sheet on the phone). On an album page the panel
+offers that album as a scope, named after it, with the boards as its one
+criterion and no sort, as an album keeps its own order. The list shows the
+tags most common among the saved posts found, as the server counts them
+(`savedResults` in `galleryResults.ts`), and suggestions count the posts of
+the scope: favorites, or the album (`/albums/{id}/items/tags`). A post seen on, or opened from, Favorites
 or an album adds and excludes tags in that page's search (`tagSearchLinks.ts`).
 Both pages keep their search while a post from them is open, so Back returns
 to the same grid. Offline, they filter the posts this device still has

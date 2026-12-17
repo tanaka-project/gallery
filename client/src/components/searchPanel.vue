@@ -3,14 +3,14 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { boardLabel, loadActivity, savedSearch, searchKey, searchLink, searchParts, type SavedSearch } from '@/modules/activity'
 import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
-import { favoriteSearchFrom, favoriteSearchQuery, favoritesScope, favoriteSortOptions, suggestFavoriteTags, type FavoriteSort } from '@/modules/favoriteSearch'
-import { favoriteResults, galleryResults, resultTags } from '@/modules/galleryResults'
+import { albumOfScope, albumScope, favoriteSearchFrom, favoriteSearchQuery, favoritesScope, favoriteSortOptions, suggestAlbumTags, suggestFavoriteTags, type FavoriteSort } from '@/modules/favoriteSearch'
+import { galleryResults, openAlbum, resultTags, savedResults } from '@/modules/galleryResults'
 import { focusResults } from '@/modules/galleryNavigation'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
 import {
-  boardSorts, criteriaFor, criterionDef, criterionSummary, isSet, joinTerms, readTerm, splitTerms,
-  type Criterion, type CriterionDef, type ScopeKind
+  boardSorts, criteriaFor, criterionDef, criterionSummary, isSavedKind, isSet, joinTerms, readTerm, splitTerms,
+  type Criterion, type CriterionDef, type SavedKind, type ScopeKind
 } from '@/modules/searchCriteria'
 import { boardSearch, canonicalTag, defaultRatings, displayTag, metatagName, parseTagQuery, ratingOptions, searchFilterParams, tagName, type SearchRating } from '@/modules/searchQuery'
 import { apple, ariaKeys, useShortcuts } from '@/modules/shortcuts'
@@ -52,6 +52,7 @@ interface Scope { id: string; label: string; kind: ScopeKind; group: 'all' | 'yo
 
 function kindOf(scopeId: string): ScopeKind {
   if (scopeId === favoritesScope) return 'favorites'
+  if (albumOfScope(scopeId)) return 'album'
   if (scopeId === everywhereId) return 'all'
   return resolveBoard(scopeId)?.family ?? 'danbooru2'
 }
@@ -61,6 +62,11 @@ const scopes = computed<Scope[]>(() => {
   const list: Scope[] = []
   if (boards.value.length > 1) list.push({ id: everywhereId, label: 'All boards', kind: 'all', group: 'all' })
   if (auth.isLoggedIn) list.push({ id: favoritesScope, label: 'Favorites', kind: 'favorites', group: 'yours' })
+  // The album its page shows, while there or still chosen.
+  const album = openAlbum.value
+  if (auth.isLoggedIn && album && (route.name === 'album' || scopeId.value === albumScope(album.id))) {
+    list.push({ id: albumScope(album.id), label: album.title, kind: 'album', group: 'yours' })
+  }
   for (const board of boards.value) list.push({ id: board.key, label: board.label, kind: board.family, group: 'board' })
   // A board opened from a link outside the list stays choosable.
   const linked = resolveBoard(scopeId.value)
@@ -71,11 +77,14 @@ const scopes = computed<Scope[]>(() => {
 })
 const scope = computed<Scope>(() => scopes.value.find((item) => item.id === scopeId.value) ?? {
   id: scopeId.value,
-  label: scopeId.value === everywhereId ? 'All boards' : scopeId.value === favoritesScope ? 'Favorites' : resolveBoard(scopeId.value)?.label ?? 'Search',
+  label: scopeId.value === everywhereId ? 'All boards' : scopeId.value === favoritesScope ? 'Favorites' : albumOfScope(scopeId.value) ? 'Album' : resolveBoard(scopeId.value)?.label ?? 'Search',
   kind: kindOf(scopeId.value),
   group: 'board'
 })
 const inFavorites = computed(() => scope.value.kind === 'favorites')
+/** Favorites or an album: posts Tanaka keeps, searched by Tanaka itself. */
+const inSaved = computed(() => isSavedKind(scope.value.kind))
+const albumId = computed(() => Number(albumOfScope(scopeId.value)) || undefined)
 const scopeGroups = computed(() => [
   { label: '', items: scopes.value.filter((item) => item.group === 'all') },
   { label: 'Yours', items: scopes.value.filter((item) => item.group === 'yours') },
@@ -100,10 +109,10 @@ function boardDraft(query: Record<string, unknown>): Draft {
   return { scope: board, terms: split.tags, criteria: split.criteria, order: split.order, favoriteSort: 'newest', ratings: filters.ratings ?? [...allRatings] }
 }
 
-function favoritesDraft(query: Record<string, unknown>): Draft {
+function savedDraft(query: Record<string, unknown>, scope = favoritesScope): Draft {
   const search = favoriteSearchFrom(query)
   return {
-    scope: favoritesScope,
+    scope,
     terms: search.tags,
     criteria: search.boards.length ? [{ id: 'board', value: search.boards }] : [],
     order: '',
@@ -114,7 +123,8 @@ function favoritesDraft(query: Record<string, unknown>): Draft {
 
 function routeDraft() {
   if (route.name === 'posts') return boardDraft(route.query)
-  if (route.name === 'favorites') return favoritesDraft(route.query)
+  if (route.name === 'favorites') return savedDraft(route.query)
+  if (route.name === 'album') return savedDraft(route.query, albumScope(Number(route.params.id)))
 }
 
 function draftKey(draft: Draft) {
@@ -149,9 +159,10 @@ function populate(draft: Draft) {
 
 // --- Scope changes ------------------------------------------------------------
 
-const sortOptions = computed(() => inFavorites.value
-  ? favoriteSortOptions.map((option) => ({ value: option.value as string, label: option.label }))
-  : boardSorts(scope.value.kind as Exclude<ScopeKind, 'favorites'>))
+// An album keeps its own order.
+const sortOptions = computed(() => scope.value.kind === 'album' ? []
+  : inFavorites.value ? favoriteSortOptions.map((option) => ({ value: option.value as string, label: option.label }))
+  : boardSorts(scope.value.kind as Exclude<ScopeKind, SavedKind>))
 const sort = computed({
   get: () => inFavorites.value ? favoriteSort.value : order.value,
   set: (value: string) => {
@@ -168,12 +179,12 @@ function chooseScope(item: Scope) {
   void morph(() => {
     // Favorites show every rating by default, boards General and Sensitive;
     // a choice of the user's own stays.
-    if (item.kind === 'favorites' && before.kind !== 'favorites' && sameRatings(ratings.value, defaultRatings)) ratings.value = [...allRatings]
-    if (item.kind !== 'favorites' && before.kind === 'favorites' && sameRatings(ratings.value, allRatings)) ratings.value = [...defaultRatings]
+    if (isSavedKind(item.kind) && !isSavedKind(before.kind) && sameRatings(ratings.value, defaultRatings)) ratings.value = [...allRatings]
+    if (!isSavedKind(item.kind) && isSavedKind(before.kind) && sameRatings(ratings.value, allRatings)) ratings.value = [...defaultRatings]
     scopeId.value = item.id
     const ids = criteriaFor(item.kind).map((def) => def.id)
     criteria.value = criteria.value.filter((criterion) => ids.includes(criterion.id))
-    if (item.kind !== 'favorites' && !boardSorts(item.kind).some((option) => option.value === order.value)) order.value = ''
+    if (!isSavedKind(item.kind) && !boardSorts(item.kind).some((option) => option.value === order.value)) order.value = ''
   })
 }
 
@@ -225,9 +236,10 @@ async function lookUp(name: string) {
   suggestAbort = controller
   try {
     let found: ListTag[]
-    if (inFavorites.value) {
+    if (inSaved.value) {
       const boardsChosen = criteria.value.find((criterion) => criterion.id === 'board')?.value
-      const rows = await suggestFavoriteTags(name, { tags: terms.value, ratings: sameRatings(ratings.value, allRatings) ? undefined : ratings.value, boards: boardsChosen ?? [] })
+      const search = { tags: terms.value, ratings: sameRatings(ratings.value, allRatings) ? undefined : ratings.value, boards: boardsChosen ?? [] }
+      const rows = albumId.value ? await suggestAlbumTags(albumId.value, name, search) : await suggestFavoriteTags(name, search)
       found = rows.map((row) => ({ name: row.value, category: categoryKey(row.category), count: row.count }))
       for (const row of rows) rememberTagCategory(row.value, row.category)
     } else {
@@ -251,10 +263,11 @@ function categoryKey(category: number): TagCategoryKey {
 
 // The tags in the gallery's results, with board-wide counts on one Danbooru
 // board; on Favorites, the most common tags among the favorites found.
-const facetsShown = computed(() => inFavorites.value && route.name === 'favorites' ? favoriteResults.value?.facets : undefined)
+const facetsShown = computed(() => inSaved.value && (route.name === 'favorites' || route.name === 'album') && savedResults.value?.scope === scopeId.value
+  ? savedResults.value.facets : undefined)
 const resultsShown = computed(() => {
   const results = galleryResults.value
-  return results && (route.name === 'posts' || route.name === 'post') && !inFavorites.value ? results : undefined
+  return results && (route.name === 'posts' || route.name === 'post') && !inSaved.value ? results : undefined
 })
 const listedTags = computed(() => resultsShown.value ? resultTags(resultsShown.value.posts, terms.value) : [])
 const boardCounts = ref(new Map<string, number>())
@@ -382,7 +395,7 @@ const entries = computed<Entry[]>(() => {
 
 const heading = computed(() => {
   if (mode.value === 'history') return 'Recent searches'
-  if (mode.value === 'suggest') return inFavorites.value ? 'In your favorites' : scope.value.kind === 'all' ? 'On your boards' : `On ${scope.value.label}`
+  if (mode.value === 'suggest') return inFavorites.value ? 'In your favorites' : albumId.value ? 'In this album' : scope.value.kind === 'all' ? 'On your boards' : `On ${scope.value.label}`
   return 'In these results'
 })
 
@@ -402,14 +415,14 @@ function shortCount(count: number) {
   if (count >= 1000) return (count / 1000).toFixed(count >= 10_000 ? 0 : 1).replace(/\.0$/, '') + 'k'
   return String(count)
 }
-const countLabel = (tag: ListTag) => tag.count === undefined ? '' : inFavorites.value ? String(tag.count) : shortCount(tag.count)
-const countTitle = (tag: ListTag) => tag.count === undefined ? undefined : inFavorites.value
-  ? `${tag.count} of your favorites`
+const countLabel = (tag: ListTag) => tag.count === undefined ? '' : inSaved.value ? String(tag.count) : shortCount(tag.count)
+const countTitle = (tag: ListTag) => tag.count === undefined ? undefined : inSaved.value
+  ? `${tag.count} ${albumId.value ? (tag.count === 1 ? 'post' : 'posts') + ' in this album' : 'of your favorites'}`
   : `${tag.count.toLocaleString()} posts on ${countBoard.value?.label ?? scope.value.label}`
 
 // The chosen tags keep their category's colour; unknown ones are looked up once.
 watch(terms, (list) => {
-  const board = resolveBoard(inFavorites.value ? undefined : scopeId.value)
+  const board = resolveBoard(inSaved.value ? undefined : scopeId.value)
   const unknown = list.map((term) => tagName(term)).filter((name) => !metatagName(name) && !isTagCategoryKnown(name))
   if (!unknown.length || !board?.tagCategories) return
   for (const name of unknown) rememberTagCategory(name, -1)
@@ -503,6 +516,18 @@ function destination(): RouteLocationRaw | undefined {
   const own = auth.isLoggedIn && terms.value.some(isOwnFavorites)
   const tags = terms.value.filter((term) => !own || !isOwnFavorites(term))
   // fav:me (or ordfav:me) in a board search means this account's favorites.
+  if (albumId.value && !own) {
+    return {
+      name: 'album',
+      params: { id: albumId.value },
+      query: favoriteSearchQuery({
+        tags,
+        boards: criteria.value.find((criterion) => criterion.id === 'board')?.value ?? [],
+        sort: 'newest',
+        ratings: sameRatings(ratings.value, allRatings) ? undefined : ratings.value
+      })
+    }
+  }
   if (inFavorites.value || own) {
     const boardDefault = !inFavorites.value && sameRatings(ratings.value, defaultRatings)
     return {
@@ -566,7 +591,7 @@ function run(toResults = false, quiet = false) {
 
 // While the page shows the panel's search, a change runs it at once, except
 // what the field and a typed number add: they wait for Enter or the lens.
-const live = computed(() => route.name === 'posts' || route.name === 'favorites')
+const live = computed(() => route.name === 'posts' || route.name === 'favorites' || route.name === 'album')
 let held = false
 function holdChange() { held = true }
 function runLive() {
@@ -741,9 +766,9 @@ const addGroups = computed(() => {
   }
   return [...found].map(([label, items]) => ({ label, items }))
 })
-const scopeRatings = computed(() => inFavorites.value ? allRatings : defaultRatings)
+const scopeRatings = computed(() => inSaved.value ? allRatings : defaultRatings)
 /** Filters that narrow the results beyond the scope's defaults, for the phone's tab. */
-const filterCount = computed(() => criteria.value.filter(isSet).length + (order.value && !inFavorites.value ? 1 : 0) +
+const filterCount = computed(() => criteria.value.filter(isSet).length + (order.value && !inSaved.value ? 1 : 0) +
   (sameRatings(ratings.value, scopeRatings.value) ? 0 : 1))
 
 function focusCriterion(criterionId: string) {
@@ -881,6 +906,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               @click="chooseScope(item)"
             >
               <Icon v-if="item.kind === 'favorites'" name="page-favorites" />
+              <Icon v-else-if="item.kind === 'album'" name="page-albums" />
               <Icon v-else-if="item.kind === 'all'" name="page-posts" />
               <Icon v-else name="gallery-board" />
               <span>{{ item.label }}</span>

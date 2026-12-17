@@ -90,7 +90,7 @@ and Ctrl/⌘+Enter run it at any time, the latter landing on the first result.
 Until it runs, the field pulses and a glint runs through the lens (a masked
 white copy, since an animated SVG gradient stands still in WebKit). Every
 other change runs at once while the page shows the panel's search (the
-gallery or Favorites): a tag picked from the results, a chosen tag excluded
+gallery, Favorites or an album): a tag picked from the results, a chosen tag excluded
 or removed, Clear all, the scope, a rating, the sort, a criterion, and a
 typed number once it is left. Such a run keeps the phone's sheet open; each
 change is a step for Back. On a post or Recents everything waits. On desktop, ↑ from the empty field opens recent searches above the

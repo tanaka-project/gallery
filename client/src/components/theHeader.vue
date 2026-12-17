@@ -14,7 +14,7 @@ const route = useRoute()
 const router = useRouter()
 const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
-const hasSidebar = computed(() => route.name === 'posts' || route.name === 'favorites' || route.name === 'pools')
+const hasSidebar = computed(() => route.name === 'posts' || route.name === 'favorites' || route.name === 'album' || route.name === 'pools')
 
 function toggleUi(mode: Mode) {
   if (mode === Mode.Search && hasSidebar.value) {

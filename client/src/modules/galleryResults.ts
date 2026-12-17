@@ -11,10 +11,14 @@ import { rememberTagCategory, tagCategories, type TagCategoryKey } from '@/modul
 export const galleryResults = shallowRef<{ board: string; key: string; posts: Post[] }>()
 
 /**
- * The tags most common among the favorites the Favorites page shows, as the
- * server counts them over the whole result, for the same list.
+ * The tags most common among the saved posts Favorites or an album shows, as
+ * the server counts them over the whole result, for the same list, with the
+ * panel scope they belong to.
  */
-export const favoriteResults = shallowRef<{ key: string; facets: FavoriteFacets }>()
+export const savedResults = shallowRef<{ scope: string; key: string; facets: FavoriteFacets }>()
+
+/** The album its page shows, which the search panel offers as a scope there. */
+export const openAlbum = shallowRef<{ id: number; title: string }>()
 
 export interface ResultTag {
   name: string

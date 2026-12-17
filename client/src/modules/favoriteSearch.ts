@@ -106,6 +106,17 @@ export function searchAlbum(id: number, search: FavoriteSearch) {
   return tanakaRequest<FavoriteSearchResult>(`/albums/${id}/items/search?` + searchParams({ ...search, sort: 'newest' }))
 }
 
+/** The search panel's scope for one of the user's albums. */
+export const albumScope = (id: number) => `album:${id}`
+export const albumOfScope = (scope: string) => /^album:(\d+)$/.exec(scope)?.[1]
+
+/** Tags in an album's posts that the current search finds that contain what was typed. */
+export function suggestAlbumTags(id: number, typed: string, search: Partial<FavoriteSearch>) {
+  const params = searchParams({ ...search, sort: 'newest' })
+  params.set('q', typed)
+  return tanakaRequest<FavoriteSuggestion[]>(`/albums/${id}/items/tags?` + params)
+}
+
 export interface FavoriteSuggestion { value: string; category: number; count: number }
 
 /** Tags in the favorites the current search finds that contain what was typed. */

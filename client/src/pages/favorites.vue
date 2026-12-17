@@ -12,7 +12,7 @@ meta:
 <script setup lang="ts">
 import { computed, inject, onActivated, onDeactivated, ref, watch } from 'vue'
 import { isMobileKey } from '@/types/symbols'
-import { favoriteResults } from '@/modules/galleryResults'
+import { savedResults } from '@/modules/galleryResults'
 import { useRoute } from 'vue-router'
 import type { AlbumItem } from '@/modules/albums'
 import { syncRecentFavorites } from '@/modules/boardAccounts'
@@ -23,7 +23,7 @@ import { favoritesList, mirror } from '@/modules/accountMirror'
 import { storedPosts } from '@/modules/postCache'
 import { rememberTagCategory } from '@/modules/tagCategories'
 import {
-  favoriteSearchFrom, favoriteSearchQuery, indexSavedPosts, isFiltered, matchesOnDevice, searchFavorites, tagIndex
+  favoriteSearchFrom, favoriteSearchQuery, favoritesScope, indexSavedPosts, isFiltered, matchesOnDevice, searchFavorites, tagIndex
 } from '@/modules/favoriteSearch'
 import { vaultState } from '@/modules/vault'
 
@@ -66,7 +66,7 @@ async function load() {
     onDevice.value = false
     itemsKey.value = searchKey.value
     items.value = result.items
-    favoriteResults.value = { key: searchKey.value, facets: result.facets }
+    savedResults.value = { scope: favoritesScope, key: searchKey.value, facets: result.facets }
     untagged.value = result.waiting
     for (const category of ['artist', 'copyright', 'character', 'general'] as const) {
       const id = { artist: 1, copyright: 3, character: 4, general: 0 }[category]
@@ -82,7 +82,7 @@ async function load() {
 
 async function fromDevice(current: number) {
   const list = favoritesList()
-  favoriteResults.value = undefined
+  savedResults.value = undefined
   if (filtered.value) {
     const posts = await storedPosts(list)
     if (current !== generation) return

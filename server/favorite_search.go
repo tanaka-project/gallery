@@ -536,6 +536,21 @@ func suggestFavoriteTags(r *web.Request) *web.Response {
 	if user == nil {
 		return loginRequired()
 	}
+	return suggestTags(r, favoritesOf(user.ID), profileBoardProblem)
+}
+
+// suggestAlbumTags lists the tags in the matching posts of one of the user's
+// albums, as suggestFavoriteTags does for favorites.
+func suggestAlbumTags(r *web.Request) *web.Response {
+	row, failure := ownedAlbum(r)
+	if failure != nil {
+		return failure
+	}
+	user := auth.User[User](r.Context())
+	return suggestTags(r, albumOf(user.ID, row.ID), func() *web.Response { return albumProblem(nil) })
+}
+
+func suggestTags(r *web.Request, set itemSet, failed func() *web.Response) *web.Response {
 	typed := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	typed = strings.TrimPrefix(strings.ReplaceAll(typed, " ", "_"), "-")
 	if utf8.RuneCountInString(typed) < 2 || len(typed) > postTagLength {
@@ -547,10 +562,10 @@ func suggestFavoriteTags(r *web.Request) *web.Response {
 	}
 	pattern := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(typed) + "%"
 	// Tags that start with what was typed come before those that contain it.
-	counts, err := countTags(r.Context(), favoritesOf(user.ID), q, "tag like ? and not (tag = any(?::text[]))",
+	counts, err := countTags(r.Context(), set, q, "tag like ? and not (tag = any(?::text[]))",
 		[]any{pattern, pgArray(append(append([]string{}, q.include...), q.exclude...))}, 200)
 	if err != nil {
-		return profileBoardProblem()
+		return failed()
 	}
 	slices.SortStableFunc(counts, func(a, b tagCount) int {
 		aStarts, bStarts := strings.HasPrefix(a.Tag, typed), strings.HasPrefix(b.Tag, typed)

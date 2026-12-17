@@ -35,14 +35,18 @@ export const criterionDefs: CriterionDef[] = [
 
 export const criterionDef = (id: CriterionId) => criterionDefs.find((def) => def.id === id)!
 
-/** What a scope can search: a board family, All boards, or Favorites. */
-export type ScopeKind = BoardFamily | 'all' | 'favorites'
+/** What a scope can search: a board family, All boards, Favorites or an album. */
+export type ScopeKind = BoardFamily | 'all' | 'favorites' | 'album'
+/** The saved posts' scopes, which Tanaka searches itself. */
+export type SavedKind = 'favorites' | 'album'
+export const isSavedKind = (kind: ScopeKind): kind is SavedKind => kind === 'favorites' || kind === 'album'
 
 const offered: Record<ScopeKind, CriterionId[]> = {
   danbooru2: ['width', 'height', 'ratio', 'score', 'favcount', 'filetype', 'age'],
   moebooru: ['width', 'height', 'ratio', 'score'],
   all: ['width', 'height', 'ratio', 'score'],
-  favorites: ['board']
+  favorites: ['board'],
+  album: ['board']
 }
 
 export function criteriaFor(kind: ScopeKind) {
@@ -50,13 +54,13 @@ export function criteriaFor(kind: ScopeKind) {
 }
 
 /** Board orders as order: values; newest is no order at all. */
-const sorts: Record<Exclude<ScopeKind, 'favorites'>, { value: string; label: string }[]> = {
+const sorts: Record<Exclude<ScopeKind, SavedKind>, { value: string; label: string }[]> = {
   danbooru2: [{ value: '', label: 'Newest' }, { value: 'id', label: 'Oldest' }, { value: 'score', label: 'Score' }, { value: 'favcount', label: 'Favorites' }, { value: 'random', label: 'Random' }],
   moebooru: [{ value: '', label: 'Newest' }, { value: 'id', label: 'Oldest' }, { value: 'score', label: 'Score' }, { value: 'random', label: 'Random' }],
   all: [{ value: '', label: 'Newest' }, { value: 'id', label: 'Oldest' }, { value: 'score', label: 'Score' }]
 }
 
-export function boardSorts(kind: Exclude<ScopeKind, 'favorites'>) {
+export function boardSorts(kind: Exclude<ScopeKind, SavedKind>) {
   return sorts[kind]
 }
 
@@ -85,7 +89,7 @@ export function readTerm(term: string, kind: ScopeKind): { criterion?: Criterion
   if (!name) return
   const raw = term.slice(term.indexOf(':') + 1).toLowerCase()
   if (name === 'order') {
-    return kind !== 'favorites' && sorts[kind].some((option) => option.value === raw && raw) ? { order: raw } : undefined
+    return !isSavedKind(kind) && sorts[kind].some((option) => option.value === raw && raw) ? { order: raw } : undefined
   }
   if (!offered[kind].includes(name as CriterionId)) return
   const def = criterionDef(name as CriterionId)

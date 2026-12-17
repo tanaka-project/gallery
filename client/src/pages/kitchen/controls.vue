@@ -318,7 +318,7 @@ const sections = [
           <button type="button" class="chip">⌘K ×</button>
           <button type="button" class="chip" disabled>busy</button>
         </KitchenSpec>
-        <KitchenSpec id="C2" name="Filter toggle chips" origin="core" :where="['savedFilters boards', 'shortcutEditor Modified', 'search panel criteria']">
+        <KitchenSpec id="C2" name="Filter toggle chips" origin="core" :where="['shortcutEditor Modified', 'search panel criteria']">
           <label class="chip chip-check"><input type="checkbox" checked> png</label>
           <label class="chip chip-check"><input type="checkbox"> gif</label>
           <label class="chip chip-check" style="--chip-size: var(--size-s); --box: 0.85rem; min-height: var(--size-s); font-size: var(--type-control-s)"><input type="checkbox" checked> Danbooru 30</label>

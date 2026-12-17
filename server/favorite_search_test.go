@@ -241,13 +241,19 @@ func TestFavoriteSearch(t *testing.T) {
 	if facets := inAlbum(first, url.Values{"tags": {"1girl"}}).Facets; len(facets.Character) != 1 || facets.Character[0].Count != 1 {
 		t.Errorf("album facets: %+v", facets)
 	}
-	res, err := second.http.Get(server.URL + albumPath + "/items/search")
-	if err != nil {
-		t.Fatal(err)
+	list(first, albumPath+"/items/tags?q=miku", &suggestions)
+	if len(suggestions) != 1 || suggestions[0].Value != "hatsune_miku" || suggestions[0].Count != 2 {
+		t.Errorf("album suggestions count the album's posts: %+v", suggestions)
 	}
-	res.Body.Close()
-	if res.StatusCode != http.StatusNotFound {
-		t.Errorf("another account searched the album: %s", res.Status)
+	for _, path := range []string{"/items/search", "/items/tags?q=miku"} {
+		res, err := second.http.Get(server.URL + albumPath + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusNotFound {
+			t.Errorf("another account read the album at %s: %s", path, res.Status)
+		}
 	}
 	// Posts that wait for tags: favorites first, then album posts, each once.
 	list(first, "/tanaka-api/profile/favorites/unindexed", &waiting)
