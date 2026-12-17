@@ -3,7 +3,8 @@ import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import RatingPicker from '@/components/ratingPicker.vue'
 import TagGlyph from '@/components/tagGlyph.vue'
 import { displayTag, type SearchRating } from '@/modules/searchQuery'
-import { reduceMotion } from '@/modules/interfaceSettings'
+import { noMotion, reduceMotion } from '@/modules/interfaceSettings'
+import { cssEase, growFrom, springEnter, stopMotion } from '@/modules/motion'
 import clearIcon from '@/assets/search/clear.svg'
 import removeIcon from '@/assets/search/remove.svg'
 import tagIcon from '@/assets/search/tag.svg'
@@ -302,13 +303,32 @@ watch(active, async (index) => {
 // popovertarget, so a second click closes them.
 function placeMenu(event: Event) {
   const element = event.currentTarget as HTMLElement
-  if ((event as ToggleEvent).newState !== 'open' || props.mobile || CSS.supports('position-area: block-end')) return
-  const line = element.parentElement?.getBoundingClientRect()
-  const inset = parseFloat(getComputedStyle(element).marginInlineStart) || 0
-  if (line) {
-    element.style.top = `${line.bottom + 4}px`
-    element.style.left = `${line.left + inset}px`
+  if ((event as ToggleEvent).newState !== 'open') return
+  if (!props.mobile && !CSS.supports('position-area: block-end')) {
+    const line = element.parentElement?.getBoundingClientRect()
+    const inset = parseFloat(getComputedStyle(element).marginInlineStart) || 0
+    if (line) {
+      element.style.top = `${line.bottom + 4}px`
+      element.style.left = `${line.left + inset}px`
+    }
   }
+  // Held unseen until toggle, when it is laid out and can grow from the
+  // point that opened it.
+  stopMotion(element)
+  if (!noMotion()) element.style.opacity = '0'
+}
+
+// The entry, as every popout's (springEnter): from the point that opened
+// it, on the pop spring. The phone's card slides up instead.
+function enterMenu(element: HTMLElement) {
+  element.style.opacity = ''
+  if (noMotion()) return
+  if (props.mobile) {
+    if (!reduceMotion()) element.animate({ translate: ['0 100%', '0 0'] }, { duration: 280, easing: cssEase('--ease-out-soft') })
+    return
+  }
+  growFrom(element, document.querySelector(`[popovertarget="${element.id}"]`))
+  springEnter(element, () => {})
 }
 
 function closeMenu(name: 'scope' | 'sort' | 'add') {
@@ -335,6 +355,7 @@ function menuToggled(event: Event, name: 'scope' | 'sort' | 'add') {
   if (open) openMenu.value = name
   else if (openMenu.value === name) openMenu.value = undefined
   const element = event.currentTarget as HTMLElement
+  if (open) enterMenu(element)
   if (open) void nextTick(() => (element.querySelector<HTMLElement>('[aria-checked="true"]') ?? element.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus())
 }
 
@@ -879,27 +900,19 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 }
 .sp-menu:popover-open { display: grid; gap: var(--space-1); }
 
-/* Entry and exit, as PopTransition draws popouts: it grows from the title
-   on the spring and leaves quickly, shrinking back. The phone's card slides
-   up from the bottom edge instead. Closing keeps it shown (display, overlay)
-   until it has left; the starting style is in the unscoped block below. */
-.sp-menu {
-  transform-origin: 0 0;
+/* The exit, as springLeave draws it: shrinking back toward the point it
+   grew from, on the leave tokens, shown (display, overlay) until it has
+   left. The phone's card slides down. The entry runs from script
+   (placeMenu), so it is the same spring as every popout's. */
+.sp-menu:not(:popover-open) {
+  opacity: 0;
+  scale: 0.5;
   transition:
-    opacity 200ms cubic-bezier(0.55, 0.085, 0.68, 0.53),
-    scale 200ms cubic-bezier(0.55, 0.085, 0.68, 0.53),
-    translate 200ms cubic-bezier(0.55, 0.085, 0.68, 0.53),
-    display 200ms allow-discrete,
-    overlay 200ms allow-discrete;
-}
-.sp-menu:not(:popover-open) { opacity: 0; scale: 0.5; }
-.sp-menu:popover-open {
-  transition:
-    opacity 400ms var(--ease-out-soft),
-    scale var(--dur-spring) var(--ease-spring),
-    translate var(--dur-glide) var(--ease-out-soft),
-    display 400ms allow-discrete,
-    overlay 400ms allow-discrete;
+    opacity var(--dur-leave) var(--ease-leave),
+    scale var(--dur-leave) var(--ease-leave),
+    translate var(--dur-leave) var(--ease-leave),
+    display var(--dur-leave) allow-discrete,
+    overlay var(--dur-leave) allow-discrete;
 }
 .sp-mobile .sp-menu:not(:popover-open) { opacity: 1; scale: none; translate: 0 100%; }
 .sp-menu-label { padding: var(--space-2) var(--inset-m) 0; }
@@ -1250,11 +1263,6 @@ html.sp-vt::view-transition-group(*) {
   animation-duration: var(--dur-glide);
   animation-timing-function: var(--ease-out-soft);
 }
-@starting-style {
-  .sp-menu:popover-open { opacity: 0; scale: 0.5; }
-  .sp-mobile .sp-menu:popover-open { opacity: 1; scale: none; translate: 0 100%; }
-}
-
 html.sp-vt::view-transition-old(root),
 html.sp-vt::view-transition-new(root) { animation: none; }
 </style>

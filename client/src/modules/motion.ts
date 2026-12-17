@@ -16,6 +16,7 @@ const inOutOf = (curveIn: Curve): Curve => (t) => t < 0.5 ? curveIn(t * 2) / 2 :
 const expoIn: Curve = (t) => t ? Math.pow(2, 10 * t - 10) : 0
 export const easeOutExpo = sampled(outOf(expoIn))
 export const easeInOutExpo = sampled(inOutOf(expoIn))
+// The same curve as --ease-leave, which CSS exits use.
 export const easeInQuad = 'cubic-bezier(0.11, 0, 0.5, 0)'
 
 // A motion token's curve, for the Web Animations API, which cannot read var().
@@ -65,6 +66,34 @@ function play(el: Element, animations: Animation[], done: () => void) {
   }, () => {
     // Cancelled by a newer motion on the same element.
   })
+}
+
+// Where the pointer last pressed, so a popout can grow from the spot that
+// opened it rather than a fixed corner.
+// A key pressed since forgets it: that popout opened from the keyboard.
+let lastPress: { x: number; y: number; time: number } | undefined
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', (event) => {
+    lastPress = { x: event.clientX, y: event.clientY, time: event.timeStamp }
+  }, { capture: true, passive: true })
+  window.addEventListener('keydown', () => { lastPress = undefined }, { capture: true, passive: true })
+}
+
+/**
+ * Sets a popout's transform origin to the point that opened it: where the
+ * pointer just pressed its trigger, or the middle of the trigger when it
+ * opened from the keyboard. Returns false when it knows neither, so a
+ * caller keeps its own fallback origin. Call it once the popout is laid out.
+ */
+export function growFrom(el: HTMLElement, trigger?: Element | null) {
+  const box = el.getBoundingClientRect()
+  const area = trigger?.getBoundingClientRect()
+  const recent = lastPress && performance.now() - lastPress.time < 800 ? lastPress : undefined
+  const onTrigger = recent && (!area || (recent.x >= area.left && recent.x <= area.right && recent.y >= area.top && recent.y <= area.bottom))
+  const point = onTrigger ? recent : area ? { x: area.left + area.width / 2, y: area.top + area.height / 2 } : undefined
+  if (!point) return false
+  el.style.transformOrigin = `${point.x - box.left}px ${point.y - box.top}px`
+  return true
 }
 
 export function springEnter(el: Element, done: () => void) {

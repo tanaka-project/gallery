@@ -204,8 +204,24 @@ One family, Sora (variable, 400–800). Nine roles:
 | Token | Curve | Use |
 |---|---|---|
 | `--dur-snap` 150ms | `--ease-out-soft` | colour, opacity, hover, small state changes |
-| `--dur-glide` 280ms | `--ease-out-soft` | size, position, chevrons, a popout's entry |
+| `--dur-glide` 280ms | `--ease-out-soft` | size, position, chevrons, a sheet sliding in |
 | `--dur-spring` 520ms | `--ease-spring` | thumbs, toggles, settling, sliders |
+| `--dur-leave` 200ms | `--ease-leave` | a popout leaving, where CSS draws the exit |
+
+- **R** Popouts, menus and dialogs move one way (`motion.ts`): `springEnter`
+  grows them from 0.5 on the pop spring (about 1.1s to rest, a 7% swell at
+  200ms) while they fade in over 400ms (easeOutExpo); `springLeave` shrinks
+  them back to 0.5 and fades them over 200ms, easing in. Reduced motion
+  keeps the fade. A popover runs `springEnter` from its `toggle` event,
+  hidden from `beforetoggle` until then, so it is laid out when it grows. A
+  CSS exit (a popover leaving with `allow-discrete`) uses `--dur-leave` and
+  `--ease-leave`, the same timing. Never imitate the pop with
+  `--ease-spring`: that curve is shorter and bouncier, for thumbs and toggles.
+- **R** A popout grows from the point that opened it: where the pointer
+  pressed its trigger, or the trigger's middle when it opened from the
+  keyboard (`growFrom`; PopTransition applies it, its `origin` is only the
+  fallback). It leaves toward the same point. A sheet from the bottom edge
+  slides instead.
 
 - **R** Transitions use these tokens, never literal durations or curves.
   Choreographed effects (keyframe animations, staged reveals with delays)
