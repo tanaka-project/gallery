@@ -772,10 +772,27 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: 1.25rem 1.25rem calc(var(--sp-foot) + var(--space-3));
+  /* Room for the filters; with a header taller than them, as much room as
+     the header holds it down, so no row ever shows below the filters. */
+  padding: 1.25rem 1.25rem max(var(--sp-foot) + var(--space-3), var(--panel-lift, 0px));
   border-radius: var(--radius-m);
-  background: hsl(var(--surface));
+  /* The surface reaches the filters' top while a header holds the layer
+     down, and stops there: it never runs below the window's bottom gap. */
+  background: linear-gradient(hsl(var(--surface)), hsl(var(--surface))) top / 100% calc(100% - var(--sp-foot) - var(--panel-lift, 0px)) no-repeat;
   container-type: scroll-state;
+}
+/* Under the top layer and on the window's bottom: the surface between where
+   the top layer's stops and the filters, once the page has scrolled. */
+.sp:not(.sp-mobile)::before {
+  content: '';
+  position: sticky;
+  top: calc(100dvh - var(--panel-gap, 0px) - var(--sp-foot) - var(--panel-lift, 0px));
+  bottom: var(--panel-gap, 0px);
+  display: block;
+  height: calc(var(--sp-foot) + var(--panel-lift, 0px));
+  margin-block-end: calc((var(--sp-foot) + var(--panel-lift, 0px)) * -1);
+  border-radius: 0 0 var(--radius-m) var(--radius-m);
+  background: hsl(var(--surface));
 }
 .sp-title { order: 0; }
 .sp-entry { order: 1; }
@@ -951,7 +968,6 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 }
 @keyframes sp-fade-start { to { --fade-start: var(--fade-size); } }
 .sp:not(.sp-mobile) .sp-scroll {
-  padding-block-end: calc(var(--space-1) + var(--panel-lift, 0px));
   scroll-timeline: --sp-list block;
   animation: sp-fade-start linear both;
   animation-timeline: scroll(self block);
@@ -959,10 +975,17 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 }
 /* Stuck, nothing holds the panel down: the list needs no room to reach
    its end from under the filters (where scroll-state queries work). */
-@container scroll-state(stuck: top) {
-  .sp-scroll { padding-block-end: var(--space-1) !important; }
+/* Room at the list's end, inside what it scrolls (padding would size the
+   box): enough to scroll the last rows out from under the filters. */
+.sp:not(.sp-mobile) .sp-scroll::after {
+  content: '';
+  display: block;
+  height: var(--panel-lift, 0px);
 }
-.sp:not(.sp-mobile) .sp-stuck .sp-scroll { padding-block-end: var(--space-1); }
+@container scroll-state(stuck: top) {
+  .sp-scroll::after { height: 0 !important; }
+}
+.sp:not(.sp-mobile) .sp-stuck .sp-scroll::after { height: 0; }
 @keyframes sp-fade-end { from { --fade-end: var(--fade-size); } }
 
 .sp-heading { margin: 0 0 var(--space-2); padding-inline: var(--inset-m); }

@@ -63,6 +63,7 @@ onBeforeUnmount(() => clearInterval(timer))
 const header = ref(false)
 const column = ref<HTMLElement>()
 const results = ref<HTMLElement>()
+const headerBox = ref<HTMLElement>()
 function measureLift() {
   const element = column.value
   if (!element || !results.value) return
@@ -82,6 +83,11 @@ onBeforeUnmount(() => {
   observer.disconnect()
 })
 watch([header, mobile], () => void nextTick(measureLift))
+// A header that grows or shrinks moves the grid without resizing it.
+watch(headerBox, (element, previous) => {
+  if (previous) observer.unobserve(previous)
+  if (element) observer.observe(element, { box: 'border-box' })
+})
 
 // The phone sheet: a modal dialog tall enough for the list above the field.
 const sheet = ref<HTMLDialogElement>()
@@ -110,7 +116,7 @@ function backdropClose(event: MouseEvent) {
 <template>
   <section class="kitchen-search gallery">
     <h1 class="visually-hidden">Search panel prototype</h1>
-    <header v-if="header" class="ks-header">
+    <header v-if="header" ref="headerBox" class="ks-header">
       <div class="ks-cover" aria-hidden="true" />
       <div>
         <h2>Mixed picks</h2>
