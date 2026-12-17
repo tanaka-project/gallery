@@ -58,6 +58,18 @@ Select all covers the displayed records in the current view. Clearing a
 kind covers older entries beyond the latest 50 too. Both use the signed-in
 account’s activity IDs or kind through POST /activity/remove. Clear seen_at
 for pins and delete unpinned records. Leave albums and favorites alone.
+
+**Recording searches.** Most panel changes run the search at once, so the
+search being tuned is one record, the tab's draft, which each change replaces
+(`recordSearch`, `replace` on POST /activity). Working with the results seals
+it and the next change starts a record of its own: scrolling past the first
+screen, Load earlier, leaving the grid (a post included) and pinning. A change
+after two minutes without one starts a new record as well; time alone writes
+nothing. The draft never replaces a pinned search or one the tab did not
+create, and a draft that becomes a search already in the history folds into
+it, which comes to the top. A search that is visited again only moves up.
+**Simulated.** The server rules run in the activity round trip against
+Postgres. **Open.** Tune a search on desktop and phone and check Recents.
 Undo is available for ten seconds. POST /activity/undo consumes a one-use
 token scoped to the account. The process keeps only its latest snapshot
 for up to 30 seconds, so a restart or another removal invalidates it.

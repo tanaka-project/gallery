@@ -112,6 +112,44 @@ export function recordActivity(activity: SavedSearch | ViewedPost) {
   pendingActivity.add(pending)
 }
 
+/**
+ * Searches run at once as the panel changes, so tuning one would fill Recents
+ * with its steps. The search being tuned is one record, the draft, which each
+ * change replaces. Working with the results seals it: the next page, leaving
+ * the grid (opening a post included) and pinning. After a long pause the next
+ * change starts a new record too. Time never writes anything by itself.
+ */
+const draftPause = 2 * 60_000
+let draft: { id: number; user: number; at: number } | undefined
+let sealed = 0
+let searchQueue = Promise.resolve()
+
+/** Ends the draft: the next search starts its own record. */
+export function sealSearch() {
+  draft = undefined
+  sealed++
+}
+
+export function recordSearch(search: SavedSearch) {
+  if (!historySettings.value.search) return
+  const auth = useAuthStore()
+  const originalUser = auth.user?.id
+  const turn = sealed
+  const pending = searchQueue = searchQueue.then(async () => {
+    await auth.ensureSession()
+    const user = auth.user?.id
+    if (!historySettings.value.search || user === undefined || (originalUser !== undefined && originalUser !== user)) return
+    if (turn !== sealed) return void recordActivity(search)
+    const live = draft && draft.user === user && Date.now() - draft.at < draftPause ? draft : undefined
+    const saved = await tanakaRequest<{ id: number; draft: boolean }>('/activity', 'POST', { ...search, replace: live?.id }, auth.csrfToken).catch(() => undefined)
+    // Sealed while it was on its way: the record stays as it is.
+    if (turn !== sealed) return
+    draft = saved?.draft ? { id: saved.id, user, at: Date.now() } : undefined
+  }).finally(() => { pendingActivity.delete(pending) })
+  pendingActivity.add(pending)
+}
+
 export function setPinned(search: SavedSearch, pinned: boolean, csrfToken: string) {
+  sealSearch()
   return tanakaRequest<{ pinned: boolean }>('/activity/pin', 'PUT', { ...search, pinned }, csrfToken)
 }

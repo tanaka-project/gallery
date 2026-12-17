@@ -95,18 +95,33 @@ func listActivity(r *web.Request) *web.Response {
 }
 
 func decodeActivity(r *web.Request) (activityItem, *bool, bool) {
+	item, pinned, _, valid := decodeActivityInput(r)
+	return item, pinned, valid
+}
+
+// decodeActivityInput also reads `replace`: the search a tab is still tuning,
+// which the new search takes the place of.
+func decodeActivityInput(r *web.Request) (activityItem, *bool, int64, bool) {
 	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
 	var input struct {
 		activityItem
-		Pinned *bool `json:"pinned"`
+		Pinned  *bool `json:"pinned"`
+		Replace int64 `json:"replace"`
 	}
 	if r.JSONInto(&input) != nil || !activityBoardName(input.Board) {
-		return activityItem{}, nil, false
+		return activityItem{}, nil, 0, false
 	}
-	item := input.activityItem
+	item, valid := checkActivity(input.activityItem)
+	if item.Kind != "search" {
+		input.Replace = 0
+	}
+	return item, input.Pinned, input.Replace, valid
+}
+
+func checkActivity(item activityItem) (activityItem, bool) {
 	switch item.Kind {
 	case "post":
-		return activityItem{Kind: item.Kind, Board: item.Board, PostID: item.PostID}, input.Pinned,
+		return activityItem{Kind: item.Kind, Board: item.Board, PostID: item.PostID},
 			item.Board != "all" && item.PostID > 0 && item.PostID <= 9007199254740991
 	case "search":
 		item.Tags = strings.Join(strings.Fields(item.Tags), " ")
@@ -117,15 +132,15 @@ func decodeActivity(r *web.Request) (activityItem, *bool, bool) {
 		switch item.Sort {
 		case "", "oldest", "score", "favorites":
 		default:
-			return activityItem{}, nil, false
+			return activityItem{}, false
 		}
 		rating, ratingValid := canonicalRating(item.Rating)
 		item.Rating = rating
 		valid := ratingValid && len(item.Tags) <= 1024 && !strings.ContainsRune(item.Tags, 0) &&
 			item.Width >= 0 && item.Width <= 9007199254740991 && item.Height >= 0 && item.Height <= 9007199254740991
-		return item, input.Pinned, valid
+		return item, valid
 	}
-	return activityItem{}, nil, false
+	return activityItem{}, false
 }
 
 var ratingOrder = []string{"safe", "sensitive", "questionable", "explicit"}
@@ -163,19 +178,48 @@ func recordActivity(r *web.Request) *web.Response {
 	if user == nil {
 		return loginRequired()
 	}
-	item, _, valid := decodeActivity(r)
+	item, _, replace, valid := decodeActivityInput(r)
 	if !valid {
 		return problem(http.StatusBadRequest, "Choose a search or post to save.")
 	}
 	payload, _ := json.Marshal(item)
-	_, err := db.Exec(r.Context(), `
+	// A search the tab is still tuning becomes the new one in place, unless it
+	// was pinned meanwhile or the new search is already in the history: then
+	// the draft goes and the existing record comes to the top.
+	if replace > 0 {
+		moved, err := db.Select[struct{ ID int64 }](r.Context(), `
+			update gallery_activity set payload = ?, seen_at = now()
+			where id = ? and user_id = ? and kind = 'search' and pinned_at is null and seen_at is not null
+			and not exists (select 1 from gallery_activity other where other.user_id = ? and other.payload = ? and other.id <> ?)
+			returning id
+		`, string(payload), replace, user.ID, user.ID, string(payload), replace)
+		if err != nil {
+			return activityProblem()
+		}
+		if len(moved) == 1 {
+			return web.JSON(map[string]any{"saved": true, "id": moved[0].ID, "draft": true})
+		}
+		if _, err := db.Exec(r.Context(), `
+			delete from gallery_activity
+			where id = ? and user_id = ? and kind = 'search' and pinned_at is null
+			and exists (select 1 from gallery_activity other where other.user_id = ? and other.payload = ? and other.id <> ?)
+		`, replace, user.ID, user.ID, string(payload), replace); err != nil {
+			return activityProblem()
+		}
+	}
+	// A new record is the tab's draft; a visit to a known search only moves it up.
+	saved, err := db.SelectOne[struct {
+		ID      int64
+		Created bool
+	}](r.Context(), `
 		insert into gallery_activity (user_id, kind, payload, seen_at) values (?, ?, ?, now())
 		on conflict (user_id, payload) do update set seen_at = greatest(gallery_activity.seen_at, excluded.seen_at)
+		returning id, (xmax = 0) as created
 	`, user.ID, item.Kind, string(payload))
 	if err != nil {
 		return activityProblem()
 	}
-	return web.JSON(map[string]bool{"saved": true})
+	return web.JSON(map[string]any{"saved": true, "id": saved.ID, "draft": item.Kind == "search" && saved.Created})
 }
 
 func pinSearch(r *web.Request) *web.Response {

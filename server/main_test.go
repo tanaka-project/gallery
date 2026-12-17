@@ -290,6 +290,38 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	if data := call(first, "GET", favoritePath, "", http.StatusOK); data["favorite"] != false {
 		t.Fatalf("favorite state changed after removing the board: %v", data)
 	}
+	// A search the tab is still tuning is replaced in place until it is sealed.
+	call(first, "POST", remove, `{"clear":"search"}`, http.StatusOK)
+	searchBody := func(tags string, replace any) string {
+		body, _ := json.Marshal(map[string]any{"kind": "search", "board": "testbooru.donmai.us", "tags": tags, "replace": replace})
+		return string(body)
+	}
+	searchTags := func() []string {
+		var tags []string
+		for _, entry := range call(first, "GET", activityPath, "", http.StatusOK)["searches"].([]any) {
+			tags = append(tags, entry.(map[string]any)["tags"].(string))
+		}
+		return tags
+	}
+	draft := call(first, "POST", activityPath, searchBody("draft_a", nil), http.StatusOK)
+	tuned := call(first, "POST", activityPath, searchBody("draft_a draft_b", draft["id"]), http.StatusOK)
+	if draft["draft"] != true || tuned["draft"] != true || tuned["id"] != draft["id"] || fmt.Sprint(searchTags()) != "[draft_a draft_b]" {
+		t.Fatalf("tuning did not replace the draft: %v %v %v", draft, tuned, searchTags())
+	}
+	call(second, "POST", activityPath, searchBody("other", draft["id"]), http.StatusOK)
+	if fmt.Sprint(searchTags()) != "[draft_a draft_b]" {
+		t.Fatalf("another account replaced the draft: %v", searchTags())
+	}
+	sealed := call(first, "POST", activityPath, searchBody("draft_c", nil), http.StatusOK)
+	merged := call(first, "POST", activityPath, searchBody("draft_a draft_b", sealed["id"]), http.StatusOK)
+	if merged["id"] != draft["id"] || merged["draft"] != false || fmt.Sprint(searchTags()) != "[draft_a draft_b]" {
+		t.Fatalf("a draft that became a known search did not fold into it: %v %v", merged, searchTags())
+	}
+	call(first, "PUT", activityPath+"/pin", `{"kind":"search","board":"testbooru.donmai.us","tags":"draft_a draft_b","pinned":true}`, http.StatusOK)
+	kept := call(first, "POST", activityPath, searchBody("draft_d", draft["id"]), http.StatusOK)
+	if kept["id"] == draft["id"] || kept["draft"] != true || fmt.Sprint(searchTags()) != "[draft_d draft_a draft_b]" {
+		t.Fatalf("a pinned search was replaced: %v %v", kept, searchTags())
+	}
 	call(first, "POST", accountPrefix+"/logout", "", http.StatusOK)
 	call(first, "GET", favoritePath, "", http.StatusUnauthorized)
 }

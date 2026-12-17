@@ -12,14 +12,14 @@ meta:
 
 <script setup lang="ts">
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
-import { computed, inject, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, onDeactivated, ref, shallowRef, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
 import { accountHint, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
 import { requestUnlock } from '@/modules/vault'
 import type { Post, PostCursor } from '@/modules/safebooru'
-import { recordActivity, savedSearch } from '@/modules/activity'
+import { recordSearch, savedSearch, sealSearch } from '@/modules/activity'
 import { galleryResults, rememberPostCategories } from '@/modules/galleryResults'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
 import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition, useAppearanceControl } from '@/modules/galleryLayout'
@@ -205,6 +205,8 @@ async function load(direction: Direction, attempt = 0, background = false) {
       firstPage = page
       canLoadEarlier.value = cursorMode ? results.length === pageSize && added.length > 0 : page > 1
       entries.value = [...added, ...entries.value]
+      // Reading on through the results seals the search in Recents.
+      sealSearch()
     } else if (direction === 'more') {
       const added = collect(results, page)
       entries.value = [...entries.value, ...added]
@@ -238,7 +240,7 @@ async function load(direction: Direction, attempt = 0, background = false) {
         restore.value = { id: current[0].post.id, page, offset: mobile?.value ? 0 : 84 }
       }
       entries.value = combined
-      if (searchToRecord) void recordActivity(searchToRecord)
+      if (searchToRecord) recordSearch(searchToRecord)
     }
   } catch (reason) {
     if (ticket !== generation) return
@@ -352,6 +354,17 @@ useShortcuts({
 
 // The header (or the phone's corner) shows the grid's appearance control.
 useAppearanceControl()
+// Scrolling past the first screen of results seals the search too, once per
+// search. The grid fills a wide screen by itself, so loading a page is no sign.
+let scrollSealed = ''
+useEventListener(window, 'scroll', () => {
+  const key = activitySearch.value && JSON.stringify(activitySearch.value)
+  if (route.name !== 'posts' || !key || key === scrollSealed || window.scrollY < window.innerHeight) return
+  scrollSealed = key
+  sealSearch()
+}, { passive: true })
+// Leaving the grid, for a post or another page, seals the search in Recents.
+onDeactivated(sealSearch)
 </script>
 
 <template>
