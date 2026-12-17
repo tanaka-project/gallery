@@ -104,7 +104,9 @@ Timeline and Searches are a PopMenu (a sheet on the phone, also opened by a
 sideways swipe on the row) with pin, Edit search and remove. In Timeline,
 remove acts on that visit; in Searches it removes the search from every visit.
 
-Undo is available for ten seconds. POST /activity/undo consumes a one-use
+Each confirmation says what leaves and what stays (a visit, a search or post
+from every visit, a mixed selection, a clear), and the Undo bar names what was
+removed. Undo is available for ten seconds, shown by its countdown line. POST /activity/undo consumes a one-use
 token scoped to the account. The process keeps only its latest snapshot
 for up to 30 seconds, so a restart or another removal invalidates it.
 Restore IDs and dates for stable ordering and preserve later visits and pins.

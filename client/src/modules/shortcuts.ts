@@ -172,6 +172,8 @@ export function ariaKeys(id: string) {
 
 // --- Announcements --------------------------------------------------------
 
+/** How long an announcement's toast stays. */
+export const announceFor = 2600
 export const announcement = ref('')
 let announceTimer: ReturnType<typeof setTimeout> | undefined
 /** Reads a short message in the polite live region, and shows it as a toast. */
@@ -181,7 +183,7 @@ export function announce(message: string) {
   // A changed text is read again even when it repeats.
   announceTimer = setTimeout(() => {
     announcement.value = message
-    announceTimer = setTimeout(() => { announcement.value = '' }, 2600)
+    announceTimer = setTimeout(() => { announcement.value = '' }, announceFor)
   }, 40)
 }
 

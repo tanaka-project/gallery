@@ -17,7 +17,7 @@ import { divergence } from '@/modules/divergence'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { historyView as section, historyViews } from '@/modules/timeline'
-import { loadActivity, loadTimeline, setPinned, type Activity, type Visit } from '@/modules/activity'
+import { boardLabel, loadActivity, loadTimeline, searchLabel, setPinned, type Activity, type Visit } from '@/modules/activity'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumItemKey, fetchPosts } from '@/modules/albums'
 import { useGalleryLayout, type GalleryEntry, useAppearanceControl } from '@/modules/galleryLayout'
@@ -116,10 +116,13 @@ type Scope = 'search' | 'post'
 type Removal = { visits: string[] } | { ids: number[] } | { clear: Scope }
 const confirmation = ref<HTMLDialogElement>()
 const pending = ref<Removal>()
-const undo = ref<{ token: string; count: number }>()
+const undo = ref<{ token: string; count: number; label: string }>()
+// The bar's timer, which its countdown line shows; id restarts the line.
+const countdown = ref<{ ms: number; id: number }>()
 let timer: number | undefined
 function dismiss() {
   clearTimeout(timer)
+  countdown.value = undefined
   restored.value = false
   undo.value = undefined
   ui.meterShift = null
@@ -194,19 +197,77 @@ function backdropClick(event: MouseEvent) {
   if (event.target !== el || !box) return
   if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeConfirmation()
 }
-const consequence = computed(() => {
+// What a removal takes, in words for the confirmation and the Undo bar.
+const plural = (count: number, one: string, many = one + 's') => `${count} ${count === 1 ? one : many}`
+function removalParts(action: Removal) {
+  if ('visits' in action) {
+    const chosen = visits.value.filter(v => action.visits.includes(v.visit))
+    return { visits: action.visits.length, searches: chosen.filter(v => v.search).length, posts: chosen.reduce((n, v) => n + v.posts.length, 0) }
+  }
+  if ('ids' in action) {
+    const searches = activity.value?.searches.filter(item => action.ids.includes(item.id)) ?? []
+    const posts = activity.value?.posts.filter(item => action.ids.includes(item.id)).length ?? 0
+    return { visits: 0, searches: searches.length, posts, search: searches.length === 1 && !posts ? searches[0] : undefined }
+  }
+  return { visits: 0, searches: 0, posts: 0 }
+}
+const wording = computed(() => {
   const action = pending.value
-  if (action && 'clear' in action) return 'This includes older entries beyond the latest 50.'
-  if (action && 'ids' in action) return 'This removes every occurrence across visits.'
-  return ''
+  if (!action) return undefined
+  if ('clear' in action) return action.clear === 'search'
+    ? { title: 'Clear all searches?', button: 'Clear searches',
+        text: 'Every search leaves Recents, including those older than the 50 shown. Visits keep their viewed posts. Pinned searches stay on Home.' }
+    : { title: 'Clear all viewed posts?', button: 'Clear viewed posts',
+        text: 'Every viewed post leaves Recents, including those older than the 50 shown. Visits keep their searches; a visit without one disappears. Favorites and albums aren\'t affected.' }
+  const parts = removalParts(action)
+  const viewed = (them: string) => parts.posts === 1 ? `the post viewed in ${them}` : `the ${parts.posts} posts viewed in ${them}`
+  if ('visits' in action) {
+    const one = parts.visits === 1
+    const them = one ? 'it' : 'them'
+    const taken = parts.searches && parts.posts ? `${one ? 'Its search' : 'Their searches'} and ${viewed(them)}`
+      : parts.searches ? (one ? 'Its search' : 'Their searches') : parts.posts ? viewed(them).replace(/^t/, 'T') : (one ? 'It' : 'They')
+    return {
+      title: one ? 'Remove this visit?' : `Remove ${parts.visits} visits?`,
+      button: one ? 'Remove visit' : `Remove ${parts.visits} visits`,
+      text: `${taken} leave${!one || parts.posts > 1 || (parts.searches && parts.posts) ? '' : 's'} the timeline. Anything you also opened in another visit stays in Recents. Pins, favorites and albums aren't affected.`
+    }
+  }
+  if (parts.search) {
+    return {
+      title: 'Remove this search from every visit?',
+      subject: `${searchLabel(parts.search)} · ${boardLabel(parts.search.board)}`,
+      button: 'Remove search',
+      text: `It leaves Searches and every visit it started. The posts you viewed from it stay.${parts.search.pinnedAt ? ' It stays pinned on Home.' : ''}`
+    }
+  }
+  if (parts.searches && !parts.posts) return {
+    title: `Remove ${parts.searches} searches from every visit?`, button: `Remove ${parts.searches} searches`,
+    text: 'They leave Searches and every visit they started. The posts you viewed from them stay. Pinned ones stay on Home.'
+  }
+  if (parts.posts && !parts.searches) {
+    const one = parts.posts === 1
+    return {
+      title: one ? 'Remove this post from every visit?' : `Remove ${parts.posts} posts from every visit?`,
+      button: one ? 'Remove post' : `Remove ${parts.posts} posts`,
+      text: `${one ? 'It leaves' : 'They leave'} Viewed posts and every visit where you opened ${one ? 'it' : 'them'}. A visit left with nothing disappears. Favorites and albums aren't affected.`
+    }
+  }
+  return {
+    title: `Remove ${plural(parts.searches, 'search', 'searches')} and ${plural(parts.posts, 'post')} from every visit?`,
+    button: 'Remove',
+    text: 'They leave Recents and every visit they appear in. A visit left with nothing disappears. Pins, favorites and albums aren\'t affected.'
+  }
 })
-const question = computed(() => {
-  const action = pending.value
-  if (!action) return ''
-  if ('visits' in action) return action.visits.length === 1 ? 'Remove this visit and its viewed posts?' : 'Remove ' + action.visits.length + ' visits and their viewed posts?'
-  if ('ids' in action) return action.ids.length === 1 ? 'Remove this item from history?' : 'Remove ' + action.ids.length + ' from history?'
-  return action.clear === 'post' ? 'Clear all viewed posts?' : 'Clear all searches?'
-})
+function removedLabel(action: Removal) {
+  if ('clear' in action) return action.clear === 'search' ? 'Searches cleared' : 'Viewed posts cleared'
+  const parts = removalParts(action)
+  if ('visits' in action) return parts.visits === 1 ? 'Visit removed' : `${parts.visits} visits removed`
+  const named = [parts.searches && (parts.searches === 1 ? 'search' : `${parts.searches} searches`),
+    parts.posts && (parts.posts === 1 ? 'post' : `${parts.posts} posts`)].filter(Boolean) as string[]
+  const text = named.join(' and ') + ' removed'
+  return named.length === 1 && /^[a-z]/.test(text) ? text[0].toUpperCase() + text.slice(1) : text
+}
+
 
 let generation = 0
 let account = 0
@@ -275,6 +336,7 @@ async function change(action: Removal | { token: string } | { pin: Activity['sea
       return
     }
     const restoring = 'token' in action
+    const label = restoring ? '' : removedLabel(action)
     if (!restoring && !('visits' in action)) {
       // Hide immediately. A fresh response fills the window from older history.
       const keep = (entry: { id: number; kind: Scope }) =>
@@ -290,11 +352,13 @@ async function change(action: Removal | { token: string } | { pin: Activity['sea
     if (!restoring) {
       if ('visits' in action) visits.value = visits.value.filter(v => !action.visits.includes(v.visit))
       else visits.value = []
-      undo.value = result
+      undo.value = { ...result, label }
     } else {
       restored.value = true
     }
-    timer = window.setTimeout(dismiss, restoring ? 2500 : 10000)
+    const ms = restoring ? 2500 : 10000
+    timer = window.setTimeout(dismiss, ms)
+    countdown.value = { ms, id: (countdown.value?.id ?? 0) + 1 }
     await refresh({ from, reverse: restoring })
   } catch (reason) {
     if (owner !== account) return
@@ -450,18 +514,24 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
       </template>
       <HistoryMeter v-if="compact && !editing && !notice && ui.meterShift" :shift="ui.meterShift" />
       <template v-if="!editing && !notice && undo">
-        <span role="status">{{ compact ? 'Removed' : undo.count > 1 ? undo.count + ' removed from history' : 'Removed from history' }}</span>
+        <span role="status">{{ undo.label }}</span>
         <button class="button button-m" :disabled="busy" @click="change({ token: undo.token })">Undo</button>
       </template>
       <span v-else-if="!editing && !notice && restored" role="status">History restored</span>
+      <CountdownLine v-if="countdown && !editing && !notice" :key="countdown.id" :duration="countdown.ms" />
     </div>
     <dialog ref="confirmation" class="popover glass-rim" aria-labelledby="remove-question" aria-describedby="remove-consequence"
       @cancel.prevent="closeConfirmation" @close="pending = undefined" @click="backdropClick">
-      <h2 id="remove-question">{{ question }}</h2>
-      <p id="remove-consequence">{{ consequence }} Pins, favorites and albums stay as they are.</p>
+      <!-- What is removed heads the dialog; a search's name stands under the
+           question in smaller type, as part of it rather than the text. -->
+      <header>
+        <h2 id="remove-question">{{ wording?.title }}</h2>
+        <p v-if="wording?.subject" class="subject">{{ wording.subject }}</p>
+      </header>
+      <p id="remove-consequence">{{ wording?.text }}</p>
       <div class="actions">
         <button class="button button-m" autofocus @click="closeConfirmation">Cancel</button>
-        <button class="button button-danger button-m" :disabled="busy" @click="pending && change(pending)">Remove</button>
+        <button class="button button-danger button-m" :disabled="busy" @click="pending && change(pending)">{{ wording?.button }}</button>
       </div>
     </dialog>
   </section>
@@ -515,6 +585,10 @@ dialog::backdrop { background: hsl(var(--surface-sunken) / 65%); }
 /* Balanced and pretty wrapping: no word left alone on the last line. */
 dialog h2 { font-size: var(--type-title); margin: 0; text-wrap: balance; }
 dialog p { margin: 0; color: hsl(var(--text-muted)); font-size: var(--type-body); text-wrap: pretty; }
+/* Lines of one item: the question and its subject take no gap. */
+dialog .subject { font-size: var(--type-meta); font-weight: 600; overflow-wrap: anywhere; }
+/* The countdown keeps off the bar's round ends. */
+.history-bar { --countdown-inset: calc(var(--size-m) / 2 + var(--space-2)); }
 .actions { justify-content: end; }
 @media (min-width: 1025px) {
   .page-header :deep(.segmented) { width: 24rem; }

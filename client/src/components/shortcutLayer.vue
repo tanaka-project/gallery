@@ -8,7 +8,7 @@ import { loadActivity, searchLabel, searchLink, type SavedSearch } from '@/modul
 import { galleryHandoff } from '@/modules/galleryNavigation'
 import { revealBlurred } from '@/modules/preferences'
 import {
-  announce, announcement, cancelSequence, catalog, installShortcuts, keyCaps, lastInput, paletteRequest,
+  announce, announceFor, announcement, cancelSequence, catalog, installShortcuts, keyCaps, lastInput, paletteRequest,
   reducedMotion, sequenceHint, pendingSequence, activeIds, useShortcuts
 } from '@/modules/shortcuts'
 
@@ -175,7 +175,7 @@ watch(paletteRequest, (mode) => {
 </script>
 
 <template>
-  <div class="shortcut-toast glass-rim" :class="{ 'is-shown': announcement }" role="status" aria-live="polite">{{ announcement }}</div>
+  <div class="shortcut-toast glass-rim" :class="{ 'is-shown': announcement }" role="status" aria-live="polite">{{ announcement }}<CountdownLine v-if="announcement" :key="announcement" :duration="announceFor" /></div>
   <Transition name="goto">
     <section v-if="sequenceHint" class="goto-hint glass-rim" aria-label="Shortcut sequence" @pointerdown.prevent="cancelSequence">
       <template v-if="showPins && pins?.length">
@@ -220,6 +220,8 @@ watch(paletteRequest, (mode) => {
   pointer-events: none;
   transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft);
 }
+/* The countdown keeps off the pill's round ends. */
+.shortcut-toast { --countdown-inset: 1.15rem; }
 .shortcut-toast.is-shown {
   opacity: 1;
   transform: translate(-50%, 0);
