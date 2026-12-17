@@ -30,6 +30,14 @@ top edge below the header. Pinch anchors the point under the fingers.
 On Favorites, zoom from eight columns to one and back at the top. The
 first tile should remain at the top.
 
+Only the visible grid handles resize previews and scroll compensation. Cached
+grids keep their placement until reactivation. The slider and grid share the
+same limits, including short results. After release the fill springs visually
+without driving further column changes. Check Posts, Favorites and Recents
+at different depths, then return and drag quickly in both directions. The
+fill, selected dot and column count should agree after release. Also switch
+pages during a glide and check that the old grid never scrolls the new page.
+
 ## Starting over from Posts
 
 A plain click on Posts while already on the gallery drops `page`, keeps

@@ -12,6 +12,7 @@ const props = withDefaults(defineProps<{
   max: number
   step?: number
   dots?: boolean
+  dragPreviewOnly?: boolean
   disabled?: boolean
   label?: string
   labelledby?: string
@@ -55,9 +56,10 @@ function stop() {
 // A spring from where the fill is to the target, carrying the speed it had.
 function settle(target: number) {
   stop()
+  if (props.dragPreviewOnly) emit('live', undefined)
   if (stillMotion()) {
-    shown.value = target
-    emit('live', undefined)
+    shown.value = props.dragPreviewOnly ? model.value : target
+    if (!props.dragPreviewOnly) emit('live', undefined)
     return
   }
   lastTime = performance.now()
@@ -72,13 +74,13 @@ function settle(target: number) {
       dt -= h
     }
     if (Math.abs(target - shown.value) < span.value / 2000 && Math.abs(velocity) < span.value / 200) {
-      shown.value = target
+      shown.value = props.dragPreviewOnly ? model.value : target
       velocity = 0
       frame = 0
-      emit('live', undefined)
+      if (!props.dragPreviewOnly) emit('live', undefined)
       return
     }
-    emit('live', shown.value)
+    if (!props.dragPreviewOnly) emit('live', shown.value)
     frame = requestAnimationFrame(tick)
   }
   frame = requestAnimationFrame(tick)
@@ -112,6 +114,8 @@ function down(event: PointerEvent) {
   try { track.value!.setPointerCapture(event.pointerId) } catch { /* a synthetic pointer */ }
   track.value!.focus({ preventScroll: true })
   follow(event)
+  // Clicking across the track is a jump, not drag velocity.
+  if (props.dragPreviewOnly) velocity = 0
 }
 function move(event: PointerEvent) {
   if (dragging.value) follow(event)
@@ -143,7 +147,10 @@ function key(event: KeyboardEvent) {
   settle(value)
 }
 
-onBeforeUnmount(stop)
+onBeforeUnmount(() => {
+  stop()
+  if (dragging.value && props.dragPreviewOnly) emit('live', undefined)
+})
 </script>
 
 <template>

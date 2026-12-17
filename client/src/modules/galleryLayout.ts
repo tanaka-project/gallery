@@ -1,4 +1,4 @@
-import { computed, inject, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, inject, onActivated, onDeactivated, onMounted, onUnmounted, reactive, shallowRef, toValue, type MaybeRefOrGetter } from 'vue'
 import { useSessionStorage } from '@vueuse/core'
 import type { Post } from '@/modules/safebooru'
 import { isMobileKey } from '@/types/symbols'
@@ -27,13 +27,11 @@ export function useGalleryLayout() {
   const gap = computed(() => mobile?.value ? 12 : 14)
   // The controls sit outside the grid, so they count columns on the width the
   // grid last measured.
-  const width = computed(() => gridWidth.value || Math.max(0, document.documentElement.clientWidth - 32))
-  const columns = computed(() => columnCount(width.value, size.value, gap.value))
-  const range = computed(() => columnRange(width.value, gap.value))
+  const width = computed(() => activeGrid.value?.width() || Math.max(0, document.documentElement.clientWidth - 32))
+  const range = computed(() => columnRange(width.value, gap.value, activeGrid.value?.length()))
+  const columns = computed(() => Math.min(range.value.max, columnCount(width.value, size.value, gap.value)))
   function setColumns(count: number) {
-    if (settler) settler(count)
-    else size.value = sizeForColumns(width.value, gap.value, count)
-    liveColumns.value = undefined
+    activeGrid.value?.settle(count)
   }
   return { size, square, gap, mobile, columns, range, setColumns }
 }
@@ -55,22 +53,20 @@ export function useAppearanceControl(when: MaybeRefOrGetter<boolean> = true) {
   onUnmounted(hide)
 }
 
-/** The width of the grid on screen, measured by `PostList`. */
-export const gridWidth = ref(0)
-
-/**
- * A column count between whole steps while a pinch or the size slider moves.
- * The grid scales its current layout to match without moving any tile, and
- * settles on a whole count when released.
- */
-export const liveColumns = ref<number>()
-
-// The grid on screen settles a new count itself, so it can keep the tile
-// under the fingers in place.
-let settler: ((count: number) => void) | undefined
-export function setColumnSettler(next: typeof settler, previous?: typeof settler) {
-  if (previous === undefined || settler === previous) settler = next
+// KeepAlive leaves watchers running. Only the visible grid receives previews,
+// and its measurements and settle handler change hands together.
+interface ResizeGrid {
+  width: () => number
+  length: () => number
+  preview: (value: number | undefined) => void
+  live: () => number | undefined
+  settle: (count: number) => void
 }
+export const activeGrid = shallowRef<ResizeGrid>()
+export const liveColumns = computed({
+  get: () => activeGrid.value?.live(),
+  set: (value: number | undefined) => activeGrid.value?.preview(value)
+})
 
 export interface GalleryPosition {
   id: number
@@ -135,9 +131,10 @@ export function columnCount(width: number, size: number, gap: number) {
 }
 
 /** The column counts the thumbnail size range allows at this width. */
-export function columnRange(width: number, gap: number) {
+export function columnRange(width: number, gap: number, length = Infinity) {
   const max = columnCount(width, thumbnailRange.min, gap)
-  return { min: Math.min(max, columnCount(width, thumbnailRange.max, gap)), max }
+  const min = Math.min(max, columnCount(width, thumbnailRange.max, gap))
+  return { min, max: Math.max(min, Math.min(max, length)) }
 }
 
 /** A size in the middle of a column count's span, so small resizes keep it. */

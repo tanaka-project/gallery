@@ -5,7 +5,7 @@ import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted,
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { Fidelity } from '@/types/common'
-import { columnRange, gridWidth, liveColumns, masonry, setColumnSettler, sizeForColumns, visibleTiles, type GalleryEntry, type GalleryPosition, type Placement, type Tile } from '@/modules/galleryLayout'
+import { activeGrid, columnRange, masonry, sizeForColumns, visibleTiles, type GalleryEntry, type GalleryPosition, type Placement, type Tile } from '@/modules/galleryLayout'
 import { activePostTransition, focusResults, galleryHandoff, gallerySequence, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { postBoard } from '@/modules/boards'
 import { useGalleryLayout } from '@/modules/galleryLayout'
@@ -48,7 +48,11 @@ const { columns: columnCount, range: columnRangeNow, setColumns } = useGalleryLa
 let placement: Placement | undefined
 // Page 1 is the start even when a cursor query cannot yet rule out newer posts.
 const atStart = computed(() => props.start || (props.entries[0]?.page ?? 1) <= 1)
-const layout = computed(() => {
+// Keep the cached page's last placement without rebuilding it on every
+// shared size change. Rejoin the current settings when it comes back.
+const suspended = ref(false)
+const layout = computed<ReturnType<typeof masonry>>((previous) => {
+  if (suspended.value && previous) return previous
   const next = masonry(props.entries, width.value, size.value, props.gap, square.value, tileKey, placement, atStart.value)
   placement = next.placement
   return next
@@ -61,6 +65,7 @@ const layout = computed(() => {
 // and the others glide from there to their new places. Script draws every
 // frame of the gesture and the glides, from one clock, so a glide always
 // starts exactly where the tiles are on screen.
+const liveColumns = ref<number>()
 const focal = ref<{ x: number; y: number }>()
 // Without fingers to follow (the slider, the keyboard) the grid grows from
 // the top left of its visible part, below the fixed desktop header, and keeps
@@ -153,7 +158,6 @@ function measure() {
   const top = -rect.top
   const previousTop = viewport.value.top
   width.value = rect.width
-  gridWidth.value = rect.width
   screenWidth.value = window.innerWidth
   viewport.value = { top, height }
   if (props.restore || top + height <= 0 || !layout.value.tiles.length) return
@@ -177,12 +181,29 @@ useEventListener(window, 'scroll', queueMeasure, { passive: true })
 useEventListener(window, 'resize', queueMeasure, { passive: true })
 useEventListener(window, 'tanaka-gallery-restored', measure)
 useResizeObserver(grid, queueMeasure)
-onMounted(queueMeasure)
-onMounted(() => setColumnSettler(settleTo))
-onActivated(() => {
-  setColumnSettler(settleTo)
+const resizeGrid = {
+  width: () => width.value,
+  length: () => props.entries.length,
+  live: () => liveColumns.value,
+  preview: (value: number | undefined) => { liveColumns.value = value },
+  settle: settleTo
+}
+let generation = 0
+let reactivating = false
+function activateGrid() {
   enabled = true
+  if (suspended.value) {
+    // The router restores this page. Its old viewport cannot anchor the new layout.
+    reactivating = true
+    suspended.value = false
+    void nextTick(() => { reactivating = false })
+  }
+  activeGrid.value = resizeGrid
   queueMeasure()
+}
+onMounted(activateGrid)
+onActivated(() => {
+  activateGrid()
   const handoff = galleryHandoff.value
   if (handoff?.returnTo === route.fullPath) rememberedKey.value = handoff.tileKey
   if (handoff?.fromKeyboard && handoff.returnTo === route.fullPath) {
@@ -197,21 +218,40 @@ onActivated(() => {
     })
   }
 })
-onDeactivated(() => {
-  peek.dismiss()
-  setColumnSettler(undefined, settleTo)
+function deactivateGrid() {
   enabled = false
-  focused.value = undefined
+  suspended.value = true
+  generation++
+  if (activeGrid.value === resizeGrid) {
+    activeGrid.value = undefined
+    document.documentElement.style.overflowAnchor = ''
+  }
   cancelAnimationFrame(frame)
   frame = 0
+  cancelAnimationFrame(glideFrame)
+  clearTimeout(releaseTimer)
+  clearTimeout(trackpadTimer)
+  pinch = undefined
+  trackpad = undefined
+  gesture = undefined
+  skipTap = 0
+  liveColumns.value = undefined
+  focal.value = undefined
+  glide.value = undefined
+  held.value = 0
+  anchored = rebasing = false
+  pendingPage = undefined
+}
+onDeactivated(() => {
+  peek.dismiss()
+  focused.value = undefined
+  deactivateGrid()
 })
-onUnmounted(() => {
-  setColumnSettler(undefined, settleTo)
-  cancelAnimationFrame(frame)
-})
+onUnmounted(deactivateGrid)
 
 let anchored = false
 watch([layout, () => props.restore], ([next, restore], [previous]) => {
+  if (!enabled || activeGrid.value !== resizeGrid) return
   const { top } = viewport.value
   if (anchored) {
     // A settling count keeps its own anchor.
@@ -221,7 +261,7 @@ watch([layout, () => props.restore], ([next, restore], [previous]) => {
     if (tile) window.scrollBy(0, grid.value.getBoundingClientRect().top + tile.top - restore.offset)
     viewport.value = { ...viewport.value, top: -grid.value.getBoundingClientRect().top }
     emit('restored')
-  } else if (width.value && previous.tiles.length && next.tiles.length) {
+  } else if (!reactivating && width.value && previous.tiles.length && next.tiles.length) {
     // A revisited post moving to the front of Recents isn't a new page.
     // Anchoring the former first tile would scroll past the new first row.
     const prepended = !previous.placement.tiles.has(tileKey(next.tiles[0])) && tileByKey.value.has(tileKey(previous.tiles[0]))
@@ -429,8 +469,7 @@ function endPinch(event: TouchEvent) {
 }
 
 function columnLimits() {
-  const range = columnRange(width.value, props.gap)
-  return { min: range.min, max: Math.max(range.min, Math.min(range.max, props.entries.length)) }
+  return columnRange(width.value, props.gap, props.entries.length)
 }
 function follow(columns: number) {
   const { min, max } = columnLimits()
@@ -461,7 +500,13 @@ function checkRebase() {
   const target = Math.max(min, Math.min(max, Math.round(live)))
   if (target !== base && Math.abs(live - base) > 0.65) void settleTo(target, true)
 }
-watch(liveColumns, checkRebase)
+watch(liveColumns, (value) => {
+  if (value !== undefined) return checkRebase()
+  // A drag can end on the count already selected by the last rebase.
+  // Vue then skips the model setter, so finish the preview here too.
+  focal.value = undefined
+  if (enabled && !glide.value && held.value && !rebasing) releaseHeight()
+})
 
 let glideFrame = 0
 function startGlide(from: Map<string, Box>, duration: number) {
@@ -503,10 +548,14 @@ function releaseHeight() {
 // The app keeps the grid's position itself while the count moves; the
 // browser's own scroll anchoring would correct the same change again.
 watch(() => Boolean(zoom.value || glide.value || held.value), (busy) => {
+  if (activeGrid.value !== resizeGrid) return
   document.documentElement.style.overflowAnchor = busy ? 'none' : ''
 })
 
 async function settleTo(count: number, continuing = false) {
+  if (!enabled || activeGrid.value !== resizeGrid) return
+  const started = generation
+  if (!width.value) measure()
   const { min, max } = columnLimits()
   const target = Math.max(min, Math.min(max, count))
   const scaled = zoom.value ?? { scale: 1, ...centre() }
@@ -514,7 +563,7 @@ async function settleTo(count: number, continuing = false) {
   const drawn = tiles.value
   if (!continuing) focal.value = undefined
   if (!drawn.length || !width.value) {
-    size.value = sizeForColumns(width.value || gridWidth.value, props.gap, target)
+    size.value = sizeForColumns(width.value, props.gap, target)
     if (!continuing) liveColumns.value = undefined
     return
   }
@@ -555,6 +604,7 @@ async function settleTo(count: number, continuing = false) {
   if (!continuing) liveColumns.value = undefined
   if (!reduceMotion()) startGlide(boxes, continuing ? 200 : 280)
   await nextTick()
+  if (started !== generation || activeGrid.value !== resizeGrid) return
   anchored = false
   rebasing = false
   window.scrollBy(0, shift)
@@ -563,12 +613,6 @@ async function settleTo(count: number, continuing = false) {
   queueMeasure()
   checkRebase()
 }
-onUnmounted(() => {
-  clearTimeout(releaseTimer)
-  cancelAnimationFrame(glideFrame)
-  document.documentElement.style.overflowAnchor = ''
-})
-
 // Trackpad pinches resize thumbnails too: ctrl+wheel in Chrome and Firefox,
 // gesture events in Safari. A trackpad reports no pinch direction, so Shift
 // stands in for the vertical touch pinch: pinching in squares the tiles and
@@ -642,7 +686,7 @@ useEventListener(window, 'gestureend', (event: Event) => {
   release(gesture.from)
   gesture = undefined
 })
-onUnmounted(() => clearTimeout(trackpadTimer))
+
 
 // --- The post view's neighbours ---------------------------------------------
 
@@ -741,7 +785,7 @@ watch(layout, async () => {
   pendingPage = undefined
   // After the grid keeps its anchor for posts arriving above.
   await nextTick()
-  setTimeout(() => showPage(page), 16)
+  setTimeout(() => { if (enabled) showPage(page) }, 16)
 }, { flush: 'post' })
 
 // --- Shortcuts --------------------------------------------------------------

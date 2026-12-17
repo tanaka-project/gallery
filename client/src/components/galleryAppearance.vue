@@ -51,6 +51,7 @@ const revealCaps = computed(() => {
           v-model="settled"
           :max="Math.max(1, steps)"
           dots
+          drag-preview-only
           :disabled="steps < 1"
           :labelledby="`${id}-size`"
           :value-text="valueText"
