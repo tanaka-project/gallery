@@ -102,6 +102,16 @@ any change brings history back, and desktop ↑ reaches it either way. Pinned
 state is shared by every panel (`modules/pinnedSearch.ts`). Recents' "Edit
 search" fills the popout or the sheet, never the gallery's column.
 
+On the desktop the panel is one sticky box the window's height, in a column
+beside the grid, with nothing above it: each page's title is the panel's
+scope. A box that sticks cannot grow as a header above it scrolls away
+without jumping. Commit d3a2e88 has a version that can: two sticky layers,
+the top one always full height and the filters on the window's bottom over
+its foot, with `--panel-lift` for how far a header holds the panel down
+(`searchPanel.vue`, and the prototype at
+`client/src/pages/kitchen/search-panel.vue`). Bring it back from there if a
+page needs a header over the panel or a panel that shrinks.
+
 A grid replaced by a new search must not take the request to focus the first
 result: `postList.vue` keeps it until its first tile is placed, and the panel
 raises it after the navigation's render.

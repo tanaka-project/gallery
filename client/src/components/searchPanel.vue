@@ -814,26 +814,8 @@ function segmentKeydown(event: KeyboardEvent) {
 
 onMounted(settle)
 
-// The filters' height, which the column's top layer leaves free at its foot.
+// The filters, which the phone shows on their own tab.
 const foot = ref<HTMLElement>()
-const footHeight = ref(0)
-const footObserver = new ResizeObserver(() => { footHeight.value = foot.value?.offsetHeight ?? 0 })
-onMounted(() => { if (foot.value) footObserver.observe(foot.value) })
-onBeforeUnmount(() => footObserver.disconnect())
-
-// Whether the column's top layer is stuck, for browsers without scroll-state
-// queries (Safari 26): a class that flips once as it sticks or lets go.
-const top = ref<HTMLElement>()
-const stuck = ref(false)
-function checkStuck() {
-  const element = top.value
-  if (!element || !props.column) return
-  stuck.value = element.getBoundingClientRect().top <= (parseFloat(getComputedStyle(element).top) || 0) + 0.5 && window.scrollY > 0
-}
-if (props.column && !CSS.supports('container-type: scroll-state')) {
-  onMounted(() => { window.addEventListener('scroll', checkStuck, { passive: true }); checkStuck() })
-  onBeforeUnmount(() => window.removeEventListener('scroll', checkStuck))
-}
 
 // --- Following the page ------------------------------------------------------
 
@@ -872,13 +854,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
     class="sp tag-search"
     :class="{ 'sp-column': column, 'sp-mobile': mobile, 'sp-box': !column && !mobile, 'sp-history': mode === 'history', [`sp-tab-${tab}`]: mobile }"
     role="search"
-    :style="{ '--sp-foot': `${footHeight}px` }"
     @submit.prevent="submit"
   >
-    <!-- In the gallery's column the panel is two sticky layers: this one,
-         with the panel's surface, sticks to the top; the filters stick to
-         the bottom over its lower end. Elsewhere it is no box at all. -->
-    <div ref="top" class="sp-top" :class="{ 'sp-stuck': stuck }">
       <h2 class="sp-title">
         <PopMenu label="Search in" :sheet="mobile" hang>
           <template #trigger="{ id: menuId, open }">
@@ -1114,7 +1091,6 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
           <p v-if="!entries.length && emptyText" class="sp-empty" role="status">{{ emptyText }}</p>
         </div>
       </section>
-    </div>
 
     <div v-show="!mobile || tab === 'filters'" ref="foot" class="sp-filters">
       <div class="sp-rating">
@@ -1227,55 +1203,26 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   min-height: 0;
   color: hsl(var(--neutral-light));
 }
-.sp > *, .sp-top > * { flex: none; }
-.sp:not(.sp-column) .sp-top { display: contents; }
+.sp > * { flex: none; }
 
-/* The desktop: two sticky layers in a page column that runs the grid's
-   height. The page sets --panel-top (where it sticks), --panel-gap (its
-   bottom margin), --panel-full (its height when stuck) and --panel-lift
-   (how far a header over the grid holds it down). The top layer is always
-   --panel-full tall: under a header its foot simply runs below the
-   window. The filters stay on the window's bottom over it, the list's last
-   --panel-lift of scroll is room to reach its end from under them, and its
-   bottom fade is drawn on the filters' top edge. Both layers stick only
-   within the column, so the column must end --panel-gap above the page's
-   end (the gallery's bottom padding is that gap); a page with more padding
-   under it pushes the panel up at the very end. */
+/* The desktop: one sticky box the window's height, in a page column that
+   runs the grid's height. The page sets --panel-top (where it sticks),
+   --panel-gap (its bottom margin) and --panel-full (its height). It sticks
+   only within the column, so the column must end --panel-gap above the
+   page's end (the gallery's bottom padding is that gap); a page with more
+   padding under it pushes the panel up at the very end. Nothing may sit
+   above it in the column: a header there would need the panel to grow as
+   it scrolls away, which a single sticky box cannot do without jumping
+   (docs/technical/navigation.md, Search panel). */
 .sp-column {
-  display: block;
-  height: auto;
-  min-height: 100%;
-  timeline-scope: --sp-list;
-}
-.sp-column .sp-top {
   position: sticky;
   top: var(--panel-top, 0px);
   box-sizing: border-box;
   height: var(--panel-full, 100dvh);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  /* Room for the filters; with a header taller than them, as much room as
-     the header holds it down, so no row ever shows below the filters. */
-  padding: 1.25rem 1.25rem max(var(--sp-foot) + var(--space-3), var(--panel-lift, 0px));
+  padding: 1.25rem;
   border-radius: var(--radius-m);
-  /* The surface reaches the filters' top while a header holds the layer
-     down, and stops there: it never runs below the window's bottom gap. */
-  background: linear-gradient(hsl(var(--surface)), hsl(var(--surface))) top / 100% calc(100% - var(--sp-foot) - var(--panel-lift, 0px)) no-repeat;
-  container-type: scroll-state;
-}
-/* Under the top layer and on the window's bottom: the surface between where
-   the top layer's stops and the filters, once the page has scrolled. */
-.sp-column::before {
-  content: '';
-  position: sticky;
-  top: calc(100dvh - var(--panel-gap, 0px) - var(--sp-foot) - var(--panel-lift, 0px));
-  bottom: var(--panel-gap, 0px);
-  display: block;
-  height: calc(var(--sp-foot) + var(--panel-lift, 0px));
-  margin-block-end: calc((var(--sp-foot) + var(--panel-lift, 0px)) * -1);
-  border-radius: 0 0 var(--radius-m) var(--radius-m);
   background: hsl(var(--surface));
+  timeline-scope: --sp-list;
 }
 .sp-title { order: 0; }
 .sp-entry { order: 1; }
@@ -1287,14 +1234,6 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 /* Browsing history: the field glides down above the criteria and the past
    searches open above it, newest nearest. */
 .sp-history .sp-entry { order: 5; }
-/* Above the filters even while a header holds the top layer down. */
-.sp-history.sp-column .sp-entry {
-  position: sticky;
-  bottom: calc(var(--panel-gap, 0px) + var(--sp-foot) + var(--space-3));
-  z-index: 1;
-  border-radius: calc(var(--size-l) / 2 + 2px);
-  box-shadow: 0 0 0 var(--space-3) hsl(var(--surface));
-}
 
 /* The header's popout: a box of a fixed height, so the list has room to scroll. */
 .sp-box {
@@ -1628,19 +1567,6 @@ html.reduce-motion .tag-input.is-stale {
   animation-timeline: scroll(self block);
   animation-range: 0 var(--fade-size);
 }
-/* Stuck, nothing holds the panel down: the list needs no room to reach
-   its end from under the filters (where scroll-state queries work). */
-/* Room at the list's end, inside what it scrolls (padding would size the
-   box): enough to scroll the last rows out from under the filters. */
-.sp-column .sp-scroll::after {
-  content: '';
-  display: block;
-  height: var(--panel-lift, 0px);
-}
-@container scroll-state(stuck: top) {
-  .sp-scroll::after { height: 0 !important; }
-}
-.sp-column .sp-stuck .sp-scroll::after { height: 0; }
 @keyframes sp-fade-end { from { --fade-end: var(--fade-size); } }
 
 .sp-heading { margin: 0 0 var(--space-2); padding-inline: var(--inset-m); }
@@ -1740,23 +1666,12 @@ html.reduce-motion .tag-input.is-stale {
   padding-block-start: var(--space-3);
   border-block-start: 1px solid hsl(var(--line));
 }
-/* The bottom layer: on the window's bottom, over the top layer's foot. */
-.sp-column .sp-filters {
-  position: sticky;
-  top: calc(100dvh - var(--panel-gap, 0px) - var(--sp-foot));
-  bottom: var(--panel-gap, 0px);
-  z-index: 2;
-  max-height: calc(var(--panel-full, 100dvh) / 2);
-  margin-block-start: calc(var(--sp-foot) * -1);
-  padding: var(--space-3) 1.25rem 1.25rem;
-  border-radius: 0 0 var(--radius-m) var(--radius-m);
-  background: hsl(var(--surface));
-}
+.sp-column .sp-filters { position: relative; }
 /* The list's bottom fade, on the filters' edge, gone at the list's end. */
 .sp-column .sp-filters::before {
   content: '';
   position: absolute;
-  inset-inline: 0;
+  inset-inline: -1.25rem;
   bottom: calc(100% + 1px);
   height: 3rem;
   background: linear-gradient(to bottom, hsl(var(--surface) / 0%), hsl(var(--surface)));

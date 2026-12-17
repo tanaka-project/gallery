@@ -13,7 +13,6 @@
   --panel-top: calc(var(--header-bottom) + var(--header-overhang));
   --panel-gap: 0.5rem;
   --panel-full: calc(100dvh - var(--panel-top) - var(--panel-gap));
-  --panel-lift: 0px;
 }
 /* Until one appearance control serves every grid, the grid's floats over it. */
 .gallery-appearance-float {
