@@ -84,6 +84,12 @@ Home Screen and Android that pinch changes grid density or stage zoom
 without scaling the page. Pull down to dismiss at fit, then repeat while
 zoomed and confirm that the image pans instead.
 
+Tooltips follow keyboard focus only. Safari counts focus that a tap moved
+(a card focusing its close button) as visible, so `appTooltip.vue` shows no
+tip on focus after a touch or pen press until a key is pressed. Simulated
+WebKit draws no `backdrop-filter`, so glass looks clear there; judge glass
+on a device.
+
 ## Selects on iOS
 
 **Observed (physical iPhone):** a `<select>` keeps focus after its picker

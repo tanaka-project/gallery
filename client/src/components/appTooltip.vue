@@ -86,12 +86,19 @@ useEventListener(window, 'pointerover', event => {
 useEventListener(window, 'pointerout', event => {
   if (event.pointerType === 'mouse' && target(event.target) !== target(event.relatedTarget)) hide()
 }, true)
+// Focus a tap moved (a card that focuses its close button on opening)
+// shows no tip: Safari counts that focus as visible, yet nobody is reading
+// tips with a finger. A key pressed since brings them back.
+let touched = false
 useEventListener(window, 'focusin', event => {
   const el = target(event.target)
-  if (el?.matches(':focus-visible')) show(el)
+  if (el?.matches(':focus-visible') && !touched) show(el)
 }, true)
 useEventListener(window, 'focusout', hide, true)
-useEventListener(window, 'pointerdown', hide, true)
+useEventListener(window, 'pointerdown', event => {
+  touched = event.pointerType === 'touch' || event.pointerType === 'pen'
+  hide()
+}, true)
 useEventListener(window, 'click', event => {
   const el = target(event.target)
   if (el?.hasAttribute('data-tip-feedback')) {
@@ -100,6 +107,7 @@ useEventListener(window, 'click', event => {
   } else hide()
 }, true)
 useEventListener(window, 'keydown', event => {
+  touched = false
   if (event.key === 'Escape') hide()
 }, true)
 useEventListener(window, 'scroll', hide, { capture: true, passive: true })
