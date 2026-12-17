@@ -36,6 +36,9 @@ trackpad focal point. Keep its slot reserved and preserve the order. On
 release glide to that slot, allowing longer for greater distances. Reduced
 motion settles immediately. Page boundaries still limit scroll.
 Check a long pinch in both directions deep in the results on touch and trackpad.
+Start over a small, hover-enlarged edge tile and cross a column threshold
+immediately. The picture should ease out of its hover zoom around the original
+pivot while the link follows the pinch.
 Apply the latest preview once per frame, render and anchor from the same
 placement, and save the shared size only on release.
 

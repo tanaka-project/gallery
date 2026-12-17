@@ -89,6 +89,9 @@ const zoom = computed(() => {
 interface Box { x: number; y: number; width: number; height: number }
 const floating = ref<ReturnType<typeof captureAnchor>>()
 const glide = ref<{ from: Map<string, Box>; start: number; duration: number; returning?: string; returnTime: number }>()
+// A rebase can move the slot to an edge column mid-transition. Keep the
+// original hover pivot until the picture has finished settling.
+const liftedOrigin = ref('50%')
 const liftedKey = computed(() => floating.value?.key ?? glide.value?.returning)
 const clock = ref(0)
 // The grid keeps its height while the count moves, so a shorter layout does
@@ -432,7 +435,7 @@ function position(tile: Tile) {
     height: height + 'px',
     '--tile-x': x + 'px',
     '--tile-y': y - layout.value.origin + 'px',
-    '--tile-lift-origin': liftOrigin(tile),
+    '--tile-lift-origin': liftedKey.value === tileKey(tile) ? liftedOrigin.value : liftOrigin(tile),
     // The picture frame takes the transition name, not the link, so the
     // post view grows from the lifted size the tile is drawn at.
     '--tile-transition-name': handsOver(tile) ? 'tanaka-post-image' : undefined
@@ -549,7 +552,13 @@ function previewColumns(count: number) {
   if (previewFrame) return
   previewFrame = requestAnimationFrame(() => {
     previewFrame = 0
-    if (resizeAnchor?.pinched) floating.value = { ...resizeAnchor }
+    if (resizeAnchor?.pinched) {
+      if (liftedKey.value !== resizeAnchor.key) {
+        const tile = tileByKey.value.get(resizeAnchor.key)
+        if (tile) liftedOrigin.value = liftOrigin(tile)
+      }
+      floating.value = { ...resizeAnchor }
+    }
     liveColumns.value = pendingColumns
     pendingColumns = undefined
     checkRebase()
@@ -1205,8 +1214,10 @@ function describe(tile: Tile) {
   --tile-shadow: 0 0 #0000;
 }
 
-/* Script draws every frame while the count moves and settles. */
-.post-masonry.is-live > .tile-item > :deep(.post-tile), .post-masonry.is-live > .tile-item > :deep(.post-tile .post-frame),
+/* Script positions the link and overlay. Leave the picture frame's own
+   hover transition running so the lifted tile eases out of its zoom. */
+.post-masonry.is-live > .tile-item > :deep(.post-tile),
+.post-masonry.is-live > .tile-item:not(.is-lifted) > :deep(.post-tile .post-frame),
 .post-masonry.is-live > .tile-item > .tile-overlay {
   transition: none;
 }
