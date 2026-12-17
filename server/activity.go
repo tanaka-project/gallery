@@ -413,24 +413,31 @@ func removeActivity(r *web.Request) *web.Response {
 	}
 	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
 	var input struct {
-		Visit string  `json:"visit"`
-		IDs   []int64 `json:"ids"`
-		Clear string  `json:"clear"`
+		Visits []string `json:"visits"`
+		IDs    []int64  `json:"ids"`
+		Clear  string   `json:"clear"`
 	}
 	if r.JSONInto(&input) != nil {
 		return problem(http.StatusBadRequest, "Choose history to remove.")
 	}
 	selection := input.Clear == "" && len(input.IDs) > 0 && len(input.IDs) <= 100
 	clearKind := (input.Clear == "search" || input.Clear == "post") && len(input.IDs) == 0
-	if (input.Visit == "" && !selection && !clearKind) || (input.Visit != "" && (len(input.IDs) > 0 || input.Clear != "")) {
+	visits := len(input.Visits) > 0
+	if visits && (len(input.Visits) > 100 || len(input.IDs) > 0 || input.Clear != "") || !visits && !selection && !clearKind {
 		return problem(http.StatusBadRequest, "Choose history to remove.")
 	}
 	ids, _ := json.Marshal(input.IDs)
 	where := "payload in (select payload from gallery_activity where user_id = a.user_id and id in (select jsonb_array_elements_text(?::jsonb)::bigint))"
 	arg := string(ids)
-	if input.Visit != "" {
-		where = "visit = ?"
-		arg = input.Visit
+	if visits {
+		for _, visit := range input.Visits {
+			if visit == "" {
+				return problem(http.StatusBadRequest, "Choose history to remove.")
+			}
+		}
+		list, _ := json.Marshal(input.Visits)
+		where = "visit in (select jsonb_array_elements_text(?::jsonb))"
+		arg = string(list)
 	} else if input.Clear != "" {
 		where = "kind = ?"
 		arg = input.Clear

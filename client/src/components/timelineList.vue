@@ -37,12 +37,18 @@ function arrange(ratios: number[]) {
       // Stop on the side of the row break closest to the requested height.
       if (tiles.length && (square.value ? tiles.length >= columns :
         (room + gap) / sum + room / (sum + ratio) < 2 * height.value)) break
-      tiles.push({ id, ratio, before: sum })
+      tiles.push({ id, ratio, before: sum, origin: '50%' })
       sum += ratio
       start++
     }
     const fit = (available - gap * (tiles.length - 1)) / sum
     const size = square.value ? side : start === count ? Math.min(height.value, fit) : fit
+    // A lifted tile grows inward from the strip's edges, as in the gallery.
+    tiles.forEach((tile, j) => {
+      const first = j === 0
+      const last = (tile.before + tile.ratio) * size + j * gap >= available - 1
+      tile.origin = first === last ? '50%' : first ? '0%' : '100%'
+    })
     rows.push({ tiles, size })
   }
   return rows
@@ -127,7 +133,7 @@ watch([beside, square], async () => {
         <div v-if="items[i].ratios.length" :ref="el => { if (i === firstMedia) firstStrip = el as HTMLElement }" class="strip" :style="{ '--gap': gap + 'px' }">
           <div v-for="(row, r) in group.visible" :key="r" class="preview-row" :style="{ height: row.size + 'px' }">
             <div v-for="(tile, j) in row.tiles" :data-motion-key="`${i}-${tile.id}`" :key="tile.id" class="preview-tile" :style="{ left: (tile.before * row.size + j * gap) + 'px', width: tile.ratio * row.size + 'px' }">
-              <slot name="tile" :index="i" :position="tile.id" :size="row.size" :ratio="tile.ratio" />
+              <slot name="tile" :index="i" :position="tile.id" :size="row.size" :ratio="tile.ratio" :origin="tile.origin" />
             </div>
           </div>
           <button v-if="group.more" :data-motion-key="`more-${i}`" class="button button-quiet button-s button-hang" :aria-expanded="expanded.has(group.key)" @click="expanded.has(group.key) ? expanded.delete(group.key) : expanded.add(group.key)">
@@ -149,7 +155,8 @@ h2 { margin: var(--space-5) 0; }
 article {
   position: relative;
   padding: 0 0 var(--space-6) var(--rail);
-  margin-inline-start: var(--space-2);
+  /* The gutter before the rail holds a visit's actions (recentTimeline). */
+  margin-inline-start: calc(var(--size-m) + var(--space-2) + var(--space-3) / 2);
   border-inline-start: 1px solid hsl(var(--line));
   display: grid;
   gap: var(--space-3);
@@ -166,9 +173,6 @@ article {
   background: var(--primary-gradient);
 }
 .beside article { grid-template-columns: min(26%, 21rem) minmax(0, 1fr); }
-/* Above the pictures the context keeps the side column's width, so its row
-   and the row's actions stay with the text. */
-.timeline:not(.beside) .context { max-width: 21rem; }
 .context { min-width: 0; position: relative; line-height: 1.5; }
 .preview-row { position: relative; }
 .strip { display: flex; gap: var(--gap); flex-direction: column; min-width: 0; }
@@ -184,5 +188,6 @@ article {
 }
 @media (max-width: 700px) {
   .timeline { --rail: var(--space-4); }
+  article { margin-inline-start: var(--space-2); }
 }
 </style>

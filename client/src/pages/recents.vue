@@ -37,6 +37,7 @@ const restored = ref(false)
 const busy = ref(false)
 const editing = ref(false)
 const selected = ref(new Set<number>())
+const selectedVisits = ref(new Set<string>())
 const { size, square, gap, mobile } = useGalleryLayout()
 const compact = computed(() => mobile?.value ?? false)
 const showPosts = computed(() => section.value === 'Posts' || (!compact.value && section.value === 'Searches'))
@@ -111,7 +112,7 @@ const groups = computed(() => {
 })
 
 type Scope = 'search' | 'post'
-type Removal = { visit: string } | { ids: number[] } | { clear: Scope }
+type Removal = { visits: string[] } | { ids: number[] } | { clear: Scope }
 const confirmation = ref<HTMLDialogElement>()
 const pending = ref<Removal>()
 const undo = ref<{ token: string; count: number }>()
@@ -125,6 +126,7 @@ function dismiss() {
 }
 function finish() {
   selected.value.clear()
+  selectedVisits.value.clear()
   editing.value = false
   confirmation.value?.close()
   pending.value = undefined
@@ -136,9 +138,24 @@ const visible = computed(() => [
   ...(showSearches.value ? activity.value?.searches ?? [] : []),
   ...(showPosts.value ? activity.value?.posts ?? [] : [])
 ])
-const all = computed(() => visible.value.length > 0 && visible.value.every(item => selected.value.has(item.id)))
+const timelineShown = computed(() => section.value === 'Timeline')
+const selectedCount = computed(() => timelineShown.value ? selectedVisits.value.size : selected.value.size)
+const selectable = computed(() => timelineShown.value ? visits.value.length : visible.value.length)
+const all = computed(() => timelineShown.value
+  ? visits.value.length > 0 && visits.value.every(v => selectedVisits.value.has(v.visit))
+  : visible.value.length > 0 && visible.value.every(item => selected.value.has(item.id)))
+function toggleVisit(visit: string) {
+  if (!selectedVisits.value.delete(visit)) selectedVisits.value.add(visit)
+}
 function toggleAll() {
   const remove = all.value
+  if (timelineShown.value) {
+    for (const { visit } of visits.value) {
+      if (remove) selectedVisits.value.delete(visit)
+      else selectedVisits.value.add(visit)
+    }
+    return
+  }
   for (const item of visible.value) {
     if (remove) selected.value.delete(item.id)
     else selected.value.add(item.id)
@@ -151,7 +168,7 @@ function confirmRemoval(action: Removal) {
 const question = computed(() => {
   const action = pending.value
   if (!action) return ''
-  if ('visit' in action) return 'Remove this visit and its viewed posts?'
+  if ('visits' in action) return action.visits.length === 1 ? 'Remove this visit and its viewed posts?' : 'Remove ' + action.visits.length + ' visits and their viewed posts?'
   if ('ids' in action) return action.ids.length === 1 ? 'Remove this item from history?' : 'Remove ' + action.ids.length + ' from history?'
   return action.clear === 'post' ? 'Clear all viewed posts?' : 'Clear all searches?'
 })
@@ -223,7 +240,7 @@ async function change(action: Removal | { token: string } | { pin: Activity['sea
       return
     }
     const restoring = 'token' in action
-    if (!restoring && !('visit' in action)) {
+    if (!restoring && !('visits' in action)) {
       // Hide immediately. A fresh response fills the window from older history.
       const keep = (entry: { id: number; kind: Scope }) =>
         'clear' in action ? action.clear !== entry.kind : !action.ids.includes(entry.id)
@@ -236,7 +253,7 @@ async function change(action: Removal | { token: string } | { pin: Activity['sea
     finish()
     ui.historyVersion++
     if (!restoring) {
-      if ('visit' in action) visits.value = visits.value.filter(v => v.visit !== action.visit)
+      if ('visits' in action) visits.value = visits.value.filter(v => !action.visits.includes(v.visit))
       else visits.value = []
       undo.value = result
     } else {
@@ -254,6 +271,10 @@ async function change(action: Removal | { token: string } | { pin: Activity['sea
   }
 }
 function removeSelected() {
+  if (timelineShown.value) {
+    if (selectedVisits.value.size) confirmRemoval({ visits: [...selectedVisits.value] })
+    return
+  }
   const ids = [...selected.value]
   if (ids.length) confirmRemoval({ ids })
 }
@@ -327,7 +348,7 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
     <p v-else-if="!activity" class="loading-state loading-state-initial" role="status"><Loader /> Loading your activity…</p>
     <div v-if="activity" class="recents">
       <section v-if="section === 'Timeline'">
-        <RecentTimeline :visits :posts :now :editing :busy @remove="visit => confirmRemoval({ visit })"
+        <RecentTimeline :visits :posts :now :editing :busy :selected="selectedVisits" @select="toggleVisit"
           @pin="pin => change({ pin })" @remove-search="id => confirmRemoval({ ids: [id] })" />
         <p v-if="paging" class="loading-state" role="status"><Loader /> Loading visits…</p>
         <div v-else-if="more" class="loading-state"><button class="button" @click="refreshVisits(true)">Load earlier visits</button></div>
@@ -382,15 +403,15 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
       </section>
     </div>
 
-    <div v-if="notice || (editing && section !== 'Timeline') || undo || restored" class="history-bar popover glass-rim">
+    <div v-if="notice || editing || undo || restored" class="history-bar popover glass-rim">
       <template v-if="notice">
         <span role="alert">{{ notice }}</span>
         <button class="button button-s" @click="notice = ''">Dismiss</button>
       </template>
-      <template v-else-if="editing && section !== 'Timeline'">
-        <button class="button button-quiet button-m" :disabled="busy || !visible.length" @click="toggleAll">{{ all ? 'Deselect all' : 'Select all' }}</button>
-        <span role="status">{{ selected.size }} selected</span>
-        <button class="button button-quiet button-danger button-m" :disabled="busy || !selected.size" @click="removeSelected">Remove</button>
+      <template v-else-if="editing">
+        <button class="button button-quiet button-m" :disabled="busy || !selectable" @click="toggleAll">{{ all ? 'Deselect all' : 'Select all' }}</button>
+        <span role="status">{{ selectedCount }} selected</span>
+        <button class="button button-quiet button-danger button-m" :disabled="busy || !selectedCount" @click="removeSelected">Remove</button>
       </template>
       <HistoryMeter v-if="compact && !editing && !notice && ui.meterShift" :shift="ui.meterShift" />
       <template v-if="!editing && !notice && undo">

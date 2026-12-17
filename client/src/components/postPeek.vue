@@ -91,7 +91,9 @@ function anchorRect(element: HTMLElement, source: PeekTarget['source']) {
   const frame = element.querySelector('.post-frame')
   const box = element.getBoundingClientRect()
   if (!frame) return box
-  const lifted = source !== 'touch' && (element.matches(':focus-visible') || (matchMedia('(hover: hover)').matches && element.matches(':hover')))
+  // The grid's link is the anchor; elsewhere (the Recents timeline) a
+  // wrapper is, with the focusable link inside it.
+  const lifted = source !== 'touch' && (element.matches(':focus-visible, :has(:focus-visible)') || (matchMedia('(hover: hover)').matches && element.matches(':hover')))
   if (!lifted) return frame.getBoundingClientRect()
   const style = getComputedStyle(element)
   const amount = parseFloat(style.getPropertyValue('--tile-lift-amount')) || 0

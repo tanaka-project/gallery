@@ -335,7 +335,7 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 		}
 	}
 	call(anonymous, "GET", path, "", http.StatusUnauthorized)
-	call(second, "POST", remove, fmt.Sprintf(`{"visit":%q}`, merged["visit"]), http.StatusConflict)
+	call(second, "POST", remove, fmt.Sprintf(`{"visits":[%q]}`, merged["visit"]), http.StatusConflict)
 	earlier := call(first, "GET", path+"?offset=20", "", http.StatusOK)
 	if len(visits) != 20 || len(earlier["visits"].([]any)) == 0 {
 		t.Fatal("timeline pages did not contain complete visits")
@@ -351,11 +351,23 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 		}
 	}
 	call(first, "POST", undo, fmt.Sprintf(`{"token":%q}`, flat["token"]), http.StatusOK)
-	removed := call(first, "POST", remove, fmt.Sprintf(`{"visit":%q}`, merged["visit"]), http.StatusOK)
+	removed := call(first, "POST", remove, fmt.Sprintf(`{"visits":[%q]}`, merged["visit"]), http.StatusOK)
 	if head := call(first, "GET", path, "", http.StatusOK)["visits"].([]any)[0].(map[string]any); head["visit"] != draft["visit"] {
 		t.Fatal("visit removal")
 	}
 	call(first, "POST", undo, fmt.Sprintf(`{"token":%q}`, removed["token"]), http.StatusOK)
+	// Several visits go in one removal, and one Undo brings them all back.
+	both := call(first, "POST", remove, fmt.Sprintf(`{"visits":[%q,%q]}`, merged["visit"], draft["visit"]), http.StatusOK)
+	for _, item := range call(first, "GET", path, "", http.StatusOK)["visits"].([]any)[:1] {
+		if v := item.(map[string]any)["visit"]; v == merged["visit"] || v == draft["visit"] {
+			t.Fatal("visits removal left a visit")
+		}
+	}
+	call(first, "POST", undo, fmt.Sprintf(`{"token":%q}`, both["token"]), http.StatusOK)
+	if head := call(first, "GET", path, "", http.StatusOK)["visits"].([]any)[0].(map[string]any); head["visit"] != merged["visit"] {
+		t.Fatal("visits undo")
+	}
+	call(first, "POST", remove, `{"visits":["a"],"ids":[1]}`, http.StatusBadRequest)
 	if changed := call(first, "POST", activityPath, searchBody("sealed", merged["id"]), http.StatusOK); changed["id"] == merged["id"] {
 		t.Fatal("post did not seal search")
 	}

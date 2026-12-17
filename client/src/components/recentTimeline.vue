@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, watch } from 'vue'
+import { computed, nextTick, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWindowSize } from '@vueuse/core'
 import { galleryLink, poolLink } from '@/modules/boards'
@@ -17,11 +17,12 @@ const props = defineProps<{
   visits: Visit[]
   posts: Record<string, Picture>
   editing: boolean
+  selected: Set<string>
   busy: boolean
   now: Date
 }>()
 defineEmits<{
-  remove: [visit: string]
+  select: [visit: string]
   pin: [search: NonNullable<Visit['search']>]
   removeSearch: [id: number]
 }>()
@@ -44,6 +45,8 @@ function destination(v: Visit) {
     case 'direct': return first && activityPostLink(first)
   }
 }
+const uid = useId()
+const checkId = (index: number) => `${uid}-visit-${index}`
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
 const items = computed(() => {
   const today = new Date(props.now)
@@ -93,40 +96,49 @@ async function openPost(event: MouseEvent, index: number, position: number) {
 <template>
   <TimelineList :items :beside="!narrowTimeline && timelineLayout === 'Side by side'" :height="timelineHeight" :square="timelineSquare">
     <template #context="{ index }">
-      <!-- The visit's head is one row: its time, what was open and the
-           remove button light together and hang into the margin, so the
-           text lines up with the rail's dot. -->
+      <!-- The visit's head is one row: its time and what was open light
+           together and hang into the margin, so the text lines up with the
+           rail's dot. Its actions (the search's menu, the checkbox while
+           editing) sit across the rail on a wide screen and end the row on
+           the phone. -->
       <ul v-if="visits[index].search" class="visit-head">
-        <RecentSearch class="visit-row" timeline :search="visits[index].search!" :now="now.getTime()" :editing :busy :selected="false"
+        <RecentSearch class="visit-row" timeline :check-id="checkId(index)" :search="visits[index].search!" :now="now.getTime()"
+          :editing :busy :selected="false"
           @pin="$emit('pin', visits[index].search!)" @remove="$emit('removeSearch', visits[index].search!.id)">
           <template #lead><span class="list-meta"><time :datetime="visits[index].at">{{ items[index].time }}</time></span></template>
-          <template #end><button v-if="editing" class="button button-danger button-quiet button-icon button-m" aria-label="Remove visit"
-            data-tip="Remove visit" :disabled="busy" @click="$emit('remove', items[index].key)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7" /></svg>
-          </button></template>
+          <template #end>
+            <input :id="checkId(index)" type="checkbox" :checked="selected.has(items[index].key)" :disabled="busy"
+              @change="$emit('select', items[index].key)">
+          </template>
         </RecentSearch>
       </ul>
       <div v-else class="visit-head">
         <div class="list-row visit-row">
-          <button v-if="!editing && visits[index].source === 'recents'" class="list-main" @click="historyView = 'Posts'">
+          <label v-if="editing" class="list-main" :for="checkId(index)">
+            <span class="list-meta"><time :datetime="visits[index].at">{{ items[index].time }}</time> {{ items[index].board }}</span>
+            <span class="list-title">{{ visits[index].source === 'recents' ? 'Recents' : items[index].title }}</span>
+          </label>
+          <button v-else-if="visits[index].source === 'recents'" type="button" class="list-main" @click="historyView = 'Posts'">
             <span class="list-meta"><time :datetime="visits[index].at">{{ items[index].time }}</time> {{ items[index].board }}</span>
             <span class="list-title">Recents</span>
           </button>
-          <component :is="editing || !items[index].link ? 'span' : 'RouterLink'" v-else class="list-main" :to="editing ? undefined : items[index].link">
+          <component :is="items[index].link ? 'RouterLink' : 'span'" v-else class="list-main" :to="items[index].link">
             <span class="list-meta"><time :datetime="visits[index].at">{{ items[index].time }}</time> {{ items[index].board }}</span>
             <span class="list-title">{{ items[index].title }}</span>
           </component>
-          <button v-if="editing" class="button button-danger button-quiet button-icon button-m" aria-label="Remove visit"
-            data-tip="Remove visit" :disabled="busy" @click="$emit('remove', items[index].key)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7" /></svg>
-          </button>
+          <span v-if="editing" class="row-actions">
+            <input :id="checkId(index)" type="checkbox" :checked="selected.has(items[index].key)" :disabled="busy"
+              @change="$emit('select', items[index].key)">
+          </span>
         </div>
       </div>
     </template>
-    <template #tile="{ index, position, size, ratio }">
+    <template #tile="{ index, position, size, ratio, origin }">
       <template v-for="tile in [items[index].tiles[position]]" :key="tile.key">
+        <!-- The gallery's lift (--tile-lift-*), which the peek card also
+             reads to stand clear of the grown picture. -->
         <div v-if="tile.post" v-post-peek="{ board: tile.item.board, id: tile.item.postId, post: tile.post, labelBoard: true }"
-          class="frame" :style="{ '--lift': tileLift(size * Math.max(1, ratio), width) }">
+          class="frame" :style="{ '--tile-lift-amount': tileLift(size * Math.max(1, ratio), width), '--tile-lift-origin': origin }">
           <Post class="picture" :data="tile.post" :crop="timelineSquare" :fidelity="Fidelity.Sample"
             :style="{ '--tile-transition-name': activePostTransition === tile.post.id && galleryHandoff?.tileKey === tile.key ? 'tanaka-post-image' : undefined }"
             :censor="{ ratings: shownBlurredRatings }" :to="tile.location" :navigate="(event: MouseEvent) => openPost(event, index, position)" />
@@ -147,17 +159,41 @@ button.list-main { border: 0; background: none; font: inherit; text-align: start
 .list-meta { display: flex; flex-wrap: wrap; column-gap: var(--space-2); overflow-wrap: anywhere; }
 time { color: hsl(var(--neutral-light)); font-variant-numeric: tabular-nums; }
 .list-title { white-space: normal; overflow-wrap: anywhere; }
-.button svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.frame, .picture, .missing { width: 100%; height: 100%; border-radius: inherit; }
-.frame { --lift-active: 0; }
-.frame:has(:focus-visible) { --lift-active: var(--lift); }
-@media (hover: hover) {
-  .frame:hover { --lift-active: var(--lift); }
+.visit-row :deep(.row-actions) {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-m);
+  min-height: var(--size-m);
 }
-.picture {
-  --tile-rise: calc(-4px * var(--lift-active));
-  --tile-scale: calc(1 + .75 * var(--lift-active));
-  --tile-shadow: 0 calc(1.4rem * var(--lift-active)) calc(2.2rem * var(--lift-active)) calc(-1rem * var(--lift-active)) hsl(226deg 40% 3% / 85%);
+/* Across the rail: the actions' middle on the line of the dot's middle, the
+   rail's gutter (timelineList) wide enough for a size-m control. */
+@media (min-width: 701px) {
+  .visit-row :deep(.row-actions) {
+    position: absolute;
+    top: 0;
+    inset-inline-start: calc(0.75rem - var(--rail) - var(--space-3) / 2 - var(--space-2) - var(--size-m));
+  }
+}
+.frame, .picture, .missing { width: 100%; height: 100%; border-radius: inherit; }
+.frame {
+  --tile-frame: inset 0 0 0 1px hsl(0deg 0% 100% / 9%);
+  --tile-lift: -4px;
+  --tile-lift-scale: 1.75;
+  --tile-lift-shadow: hsl(226deg 40% 3% / 85%);
+}
+.frame:has(:focus-visible) {
+  --tile-rise: calc(var(--tile-lift) * var(--tile-lift-amount, 0));
+  --tile-scale: calc(1 + (var(--tile-lift-scale) - 1) * var(--tile-lift-amount, 0));
+}
+@media (hover: hover) {
+  .frame:hover {
+    --tile-rise: calc(var(--tile-lift) * var(--tile-lift-amount, 0));
+    --tile-scale: calc(1 + (var(--tile-lift-scale) - 1) * var(--tile-lift-amount, 0));
+    --tile-shadow: 0 calc(1.4rem * var(--tile-lift-amount, 0)) calc(2.2rem * var(--tile-lift-amount, 0))
+      calc(-1rem * var(--tile-lift-amount, 0)) var(--tile-lift-shadow);
+  }
 }
 .missing { display: grid; place-items: center; background: hsl(var(--surface)); overflow-wrap: anywhere; }
 </style>

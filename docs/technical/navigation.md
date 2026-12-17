@@ -51,8 +51,12 @@ separate tabs. All views share the same page width. Remember the view for the ta
 separate scroll positions. The gallery pill on Timeline controls its own
 continuous 64–600px target row height and Justified/Square shape. Above 700px its
 popout also chooses Side by side or Full width. The last row stays left
-aligned. Kitchen and Recents use the same timeline layout and animation.
-Timeline uses the shared Post renderer, grid lift curve and post peek card.
+aligned. Timeline uses the shared Post renderer, the grid's lift
+(`--tile-lift-*`, which the peek card reads to clear the grown picture) and
+the post peek card. A visit's head is one hanging core row with its time.
+Above 700px its actions (the search menu, the checkbox while editing) sit
+in a gutter across the rail and the context takes the full width when not
+side by side; on the phone they end the row.
 Respect reduced motion. Check the phone dock remains the sole navigation
 on Searches even though that view has no gallery pill.
 
@@ -88,13 +92,16 @@ album or pool a post came from. Each accepted write flashes
 the desktop Recents charge for 0.9 s subject to the motion and lighting
 settings.
 
-Edit on Timeline removes one visit. Posts and Searches remove every
+Edit on Timeline selects whole visits with checkboxes, and POST
+/activity/remove takes up to 100 of them as `visits`, with one Undo for all.
+Posts and Searches remove every
 occurrence of the selected items across visits. Removing searches leaves
 viewed posts intact and vice versa. Select all covers displayed records,
 while clearing a kind includes entries beyond the latest 50. POST
 /activity/remove only affects the signed-in account's history. Keep pins,
 albums, favorites and the synced library separate. Search actions in both
-Timeline and Searches retain the top-layer popover, Edit search and pin controls.
+Timeline and Searches are a PopMenu (a sheet on the phone, also opened by a
+sideways swipe on the row) with pin, Edit search and remove.
 
 Undo is available for ten seconds. POST /activity/undo consumes a one-use
 token scoped to the account. The process keeps only its latest snapshot
