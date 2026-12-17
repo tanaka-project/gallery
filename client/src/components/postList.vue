@@ -86,7 +86,9 @@ const zoom = computed(() => {
   return { scale: (width.value - props.gap * (live - 1)) / live / current, ...(focal.value ?? centre()) }
 })
 interface Box { x: number; y: number; width: number; height: number }
-const glide = ref<{ from: Map<string, Box>; start: number; duration: number }>()
+const floating = ref<ReturnType<typeof captureAnchor>>()
+const glide = ref<{ from: Map<string, Box>; start: number; duration: number; returning?: string; returnTime: number }>()
+const liftedKey = computed(() => floating.value?.key ?? glide.value?.returning)
 const clock = ref(0)
 // The grid keeps its height while the count moves, so a shorter layout does
 // not cut the page under the reader and pull the scroll position with it.
@@ -138,7 +140,8 @@ const tiles = computed(() => {
   }
   const anchor = activePostTransition.value === undefined ? undefined : tileByKey.value.get(galleryHandoff.value?.tileKey ?? String(activePostTransition.value))
   const retained = focused.value === undefined ? undefined : layout.value.tiles[focused.value]
-  for (const tile of [anchor, retained]) if (tile && !screen.includes(tile)) screen.push(tile)
+  const lifted = liftedKey.value ? tileByKey.value.get(liftedKey.value) : undefined
+  for (const tile of [anchor, retained, lifted]) if (tile && !screen.includes(tile)) screen.push(tile)
   return screen.sort((a, b) => a.index - b.index)
 })
 
@@ -246,6 +249,7 @@ function deactivateGrid() {
   cancelPreview()
   previewSize.value = undefined
   resizeAnchor = undefined
+  floating.value = undefined
   liveColumns.value = undefined
   focal.value = undefined
   glide.value = undefined
@@ -390,10 +394,22 @@ function scaledBox(tile: Tile, scaled: { scale: number; x: number; y: number }):
 }
 function place(tile: Tile): Box {
   const target = zoom.value ? scaledBox(tile, zoom.value) : { x: tile.left, y: tile.top, width: tile.width, height: tile.height }
-  const from = glide.value?.from.get(tileKey(tile))
-  if (!glide.value || !from) return target
-  const progress = Math.min(1, Math.max(0, (clock.value - glide.value.start) / glide.value.duration))
-  const eased = 1 - (1 - progress) ** 3
+  const key = tileKey(tile)
+  const grip = floating.value
+  // Only move the painted box. Its masonry slot stays reserved, and the
+  // held picture follows the fingers even while neighbours are gliding.
+  if (grip && grip.key === key) {
+    target.x = grip.x - grip.across * target.width
+    target.y = grip.screenY + viewport.value.top - grip.within * target.height
+    return target
+  }
+  const motion = glide.value
+  const from = motion?.from.get(key)
+  if (!motion || !from) return target
+  const returning = motion.returning === key
+  const duration = returning ? motion.returnTime : motion.duration
+  const progress = Math.min(1, Math.max(0, (clock.value - motion.start) / duration))
+  const eased = returning ? progress ** 2 * (3 - 2 * progress) : 1 - (1 - progress) ** 3
   const mix = (a: number, b: number) => a + (b - a) * eased
   return { x: mix(from.x, target.x), y: mix(from.y, target.y), width: mix(from.width, target.width), height: mix(from.height, target.height) }
 }
@@ -467,7 +483,15 @@ function movePinch(event: TouchEvent) {
   const { distance } = fingerDistance(event.touches)
   const scale = distance / pinch.distance
   if (pinch.vertical) reshape(scale)
-  else follow(pinch.columns / scale)
+  else {
+    if (!resizeAnchor) resizeAnchor = captureAnchor()
+    const rect = grid.value?.getBoundingClientRect()
+    if (resizeAnchor && rect) {
+      resizeAnchor.x = (event.touches[0].clientX + event.touches[1].clientX) / 2 - rect.left
+      resizeAnchor.screenY = (event.touches[0].clientY + event.touches[1].clientY) / 2
+    }
+    follow(pinch.columns / scale)
+  }
 }
 
 function endPinch(event: TouchEvent) {
@@ -524,6 +548,7 @@ function previewColumns(count: number) {
   if (previewFrame) return
   previewFrame = requestAnimationFrame(() => {
     previewFrame = 0
+    if (resizeAnchor?.pinched) floating.value = { ...resizeAnchor }
     liveColumns.value = pendingColumns
     pendingColumns = undefined
     checkRebase()
@@ -531,14 +556,19 @@ function previewColumns(count: number) {
 }
 
 let glideFrame = 0
-function startGlide(from: Map<string, Box>, duration: number) {
+function startGlide(from: Map<string, Box>, duration: number, returning?: string) {
   cancelAnimationFrame(glideFrame)
   const start = performance.now()
-  glide.value = { from, start, duration }
+  // Give a long trip across the grid more time without slowing neighbours.
+  const box = returning && from.get(returning)
+  const slot = returning && tileByKey.value.get(returning)
+  const distance = box && slot ? Math.hypot(box.x - slot.left, box.y - slot.top) : 0
+  const returnTime = returning ? 300 + Math.min(240, distance * 0.35) : duration
+  glide.value = { from, start, duration, returning, returnTime }
   clock.value = start
   const step = (now: number) => {
     clock.value = now
-    if (now - start < duration) glideFrame = requestAnimationFrame(step)
+    if (now - start < returnTime) glideFrame = requestAnimationFrame(step)
     else {
       glide.value = undefined
       queueMeasure()
@@ -599,7 +629,8 @@ function captureAnchor() {
 
   const within = Math.max(0, Math.min(1, (scaled.y - focalBox.y) / focalBox.height || 0))
   const screenY = grid.value.getBoundingClientRect().top + focalBox.y + within * focalBox.height
-  return { key: focalKey, within, screenY, x: scaled.x }
+  const across = Math.max(0, Math.min(1, (scaled.x - focalBox.x) / focalBox.width || 0))
+  return { key: focalKey, within, across, screenY, x: scaled.x, pinched: fingers }
 }
 
 async function settleTo(count: number, continuing = false) {
@@ -614,11 +645,13 @@ async function settleTo(count: number, continuing = false) {
   resizeAnchor = continuing ? anchor : undefined
   const boxes = new Map(tiles.value.map(tile => [tileKey(tile), place(tile)]))
   const gridTop = grid.value?.getBoundingClientRect().top ?? -viewport.value.top
+  const returning = continuing ? undefined : floating.value?.key
   const oldHeight = layout.value.height
   anchored = nextSize !== layoutSize.value
   rebasing = true
   previewSize.value = nextSize
   if (!continuing) {
+    floating.value = undefined
     focal.value = undefined
     liveColumns.value = undefined
     size.value = nextSize
@@ -633,7 +666,7 @@ async function settleTo(count: number, continuing = false) {
   for (const box of boxes.values()) box.y += shift
   clearTimeout(releaseTimer)
   held.value = Math.max(held.value, oldHeight, nextLayout.height + Math.max(0, shift))
-  if (!reduceMotion()) startGlide(boxes, continuing ? 200 : 280)
+  if (!reduceMotion()) startGlide(boxes, continuing ? 200 : 280, returning)
   await nextTick()
   if (started !== generation || activeGrid.value !== resizeGrid) return
   anchored = false
@@ -1042,6 +1075,7 @@ function describe(tile: Tile) {
       v-for="tile in tiles"
       :key="tileKey(tile)"
       class="tile-item"
+      :class="{ 'is-lifted': liftedKey === tileKey(tile) }"
       role="listitem"
       :aria-posinset="tile.index + 1"
       :aria-setsize="complete ? layout.tiles.length : -1"
@@ -1142,6 +1176,14 @@ function describe(tile: Tile) {
 .post-masonry.is-live {
   overflow: clip;
 }
+
+.post-masonry.is-live > .tile-item.is-lifted > :deep(.post-tile) {
+  z-index: 2;
+  --tile-rise: 0px;
+  --tile-scale: 1;
+  --tile-shadow: 0 0.8rem 1.6rem -0.4rem var(--tile-lift-shadow, hsl(226deg 40% 3% / 65%));
+}
+.post-masonry.is-live > .tile-item.is-lifted > .tile-overlay { z-index: 3; }
 
 /* The tile handing over to the post view keeps its lift but drops the
    shadow, which the snapshot would otherwise carry into the box. */

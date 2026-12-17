@@ -30,9 +30,11 @@ top edge below the header. Pinch anchors the point under the fingers.
 On Favorites, zoom from eight columns to one and back at the top. The
 first tile should remain at the top.
 
-Capture the post key, fractional height and screen Y once per gesture. Use
-that point through reversals, even when a different post glides under the
-pointer. The column can change horizontally and page boundaries limit scroll.
+Capture the post key and fractional point once per gesture. During a pinch
+float the same tile and overlay above the grid at the touch midpoint or
+trackpad focal point. Keep its slot reserved and preserve the order. On
+release glide to that slot, allowing longer for greater distances. Reduced
+motion settles immediately. Page boundaries still limit scroll.
 Check a long pinch in both directions deep in the results on touch and trackpad.
 Apply the latest preview once per frame, render and anchor from the same
 placement, and save the shared size only on release.
