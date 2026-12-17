@@ -51,9 +51,13 @@ const atStart = computed(() => props.start || (props.entries[0]?.page ?? 1) <= 1
 // Keep the cached page's last placement without rebuilding it on every
 // shared size change. Rejoin the current settings when it comes back.
 const suspended = ref(false)
+// A gesture owns its intermediate layouts. Only release updates the shared
+// preference. The computed size stays equal when the parent echoes it back.
+const previewSize = ref<number>()
+const layoutSize = computed(() => previewSize.value ?? size.value)
 const layout = computed<ReturnType<typeof masonry>>((previous) => {
   if (suspended.value && previous) return previous
-  const next = masonry(props.entries, width.value, size.value, props.gap, square.value, tileKey, placement, atStart.value)
+  const next = masonry(props.entries, width.value, layoutSize.value, props.gap, square.value, tileKey, placement, atStart.value)
   placement = next.placement
   return next
 })
@@ -185,7 +189,11 @@ const resizeGrid = {
   width: () => width.value,
   length: () => props.entries.length,
   live: () => liveColumns.value,
-  preview: (value: number | undefined) => { liveColumns.value = value },
+  preview(value: number | undefined) {
+    if (value !== undefined) previewColumns(value)
+    // Returning to the original slider step skips Vue's model setter.
+    else if (resizeAnchor || previewFrame || liveColumns.value !== undefined) void settleTo(columnCount.value)
+  },
   settle: settleTo
 }
 let generation = 0
@@ -235,6 +243,9 @@ function deactivateGrid() {
   trackpad = undefined
   gesture = undefined
   skipTap = 0
+  cancelPreview()
+  previewSize.value = undefined
+  resizeAnchor = undefined
   liveColumns.value = undefined
   focal.value = undefined
   glide.value = undefined
@@ -475,11 +486,11 @@ function follow(columns: number) {
   const { min, max } = columnLimits()
   // Past the ends the grid gives a little and springs back.
   const soft = columns < min ? min - (min - columns) * 0.25 : columns > max ? max + (columns - max) * 0.25 : columns
-  liveColumns.value = Math.max(min - 0.3, Math.min(max + 0.3, soft))
+  previewColumns(Math.max(min - 0.3, Math.min(max + 0.3, soft)))
 }
 // A third of a column toward the next count is enough to reach it.
 function release(from: number) {
-  const live = liveColumns.value
+  const live = pendingColumns ?? liveColumns.value
   if (live === undefined) {
     focal.value = undefined
     return
@@ -500,13 +511,24 @@ function checkRebase() {
   const target = Math.max(min, Math.min(max, Math.round(live)))
   if (target !== base && Math.abs(live - base) > 0.65) void settleTo(target, true)
 }
-watch(liveColumns, (value) => {
-  if (value !== undefined) return checkRebase()
-  // A drag can end on the count already selected by the last rebase.
-  // Vue then skips the model setter, so finish the preview here too.
-  focal.value = undefined
-  if (enabled && !glide.value && held.value && !rebasing) releaseHeight()
-})
+let previewFrame = 0
+let pendingColumns: number | undefined
+function cancelPreview() {
+  cancelAnimationFrame(previewFrame)
+  previewFrame = 0
+  pendingColumns = undefined
+}
+function previewColumns(count: number) {
+  if (!resizeAnchor) resizeAnchor = captureAnchor()
+  pendingColumns = count
+  if (previewFrame) return
+  previewFrame = requestAnimationFrame(() => {
+    previewFrame = 0
+    liveColumns.value = pendingColumns
+    pendingColumns = undefined
+    checkRebase()
+  })
+}
 
 let glideFrame = 0
 function startGlide(from: Map<string, Box>, duration: number) {
@@ -552,23 +574,15 @@ watch(() => Boolean(zoom.value || glide.value || held.value), (busy) => {
   document.documentElement.style.overflowAnchor = busy ? 'none' : ''
 })
 
-async function settleTo(count: number, continuing = false) {
-  if (!enabled || activeGrid.value !== resizeGrid) return
-  const started = generation
-  if (!width.value) measure()
-  const { min, max } = columnLimits()
-  const target = Math.max(min, Math.min(max, count))
-  const scaled = zoom.value ?? { scale: 1, ...centre() }
-  const fingers = focal.value !== undefined
+// Keep one post and the same fractional point on it through every column
+// change, even when a glide moves another picture under the pointer.
+let resizeAnchor: ReturnType<typeof captureAnchor>
+function captureAnchor() {
   const drawn = tiles.value
-  if (!continuing) focal.value = undefined
-  if (!drawn.length || !width.value) {
-    size.value = sizeForColumns(width.value, props.gap, target)
-    if (!continuing) liveColumns.value = undefined
-    return
-  }
-  // Where each tile is on screen now, in the grid's own coordinates.
-  const boxes = new Map(drawn.map((tile) => [tileKey(tile), { ...place(tile) }]))
+  if (!drawn.length || !grid.value) return
+  const fingers = focal.value !== undefined
+  const scaled = focal.value ?? centre()
+  const boxes = new Map(drawn.map(tile => [tileKey(tile), place(tile)]))
   const distance = ([, b]: [string, Box]) =>
     Math.hypot(b.x + b.width / 2 - scaled.x, b.y + b.height / 2 - scaled.y) -
     (scaled.x >= b.x && scaled.x <= b.x + b.width && scaled.y >= b.y && scaled.y <= b.y + b.height ? 1e6 : 0)
@@ -583,33 +597,51 @@ async function settleTo(count: number, continuing = false) {
   }
   const [focalKey, focalBox] = fingers ? nearest() : reading()
 
-  // The size model reaches this grid only after the parent renders, so the
-  // anchor comes from the layout the new size will produce.
-  const nextSize = sizeForColumns(width.value, props.gap, target)
-  const nextLayout = masonry(props.entries, width.value, nextSize, props.gap, square.value, tileKey, placement, atStart.value)
-  const next = nextLayout.tiles.find((tile) => tileKey(tile) === focalKey)
-  // The spot under the fingers keeps its place on screen: the same point of
-  // the focal tile, in the new layout, comes to rest under them. While the
-  // gesture goes on it becomes the point the new layout scales around.
   const within = Math.max(0, Math.min(1, (scaled.y - focalBox.y) / focalBox.height || 0))
-  const spot = next ? next.top + within * next.height : scaled.y
-  const shift = spot - scaled.y
-  if (continuing) focal.value = { x: scaled.x, y: spot }
+  const screenY = grid.value.getBoundingClientRect().top + focalBox.y + within * focalBox.height
+  return { key: focalKey, within, screenY, x: scaled.x }
+}
+
+async function settleTo(count: number, continuing = false) {
+  if (!enabled || activeGrid.value !== resizeGrid) return
+  const started = generation
+  if (!width.value) measure()
+  cancelPreview()
+  const { min, max } = columnLimits()
+  const target = Math.max(min, Math.min(max, count))
+  const nextSize = sizeForColumns(width.value, props.gap, target)
+  const anchor = resizeAnchor && tileByKey.value.has(resizeAnchor.key) ? resizeAnchor : captureAnchor()
+  resizeAnchor = continuing ? anchor : undefined
+  const boxes = new Map(tiles.value.map(tile => [tileKey(tile), place(tile)]))
+  const gridTop = grid.value?.getBoundingClientRect().top ?? -viewport.value.top
+  const oldHeight = layout.value.height
+  anchored = nextSize !== layoutSize.value
+  rebasing = true
+  previewSize.value = nextSize
+  if (!continuing) {
+    focal.value = undefined
+    liveColumns.value = undefined
+    size.value = nextSize
+  }
+  // Read the same computed placement the renderer will use. Measure the
+  // shift against the original screen coordinate to avoid accumulating error.
+  const nextLayout = layout.value
+  const next = anchor && tileByKey.value.get(anchor.key)
+  const spot = anchor && next ? next.top + anchor.within * next.height : 0
+  const shift = anchor && next ? Math.max(-window.scrollY, gridTop + spot - anchor.screenY) : 0
+  if (continuing && anchor && next) focal.value = { x: anchor.x, y: spot }
   for (const box of boxes.values()) box.y += shift
   clearTimeout(releaseTimer)
-  held.value = Math.max(held.value, layout.value.height, nextLayout.height + Math.max(0, shift))
-  anchored = nextSize !== size.value
-  rebasing = true
-  size.value = nextSize
-  if (!continuing) liveColumns.value = undefined
+  held.value = Math.max(held.value, oldHeight, nextLayout.height + Math.max(0, shift))
   if (!reduceMotion()) startGlide(boxes, continuing ? 200 : 280)
   await nextTick()
   if (started !== generation || activeGrid.value !== resizeGrid) return
   anchored = false
   rebasing = false
-  window.scrollBy(0, shift)
+  if (!continuing) previewSize.value = undefined
+  window.scrollBy({ top: shift, behavior: 'instant' })
   if (reduceMotion() && !continuing) releaseHeight()
-  viewport.value = { ...viewport.value, top: viewport.value.top + shift }
+  viewport.value = { ...viewport.value, top: shift - gridTop }
   queueMeasure()
   checkRebase()
 }
@@ -651,7 +683,7 @@ useEventListener(window, 'wheel', (event: WheelEvent) => {
     reshape(trackpad.shape)
     if (trackpad.shape > 1.18 || trackpad.shape < 0.85) trackpad.shape = 1
   } else {
-    follow((liveColumns.value ?? trackpad.from) * Math.exp(delta / 200))
+    follow((pendingColumns ?? liveColumns.value ?? trackpad.from) * Math.exp(delta / 200))
   }
   // Wheel events have no end, so a short pause stands for lifting the fingers.
   clearTimeout(trackpadTimer)

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { useRoute } from 'vue-router'
-import { useGalleryLayout } from '@/modules/galleryLayout'
+import { liveColumns, useGalleryLayout } from '@/modules/galleryLayout'
 import { blurredRatings, revealBlurred } from '@/modules/preferences'
 import { ratingOptions } from '@/modules/searchQuery'
 import { keyCaps, shortcut } from '@/modules/shortcuts'
@@ -15,6 +15,7 @@ import { useUiStore } from '@/stores/ui'
 // so the pill keeps its width. On the phone a corner button shows the tiles,
 // an eye while everything shows, and a chevron toward its popout.
 const { square, columns, range, setColumns, mobile } = useGalleryLayout()
+const shownColumns = computed(() => Math.max(1, Math.round(liveColumns.value ?? columns.value)))
 const uiState = useUiStore()
 const route = useRoute()
 const open = ref(false)
@@ -29,7 +30,7 @@ const label = computed(() => {
   const blurred = blurredRatings.value.length
   const blur = revealBlurred.value && blurred ? 'showing everything for now'
     : blurred ? `${blurred} blurred ${blurred === 1 ? 'rating' : 'ratings'}` : 'nothing blurred'
-  return `Gallery appearance: ${columns.value} per row, ${square.value ? 'square' : 'original'} previews, ${blur}`
+  return `Gallery appearance: ${shownColumns.value} per row, ${square.value ? 'square' : 'original'} previews, ${blur}`
 })
 const revealing = computed(() => revealBlurred.value && blurredRatings.value.length > 0)
 
@@ -69,7 +70,7 @@ watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
       :aria-label="label"
       @click="open = !open"
     >
-      <span class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': columns > 9 }" aria-hidden="true">{{ columns }}</span>
+      <span class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': shownColumns > 9 }" aria-hidden="true">{{ shownColumns }}</span>
       <span class="options-eye" aria-hidden="true"><span><RatingStateIcon state="on" /></span></span>
       <!-- Points up to the popout above; the shared rule turns it while open. -->
       <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
@@ -86,7 +87,7 @@ watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
       @click="open = !open"
       @wheel.prevent="onWheel"
     >
-      <span class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': columns > 9 }" aria-hidden="true">{{ columns }}</span>
+      <span class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': shownColumns > 9 }" aria-hidden="true">{{ shownColumns }}</span>
       <span class="options-divider" aria-hidden="true" />
       <!-- Both states share one cell, so the pill keeps its width. -->
       <span class="options-status" aria-hidden="true">

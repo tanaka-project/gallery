@@ -30,6 +30,13 @@ top edge below the header. Pinch anchors the point under the fingers.
 On Favorites, zoom from eight columns to one and back at the top. The
 first tile should remain at the top.
 
+Capture the post key, fractional height and screen Y once per gesture. Use
+that point through reversals, even when a different post glides under the
+pointer. The column can change horizontally and page boundaries limit scroll.
+Check a long pinch in both directions deep in the results on touch and trackpad.
+Apply the latest preview once per frame, render and anchor from the same
+placement, and save the shared size only on release.
+
 Only the visible grid handles resize previews and scroll compensation. Cached
 grids keep their placement until reactivation. The slider and grid share the
 same limits, including short results. After release the fill springs visually
