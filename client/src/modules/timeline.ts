@@ -7,6 +7,8 @@ export const historyView = useSessionStorage<typeof historyViews[number]>('tanak
 export const timelineSquare = useSessionStorage('tanaka-timeline-square', false)
 export const timelineLayout = useSessionStorage('tanaka-timeline-layout', 'Side by side')
 export const narrowTimeline = useMediaQuery('(max-width: 700px)')
+// Thumbnail height in pixels, for the appearance slider and the wheel.
+export const timelineHeightRange = { min: 64, max: 600 }
 const desktopHeight = useSessionStorage('tanaka-timeline-height', 138)
 const mobileHeight = useSessionStorage('tanaka-timeline-mobile-height', 138)
 export const timelineHeight = computed({

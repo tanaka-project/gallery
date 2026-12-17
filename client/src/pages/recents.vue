@@ -318,8 +318,8 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
       <h1 class="visually-hidden">Recents</h1>
       <PreferenceChoice v-if="compact" v-model="section" label="History" :options="historyViews" />
       <PreferenceChoice v-else v-model="desktopView" label="History" :options="['Timeline', 'Posts & Searches']" />
-      <button v-if="activity && (editing || (section === 'Timeline' ? visits.length : visible.length))" class="button button-m"
-        :aria-pressed="editing" :disabled="busy" @click="editing ? finish() : editing = true">{{ editing ? 'Done' : 'Edit' }}</button>
+      <button v-if="activity && (editing || (section === 'Timeline' ? visits.length : visible.length))" class="button"
+        :class="compact ? 'button-s' : 'button-m'" :aria-pressed="editing" :disabled="busy" @click="editing ? finish() : editing = true">{{ editing ? 'Done' : 'Edit' }}</button>
     </header>
     <p v-if="error" class="notice notice-error" role="alert">
       {{ error }} <button class="button button-m" @click="refresh()">Try again</button>
@@ -330,7 +330,7 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
         <RecentTimeline :visits :posts :now :editing :busy @remove="visit => confirmRemoval({ visit })"
           @pin="pin => change({ pin })" @remove-search="id => confirmRemoval({ ids: [id] })" />
         <p v-if="paging" class="loading-state" role="status"><Loader /> Loading visits…</p>
-        <button v-else-if="more" class="button button-m" @click="refreshVisits(true)">Load earlier visits</button>
+        <div v-else-if="more" class="loading-state"><button class="button" @click="refreshVisits(true)">Load earlier visits</button></div>
         <p v-else-if="!visits.length && !error" class="notice">New visits will appear here.</p>
       </section>
       <section v-if="showSearches" class="recent-searches" aria-labelledby="recent-searches">
@@ -476,13 +476,11 @@ dialog p { color: hsl(var(--text-muted)); }
   .recent-searches .section-head:not(:has(button)) { height: 0; margin: 0; }
   .editing { padding-bottom: 12rem; }
 }
+/* On the phone the views take the row and Edit ends it, both at their own
+   sizes rather than squeezed into a centred layout. */
 @media (max-width: 600px) {
-  .page-header { grid-template-columns: 3rem minmax(0, 1fr) 3rem; gap: var(--space-2); }
-  .page-header :deep(.segmented) { width: 100%; }
-  .page-header > .button { width: 100%; padding-inline: 0; font-size: var(--type-control-s); }
-}
-@media (max-width: 360px) {
-  .page-header { gap: var(--space-1); }
-  .page-header :deep(.segmented button) { padding-inline: 0; font-size: var(--type-meta); }
+  .page-header { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+  .page-header :deep(.segmented) { grid-column: 1; width: 100%; }
+  .page-header > .button { grid-column: 2; }
 }
 </style>

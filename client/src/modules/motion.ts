@@ -23,6 +23,11 @@ export function cssEase(name: '--ease-out-soft' | '--ease-spring'): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease-out'
 }
 
+// A duration token in milliseconds, for the Web Animations API.
+export function cssDuration(name: '--dur-snap' | '--dur-glide' | '--dur-spring'): number {
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0
+}
+
 export function easeOutElastic(amplitude = 1, period = 0.5) {
   const a = Math.min(Math.max(amplitude, 1), 10)
   const p = Math.min(Math.max(period, 0.1), 2)

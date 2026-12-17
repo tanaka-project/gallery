@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { useRoute } from 'vue-router'
-import { useTimelineMode, timelineHeight, timelineSquare } from '@/modules/timeline'
+import { useTimelineMode, timelineHeight, timelineHeightRange, timelineSquare } from '@/modules/timeline'
 import { liveColumns, useGalleryLayout } from '@/modules/galleryLayout'
 import { blurredRatings, revealBlurred } from '@/modules/preferences'
 import { ratingOptions } from '@/modules/searchQuery'
@@ -41,7 +41,8 @@ const revealing = computed(() => revealBlurred.value && blurredRatings.value.len
 let wheel = 0
 function onWheel(event: WheelEvent) {
   if (timeline.value) {
-    timelineHeight.value = Math.max(64, Math.min(600, timelineHeight.value - event.deltaY / 4))
+    const { min, max } = timelineHeightRange
+    timelineHeight.value = Math.max(min, Math.min(max, timelineHeight.value - event.deltaY / 4))
     return
   }
   wheel += event.deltaY

@@ -93,23 +93,34 @@ async function openPost(event: MouseEvent, index: number, position: number) {
 <template>
   <TimelineList :items :beside="!narrowTimeline && timelineLayout === 'Side by side'" :height="timelineHeight" :square="timelineSquare">
     <template #context="{ index }">
-      <div class="visit-head">
-        <div class="meta">
-          <time :datetime="visits[index].at">{{ items[index].time }}</time> {{ items[index].board }}
+      <!-- The visit's head is one row: its time, what was open and the
+           remove button light together and hang into the margin, so the
+           text lines up with the rail's dot. -->
+      <ul v-if="visits[index].search" class="visit-head">
+        <RecentSearch class="visit-row" timeline :search="visits[index].search!" :now="now.getTime()" :editing :busy :selected="false"
+          @pin="$emit('pin', visits[index].search!)" @remove="$emit('removeSearch', visits[index].search!.id)">
+          <template #lead><span class="list-meta"><time :datetime="visits[index].at">{{ items[index].time }}</time></span></template>
+          <template #end><button v-if="editing" class="button button-danger button-quiet button-icon button-m" aria-label="Remove visit"
+            data-tip="Remove visit" :disabled="busy" @click="$emit('remove', items[index].key)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7" /></svg>
+          </button></template>
+        </RecentSearch>
+      </ul>
+      <div v-else class="visit-head">
+        <div class="list-row visit-row">
+          <button v-if="!editing && visits[index].source === 'recents'" class="list-main" @click="historyView = 'Posts'">
+            <span class="list-meta"><time :datetime="visits[index].at">{{ items[index].time }}</time> {{ items[index].board }}</span>
+            <span class="list-title">Recents</span>
+          </button>
+          <component :is="editing || !items[index].link ? 'span' : 'RouterLink'" v-else class="list-main" :to="editing ? undefined : items[index].link">
+            <span class="list-meta"><time :datetime="visits[index].at">{{ items[index].time }}</time> {{ items[index].board }}</span>
+            <span class="list-title">{{ items[index].title }}</span>
+          </component>
+          <button v-if="editing" class="button button-danger button-quiet button-icon button-m" aria-label="Remove visit"
+            data-tip="Remove visit" :disabled="busy" @click="$emit('remove', items[index].key)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7" /></svg>
+          </button>
         </div>
-        <ul v-if="visits[index].search" class="visit-search">
-          <RecentSearch timeline :search="visits[index].search!" :now="now.getTime()" :editing :busy :selected="false"
-            @pin="$emit('pin', visits[index].search!)" @remove="$emit('removeSearch', visits[index].search!.id)" />
-        </ul>
-        <RouterLink v-else-if="items[index].link" :to="items[index].link!" class="query">
-          <strong>{{ items[index].title }}</strong>
-        </RouterLink>
-        <button v-else-if="visits[index].source === 'recents'" class="query" @click="historyView = 'Posts'"><strong>Recents</strong></button>
-        <strong v-else>{{ items[index].title }}</strong>
-        <button v-if="editing" class="button button-danger button-quiet button-icon button-m"
-          aria-label="Remove visit" data-tip="Remove visit" :disabled="busy" @click="$emit('remove', items[index].key)">
-          <span aria-hidden="true" />
-        </button>
       </div>
     </template>
     <template #tile="{ index, position, size, ratio }">
@@ -127,27 +138,16 @@ async function openPost(event: MouseEvent, index: number, position: number) {
 </template>
 
 <style scoped>
-.visit-search { padding: 0; margin: 0; }
-.meta { display: flex; align-items: center; flex-wrap: wrap; overflow-wrap: anywhere; gap: var(--space-1); font-size: var(--type-meta); color: hsl(var(--text-muted)); }
-time { font-variant-numeric: tabular-nums; margin-right: var(--space-2); color: hsl(var(--link)); }
-.visit-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-}
-.visit-head > :not(button.button) { grid-column: 1; }
-.visit-head > .button { grid-column: 2; grid-row: 1 / 3; }
-.visit-head > .button span {
-  width: var(--size-xs);
-  height: var(--size-xs);
-  background: currentColor;
-  -webkit-mask: url('@/assets/search/remove.svg') center / contain no-repeat;
-  mask: url('@/assets/search/remove.svg') center / contain no-repeat;
-}
-.query { display: block; }
-button.query { text-align: left; background: transparent; padding: 0; border: 0; cursor: pointer; }
-.query { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
-.query:hover { color: hsl(var(--link)); }
+.visit-head { margin: 0; padding: 0; list-style: none; }
+/* The row hangs into the margin by its padding, so its text keeps the line
+   of the context column (design system: a quiet control beside text hangs). */
+.visit-row { margin-block-start: calc(-1 * var(--space-2)); margin-inline-start: -0.75rem; padding-inline-end: 0.75rem; gap: var(--space-2); }
+.visit-row > .list-main { padding-block: var(--space-2); padding-inline-end: 0; }
+button.list-main { border: 0; background: none; font: inherit; text-align: start; }
+.list-meta { display: flex; flex-wrap: wrap; column-gap: var(--space-2); overflow-wrap: anywhere; }
+time { color: hsl(var(--neutral-light)); font-variant-numeric: tabular-nums; }
+.list-title { white-space: normal; overflow-wrap: anywhere; }
+.button svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .frame, .picture, .missing { width: 100%; height: 100%; border-radius: inherit; }
 .frame { --lift-active: 0; }
 .frame:has(:focus-visible) { --lift-active: var(--lift); }

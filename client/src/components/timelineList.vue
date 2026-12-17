@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, toRefs, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { reduceMotion } from '@/modules/interfaceSettings'
+import { cssDuration, cssEase } from '@/modules/motion'
 
 const props = defineProps<{
   items: { key: string; day: string; ratios: number[] }[]
@@ -75,7 +76,7 @@ watch([beside, square], async () => {
   width.value = firstStrip.value.getBoundingClientRect().width
   await nextTick()
   if (!timeline.value) return
-  const easing = getComputedStyle(timeline.value).getPropertyValue('--ease-out-soft').trim()
+  const easing = cssEase('--ease-out-soft')
   const after = measure()
   // A collapsed visit may now fit fewer posts. Fade the old crops in
   // place without reserving space or including them in the next measure.
@@ -90,7 +91,7 @@ watch([beside, square], async () => {
       width: rect.width + 'px', height: rect.height + 'px', pointerEvents: 'none'
     })
     timeline.value.append(ghost)
-    const fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing, fill: 'forwards' })
+    const fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: cssDuration('--dur-snap'), easing, fill: 'forwards' })
     moving.add(fade)
     fade.onfinish = fade.oncancel = () => {
       ghost.remove()
@@ -108,7 +109,7 @@ watch([beside, square], async () => {
       },
       { transform: 'none' }
     ] : [{ opacity: 0 }, { opacity: 1 }]
-    const move = el.animate(frames, { duration: 360, easing })
+    const move = el.animate(frames, { duration: cssDuration('--dur-glide'), easing })
     moving.add(move)
     move.onfinish = () => moving.delete(move)
   }
@@ -118,7 +119,7 @@ watch([beside, square], async () => {
 <template>
   <div ref="timeline" class="timeline" :class="{ beside }">
     <template v-for="(group, i) in groups" :key="group.key">
-      <h2 v-if="group.day !== groups[i - 1]?.day" class="grad-type" :data-motion-key="`day-${i}`">{{ group.day }}</h2>
+      <h2 v-if="group.day !== groups[i - 1]?.day" class="section-title grad-type" :data-motion-key="`day-${i}`">{{ group.day }}</h2>
       <article :data-visit="group.key">
         <div class="context" :data-motion-key="`visit-${i}`">
           <slot name="context" :index="i" />
@@ -129,7 +130,7 @@ watch([beside, square], async () => {
               <slot name="tile" :index="i" :position="tile.id" :size="row.size" :ratio="tile.ratio" />
             </div>
           </div>
-          <button v-if="group.more" :data-motion-key="`more-${i}`" class="button button-quiet button-m" :aria-expanded="expanded.has(group.key)" @click="expanded.has(group.key) ? expanded.delete(group.key) : expanded.add(group.key)">
+          <button v-if="group.more" :data-motion-key="`more-${i}`" class="button button-quiet button-s button-hang" :aria-expanded="expanded.has(group.key)" @click="expanded.has(group.key) ? expanded.delete(group.key) : expanded.add(group.key)">
             {{ group.hidden ? '+' + group.hidden + ' more' : 'Show less' }}
           </button>
         </div>
@@ -148,8 +149,8 @@ h2 { margin: var(--space-5) 0; }
 article {
   position: relative;
   padding: 0 0 var(--space-6) var(--rail);
-  margin-left: var(--space-2);
-  border-left: 1px solid hsl(var(--line));
+  margin-inline-start: var(--space-2);
+  border-inline-start: 1px solid hsl(var(--line));
   display: grid;
   gap: var(--space-3);
 }
@@ -157,7 +158,7 @@ article {
   content: '';
   position: absolute;
   top: var(--space-1);
-  left: calc(-1 * var(--rail));
+  inset-inline-start: calc(-1 * var(--rail));
   transform: translateX(-50%);
   width: var(--space-3);
   height: var(--space-3);
@@ -165,6 +166,9 @@ article {
   background: var(--primary-gradient);
 }
 .beside article { grid-template-columns: min(26%, 21rem) minmax(0, 1fr); }
+/* Above the pictures the context keeps the side column's width, so its row
+   and the row's actions stay with the text. */
+.timeline:not(.beside) .context { max-width: 21rem; }
 .context { min-width: 0; position: relative; line-height: 1.5; }
 .preview-row { position: relative; }
 .strip { display: flex; gap: var(--gap); flex-direction: column; min-width: 0; }

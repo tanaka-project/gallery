@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
-import { useTimelineMode, timelineHeight, timelineSquare, timelineLayout, narrowTimeline } from '@/modules/timeline'
+import { useTimelineMode, timelineHeight, timelineHeightRange, timelineSquare, timelineLayout, narrowTimeline } from '@/modules/timeline'
 import { liveColumns, useGalleryLayout } from '@/modules/galleryLayout'
 import { blurredRatings, revealBlurred } from '@/modules/preferences'
 import { postPeekEnabled } from '@/modules/postPeek'
@@ -48,13 +48,17 @@ const revealCaps = computed(() => {
 <template>
   <div class="gallery-appearance">
     <template v-if="!poolPreviews">
-      <PreferenceChoice v-if="timeline && !narrowTimeline" v-model="timelineLayout" label="Timeline layout" :options="['Side by side', 'Full width']" />
+      <div v-if="timeline && !narrowTimeline" class="appearance-size">
+        <span class="appearance-title" aria-hidden="true">Layout</span>
+        <PreferenceChoice v-model="timelineLayout" label="Layout" :options="['Side by side', 'Full width']" />
+      </div>
       <div class="appearance-size">
         <div class="appearance-head">
           <span :id="`${id}-size`" class="appearance-title">Thumbnails</span>
           <span v-if="!timeline" class="appearance-count" aria-hidden="true">{{ valueText }}</span>
         </div>
-        <RangeSlider v-if="timeline" v-model="timelineHeight" continuous :min="64" :max="600" :labelledby="`${id}-size`" />
+        <RangeSlider v-if="timeline" v-model="timelineHeight" continuous :min="timelineHeightRange.min" :max="timelineHeightRange.max"
+          :labelledby="`${id}-size`" :value-text="`${Math.round(timelineHeight)} pixels tall`" />
         <RangeSlider v-else
           v-model="settled"
           :max="Math.max(1, steps)"
