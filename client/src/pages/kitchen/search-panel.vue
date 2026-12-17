@@ -5,7 +5,7 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import SearchPanelPrototype from '@/devtools/searchPanelPrototype.vue'
 import { matches, matchesCriteria, postsFor, scopes, type Criterion, type FakePost } from '@/devtools/searchPanelData'
 import type { SearchRating } from '@/modules/searchQuery'
@@ -56,6 +56,43 @@ function simulateReading() {
 }
 onBeforeUnmount(() => clearInterval(timer))
 
+// An optional header over the grid and the panel (an album's, say). It
+// pushes both down; the panel starts under it with its bottom on the
+// window's, and grows as the page scrolls until it sticks under the app
+// header. CSS grows it on the page's scroll timeline, over the distance the
+// header lifts it (--ks-lift, measured here); without scroll timelines, the
+// scroll handler sets its height instead, a frame late.
+const header = ref(false)
+const column = ref<HTMLElement>()
+const results = ref<HTMLElement>()
+const timeline = CSS.supports('animation-timeline: scroll()')
+let frame = 0
+function fitColumn() {
+  cancelAnimationFrame(frame)
+  frame = requestAnimationFrame(() => {
+    const element = column.value
+    if (!element || !results.value) return
+    const stuck = parseFloat(getComputedStyle(element).top) || 0
+    const lift = header.value ? Math.max(0, results.value.getBoundingClientRect().top + window.scrollY - stuck) : 0
+    element.style.setProperty('--ks-lift', `${lift}px`)
+    if (!timeline) element.style.height = `${window.innerHeight - element.getBoundingClientRect().top - 8}px`
+  })
+}
+const observer = new ResizeObserver(fitColumn)
+onMounted(() => {
+  if (!timeline) window.addEventListener('scroll', fitColumn, { passive: true })
+  window.addEventListener('resize', fitColumn)
+  if (results.value) observer.observe(results.value)
+  fitColumn()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', fitColumn)
+  window.removeEventListener('resize', fitColumn)
+  observer.disconnect()
+  cancelAnimationFrame(frame)
+})
+watch([header, mobile], () => void nextTick(fitColumn))
+
 // The phone sheet: a modal dialog tall enough for the list above the field.
 const sheet = ref<HTMLDialogElement>()
 const panel = ref<InstanceType<typeof SearchPanelPrototype>>()
@@ -83,7 +120,15 @@ function backdropClose(event: MouseEvent) {
 <template>
   <section class="kitchen-search gallery">
     <h1 class="visually-hidden">Search panel prototype</h1>
-    <aside v-if="!mobile" class="ks-column">
+    <header v-if="header" class="ks-header">
+      <div class="ks-cover" aria-hidden="true" />
+      <div>
+        <h2>Mixed picks</h2>
+        <p>{{ library.length }} posts · shared with 2 people</p>
+      </div>
+      <button type="button" class="button button-m">Share</button>
+    </header>
+    <aside v-if="!mobile" ref="column" class="ks-column">
       <SearchPanelPrototype
         v-model:scope="scope"
         v-model:terms="terms"
@@ -94,9 +139,10 @@ function backdropClose(event: MouseEvent) {
         :reading="reading"
       />
     </aside>
-    <div class="ks-results">
+    <div ref="results" class="ks-results">
       <div class="ks-bar">
         <p><strong>{{ found.length }}</strong> {{ noun }} · prototype on fake data</p>
+        <button type="button" class="button button-m" :aria-pressed="header" @click="header = !header">Header</button>
         <button type="button" class="button button-m" :disabled="Boolean(reading)" @click="simulateReading">Simulate tag reading</button>
         <button v-if="mobile" type="button" class="button button-m button-primary" @click="openSheet">Open search</button>
       </div>
@@ -149,13 +195,51 @@ function backdropClose(event: MouseEvent) {
     align-self: start;
     top: calc(var(--header-bottom) + var(--header-overhang));
     box-sizing: border-box;
-    height: calc(100dvh - var(--header-bottom) - var(--header-overhang) - 0.5rem);
+    --ks-full: calc(100dvh - var(--header-bottom) - var(--header-overhang) - 0.5rem);
+    height: var(--ks-full);
     padding: 1.25rem;
     border-radius: var(--radius-m);
     background: hsl(var(--surface));
     /* A window too short for the panel scrolls the column rather than crushing the list. */
     overflow-y: auto;
   }
+}
+
+.ks-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-block-end: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+  background: hsl(var(--surface));
+}
+.ks-header h2 { margin: 0; font-size: 1.6rem; }
+.ks-header p { margin: var(--space-1) 0 0; color: hsl(var(--text-muted)); font-size: var(--type-meta); }
+.ks-header .button { margin-inline-start: auto; }
+.ks-cover {
+  flex: none;
+  width: 7rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius-s);
+  background: linear-gradient(160deg, hsl(330 55% 55%), hsl(260 45% 25%));
+}
+
+/* From wherever its top is to the window's bottom: shorter by the header's
+   lift at the top of the page, full once it sticks. */
+@supports (animation-timeline: scroll()) {
+  @media (min-width: 1025px) {
+    .ks-column {
+      animation: ks-grow linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 max(1px, var(--ks-lift, 0px));
+    }
+  }
+}
+@keyframes ks-grow {
+  from { height: calc(var(--ks-full) - var(--ks-lift, 0px)); }
+  to { height: var(--ks-full); }
 }
 
 .ks-bar {
