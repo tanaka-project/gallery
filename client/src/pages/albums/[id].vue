@@ -134,13 +134,47 @@ useShortcuts({
   }
 }, { when: () => route.name === 'album' })
 
-function remove(item: AlbumItem) {
-  return change(async (active, address) => {
-    await enqueueAlbumItem(Number(albumId.value), item.board, item.postId, false)
-    active.items = active.items.filter((row) => albumItemKey(row) !== albumItemKey(item))
-    if (found.value) found.value = found.value.filter((row) => albumItemKey(row) !== albumItemKey(item))
+// Editing: posts are chosen in the grid, whose tiles neither open nor lift,
+// and removed together from the bar at the foot.
+const editing = ref(false)
+const selected = ref(new Set<string>())
+const grid = ref<{ choosable: string[] }>()
+const confirmation = ref<HTMLDialogElement>()
+const choosable = computed(() => grid.value?.choosable ?? [])
+const all = computed(() => choosable.value.length > 0 && choosable.value.every((key) => selected.value.has(key)))
+
+function finish() {
+  selected.value.clear()
+  editing.value = false
+  confirmation.value?.close()
+}
+function toggle(key: string) {
+  if (!selected.value.delete(key)) selected.value.add(key)
+}
+function toggleAll() {
+  const clear = all.value
+  for (const key of choosable.value) {
+    if (clear) selected.value.delete(key)
+    else selected.value.add(key)
+  }
+}
+function removeSelected() {
+  if (selected.value.size > 1) confirmation.value?.showModal()
+  else void remove()
+}
+function remove() {
+  const keys = new Set(selected.value)
+  return change(async (active) => {
+    for (const item of active.items.filter((row) => keys.has(albumItemKey(row)))) {
+      await enqueueAlbumItem(Number(albumId.value), item.board, item.postId, false)
+    }
+    active.items = active.items.filter((row) => !keys.has(albumItemKey(row)))
+    if (found.value) found.value = found.value.filter((row) => !keys.has(albumItemKey(row)))
+    finish()
   })
 }
+watch(albumId, finish)
+onDeactivated(finish)
 
 // The search panel offers the album shown as its scope.
 watch(album, (shown) => { if (shown) openAlbum.value = { id: shown.id, title: shown.title } }, { immediate: true })
@@ -210,7 +244,7 @@ watch(() => tagIndex.running, (running, was) => { if (was && !running && showing
 <template>
   <!-- As the gallery: the search panel, named after the album, in a column
        on the desktop; on the phone the pill opens it. -->
-  <article :class="mobile ? 'page page-wide' : 'gallery'">
+  <article :class="[mobile ? 'page page-wide' : 'gallery', { editing }]">
     <aside v-if="!mobile" id="gallery-settings" class="gallery-column" aria-label="Search">
       <SearchPanel column />
     </aside>
@@ -224,9 +258,13 @@ watch(() => tagIndex.running, (running, was) => { if (was && !running && showing
         <h1 class="page-title grad-type">{{ album.title }}</h1>
         <GalleryOptions v-if="mobile" />
       </div>
-      <p v-if="album" class="page-subtitle">
-        {{ album.items.length }} {{ album.items.length === 1 ? 'post' : 'posts' }}{{ shareLink ? ' · shared' : '' }}
-      </p>
+      <div v-if="album" class="album-meta">
+        <p class="page-subtitle">
+          {{ album.items.length }} {{ album.items.length === 1 ? 'post' : 'posts' }}{{ shareLink ? ' · shared' : '' }}
+        </p>
+        <button v-if="editing || album.items.length" type="button" class="button button-m" :aria-pressed="editing"
+          :disabled="pending" @click="editing ? finish() : editing = true">{{ editing ? 'Done' : 'Edit' }}</button>
+      </div>
     </header>
     <p v-if="loading" class="loading-state loading-state-initial" role="status"><Loader /> Loading album…</p>
     <OfflineNotice v-if="error && !album && !offlineStatus.online">{{ error }}</OfflineNotice>
@@ -255,23 +293,69 @@ watch(() => tagIndex.running, (running, was) => { if (was && !running && showing
       <p v-if="filtered && onDevice" class="notice saved-search-notice" role="status">Offline, the search covers only posts this device has seen recently.</p>
       <AlbumItems
         v-if="shown"
+        ref="grid"
         :key="filtered ? foundKey : 'all'"
         :items="shown"
         :busy="pending"
+        :editing
+        :selected
         :empty="filtered ? 'Tanaka couldn’t find anything.' : 'Tanaka brought the album. You bring the pictures!'"
-        editable
-        @remove="remove"
+        @toggle="toggle"
       >
         <template v-if="filtered && search.tags.length > 1" #empty><p>Maybe one fewer tag?</p></template>
       </AlbumItems>
       <p v-else-if="!error" class="loading-state" role="status"><Loader /> Searching the album…</p>
     </template>
     </div>
+    <div v-if="editing" class="selection-bar popover glass-rim">
+      <button class="button button-quiet button-m" :disabled="pending || !choosable.length" @click="toggleAll">{{ all ? 'Deselect all' : 'Select all' }}</button>
+      <span role="status">{{ selected.size }} selected</span>
+      <button class="button button-quiet button-danger button-m" :disabled="pending || !selected.size" @click="removeSelected">Remove</button>
+    </div>
+    <dialog ref="confirmation" class="popover glass-rim" aria-labelledby="remove-question">
+      <h2 id="remove-question">Remove {{ selected.size }} posts from this album?</h2>
+      <p>They stay on their boards and in your favorites.</p>
+      <div class="actions">
+        <button class="button button-m" autofocus @click="confirmation?.close()">Cancel</button>
+        <button class="button button-danger button-m" :disabled="pending" @click="remove">Remove</button>
+      </div>
+    </dialog>
   </article>
 </template>
 
 <style scoped>
 .album-results > .page-header { margin-block-end: var(--space-3); }
+.album-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.album-meta > .page-subtitle { margin: 0; }
+/* The appearance control floats at the desktop grid's top right corner. */
+.album-results .album-meta { justify-content: flex-start; }
+
+/* As Recents' bar: floating over the foot of the page, above the pill on the phone. */
+.selection-bar, dialog { color: inherit; border: 0; }
+.selection-bar, .actions { display: flex; align-items: center; gap: var(--space-2); justify-content: center; }
+.selection-bar {
+  position: fixed;
+  z-index: var(--z-toast);
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--safe-bottom, 0px) + 1.5rem);
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  padding: var(--space-2);
+  border-radius: calc(var(--size-m) / 2 + var(--space-2));
+  font-size: var(--type-body);
+}
+/* Room to scroll the last posts out from under the bar */
+.editing { padding-bottom: 10rem; }
+@media (max-width: 1024px) {
+  .editing { padding-bottom: 12rem; }
+  .selection-bar { bottom: calc(var(--safe-bottom, 0px) + 7rem); font-size: var(--type-meta); gap: var(--space-1); }
+}
+dialog { width: min(24rem, 90vw); padding: var(--space-5); }
+dialog::backdrop { background: #0008; }
+dialog h2 { font-size: var(--type-title); margin: 0; }
+dialog p { color: hsl(var(--text-muted)); }
+.actions { justify-content: end; }
 .saved-search-notice { margin-block-end: var(--space-4); }
 
 .share {

@@ -82,3 +82,17 @@
   width: 0.9rem;
   opacity: 0.8;
 }
+
+/* Choosing posts in a grid (Recents, an album being edited): the whole tile
+   is the checkbox's label, over a grid whose posts do not open or lift. */
+.tile-overlay:has(> .select-post) { z-index: 2; }
+.select-post {
+  position: absolute;
+  inset: 0;
+  align-items: start;
+  justify-content: end;
+  padding: var(--space-2);
+  cursor: pointer;
+  border-radius: var(--tile-radius, 0px);
+}
+.select-post:has(:checked) { box-shadow: inset 0 0 0 3px hsl(var(--primary-light)); background: var(--fill-tint); }
