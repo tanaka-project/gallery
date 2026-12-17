@@ -278,10 +278,11 @@ watch(active, async (index) => {
 function placeMenu(event: Event) {
   const element = menu.value
   if ((event as ToggleEvent).newState !== 'open' || !element || props.mobile || CSS.supports('position-area: block-end')) return
-  const trigger = element.previousElementSibling?.getBoundingClientRect()
-  if (trigger) {
-    element.style.top = `${trigger.bottom + 4}px`
-    element.style.left = `${trigger.left}px`
+  const title = element.parentElement?.getBoundingClientRect()
+  const inset = parseFloat(getComputedStyle(element).marginInlineStart) || 0
+  if (title) {
+    element.style.top = `${title.bottom + 4}px`
+    element.style.left = `${title.left + inset}px`
   }
 }
 
@@ -327,11 +328,12 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
     role="search"
     @submit.prevent="submit"
   >
-    <h2 class="sp-title">
+    <!-- The menu anchors to the heading, not the button: the button shrinks
+         when pressed, and an anchor's transform would carry the menu along. -->
+    <h2 class="sp-title" :style="{ anchorName: `--${id.replace(/[^a-z0-9]/gi, '')}` }">
       <button
         type="button"
         class="button button-quiet sp-scope grad-type"
-        :style="{ anchorName: `--${id.replace(/[^a-z0-9]/gi, '')}` }"
         aria-haspopup="menu"
         :aria-expanded="menuOpen"
         :popovertarget="`${id}-menu`"
@@ -626,6 +628,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
     position-area: block-end span-inline-end;
     position-try-fallbacks: flip-block;
     margin-block-start: var(--space-1);
+    /* lines up with the trigger's shape, which hangs into the margin */
+    margin-inline-start: calc(var(--inset-m) * -1);
   }
 }
 .sp-menu:popover-open { display: grid; gap: var(--space-1); }
