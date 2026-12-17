@@ -248,10 +248,13 @@ function columnsOf(count: number) {
           type="button"
           class="trigger glass ak-corner-button"
           :aria-expanded="mobileOpen"
-          :aria-label="`Gallery appearance: ${mobileColumns} per row, ${square ? 'square' : 'original'} previews`"
+          :class="{ 'is-revealing': revealBlurred }"
+          :aria-label="`Gallery appearance: ${mobileColumns} per row, ${square ? 'square' : 'original'} previews${revealBlurred ? ', showing everything for now' : ''}`"
           @click="mobileOpen = !mobileOpen"
         >
           <span class="ak-shape" :class="{ 'is-square': square }" aria-hidden="true">{{ mobileColumns }}</span>
+          <!-- Revealing: an open eye in salmon slides out beside the tiles. -->
+          <span class="ak-corner-eye" aria-hidden="true"><span><RatingStateIcon state="on" /></span></span>
           <!-- Points up to the popout above; the shared rule turns it while open. -->
           <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m6 15 6-6 6 6" />
@@ -630,6 +633,32 @@ html.reduce-motion .ak-status > * { transition: none; }
   gap: 0.4rem;
   padding-inline: 0.95rem 0.8rem;
 }
+
+/* The eye takes no room until revealing, then opens its column. Its gap sits
+   inside it, so the closed pill keeps its spacing. */
+.ak-corner-eye {
+  display: grid;
+  grid-template-columns: 0fr;
+  margin-inline-start: -0.4rem;
+  color: hsl(var(--primary-light));
+  opacity: 0;
+  transition: grid-template-columns var(--dur-glide) var(--ease-out-soft), opacity var(--dur-snap) var(--ease-out-soft);
+}
+
+.ak-corner-eye > span {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline-start: 0.4rem;
+  font-size: 1.2rem;
+}
+
+.is-revealing .ak-corner-eye {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+
+html.reduce-motion .ak-corner-eye { transition: none; }
 
 .ak-popout-mobile {
   top: auto;
