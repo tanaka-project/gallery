@@ -16,7 +16,6 @@ const inOutOf = (curveIn: Curve): Curve => (t) => t < 0.5 ? curveIn(t * 2) / 2 :
 const expoIn: Curve = (t) => t ? Math.pow(2, 10 * t - 10) : 0
 export const easeOutExpo = sampled(outOf(expoIn))
 export const easeInOutExpo = sampled(inOutOf(expoIn))
-// The same curve as --ease-leave, which CSS exits use.
 export const easeInQuad = 'cubic-bezier(0.11, 0, 0.5, 0)'
 
 // A motion token's curve, for the Web Animations API, which cannot read var().
@@ -110,11 +109,54 @@ export function springEnter(el: Element, done: () => void) {
 }
 
 export function springLeave(el: Element, done: () => void) {
+  // It leaves from wherever an unfinished entry had got to.
+  const now = getComputedStyle(el)
+  const opacity = +now.opacity
+  const scale = now.scale === 'none' ? 1 : parseFloat(now.scale)
   stopMotion(el)
   if (noMotion()) return done()
-  const keyframes: PropertyIndexedKeyframes = { opacity: [1, 0] }
-  if (!reduceMotion()) keyframes.scale = [1, 0.5]
+  const keyframes: PropertyIndexedKeyframes = { opacity: [opacity, 0] }
+  if (!reduceMotion()) keyframes.scale = [scale, 0.5]
   play(el, [el.animate(keyframes, { duration: reduceMotion() ? 120 : 200, easing: easeInQuad, fill: 'forwards' })], done)
+}
+
+/**
+ * A popover's exit. Call it from beforetoggle when the popover closes. The
+ * popover itself hides at once; an inert copy of it, shown in the top layer
+ * where it was, plays springLeave's motion from wherever the entry had got
+ * to, and is removed. CSS cannot draw this exit everywhere: without the
+ * overlay property (Safari, Firefox) a closing popover leaves the top layer
+ * at once and paints under the page while it fades. `to` replaces the
+ * shrink, as a sheet from the bottom edge slides down instead.
+ */
+export function popoverLeave(el: HTMLElement, to?: Keyframe) {
+  if (noMotion()) return stopMotion(el)
+  const now = getComputedStyle(el)
+  const from: Keyframe = { opacity: now.opacity, scale: now.scale, translate: now.translate }
+  stopMotion(el)
+  const box = el.getBoundingClientRect()
+  const ghost = el.cloneNode(true) as HTMLElement
+  ghost.removeAttribute('id')
+  ghost.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'))
+  ghost.setAttribute('popover', 'manual')
+  ghost.setAttribute('aria-hidden', 'true')
+  ghost.inert = true
+  Object.assign(ghost.style, {
+    inset: 'auto', margin: '0', top: `${box.top}px`, left: `${box.left}px`,
+    width: `${box.width}px`, height: `${box.height}px`, positionArea: 'none', transition: 'none'
+  })
+  const scrolled = el.scrollTop
+  el.after(ghost)
+  // No popover may show while another hides, so the copy shows in the next
+  // frame's callbacks: still before that frame paints without the popover.
+  requestAnimationFrame(() => {
+    if (!ghost.isConnected) return
+    ghost.showPopover()
+    ghost.scrollTop = scrolled
+    const end = to ?? (reduceMotion() ? { opacity: 0 } : { opacity: 0, scale: 0.5 })
+    const start = Object.fromEntries(Object.keys(end).map((key) => [key, from[key]]))
+    play(ghost, [ghost.animate([start, end], { duration: reduceMotion() && !to ? 120 : 200, easing: easeInQuad, fill: 'forwards' })], () => ghost.remove())
+  })
 }
 
 export function stopMotion(el: Element) {

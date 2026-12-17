@@ -4,7 +4,7 @@ import RatingPicker from '@/components/ratingPicker.vue'
 import TagGlyph from '@/components/tagGlyph.vue'
 import { displayTag, type SearchRating } from '@/modules/searchQuery'
 import { noMotion, reduceMotion } from '@/modules/interfaceSettings'
-import { cssEase, growFrom, springEnter, stopMotion } from '@/modules/motion'
+import { cssEase, growFrom, popoverLeave, springEnter, stopMotion } from '@/modules/motion'
 import clearIcon from '@/assets/search/clear.svg'
 import removeIcon from '@/assets/search/remove.svg'
 import tagIcon from '@/assets/search/tag.svg'
@@ -303,7 +303,10 @@ watch(active, async (index) => {
 // popovertarget, so a second click closes them.
 function placeMenu(event: Event) {
   const element = event.currentTarget as HTMLElement
-  if ((event as ToggleEvent).newState !== 'open') return
+  if ((event as ToggleEvent).newState !== 'open') {
+    popoverLeave(element, props.mobile && !reduceMotion() ? { translate: '0 100%' } : undefined)
+    return
+  }
   if (!props.mobile && !CSS.supports('position-area: block-end')) {
     const line = element.parentElement?.getBoundingClientRect()
     const inset = parseFloat(getComputedStyle(element).marginInlineStart) || 0
@@ -342,6 +345,13 @@ function chooseScope(item: Scope) {
 }
 
 function menuKeydown(event: KeyboardEvent) {
+  // Escape closes only the menu; Safari would also close the sheet around it.
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    ;(event.currentTarget as HTMLElement).hidePopover()
+    return
+  }
   const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role^="menuitem"]')]
   const index = items.indexOf(document.activeElement as HTMLElement)
   const next = event.key === 'ArrowDown' ? index + 1 : event.key === 'ArrowUp' ? index - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : undefined
@@ -900,21 +910,6 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 }
 .sp-menu:popover-open { display: grid; gap: var(--space-1); }
 
-/* The exit, as springLeave draws it: shrinking back toward the point it
-   grew from, on the leave tokens, shown (display, overlay) until it has
-   left. The phone's card slides down. The entry runs from script
-   (placeMenu), so it is the same spring as every popout's. */
-.sp-menu:not(:popover-open) {
-  opacity: 0;
-  scale: 0.5;
-  transition:
-    opacity var(--dur-leave) var(--ease-leave),
-    scale var(--dur-leave) var(--ease-leave),
-    translate var(--dur-leave) var(--ease-leave),
-    display var(--dur-leave) allow-discrete,
-    overlay var(--dur-leave) allow-discrete;
-}
-.sp-mobile .sp-menu:not(:popover-open) { opacity: 1; scale: none; translate: 0 100%; }
 .sp-menu-label { padding: var(--space-2) var(--inset-m) 0; }
 .sp-menu-item {
   display: flex;

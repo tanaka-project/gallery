@@ -15,7 +15,9 @@ function enter(el: Element, done: () => void) {
 </script>
 
 <template>
-  <Transition :css="false" @enter="enter" @leave="springLeave" @enter-cancelled="stopMotion" @leave-cancelled="stopMotion">
+  <!-- No enter-cancelled: springLeave stops the entry itself, after reading
+       where it had got to. -->
+  <Transition :css="false" @enter="enter" @leave="springLeave" @leave-cancelled="stopMotion">
     <slot />
   </Transition>
 </template>
