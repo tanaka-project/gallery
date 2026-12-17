@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cssEase } from '@/modules/motion'
 import { controls, holdDelay } from '@/modules/controls'
 import { preferences, reduceMotion } from '@/modules/interfaceSettings'
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, useId, watch } from 'vue'
@@ -409,7 +410,7 @@ function place(tile: Tile): Box {
   const returning = motion.returning === key
   const duration = returning ? motion.returnTime : motion.duration
   const progress = Math.min(1, Math.max(0, (clock.value - motion.start) / duration))
-  const eased = returning ? progress ** 2 * (3 - 2 * progress) : 1 - (1 - progress) ** 3
+  const eased = returning ? returnEase(progress) : 1 - (1 - progress) ** 3
   const mix = (a: number, b: number) => a + (b - a) * eased
   return { x: mix(from.x, target.x), y: mix(from.y, target.y), width: mix(from.width, target.width), height: mix(from.height, target.height) }
 }
@@ -553,6 +554,18 @@ function previewColumns(count: number) {
     pendingColumns = undefined
     checkRebase()
   })
+}
+
+// Sample the design system glide on our own frame clock. The effect has
+// no target and never plays, so the tile and its overlay stay in sync.
+let returnCurve: Animation | undefined
+function returnEase(progress: number) {
+  if (progress === 0 || progress === 1) return progress
+  returnCurve ??= new Animation(new KeyframeEffect(null, [], {
+    duration: 1000, easing: cssEase('--ease-out-soft')
+  }))
+  returnCurve.currentTime = progress * 1000
+  return returnCurve.effect?.getComputedTiming().progress ?? progress
 }
 
 let glideFrame = 0
