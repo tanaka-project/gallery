@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { boardLabel as labelFor, defaultBoard, everywhereId, galleryLink, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
 import { boardSorts, criterionSummary, splitTerms } from '@/modules/searchCriteria'
@@ -37,6 +38,8 @@ export interface Activity {
 }
 
 const pendingActivity = new Set<Promise<void>>()
+/** Counts the records Recents has taken, for the microwave's flash in the navigation. */
+export const recentsWrites = ref(0)
 
 export function savedSearch(query: Record<string, unknown>): SavedSearch | undefined {
   const board = typeof query.board === 'string' ? query.board : defaultBoard.value?.key
@@ -107,7 +110,7 @@ export function recordActivity(activity: SavedSearch | ViewedPost) {
   const originalUser = auth.user?.id
   const pending = auth.ensureSession().then(async () => {
     if (!historySettings.value[activity.kind] || !auth.user || (originalUser !== undefined && originalUser !== auth.user.id)) return
-    await tanakaRequest('/activity', 'POST', activity, auth.csrfToken).catch(() => {})
+    await tanakaRequest('/activity', 'POST', activity, auth.csrfToken).then(() => { recentsWrites.value++ }, () => {})
   }).finally(() => { pendingActivity.delete(pending) })
   pendingActivity.add(pending)
 }
@@ -154,6 +157,7 @@ export function recordSearch(search: SavedSearch) {
     if (turn !== sealed) return void recordActivity(search)
     const live = draft && draft.user === user && Date.now() - draft.at < draftPause ? draft : undefined
     const saved = await tanakaRequest<{ id: number; draft: boolean }>('/activity', 'POST', { ...search, replace: live?.id }, auth.csrfToken).catch(() => undefined)
+    if (saved) recentsWrites.value++
     // Sealed while it was on its way: the record stays as it is.
     if (turn !== sealed) return
     draft = saved?.draft ? { id: saved.id, user, at: Date.now() } : undefined

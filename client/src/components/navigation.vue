@@ -6,6 +6,7 @@ import { shufflePool } from '@/modules/shufflePool'
 import { turnHem } from '@/modules/turnHem'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type RouteRecordNormalized } from 'vue-router'
 import RecentsLabel from '@/components/recentsLabel.vue'
+import { recentsWrites } from '@/modules/activity'
 import { inject, computed, ref, watch } from 'vue'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
@@ -22,6 +23,8 @@ const recents = ref<InstanceType<typeof RecentsLabel>[]>([])
 
 // A first visit waits for the page's activity response. Repeat clicks replay it.
 let waitingForReading = false
+// Each record Recents takes flashes the microwave in its link.
+watch(recentsWrites, () => recents.value[0]?.flash())
 watch(() => uiState.meterShift, shift => {
   if (!shift || currentRoute.name !== 'recents' || isMobile?.value || reduceMotion()) return
   recents.value[0]?.play(shift.to, shift)

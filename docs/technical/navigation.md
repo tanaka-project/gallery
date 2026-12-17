@@ -69,7 +69,10 @@ nothing. The draft never replaces a pinned search or one the tab did not
 create, and a draft that becomes a search already in the history folds into
 it, which comes to the top. A search that is visited again only moves up.
 A search with no tags or criteria is not recorded, whatever its board,
-ratings or order, and clearing to it seals the draft.
+ratings or order, and clearing to it seals the draft. Every record Recents takes
+(a search, a draft's change or a viewed post) flashes the green charge in the
+desktop link's microwave for 0.9 s, without the meter; reduced motion, lighting
+off or a running world line shift skip it.
 **Simulated.** The server rules run in the activity round trip against
 Postgres. **Open.** Tune a search on desktop and phone and check Recents.
 Undo is available for ten seconds. POST /activity/undo consumes a one-use

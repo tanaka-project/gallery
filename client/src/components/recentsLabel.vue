@@ -97,12 +97,24 @@ function play(target: string, shift?: MeterShift) {
   roll()
 }
 
+// A record written to Recents lights the microwave's window for a moment,
+// green as the charge before a world line shift, without the meter.
+function flash() {
+  const charge = sample.value?.querySelector<SVGGElement>('.charge')
+  if (!charge || reduceMotion() || !lightingEnabled()) return
+  if (sample.value!.getAnimations({ subtree: true }).some(animation => animation.id === 'worldline')) return
+  charge.animate([
+    { opacity: 0 }, { opacity: .9, offset: .14 }, { opacity: .3, offset: .3 },
+    { opacity: .75, offset: .42 }, { opacity: 0 }
+  ], { duration: 900, easing: 'ease-out', id: 'flash' })
+}
+
 function random() {
   play(Math.random() < .01 ? preset : Math.floor(Math.random() * 1_000_000).toString().padStart(7, '0'))
 }
 
 onBeforeUnmount(cancel)
-defineExpose({ play, random, replay: () => play(preset), value, previous, result })
+defineExpose({ play, random, flash, replay: () => play(preset), value, previous, result })
 </script>
 
 <template>
