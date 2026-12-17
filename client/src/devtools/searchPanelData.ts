@@ -21,6 +21,15 @@ export interface FakePost {
   rating: 'safe' | 'sensitive' | 'questionable' | 'explicit'
   /** Days ago it was saved. */
   saved: number
+  width: number
+  height: number
+  score: number
+  favorites: number
+  filetype: string
+  /** Days ago it was posted. */
+  posted: number
+  /** The board it came from, for your own posts. */
+  board: string
 }
 
 export interface ListTag {
@@ -102,12 +111,21 @@ export function postsFor(scope: Scope): FakePost[] {
     while (tags.size < extra + 4) tags.add(general[Math.floor(Math.pow(next(), 1.4) * general.length)])
     if (next() < 0.7) tags.add('highres')
     if (next() < 0.3) tags.add('commentary request')
+    const [width, height] = pick(next, [[1920, 1080], [2560, 1440], [3840, 2160], [1200, 1600], [2480, 3508], [1000, 1000], [850, 1200], [4093, 2894]])
+    const score = Math.round(Math.pow(next(), 2.2) * 600)
     return {
       id: 1000 + index,
       tags: [...tags],
       hue: (item.hue + Math.floor(next() * 40) - 20 + 360) % 360,
       rating: pick(next, ratings),
-      saved: index
+      saved: index * 3,
+      width,
+      height,
+      score,
+      favorites: Math.round(score * (1.2 + next())),
+      filetype: pick(next, ['jpg', 'jpg', 'jpg', 'png', 'png', 'gif', 'webm', 'mp4']),
+      posted: Math.floor(Math.pow(next(), 1.5) * 1500),
+      board: pick(next, ['danbooru', 'danbooru', 'konachan', 'yandere'])
     }
   })
 }
@@ -183,4 +201,108 @@ export function shortCount(count: number) {
   if (count >= 1_000_000) return (count / 1_000_000).toFixed(count >= 10_000_000 ? 0 : 1).replace(/\.0$/, '') + 'M'
   if (count >= 1000) return (count / 1000).toFixed(count >= 10_000 ? 0 : 1).replace(/\.0$/, '') + 'k'
   return String(count)
+}
+
+// Criteria beyond tags, rating and order: each a form for one of the board's
+// metatags. A scope offers only what it can search; your own posts offer
+// what Tanaka knows about them (their board, when you saved them).
+
+export type CriterionId = 'width' | 'height' | 'ratio' | 'score' | 'favcount' | 'filetype' | 'date' | 'saved' | 'board'
+
+export interface CriterionDef {
+  id: CriterionId
+  label: string
+  group: string
+  editor: 'min' | 'choice'
+  unit?: string
+  choices?: { value: string; label: string }[]
+  /** Several choices at once (any of them matches). */
+  multiple?: boolean
+}
+
+export interface Criterion { id: CriterionId; value: string[] }
+
+export const criterionDefs: CriterionDef[] = [
+  { id: 'width', label: 'Width', group: 'Size', editor: 'min', unit: 'px' },
+  { id: 'height', label: 'Height', group: 'Size', editor: 'min', unit: 'px' },
+  { id: 'ratio', label: 'Shape', group: 'Size', editor: 'choice', choices: [{ value: 'landscape', label: 'Landscape' }, { value: 'portrait', label: 'Portrait' }, { value: 'square', label: 'Square' }] },
+  { id: 'score', label: 'Score', group: 'Popularity', editor: 'min' },
+  { id: 'favcount', label: 'Favorites', group: 'Popularity', editor: 'min' },
+  { id: 'filetype', label: 'File type', group: 'File', editor: 'choice', multiple: true, choices: ['jpg', 'png', 'gif', 'webm', 'mp4'].map((value) => ({ value, label: value })) },
+  { id: 'date', label: 'Posted', group: 'Time', editor: 'choice', choices: [{ value: '7', label: 'This week' }, { value: '30', label: 'This month' }, { value: '365', label: 'This year' }] },
+  { id: 'saved', label: 'Saved', group: 'Time', editor: 'choice', choices: [{ value: '7', label: 'This week' }, { value: '30', label: 'This month' }, { value: '365', label: 'This year' }] },
+  { id: 'board', label: 'From', group: 'Source', editor: 'choice', multiple: true, choices: [{ value: 'danbooru', label: 'Danbooru' }, { value: 'konachan', label: 'Konachan.net' }, { value: 'yandere', label: 'yande.re' }] }
+]
+
+const offered: Record<string, CriterionId[]> = {
+  danbooru: ['width', 'height', 'ratio', 'score', 'favcount', 'filetype', 'date'],
+  konachan: ['width', 'height', 'score', 'date'],
+  yandere: ['width', 'height', 'score', 'filetype', 'date'],
+  all: ['width', 'height', 'score', 'date']
+}
+
+/** The criteria a scope can search. */
+export function criteriaFor(scope: Scope) {
+  const ids = offered[scope.id] ?? ['board', 'saved']
+  return criterionDefs.filter((def) => ids.includes(def.id))
+}
+
+export const criterionDef = (id: CriterionId) => criterionDefs.find((def) => def.id === id)!
+
+/** Whether a criterion holds a value, so it narrows the search. */
+export const isSet = (criterion: Criterion) => criterion.value.some((value) => value.trim() !== '')
+
+/** One line for a criterion: "Width ≥ 1920 px", "File type png or jpg". */
+export function criterionSummary(criterion: Criterion) {
+  const def = criterionDef(criterion.id)
+  if (def.editor === 'min') return `${def.label} ≥ ${criterion.value[0]}${def.unit ? ' ' + def.unit : ''}`
+  const labels = criterion.value.map((value) => def.choices?.find((choice) => choice.value === value)?.label ?? value)
+  return `${def.label} ${labels.join(' or ')}`
+}
+
+export function matchesCriteria(post: FakePost, criteria: Criterion[]) {
+  return criteria.filter(isSet).every(({ id, value }) => {
+    const min = Number(value[0])
+    switch (id) {
+      case 'width': return post.width >= min
+      case 'height': return post.height >= min
+      case 'score': return post.score >= min
+      case 'favcount': return post.favorites >= min
+      case 'ratio': return value.includes(post.width > post.height * 1.05 ? 'landscape' : post.height > post.width * 1.05 ? 'portrait' : 'square')
+      case 'filetype': return value.includes(post.filetype)
+      case 'date': return post.posted <= min
+      case 'saved': return post.saved <= min
+      case 'board': return value.includes(post.board)
+    }
+  })
+}
+
+const sortTags: Record<string, string> = { score: 'score', favcount: 'favorites', random: 'random', id: 'saved', id_desc: 'saved' }
+
+/**
+ * A metatag typed into the field, read as a criterion or an order:
+ * width:>=1920, width:1920, score:>50, filetype:png,jpg, age:<1w, order:score.
+ * Anything else stays a tag.
+ */
+export function readMetatag(text: string, scope: Scope): { criterion?: Criterion; sort?: string; label: string } | undefined {
+  const match = /^(\w+):(.+)$/.exec(text.trim().toLowerCase())
+  if (!match) return
+  const [, key, raw] = match
+  if (key === 'order') {
+    const sort = sortTags[raw]
+    return sort && scope.kind === 'board' ? { sort, label: `Sort by ${raw}` } : undefined
+  }
+  const ids = criteriaFor(scope).map((def) => def.id)
+  const number = /^(?:>=|>)?(\d+)$/.exec(raw)
+  let criterion: Criterion | undefined
+  if ((key === 'width' || key === 'height' || key === 'score' || key === 'favcount') && number) {
+    criterion = { id: key, value: [String(Number(number[1]) + (raw.startsWith('>') && !raw.startsWith('>=') ? 1 : 0))] }
+  } else if (key === 'filetype') {
+    criterion = { id: 'filetype', value: raw.split(',').filter(Boolean) }
+  } else if (key === 'age') {
+    const days = { '1d': '7', '1w': '7', '1mo': '30', '1y': '365' }[raw.replace(/^</, '')]
+    if (days) criterion = { id: 'date', value: [days] }
+  }
+  if (!criterion || !ids.includes(criterion.id)) return
+  return { criterion, label: criterionSummary(criterion) }
 }

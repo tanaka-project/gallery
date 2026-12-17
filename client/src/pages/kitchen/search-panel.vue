@@ -7,7 +7,7 @@ meta:
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import SearchPanelPrototype from '@/devtools/searchPanelPrototype.vue'
-import { matches, postsFor, scopes, type FakePost } from '@/devtools/searchPanelData'
+import { matches, matchesCriteria, postsFor, scopes, type Criterion, type FakePost } from '@/devtools/searchPanelData'
 import type { SearchRating } from '@/modules/searchQuery'
 import { isMobileKey } from '@/types/symbols'
 
@@ -19,11 +19,14 @@ const scope = ref('favorites')
 const terms = ref<string[]>([])
 const ratings = ref<SearchRating[]>(['safe', 'sensitive', 'questionable', 'explicit'])
 const sort = ref('saved')
+const criteria = ref<Criterion[]>([])
 const library = computed(() => postsFor(scopes.find((item) => item.id === scope.value) ?? scopes[0]))
 const found = computed<FakePost[]>(() => {
-  const posts = library.value.filter((post) => ratings.value.includes(post.rating) && matches(post, terms.value))
+  const posts = library.value.filter((post) => ratings.value.includes(post.rating) && matches(post, terms.value) && matchesCriteria(post, criteria.value))
   if (sort.value === 'oldest') return [...posts].reverse()
-  if (sort.value === 'posted' || sort.value === 'score') return [...posts].sort((a, b) => b.hue - a.hue)
+  if (sort.value === 'posted') return [...posts].sort((a, b) => a.posted - b.posted)
+  if (sort.value === 'score') return [...posts].sort((a, b) => b.score - a.score)
+  if (sort.value === 'favorites') return [...posts].sort((a, b) => b.favorites - a.favorites)
   return posts
 })
 const noun = computed(() => scope.value === 'favorites' ? 'favorites' : 'posts')
@@ -86,6 +89,7 @@ function backdropClose(event: MouseEvent) {
         v-model:terms="terms"
         v-model:ratings="ratings"
         v-model:sort="sort"
+        v-model:criteria="criteria"
         :found="found"
         :reading="reading"
       />
@@ -104,7 +108,7 @@ function backdropClose(event: MouseEvent) {
           :style="{ '--hue': post.hue, viewTransitionName: `ks-post-${post.id}` }"
         >
           <span>{{ post.tags[1] }}</span>
-          <small>{{ post.rating }}</small>
+          <small>{{ post.rating }} · {{ post.width }}×{{ post.height }} · {{ post.filetype }} · ★{{ post.score }}</small>
         </li>
       </ul>
       <p v-if="!found.length" class="ks-empty">Tanaka couldn’t find anything.</p>
@@ -124,6 +128,7 @@ function backdropClose(event: MouseEvent) {
         v-model:terms="terms"
         v-model:ratings="ratings"
         v-model:sort="sort"
+        v-model:criteria="criteria"
         mobile
         :found="found"
         :reading="reading"

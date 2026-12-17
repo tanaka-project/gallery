@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import RatingPicker from '@/components/ratingPicker.vue'
-import RadioList from '@/components/radioList.vue'
 import TagGlyph from '@/components/tagGlyph.vue'
 import { displayTag, type SearchRating } from '@/modules/searchQuery'
 import { reduceMotion } from '@/modules/interfaceSettings'
@@ -9,10 +8,9 @@ import clearIcon from '@/assets/search/clear.svg'
 import removeIcon from '@/assets/search/remove.svg'
 import tagIcon from '@/assets/search/tag.svg'
 import criteriaIcon from '@/assets/search/criteria.svg'
-import sortingIcon from '@/assets/search/sorting.svg'
 import {
-  categories, history, resultTags, scopes, shortCount, suggestions,
-  type FakePost, type ListTag, type PastSearch, type Scope
+  categories, criteriaFor, criterionDef, history, isSet, readMetatag, resultTags, scopes, shortCount, suggestions,
+  type Criterion, type CriterionDef, type FakePost, type ListTag, type PastSearch, type Scope
 } from './searchPanelData'
 
 // Prototype of the full-height search panel (docs/technical/boards.md,
@@ -27,6 +25,7 @@ const scopeId = defineModel<string>('scope', { required: true })
 const terms = defineModel<string[]>('terms', { required: true })
 const ratings = defineModel<SearchRating[]>('ratings', { required: true })
 const sort = defineModel<string>('sort', { required: true })
+const criteria = defineModel<Criterion[]>('criteria', { required: true })
 const emit = defineEmits<{ close: [] }>()
 
 const id = useId()
@@ -35,14 +34,16 @@ const input = ref('')
 const excludeNext = ref(false)
 const historyOpen = ref(false)
 const active = ref(-1)
-const tab = ref<'tags' | 'criteria' | 'sorting'>('tags')
+const tab = ref<'tags' | 'filters'>('tags')
 const field = ref<HTMLInputElement>()
 const termList = ref<HTMLElement>()
 /** The chosen tag that has the focus, for the roving tab stop. */
 const termFocus = ref(0)
 const list = ref<HTMLElement>()
-const menu = ref<HTMLElement>()
-const menuOpen = ref(false)
+/** Which of the panel's menus is open: the scope, the order or adding a criterion. */
+const openMenu = ref<'scope' | 'sort' | 'add'>()
+/** An anchor name per instance, for the menus' CSS anchor positioning. */
+const anchor = `--sp${id.replace(/[^a-z0-9]/gi, '')}`
 /** The tag travelling from the list to the chosen terms, for the view transition. */
 const flying = ref<string>()
 
@@ -69,13 +70,20 @@ const groups = computed(() => {
     .filter((group) => group.tags.length)
 })
 
+/** A metatag being typed (width:>=1920, order:score), offered as a criterion. */
+const metatag = computed(() => mode.value === 'suggest' ? readMetatag(input.value, scope.value) : undefined)
+type MetaOption = NonNullable<ReturnType<typeof readMetatag>>
+
 /** The options in their own order, the one next to the field first. */
-const options = computed<(ListTag | PastSearch)[]>(() => mode.value === 'history' ? history : groups.value.flatMap((group) => group.tags))
+const options = computed<(ListTag | PastSearch | MetaOption)[]>(() => mode.value === 'history'
+  ? history
+  : [...(metatag.value ? [metatag.value] : []), ...groups.value.flatMap((group) => group.tags)])
 
 type Entry =
   | { kind: 'label'; key: string; text: string }
   | { kind: 'tag'; key: string; tag: ListTag; index: number }
   | { kind: 'past'; key: string; item: PastSearch; index: number }
+  | { kind: 'meta'; key: string; option: MetaOption; index: number }
 
 /** What the region draws, top to bottom. Where the field is below, the
     groups and their rows run upward, each group's label above its rows. */
@@ -86,14 +94,15 @@ const entries = computed<Entry[]>(() => {
     return fieldBelow.value ? past.reverse() : past
   }
   let index = 0
+  if (metatag.value) rows.push({ kind: 'meta', key: 'meta', option: metatag.value, index: index++ })
   const blocks = groups.value.map((group) => {
     const block: Entry[] = group.tags.map((tag) => ({ kind: 'tag' as const, key: tag.name, tag, index: index++ }))
     if (fieldBelow.value) block.reverse()
     return mode.value === 'results' ? [{ kind: 'label' as const, key: `label-${group.key}`, text: group.label }, ...block] : block
   })
   if (fieldBelow.value) blocks.reverse()
-  for (const block of blocks) rows.push(...block)
-  return rows
+  const tags = blocks.flat()
+  return fieldBelow.value ? [...tags, ...rows] : [...rows, ...tags]
 })
 
 const heading = computed(() => {
@@ -169,6 +178,7 @@ function submit() {
   const typed = input.value.trim()
   const chosen = options.value[active.value]
   if (mode.value === 'history' && chosen) return useHistory(chosen as PastSearch)
+  if (chosen && 'label' in chosen) return applyMetatag(chosen)
   if (chosen) return addTag((chosen as ListTag).name)
   if (typed) {
     const exclude = typed.startsWith('-') || excludeNext.value
@@ -268,32 +278,51 @@ function settle() {
   })
 }
 watch([terms, scopeId, () => mode.value, () => props.found, tab], settle)
+/**
+ * Scrolls a list just enough to show an item clear of its fades. Only that
+ * list moves: scrollIntoView would scroll the page and the column too.
+ */
+function reveal(container: HTMLElement | undefined, item: Element | null | undefined) {
+  if (!container || !item) return
+  const fade = parseFloat(getComputedStyle(container).getPropertyValue('--fade-size')) * 16 || 0
+  const box = container.getBoundingClientRect()
+  const rect = item.getBoundingClientRect()
+  if (rect.top < box.top + fade) container.scrollTop -= box.top + fade - rect.top
+  else if (rect.bottom > box.bottom - fade) container.scrollTop += rect.bottom - (box.bottom - fade)
+}
+
 watch(active, async (index) => {
   await nextTick()
-  list.value?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: 'nearest' })
+  reveal(list.value, list.value?.querySelector(`[data-index="${index}"]`))
 })
 
-// The scope menu: a popover on the title, a bottom card on the phone. The
-// title opens it through popovertarget, so a second click closes it.
+// The menus: popovers anchored to the line that holds their trigger (not
+// the trigger, which shrinks when pressed and would carry the menu along),
+// cards from the bottom edge on the phone. Triggers open them through
+// popovertarget, so a second click closes them.
 function placeMenu(event: Event) {
-  const element = menu.value
-  if ((event as ToggleEvent).newState !== 'open' || !element || props.mobile || CSS.supports('position-area: block-end')) return
-  const title = element.parentElement?.getBoundingClientRect()
+  const element = event.currentTarget as HTMLElement
+  if ((event as ToggleEvent).newState !== 'open' || props.mobile || CSS.supports('position-area: block-end')) return
+  const line = element.parentElement?.getBoundingClientRect()
   const inset = parseFloat(getComputedStyle(element).marginInlineStart) || 0
-  if (title) {
-    element.style.top = `${title.bottom + 4}px`
-    element.style.left = `${title.left + inset}px`
+  if (line) {
+    element.style.top = `${line.bottom + 4}px`
+    element.style.left = `${line.left + inset}px`
   }
 }
 
+function closeMenu(name: 'scope' | 'sort' | 'add') {
+  document.getElementById(`${id}-${name}`)?.hidePopover()
+}
+
 function chooseScope(item: Scope) {
-  menu.value?.hidePopover()
+  closeMenu('scope')
   if (item.id === scopeId.value) return
   void morph(() => { scopeId.value = item.id })
 }
 
 function menuKeydown(event: KeyboardEvent) {
-  const items = [...(menu.value?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])]
+  const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role^="menuitem"]')]
   const index = items.indexOf(document.activeElement as HTMLElement)
   const next = event.key === 'ArrowDown' ? index + 1 : event.key === 'ArrowUp' ? index - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : undefined
   if (next === undefined) return
@@ -301,10 +330,86 @@ function menuKeydown(event: KeyboardEvent) {
   items[(next + items.length) % items.length]?.focus()
 }
 
-function menuToggled(event: Event) {
-  menuOpen.value = (event as ToggleEvent).newState === 'open'
-  if (menuOpen.value) void nextTick(() => menu.value?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus())
+function menuToggled(event: Event, name: 'scope' | 'sort' | 'add') {
+  const open = (event as ToggleEvent).newState === 'open'
+  if (open) openMenu.value = name
+  else if (openMenu.value === name) openMenu.value = undefined
+  const element = event.currentTarget as HTMLElement
+  if (open) void nextTick(() => (element.querySelector<HTMLElement>('[aria-checked="true"]') ?? element.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus())
 }
+
+const sortLabel = computed(() => sortOptions.value.find((option) => option.value === sort.value)?.label ?? 'Newest')
+
+// Criteria: rows the user added, each a small form for one metatag. Only
+// the ones in use show; the rest wait in the Add criterion menu.
+const criteriaList = ref<HTMLElement>()
+const available = computed(() => criteriaFor(scope.value))
+const addGroups = computed(() => {
+  const groups = new Map<string, CriterionDef[]>()
+  for (const def of available.value) {
+    if (criteria.value.some((criterion) => criterion.id === def.id)) continue
+    groups.set(def.group, [...(groups.get(def.group) ?? []), def])
+  }
+  return [...groups].map(([label, items]) => ({ label, items }))
+})
+const defaultRatings = computed<SearchRating[]>(() => scope.value.kind === 'yours' ? ['safe', 'sensitive', 'questionable', 'explicit'] : ['safe', 'sensitive'])
+/** Filters that narrow the results beyond the scope's defaults, for the phone's tab. */
+const filterCount = computed(() => criteria.value.filter(isSet).length
+  + (ratings.value.length === defaultRatings.value.length && ratings.value.every((rating) => defaultRatings.value.includes(rating)) ? 0 : 1))
+
+function focusCriterion(criterionId: string) {
+  void nextTick(() => {
+    const row = criteriaList.value?.querySelector<HTMLElement>(`[data-criterion="${criterionId}"]`)
+    reveal(criteriaList.value, row)
+    row?.querySelector<HTMLElement>('input, .chip')?.focus({ preventScroll: true })
+  })
+}
+
+function addCriterion(def: CriterionDef) {
+  closeMenu('add')
+  criteria.value = [...criteria.value, { id: def.id, value: def.editor === 'min' ? [''] : [] }]
+  focusCriterion(def.id)
+}
+
+function removeCriterion(criterionId: string) {
+  criteria.value = criteria.value.filter((criterion) => criterion.id !== criterionId)
+}
+
+function setMin(criterionId: string, value: string) {
+  criteria.value = criteria.value.map((criterion) => criterion.id === criterionId ? { ...criterion, value: [value] } : criterion)
+}
+
+function toggleChoice(criterion: Criterion, value: string) {
+  const multiple = criterionDef(criterion.id).multiple
+  const on = criterion.value.includes(value)
+  const next = multiple ? (on ? criterion.value.filter((item) => item !== value) : [...criterion.value, value]) : [value]
+  criteria.value = criteria.value.map((item) => item.id === criterion.id ? { ...item, value: next } : item)
+}
+
+function segmentKeydown(event: KeyboardEvent) {
+  const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
+  if (!step) return
+  event.preventDefault()
+  const buttons = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="radio"]')]
+  const next = buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + step + buttons.length) % buttons.length]
+  next?.focus()
+  next?.click()
+}
+
+function applyMetatag(option: MetaOption) {
+  input.value = ''
+  if (option.sort) sort.value = option.sort
+  const criterion = option.criterion
+  if (!criterion) return
+  criteria.value = [...criteria.value.filter((item) => item.id !== criterion.id), criterion]
+  void nextTick(() => reveal(criteriaList.value, criteriaList.value?.querySelector(`[data-criterion="${criterion.id}"]`)))
+}
+
+// A scope keeps only the criteria it can search.
+watch(scopeId, () => {
+  const ids = available.value.map((def) => def.id)
+  criteria.value = criteria.value.filter((criterion) => ids.includes(criterion.id))
+})
 
 const scopeGroups = computed(() => [
   { label: '', items: scopes.filter((item) => item.kind === 'all') },
@@ -330,27 +435,26 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   >
     <!-- The menu anchors to the heading, not the button: the button shrinks
          when pressed, and an anchor's transform would carry the menu along. -->
-    <h2 class="sp-title" :style="{ anchorName: `--${id.replace(/[^a-z0-9]/gi, '')}` }">
+    <h2 class="sp-title" :style="{ anchorName: `${anchor}-scope` }">
       <button
         type="button"
         class="button button-quiet sp-scope grad-type"
         aria-haspopup="menu"
-        :aria-expanded="menuOpen"
-        :popovertarget="`${id}-menu`"
+        :aria-expanded="openMenu === 'scope'"
+        :popovertarget="`${id}-scope`"
       >
         {{ scope.label }}
         <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       <div
-        :id="`${id}-menu`"
-        ref="menu"
+        :id="`${id}-scope`"
         popover="auto"
         class="sp-menu glass-rim"
         role="menu"
         aria-label="Search in"
-        :style="{ positionAnchor: `--${id.replace(/[^a-z0-9]/gi, '')}` }"
+        :style="{ positionAnchor: `${anchor}-scope` }"
         @beforetoggle="placeMenu"
-        @toggle="menuToggled"
+        @toggle="menuToggled($event, 'scope')"
         @keydown="menuKeydown"
       >
         <template v-for="group in scopeGroups" :key="group.label">
@@ -373,7 +477,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             <small v-if="item.size">{{ shortCount(item.size) }}</small>
           </button>
         </template>
-        <button type="button" class="list-row sp-menu-item sp-manage" role="menuitem" tabindex="-1" @click="menu?.hidePopover()">Manage boards…</button>
+        <button type="button" class="list-row sp-menu-item sp-manage" role="menuitem" tabindex="-1" @click="closeMenu('scope')">Manage boards…</button>
       </div>
     </h2>
 
@@ -474,8 +578,9 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 
     <div v-if="mobile" v-thumb class="segmented sp-tabs" role="tablist" aria-label="Search options">
       <button type="button" role="tab" :aria-selected="tab === 'tags'" @click="tab = 'tags'"><img :src="tagIcon" alt=""> Tags</button>
-      <button type="button" role="tab" :aria-selected="tab === 'criteria'" @click="tab = 'criteria'"><img :src="criteriaIcon" alt=""> Criteria</button>
-      <button v-if="sortOptions.length" type="button" role="tab" :aria-selected="tab === 'sorting'" @click="tab = 'sorting'"><img :src="sortingIcon" alt=""> Sorting</button>
+      <button type="button" role="tab" :aria-selected="tab === 'filters'" @click="tab = 'filters'">
+        <img :src="criteriaIcon" alt=""> Filters<span v-if="filterCount" class="sp-tab-count" :aria-label="`, ${filterCount} on`">{{ filterCount }}</span>
+      </button>
     </div>
 
     <section v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="heading" style="view-transition-name: sp-list">
@@ -484,6 +589,21 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         <ul :id="`${id}-list`" class="sp-rows" role="listbox" :aria-label="heading">
           <template v-for="entry in entries" :key="entry.key">
             <li v-if="entry.kind === 'label'" class="sp-group tag-category-title" role="presentation" aria-hidden="true">{{ entry.text }}</li>
+            <li v-else-if="entry.kind === 'meta'" role="presentation">
+              <button
+                :id="`${id}-option-${entry.index}`"
+                :data-index="entry.index"
+                type="button"
+                class="list-row sp-row sp-meta"
+                role="option"
+                tabindex="-1"
+                :aria-selected="entry.index === active"
+                @mousedown.prevent
+                @click="applyMetatag(entry.option)"
+              >
+                <span class="sp-name"><TagGlyph name="add" /> {{ entry.option.sort ? entry.option.label : `Add criterion: ${entry.option.label}` }}</span>
+              </button>
+            </li>
             <li v-else-if="entry.kind === 'past'" role="presentation">
               <button
                 :id="`${id}-option-${entry.index}`"
@@ -536,13 +656,139 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
       </div>
     </section>
 
-    <div v-show="!mobile || tab === 'criteria'" class="sp-criteria">
-      <span :id="`${id}-rating`" class="tag-category-title">Rating</span>
-      <RatingPicker v-model="ratings" :labelledby="`${id}-rating`" />
-    </div>
-    <div v-if="sortOptions.length" v-show="!mobile || tab === 'sorting'" class="sp-sorting">
-      <span :id="`${id}-sort`" class="tag-category-title">Sort by</span>
-      <RadioList v-model="sort" size="s" :options="sortOptions" :labelledby="`${id}-sort`" />
+    <div v-show="!mobile || tab === 'filters'" class="sp-filters">
+      <div class="sp-rating">
+        <span :id="`${id}-rating`" class="tag-category-title">Rating</span>
+        <RatingPicker v-model="ratings" :labelledby="`${id}-rating`" />
+      </div>
+
+      <div v-if="sortOptions.length" class="sp-line" :style="{ anchorName: `${anchor}-sort` }">
+        <span :id="`${id}-sort-label`" class="sp-line-label">Sort by</span>
+        <button
+          type="button"
+          class="trigger trigger-s sp-sort"
+          aria-haspopup="menu"
+          :aria-expanded="openMenu === 'sort'"
+          :aria-labelledby="`${id}-sort-label ${id}-sort-value`"
+          :popovertarget="`${id}-sort`"
+        >
+          <span :id="`${id}-sort-value`">{{ sortLabel }}</span>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        <div
+          :id="`${id}-sort`"
+          popover="auto"
+          class="sp-menu sp-menu-end glass-rim"
+          role="menu"
+          aria-label="Sort by"
+          :style="{ positionAnchor: `${anchor}-sort` }"
+          @beforetoggle="placeMenu"
+          @toggle="menuToggled($event, 'sort')"
+          @keydown="menuKeydown"
+        >
+          <button
+            v-for="option in sortOptions"
+            :key="option.value"
+            type="button"
+            class="list-row sp-menu-item"
+            role="menuitemradio"
+            tabindex="-1"
+            :aria-checked="option.value === sort"
+            @click="sort = option.value; closeMenu('sort')"
+          >{{ option.label }}</button>
+        </div>
+      </div>
+
+      <ul v-if="criteria.length" ref="criteriaList" class="sp-criteria" aria-label="Criteria">
+        <li v-for="criterion in criteria" :key="criterion.id" class="sp-criterion" :class="{ 'is-unset': !isSet(criterion) }" :data-criterion="criterion.id">
+          <span class="sp-criterion-label">{{ criterionDef(criterion.id).label }}</span>
+          <span v-if="criterionDef(criterion.id).editor === 'min'" class="sp-min">
+            <span aria-hidden="true">≥</span>
+            <input
+              type="number"
+              inputmode="numeric"
+              min="0"
+              placeholder="Any"
+              :value="criterion.value[0]"
+              :aria-label="`Minimum ${criterionDef(criterion.id).label.toLowerCase()}`"
+              @input="setMin(criterion.id, ($event.target as HTMLInputElement).value)"
+            >
+            <span v-if="criterionDef(criterion.id).unit" aria-hidden="true">{{ criterionDef(criterion.id).unit }}</span>
+          </span>
+          <!-- Any of several: chips that check on and off. -->
+          <span v-else-if="criterionDef(criterion.id).multiple" class="sp-choices" role="group" :aria-label="criterionDef(criterion.id).label">
+            <button
+              v-for="choice in criterionDef(criterion.id).choices"
+              :key="choice.value"
+              type="button"
+              class="chip"
+              role="checkbox"
+              :aria-checked="criterion.value.includes(choice.value)"
+              @click="toggleChoice(criterion, choice.value)"
+            >{{ choice.label }}</button>
+          </span>
+          <!-- One of several: the segmented selector with its sliding thumb. -->
+          <div
+            v-else
+            v-thumb
+            class="segmented segmented-s sp-segments"
+            role="radiogroup"
+            :aria-label="criterionDef(criterion.id).label"
+            @keydown="segmentKeydown"
+          >
+            <button
+              v-for="choice in criterionDef(criterion.id).choices"
+              :key="choice.value"
+              type="button"
+              role="radio"
+              :aria-checked="criterion.value.includes(choice.value)"
+              :tabindex="criterion.value.includes(choice.value) || (!isSet(criterion) && choice === criterionDef(criterion.id).choices?.[0]) ? 0 : -1"
+              @click="toggleChoice(criterion, choice.value)"
+            >{{ choice.label }}</button>
+          </div>
+          <button
+            type="button"
+            class="button button-quiet button-icon button-s sp-criterion-remove"
+            :aria-label="`Remove ${criterionDef(criterion.id).label.toLowerCase()}`"
+            data-tip="Remove"
+            @click="removeCriterion(criterion.id)"
+          ><img :src="clearIcon" alt=""></button>
+        </li>
+      </ul>
+
+      <div v-if="addGroups.length" class="sp-add" :style="{ anchorName: `${anchor}-add` }">
+        <button
+          type="button"
+          class="button button-quiet button-s button-hang sp-add-button"
+          aria-haspopup="menu"
+          :aria-expanded="openMenu === 'add'"
+          :popovertarget="`${id}-add`"
+        ><TagGlyph name="add" /> Add criterion</button>
+        <div
+          :id="`${id}-add`"
+          popover="auto"
+          class="sp-menu glass-rim"
+          role="menu"
+          aria-label="Add criterion"
+          :style="{ positionAnchor: `${anchor}-add` }"
+          @beforetoggle="placeMenu"
+          @toggle="menuToggled($event, 'add')"
+          @keydown="menuKeydown"
+        >
+          <template v-for="group in addGroups" :key="group.label">
+            <p class="tag-category-title sp-menu-label" aria-hidden="true">{{ group.label }}</p>
+            <button
+              v-for="def in group.items"
+              :key="def.id"
+              type="button"
+              class="list-row sp-menu-item"
+              role="menuitem"
+              tabindex="-1"
+              @click="addCriterion(def)"
+            >{{ def.label }}</button>
+          </template>
+        </div>
+      </div>
     </div>
   </form>
 </template>
@@ -564,8 +810,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 .sp-terms { order: 2; }
 .sp-divider { order: 3; }
 .sp-region { order: 4; flex: 1 1 0; }
-.sp-criteria { order: 6; }
-.sp-sorting { order: 7; }
+.sp-filters { order: 6; }
 
 /* Browsing history: the field glides down above the criteria and the past
    searches open above it, newest nearest. */
@@ -574,11 +819,10 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 /* The phone sheet, bottom up: the region, the chosen tags, the tabs, the field. */
 .sp-mobile .sp-title { order: 0; }
 .sp-mobile .sp-region,
-.sp-mobile .sp-criteria,
-.sp-mobile .sp-sorting { order: 1; flex: 1 1 0; }
-.sp-mobile :is(.sp-criteria, .sp-sorting) { min-height: 0; }
-.sp-mobile .sp-criteria,
-.sp-mobile .sp-sorting { display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-2); }
+.sp-mobile .sp-filters { order: 1; flex: 1 1 0; }
+/* Filters sit at the bottom, next to the tabs; the criteria scroll when they outgrow it. */
+.sp-mobile .sp-filters { display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; padding: 0; border: 0; }
+.sp-mobile .sp-criteria { flex: 0 1 auto; max-height: none; min-height: 0; }
 .sp-mobile .sp-divider { order: 2; }
 .sp-mobile .sp-terms { order: 3; }
 .sp-mobile .sp-tabs { order: 4; }
@@ -630,6 +874,11 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
     margin-block-start: var(--space-1);
     /* lines up with the trigger's shape, which hangs into the margin */
     margin-inline-start: calc(var(--inset-m) * -1);
+  }
+  /* The order's menu opens from the end of its line, under its trigger. */
+  .sp-menu-end:not(.sp-mobile *) {
+    position-area: block-end span-inline-start;
+    margin-inline-start: 0;
   }
 }
 .sp-menu:popover-open { display: grid; gap: var(--space-1); }
@@ -898,9 +1147,94 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 .sp-reading progress::-webkit-progress-value { background: linear-gradient(to bottom, var(--g-top), var(--g-bot)); border-radius: 999px; }
 .sp-reading progress::-moz-progress-bar { background: linear-gradient(to bottom, var(--g-top), var(--g-bot)); border-radius: 999px; }
 
-.sp-criteria,
-.sp-sorting { display: grid; gap: var(--space-2); }
-.sp-criteria:not(.sp-mobile *) { padding-block-start: var(--space-3); border-block-start: 1px solid hsl(var(--line)); }
+.sp-filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid hsl(var(--line));
+}
+.sp-rating { display: grid; gap: var(--space-2); }
+
+/* Sort by: one line, its menu from the trigger. */
+.sp-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.sp-line-label { color: hsl(var(--text-muted)); font-size: var(--type-meta); font-weight: 600; }
+.sp-sort { gap: var(--space-1); font: inherit; font-size: var(--type-control-s); font-weight: 700; }
+.sp-sort .chevron { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.sp-sort[aria-expanded='true'] .chevron { rotate: 180deg; }
+
+/* The criteria in use: a list capped in height that scrolls, fading at its
+   ends like the tag list, so many criteria never push the tags shut. */
+.sp-criteria {
+  --fade-size: 2rem;
+  display: grid;
+  gap: var(--space-2);
+  max-height: 12rem;
+  margin: 0 calc(var(--space-2) * -1);
+  padding: var(--space-1) var(--space-2);
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to bottom, black, transparent) 0 0 / 100% var(--fade-start) no-repeat no-clip,
+    linear-gradient(to bottom, transparent, black) 0 100% / 100% var(--fade-end) no-repeat no-clip;
+  animation: sp-fade-start linear both, sp-fade-end linear both;
+  animation-timeline: scroll(self block);
+  animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+}
+.sp-criterion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  font-size: var(--type-control-m);
+  font-weight: 700;
+}
+.sp-criterion-label { grid-column: 1; }
+.sp-criterion-remove { grid-column: 3; grid-row: 1; }
+.sp-criterion-remove img { width: 1.1em; height: 1.1em; }
+.sp-criterion.is-unset .sp-criterion-label { color: hsl(var(--text-muted)); }
+.sp-min { grid-column: 2; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); color: hsl(var(--text-muted)); font-weight: 600; }
+.sp-min input {
+  width: 5.5rem;
+  min-height: var(--size-s);
+  box-sizing: border-box;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-track);
+  color: hsl(var(--neutral-light));
+  font: inherit;
+  font-size: var(--type-field);
+  text-align: end;
+  -moz-appearance: textfield;
+}
+.sp-min input::-webkit-inner-spin-button,
+.sp-min input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.sp-min input:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
+.sp-choices { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.sp-segments { grid-column: 1 / -1; grid-row: 2; }
+.sp-criterion-label { grid-row: 1; }
+.sp-segments > :not(.seg-thumb) { flex: 1; }
+
+.sp-add { display: flex; }
+.sp-add-button { gap: var(--space-2); color: hsl(var(--link)); }
+.sp-meta .sp-name { display: flex; align-items: center; gap: var(--space-2); color: hsl(var(--link)); }
+
+.sp-tab-count {
+  min-width: 1.2em;
+  margin-inline-start: var(--space-1);
+  padding: 0 0.3em;
+  border-radius: 999px;
+  background: hsl(var(--primary-light));
+  color: hsl(var(--accent));
+  font-size: 0.75em;
+  line-height: 1.5;
+  text-align: center;
+}
 
 .sp-tabs img { width: 1rem; height: 1rem; }
 </style>
