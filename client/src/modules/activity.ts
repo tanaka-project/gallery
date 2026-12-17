@@ -142,7 +142,12 @@ function begin(source: string) {
 }
 
 export function installVisitTracking(router: Router) {
-  watch(() => useAuthStore().user?.id, () => begin(current.source))
+  const auth = useAuthStore()
+  // Results can arrive before the first account response. Keep their queued
+  // search attached to this visit, but never carry it across a later login.
+  watch([() => auth.user?.id, () => auth.loaded], ([id], [previous, loaded]) => {
+    if (id !== previous && (loaded || previous !== undefined)) begin(current.source)
+  })
   watch(() => historySettings.value.search, () => begin(current.source))
   router.afterEach((to, from, failure) => {
     if (failure) return

@@ -73,6 +73,9 @@ the first screen, Load earlier, leaving the grid, pinning or a two-minute
 pause ends tuning. The next edit starts a new visit. The server also
 refuses replacement after a post has been attached or while pinned.
 The viewer, its neighbours and a return to the same grid retain the visit.
+Delay the initial account response past the first results and check that
+the first post still sends the search visit token. Signing out or changing
+accounts must discard that token.
 Empty searches, rating or order alone, and disabled search recording
 start a context without storing query data. Other grids start visits
 on the first recorded post. Migration 20 adds source references to history.
