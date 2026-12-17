@@ -57,41 +57,31 @@ function simulateReading() {
 onBeforeUnmount(() => clearInterval(timer))
 
 // An optional header over the grid and the panel (an album's, say). It
-// pushes both down; the panel starts under it with its bottom on the
-// window's, and grows as the page scrolls until it sticks under the app
-// header. CSS grows it on the page's scroll timeline, over the distance the
-// header lifts it (--ks-lift, measured here); without scroll timelines, the
-// scroll handler sets its height instead, a frame late.
+// pushes both down; the panel's sticky layers do the rest (see
+// searchPanelPrototype). The page only says how far the header holds the
+// panel down (--panel-lift), measured whenever the layout changes.
 const header = ref(false)
 const column = ref<HTMLElement>()
 const results = ref<HTMLElement>()
-const timeline = CSS.supports('animation-timeline: scroll()')
-let frame = 0
-function fitColumn() {
-  cancelAnimationFrame(frame)
-  frame = requestAnimationFrame(() => {
-    const element = column.value
-    if (!element || !results.value) return
-    const stuck = parseFloat(getComputedStyle(element).top) || 0
-    const lift = header.value ? Math.max(0, results.value.getBoundingClientRect().top + window.scrollY - stuck) : 0
-    element.style.setProperty('--ks-lift', `${lift}px`)
-    if (!timeline) element.style.height = `${window.innerHeight - element.getBoundingClientRect().top - 8}px`
-  })
+function measureLift() {
+  const element = column.value
+  if (!element || !results.value) return
+  const top = element.querySelector('.sp-top')
+  const stuck = top ? parseFloat(getComputedStyle(top).top) || 0 : 0
+  const lift = header.value ? Math.max(0, results.value.getBoundingClientRect().top + window.scrollY - stuck) : 0
+  element.style.setProperty('--panel-lift', `${lift}px`)
 }
-const observer = new ResizeObserver(fitColumn)
+const observer = new ResizeObserver(measureLift)
 onMounted(() => {
-  if (!timeline) window.addEventListener('scroll', fitColumn, { passive: true })
-  window.addEventListener('resize', fitColumn)
+  window.addEventListener('resize', measureLift)
   if (results.value) observer.observe(results.value)
-  fitColumn()
+  measureLift()
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', fitColumn)
-  window.removeEventListener('resize', fitColumn)
+  window.removeEventListener('resize', measureLift)
   observer.disconnect()
-  cancelAnimationFrame(frame)
 })
-watch([header, mobile], () => void nextTick(fitColumn))
+watch([header, mobile], () => void nextTick(measureLift))
 
 // The phone sheet: a modal dialog tall enough for the list above the field.
 const sheet = ref<HTMLDialogElement>()
@@ -190,18 +180,12 @@ function backdropClose(event: MouseEvent) {
 /* The column fills the window's height under the header, like the gallery's
    panel at its tallest, with the same gap at the bottom. */
 @media (min-width: 1025px) {
+  /* The column runs the grid's height; the panel's layers stick inside it,
+     under the app header and with the gallery's bottom gap. */
   .ks-column {
-    position: sticky;
-    align-self: start;
-    top: calc(var(--header-bottom) + var(--header-overhang));
-    box-sizing: border-box;
-    --ks-full: calc(100dvh - var(--header-bottom) - var(--header-overhang) - 0.5rem);
-    height: var(--ks-full);
-    padding: 1.25rem;
-    border-radius: var(--radius-m);
-    background: hsl(var(--surface));
-    /* A window too short for the panel scrolls the column rather than crushing the list. */
-    overflow-y: auto;
+    --panel-top: calc(var(--header-bottom) + var(--header-overhang));
+    --panel-gap: 0.5rem;
+    --panel-full: calc(100dvh - var(--panel-top) - var(--panel-gap));
   }
 }
 
@@ -224,22 +208,6 @@ function backdropClose(event: MouseEvent) {
   aspect-ratio: 1;
   border-radius: var(--radius-s);
   background: linear-gradient(160deg, hsl(330 55% 55%), hsl(260 45% 25%));
-}
-
-/* From wherever its top is to the window's bottom: shorter by the header's
-   lift at the top of the page, full once it sticks. */
-@supports (animation-timeline: scroll()) {
-  @media (min-width: 1025px) {
-    .ks-column {
-      animation: ks-grow linear both;
-      animation-timeline: scroll(root block);
-      animation-range: 0 max(1px, var(--ks-lift, 0px));
-    }
-  }
-}
-@keyframes ks-grow {
-  from { height: calc(var(--ks-full) - var(--ks-lift, 0px)); }
-  to { height: var(--ks-full); }
 }
 
 .ks-bar {

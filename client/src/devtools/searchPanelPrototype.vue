@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import RatingPicker from '@/components/ratingPicker.vue'
 import TagGlyph from '@/components/tagGlyph.vue'
 import { displayTag, type SearchRating } from '@/modules/searchQuery'
@@ -379,6 +379,29 @@ onMounted(() => {
   if (!props.mobile) field.value?.focus({ preventScroll: true })
   settle()
 })
+const showReading = computed(() => Boolean(props.reading && readingLeft.value > 0 && scope.value.kind === 'yours' && mode.value !== 'history'))
+
+// The filters' height, which the top layer leaves free at its foot.
+const foot = ref<HTMLElement>()
+const footHeight = ref(0)
+const footObserver = new ResizeObserver(() => { footHeight.value = foot.value?.offsetHeight ?? 0 })
+onMounted(() => { if (foot.value) footObserver.observe(foot.value) })
+onBeforeUnmount(() => footObserver.disconnect())
+
+// Whether the top layer is stuck, for browsers without scroll-state
+// queries (Safari 26): a class that flips once as it sticks or lets go.
+const top = ref<HTMLElement>()
+const stuck = ref(false)
+function checkStuck() {
+  const element = top.value
+  if (!element || props.mobile) return
+  stuck.value = element.getBoundingClientRect().top <= (parseFloat(getComputedStyle(element).top) || 0) + 0.5 && window.scrollY > 0
+}
+if (!CSS.supports('container-type: scroll-state')) {
+  onMounted(() => { window.addEventListener('scroll', checkStuck, { passive: true }); checkStuck() })
+  onBeforeUnmount(() => window.removeEventListener('scroll', checkStuck))
+}
+
 defineExpose({ focus: () => { field.value?.focus(); settle() } })
 </script>
 
@@ -387,8 +410,14 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
     class="sp tag-search"
     :class="{ 'sp-mobile': mobile, 'sp-history': mode === 'history', [`sp-tab-${tab}`]: mobile }"
     role="search"
+    :style="{ '--sp-foot': `${footHeight}px` }"
     @submit.prevent="submit"
   >
+    <!-- On the desktop the panel is two sticky layers in its page column:
+         this one, with the panel's surface, sticks to the top; the filters
+         stick to the bottom over its lower end. Nothing resizes as the page
+         scrolls. On the phone it is no box at all. -->
+    <div ref="top" class="sp-top" :class="{ 'sp-stuck': stuck }">
     <h2 class="sp-title">
       <PopMenu label="Search in" :sheet="mobile" hang>
         <template #trigger="{ id: menuId, open }">
@@ -596,13 +625,19 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
           {{ mode === 'suggest' ? 'Nothing like that here. Enter adds it anyway.' : found.length ? 'Every result shares these tags.' : 'Tanaka couldn’t find anything.' }}
         </p>
       </div>
-      <div v-if="reading && readingLeft > 0 && scope.kind === 'yours' && mode !== 'history'" class="sp-reading" role="status">
+      <div v-if="mobile && showReading" class="sp-reading" role="status">
         <p><Loader /> Tanaka is reading the tags of {{ readingLeft }} favorites. Counts grow as she goes.</p>
-        <progress :max="reading.total" :value="reading.done" :aria-label="`${reading.done} of ${reading.total} read`" />
+        <progress :max="reading!.total" :value="reading!.done" :aria-label="`${reading!.done} of ${reading!.total} read`" />
       </div>
     </section>
+    </div>
 
-    <div v-show="!mobile || tab === 'filters'" class="sp-filters">
+    <div v-show="!mobile || tab === 'filters'" ref="foot" class="sp-filters">
+      <!-- Under the list's fade, at the top of the filters on the desktop. -->
+      <div v-if="!mobile && showReading" class="sp-reading" role="status">
+        <p><Loader /> Tanaka is reading the tags of {{ readingLeft }} favorites. Counts grow as she goes.</p>
+        <progress :max="reading!.total" :value="reading!.done" :aria-label="`${reading!.done} of ${reading!.total} read`" />
+      </div>
       <div class="sp-rating">
         <span :id="`${id}-rating`" class="tag-category-title">Rating</span>
         <RatingPicker v-model="ratings" :labelledby="`${id}-rating`" />
@@ -712,7 +747,36 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   min-height: 0;
   color: hsl(var(--neutral-light));
 }
-.sp > * { flex: none; }
+.sp > *, .sp-top > * { flex: none; }
+.sp-mobile .sp-top { display: contents; }
+
+/* The desktop: two sticky layers in a page column that runs the grid's
+   height. The page sets --panel-top (where it sticks), --panel-gap (its
+   bottom margin), --panel-full (its height when stuck) and --panel-lift
+   (how far a header over the grid holds it down). The top layer is always
+   --panel-full tall: under a header its foot simply runs below the
+   window. The filters stay on the window's bottom over it, the list's last
+   --panel-lift of scroll is room to reach its end from under them, and its
+   bottom fade is drawn on the filters' top edge. */
+.sp:not(.sp-mobile) {
+  display: block;
+  height: auto;
+  min-height: 100%;
+  timeline-scope: --sp-list;
+}
+.sp:not(.sp-mobile) .sp-top {
+  position: sticky;
+  top: var(--panel-top, 0px);
+  box-sizing: border-box;
+  height: var(--panel-full, 100dvh);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 1.25rem 1.25rem calc(var(--sp-foot) + var(--space-3));
+  border-radius: var(--radius-m);
+  background: hsl(var(--surface));
+  container-type: scroll-state;
+}
 .sp-title { order: 0; }
 .sp-entry { order: 1; }
 .sp-terms { order: 2; }
@@ -723,6 +787,14 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 /* Browsing history: the field glides down above the criteria and the past
    searches open above it, newest nearest. */
 .sp-history .sp-entry { order: 5; }
+/* Above the filters even while a header holds the top layer down. */
+.sp-history:not(.sp-mobile) .sp-entry {
+  position: sticky;
+  bottom: calc(var(--panel-gap, 0px) + var(--sp-foot) + var(--space-3));
+  z-index: 1;
+  border-radius: calc(var(--size-l) / 2 + 2px);
+  box-shadow: 0 0 0 var(--space-3) hsl(var(--surface));
+}
 
 /* The phone sheet, bottom up: the region, the chosen tags, the tabs, the field. */
 .sp-mobile .sp-title { order: 0; }
@@ -878,6 +950,19 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
 }
 @keyframes sp-fade-start { to { --fade-start: var(--fade-size); } }
+.sp:not(.sp-mobile) .sp-scroll {
+  padding-block-end: calc(var(--space-1) + var(--panel-lift, 0px));
+  scroll-timeline: --sp-list block;
+  animation: sp-fade-start linear both;
+  animation-timeline: scroll(self block);
+  animation-range: 0 var(--fade-size);
+}
+/* Stuck, nothing holds the panel down: the list needs no room to reach
+   its end from under the filters (where scroll-state queries work). */
+@container scroll-state(stuck: top) {
+  .sp-scroll { padding-block-end: var(--space-1) !important; }
+}
+.sp:not(.sp-mobile) .sp-stuck .sp-scroll { padding-block-end: var(--space-1); }
 @keyframes sp-fade-end { from { --fade-end: var(--fade-size); } }
 
 .sp-heading { margin: 0 0 var(--space-2); padding-inline: var(--inset-m); }
@@ -977,6 +1062,32 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   padding-block-start: var(--space-3);
   border-block-start: 1px solid hsl(var(--line));
 }
+/* The bottom layer: on the window's bottom, over the top layer's foot. */
+.sp:not(.sp-mobile) .sp-filters {
+  position: sticky;
+  top: calc(100dvh - var(--panel-gap, 0px) - var(--sp-foot));
+  bottom: var(--panel-gap, 0px);
+  z-index: 2;
+  max-height: calc(var(--panel-full, 100dvh) / 2);
+  margin-block-start: calc(var(--sp-foot) * -1);
+  padding: var(--space-3) 1.25rem 1.25rem;
+  border-radius: 0 0 var(--radius-m) var(--radius-m);
+  background: hsl(var(--surface));
+}
+/* The list's bottom fade, on the filters' edge, gone at the list's end. */
+.sp:not(.sp-mobile) .sp-filters::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 1px);
+  height: 3rem;
+  background: linear-gradient(to bottom, hsl(var(--surface) / 0%), hsl(var(--surface)));
+  pointer-events: none;
+  animation: sp-foot-fade linear both;
+  animation-timeline: --sp-list;
+  animation-range: calc(100% - 3rem) 100%;
+}
+@keyframes sp-foot-fade { to { opacity: 0; } }
 .sp-rating { display: grid; gap: var(--space-2); }
 
 /* Sort by: one line, its menu from the trigger. */
