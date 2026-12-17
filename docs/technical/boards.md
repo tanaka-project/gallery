@@ -142,6 +142,20 @@ saved before this change shows General and Sensitive until it is saved again.
 opening Tanaka sends `rating:g,s`, and the criteria show General and Sensitive
 selected.
 
+Sort, width, height and the panel's other criteria are board metatags kept
+in `tags` (`order:score`, `width:>=1920`, `ratio:>1`, `age:<1w`), so links,
+saved positions, recent searches and pins carry them like tags
+(`modules/searchCriteria.ts`). Links that still name `sort`, `width` or
+`height` redirect in place, and older records fold them in for their link and
+key (`boardSearch`). The server unpins only the record it was sent, so an
+older pin is unpinned with its stored record. Checked live (2026-12-17):
+Danbooru software (Testbooru) takes every criterion and `order:random`;
+Moebooru (Konachan) takes `order:score`, `order:id`, `order:random`,
+`width:>=`, `score:>=` and `ratio:`, ignores `order:favcount` and returns
+nothing for `filetype:` and `age:`, so the panel offers it less. On a single
+Danbooru board the panel shows each listed tag's board-wide count, read in
+batches from `tags.json`; Moebooru and All boards show none.
+
 For `?board=all`, query boards by page. Merge duplicates by MD5 when
 available and fall back to board key plus post ID. Keep the source board
 for links. Show partial failures alongside successful results. Check that
@@ -177,7 +191,8 @@ of the common tags. A post's tags count as an artist, character or copyright
 when any matching post's board said so. Moebooru posts read through Tanaka
 carry categories too.
 
-The search panel offers Favorites beside the boards. It suggests tags from
+The search panel offers Favorites beside the boards, with the boards as its
+one criterion. It suggests tags from
 the favorites the current search finds, with counts. `fav:me` or
 `ordfav:me` in any search opens Favorites with the other tags. A board
 metatag such as `order:` is refused with a message, and `*` works only at a
