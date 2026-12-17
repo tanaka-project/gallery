@@ -123,3 +123,39 @@ export function ratingTerms(family: 'danbooru2' | 'moebooru', ratings?: SearchRa
   const codes = new Set<string>(allowed.map((option) => option.moebooru))
   return ['s', 'q', 'e'].filter((code) => !codes.has(code)).map((code) => `-rating:${code}`)
 }
+
+const legacyOrder: Partial<Record<SearchSort, string>> = { oldest: 'id', score: 'score', favorites: 'favcount' }
+
+/** The metatag name of a term: "order" for "order:score" and "-order:score". */
+export function metatagName(term: string) {
+  return /^-?([a-z][a-z0-9_]*):/i.exec(term)?.[1]?.toLowerCase()
+}
+
+/**
+ * A board search's terms and filters from a URL or a saved search. Sort, width
+ * and height used to be parameters of their own; they are metatags now and
+ * live in the terms (order:score, width:>=1920), so a pin keeps them like any
+ * tag. Older links, pins and recent searches still carry the parameters and
+ * are folded in here; a metatag already in the tags wins.
+ */
+export function boardSearch(query: Record<string, unknown>) {
+  const terms = parseTagQuery(query.tags)
+  const { sort, width, height, ratings } = searchFilters(query)
+  const named = new Set(terms.map(metatagName))
+  const order = legacyOrder[sort]
+  if (order && !named.has('order')) terms.push(`order:${order}`)
+  if (width && !named.has('width')) terms.push(`width:>=${width}`)
+  if (height && !named.has('height')) terms.push(`height:>=${height}`)
+  return { terms, filters: { sort: 'newest', ratings } as SearchFilters }
+}
+
+/** Whether a URL still names sort, width or height as parameters of their own. */
+export function hasLegacyFilters(query: Record<string, unknown>) {
+  return ['sort', 'width', 'height'].some((name) => query[name] !== undefined)
+}
+
+/** The board order a search's terms ask for ("score", "id"), if any. */
+export function searchOrder(terms: string[]) {
+  const term = terms.find((item) => metatagName(item) === 'order' && !item.startsWith('-'))
+  return term?.slice(term.indexOf(':') + 1).toLowerCase()
+}

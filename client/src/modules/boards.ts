@@ -7,7 +7,7 @@ import { DanbooruBoard, MoebooruBoard, type Post, type PostComments, type PostCu
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
 import { loadVault, lockVault, openSecret, requestUnlock, vaultState } from '@/modules/vault'
-import { ratingTerms, type SearchFilters } from '@/modules/searchQuery'
+import { ratingTerms, searchOrder, type SearchFilters } from '@/modules/searchQuery'
 import type { Artist } from '@/modules/artistLinks'
 
 export type BoardFamily = 'danbooru2' | 'moebooru'
@@ -439,7 +439,9 @@ const everywhere = computed(() => {
         for (const post of posts) postBoards.set(post, result.base)
         return posts
       })
-      return interleave(lists, filters.sort === 'newest')
+      // Without an order of their own, posts from every board merge by date.
+      const order = searchOrder(terms)
+      return interleave(lists, filters.sort === 'newest' && (!order || order === 'id_desc'))
     }
   }
 })

@@ -21,7 +21,7 @@ import { requestUnlock } from '@/modules/vault'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordActivity, savedSearch } from '@/modules/activity'
 import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
-import { parseTagQuery, searchFilters } from '@/modules/searchQuery'
+import { boardSearch, searchOrder } from '@/modules/searchQuery'
 import { useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
 
@@ -55,8 +55,10 @@ watch(() => route.query.board, async (key) => {
   await ensureBoard(key)
   resolving.value = false
 }, { immediate: true })
-const tags = computed(() => parseTagQuery(route.query.tags))
-const filters = computed(() => searchFilters(route.query))
+// Sort and size are metatags in the tags; older links still name them apart.
+const search = computed(() => boardSearch(route.query))
+const tags = computed(() => search.value.terms)
+const filters = computed(() => search.value.filters)
 const activitySearch = computed(() => savedSearch(route.query))
 const requestedPage = computed(() => {
   const value = Number(route.query.page)
@@ -98,9 +100,11 @@ function begin(page: number) {
   clearTimeout(retryTimer)
   saved = page === 1 && !everywhere.value ? readGalleryPosition(signature.value) : undefined
   firstPage = nextPage = navigator.onLine ? saved?.page ?? page : page
-  rankedAscending = filters.value.sort === 'oldest'
-  cursorMode = !everywhere.value && board.value?.family === 'danbooru2' && navigator.onLine && page === 1 && (filters.value.sort === 'newest' || rankedAscending) &&
-    !tags.value.some((tag) => /^(?:order|date|age|ordfav|ordfavgroup|ordvote|ordpool|random):/i.test(tag))
+  // Posts in ID order can page by cursor; order:id runs oldest first.
+  const order = searchOrder(tags.value)
+  rankedAscending = order === 'id' || order === 'id_asc'
+  cursorMode = !everywhere.value && board.value?.family === 'danbooru2' && navigator.onLine && page === 1 && (!order || order === 'id_desc' || rankedAscending) &&
+    !tags.value.some((tag) => /^(?:date|age|ordfav|ordfavgroup|ordvote|ordpool|random):/i.test(tag))
   entries.value = []
   seen = new Set()
   everywhereFailures.value = []
