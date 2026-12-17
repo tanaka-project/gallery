@@ -13,15 +13,19 @@ import { computed, ref, useId } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { revealBlurred } from '@/modules/preferences'
 import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
-
-type Indicator = 'blur' | 'dots'
-type CornerKind = 'round' | 'pill'
+import { keyCaps, shortcut } from '@/modules/shortcuts'
+import { controls } from '@/modules/controls'
+import RatingStrip from '@/devtools/ratingStrip.vue'
 
 const id = useId()
-const indicator = ref<Indicator>('blur')
-const indicators = [{ value: 'blur', label: 'Blurred icons' }, { value: 'dots', label: 'Screentone' }] as const
-const corner = ref<CornerKind>('pill')
-const corners = [{ value: 'round', label: 'Round' }, { value: 'pill', label: 'Pill + chevron' }] as const
+
+// The reveal key as bound, shown only where keys work: a single key needs
+// single-key shortcuts on.
+const revealCaps = computed(() => {
+  const key = shortcut('reveal').keys[0]
+  if (!key || !controls.value.keyboard || (!controls.value.singleKeys && !key.includes('+'))) return []
+  return keyCaps(key)
+})
 
 const range = { min: 2, max: 12 }
 const columns = ref(5)
@@ -34,13 +38,6 @@ const searchRatings = ref<SearchRating[]>(ratingOptions.map(option => option.val
 const allRatings = ratingOptions.map(option => option.value)
 const isBlurred = (rating: SearchRating) => blurred.value.includes(rating)
 const isHidden = (rating: SearchRating) => isBlurred(rating) && !revealBlurred.value
-function toggleBlur(rating: SearchRating) {
-  blurred.value = isBlurred(rating) ? blurred.value.filter(value => value !== rating) : [...blurred.value, rating]
-}
-function ratingLabel(rating: SearchRating) {
-  const label = ratingOptions.find(option => option.value === rating)!.label
-  return `${label}: ${isBlurred(rating) ? 'blurred' : 'shown'}`
-}
 
 const summary = computed(() => {
   const hidden = allRatings.filter(isBlurred)
@@ -103,13 +100,6 @@ function columnsOf(count: number) {
   <main class="ak">
     <h1 class="page-title">Gallery appearance</h1>
 
-    <div class="ak-bench" role="group" aria-label="Prototype options">
-      <span :id="`${id}-indicator`" class="ak-label">Blur in the pill</span>
-      <StateSwitch v-model="indicator" :options="indicators" :labelledby="`${id}-indicator`" />
-      <button type="button" class="button button-s" data-shortcut="reveal" @click="revealBlurred = !revealBlurred">
-        {{ revealBlurred ? 'Resume hiding' : 'Reveal (B)' }}
-      </button>
-    </div>
 
     <!-- Desktop: the header's end, then the search column and the grid. -->
     <section class="ak-desktop" aria-label="Desktop">
@@ -118,7 +108,7 @@ function columnsOf(count: number) {
           <button
             type="button"
             class="trigger trigger-large glass ak-pill"
-            :class="[`ak-indicator-${indicator}`, { 'is-revealing': revealBlurred }]"
+            :class="{ 'is-revealing': revealBlurred }"
             :aria-expanded="open"
             :aria-label="summary"
             :data-tip="summary"
@@ -127,17 +117,21 @@ function columnsOf(count: number) {
           >
             <span class="ak-shape" :class="{ 'is-square': square, 'is-wide': columns > 9 }" aria-hidden="true">{{ columns }}</span>
             <span class="ak-divider" aria-hidden="true" />
-            <span class="ak-ratings" aria-hidden="true">
-              <span
-                v-for="option in ratingOptions"
-                :key="option.value"
-                class="ak-rating"
-                :class="[`rating-${option.value}`, { 'is-blurred': isHidden(option.value) }]"
-              ><Icon :name="`rating-${option.value}`" size="1.2rem" /></span>
+            <!-- Both states share one cell, so the pill keeps its width. -->
+            <span class="ak-status" aria-hidden="true">
+              <span class="ak-ratings">
+                <span
+                  v-for="option in ratingOptions"
+                  :key="option.value"
+                  class="ak-rating"
+                  :class="[`rating-${option.value}`, { 'is-blurred': isBlurred(option.value) }]"
+                ><Icon :name="`rating-${option.value}`" size="1.2rem" /></span>
+              </span>
+              <span class="ak-again">
+                <kbd v-for="cap in revealCaps" :key="cap" class="key-s">{{ cap }}</kbd>
+                {{ revealCaps.length ? 'Blur again' : 'Unblurred' }}
+              </span>
             </span>
-            <svg v-if="revealBlurred" class="ak-kira" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10Z" />
-            </svg>
           </button>
           <PopTransition origin="100% 0%">
             <div v-if="open" class="ak-popout glass-rim" role="group" aria-label="Gallery appearance">
@@ -160,26 +154,12 @@ function columnsOf(count: number) {
                 </div>
                 <div class="ak-blur">
                   <span :id="`${id}-blur`" class="ak-title">Blur</span>
-                  <div class="ak-track" role="group" :aria-labelledby="`${id}-blur`">
-                    <button
-                      v-for="option in ratingOptions"
-                      :key="option.value"
-                      type="button"
-                      class="button button-quiet ak-toggle"
-                      :class="[`rating-${option.value}`, { 'is-blurred': isBlurred(option.value) }]"
-                      :aria-pressed="isBlurred(option.value)"
-                      :aria-label="ratingLabel(option.value)"
-                      :data-tip="ratingLabel(option.value)"
-                      data-tip-feedback
-                      @click="toggleBlur(option.value)"
-                    >
-                      <Icon :name="`rating-${option.value}`" size="1.4rem" />
-                      <span class="ak-toggle-name">{{ option.label }}</span>
-                    </button>
-                  </div>
-                  <button type="button" class="button button-xs ak-reveal" data-shortcut="reveal"
+                  <RatingStrip v-model="blurred" kind="blur" :labelledby="`${id}-blur`"
+                    :note="revealBlurred && blurred.length ? 'Showing everything for now' : undefined" />
+                  <button type="button" class="button button-quiet button-s ak-reveal"
                     :disabled="!blurred.length" @click="revealBlurred = !revealBlurred">
-                    {{ revealBlurred ? 'Showing all · Resume hiding' : 'Show all for now' }}
+                    {{ revealBlurred ? 'Blur again' : 'Unblur all for now' }}
+                    <kbd v-for="cap in revealCaps" :key="cap" class="key-s">{{ cap }}</kbd>
                   </button>
                 </div>
                 <div class="ak-row">
@@ -202,8 +182,8 @@ function columnsOf(count: number) {
           <span class="ak-field" />
           <span class="ak-lines" />
           <span :id="`${id}-rating`" class="ak-title">Rating</span>
-          <!-- Without blur the search's picker only filters: on or off. -->
-          <RatingPicker v-model="searchRatings" visibility-only :labelledby="`${id}-rating`" />
+          <!-- Without blur the search's picker only filters: in or out. -->
+          <RatingStrip v-model="searchRatings" kind="include" :labelledby="`${id}-rating`" />
         </aside>
         <div class="ak-grid" :style="{ '--gap': '0.5rem' }">
           <div v-for="(list, index) in columnsOf(columns)" :key="index" class="ak-column">
@@ -220,10 +200,6 @@ function columnsOf(count: number) {
     </section>
 
     <!-- Mobile: the corner button opens the same controls above it. -->
-    <div class="ak-bench" role="group" aria-label="Mobile options">
-      <span :id="`${id}-corner`" class="ak-label">Mobile corner button</span>
-      <StateSwitch v-model="corner" :options="corners" :labelledby="`${id}-corner`" />
-    </div>
     <section class="ak-phone" aria-label="Mobile">
       <div class="ak-grid ak-phone-grid" :style="{ '--gap': '2px' }">
         <div v-for="(list, index) in columnsOf(mobileColumns)" :key="index" class="ak-column">
@@ -259,23 +235,10 @@ function columnsOf(count: number) {
               </div>
               <div class="ak-blur">
                 <span :id="`${id}-mblur`" class="ak-title">Blur</span>
-                <div class="ak-track" role="group" :aria-labelledby="`${id}-mblur`">
-                  <button
-                    v-for="option in ratingOptions"
-                    :key="option.value"
-                    type="button"
-                    class="button button-quiet ak-toggle"
-                    :class="[`rating-${option.value}`, { 'is-blurred': isBlurred(option.value) }]"
-                    :aria-pressed="isBlurred(option.value)"
-                    :aria-label="ratingLabel(option.value)"
-                    @click="toggleBlur(option.value)"
-                  >
-                    <Icon :name="`rating-${option.value}`" size="1.4rem" />
-                    <span class="ak-toggle-name">{{ option.label }}</span>
-                  </button>
-                </div>
-                <button type="button" class="button button-xs ak-reveal" :disabled="!blurred.length" @click="revealBlurred = !revealBlurred">
-                  {{ revealBlurred ? 'Showing all · Resume hiding' : 'Show all for now' }}
+                <RatingStrip v-model="blurred" kind="blur" :labelledby="`${id}-mblur`"
+                  :note="revealBlurred && blurred.length ? 'Showing everything for now' : undefined" />
+                <button type="button" class="button button-quiet button-s ak-reveal" :disabled="!blurred.length" @click="revealBlurred = !revealBlurred">
+                  {{ revealBlurred ? 'Blur again' : 'Unblur all for now' }}
                 </button>
               </div>
             </div>
@@ -284,13 +247,13 @@ function columnsOf(count: number) {
         <button
           type="button"
           class="trigger glass ak-corner-button"
-          :class="[`ak-corner-${corner}`, { 'is-revealing': revealBlurred }]"
           :aria-expanded="mobileOpen"
           :aria-label="`Gallery appearance: ${mobileColumns} per row, ${square ? 'square' : 'original'} previews`"
           @click="mobileOpen = !mobileOpen"
         >
           <span class="ak-shape" :class="{ 'is-square': square }" aria-hidden="true">{{ mobileColumns }}</span>
-          <svg v-if="corner === 'pill'" class="chevron" :class="{ 'is-open': mobileOpen }" viewBox="0 0 24 24" aria-hidden="true">
+          <!-- Points up to the popout above; the shared rule turns it while open. -->
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m6 15 6-6 6 6" />
           </svg>
         </button>
@@ -411,58 +374,46 @@ function columnsOf(count: number) {
   transition: filter var(--dur-glide) var(--ease-out-soft), opacity var(--dur-glide) var(--ease-out-soft), background-color var(--dur-glide);
 }
 
-/* A: a blurred rating's icon is itself blurred. */
-.ak-indicator-blur .ak-rating.is-blurred {
+/* A blurred rating's icon is itself blurred. */
+.ak-rating.is-blurred {
   filter: blur(1.6px);
   opacity: 0.75;
   color: hsl(var(--neutral-light));
 }
 
-/* B: a blurred rating sits on the screentone of blurred previews, in white,
-   as in the search's picker. The circle stays inside the pill's even inset. */
-.ak-indicator-dots .ak-ratings {
-  gap: 0;
+/* Revealing swaps the icons for the way back, in the same cell. */
+.ak-status {
+  display: grid;
+  align-items: center;
+  justify-items: center;
 }
 
-.ak-indicator-dots .ak-rating {
-  width: 1.85rem;
-  height: 1.85rem;
-  border-radius: 50%;
+.ak-status > * {
+  grid-area: 1 / 1;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), translate var(--dur-snap) var(--ease-out-soft);
 }
 
-.ak-indicator-dots .ak-rating.is-blurred {
-  color: hsl(var(--neutral-light));
-  background-image: radial-gradient(hsl(var(--neutral-light) / 34%) 0.75px, transparent 1.15px);
-  background-size: 4px 4px;
-  background-position: center;
+.ak-again {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+  font-size: var(--type-control-s);
+  opacity: 0;
+  translate: 0 0.3rem;
 }
 
-.ak-indicator-dots {
-  padding-inline-end: 0.5rem;
+.is-revealing .ak-ratings {
+  opacity: 0;
+  translate: 0 -0.3rem;
 }
 
-/* Revealing: every rating sharp and a sparkle that says it is temporary. */
-.ak-kira {
-  position: absolute;
-  top: -0.25rem;
-  right: -0.15rem;
-  width: 0.95rem;
-  height: 0.95rem;
-  fill: hsl(var(--primary-light));
-  filter: drop-shadow(0 0 4px hsl(var(--primary-light) / 70%));
-  animation: ak-twinkle 1.6s var(--ease-out-soft) infinite;
+.is-revealing .ak-again {
+  opacity: 1;
+  translate: none;
 }
 
-.is-revealing {
-  --_halo: hsl(var(--primary-light) / 30%);
-}
-
-@keyframes ak-twinkle {
-  0%, 100% { transform: scale(0.8) rotate(0deg); opacity: 0.7; }
-  50% { transform: scale(1.1) rotate(45deg); opacity: 1; }
-}
-
-html.reduce-motion .ak-kira { animation: none; }
+html.reduce-motion .ak-status > * { transition: none; }
 
 .ak-sync {
   width: 0.55rem;
@@ -539,43 +490,9 @@ html.reduce-motion .ak-kira { animation: none; }
   height: 0.7rem;
 }
 
-/* The blur track: the search picker's pill, with names under the icons so
-   the order in the header pill can be learned here. */
-.ak-track {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.125rem;
-  padding: 0.25rem;
-  border-radius: var(--radius-s, 0.9rem);
-  background: var(--fill-track);
-  box-shadow: var(--sunk);
-}
-
-.ak-toggle {
-  display: grid;
-  justify-items: center;
-  gap: 0.2rem;
-  padding: 0.45rem 0.1rem 0.35rem;
-  border: 0;
-  border-radius: calc(var(--radius-s, 0.9rem) - 0.25rem);
-  color: hsl(var(--tint));
-}
-
-.ak-toggle.is-blurred {
-  color: hsl(var(--neutral-light));
-  background-image: radial-gradient(hsl(var(--neutral-light) / 26%) 0.75px, transparent 1.15px);
-  background-size: 4px 4px;
-  background-position: center;
-}
-
-.ak-toggle-name {
-  font-size: 0.66rem;
-  font-weight: 700;
-  color: hsl(var(--neutral-light) / 80%);
-}
-
 .ak-reveal {
   justify-self: start;
+  gap: 0.4rem;
 }
 
 /* Body: search column and grid */
@@ -705,23 +622,7 @@ html.reduce-motion .ak-kira { animation: none; }
   justify-content: center;
   min-height: var(--size-l);
   gap: 0.4rem;
-}
-
-.ak-corner-round {
-  width: var(--size-l);
-  padding: 0;
-}
-
-.ak-corner-pill {
   padding-inline: 0.95rem 0.8rem;
-}
-
-.ak-corner-button .chevron {
-  transition: transform var(--dur-glide) var(--ease-out-soft);
-}
-
-.ak-corner-button .chevron.is-open {
-  transform: rotate(180deg);
 }
 
 .ak-popout-mobile {

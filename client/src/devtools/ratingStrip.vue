@@ -1,0 +1,172 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
+
+// Study for one rating control in the search and the appearance popout: four
+// icon toggles and one caption under them. The caption names the rating
+// under the pointer or focus, and otherwise sums up the strip, so long names
+// never have to fit inside a toggle and no list needs to fold out.
+// - include: the search keeps or leaves out a rating; one always stays in.
+// - blur: previews of a rating are blurred, drawn as in the header pill.
+const props = defineProps<{ kind: 'include' | 'blur'; labelledby?: string; note?: string }>()
+// include: the ratings in the search. blur: the blurred ratings.
+const model = defineModel<SearchRating[]>({ required: true })
+
+const words = computed(() => props.kind === 'include'
+  ? { on: 'Included', off: 'Excluded' }
+  : { on: 'Blurred', off: 'Shown' })
+const marked = (rating: SearchRating) => model.value.includes(rating)
+const locked = (rating: SearchRating) => props.kind === 'include' && model.value.length === 1 && marked(rating)
+const nameOf = (rating: SearchRating) => ratingOptions.find(option => option.value === rating)!.label
+const stateOf = (rating: SearchRating) => marked(rating) ? words.value.on : words.value.off
+
+function toggle(rating: SearchRating) {
+  if (locked(rating)) return
+  model.value = marked(rating) ? model.value.filter(value => value !== rating) : [...model.value, rating]
+}
+
+function list(ratings: SearchRating[]) {
+  return ratings.map(nameOf).join(', ')
+}
+
+const pointed = ref<SearchRating>()
+const caption = computed(() => {
+  if (pointed.value) {
+    const rating = pointed.value
+    if (locked(rating)) return { name: nameOf(rating), state: 'One rating stays in the search' }
+    return { name: nameOf(rating), state: stateOf(rating) }
+  }
+  if (props.note) return { name: '', state: props.note }
+  if (props.kind === 'include') {
+    const out = ratingOptions.map(option => option.value).filter(value => !marked(value))
+    return { name: '', state: out.length ? `Excluding ${list(out)}` : 'Every rating' }
+  }
+  return { name: '', state: model.value.length ? `Blurring ${list(ratingOptions.map(o => o.value).filter(marked))}` : 'Nothing blurred' }
+})
+</script>
+
+<template>
+  <div class="rating-strip" :class="`strip-${kind}`">
+    <div class="strip-track" role="group" :aria-labelledby="labelledby" @pointerleave="pointed = undefined">
+      <button
+        v-for="option in ratingOptions"
+        :key="option.value"
+        type="button"
+        class="button button-quiet strip-toggle"
+        :class="[`rating-${option.value}`, { 'is-marked': marked(option.value) }]"
+        :aria-pressed="marked(option.value)"
+        :aria-label="`${option.label}: ${stateOf(option.value).toLowerCase()}`"
+        :aria-disabled="locked(option.value) || undefined"
+        @pointerenter="pointed = option.value"
+        @focus="pointed = option.value"
+        @blur="pointed = undefined"
+        @click="toggle(option.value)"
+      >
+        <span class="strip-glyph">
+          <Icon :name="`rating-${option.value}`" size="1.5rem" />
+          <svg v-if="kind === 'include'" class="strip-strike" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3.5 3.5 20.5 20.5" /></svg>
+        </span>
+      </button>
+    </div>
+    <p class="strip-caption" aria-hidden="true">
+      <b v-if="caption.name">{{ caption.name }}</b>
+      <span>{{ caption.state }}</span>
+    </p>
+  </div>
+</template>
+
+<style scoped>
+.rating-strip {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.strip-track {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--fill-track);
+  box-shadow: var(--sunk);
+}
+
+.strip-toggle {
+  display: grid;
+  place-items: center;
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+}
+
+.strip-toggle:focus-visible { outline-offset: -2px; }
+
+/* The shared pressed fill would hide the rating's colour: here the icon
+   alone carries the state. */
+.strip-toggle[aria-pressed='true'] {
+  --_fill: transparent;
+  --_hi: transparent;
+  --_lip: transparent;
+  --_drop: transparent;
+}
+
+.rating-safe { --tint: var(--rating-safe); }
+.rating-sensitive { --tint: var(--rating-sensitive); }
+.rating-questionable { --tint: var(--rating-questionable); }
+.rating-explicit { --tint: var(--rating-explicit); }
+
+.strip-glyph {
+  position: relative;
+  display: grid;
+  color: hsl(var(--tint));
+  transition: filter var(--dur-glide) var(--ease-out-soft), opacity var(--dur-glide) var(--ease-out-soft), color var(--dur-glide);
+}
+
+/* Include: a left-out rating fades and is struck through. */
+.strip-include .strip-toggle:not(.is-marked) .strip-glyph {
+  color: hsl(var(--neutral-light) / 40%);
+}
+
+.strip-strike {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: hsl(var(--neutral-light) / 75%);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset var(--dur-glide) var(--ease-out-soft);
+}
+
+.strip-include .strip-toggle:not(.is-marked) .strip-strike { stroke-dashoffset: 0; }
+
+/* Blur: the icon itself blurs, as in the header pill, a little less so it
+   stays recognisable at this size. */
+.strip-blur .is-marked .strip-glyph {
+  color: hsl(var(--neutral-light));
+  filter: blur(1.3px);
+  opacity: 0.8;
+}
+
+.strip-caption {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.35rem;
+  min-height: 1.2em;
+  margin: 0;
+  padding-inline: var(--inset-m);
+  color: hsl(var(--neutral-light) / 70%);
+  font-size: var(--type-meta);
+}
+
+.strip-caption b {
+  color: hsl(var(--neutral-light));
+}
+
+html.reduce-motion .strip-glyph,
+html.reduce-motion .strip-strike { transition: none; }
+</style>
