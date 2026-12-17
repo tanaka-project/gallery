@@ -11,6 +11,7 @@ const props = withDefaults(defineProps<{
   min?: number
   max: number
   step?: number
+  continuous?: boolean
   dots?: boolean
   dragPreviewOnly?: boolean
   disabled?: boolean
@@ -91,6 +92,7 @@ function valueAt(clientX: number) {
   const end = rect.height
   const f = (clientX - rect.left - end / 2) / Math.max(1, rect.width - end)
   const raw = clamp(props.min + f * span.value)
+  if (props.continuous) return raw
   // A gentle pull toward the nearest step while the finger moves.
   return raw + (nearest(raw) - raw) * 0.3
 }
@@ -102,6 +104,7 @@ function follow(event: PointerEvent) {
   velocity = (next - shown.value) / dt
   lastTime = now
   shown.value = next
+  if (props.continuous) model.value = next
   emit('live', next)
 }
 
@@ -123,6 +126,10 @@ function move(event: PointerEvent) {
 function up() {
   if (!dragging.value) return
   dragging.value = false
+  if (props.continuous) {
+    emit('live', undefined)
+    return
+  }
   // The last move's speed only counts if the finger was still moving.
   if (performance.now() - lastTime > 80) velocity = 0
   const target = nearest(shown.value)
