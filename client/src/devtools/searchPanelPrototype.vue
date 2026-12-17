@@ -757,7 +757,10 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
    --panel-full tall: under a header its foot simply runs below the
    window. The filters stay on the window's bottom over it, the list's last
    --panel-lift of scroll is room to reach its end from under them, and its
-   bottom fade is drawn on the filters' top edge. */
+   bottom fade is drawn on the filters' top edge. Both layers stick only
+   within the column, so the column must end --panel-gap above the page's
+   end (the gallery's bottom padding is that gap); a page with more padding
+   under it pushes the panel up at the very end. */
 .sp:not(.sp-mobile) {
   display: block;
   height: auto;

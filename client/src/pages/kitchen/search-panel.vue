@@ -181,7 +181,8 @@ function backdropClose(event: MouseEvent) {
 </template>
 
 <style scoped>
-.kitchen-search { padding-block-end: 2rem; }
+/* The gallery's own bottom padding (gallery.css): on the desktop it equals
+   the panel's bottom gap, so the column ends where the panel's foot does. */
 
 /* The column fills the window's height under the header, like the gallery's
    panel at its tallest, with the same gap at the bottom. */
