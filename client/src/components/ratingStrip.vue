@@ -2,12 +2,13 @@
 import { computed, ref } from 'vue'
 import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
 
-// Study for one rating control in the search and the appearance popout: four
-// icon toggles and one caption under them. The caption names the rating
-// under the pointer or focus, and otherwise sums up the strip, so long names
-// never have to fit inside a toggle and no list needs to fold out.
+// Ratings as four icon toggles and one caption under them, in the search
+// and the gallery appearance. The caption names the rating under the pointer
+// or focus, and otherwise sums up the strip, so long names never have to fit
+// inside a toggle and no list needs to fold out.
 // - include: the search keeps or leaves out a rating; one always stays in.
-// - blur: previews of a rating are blurred, drawn as in the header pill.
+// - blur: previews of a rating are blurred, its icon blurred as in the
+//   appearance pill; `revealed` sharpens them while B shows everything.
 const props = defineProps<{ kind: 'include' | 'blur'; labelledby?: string; note?: string; revealed?: boolean }>()
 // include: the ratings in the search. blur: the blurred ratings.
 const model = defineModel<SearchRating[]>({ required: true })

@@ -1178,7 +1178,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
     <div v-show="!mobile || tab === 'filters'" ref="foot" class="sp-filters">
       <div class="sp-rating">
         <span :id="`${id}-rating`" class="tag-category-title">Rating</span>
-        <RatingPicker v-model="ratings" :labelledby="`${id}-rating`" />
+        <RatingStrip v-model="ratings" kind="include" :labelledby="`${id}-rating`" />
       </div>
 
       <!-- A plain choice of words: the platform's own picker. -->

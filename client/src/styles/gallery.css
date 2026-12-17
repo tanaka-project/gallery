@@ -14,19 +14,6 @@
   --panel-gap: 0.5rem;
   --panel-full: calc(100dvh - var(--panel-top) - var(--panel-gap));
 }
-/* Until one appearance control serves every grid, the grid's floats over it. */
-.gallery-appearance-float {
-  position: sticky;
-  z-index: 2;
-  top: calc(var(--header-bottom) + var(--header-overhang) + var(--space-2));
-  display: flex;
-  justify-content: flex-end;
-  height: 0;
-  padding-inline-end: var(--space-2);
-  pointer-events: none;
-}
-.gallery-appearance-float > * { pointer-events: auto; }
-
 .everywhere-notice { margin: 0.75rem; font-size: var(--type-meta); }
 @media (min-width: 1025px) {
   .gallery {

@@ -6,6 +6,7 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { useAppearanceControl } from '@/modules/galleryLayout'
 import { computed, inject, onActivated, onDeactivated, ref, watch } from 'vue'
 import { isMobileKey } from '@/types/symbols'
 import { openAlbum, savedResults } from '@/modules/galleryResults'
@@ -239,6 +240,9 @@ onDeactivated(() => { showing = false })
 // of reading tags, after which more posts may match.
 watch([() => album.value?.items, searchKey], () => { if (showing) void runSearch() })
 watch(() => tagIndex.running, (running, was) => { if (was && !running && showing) void runSearch() })
+
+// The header (or the phone's corner) shows the grid's appearance control.
+useAppearanceControl(() => Boolean(album.value))
 </script>
 
 <template>
@@ -249,14 +253,10 @@ watch(() => tagIndex.running, (running, was) => { if (was && !running && showing
       <SearchPanel column />
     </aside>
     <div :class="{ 'gallery-results': !mobile, 'album-results': !mobile }">
-    <div v-if="!mobile" class="gallery-appearance-float">
-      <GalleryOptions />
-    </div>
     <header class="page-header">
       <RouterLink class="back-link" :to="{ name: 'albums' }">Albums</RouterLink>
       <div v-if="album" class="page-title-row" :class="{ 'visually-hidden': !mobile }">
         <h1 class="page-title grad-type">{{ album.title }}</h1>
-        <GalleryOptions v-if="mobile" />
       </div>
       <div v-if="album" class="album-meta">
         <p class="page-subtitle">

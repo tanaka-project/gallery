@@ -10,7 +10,7 @@ import { computed, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { defaultBoard, ensureBoard, galleryLink, type AnyBoard } from '@/modules/boards'
 import { fetchPosts } from '@/modules/albums'
-import { useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
+import { useGalleryLayout, type GalleryEntry, useAppearanceControl } from '@/modules/galleryLayout'
 import { coverIds, poolMeta, poolTitle } from '@/modules/pools'
 import type { PoolSummary, Post } from '@/modules/safebooru'
 import backIcon from '@/assets/gallery/back.svg'
@@ -130,6 +130,9 @@ function returnToPools(event: MouseEvent) {
     router.back()
   }
 }
+
+// The header (or the phone's corner) shows the grid's appearance control.
+useAppearanceControl(() => Boolean(pool.value))
 </script>
 
 <template>
@@ -141,7 +144,6 @@ function returnToPools(event: MouseEvent) {
             data-tip="Back to pools" @click.capture="returnToPools"><img :src="backIcon" alt=""></RouterLink>
           <h1 class="page-title grad-type">{{ title || 'Pool' }}</h1>
         </div>
-        <GalleryOptions v-if="pool" />
       </div>
       <div v-if="pool && board" class="pool-summary">
         <PrintStack :pool-key="board.key + ':' + pool.id" :series="pool.category === 'series'" :posts="covers" />

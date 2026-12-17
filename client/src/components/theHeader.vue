@@ -6,6 +6,7 @@ import { useUiStore, Mode } from '@/stores/ui'
 import { useRoute, useRouter } from 'vue-router'
 import { useSignOut } from '@/modules/signOut'
 import { plainClick, returnToGallery } from '@/modules/galleryNavigation'
+import { appearanceWanted } from '@/modules/galleryLayout'
 import backIcon from '@/assets/gallery/back.svg'
 
 const authStore = useAuthStore()
@@ -98,6 +99,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
     </div>
     <Navigation />
     <div class="auth">
+      <GalleryOptions v-if="appearanceWanted && !onPost" />
       <SyncStatus class="header-sync" :expanded="uiState.mode == Mode.Account" @open="toggleUi(Mode.Account)" />
       <button
         v-if="authStore.isLoggedIn"

@@ -5,6 +5,7 @@ import { useMediaQuery } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import LoosePostPeek from '@/components/loosePostPeek.vue'
+import { appearanceWanted } from '@/modules/galleryLayout'
 const auth = useAuthStore()
 const galleries = ['PoolIndex', 'PoolGallery', 'PostsGallery', 'RecentsGallery', 'FavoritesGallery', 'AlbumGallery', 'SharedAlbumGallery']
 // Kept grids hold one account's posts. Signing out or into another account
@@ -44,6 +45,8 @@ function skipToContent() {
   <SignInDialog />
   <RecoveryCodes />
   <TheMobileInterface v-if="isMobile" />
+  <!-- On the phone the appearance control sits in the corner beside the dock. -->
+  <GalleryOptions v-if="isMobile && appearanceWanted" />
   <TheHeader v-else />
   
   <main
