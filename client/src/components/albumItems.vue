@@ -137,8 +137,10 @@ function itemOf(entry: GalleryEntry) {
 
 .remove-item {
   position: absolute;
-  top: 0.35rem;
-  right: 0.35rem;
+  top: var(--space-1);
+  right: var(--space-1);
+  /* In the tile's corner: its radius less the inset */
+  border-radius: max(0px, calc(var(--tile-radius, 0px) - var(--space-1)));
   color: hsl(var(--link));
 }
 

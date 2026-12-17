@@ -330,8 +330,12 @@ function importedText(count: number) {
   margin-block-end: var(--space-5);
 }
 
+/* The buttons keep clear of the row's corners, so they stay pills: the row's
+   radius from its end, and from its foot when they wrap under the name. */
+.board-entry .list-row { padding-inline-end: var(--row-radius); }
 @media (max-width: 600px) {
-  .board-entry .list-row { flex-wrap: wrap; }
+  .board-entry .list-row { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
+  .board-entry .list-row:has(.list-main + button + button) { padding-block-end: var(--row-radius); }
   .board-entry .list-main:has(+ button + button) { flex-basis: 100%; }
 }
 .board-entry {

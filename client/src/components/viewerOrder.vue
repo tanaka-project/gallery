@@ -28,7 +28,7 @@ function toggle(item: T) {
       </label>
       <span v-else class="name" :class="'tag-' + item.id">{{ labels[item.id] }}</span>
       <span class="button-group">
-        <button v-for="step in [-1, 1]" :key="step" class="button button-quiet button-icon button-m"
+        <button v-for="step in [-1, 1]" :key="step" class="button button-quiet button-icon button-s"
           :disabled="!items[i + step]" :aria-label="'Move ' + labels[item.id] + (step < 0 ? ' up' : ' down')"
           @click="move(i, i + step)">
           <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -36,7 +36,7 @@ function toggle(item: T) {
           </svg>
         </button>
       </span>
-      <ReorderHandle v-bind="handle(i)" :label="labels[item.id]" @step="move(i, i + $event)" />
+      <ReorderHandle v-bind="handle(i)" size="s" :label="labels[item.id]" @step="move(i, i + $event)" />
     </li>
   </ol>
 </template>
@@ -44,7 +44,10 @@ function toggle(item: T) {
 <style scoped>
 /* The floating card already supplies the list surface. */
 .list { position: relative; background: none; padding: 0; }
-.list-row { padding-inline: var(--space-1); gap: var(--space-2); }
+/* The controls are a size below the row, so the handle sits evenly inset at
+   its end and takes the row's corner less that inset. */
+.list-row { --row-inset: calc((var(--size-m) - var(--size-s)) / 2); padding-inline: var(--space-1) var(--row-inset); gap: var(--space-2); }
+.list-row > .grip { border-radius: calc(var(--row-radius) - var(--row-inset)); }
 .name { flex: 1; min-width: 0; min-height: var(--size-m); display: flex; align-items: center; font-size: var(--type-control-m); font-weight: 700; }
 .dragging .list-row:not(.lifted) { transition: translate var(--dur-glide) var(--ease-out-soft); }
 .lifted { z-index: 1; background: hsl(var(--surface)); box-shadow: var(--shadow-float); }

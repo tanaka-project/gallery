@@ -149,7 +149,8 @@ function swipe(event: TouchEvent) {
 </template>
 
 <style scoped>
-li.list-row { gap: var(--space-2); touch-action: pan-y pinch-zoom; }
+/* The actions button keeps clear of the row's corner, so it stays round. */
+li.list-row { gap: var(--space-2); padding-inline-end: var(--row-radius); touch-action: pan-y pinch-zoom; }
 .list-main { padding-block: var(--space-2); padding-inline-end: 0; }
 .summary { display: grid; min-width: 0; }
 .terms {

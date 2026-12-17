@@ -1196,7 +1196,8 @@ summary::-webkit-details-marker {
   min-height: var(--size-m);
   padding-inline-end: 0.6rem;
   /* Concentric with the list: its radius less its padding */
-  border-radius: calc(var(--radius-m) - 0.35rem);
+  --row-radius: calc(var(--radius-m) - 0.35rem);
+  border-radius: var(--row-radius);
 }
 
 
