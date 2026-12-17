@@ -1222,7 +1222,6 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   padding: 1.25rem;
   border-radius: var(--radius-m);
   background: hsl(var(--surface));
-  timeline-scope: --sp-list;
 }
 .sp-title { order: 0; }
 .sp-entry { order: 1; }
@@ -1561,12 +1560,6 @@ html.reduce-motion .tag-input.is-stale {
   animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
 }
 @keyframes sp-fade-start { to { --fade-start: var(--fade-size); } }
-.sp-column .sp-scroll {
-  scroll-timeline: --sp-list block;
-  animation: sp-fade-start linear both;
-  animation-timeline: scroll(self block);
-  animation-range: 0 var(--fade-size);
-}
 @keyframes sp-fade-end { from { --fade-end: var(--fade-size); } }
 
 .sp-heading { margin: 0 0 var(--space-2); padding-inline: var(--inset-m); }
@@ -1666,21 +1659,6 @@ html.reduce-motion .tag-input.is-stale {
   padding-block-start: var(--space-3);
   border-block-start: 1px solid hsl(var(--line));
 }
-.sp-column .sp-filters { position: relative; }
-/* The list's bottom fade, on the filters' edge, gone at the list's end. */
-.sp-column .sp-filters::before {
-  content: '';
-  position: absolute;
-  inset-inline: -1.25rem;
-  bottom: calc(100% + 1px);
-  height: 3rem;
-  background: linear-gradient(to bottom, hsl(var(--surface) / 0%), hsl(var(--surface)));
-  pointer-events: none;
-  animation: sp-foot-fade linear both;
-  animation-timeline: --sp-list;
-  animation-range: calc(100% - 3rem) 100%;
-}
-@keyframes sp-foot-fade { to { opacity: 0; } }
 .sp-rating { display: grid; gap: var(--space-2); }
 
 /* Sort by: one line, its menu from the trigger. */
