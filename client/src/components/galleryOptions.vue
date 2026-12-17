@@ -3,22 +3,45 @@ import { computed, ref, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 import { useGalleryLayout } from '@/modules/galleryLayout'
-import { blurredRatings } from '@/modules/preferences'
+import { blurredRatings, revealBlurred } from '@/modules/preferences'
 import { ratingOptions } from '@/modules/searchQuery'
-import layoutIcon from '@/assets/gallery/layout.svg'
+import { keyCaps, shortcut } from '@/modules/shortcuts'
+import { useUiStore } from '@/stores/ui'
 
-// A compact state of the grid's appearance beside a page title. It opens the
-// gallery appearance controls in a popout.
-const { square, columns } = useGalleryLayout()
+// The one appearance control for every post grid. On the desktop it is a
+// pill in the header, as tall as the account chip: the tiles in a row (their
+// count in their shape), then the four ratings, blurred ones blurred. While
+// B shows everything, the ratings give way to the key that blurs them again,
+// so the pill keeps its width. On the phone a corner button shows the tiles,
+// an eye while everything shows, and a chevron toward its popout.
+const { square, columns, range, setColumns, mobile } = useGalleryLayout()
+const uiState = useUiStore()
+const route = useRoute()
 const open = ref(false)
 const root = ref<HTMLElement>()
 const trigger = ref<HTMLButtonElement>()
-const route = useRoute()
-const blurredLetters = computed(() => ratingOptions
-  .filter((option) => blurredRatings.value.includes(option.value))
-  .map((option) => option.danbooru.toUpperCase()))
-const label = computed(() => `Gallery appearance: ${columns.value} per row, ${square.value ? 'square' : 'original'} previews, ` +
-  (blurredLetters.value.length ? `${blurredLetters.value.length} blurred ${blurredLetters.value.length === 1 ? 'rating' : 'ratings'}` : 'nothing blurred'))
+
+const revealCaps = computed(() => {
+  const key = shortcut('reveal').keys[0]
+  return key ? keyCaps(key) : []
+})
+const label = computed(() => {
+  const blurred = blurredRatings.value.length
+  const blur = revealBlurred.value && blurred ? 'showing everything for now'
+    : blurred ? `${blurred} blurred ${blurred === 1 ? 'rating' : 'ratings'}` : 'nothing blurred'
+  return `Gallery appearance: ${columns.value} per row, ${square.value ? 'square' : 'original'} previews, ${blur}`
+})
+const revealing = computed(() => revealBlurred.value && blurredRatings.value.length > 0)
+
+// The wheel over the pill steps the column count, as − and + do.
+let wheel = 0
+function onWheel(event: WheelEvent) {
+  wheel += event.deltaY
+  if (Math.abs(wheel) < 40) return
+  const next = columns.value + (wheel > 0 ? 1 : -1)
+  wheel = 0
+  if (next >= range.value.min && next <= range.value.max) setColumns(next)
+}
 
 function close(restoreFocus = false) {
   open.value = false
@@ -26,44 +49,67 @@ function close(restoreFocus = false) {
 }
 onClickOutside(root, () => close())
 watch(() => route.fullPath, () => close())
+watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
 </script>
 
 <template>
-  <div ref="root" class="gallery-options" @keydown.esc.stop="close(true)">
-    <button
-      ref="trigger"
-      type="button"
-      class="trigger glass options-trigger"
-      :aria-expanded="open"
-      :aria-label="label"
-      :data-tip="label"
-      @click="open = !open"
-    >
-      <img :src="layoutIcon" alt="">
-      <span class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': columns > 9 }" aria-hidden="true">{{ columns }}</span>
-      <span v-if="blurredLetters.length" class="options-blur">
-        <RatingStateIcon state="blur" />
-        {{ blurredLetters.join('') }}
-      </span>
-    </button>
-    <PopTransition origin="100% 0%">
+  <div ref="root" class="gallery-options" :class="{ 'gallery-options-corner': mobile }" @keydown.esc.stop="close(true)">
+    <PopTransition :origin="mobile ? '0% 100%' : '100% 0%'">
       <div v-if="open" class="options-popout glass-rim" role="group" aria-label="Gallery appearance">
         <GalleryAppearance />
       </div>
     </PopTransition>
+    <button
+      v-if="mobile"
+      ref="trigger"
+      type="button"
+      class="trigger glass options-corner"
+      :class="{ 'is-revealing': revealing }"
+      :aria-expanded="open"
+      :aria-label="label"
+      @click="open = !open"
+    >
+      <span class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': columns > 9 }" aria-hidden="true">{{ columns }}</span>
+      <span class="options-eye" aria-hidden="true"><span><RatingStateIcon state="on" /></span></span>
+      <!-- Points up to the popout above; the shared rule turns it while open. -->
+      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
+    </button>
+    <button
+      v-else
+      ref="trigger"
+      type="button"
+      class="trigger trigger-large glass options-pill"
+      :class="{ 'is-revealing': revealing }"
+      :aria-expanded="open"
+      :aria-label="label"
+      :data-tip="label"
+      @click="open = !open"
+      @wheel.prevent="onWheel"
+    >
+      <span class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': columns > 9 }" aria-hidden="true">{{ columns }}</span>
+      <span class="options-divider" aria-hidden="true" />
+      <!-- Both states share one cell, so the pill keeps its width. -->
+      <span class="options-status" aria-hidden="true">
+        <span class="options-ratings">
+          <span
+            v-for="option in ratingOptions"
+            :key="option.value"
+            class="options-rating"
+            :class="[`rating-${option.value}`, { 'is-blurred': blurredRatings.includes(option.value) }]"
+          ><Icon :name="`rating-${option.value}`" size="1.2rem" /></span>
+        </span>
+        <span class="options-again">
+          <kbd v-for="cap in revealCaps" :key="cap">{{ cap }}</kbd>
+          {{ revealCaps.length ? 'Blur again' : 'Unblurred' }}
+        </span>
+      </span>
+    </button>
   </div>
 </template>
 
 <style scoped>
 .gallery-options {
   position: relative;
-  justify-self: end;
-}
-
-
-.options-trigger img {
-  width: 1.1rem;
-  height: 1.1rem;
 }
 
 /* The tiles in a row: the count drawn inside a tall tile for original
@@ -72,11 +118,11 @@ watch(() => route.fullPath, () => close())
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  width: 0.95rem;
-  height: 1.25rem;
+  width: 1.05rem;
+  height: 1.4rem;
   border: 2px solid currentColor;
   border-radius: calc(var(--radius-xs) * 0.7);
-  font-size: 0.62rem;
+  font-size: 0.68rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -84,40 +130,151 @@ watch(() => route.fullPath, () => close())
 }
 
 .options-shape-square {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 /* Two digits widen both shapes just enough to sit inside the border; the
    tall one keeps its height over width so the shapes still read apart. */
 .options-shape-wide {
-  width: 1.15rem;
-  height: 1.4rem;
-  font-size: 0.6rem;
+  width: 1.3rem;
+  height: 1.55rem;
+  font-size: 0.64rem;
   letter-spacing: -0.04em;
 }
 
 .options-shape-wide.options-shape-square {
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1.45rem;
+  height: 1.45rem;
 }
 
-.options-blur {
+/* Desktop pill */
+.options-pill {
+  gap: 0.6rem;
+  padding-inline: 0.85rem 0.95rem;
+}
+
+.options-divider {
+  width: 1px;
+  align-self: stretch;
+  margin-block: 0.7rem;
+  background: hsl(var(--neutral-light) / 20%);
+}
+
+.options-status {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+}
+
+.options-status > * {
+  grid-area: 1 / 1;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), translate var(--dur-snap) var(--ease-out-soft);
+}
+
+.options-ratings {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.rating-safe { --tint: var(--rating-safe); }
+.rating-sensitive { --tint: var(--rating-sensitive); }
+.rating-questionable { --tint: var(--rating-questionable); }
+.rating-explicit { --tint: var(--rating-explicit); }
+
+.options-rating {
+  display: grid;
+  place-items: center;
+  color: hsl(var(--tint));
+  transition: filter var(--dur-glide) var(--ease-out-soft), opacity var(--dur-glide) var(--ease-out-soft), color var(--dur-glide);
+}
+
+/* A blurred rating's icon is itself blurred. */
+.options-rating.is-blurred {
+  filter: blur(1.6px);
+  opacity: 0.75;
+  color: hsl(var(--neutral-light));
+}
+
+/* While everything shows, the way back takes the ratings' place, in salmon. */
+.options-again {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding-inline-start: 0.5rem;
-  border-inline-start: 1px solid hsl(var(--neutral-light) / 20%);
-  letter-spacing: 0.04em;
+  gap: 0.3rem;
+  white-space: nowrap;
+  font-size: var(--type-control-s);
+  color: hsl(var(--primary-light));
+  opacity: 0;
+  translate: 0 0.3rem;
 }
 
+.options-again kbd {
+  background: hsl(var(--primary-light) / 16%);
+  box-shadow: inset 0 -1px hsl(var(--primary-light) / 30%);
+}
+
+.is-revealing .options-ratings {
+  opacity: 0;
+  translate: 0 -0.3rem;
+}
+
+.is-revealing .options-again {
+  opacity: 1;
+  translate: none;
+}
+
+html.reduce-motion .options-status > * { transition: none; }
+
+/* Phone corner button, beside the dock */
+.gallery-options-corner {
+  position: fixed;
+  z-index: 980;
+  left: max(1.375rem, env(safe-area-inset-left));
+  bottom: calc(var(--safe-bottom) + 2.625rem);
+}
+
+.options-corner {
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: var(--size-l);
+  padding-inline: 0.95rem 0.8rem;
+}
+
+/* The eye takes no room until everything shows, then opens its column. Its
+   gap sits inside it, so the closed button keeps its spacing. */
+.options-eye {
+  display: grid;
+  grid-template-columns: 0fr;
+  margin-inline-start: -0.4rem;
+  color: hsl(var(--primary-light));
+  opacity: 0;
+  transition: grid-template-columns var(--dur-glide) var(--ease-out-soft), opacity var(--dur-snap) var(--ease-out-soft);
+}
+
+.options-eye > span {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline-start: 0.4rem;
+  font-size: 1.2rem;
+}
+
+.is-revealing .options-eye {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+
+html.reduce-motion .options-eye { transition: none; }
+
+/* Popout */
 .options-popout {
   position: absolute;
   z-index: 40;
   top: calc(100% + 0.5rem);
   right: 0;
   box-sizing: border-box;
-  width: min(19rem, calc(100vw - 2rem));
+  width: min(20rem, calc(100vw - 2rem));
   padding: 1.1rem;
   border-radius: var(--radius-m);
   background: var(--fill-glass);
@@ -125,5 +282,15 @@ watch(() => route.fullPath, () => close())
   backdrop-filter: var(--popout-filter);
   box-shadow: var(--popout-shadow);
   color: hsl(var(--neutral-light));
+}
+
+.gallery-options-corner .options-popout {
+  top: auto;
+  right: auto;
+  left: 0;
+  bottom: calc(100% + 0.6rem);
+  width: min(20rem, calc(100vw - 2.75rem));
+  max-height: calc(100dvh - var(--safe-bottom) - var(--safe-top, 0px) - 7rem);
+  overflow-y: auto;
 }
 </style>

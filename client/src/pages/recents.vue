@@ -19,7 +19,7 @@ import { useAuthStore } from '@/stores/auth'
 import { loadActivity, setPinned, type Activity } from '@/modules/activity'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumItemKey, fetchPosts } from '@/modules/albums'
-import { useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
+import { useGalleryLayout, type GalleryEntry, useAppearanceControl } from '@/modules/galleryLayout'
 import { activePostTransition } from '@/modules/galleryNavigation'
 import type { Post } from '@/modules/safebooru'
 
@@ -243,6 +243,9 @@ watch(section, async (next, previous) => {
     if (active && section.value === next) window.scrollTo({ top: offsets[next], behavior: 'instant' })
   })
 })
+
+// The header (or the phone's corner) shows the grid's appearance control.
+useAppearanceControl(() => !compact.value || section.value === 'Posts')
 </script>
 
 <template>
@@ -283,7 +286,6 @@ watch(section, async (next, previous) => {
           <h2 id="recent-posts" :class="compact ? 'visually-hidden' : 'section-title'">Viewed posts</h2>
           <button v-if="editing && activity.posts.length" class="button button-danger button-quiet button-s"
             :disabled="busy" @click="confirmRemoval({ clear: 'post' })">Clear viewed posts</button>
-          <GalleryOptions v-else />
         </div>
         <p v-if="!activity.posts.length" class="notice">Nothing viewed yet.</p>
         <p v-else-if="postsLoading" class="loading-state" role="status"><Loader /> Loading posts…</p>

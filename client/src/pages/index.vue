@@ -22,7 +22,7 @@ import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordActivity, savedSearch } from '@/modules/activity'
 import { galleryResults, rememberPostCategories } from '@/modules/galleryResults'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
-import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
+import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition, useAppearanceControl } from '@/modules/galleryLayout'
 import { boardSearch, searchOrder } from '@/modules/searchQuery'
 import { useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
@@ -347,6 +347,9 @@ useShortcuts({
     if (activitySearch.value) void pins.toggle(activitySearch.value, document.querySelector<HTMLElement>('.search-pin') ?? undefined)
   }
 }, { when: () => route.name === 'posts' })
+
+// The header (or the phone's corner) shows the grid's appearance control.
+useAppearanceControl()
 </script>
 
 <template>
@@ -356,14 +359,7 @@ useShortcuts({
     <aside v-if="!mobile" id="gallery-settings" class="gallery-column" aria-label="Search">
       <SearchPanel column />
     </aside>
-    <GallerySidebar v-else>
-      <GalleryAppearance ratings />
-    </GallerySidebar>
     <div class="gallery-results">
-      <!-- Until one appearance control serves every grid, the gallery's floats over it. -->
-      <div v-if="!mobile" class="gallery-appearance-float">
-        <GalleryOptions />
-      </div>
       <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
         Not searched: {{ everywhereFailures.join(', ') }}
       </p>

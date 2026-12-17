@@ -6,6 +6,7 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { useAppearanceControl } from '@/modules/galleryLayout'
 import { onActivated, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { tanakaRequest } from '@/modules/tanakaApi'
@@ -52,6 +53,9 @@ onActivated(async () => {
     // Keep what is shown.
   }
 })
+
+// The header (or the phone's corner) shows the grid's appearance control.
+useAppearanceControl(() => Boolean(album.value))
 </script>
 
 <template>
@@ -61,7 +65,6 @@ onActivated(async () => {
       <header class="page-header">
         <div class="page-title-row">
           <h1 class="page-title grad-type">{{ album.title }}</h1>
-          <GalleryOptions />
         </div>
         <p class="page-subtitle">Shared album · {{ album.items.length }} {{ album.items.length === 1 ? 'post' : 'posts' }}</p>
       </header>

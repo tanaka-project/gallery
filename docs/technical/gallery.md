@@ -45,6 +45,31 @@ Otherwise the delayed write can restore the old page.
 press Posts, then open a post and return. Check the URL and confirm that
 only the position saved after the restart returns.
 
+## Appearance control
+
+One control serves every post grid: Posts, Favorites, own and shared albums,
+a pool and Recents. A page asks for it with `useAppearanceControl()`
+(`modules/galleryLayout.ts`) while it is on screen, and kept-alive pages give
+it back when they leave, so the control lives in the app's chrome, not in
+each page. On the desktop it is a pill in the header beside the account chip,
+as tall as the chip, and it hides on a post. On the phone it is a corner
+button beside the dock. Both open `galleryAppearance.vue`. The Pools list
+keeps its own sidebar, which only blurs pool previews.
+
+Blur lives here alone. The search's rating strip only includes or excludes
+ratings, and Recents, a pool and a shared album have no search. The pill shows
+each rating's icon, blurred when that rating is, and keeps one width in every
+state. While B shows everything, the icons give way to the bound key and
+"Blur again" in salmon, and the strip in the popout sharpens. The phone has
+no key, so its button slides out a salmon eye instead. The wheel over the pill
+steps the column count.
+
+**Simulated.** Yab desktop: the pill in the header on each grid page, absent
+on Albums, Pools and a post, back after returning from a post. A 390 px frame:
+the corner button, its popout and the chevron turning. **Open on phone.**
+Check the corner button against the dock and the search sheet in physical
+iPhone Safari.
+
 ## Grid blur cost
 
 A blurred tile should not fetch a larger sample merely because the pointer

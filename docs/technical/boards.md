@@ -239,10 +239,10 @@ PoolSearch above the dock so the last sort choices remain reachable.
 Keep the name field and Submit together in the pill. Check description
 expansion, wiki handoff and artist commentary through ExpandableDText.
 
-The Pools rating picker shares the Posts blur preference. Show and Hide
-change preview visibility immediately, never search inclusion. All four
-ratings can be hidden. Keep Off, Blur and On in post search and retain its
-last-rating safeguard. PrintStack uses local SVG jackets, protective pages and photo backs for hidden posts.
+The Pools blur strip shares the Posts blur preference. It changes preview
+visibility immediately, never search inclusion, and all four ratings can be
+blurred. Post search only includes or excludes ratings and keeps its
+last-rating safeguard; blur is set in the gallery appearance control. PrintStack uses local SVG jackets, protective pages and photo backs for hidden posts.
 Select paper before resolving media. Do not fetch hidden cover files or
 fade out previously visible layers. Check mixed ratings, including toggling
 B mid-turn. This applies to pool and album covers only. The post grid uses blur.

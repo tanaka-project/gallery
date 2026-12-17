@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { liveColumns, useGalleryLayout } from '@/modules/galleryLayout'
-import { blurredRatings, revealBlurred, setRatingBlur } from '@/modules/preferences'
+import { blurredRatings, revealBlurred } from '@/modules/preferences'
 import { postPeekEnabled } from '@/modules/postPeek'
-import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
+import { keyCaps, shortcut } from '@/modules/shortcuts'
 
-// Thumbnail size, shape and blurred ratings for every post grid. The search
-// form also sets blur, beside leaving ratings out of the search.
-withDefaults(defineProps<{ ratings?: boolean; poolPreviews?: boolean }>(), { ratings: true })
-const { square, columns, range, setColumns } = useGalleryLayout()
+// Thumbnail size, shape and blurred ratings for every post grid, in the
+// appearance popout. Pools show only the blur, which they share with Posts.
+defineProps<{ poolPreviews?: boolean }>()
+const { square, columns, range, setColumns, mobile } = useGalleryLayout()
 const id = useId()
 
 // The slider steps through the column counts that fit the grid, larger
@@ -30,13 +30,13 @@ function live(next: number | undefined) {
 
 const shapes = [{ value: 'original', label: 'Original' }, { value: 'square', label: 'Square' }] as const
 const onOff = [{ value: false, label: 'Off' }, { value: true, label: 'On' }]
-// Pools share the blur preference, but hiding artwork never filters pools.
-const allRatings = ratingOptions.map(option => option.value)
-const visiblePreviews = computed<SearchRating[]>({
-  get: () => allRatings.filter(value => !blurredRatings.value.includes(value)),
-  set: visible => { blurredRatings.value = allRatings.filter(value => !visible.includes(value)) }
+
+// B shows every blurred rating for a while; the button names its key where
+// keys work, which leaves out the phone.
+const revealCaps = computed(() => {
+  const key = mobile?.value ? undefined : shortcut('reveal').keys[0]
+  return key ? keyCaps(key) : []
 })
-const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On' }] as const
 </script>
 
 <template>
@@ -57,7 +57,7 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
           @live="live"
         />
       </div>
-      <div class="appearance-rating">
+      <div class="appearance-row">
         <span :id="`${id}-shape`" class="appearance-title">Shape</span>
         <StateSwitch
           :model-value="square ? 'square' : 'original'"
@@ -70,31 +70,29 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
           </template>
         </StateSwitch>
       </div>
-      <div class="appearance-rating appearance-peek">
-        <span :id="`${id}-peek`" class="appearance-title">Details on hover</span>
-        <StateSwitch v-model="postPeekEnabled" :options="onOff" :labelledby="`${id}-peek`" />
-      </div>
     </template>
-    <div v-if="poolPreviews" class="appearance-ratings">
-      <span :id="`${id}-previews`" class="appearance-title">Pool previews</span>
-      <RatingPicker v-model="visiblePreviews" visibility-only :labelledby="`${id}-previews`" />
-      <button v-if="revealBlurred" type="button" class="button button-xs" data-shortcut="reveal"
-        @click="revealBlurred = false">Showing all · Resume hiding</button>
-      <span v-else class="preview-note">Ratings hidden here are blurred in Posts.</span>
+    <div class="appearance-blur">
+      <span :id="`${id}-blur`" class="appearance-title">{{ poolPreviews ? 'Blur pool previews' : 'Blur' }}</span>
+      <RatingStrip
+        v-model="blurredRatings"
+        kind="blur"
+        :revealed="revealBlurred"
+        :labelledby="`${id}-blur`"
+        :note="revealBlurred && blurredRatings.length ? 'Showing everything for now' : undefined"
+      />
+      <button
+        type="button"
+        class="button button-quiet button-s appearance-reveal"
+        :disabled="!blurredRatings.length"
+        @click="revealBlurred = !revealBlurred"
+      >
+        {{ revealBlurred ? 'Blur again' : 'Unblur all for now' }}
+        <kbd v-for="cap in revealCaps" :key="cap">{{ cap }}</kbd>
+      </button>
     </div>
-    <div v-else-if="ratings" class="appearance-ratings" role="group" :aria-labelledby="`${id}-blur`">
-      <span :id="`${id}-blur`" class="appearance-title">Blur previews</span>
-      <div v-for="option in ratingOptions" :key="option.value" class="appearance-rating">
-        <span :id="`${id}-${option.value}`">{{ option.label }}</span>
-        <StateSwitch
-          :model-value="blurredRatings.includes(option.value) ? 'blur' : 'on'"
-          :options="blurStates"
-          :labelledby="`${id}-${option.value}`"
-          @update:model-value="setRatingBlur(option.value, $event === 'blur')"
-        >
-          <template #icon="{ value: state }"><RatingStateIcon :state="state" /></template>
-        </StateSwitch>
-      </div>
+    <div v-if="!poolPreviews && !mobile" class="appearance-row">
+      <span :id="`${id}-peek`" class="appearance-title">Details on hover</span>
+      <StateSwitch v-model="postPeekEnabled" :options="onOff" :labelledby="`${id}-peek`" />
     </div>
   </div>
 </template>
@@ -105,19 +103,21 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
   gap: var(--space-4);
 }
 
-.appearance-size {
+.appearance-size,
+.appearance-blur {
   display: grid;
   gap: var(--space-2);
 }
 
-.appearance-head {
+.appearance-head,
+.appearance-row {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .appearance-count {
-  flex: 1;
   white-space: nowrap;
   font-size: var(--type-control-m);
   font-weight: 700;
@@ -125,7 +125,7 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
 }
 
 /* Original previews draw as a tall tile, square ones as a square, as in the
-   indicator that opens these controls. */
+   pill that opens these controls. */
 .shape-glyph {
   width: 0.55rem;
   height: 0.8rem;
@@ -138,16 +138,6 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
   height: 0.7rem;
 }
 
-.appearance-ratings {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.preview-note {
-  color: hsl(var(--text-muted));
-  font-size: var(--type-meta);
-}
-
 .appearance-title {
   color: hsl(var(--text-muted));
   font-size: var(--type-label);
@@ -156,12 +146,8 @@ const blurStates = [{ value: 'blur', label: 'Blur' }, { value: 'on', label: 'On'
   text-transform: uppercase;
 }
 
-.appearance-rating {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  font-size: var(--type-control-m);
-  font-weight: 700;
+.appearance-reveal {
+  justify-self: start;
+  gap: 0.4rem;
 }
 </style>

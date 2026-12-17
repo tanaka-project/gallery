@@ -1,4 +1,4 @@
-import { computed, inject, ref } from 'vue'
+import { computed, inject, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { useSessionStorage } from '@vueuse/core'
 import type { Post } from '@/modules/safebooru'
 import { isMobileKey } from '@/types/symbols'
@@ -36,6 +36,23 @@ export function useGalleryLayout() {
     liveColumns.value = undefined
   }
   return { size, square, gap, mobile, columns, range, setColumns }
+}
+
+// The appearance control lives in the app's chrome (the desktop header, the
+// phone's corner), not in each page. A page with a post grid asks for it
+// while it is on screen; kept-alive pages give it back when they leave.
+const appearanceHosts = reactive(new Map<symbol, MaybeRefOrGetter<boolean>>())
+/** Whether a page on screen shows a post grid the appearance control serves. */
+export const appearanceWanted = computed(() => [...appearanceHosts.values()].some(when => toValue(when)))
+/** Shows the appearance control while this page is on screen and `when` holds. */
+export function useAppearanceControl(when: MaybeRefOrGetter<boolean> = true) {
+  const key = Symbol('appearance')
+  const show = () => { appearanceHosts.set(key, when) }
+  const hide = () => { appearanceHosts.delete(key) }
+  onMounted(show)
+  onActivated(show)
+  onDeactivated(hide)
+  onUnmounted(hide)
 }
 
 /** The width of the grid on screen, measured by `PostList`. */

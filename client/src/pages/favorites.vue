@@ -10,6 +10,7 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { useAppearanceControl } from '@/modules/galleryLayout'
 import { computed, inject, onActivated, onDeactivated, ref, watch } from 'vue'
 import { isMobileKey } from '@/types/symbols'
 import { savedResults } from '@/modules/galleryResults'
@@ -126,6 +127,9 @@ watch(
   },
   { immediate: true }
 )
+
+// The header (or the phone's corner) shows the grid's appearance control.
+useAppearanceControl()
 </script>
 
 <template>
@@ -135,7 +139,6 @@ watch(
     <header v-if="mobile" class="page-header">
       <div class="page-title-row">
         <h1 class="page-title grad-type">Favorites</h1>
-        <GalleryOptions />
       </div>
     </header>
     <template v-else>
@@ -145,9 +148,6 @@ watch(
       </aside>
     </template>
     <div class="gallery-results favorites-results">
-      <div v-if="!mobile" class="gallery-appearance-float">
-        <GalleryOptions />
-      </div>
       <UntaggedNotice v-if="(untagged > 0 || (tagIndex.running && tagIndex.favorites > 0)) && !onDevice && items" :count="untagged" kind="favorite" :filtered="filtered" />
       <p v-if="onDevice" class="notice" role="status">Offline, the search covers only favorites this device has seen recently.</p>
       <OfflineNotice v-if="waiting" :state="offlineStatus.online ? 'unreachable' : 'offline'">

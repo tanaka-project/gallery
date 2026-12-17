@@ -87,6 +87,7 @@ const contrast = computed({
   set: (value) => { preferences.value = { ...preferences.value, contrast: value } }
 })
 const ratings = ref<SearchRating[]>(['safe', 'sensitive'])
+const blurred = ref<SearchRating[]>(['questionable', 'explicit'])
 const panel = ref('facts')
 const factsOpen = ref(false)
 const accountOpen = ref(false)
@@ -275,7 +276,7 @@ const sections = [
             </div>
           </div>
         </KitchenSpec>
-        <KitchenSpec id="S2" name="StateSwitch" origin="component" :where="['galleryAppearance Shape', 'ratingPicker rows', 'every Off/On setting']">
+        <KitchenSpec id="S2" name="StateSwitch" origin="component" :where="['galleryAppearance Shape', 'every Off/On setting']">
           <div class="kc-column stack kc-start">
             <StateSwitch v-model="shape" :options="[{ value: 'original', label: 'Original' }, { value: 'square', label: 'Square' }]" label="Shape" />
             <StateSwitch v-model="mode" :options="[{ value: 'off', label: 'Off' }, { value: 'blur', label: 'Blur' }, { value: 'on', label: 'On' }]" label="Rating">
@@ -283,8 +284,9 @@ const sections = [
             </StateSwitch>
           </div>
         </KitchenSpec>
-        <KitchenSpec id="S3" name="Rating picker" origin="component" wide :where="['ratingPicker.vue']">
-          <RatingPicker v-model="ratings" />
+        <KitchenSpec id="S3" name="Rating strip, include and blur" origin="component" wide :where="['searchPanel rating', 'galleryAppearance blur']">
+          <RatingStrip v-model="ratings" kind="include" />
+          <RatingStrip v-model="blurred" kind="blur" />
         </KitchenSpec>
         <KitchenSpec id="S4" name="RadioList, m and s" origin="component" :where="['offlineSettings mode', 'tagSearch sort']">
           <div class="kc-row kc-top">
