@@ -25,8 +25,11 @@ import criteriaIcon from '@/assets/search/criteria.svg'
 // The search panel (docs/technical/navigation.md, Search panel): the scope as
 // its title, the field, the chosen tags, then one region that lists the tags
 // in the results, suggestions while typing, or recent searches, and the
-// rating, sort and criteria at its foot. A search is built in steps and runs
-// on Enter in an empty field, the lens, or Ctrl/⌘+Enter at any time.
+// rating, sort and criteria at its foot. What is typed into the field waits:
+// the search runs on Enter in an empty field, the lens, or Ctrl/⌘+Enter at
+// any time. Every other change (a tag from the results, a removed tag, a
+// rating, the sort, a criterion) runs it at once while the page shows the
+// panel's search; on a post or Recents it waits too.
 //
 // `column` is the gallery's sticky column, `mobile` the phone's sheet (its
 // field moves into the pill at `inputTarget`); otherwise a box of its own,
@@ -138,6 +141,7 @@ function populate(draft: Draft) {
   favoriteSort.value = draft.favoriteSort
   ratings.value = [...draft.ratings]
   input.value = ''
+  held = false
   excludeNext.value = false
   historyOpen.value = false
   active.value = -1
@@ -432,8 +436,10 @@ function addTag(text: string, exclude = excludeNext.value) {
   const name = tagName(term)
   const read = readTerm(term, scope.value.kind)
   if (read) return applyMetatag(read)
+  const typed = Boolean(input.value.trim())
   flying.value = name
   void morph(() => {
+    if (typed) holdChange()
     const at = terms.value.findIndex((item) => tagName(item) === name)
     if (at >= 0) terms.value = terms.value.map((item, index) => index === at ? term : item)
     else terms.value = [...terms.value, term]
@@ -470,6 +476,7 @@ function useHistory(item: SavedSearch) {
 }
 
 function applyMetatag(option: { criterion?: Criterion; order?: string }) {
+  if (input.value.trim()) holdChange()
   input.value = ''
   active.value = -1
   if (option.order) {
@@ -515,21 +522,30 @@ function destination(): RouteLocationRaw | undefined {
   }
 }
 
-async function go(location: RouteLocationRaw, toResults = false) {
+/** Where the search last sent the page, until the page gets there. */
+let pending = ''
+
+async function go(location: RouteLocationRaw, toResults = false, quiet = false) {
   historyOpen.value = false
   active.value = -1
+  const path = router.resolve(location).fullPath
+  // A change made at once leaves a page that already shows it (or is about
+  // to) alone; the lens and Enter load it again.
+  if (quiet && (path === route.fullPath || path === pending)) return
+  pending = path
   const failure = await router.push(location)
+  if (pending === path) pending = ''
   const same = isNavigationFailure(failure, NavigationFailureType.duplicated)
-  if (same) uiState.retryPosts()
-  if (failure && !same) return
+  if (same && !quiet) uiState.retryPosts()
+  if ((failure && !same) || quiet) return
   emit('search')
   // Only once the grid has let go of the old results (after its watchers
   // and render), or it would focus their first tile just before they leave.
   if (toResults) setTimeout(() => { focusResults.value = true })
 }
 
-/** Runs the search, with any typed text added first. */
-function run(toResults = false) {
+/** Runs the search, with any typed text added first. Run `quiet`, it keeps the sheet or popout open. */
+function run(toResults = false, quiet = false) {
   if (input.value.trim()) {
     const typed = input.value
     input.value = ''
@@ -540,7 +556,16 @@ function run(toResults = false) {
   }
   const location = destination()
   if (!location) return
-  void go(location, toResults)
+  void go(location, toResults, quiet)
+}
+
+// While the page shows the panel's search, a change runs it at once, except
+// what the field and a typed number add: they wait for Enter or the lens.
+const live = computed(() => route.name === 'posts' || route.name === 'favorites')
+let held = false
+function holdChange() { held = true }
+function runLive() {
+  if (live.value && stale.value) run(false, true)
 }
 
 function submit() {
@@ -734,6 +759,7 @@ function removeCriterion(criterionId: string) {
 }
 
 function setMin(criterionId: string, value: string) {
+  holdChange()
   criteria.value = criteria.value.map((criterion) => criterion.id === criterionId ? { ...criterion, value: [value] } : criterion)
 }
 
@@ -789,6 +815,11 @@ watch(() => [route.name, route.query.board, route.query.tags, route.query.rating
   populate(draft)
   appliedKey.value = draftKey(draft)
 }, { immediate: true })
+
+watch(() => draftKey(current.value), () => {
+  if (held) held = false
+  else runLive()
+})
 
 // Recents' "Edit search" fills the panel the header or the sheet shows.
 watch(() => uiState.searchDraft, (draft) => {
@@ -919,7 +950,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               data-shortcut="submit"
               @click="run()"
             >
-              <svg width="36.7" height="36.7" viewBox="0 0 36.7077 36.7065" fill="none" aria-hidden="true">
+              <svg v-for="layer in (stale ? ['lens', 'glint'] : ['lens'])" :key="layer === 'glint' ? `glint-${pulseFlip}` : layer" :class="`search-${layer}`" width="36.7" height="36.7" viewBox="0 0 36.7077 36.7065" fill="none" aria-hidden="true">
                 <path d="M28 24L23.514 19.506L28 24ZM26 13.5C26 15.7543 25.1045 17.9163 23.5104 19.5104C21.9163 21.1045 19.7543 22 17.5 22C15.2457 22 13.0837 21.1045 11.4896 19.5104C9.89553 17.9163 9 15.7543 9 13.5C9 11.2457 9.89553 9.08365 11.4896 7.48959C13.0837 5.89553 15.2457 5 17.5 5C19.7543 5 21.9163 5.89553 23.5104 7.48959C25.1045 9.08365 26 11.2457 26 13.5V13.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
               </svg>
             </button>
@@ -1079,6 +1110,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               :value="criterion.value[0]"
               :aria-label="`Minimum ${criterionDef(criterion.id).label.toLowerCase()}`"
               @input="setMin(criterion.id, ($event.target as HTMLInputElement).value)"
+              @change="runLive"
               @keydown.enter.prevent="run()"
             >
             <span v-if="criterionDef(criterion.id).unit" aria-hidden="true">{{ criterionDef(criterion.id).unit }}</span>
@@ -1372,8 +1404,27 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   .tag-input .search-submit:hover { color: #fff; }
 }
 .tag-input .search-submit:active { color: #fff; }
-.tag-input.is-stale .search-submit:not(:hover, :active) path { stroke: var(--shine); }
-html.reduce-motion .tag-input.is-stale .search-submit path { stroke: currentColor; }
+/* While the search would change, a white glint runs diagonally through the
+   lens with the glow's pulse: a white copy of the lens under a moving mask
+   (SVG's own gradient animation stands still in WebKit). */
+.search-submit { position: relative; }
+.search-submit .search-glint {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: #fff;
+  mask-image: linear-gradient(135deg, transparent 38%, #000 50%, transparent 62%);
+  mask-size: 300% 300%;
+  mask-repeat: no-repeat;
+  animation: sp-glint 2.4s linear infinite;
+  pointer-events: none;
+}
+@keyframes sp-glint {
+  from { mask-position: 100% 100%; }
+  to { mask-position: 0 0; }
+}
+.search-submit:is(:hover, :active) .search-glint,
+html.reduce-motion .search-glint { display: none; }
 .tag-input.is-stale {
   background:
     var(--aim-glow),

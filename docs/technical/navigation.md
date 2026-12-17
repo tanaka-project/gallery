@@ -84,10 +84,16 @@ gallery's column, the header's search popout on other pages and the phone's
 sheet. Its title chooses the scope (All boards, Favorites, a board). One list
 under the field shows the tags of the gallery's loaded posts
 (`modules/galleryResults.ts`), suggestions while typing, or recent searches.
-A search is built in steps: Enter adds the typed tag or the chosen row, and
-runs the search only from an empty field; the lens and Ctrl/⌘+Enter run it at
-any time, the latter landing on the first result. Until it runs, the field
-pulses. On desktop, ↑ from the empty field opens recent searches above the
+What is typed waits, as in a booru's tag string: Enter adds the typed tag or
+the chosen suggestion, and runs the search only from an empty field; the lens
+and Ctrl/⌘+Enter run it at any time, the latter landing on the first result.
+Until it runs, the field pulses and a glint runs through the lens (a masked
+white copy, since an animated SVG gradient stands still in WebKit). Every
+other change runs at once while the page shows the panel's search (the
+gallery or Favorites): a tag picked from the results, a chosen tag excluded
+or removed, Clear all, the scope, a rating, the sort, a criterion, and a
+typed number once it is left. Such a run keeps the phone's sheet open; each
+change is a step for Back. On a post or Recents everything waits. On desktop, ↑ from the empty field opens recent searches above the
 field, which moves down to them; ↓ or Escape closes them. On the phone ↑
 walks the chosen tags. Choosing a recent search replaces the whole search,
 board and criteria included, and runs it. While the field shows the search
@@ -105,7 +111,9 @@ synthetic account covered the sticky column at the page's end, suggestions,
 metatags becoming criteria, running from an empty field, Ctrl/⌘+Enter
 landing on the first result, ↑ to history and Escape back, pinning, a scope
 change to Favorites, the popout on Recents with `q` and Edit search, and an
-emulated iPhone 13 adding, running, opening a post and returning. Physical
+emulated iPhone 13 adding, running, opening a post and returning; and the
+at-once changes, with typed tags and a typed width waiting, on desktop and
+the emulated iPhone. Physical
 iPhone Safari remains open.
 
 ## History and return transitions
