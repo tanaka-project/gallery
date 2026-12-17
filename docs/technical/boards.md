@@ -159,7 +159,9 @@ reaches another account's results. The browser sends tags in batches
 `fetchPosts` reads fresh from a board and from the pages a favorite sync
 reads anyway (Danbooru `favorites.json` with `post[tag_string…]`, Moebooru
 `vote:3` rows). In the background it sends them for saved posts the server
-lists as unread, through the background lane. The server stores tags only
+lists as unread, through the background lane, 100 posts per request on both
+board families. The Favorites page shows the reading's progress whenever it
+runs, filtered or not. The server stores tags only
 for posts the user keeps as favorites or in an album. A post its board no
 longer has is stored without tags, so it stops waiting. The copy refreshes
 when the post cache's week runs out and a page reads the post again.

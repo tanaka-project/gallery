@@ -111,8 +111,9 @@ func TestFavoriteSearch(t *testing.T) {
 	favorite(second, dan, 1)
 
 	var waiting struct {
-		Items   []albumItem `json:"items"`
-		Waiting int         `json:"waiting"`
+		Items     []albumItem `json:"items"`
+		Waiting   int         `json:"waiting"`
+		Favorites int         `json:"favorites"`
 	}
 	list(first, "/tanaka-api/profile/favorites/unindexed?limit=3", &waiting)
 	if len(waiting.Items) != 3 || waiting.Items[0].PostID != 4 || waiting.Waiting != 4 {
@@ -250,7 +251,7 @@ func TestFavoriteSearch(t *testing.T) {
 	}
 	// Posts that wait for tags: favorites first, then album posts, each once.
 	list(first, "/tanaka-api/profile/favorites/unindexed", &waiting)
-	if len(waiting.Items) != 2 || waiting.Items[0] != (albumItem{Board: dan, PostID: 4}) || waiting.Items[1] != (albumItem{Board: dan, PostID: 77}) || waiting.Waiting != 2 {
+	if len(waiting.Items) != 2 || waiting.Items[0] != (albumItem{Board: dan, PostID: 4}) || waiting.Items[1] != (albumItem{Board: dan, PostID: 77}) || waiting.Waiting != 2 || waiting.Favorites != 1 {
 		t.Errorf("posts without tags: %+v", waiting)
 	}
 

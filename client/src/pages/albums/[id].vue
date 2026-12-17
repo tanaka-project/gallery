@@ -246,7 +246,7 @@ watch(() => tagIndex.running, (running, was) => { if (was && !running && showing
         </template>
       </section>
       <SavedFilters v-if="album.items.length" :search="search" :facets="facets" :boards="boardCounts" noun="post" @change="changeSearch" />
-      <UntaggedNotice v-if="filtered && untagged > 0 && !onDevice" :count="untagged" kind="post" />
+      <UntaggedNotice v-if="untagged > 0 && !onDevice" :count="untagged" kind="post" :filtered="filtered" />
       <p v-if="filtered && onDevice" class="notice saved-search-notice" role="status">Offline, the search covers only posts this device has seen recently.</p>
       <AlbumItems
         v-if="shown"

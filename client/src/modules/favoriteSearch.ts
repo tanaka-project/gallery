@@ -199,6 +199,10 @@ export function startTagIndex() {
 export const tagIndex = reactive({
   /** Saved posts (favorites and album posts) still without tags, as last counted. */
   waiting: 0,
+  /** The favorites among them. */
+  favorites: 0,
+  /** How many were waiting when this round started, for its progress. */
+  total: 0,
   running: false
 })
 
@@ -216,11 +220,15 @@ export function indexSavedPosts() {
   indexing = (async () => {
     const auth = useAuthStore()
     tagIndex.running = true
+    tagIndex.total = 0
     const failed = new Set<string>()
     try {
       while (auth.user && offlineStatus.online) {
-        const unread = await tanakaRequest<{ items: AlbumItem[]; waiting: number }>(`/profile/favorites/unindexed?limit=${indexBatch + failed.size}`)
+        const unread = await tanakaRequest<{ items: AlbumItem[]; waiting: number; favorites: number }>(
+          `/profile/favorites/unindexed?limit=${indexBatch + failed.size}`)
         tagIndex.waiting = unread.waiting
+        tagIndex.favorites = unread.favorites
+        tagIndex.total = Math.max(tagIndex.total, unread.waiting)
         const next = unread.items.filter((item) => !failed.has(favoriteKey(item.board, item.postId))).slice(0, indexBatch)
         if (!next.length) break
         const { posts, gone } = await fetchPosts(next, 'background')

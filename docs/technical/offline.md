@@ -88,10 +88,12 @@ cleared when the account changes. Returning to favorites, albums or recents
 makes no board requests while the entries are fresh, and two pages asking for
 the same post share one request (`albums.ts`, `fetchPosts`).
 
-Keep Danbooru ID batches below the proxy's query length limit. A 200-ID
+Keep ID batches below the proxy's query length limit. A 200-ID Danbooru
 request worked directly but exceeded the proxy's 2 KB limit. Use 100 as
-the regression case. For boards requiring individual reads, verify that
-background copies yield to visible pages.
+the regression case. Moebooru boards answer `id:a,b,…` too (checked live on
+Konachan with 100 IDs and yande.re with 40, 2026-12-17), so they are read in
+the same batches with categorized tags; a single post still uses `post()`.
+Verify that background copies yield to visible pages.
 
 ## LAN testing
 

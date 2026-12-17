@@ -144,7 +144,7 @@ watch(
       </div>
     </header>
     <SavedFilters v-if="items && !error" :search="search" :facets="facets" :boards="boardCounts" @change="change" />
-    <UntaggedNotice v-if="filtered && untagged > 0 && !onDevice" :count="untagged" kind="favorite" />
+    <UntaggedNotice v-if="(untagged > 0 || (tagIndex.running && tagIndex.favorites > 0)) && !onDevice && items" :count="untagged" kind="favorite" :filtered="filtered" />
     <p v-if="onDevice" class="notice" role="status">Offline, the search covers only favorites this device has seen recently.</p>
     <OfflineNotice v-if="waiting" :state="offlineStatus.online ? 'unreachable' : 'offline'">
       Your favorites will appear when you’re back online.

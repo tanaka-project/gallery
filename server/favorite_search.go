@@ -572,7 +572,7 @@ func suggestFavoriteTags(r *web.Request) *web.Response {
 
 // listUnindexedFavorites lists saved posts whose tags Tanaka has not read
 // yet, favorites first and newest first, then album posts, for the browser
-// to read from their boards, and counts them.
+// to read from their boards, and counts them, and the favorites among them.
 func listUnindexedFavorites(r *web.Request) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
@@ -590,12 +590,13 @@ func listUnindexedFavorites(r *web.Request) *web.Response {
 	if items == nil {
 		items = []albumItem{}
 	}
-	waiting, err := db.SelectOne[struct{ Count int64 }](r.Context(), "select count(*) as count from ("+unindexedSQL+") u",
+	waiting, err := db.SelectOne[struct{ Count, Favorites int64 }](r.Context(),
+		"select count(*) as count, count(*) filter (where kind = 0) as favorites from ("+unindexedSQL+") u",
 		user.ID, user.ID, user.ID)
 	if err != nil {
 		return profileBoardProblem()
 	}
-	return web.JSON(map[string]any{"items": items, "waiting": waiting.Count}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(map[string]any{"items": items, "waiting": waiting.Count, "favorites": waiting.Favorites}).WithHeader("Cache-Control", "no-store")
 }
 
 // unindexedSQL lists a user's saved posts without a tag copy, once each.
