@@ -91,7 +91,10 @@ if (typeof window !== 'undefined') {
  */
 export function growFrom(el: HTMLElement, trigger?: Element | null) {
   const box = el.getBoundingClientRect()
-  const area = trigger?.getBoundingClientRect()
+  // A trigger that is no longer drawn (in a closed menu, say) measures as an
+  // empty box at the page's corner: it says nothing about where to grow from.
+  const measured = trigger?.getBoundingClientRect()
+  const area = measured && measured.width && measured.height ? measured : undefined
   const recent = lastPress && performance.now() - lastPress.time < 800 ? lastPress : undefined
   const onTrigger = recent && (!area || (recent.x >= area.left && recent.x <= area.right && recent.y >= area.top && recent.y <= area.bottom))
   const point = onTrigger ? recent : area ? { x: area.left + area.width / 2, y: area.top + area.height / 2 } : undefined

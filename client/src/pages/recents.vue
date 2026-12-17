@@ -165,18 +165,17 @@ function toggleAll() {
 // it and shrinks away. Its text stays until it has gone (pending clears on
 // close), so it never blanks while fading.
 let closing = false
-function confirmRemoval(action: Removal) {
+// The trigger is the button that asked, when there is one. Focus is no
+// guide: Safari leaves it where it was on a click, which may be an item of
+// a menu that has since closed. Without a trigger the press point places it.
+function confirmRemoval(action: Removal, trigger?: EventTarget | null) {
   const el = confirmation.value
   if (!el) return
-  // Safari leaves focus on the page when a button is clicked: then only the
-  // press point places the origin, never the body's box.
-  const focused = document.activeElement
-  const trigger = focused instanceof HTMLElement && focused !== document.body ? focused : undefined
   pending.value = action
   closing = false
   stopMotion(el)
   if (!el.open) el.showModal()
-  if (!growFrom(el, trigger)) el.style.transformOrigin = ''
+  if (!growFrom(el, trigger instanceof Element ? trigger : undefined)) el.style.transformOrigin = ''
   springEnter(el, () => {})
 }
 function closeConfirmation() {
@@ -306,13 +305,13 @@ async function change(action: Removal | { token: string } | { pin: Activity['sea
     if (owner === account) busy.value = false
   }
 }
-function removeSelected() {
+function removeSelected(event: MouseEvent) {
   if (timelineShown.value) {
-    if (selectedVisits.value.size) confirmRemoval({ visits: [...selectedVisits.value] })
+    if (selectedVisits.value.size) confirmRemoval({ visits: [...selectedVisits.value] }, event.currentTarget)
     return
   }
   const ids = [...selected.value]
-  if (ids.length) confirmRemoval({ ids })
+  if (ids.length) confirmRemoval({ ids }, event.currentTarget)
 }
 watch(() => auth.user?.id, id => {
   account++
@@ -394,7 +393,7 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
         <div class="section-head">
           <h2 id="recent-searches" :class="compact ? 'visually-hidden' : 'section-title'">Searches</h2>
           <button v-if="editing && activity.searches.length" class="button button-danger button-quiet button-s"
-            :disabled="busy" @click="confirmRemoval({ clear: 'search' })">Clear searches</button>
+            :disabled="busy" @click="confirmRemoval({ clear: 'search' }, $event.currentTarget)">Clear searches</button>
         </div>
         <p v-if="!activity.searches.length" class="notice">No recent searches.</p>
         <div class="history-list">
@@ -412,7 +411,7 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
         <div class="section-head">
           <h2 id="recent-posts" :class="compact ? 'visually-hidden' : 'section-title'">Viewed posts</h2>
           <button v-if="editing && activity.posts.length" class="button button-danger button-quiet button-s"
-            :disabled="busy" @click="confirmRemoval({ clear: 'post' })">Clear viewed posts</button>
+            :disabled="busy" @click="confirmRemoval({ clear: 'post' }, $event.currentTarget)">Clear viewed posts</button>
         </div>
         <p v-if="!activity.posts.length" class="notice">Nothing viewed yet.</p>
         <p v-else-if="postsLoading" class="loading-state" role="status"><Loader /> Loading posts…</p>
