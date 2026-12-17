@@ -45,41 +45,73 @@ and shift+p, work.
 keyboard, Safari and Firefox, the phone dock's ↑, iPad with a keyboard, and
 screen readers (VoiceOver, NVDA).
 
-**Recents history.** The desktop list and gallery share a header height.
-Below 1025px the segmented control starts on Posts and keeps separate scroll
-positions. Searches use the viewer’s ellipsis and a top-layer action list.
-Position the popover while hidden before playing the shared spring. Native
-toggle events can arrive after the first paint. Keep the timestamp available
-for the app tooltip. Edit search fills the
-existing search panel, including board and criteria. Post removal belongs
-in Edit so the target stays clear of the thumbnail lift.
+**Recents history.** The centered selector offers Timeline or a paired
+Posts & Searches view above 1024px. On smaller screens the flat views have
+separate tabs. All views share the same page width. Remember the view for the tab and maintain
+separate scroll positions. The gallery pill on Timeline controls its own
+continuous 64–600px target row height and Justified/Square shape. Above 700px its
+popout also chooses Side by side or Full width. The last row stays left
+aligned. Timeline uses the shared Post renderer, the grid's lift
+(`--tile-lift-*`, which the peek card reads to clear the grown picture) and
+the post peek card. A visit's head is one hanging core row with its time.
+Above 700px its actions (the search menu, the checkbox while editing) sit
+in a gutter across the rail and the context takes the full width when not
+side by side; on the phone they end the row.
+Respect reduced motion. Check the phone dock remains the sole navigation
+on Searches even though that view has no gallery pill.
 
-Select all covers the displayed records in the current view. Clearing a
-kind covers older entries beyond the latest 50 too. Both use the signed-in
-account’s activity IDs or kind through POST /activity/remove. Clear seen_at
-for pins and delete unpinned records. Leave albums and favorites alone.
+GET /activity/timeline pages 20 whole visits by latest activity. A post
+appears once per visit in first-open order. Reopening updates its last seen
+time. GET /activity returns the latest 100 distinct posts and 50 distinct
+searches across visits, plus independent pins. Legacy rows have no visit
+and remain in these flat views. Never infer a source from time proximity.
+Migration 19 changes gallery_activity in place and moves pins to
+pinned_searches in one transaction. Run the matching backend against
+this schema. Earlier activity handlers depend on the old unique constraint
+and pinned_at column.
 
-**Recording searches.** Most panel changes run the search at once, so the
-search being tuned is one record, the tab's draft, which each change replaces
-(`recordSearch`, `replace` on POST /activity). Working with the results seals
-it and the next change starts a record of its own: scrolling past the first
-screen, Load earlier, leaving the grid (a post included) and pinning. A change
-after two minutes without one starts a new record as well; time alone writes
-nothing. The draft never replaces a pinned search or one the tab did not
-create, and a draft that becomes a search already in the history folds into
-it, which comes to the top. A search that is visited again only moves up.
-A search with no tags or criteria is not recorded, whatever its board,
-ratings or order, and clearing to it seals the draft. Every record Recents takes
-(a search, a draft's change or a viewed post) flashes the green charge in the
-desktop link's microwave for 0.9 s, without the meter; reduced motion, lighting
-off or a running world line shift skip it.
-**Simulated.** The server rules run in the activity round trip against
-Postgres. **Open.** Tune a search on desktop and phone and check Recents.
-Undo is available for ten seconds. POST /activity/undo consumes a one-use
+**Recording searches.** The tab queues writes to POST /activity. Each
+successful search returns its own visit token, even for an identical
+query. A change while tuning replaces that draft by ID. Scrolling beyond
+the first screen, Load earlier, leaving the grid, pinning or a two-minute
+pause ends tuning. The next edit starts a new visit. The server also
+refuses replacement after a post has been attached or while pinned.
+The viewer, its neighbours and a return to the same grid retain the visit.
+Delay the initial account response past the first results and check that
+the first post still sends the search visit token. Signing out or changing
+accounts must discard that token.
+Empty searches, rating or order alone, and disabled search recording
+start a context without storing query data. Other grids start visits
+on the first recorded post. Migration 20 adds source references to history.
+Pool links use the post board and pool ID, with a snapshot of the title.
+Resolve album names under their owner or through the original share.
+Keep only the share digest and internal album ID in history. Revoking and
+reissuing a share must never grant the earlier visitor the new link.
+Older visits without IDs can only open the source list. Never guess which
+album or pool a post came from. Each accepted write flashes
+the desktop Recents charge for 0.9 s subject to the motion and lighting
+settings.
+
+Edit on Timeline selects whole visits with checkboxes, and POST
+/activity/remove takes up to 100 of them as `visits`, with one Undo for all.
+Posts and Searches remove every
+occurrence of the selected items across visits. Removing searches leaves
+viewed posts intact and vice versa. Select all covers displayed records,
+while clearing a kind includes entries beyond the latest 100 posts or 50
+searches. POST
+/activity/remove only affects the signed-in account's history. Keep pins,
+albums, favorites and the synced library separate. Search actions in both
+Timeline and Searches are a PopMenu (a sheet on the phone, also opened by a
+sideways swipe on the row) with pin, Edit search and remove. In Timeline,
+remove acts on that visit; in Searches it removes the search from every visit.
+
+Each confirmation says what leaves and what stays (a visit, a search or post
+from every visit, a mixed selection, a clear), and the Undo bar names what was
+removed. Undo is available for ten seconds, shown by its countdown line. POST /activity/undo consumes a one-use
 token scoped to the account. The process keeps only its latest snapshot
 for up to 30 seconds, so a restart or another removal invalidates it.
 Restore IDs and dates for stable ordering and preserve later visits and pins.
-Check mixed selection, clearing beyond 50, and cross-account isolation with
+Check mixed selection, clearing beyond the shown entries, and cross-account isolation with
 TestBoardAccountsAlbumsAndActivityRoundTrip.
 
 **Recents divergence meter.** Desktop clicks use the Recents page's activity

@@ -1,3 +1,4 @@
+import { installVisitTracking } from '@/modules/activity'
 import { trackVisits } from '@/modules/favoriteMotion/reunion'
 import { applyInterfaceSettings } from '@/modules/interfaceSettings'
 import { createApp } from 'vue'
@@ -27,6 +28,7 @@ const pinia = createPinia()
 app.use(pinia)
 watchBoardProfile()
 installHistoryTransitions(router)
+installVisitTracking(router)
 app.use(router)
 app.directive('thumb', vThumb)
 app.mount('#app')

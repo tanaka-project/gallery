@@ -6,8 +6,8 @@ import { historySettings } from '@/modules/activity'
   <section class="preferences-panel">
     <h2 class="section-title">Privacy</h2>
     <PreferencePanel title="Save to Recents from this device">
-      <SettingRow name="posts" label="Viewed posts">
-        <PreferenceChoice v-model="historySettings.post" label="Viewed posts" :options="[false, true]" />
+      <SettingRow name="posts" label="Viewed posts &amp; context">
+        <PreferenceChoice v-model="historySettings.post" label="Viewed posts &amp; context" :options="[false, true]" />
       </SettingRow>
       <SettingRow name="search" label="Searches">
         <PreferenceChoice v-model="historySettings.search" label="Searches" :options="[false, true]" />

@@ -19,7 +19,7 @@ import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
 import { accountHint, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
 import { requestUnlock } from '@/modules/vault'
 import type { Post, PostCursor } from '@/modules/safebooru'
-import { recordSearch, savedSearch, sealSearch } from '@/modules/activity'
+import { recordSearch, returningToResults, savedSearch, sealSearch } from '@/modules/activity'
 import { galleryResults, rememberPostCategories } from '@/modules/galleryResults'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
 import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition, useAppearanceControl } from '@/modules/galleryLayout'
@@ -123,11 +123,18 @@ function begin(page: number) {
   void load('initial')
 }
 
+let scrollSealed = ''
 watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVersion, boardReady], ([name, key, page, retry, available], previous) => {
   if (name !== 'posts') return
   const fresh = uiState.postsFresh
   uiState.postsFresh = false
-  if (available && key === loadedSignature && retry === retryVersion && entries.value.length && previous?.[0] !== 'posts') return
+  if (available && key === loadedSignature && retry === retryVersion && entries.value.length && previous?.[0] !== 'posts') {
+    if (!returningToResults(route.fullPath) && activitySearch.value) {
+      scrollSealed = ''
+      recordSearch(activitySearch.value)
+    }
+    return
+  }
   if (available && key === loadedSignature && retry !== retryVersion && error.value && !fresh) {
     retryVersion = retry
     error.value = ''
@@ -240,7 +247,10 @@ async function load(direction: Direction, attempt = 0, background = false) {
         restore.value = { id: current[0].post.id, page, offset: mobile?.value ? 0 : 84 }
       }
       entries.value = combined
-      if (searchToRecord) recordSearch(searchToRecord)
+      if (searchToRecord && route.name === 'posts') {
+        scrollSealed = ''
+        recordSearch(searchToRecord)
+      }
     }
   } catch (reason) {
     if (ticket !== generation) return
@@ -356,7 +366,6 @@ useShortcuts({
 useAppearanceControl()
 // Scrolling past the first screen of results seals the search too, once per
 // search. The grid fills a wide screen by itself, so loading a page is no sign.
-let scrollSealed = ''
 useEventListener(window, 'scroll', () => {
   const key = activitySearch.value && JSON.stringify(activitySearch.value)
   if (route.name !== 'posts' || !key || key === scrollSealed || window.scrollY < window.innerHeight) return

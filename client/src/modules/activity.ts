@@ -1,4 +1,6 @@
-import { ref } from 'vue'
+import { gallerySequence } from '@/modules/galleryNavigation'
+import type { Router } from 'vue-router'
+import { ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { boardLabel as labelFor, defaultBoard, everywhereId, galleryLink, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
 import { boardSorts, criterionSummary, splitTerms } from '@/modules/searchCriteria'
@@ -104,65 +106,114 @@ export async function loadActivity() {
 
 export const historySettings = useLocalStorage('tanaka-recents', { post: true, search: true }, { mergeDefaults: true })
 
+export interface Visit {
+  sourceId?: number
+  title?: string
+  shareToken?: string
+  visit: string
+  source: string
+  at: string
+  search?: Activity['searches'][number]
+  posts: Activity['posts']
+}
+
+export async function loadTimeline(offset = 0) {
+  await Promise.all(pendingActivity)
+  return tanakaRequest<{ visits: Visit[]; more: boolean }>(`/activity/timeline?offset=${offset}`)
+}
+
+// The tab owns a visit until it leaves the results. Sealing ends editing,
+// but the viewer and subsequent grid clicks still use that same visit.
+interface Session {
+  sourceId?: number
+  poolTitle?: string
+  shareToken?: string
+  grid?: string
+  source: string
+  visit?: string
+  searchId?: number
+  tuned?: number
+}
+let current: Session = { source: 'direct' }
+let queue = Promise.resolve()
+
+function begin(source: string) {
+  current = { source }
+}
+
+export function installVisitTracking(router: Router) {
+  const auth = useAuthStore()
+  // Results can arrive before the first account response. Keep their queued
+  // search attached to this visit, but never carry it across a later login.
+  watch([() => auth.user?.id, () => auth.loaded], ([id], [previous, loaded]) => {
+    if (id !== previous && (loaded || previous !== undefined)) begin(current.source)
+  })
+  watch(() => historySettings.value.search, () => begin(current.source))
+  router.afterEach((to, from, failure) => {
+    if (failure) return
+    // A real Back reuses the kept grid. A link from the viewer to a
+    // different gallery starts its own context.
+    if (from.name === 'post' && current.grid === to.fullPath) return
+    if (to.name === 'post') {
+      if (from.name !== 'post') {
+        current.grid = from.fullPath
+        if (from.name === 'album' || from.name === 'pool') current.sourceId = Number(from.params.id)
+        if (from.name === 'pool' && gallerySequence.value?.returnTo === from.fullPath) {
+          current.poolTitle = gallerySequence.value.pool?.title
+        }
+        if (from.name === 'shared-album') current.shareToken = String(from.params.token)
+      }
+      sealSearch()
+      return
+    }
+    if (to.name === 'posts' && from.name === 'posts') return
+    const name = String(to.name)
+    begin(['posts', 'favorites', 'album', 'shared-album', 'pool', 'recents'].includes(name) ? name : 'direct')
+  })
+}
+
+export function returningToResults(path: string) {
+  return current.grid === path
+}
+
+export function sealSearch() {
+  current.tuned = undefined
+}
+
+// Order writes within this tab, including a fast first click before the
+// server has returned the search ID. Never reuse IDs across accounts.
 export function recordActivity(activity: SavedSearch | ViewedPost) {
   if (!historySettings.value[activity.kind]) return
   const auth = useAuthStore()
-  const originalUser = auth.user?.id
-  const pending = auth.ensureSession().then(async () => {
-    if (!historySettings.value[activity.kind] || !auth.user || (originalUser !== undefined && originalUser !== auth.user.id)) return
-    await tanakaRequest('/activity', 'POST', activity, auth.csrfToken).then(() => { recentsWrites.value++ }, () => {})
+  const owner = auth.user?.id
+  const session = current
+  const pending = queue = queue.then(async () => {
+    await auth.ensureSession()
+    if (!historySettings.value[activity.kind] || !auth.user || (owner !== undefined && owner !== auth.user.id)) return
+    const context = activity.kind === 'search' ? { replace: session.searchId } :
+      {
+        visit: session.visit, source: session.source, sourceId: session.sourceId,
+        poolTitle: session.poolTitle, shareToken: session.visit ? undefined : session.shareToken
+      }
+    const saved = await tanakaRequest<{ id: number; visit: string }>('/activity', 'POST', { ...activity, ...context }, auth.csrfToken)
+    session.visit = saved.visit
+    if (activity.kind === 'search') session.searchId = saved.id
+    recentsWrites.value++
+  }).catch(() => {
+    // A failed edit must not attach subsequent posts to the previous query.
+    if (activity.kind === 'search') session.visit = undefined
   }).finally(() => { pendingActivity.delete(pending) })
   pendingActivity.add(pending)
-}
-
-/**
- * Searches run at once as the panel changes, so tuning one would fill Recents
- * with its steps. The search being tuned is one record, the draft, which each
- * change replaces. Working with the results seals it: scrolling on, leaving
- * the grid (opening a post included) and pinning. After a long pause the next
- * change starts a new record too. Time never writes anything by itself.
- */
-const draftPause = 2 * 60_000
-let draft: { id: number; user: number; at: number } | undefined
-let sealed = 0
-let searchQueue = Promise.resolve()
-
-/** Ends the draft: the next search starts its own record. */
-export function sealSearch() {
-  draft = undefined
-  sealed++
-}
-
-/**
- * Whether a search says more than its board, ratings and order: All posts
- * sorted or filtered by rating alone is not worth a place in Recents.
- */
-function narrowsResults(search: SavedSearch) {
-  const kind = search.board === everywhereId ? 'all' : resolveBoard(search.board)?.family ?? 'danbooru2'
-  const { tags, criteria } = splitTerms(boardSearch({ ...search }).terms, kind)
-  return tags.length > 0 || criteria.length > 0
 }
 
 export function recordSearch(search: SavedSearch) {
-  if (!historySettings.value.search) return
-  // Clearing the search starts over: the draft keeps its last real search.
-  if (!narrowsResults(search)) return sealSearch()
-  const auth = useAuthStore()
-  const originalUser = auth.user?.id
-  const turn = sealed
-  const pending = searchQueue = searchQueue.then(async () => {
-    await auth.ensureSession()
-    const user = auth.user?.id
-    if (!historySettings.value.search || user === undefined || (originalUser !== undefined && originalUser !== user)) return
-    if (turn !== sealed) return void recordActivity(search)
-    const live = draft && draft.user === user && Date.now() - draft.at < draftPause ? draft : undefined
-    const saved = await tanakaRequest<{ id: number; draft: boolean }>('/activity', 'POST', { ...search, replace: live?.id }, auth.csrfToken).catch(() => undefined)
-    if (saved) recentsWrites.value++
-    // Sealed while it was on its way: the record stays as it is.
-    if (turn !== sealed) return
-    draft = saved?.draft ? { id: saved.id, user, at: Date.now() } : undefined
-  }).finally(() => { pendingActivity.delete(pending) })
-  pendingActivity.add(pending)
+  const kind = search.board === everywhereId ? 'all' : resolveBoard(search.board)?.family ?? 'danbooru2'
+  const { tags, criteria } = splitTerms(boardSearch({ ...search }).terms, kind)
+  if (!historySettings.value.search || (!tags.length && !criteria.length)) return begin('posts')
+  const now = Date.now()
+  if (!current.tuned || now - current.tuned >= 120000) begin('posts')
+  current.tuned = now
+  recordActivity(search)
 }
 
 export function setPinned(search: SavedSearch, pinned: boolean, csrfToken: string) {

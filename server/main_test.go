@@ -231,7 +231,7 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	call(anonymous, "POST", remove, `{"clear":"post"}`, http.StatusUnauthorized)
 	call(first, "POST", remove, `{}`, http.StatusBadRequest)
 	call(first, "POST", remove, `{"clear":"all"}`, http.StatusBadRequest)
-	ids := fmt.Sprintf(`{"ids":[%.0f,%.0f]}`, pinned[0].(map[string]any)["id"], data["posts"].([]any)[0].(map[string]any)["id"])
+	ids := fmt.Sprintf(`{"ids":[%.0f,%.0f]}`, data["searches"].([]any)[0].(map[string]any)["id"], data["posts"].([]any)[0].(map[string]any)["id"])
 	call(second, "POST", remove, ids, http.StatusConflict)
 	deleted := call(first, "POST", remove, ids, http.StatusOK)
 	left := call(first, "GET", activityPath, "", http.StatusOK)
@@ -247,12 +247,12 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	if !bytes.Equal(before, after) {
 		t.Fatalf("undo changed history: %s vs %s", before, after)
 	}
-	// Clear includes history older than the 50 displayed entries.
-	for i := 1; i <= 50; i++ {
+	// Clear includes history older than the 100 displayed posts.
+	for i := 1; i <= 100; i++ {
 		call(first, "POST", activityPath, fmt.Sprintf(`{"kind":"post","board":"testbooru.donmai.us","postId":%d}`, i), http.StatusOK)
 	}
 	cleared := call(first, "POST", remove, `{"clear":"post"}`, http.StatusOK)
-	if cleared["count"] != float64(52) {
+	if cleared["count"] != float64(102) {
 		t.Fatalf("clear missed older entries: %v", cleared)
 	}
 	left = call(first, "GET", activityPath, "", http.StatusOK)
@@ -262,7 +262,7 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	call(first, "POST", activityPath, `{"kind":"post","board":"testbooru.donmai.us","postId":1}`, http.StatusOK)
 	call(first, "POST", undo, fmt.Sprintf(`{"token":%q}`, cleared["token"]), http.StatusOK)
 	restored := call(first, "GET", activityPath, "", http.StatusOK)["posts"].([]any)
-	if len(restored) != 50 || restored[0].(map[string]any)["postId"] != float64(1) {
+	if len(restored) != 100 || restored[0].(map[string]any)["postId"] != float64(1) {
 		t.Fatalf("undo overwrote a newer view: %v", restored)
 	}
 	call(first, "PUT", activityPath+"/pin", unpin, http.StatusOK)
@@ -314,13 +314,94 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	}
 	sealed := call(first, "POST", activityPath, searchBody("draft_c", nil), http.StatusOK)
 	merged := call(first, "POST", activityPath, searchBody("draft_a draft_b", sealed["id"]), http.StatusOK)
-	if merged["id"] != draft["id"] || merged["draft"] != false || fmt.Sprint(searchTags()) != "[draft_a draft_b]" {
-		t.Fatalf("a draft that became a known search did not fold into it: %v %v", merged, searchTags())
+	if merged["id"] != sealed["id"] || merged["draft"] != true || fmt.Sprint(searchTags()) != "[draft_a draft_b]" {
+		t.Fatalf("repeat search lost its visit: %v %v", merged, searchTags())
 	}
-	call(first, "PUT", activityPath+"/pin", `{"kind":"search","board":"testbooru.donmai.us","tags":"draft_a draft_b","pinned":true}`, http.StatusOK)
-	kept := call(first, "POST", activityPath, searchBody("draft_d", draft["id"]), http.StatusOK)
-	if kept["id"] == draft["id"] || kept["draft"] != true || fmt.Sprint(searchTags()) != "[draft_d draft_a draft_b]" {
+	view := func(client *browserClient, visit any, id int) map[string]any {
+		return call(client, "POST", activityPath, fmt.Sprintf(`{"kind":"post","board":"testbooru.donmai.us","postId":%d,"visit":%q}`, id, visit), http.StatusOK)
+	}
+	view(first, draft["visit"], 101)
+	view(first, draft["visit"], 101)
+	view(first, merged["visit"], 101)
+	if view(second, merged["visit"], 102)["visit"] == merged["visit"] {
+		t.Fatal("cross-account visit")
+	}
+	path := activityPath + "/timeline"
+	visits := call(first, "GET", path, "", http.StatusOK)["visits"].([]any)
+	for i, visit := range []any{merged["visit"], draft["visit"]} {
+		v := visits[i].(map[string]any)
+		if v["visit"] != visit || v["search"] == nil || len(v["posts"].([]any)) != 1 {
+			t.Fatalf("bad visit: %v", v)
+		}
+	}
+	call(anonymous, "GET", path, "", http.StatusUnauthorized)
+	call(second, "POST", remove, fmt.Sprintf(`{"visits":[%q]}`, merged["visit"]), http.StatusConflict)
+	earlier := call(first, "GET", path+"?offset=20", "", http.StatusOK)
+	if len(visits) != 20 || len(earlier["visits"].([]any)) == 0 {
+		t.Fatal("timeline pages did not contain complete visits")
+	}
+	// Removing a search from the deduplicated list leaves its viewed posts,
+	// without moving them under a different search. Undo rejoins both visits.
+	flat := call(first, "POST", remove, fmt.Sprintf(`{"ids":[%.0f]}`, merged["id"]), http.StatusOK)
+	orphaned := call(first, "GET", path, "", http.StatusOK)["visits"].([]any)
+	for _, item := range orphaned[:2] {
+		v := item.(map[string]any)
+		if v["search"] != nil || len(v["posts"].([]any)) != 1 {
+			t.Fatalf("search removal affected post history: %v", v)
+		}
+	}
+	call(first, "POST", undo, fmt.Sprintf(`{"token":%q}`, flat["token"]), http.StatusOK)
+	removed := call(first, "POST", remove, fmt.Sprintf(`{"visits":[%q]}`, merged["visit"]), http.StatusOK)
+	if head := call(first, "GET", path, "", http.StatusOK)["visits"].([]any)[0].(map[string]any); head["visit"] != draft["visit"] {
+		t.Fatal("visit removal")
+	}
+	call(first, "POST", undo, fmt.Sprintf(`{"token":%q}`, removed["token"]), http.StatusOK)
+	// Several visits go in one removal, and one Undo brings them all back.
+	both := call(first, "POST", remove, fmt.Sprintf(`{"visits":[%q,%q]}`, merged["visit"], draft["visit"]), http.StatusOK)
+	for _, item := range call(first, "GET", path, "", http.StatusOK)["visits"].([]any)[:1] {
+		if v := item.(map[string]any)["visit"]; v == merged["visit"] || v == draft["visit"] {
+			t.Fatal("visits removal left a visit")
+		}
+	}
+	call(first, "POST", undo, fmt.Sprintf(`{"token":%q}`, both["token"]), http.StatusOK)
+	if head := call(first, "GET", path, "", http.StatusOK)["visits"].([]any)[0].(map[string]any); head["visit"] != merged["visit"] {
+		t.Fatal("visits undo")
+	}
+	call(first, "POST", remove, `{"visits":["a"],"ids":[1]}`, http.StatusBadRequest)
+	if changed := call(first, "POST", activityPath, searchBody("sealed", merged["id"]), http.StatusOK); changed["id"] == merged["id"] {
+		t.Fatal("post did not seal search")
+	}
+	pinDraft := call(first, "POST", activityPath, searchBody("pin_me", nil), http.StatusOK)
+	call(first, "PUT", activityPath+"/pin", `{"kind":"search","board":"testbooru.donmai.us","tags":"pin_me","pinned":true}`, http.StatusOK)
+	kept := call(first, "POST", activityPath, searchBody("draft_d", pinDraft["id"]), http.StatusOK)
+	if kept["id"] == pinDraft["id"] || kept["draft"] != true || fmt.Sprint(searchTags()) != "[draft_d pin_me sealed draft_a draft_b]" {
 		t.Fatalf("a pinned search was replaced: %v %v", kept, searchTags())
+	}
+	// A visit may link only to its owner's album or the exact public
+	// share that was open. Re-sharing must not grant access through history.
+	origin := func(client *browserClient, fields string) map[string]any {
+		call(client, "POST", activityPath, `{"kind":"post","board":"testbooru.donmai.us","postId":921,`+fields+"}", http.StatusOK)
+		return call(client, "GET", path, "", http.StatusOK)["visits"].([]any)[0].(map[string]any)
+	}
+	albumRef := fmt.Sprintf(`"source":"album","sourceId":%.0f`, private["id"])
+	if v := origin(first, albumRef); v["title"] != "Mixed album" || v["sourceId"] != private["id"] || v["shareToken"] != nil {
+		t.Fatalf("album: %v", v)
+	}
+	if v := origin(second, albumRef); v["title"] != nil || v["sourceId"] != nil {
+		t.Fatalf("private album reference: title %v id %v", v["title"], v["sourceId"])
+	}
+	if v := origin(first, `"source":"pool","sourceId":77,"poolTitle":"Moon"`); v["title"] != "Moon" || v["sourceId"] != float64(77) {
+		t.Fatalf("pool: %v", v)
+	}
+	v := origin(second, fmt.Sprintf(`"source":"shared-album","shareToken":%q`, shared["shareToken"]))
+	if v["title"] != "Mixed album" || v["shareToken"] != shared["shareToken"] || v["sourceId"] != nil {
+		t.Fatalf("shared album: %v", v)
+	}
+	call(first, "DELETE", ownerPath+"/share", "", http.StatusOK)
+	call(first, "PUT", ownerPath+"/share", "", http.StatusOK)
+	v = call(second, "GET", path, "", http.StatusOK)["visits"].([]any)[0].(map[string]any)
+	if v["title"] != nil || v["shareToken"] != nil {
+		t.Fatal("revoked link revealed a new share")
 	}
 	call(first, "POST", accountPrefix+"/logout", "", http.StatusOK)
 	call(first, "GET", favoritePath, "", http.StatusUnauthorized)

@@ -23,6 +23,11 @@ export function cssEase(name: '--ease-out-soft' | '--ease-spring'): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease-out'
 }
 
+// A duration token in milliseconds, for the Web Animations API.
+export function cssDuration(name: '--dur-snap' | '--dur-glide' | '--dur-spring'): number {
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0
+}
+
 export function easeOutElastic(amplitude = 1, period = 0.5) {
   const a = Math.min(Math.max(amplitude, 1), 10)
   const p = Math.min(Math.max(period, 0.1), 2)
@@ -86,7 +91,10 @@ if (typeof window !== 'undefined') {
  */
 export function growFrom(el: HTMLElement, trigger?: Element | null) {
   const box = el.getBoundingClientRect()
-  const area = trigger?.getBoundingClientRect()
+  // A trigger that is no longer drawn (in a closed menu, say) measures as an
+  // empty box at the page's corner: it says nothing about where to grow from.
+  const measured = trigger?.getBoundingClientRect()
+  const area = measured && measured.width && measured.height ? measured : undefined
   const recent = lastPress && performance.now() - lastPress.time < 800 ? lastPress : undefined
   const onTrigger = recent && (!area || (recent.x >= area.left && recent.x <= area.right && recent.y >= area.top && recent.y <= area.bottom))
   const point = onTrigger ? recent : area ? { x: area.left + area.width / 2, y: area.top + area.height / 2 } : undefined
