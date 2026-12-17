@@ -89,7 +89,6 @@ const revealCaps = computed(() => {
         {{ revealBlurred ? 'Blur again' : 'Unblur all for now' }}
         <kbd v-for="cap in revealCaps" :key="cap">{{ cap }}</kbd>
       </button>
-      <p v-if="poolPreviews" class="appearance-note">Posts blur the same ratings.</p>
     </div>
     <div v-if="!poolPreviews && !mobile" class="appearance-row">
       <span :id="`${id}-peek`" class="appearance-title">Details on hover</span>
@@ -150,11 +149,5 @@ const revealCaps = computed(() => {
 .appearance-reveal {
   justify-self: start;
   gap: 0.4rem;
-}
-
-.appearance-note {
-  margin: 0;
-  color: hsl(var(--text-muted));
-  font-size: var(--type-meta);
 }
 </style>
