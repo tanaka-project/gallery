@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -54,9 +55,32 @@ func createActivity(ctx context.Context) error {
 	})
 }
 
+// A null visit is legacy history. Its order is known but its origin isn't.
+func migrateVisits(ctx context.Context) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		for _, q := range []string{
+			`create table pinned_searches (id bigserial primary key, user_id bigint not null references users(id) on delete cascade,
+ payload text not null, pinned_at timestamp not null, unique(user_id,payload))`,
+			`insert into pinned_searches(user_id,payload,pinned_at) select user_id,payload,pinned_at from gallery_activity where pinned_at is not null order by id`,
+			`delete from gallery_activity where seen_at is null`,
+			`alter table gallery_activity drop constraint gallery_activity_user_id_payload_unique, drop column pinned_at,
+ alter column seen_at set not null, add column visit text, add column source text not null default 'direct',
+ add column sealed boolean not null default false, add unique(user_id,visit,payload)`,
+			`create unique index visit_search on gallery_activity(user_id,visit) where kind='search'`,
+			`create index activity_recent on gallery_activity(user_id,kind,payload,seen_at desc)`,
+		} {
+			if _, err := db.Exec(ctx, q); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func registerActivityRoutes(route *routing.Router) {
 	activity := route.Prefix("/tanaka-api/activity").JSON()
 	activity.Get("", listActivity)
+	activity.Get("/timeline", timeline)
 	activity.Post("", recordActivity)
 	activity.Put("/pin", pinSearch)
 	activity.Post("/remove", removeActivity)
@@ -69,15 +93,22 @@ func listActivity(r *web.Request) *web.Response {
 		return loginRequired()
 	}
 	result := make(map[string][]activityEntry)
-	for _, group := range []struct {
-		name string
-		sql  string
-	}{
-		{"searches", "kind = 'search' and seen_at is not null order by seen_at desc, id desc limit 50"},
-		{"posts", "kind = 'post' and seen_at is not null order by seen_at desc, id desc limit 50"},
-		{"pinned", "pinned_at is not null order by pinned_at desc, id desc"},
-	} {
-		rows, err := db.Select[activityRow](r.Context(), "select id, payload, seen_at, pinned_at from gallery_activity where user_id = ? and "+group.sql, user.ID)
+	for _, name := range []string{"searches", "posts", "pinned"} {
+		kind := "search"
+		if name == "posts" {
+			kind = "post"
+		}
+		q := `with latest as (
+ select distinct on (payload) id,payload,seen_at from gallery_activity where user_id=? and kind=?
+ order by payload,seen_at desc,id desc)
+ select l.id,l.payload,l.seen_at,p.pinned_at from latest l left join pinned_searches p on p.user_id=? and p.payload=l.payload
+ order by l.seen_at desc,l.id desc limit 50`
+		args := []any{user.ID, kind, user.ID}
+		if name == "pinned" {
+			q = `select id,payload,pinned_at from pinned_searches where user_id=? order by pinned_at desc,id desc`
+			args = []any{user.ID}
+		}
+		rows, err := db.Select[activityRow](r.Context(), q, args...)
 		if err != nil {
 			return activityProblem()
 		}
@@ -89,33 +120,86 @@ func listActivity(r *web.Request) *web.Response {
 			}
 			entries = append(entries, entry)
 		}
-		result[group.name] = entries
+		result[name] = entries
 	}
-	return web.JSON(result)
+	return web.JSON(result).WithHeader("Cache-Control", "no-store")
 }
 
-func decodeActivity(r *web.Request) (activityItem, *bool, bool) {
-	item, pinned, _, valid := decodeActivityInput(r)
-	return item, pinned, valid
+type historyVisit struct {
+	Visit  string          `json:"visit"`
+	Source string          `json:"source"`
+	At     time.Time       `json:"at"`
+	Search *activityEntry  `json:"search,omitempty"`
+	Posts  []activityEntry `json:"posts"`
 }
 
-// decodeActivityInput also reads `replace`: the search a tab is still tuning,
-// which the new search takes the place of.
-func decodeActivityInput(r *web.Request) (activityItem, *bool, int64, bool) {
+// Page whole visits independently of the two latest-50 projections.
+func timeline(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	raw := r.URL.Query().Get("offset")
+	offset, parseErr := strconv.Atoi(raw)
+	if raw != "" && (parseErr != nil || offset < 0) {
+		return problem(400, "Invalid history offset.")
+	}
+	rows, err := db.Select[struct {
+		ID                     int64
+		Visit, Source, Payload string
+		SeenAt, Latest         time.Time
+		PinnedAt               *time.Time
+	}](r.Context(), `with recent as (
+ select visit,max(seen_at) as latest from gallery_activity where user_id=? and visit is not null
+ group by visit order by latest desc,visit desc limit 21 offset ?)
+ select a.id,a.visit,a.source,a.payload,a.seen_at,v.latest,p.pinned_at
+ from recent v join gallery_activity a on a.user_id=? and a.visit=v.visit
+ left join pinned_searches p on p.user_id=a.user_id and p.payload=a.payload
+ order by v.latest desc,v.visit desc,a.id`, user.ID, offset, user.ID)
+	if err != nil {
+		return activityProblem()
+	}
+	visits := []historyVisit{}
+	more := false
+	for _, row := range rows {
+		if len(visits) == 0 || visits[len(visits)-1].Visit != row.Visit {
+			if len(visits) == 20 {
+				more = true
+				break
+			}
+			visits = append(visits, historyVisit{Visit: row.Visit, Source: row.Source, At: row.Latest, Posts: []activityEntry{}})
+		}
+		v := &visits[len(visits)-1]
+		entry := activityEntry{ID: row.ID, SeenAt: &row.SeenAt, PinnedAt: row.PinnedAt}
+		if json.Unmarshal([]byte(row.Payload), &entry.activityItem) != nil {
+			return activityProblem()
+		}
+		if entry.Kind == "search" {
+			v.Search = &entry
+		} else {
+			v.Posts = append(v.Posts, entry)
+		}
+	}
+	return web.JSON(map[string]any{"visits": visits, "more": more}).WithHeader("Cache-Control", "no-store")
+}
+
+type activityInput struct {
+	activityItem
+	Pinned  *bool  `json:"pinned"`
+	Replace int64  `json:"replace"`
+	Visit   string `json:"visit"`
+	Source  string `json:"source"`
+}
+
+func decodeActivity(r *web.Request) (activityInput, bool) {
 	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
-	var input struct {
-		activityItem
-		Pinned  *bool `json:"pinned"`
-		Replace int64 `json:"replace"`
-	}
+	var input activityInput
 	if r.JSONInto(&input) != nil || !activityBoardName(input.Board) {
-		return activityItem{}, nil, 0, false
+		return input, false
 	}
-	item, valid := checkActivity(input.activityItem)
-	if item.Kind != "search" {
-		input.Replace = 0
-	}
-	return item, input.Pinned, input.Replace, valid
+	var valid bool
+	input.activityItem, valid = checkActivity(input.activityItem)
+	return input, valid
 }
 
 func checkActivity(item activityItem) (activityItem, bool) {
@@ -178,48 +262,60 @@ func recordActivity(r *web.Request) *web.Response {
 	if user == nil {
 		return loginRequired()
 	}
-	item, _, replace, valid := decodeActivityInput(r)
+	input, valid := decodeActivity(r)
 	if !valid {
-		return problem(http.StatusBadRequest, "Choose a search or post to save.")
+		return problem(400, "Choose a search or post to save.")
 	}
-	payload, _ := json.Marshal(item)
-	// A search the tab is still tuning becomes the new one in place, unless it
-	// was pinned meanwhile or the new search is already in the history: then
-	// the draft goes and the existing record comes to the top.
-	if replace > 0 {
-		moved, err := db.Select[struct{ ID int64 }](r.Context(), `
-			update gallery_activity set payload = ?, seen_at = now()
-			where id = ? and user_id = ? and kind = 'search' and pinned_at is null and seen_at is not null
-			and not exists (select 1 from gallery_activity other where other.user_id = ? and other.payload = ? and other.id <> ?)
-			returning id
-		`, string(payload), replace, user.ID, user.ID, string(payload), replace)
-		if err != nil {
-			return activityProblem()
-		}
-		if len(moved) == 1 {
-			return web.JSON(map[string]any{"saved": true, "id": moved[0].ID, "draft": true})
-		}
-		if _, err := db.Exec(r.Context(), `
-			delete from gallery_activity
-			where id = ? and user_id = ? and kind = 'search' and pinned_at is null
-			and exists (select 1 from gallery_activity other where other.user_id = ? and other.payload = ? and other.id <> ?)
-		`, replace, user.ID, user.ID, string(payload), replace); err != nil {
-			return activityProblem()
-		}
+	payload, _ := json.Marshal(input.activityItem)
+	type savedEntry struct {
+		ID    int64
+		Visit string
 	}
-	// A new record is the tab's draft; a visit to a known search only moves it up.
-	saved, err := db.SelectOne[struct {
-		ID      int64
-		Created bool
-	}](r.Context(), `
-		insert into gallery_activity (user_id, kind, payload, seen_at) values (?, ?, ?, now())
-		on conflict (user_id, payload) do update set seen_at = greatest(gallery_activity.seen_at, excluded.seen_at)
-		returning id, (xmax = 0) as created
-	`, user.ID, item.Kind, string(payload))
+	var saved savedEntry
+	var err error
+	if input.Kind == "search" {
+		if input.Replace > 0 {
+			rows, e := db.Select[savedEntry](r.Context(), `
+ update gallery_activity a set payload=?,seen_at=now()
+ where id=? and user_id=? and kind='search' and visit is not null and not sealed
+ and not exists(select 1 from pinned_searches p where p.user_id=a.user_id and p.payload=a.payload)
+ returning id,visit`, string(payload), input.Replace, user.ID)
+			if e != nil {
+				return activityProblem()
+			}
+			if len(rows) > 0 {
+				saved = rows[0]
+			}
+		}
+		if saved.ID == 0 {
+			saved, err = db.SelectOne[savedEntry](r.Context(), `
+ insert into gallery_activity(user_id,kind,payload,seen_at,visit,source) values (?,'search',?,now(),?,'posts') returning id,visit`, user.ID, string(payload), randomToken())
+		}
+	} else {
+		switch input.Source {
+		case "":
+			input.Source = "direct"
+		case "posts", "favorites", "album", "shared-album", "pool", "recents", "direct":
+		default:
+			return problem(400, "Invalid history source.")
+		}
+		// Accept only a visit issued to this account. A removed visit cannot
+		// resurrect its search or inherit another account's context.
+		saved, err = db.SelectOne[savedEntry](r.Context(), `
+ with origin as (
+ select visit,source from gallery_activity where user_id=? and visit=? order by id limit 1 for update
+ ), locked as (
+ update gallery_activity set sealed=true where not sealed and user_id=? and kind='search' and visit=(select visit from origin)
+ )
+ insert into gallery_activity(user_id,kind,payload,seen_at,visit,source)
+ values (?,'post',?,now(),coalesce((select visit from origin),?),coalesce((select source from origin),?))
+ on conflict(user_id,visit,payload) do update set seen_at=greatest(gallery_activity.seen_at,excluded.seen_at)
+ returning id,visit`, user.ID, input.Visit, user.ID, user.ID, string(payload), randomToken(), input.Source)
+	}
 	if err != nil {
 		return activityProblem()
 	}
-	return web.JSON(map[string]any{"saved": true, "id": saved.ID, "draft": item.Kind == "search" && saved.Created})
+	return web.JSON(map[string]any{"saved": true, "id": saved.ID, "visit": saved.Visit, "draft": input.Kind == "search"})
 }
 
 func pinSearch(r *web.Request) *web.Response {
@@ -227,7 +323,8 @@ func pinSearch(r *web.Request) *web.Response {
 	if user == nil {
 		return loginRequired()
 	}
-	item, pinned, valid := decodeActivity(r)
+	input, valid := decodeActivity(r)
+	item, pinned := input.activityItem, input.Pinned
 	if !valid || pinned == nil || item.Kind != "search" {
 		return problem(http.StatusBadRequest, "Choose a search to pin or unpin.")
 	}
@@ -235,11 +332,11 @@ func pinSearch(r *web.Request) *web.Response {
 	var err error
 	if *pinned {
 		_, err = db.Exec(r.Context(), `
-			insert into gallery_activity (user_id, kind, payload, pinned_at) values (?, ?, ?, now())
-			on conflict (user_id, payload) do update set pinned_at = coalesce(gallery_activity.pinned_at, excluded.pinned_at)
-		`, user.ID, item.Kind, string(payload))
+			insert into pinned_searches (user_id, payload, pinned_at) values (?, ?, now())
+			on conflict (user_id, payload) do nothing
+		`, user.ID, string(payload))
 	} else {
-		_, err = db.Exec(r.Context(), "update gallery_activity set pinned_at = null where user_id = ? and payload = ?", user.ID, string(payload))
+		_, err = db.Exec(r.Context(), "delete from pinned_searches where user_id = ? and payload = ?", user.ID, string(payload))
 	}
 	if err != nil {
 		return activityProblem()
@@ -267,6 +364,7 @@ func removeActivity(r *web.Request) *web.Response {
 	}
 	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
 	var input struct {
+		Visit string  `json:"visit"`
 		IDs   []int64 `json:"ids"`
 		Clear string  `json:"clear"`
 	}
@@ -275,13 +373,16 @@ func removeActivity(r *web.Request) *web.Response {
 	}
 	selection := input.Clear == "" && len(input.IDs) > 0 && len(input.IDs) <= 100
 	clearKind := (input.Clear == "search" || input.Clear == "post") && len(input.IDs) == 0
-	if !selection && !clearKind {
+	if (input.Visit == "" && !selection && !clearKind) || (input.Visit != "" && (len(input.IDs) > 0 || input.Clear != "")) {
 		return problem(http.StatusBadRequest, "Choose history to remove.")
 	}
 	ids, _ := json.Marshal(input.IDs)
-	where := "id in (select jsonb_array_elements_text(?::jsonb)::bigint)"
+	where := "payload in (select payload from gallery_activity where user_id = a.user_id and id in (select jsonb_array_elements_text(?::jsonb)::bigint))"
 	arg := string(ids)
-	if input.Clear != "" {
+	if input.Visit != "" {
+		where = "visit = ?"
+		arg = input.Visit
+	} else if input.Clear != "" {
 		where = "kind = ?"
 		arg = input.Clear
 	}
@@ -291,17 +392,11 @@ func removeActivity(r *web.Request) *web.Response {
 		Total int
 	}](r.Context(), `
  with selected as (
-   select id,kind,payload,seen_at,pinned_at from gallery_activity
-   where user_id = ? and seen_at is not null and `+where+` order by id for update
- ), kept as (
-   update gallery_activity set seen_at = null where user_id = ?
-   and id in (select id from selected where pinned_at is not null)
- ), removed as (
-   delete from gallery_activity where user_id = ?
-   and id in (select id from selected where pinned_at is null)
+ delete from gallery_activity a where user_id=? and `+where+`
+ returning id,kind,payload,seen_at,visit,source,sealed
  )
- select coalesce(json_agg(selected)::text,'[]') as rows, count(*) as total from selected
- `, user.ID, arg, user.ID, user.ID)
+ select coalesce(json_agg(selected)::text,'[]') as rows, count(distinct payload) as total from selected
+ `, user.ID, arg)
 	if err != nil {
 		return activityProblem()
 	}
@@ -336,9 +431,9 @@ func undoActivity(r *web.Request) *web.Response {
 	}
 	// Never overwrite a newer visit or change a pin made since removal.
 	_, err := db.Exec(r.Context(), `
- insert into gallery_activity (id,user_id,kind,payload,seen_at)
- select id,?,kind,payload,seen_at from json_populate_recordset(null::gallery_activity,?::json)
- on conflict (user_id,payload) do update set seen_at=greatest(gallery_activity.seen_at,excluded.seen_at)
+ insert into gallery_activity (id,user_id,kind,payload,seen_at,visit,source,sealed)
+ select id,?,kind,payload,seen_at,visit,source,sealed from json_populate_recordset(null::gallery_activity,?::json)
+ on conflict (user_id,visit,payload) do update set seen_at=greatest(gallery_activity.seen_at,excluded.seen_at)
  `, user.ID, undo.rows)
 	if err != nil {
 		return activityProblem()

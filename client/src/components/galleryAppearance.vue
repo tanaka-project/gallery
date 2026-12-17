@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
+import { useTimelineMode, timelineHeight, timelineSquare, timelineLayout, narrowTimeline } from '@/modules/timeline'
 import { liveColumns, useGalleryLayout } from '@/modules/galleryLayout'
 import { blurredRatings, revealBlurred } from '@/modules/preferences'
 import { postPeekEnabled } from '@/modules/postPeek'
@@ -10,6 +11,11 @@ import { keyCaps, shortcut } from '@/modules/shortcuts'
 defineProps<{ poolPreviews?: boolean }>()
 const { square, columns, range, setColumns, mobile } = useGalleryLayout()
 const id = useId()
+const timeline = useTimelineMode()
+const shape = computed({
+  get: () => timeline.value ? timelineSquare.value : square.value,
+  set: (value: boolean) => { (timeline.value ? timelineSquare : square).value = value }
+})
 
 // The slider steps through the column counts that fit the grid, larger
 // thumbnails to the right. Dragging moves the grid through the fractions in
@@ -28,7 +34,7 @@ function live(next: number | undefined) {
   liveColumns.value = next === undefined ? undefined : range.value.max - next
 }
 
-const shapes = [{ value: 'original', label: 'Original' }, { value: 'square', label: 'Square' }] as const
+const shapes = computed(() => [{ value: false, label: timeline.value ? 'Justified' : 'Original' }, { value: true, label: 'Square' }])
 const onOff = [{ value: false, label: 'Off' }, { value: true, label: 'On' }]
 
 // B shows every blurred rating for a while; the button names its key where
@@ -42,12 +48,14 @@ const revealCaps = computed(() => {
 <template>
   <div class="gallery-appearance">
     <template v-if="!poolPreviews">
+      <PreferenceChoice v-if="timeline && !narrowTimeline" v-model="timelineLayout" label="Timeline layout" :options="['Side by side', 'Full width']" />
       <div class="appearance-size">
         <div class="appearance-head">
           <span :id="`${id}-size`" class="appearance-title">Thumbnails</span>
-          <span class="appearance-count" aria-hidden="true">{{ valueText }}</span>
+          <span v-if="!timeline" class="appearance-count" aria-hidden="true">{{ valueText }}</span>
         </div>
-        <RangeSlider
+        <RangeSlider v-if="timeline" v-model="timelineHeight" continuous :min="64" :max="300" :labelledby="`${id}-size`" />
+        <RangeSlider v-else
           v-model="settled"
           :max="Math.max(1, steps)"
           dots
@@ -61,13 +69,12 @@ const revealCaps = computed(() => {
       <div class="appearance-row">
         <span :id="`${id}-shape`" class="appearance-title">Shape</span>
         <StateSwitch
-          :model-value="square ? 'square' : 'original'"
+          v-model="shape"
           :options="shapes"
           :labelledby="`${id}-shape`"
-          @update:model-value="square = $event === 'square'"
         >
           <template #icon="{ value: shape }">
-            <span class="shape-glyph" :class="{ 'shape-glyph-square': shape === 'square' }" aria-hidden="true" />
+            <span class="shape-glyph" :class="{ 'shape-glyph-square': shape, 'landscape': timeline && !shape }" aria-hidden="true" />
           </template>
         </StateSwitch>
       </div>
@@ -91,7 +98,7 @@ const revealCaps = computed(() => {
         <kbd v-for="cap in revealCaps" :key="cap">{{ cap }}</kbd>
       </button>
     </div>
-    <div v-if="!poolPreviews && !mobile" class="appearance-row">
+    <div v-if="!poolPreviews && !mobile && !timeline" class="appearance-row">
       <span :id="`${id}-peek`" class="appearance-title">Details on hover</span>
       <StateSwitch v-model="postPeekEnabled" :options="onOff" :labelledby="`${id}-peek`" />
     </div>
@@ -134,6 +141,7 @@ const revealCaps = computed(() => {
   border-radius: calc(var(--radius-xs) / 2);
 }
 
+.shape-glyph.landscape { width: 0.8rem; height: 0.55rem; }
 .shape-glyph-square {
   width: 0.7rem;
   height: 0.7rem;

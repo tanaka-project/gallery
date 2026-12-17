@@ -47,7 +47,7 @@ function skipToContent() {
   <TheMobileInterface v-if="isMobile" />
   <!-- On the phone the appearance control sits in the corner beside the dock. -->
   <GalleryOptions v-if="isMobile && appearanceWanted" />
-  <TheHeader v-else />
+  <TheHeader v-if="!isMobile" />
   
   <main
     id="content"

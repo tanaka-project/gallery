@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { useRoute } from 'vue-router'
+import { useTimelineMode, timelineHeight, timelineSquare } from '@/modules/timeline'
 import { liveColumns, useGalleryLayout } from '@/modules/galleryLayout'
 import { blurredRatings, revealBlurred } from '@/modules/preferences'
 import { ratingOptions } from '@/modules/searchQuery'
@@ -15,6 +16,7 @@ import { useUiStore } from '@/stores/ui'
 // so the pill keeps its width. On the phone a corner button shows the tiles,
 // an eye while everything shows, and a chevron toward its popout.
 const { square, columns, range, setColumns, mobile } = useGalleryLayout()
+const timeline = useTimelineMode()
 const shownColumns = computed(() => Math.max(1, Math.round(liveColumns.value ?? columns.value)))
 const uiState = useUiStore()
 const route = useRoute()
@@ -30,6 +32,7 @@ const label = computed(() => {
   const blurred = blurredRatings.value.length
   const blur = revealBlurred.value && blurred ? 'showing everything for now'
     : blurred ? `${blurred} blurred ${blurred === 1 ? 'rating' : 'ratings'}` : 'nothing blurred'
+  if (timeline.value) return `Timeline appearance: ${timelineSquare.value ? 'square' : 'justified'} previews, ${blur}`
   return `Gallery appearance: ${shownColumns.value} per row, ${square.value ? 'square' : 'original'} previews, ${blur}`
 })
 const revealing = computed(() => revealBlurred.value && blurredRatings.value.length > 0)
@@ -37,6 +40,10 @@ const revealing = computed(() => revealBlurred.value && blurredRatings.value.len
 // The wheel over the pill steps the column count, as − and + do.
 let wheel = 0
 function onWheel(event: WheelEvent) {
+  if (timeline.value) {
+    timelineHeight.value = Math.max(64, Math.min(300, timelineHeight.value - event.deltaY / 4))
+    return
+  }
   wheel += event.deltaY
   if (Math.abs(wheel) < 40) return
   const next = columns.value + (wheel > 0 ? 1 : -1)
@@ -70,7 +77,8 @@ watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
       :aria-label="label"
       @click="open = !open"
     >
-      <span class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': shownColumns > 9 }" aria-hidden="true">{{ shownColumns }}</span>
+      <span v-if="timeline" class="options-shape" :class="timelineSquare ? 'options-shape-square' : 'options-shape-landscape'" aria-hidden="true" />
+      <span v-else class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': shownColumns > 9 }" aria-hidden="true">{{ shownColumns }}</span>
       <span class="options-eye" aria-hidden="true"><span><RatingStateIcon state="on" /></span></span>
       <!-- Points up to the popout above; the shared rule turns it while open. -->
       <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
@@ -87,7 +95,8 @@ watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
       @click="open = !open"
       @wheel.prevent="onWheel"
     >
-      <span class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': shownColumns > 9 }" aria-hidden="true">{{ shownColumns }}</span>
+      <span v-if="timeline" class="options-shape" :class="timelineSquare ? 'options-shape-square' : 'options-shape-landscape'" aria-hidden="true" />
+      <span v-else class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': shownColumns > 9 }" aria-hidden="true">{{ shownColumns }}</span>
       <span class="options-divider" aria-hidden="true" />
       <!-- Both states share one cell, so the pill keeps its width. -->
       <span class="options-status" aria-hidden="true">
@@ -130,6 +139,7 @@ watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
   transition: width var(--dur-snap) var(--ease-out-soft), height var(--dur-snap) var(--ease-out-soft);
 }
 
+.options-shape-landscape { width: 1.4rem; height: 1.05rem; }
 .options-shape-square {
   width: 1.25rem;
   height: 1.25rem;
