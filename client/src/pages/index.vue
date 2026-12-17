@@ -20,6 +20,8 @@ import { accountHint, boards, ensureBoard, everywhereFailures, everywhereId, nee
 import { requestUnlock } from '@/modules/vault'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordActivity, savedSearch } from '@/modules/activity'
+import { galleryResults, rememberPostCategories } from '@/modules/galleryResults'
+import { usePinnedSearch } from '@/modules/pinnedSearch'
 import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
 import { boardSearch, searchOrder } from '@/modules/searchQuery'
 import { useUiStore } from '@/stores/ui'
@@ -284,9 +286,16 @@ useEventListener(document, 'visibilitychange', () => {
   if (document.visibilityState === 'hidden') flushPosition()
 })
 
+// The search panel lists the tags of what the grid has loaded.
+watch(entries, (list, previous) => {
+  const known = new Set(previous?.map((entry) => entry.post))
+  rememberPostCategories(list.map((entry) => entry.post).filter((post) => !known.has(post)))
+  galleryResults.value = board.value ? { board: board.value.key, key: signature.value, posts: list.map((entry) => entry.post) } : undefined
+})
+
 // --- Shortcuts --------------------------------------------------------------
 
-const pinSearch = ref<{ toggle: () => Promise<void> }>()
+const pins = usePinnedSearch()
 
 // Load more leaves the page while posts load. If it had focus, focus goes on
 // to the first new post instead of falling back to the page.
@@ -335,8 +344,7 @@ useShortcuts({
   'grid-board-next': () => switchBoard(1),
   'grid-pin-run': (_, digit) => { runShortcut('go-pin', digit) },
   'grid-pin': () => {
-    if (pinSearch.value) void pinSearch.value.toggle()
-    else announce('Sign in to pin searches.')
+    if (activitySearch.value) void pins.toggle(activitySearch.value, document.querySelector<HTMLElement>('.search-pin') ?? undefined)
   }
 }, { when: () => route.name === 'posts' })
 </script>
@@ -344,13 +352,18 @@ useShortcuts({
 <template>
   <section class="gallery">
     <h1 class="visually-hidden">{{ boardName }} gallery</h1>
-    <GallerySidebar>
-      <TagSearch v-if="!mobile" panel />
-      <!-- The desktop search above already sets blur for each rating. -->
-      <GalleryAppearance :ratings="Boolean(mobile)" />
-      <PinSearch v-if="activitySearch" ref="pinSearch" :search="activitySearch" />
+    <!-- The search panel runs the grid's height; its layers stick inside. -->
+    <aside v-if="!mobile" id="gallery-settings" class="gallery-column" aria-label="Search">
+      <SearchPanel column />
+    </aside>
+    <GallerySidebar v-else>
+      <GalleryAppearance ratings />
     </GallerySidebar>
     <div class="gallery-results">
+      <!-- Until one appearance control serves every grid, the gallery's floats over it. -->
+      <div v-if="!mobile" class="gallery-appearance-float">
+        <GalleryOptions />
+      </div>
       <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
         Not searched: {{ everywhereFailures.join(', ') }}
       </p>
@@ -437,6 +450,23 @@ useShortcuts({
 </template>
 
 <style scoped>
+.gallery-column {
+  --panel-top: calc(var(--header-bottom) + var(--header-overhang));
+  --panel-gap: 0.5rem;
+  --panel-full: calc(100dvh - var(--panel-top) - var(--panel-gap));
+  --panel-lift: 0px;
+}
+.gallery-appearance-float {
+  position: sticky;
+  z-index: 2;
+  top: calc(var(--header-bottom) + var(--header-overhang) + var(--space-2));
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+  padding-inline-end: var(--space-2);
+  pointer-events: none;
+}
+.gallery-appearance-float > * { pointer-events: auto; }
 .earlier-button {
   position: absolute;
   z-index: 1;

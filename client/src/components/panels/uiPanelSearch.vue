@@ -9,5 +9,6 @@ defineProps<{ inputTarget?: string }>()
 
 <template>
   <PoolSearch v-if="route.name === 'pools'" :input-target="inputTarget" @search="uiState.close" />
-  <TagSearch v-else panel :input-target="inputTarget" @search="uiState.close" />
+  <!-- On the phone the panel fills the sheet, which opens to show all of it. -->
+  <SearchPanel v-else :mobile="Boolean(inputTarget)" :input-target="inputTarget" :data-fit-sheet="inputTarget ? '' : undefined" @search="uiState.close" />
 </template>

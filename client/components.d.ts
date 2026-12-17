@@ -91,6 +91,7 @@ declare module 'vue' {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SavedFilters: typeof import('./src/components/savedFilters.vue')['default']
+    SearchPanel: typeof import('./src/components/searchPanel.vue')['default']
     SettingLink: typeof import('./src/components/settingLink.vue')['default']
     SettingRow: typeof import('./src/components/settingRow.vue')['default']
     ShortcutEditor: typeof import('./src/components/shortcutEditor.vue')['default']

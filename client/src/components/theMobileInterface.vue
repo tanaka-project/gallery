@@ -523,6 +523,9 @@ onBeforeUnmount(() => {
 
 .is-searching .nav-pill { touch-action: auto; }
 .is-searching .panel { padding-block-end: calc(5rem + var(--safe-top) + 3.75rem); }
+/* Search parks no avatar at the top, so its content stays put as the sheet
+   expands; the search panel's height relies on it. */
+.is-searching .panel > * { transform: none; }
 
 .pill-search-slot {
   display: grid;

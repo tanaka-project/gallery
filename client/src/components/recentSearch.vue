@@ -2,7 +2,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { springEnter, springLeave, stopMotion } from '@/modules/motion'
 import moreIcon from '@/assets/search/more.svg'
-import { boardLabel, searchFiltersLabel, searchLabel, searchLink, type Activity } from '@/modules/activity'
+import { boardLabel, searchFiltersLabel, searchLabel, searchLink, searchParts, type Activity } from '@/modules/activity'
 import { displayTag, parseTagQuery, ratingOptions, searchFilters, tagName } from '@/modules/searchQuery'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { Mode, useUiStore } from '@/stores/ui'
@@ -20,7 +20,8 @@ const trigger = ref<HTMLButtonElement>()
 const menu = ref<HTMLElement>()
 const menuId = useId()
 const open = ref(false)
-const tags = computed(() => parseTagQuery(props.search.tags))
+const parts = computed(() => searchParts(props.search))
+const tags = computed(() => parts.value.tags)
 const ratings = computed(() => {
   const allowed = searchFilters({ ...props.search }).ratings
   return ratingOptions.filter(option => !allowed || allowed.includes(option.value))
@@ -112,9 +113,7 @@ function swipe(event: TouchEvent) {
             <Icon v-for="rating in ratings" :key="rating.value" :name="'rating-' + rating.value" size="1rem"
               :style="{ color: 'hsl(var(--rating-' + rating.value + '))' }" :data-tip="rating.label" />
           </span>
-          <span v-if="search.sort">{{ search.sort === 'favorites' ? '♥ Favs' : search.sort === 'score' ? '↓ Score' : '↑ Oldest' }}</span>
-          <span v-if="search.width">≥{{ search.width }}w</span>
-          <span v-if="search.height">≥{{ search.height }}h</span>
+          <span v-for="detail in parts.details" :key="detail">{{ detail }}</span>
         </span>
       </span>
     </component>

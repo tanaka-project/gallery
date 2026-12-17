@@ -1,0 +1,1777 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
+import { boardLabel, loadActivity, savedSearch, searchKey, searchLink, searchParts, type SavedSearch } from '@/modules/activity'
+import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
+import { favoriteSearchFrom, favoriteSearchQuery, favoritesScope, favoriteSortOptions, suggestFavoriteTags, type FavoriteSort } from '@/modules/favoriteSearch'
+import { galleryResults, resultTags } from '@/modules/galleryResults'
+import { focusResults } from '@/modules/galleryNavigation'
+import { reduceMotion } from '@/modules/interfaceSettings'
+import { usePinnedSearch } from '@/modules/pinnedSearch'
+import {
+  boardSorts, criteriaFor, criterionDef, criterionSummary, isSet, joinTerms, readTerm, splitTerms,
+  type Criterion, type CriterionDef, type ScopeKind
+} from '@/modules/searchCriteria'
+import { boardSearch, canonicalTag, defaultRatings, displayTag, metatagName, parseTagQuery, ratingOptions, searchFilterParams, tagName, type SearchRating } from '@/modules/searchQuery'
+import { apple, ariaKeys, useShortcuts } from '@/modules/shortcuts'
+import { isTagCategoryKnown, rememberTagCategory, tagCategories, tagCategoryKey, type TagCategoryKey } from '@/modules/tagCategories'
+import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
+import clearIcon from '@/assets/search/clear.svg'
+import removeIcon from '@/assets/search/remove.svg'
+import tagIcon from '@/assets/search/tag.svg'
+import criteriaIcon from '@/assets/search/criteria.svg'
+
+// The search panel (docs/technical/navigation.md, Search panel): the scope as
+// its title, the field, the chosen tags, then one region that lists the tags
+// in the results, suggestions while typing, or recent searches, and the
+// rating, sort and criteria at its foot. A search is built in steps and runs
+// on Enter in an empty field, the lens, or Ctrl/⌘+Enter at any time.
+//
+// `column` is the gallery's sticky column, `mobile` the phone's sheet (its
+// field moves into the pill at `inputTarget`); otherwise a box of its own,
+// as in the header's search popout.
+
+const props = defineProps<{ column?: boolean; mobile?: boolean; inputTarget?: string }>()
+const emit = defineEmits<{ search: [] }>()
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const uiState = useUiStore()
+const pins = usePinnedSearch()
+const id = useId()
+const allRatings = ratingOptions.map((option) => option.value) as SearchRating[]
+
+// --- Scope ------------------------------------------------------------------
+
+interface Scope { id: string; label: string; kind: ScopeKind; group: 'all' | 'yours' | 'board' }
+
+function kindOf(scopeId: string): ScopeKind {
+  if (scopeId === favoritesScope) return 'favorites'
+  if (scopeId === everywhereId) return 'all'
+  return resolveBoard(scopeId)?.family ?? 'danbooru2'
+}
+
+const scopeId = ref(defaultBoard.value?.key ?? '')
+const scopes = computed<Scope[]>(() => {
+  const list: Scope[] = []
+  if (boards.value.length > 1) list.push({ id: everywhereId, label: 'All boards', kind: 'all', group: 'all' })
+  if (auth.isLoggedIn) list.push({ id: favoritesScope, label: 'Favorites', kind: 'favorites', group: 'yours' })
+  for (const board of boards.value) list.push({ id: board.key, label: board.label, kind: board.family, group: 'board' })
+  // A board opened from a link outside the list stays choosable.
+  const linked = resolveBoard(scopeId.value)
+  if (linked && !linked.aggregate && !list.some((item) => item.id === linked.key)) {
+    list.push({ id: linked.key, label: linked.label, kind: linked.family, group: 'board' })
+  }
+  return list
+})
+const scope = computed<Scope>(() => scopes.value.find((item) => item.id === scopeId.value) ?? {
+  id: scopeId.value,
+  label: scopeId.value === everywhereId ? 'All boards' : scopeId.value === favoritesScope ? 'Favorites' : resolveBoard(scopeId.value)?.label ?? 'Search',
+  kind: kindOf(scopeId.value),
+  group: 'board'
+})
+const inFavorites = computed(() => scope.value.kind === 'favorites')
+const scopeGroups = computed(() => [
+  { label: '', items: scopes.value.filter((item) => item.group === 'all') },
+  { label: 'Yours', items: scopes.value.filter((item) => item.group === 'yours') },
+  { label: 'Boards', items: scopes.value.filter((item) => item.group === 'board') }
+].filter((group) => group.items.length))
+
+// --- The search being built -------------------------------------------------
+
+const terms = ref<string[]>([])
+const criteria = ref<Criterion[]>([])
+/** The board order (order:score), or '' for newest. */
+const order = ref('')
+const favoriteSort = ref<FavoriteSort>('newest')
+const ratings = ref<SearchRating[]>([...defaultRatings])
+
+interface Draft { scope: string; terms: string[]; criteria: Criterion[]; order: string; favoriteSort: FavoriteSort; ratings: SearchRating[] }
+
+function boardDraft(query: Record<string, unknown>): Draft {
+  const board = typeof query.board === 'string' && query.board ? query.board : defaultBoard.value?.key ?? ''
+  const { terms: all, filters } = boardSearch(query)
+  const split = splitTerms(all, kindOf(board))
+  return { scope: board, terms: split.tags, criteria: split.criteria, order: split.order, favoriteSort: 'newest', ratings: filters.ratings ?? [...allRatings] }
+}
+
+function favoritesDraft(query: Record<string, unknown>): Draft {
+  const search = favoriteSearchFrom(query)
+  return {
+    scope: favoritesScope,
+    terms: search.tags,
+    criteria: search.boards.length ? [{ id: 'board', value: search.boards }] : [],
+    order: '',
+    favoriteSort: search.sort,
+    ratings: search.ratings ?? [...allRatings]
+  }
+}
+
+function routeDraft() {
+  if (route.name === 'posts') return boardDraft(route.query)
+  if (route.name === 'favorites') return favoritesDraft(route.query)
+}
+
+function draftKey(draft: Draft) {
+  return JSON.stringify([
+    draft.scope, draft.terms, draft.criteria.filter(isSet), draft.scope === favoritesScope ? draft.favoriteSort : draft.order,
+    allRatings.filter((rating) => draft.ratings.includes(rating))
+  ])
+}
+
+const current = computed<Draft>(() => ({
+  scope: scopeId.value, terms: terms.value, criteria: criteria.value, order: order.value, favoriteSort: favoriteSort.value, ratings: ratings.value
+}))
+const appliedKey = ref('')
+const stale = computed(() => Boolean(appliedKey.value) && draftKey(current.value) !== appliedKey.value)
+// Each change restarts the pulse by swapping between two identical animations.
+const pulseFlip = ref(false)
+watch(() => draftKey(current.value), () => { pulseFlip.value = !pulseFlip.value })
+
+function populate(draft: Draft) {
+  scopeId.value = draft.scope
+  terms.value = [...draft.terms]
+  criteria.value = draft.criteria.map((criterion) => ({ ...criterion, value: [...criterion.value] }))
+  order.value = draft.order
+  favoriteSort.value = draft.favoriteSort
+  ratings.value = [...draft.ratings]
+  input.value = ''
+  excludeNext.value = false
+  historyOpen.value = false
+  active.value = -1
+}
+
+// --- Scope changes ------------------------------------------------------------
+
+const sortOptions = computed(() => inFavorites.value
+  ? favoriteSortOptions.map((option) => ({ value: option.value as string, label: option.label }))
+  : boardSorts(scope.value.kind as Exclude<ScopeKind, 'favorites'>))
+const sort = computed({
+  get: () => inFavorites.value ? favoriteSort.value : order.value,
+  set: (value: string) => {
+    if (inFavorites.value) favoriteSort.value = value as FavoriteSort
+    else order.value = value
+  }
+})
+
+const sameRatings = (a: SearchRating[], b: SearchRating[]) => a.length === b.length && a.every((rating) => b.includes(rating))
+
+function chooseScope(item: Scope) {
+  if (item.id === scopeId.value) return
+  const before = scope.value
+  void morph(() => {
+    // Favorites show every rating by default, boards General and Sensitive;
+    // a choice of the user's own stays.
+    if (item.kind === 'favorites' && before.kind !== 'favorites' && sameRatings(ratings.value, defaultRatings)) ratings.value = [...allRatings]
+    if (item.kind !== 'favorites' && before.kind === 'favorites' && sameRatings(ratings.value, allRatings)) ratings.value = [...defaultRatings]
+    scopeId.value = item.id
+    const ids = criteriaFor(item.kind).map((def) => def.id)
+    criteria.value = criteria.value.filter((criterion) => ids.includes(criterion.id))
+    if (item.kind !== 'favorites' && !boardSorts(item.kind).some((option) => option.value === order.value)) order.value = ''
+  })
+}
+
+function manageBoards() {
+  void router.push({ name: 'profile/preference', hash: '#boards' })
+  emit('search')
+}
+
+// --- Field and list -------------------------------------------------------------
+
+const input = ref('')
+const excludeNext = ref(false)
+const historyOpen = ref(false)
+const active = ref(-1)
+const tab = ref<'tags' | 'filters'>('tags')
+const field = ref<HTMLInputElement>()
+const termList = ref<HTMLElement>()
+/** The chosen tag that has the focus, for the roving tab stop. */
+const termFocus = ref(0)
+const list = ref<HTMLElement>()
+/** The tag travelling from the list to the chosen terms, for the view transition. */
+const flying = ref<string>()
+
+const mode = computed(() => historyOpen.value ? 'history' : input.value.trim() ? 'suggest' : 'results')
+/** The list grows away from the field: upward when the field is below it. */
+const fieldBelow = computed(() => props.mobile || mode.value === 'history')
+
+interface ListTag { name: string; category: TagCategoryKey; count?: number }
+
+// Suggestions for the typed text, from the scope's board or the favorites.
+const typedName = computed(() => tagName(canonicalTag(input.value)))
+const suggestions = ref<ListTag[]>([])
+const suggestionStatus = ref<'loading' | 'unavailable' | ''>('')
+let suggestTimer: ReturnType<typeof setTimeout> | undefined
+let suggestAbort: AbortController | undefined
+
+watch([typedName, scopeId], ([name]) => {
+  clearTimeout(suggestTimer)
+  suggestAbort?.abort()
+  suggestions.value = []
+  suggestionStatus.value = ''
+  if (name.length < 2 || /^[a-z][a-z0-9_]*:/i.test(name)) return
+  suggestionStatus.value = 'loading'
+  suggestTimer = setTimeout(() => void lookUp(name), 220)
+})
+
+async function lookUp(name: string) {
+  const controller = new AbortController()
+  suggestAbort = controller
+  try {
+    let found: ListTag[]
+    if (inFavorites.value) {
+      const boardsChosen = criteria.value.find((criterion) => criterion.id === 'board')?.value
+      const rows = await suggestFavoriteTags(name, { tags: terms.value, ratings: sameRatings(ratings.value, allRatings) ? undefined : ratings.value, boards: boardsChosen ?? [] })
+      found = rows.map((row) => ({ name: row.value, category: categoryKey(row.category), count: row.count }))
+      for (const row of rows) rememberTagCategory(row.value, row.category)
+    } else {
+      const board = resolveBoard(scopeId.value)
+      const rows = board?.suggestTags ? await board.suggestTags(name, controller.signal) : []
+      found = rows.map((row) => ({ name: row.value, category: categoryKey(row.category) }))
+      for (const row of rows) rememberTagCategory(row.value, row.category)
+    }
+    if (controller.signal.aborted) return
+    // Names that start with the text first, in the board's order.
+    suggestions.value = [...found.filter((tag) => tag.name.startsWith(name)), ...found.filter((tag) => !tag.name.startsWith(name))]
+    suggestionStatus.value = ''
+  } catch {
+    if (!controller.signal.aborted) suggestionStatus.value = 'unavailable'
+  }
+}
+
+function categoryKey(category: number): TagCategoryKey {
+  return tagCategories.find((item) => item.id === category)?.key ?? 'general'
+}
+
+// The tags in the gallery's results, with board-wide counts on one Danbooru board.
+const resultsShown = computed(() => {
+  const results = galleryResults.value
+  return results && (route.name === 'posts' || route.name === 'post') && !inFavorites.value ? results : undefined
+})
+const listedTags = computed(() => resultsShown.value ? resultTags(resultsShown.value.posts, terms.value) : [])
+const boardCounts = ref(new Map<string, number>())
+const countBoard = computed(() => {
+  const board = resolveBoard(resultsShown.value?.board)
+  return board && !board.aggregate && board.tagCounts ? board : undefined
+})
+const limits: Record<TagCategoryKey, number> = { character: 8, copyright: 6, artist: 6, general: 30, meta: 0 }
+const groupLabels: Record<TagCategoryKey, string> = { character: 'Characters', copyright: 'Series', artist: 'Artists', general: 'Tags', meta: 'Meta' }
+const resultGroups = computed(() => (['character', 'copyright', 'artist', 'general'] as const)
+  .map((key) => ({
+    key,
+    label: groupLabels[key],
+    tags: listedTags.value.filter((tag) => tag.category === key).slice(0, limits[key])
+      .map((tag): ListTag => ({ name: tag.name, category: tag.category, count: countBoard.value ? boardCounts.value.get(tag.name) : undefined }))
+  }))
+  .filter((group) => group.tags.length))
+
+let countsFor = ''
+watch(() => [countBoard.value?.key, resultGroups.value.flatMap((group) => group.tags.map((tag) => tag.name))] as const, async ([key, names]) => {
+  const board = countBoard.value
+  if (!board?.tagCounts || !key) return
+  const missing = names.filter((name) => !boardCounts.value.has(name))
+  if (countsFor !== key) {
+    countsFor = key
+    boardCounts.value = new Map()
+  }
+  if (!missing.length) return
+  try {
+    const found = await board.tagCounts(missing)
+    if (countsFor !== key) return
+    const next = new Map(boardCounts.value)
+    found.forEach((info, name) => next.set(name, info.count))
+    boardCounts.value = next
+  } catch {
+    // Counts are extra; the list stays without them.
+  }
+}, { immediate: true })
+
+const groups = computed(() => mode.value === 'suggest'
+  ? [{ key: 'all', label: 'Suggestions', tags: suggestions.value }]
+  : mode.value === 'results' ? resultGroups.value : [])
+
+/** A metatag being typed (width:>=1920, order:score), offered as a criterion or the sort. */
+const metatag = computed(() => {
+  if (mode.value !== 'suggest') return
+  const term = input.value.trim().toLowerCase().replace(/\s+/g, '_')
+  const read = readTerm(term, scope.value.kind)
+  if (!read) return
+  if (read.order) {
+    const label = sortOptions.value.find((option) => option.value === read.order)?.label ?? read.order
+    return { ...read, label: `Sort by ${label.toLowerCase()}` }
+  }
+  return { ...read, label: `Add criterion: ${criterionSummary(read.criterion!)}` }
+})
+type MetaOption = NonNullable<typeof metatag.value>
+
+// Recent searches, read when the list opens.
+const history = ref<SavedSearch[]>([])
+const historyStatus = ref<'loading' | 'unavailable' | ''>('')
+const showHistory = computed(() => auth.isLoggedIn)
+let historyTicket = 0
+async function readHistory() {
+  const ticket = ++historyTicket
+  historyStatus.value = history.value.length ? '' : 'loading'
+  try {
+    const activity = await loadActivity()
+    if (ticket !== historyTicket) return
+    const seen = new Set<string>()
+    history.value = activity.searches.filter((search) => {
+      const key = searchKey(search)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    historyStatus.value = ''
+  } catch {
+    if (ticket === historyTicket) historyStatus.value = history.value.length ? '' : 'unavailable'
+  }
+}
+watch(() => [auth.user?.id, uiState.historyVersion], () => { history.value = [] })
+
+/** A past search as the panel would show it: its tags, then its board, order, criteria and ratings. */
+function pastParts(search: SavedSearch) {
+  const parts = searchParts(search)
+  const ratingsShown = boardSearch({ ...search }).filters.ratings
+  const extras = ratingsShown && !sameRatings(ratingsShown, defaultRatings)
+    ? [ratingsShown.map((rating) => ratingOptions.find((option) => option.value === rating)?.label).join(' or ')] : []
+  return { tags: parts.tags, details: [boardLabel(search.board), ...parts.details, ...extras].join(' · ') }
+}
+
+/** The options in their own order, the one next to the field first. */
+const options = computed<(ListTag | SavedSearch | MetaOption)[]>(() => mode.value === 'history'
+  ? history.value
+  : [...(metatag.value ? [metatag.value] : []), ...groups.value.flatMap((group) => group.tags)])
+
+type Entry =
+  | { kind: 'label'; key: string; text: string }
+  | { kind: 'tag'; key: string; tag: ListTag; index: number }
+  | { kind: 'past'; key: string; item: SavedSearch; index: number }
+  | { kind: 'meta'; key: string; option: MetaOption; index: number }
+
+/** What the region draws, top to bottom. Where the field is below, the
+    groups and their rows run upward, each group's label above its rows. */
+const entries = computed<Entry[]>(() => {
+  if (mode.value === 'history') {
+    const past = history.value.map((item, index) => ({ kind: 'past' as const, key: `past-${searchKey(item)}`, item, index }))
+    return fieldBelow.value ? past.reverse() : past
+  }
+  const rows: Entry[] = []
+  let index = 0
+  if (metatag.value) rows.push({ kind: 'meta', key: 'meta', option: metatag.value, index: index++ })
+  const blocks = groups.value.map((group) => {
+    const block: Entry[] = group.tags.map((tag) => ({ kind: 'tag' as const, key: `${group.key}-${tag.name}`, tag, index: index++ }))
+    if (fieldBelow.value) block.reverse()
+    return mode.value === 'results' ? [{ kind: 'label' as const, key: `label-${group.key}`, text: group.label }, ...block] : block
+  })
+  if (fieldBelow.value) blocks.reverse()
+  const tags = blocks.flat()
+  return fieldBelow.value ? [...tags, ...rows] : [...rows, ...tags]
+})
+
+const heading = computed(() => {
+  if (mode.value === 'history') return 'Recent searches'
+  if (mode.value === 'suggest') return inFavorites.value ? 'In your favorites' : scope.value.kind === 'all' ? 'On your boards' : `On ${scope.value.label}`
+  return 'In these results'
+})
+
+const emptyText = computed(() => {
+  if (mode.value === 'history') return historyStatus.value === 'loading' ? 'Loading recent searches…' : historyStatus.value === 'unavailable' ? 'Recent searches unavailable.' : 'No recent searches yet.'
+  if (mode.value === 'suggest') {
+    if (suggestionStatus.value === 'loading') return 'Looking up tags…'
+    if (suggestionStatus.value === 'unavailable') return 'Suggestions unavailable. Enter adds the tag anyway.'
+    return typedName.value.length < 2 || metatag.value ? '' : 'Nothing like that here. Enter adds it anyway.'
+  }
+  if (!resultsShown.value) return ''
+  return resultsShown.value.posts.length ? 'Every result shares these tags.' : ''
+})
+
+function shortCount(count: number) {
+  if (count >= 1_000_000) return (count / 1_000_000).toFixed(count >= 10_000_000 ? 0 : 1).replace(/\.0$/, '') + 'M'
+  if (count >= 1000) return (count / 1000).toFixed(count >= 10_000 ? 0 : 1).replace(/\.0$/, '') + 'k'
+  return String(count)
+}
+const countLabel = (tag: ListTag) => tag.count === undefined ? '' : inFavorites.value ? String(tag.count) : shortCount(tag.count)
+const countTitle = (tag: ListTag) => tag.count === undefined ? undefined : inFavorites.value
+  ? `${tag.count} of your favorites`
+  : `${tag.count.toLocaleString()} posts on ${countBoard.value?.label ?? scope.value.label}`
+
+// The chosen tags keep their category's colour; unknown ones are looked up once.
+watch(terms, (list) => {
+  const board = resolveBoard(inFavorites.value ? undefined : scopeId.value)
+  const unknown = list.map((term) => tagName(term)).filter((name) => !metatagName(name) && !isTagCategoryKnown(name))
+  if (!unknown.length || !board?.tagCategories) return
+  for (const name of unknown) rememberTagCategory(name, -1)
+  void board.tagCategories(unknown).then((found) => found.forEach((category, name) => rememberTagCategory(name, category))).catch(() => {})
+}, { immediate: true })
+const termCategory = (term: string) => tagCategoryKey(tagName(term)) ?? 'general'
+
+/** Applies a change with a view transition: the field glides, a chosen tag flies into the terms. */
+async function morph(update: () => void) {
+  if (!document.startViewTransition || reduceMotion() || document.visibilityState !== 'visible') {
+    update()
+    return
+  }
+  document.documentElement.classList.add('sp-vt')
+  const transition = document.startViewTransition(async () => {
+    update()
+    await nextTick()
+  })
+  void transition.ready.catch(() => {})
+  try { await transition.finished } catch { /* skipped */ }
+  document.documentElement.classList.remove('sp-vt')
+  flying.value = undefined
+}
+
+/** Adds a tag; the same name replaces its other polarity in place. */
+function addTag(text: string, exclude = excludeNext.value) {
+  const term = canonicalTag(text, exclude || text.trim().startsWith('-'))
+  if (!term) return
+  const name = tagName(term)
+  const read = readTerm(term, scope.value.kind)
+  if (read) return applyMetatag(read)
+  flying.value = name
+  void morph(() => {
+    const at = terms.value.findIndex((item) => tagName(item) === name)
+    if (at >= 0) terms.value = terms.value.map((item, index) => index === at ? term : item)
+    else terms.value = [...terms.value, term]
+    input.value = ''
+    active.value = -1
+  })
+}
+
+function toggleTerm(term: string) {
+  terms.value = terms.value.map((item) => item === term ? (term.startsWith('-') ? term.slice(1) : '-' + term) : item)
+}
+
+function removeTerm(term: string) {
+  void morph(() => { terms.value = terms.value.filter((item) => item !== term) })
+}
+
+function clearTerms() {
+  void morph(() => { terms.value = [] })
+}
+
+function openHistory(open: boolean) {
+  if (historyOpen.value === open || (open && !showHistory.value)) return
+  if (open) void readHistory()
+  void morph(() => {
+    historyOpen.value = open
+    active.value = open ? 0 : -1
+  })
+}
+
+/** A past search replaces the whole search and runs. */
+function useHistory(item: SavedSearch) {
+  historyOpen.value = false
+  void go(searchLink(item))
+}
+
+function applyMetatag(option: { criterion?: Criterion; order?: string }) {
+  input.value = ''
+  active.value = -1
+  if (option.order) {
+    order.value = option.order
+    return
+  }
+  const criterion = option.criterion
+  if (!criterion) return
+  criteria.value = [...criteria.value.filter((item) => item.id !== criterion.id), criterion]
+  if (props.mobile) tab.value = 'filters'
+  void nextTick(() => reveal(criteriaList.value, criteriaList.value?.querySelector(`[data-criterion="${criterion.id}"]`)))
+}
+
+// --- Running the search -----------------------------------------------------
+
+const isOwnFavorites = (term: string) => /^(ord)?fav:me$/i.test(term)
+
+function destination(): RouteLocationRaw | undefined {
+  const own = auth.isLoggedIn && terms.value.some(isOwnFavorites)
+  const tags = terms.value.filter((term) => !own || !isOwnFavorites(term))
+  // fav:me (or ordfav:me) in a board search means this account's favorites.
+  if (inFavorites.value || own) {
+    const boardDefault = !inFavorites.value && sameRatings(ratings.value, defaultRatings)
+    return {
+      name: 'favorites',
+      query: favoriteSearchQuery({
+        tags,
+        boards: inFavorites.value ? criteria.value.find((criterion) => criterion.id === 'board')?.value ?? [] : [],
+        sort: inFavorites.value ? favoriteSort.value : 'newest',
+        ratings: boardDefault || sameRatings(ratings.value, allRatings) ? undefined : ratings.value
+      })
+    }
+  }
+  if (!scopeId.value) return
+  const all = joinTerms(tags, criteria.value, order.value)
+  return {
+    name: 'posts',
+    query: {
+      board: scopeId.value,
+      tags: all.join(' ') || undefined,
+      ...searchFilterParams({ sort: 'newest', ratings: sameRatings(ratings.value, allRatings) ? undefined : ratings.value })
+    }
+  }
+}
+
+async function go(location: RouteLocationRaw, toResults = false) {
+  historyOpen.value = false
+  active.value = -1
+  const failure = await router.push(location)
+  const same = isNavigationFailure(failure, NavigationFailureType.duplicated)
+  if (same) uiState.retryPosts()
+  if (failure && !same) return
+  emit('search')
+  // Only once the grid has let go of the old results (after its watchers
+  // and render), or it would focus their first tile just before they leave.
+  if (toResults) setTimeout(() => { focusResults.value = true })
+}
+
+/** Runs the search, with any typed text added first. */
+function run(toResults = false) {
+  if (input.value.trim()) {
+    const typed = input.value
+    input.value = ''
+    const term = canonicalTag(typed, excludeNext.value || typed.trim().startsWith('-'))
+    const read = term && readTerm(term, scope.value.kind)
+    if (read) applyMetatag(read)
+    else if (term) terms.value = [...terms.value.filter((item) => tagName(item) !== tagName(term)), term]
+  }
+  const location = destination()
+  if (!location) return
+  void go(location, toResults)
+}
+
+function submit() {
+  const chosen = options.value[active.value]
+  if (mode.value === 'history' && chosen) return useHistory(chosen as SavedSearch)
+  if (chosen && 'label' in chosen) return applyMetatag(chosen)
+  if (chosen) return addTag((chosen as ListTag).name)
+  if (input.value.trim()) return addTag(input.value)
+  run()
+}
+
+// The pin takes the history button's place while the field shows the search
+// the page shows: pinning means this search; history is a Clear all away.
+const shownSearch = computed(() => route.name === 'posts' && !stale.value ? savedSearch(route.query) : undefined)
+const pinButton = ref<HTMLButtonElement>()
+const showPin = computed(() => auth.isLoggedIn && Boolean(shownSearch.value) && !input.value && !historyOpen.value && (terms.value.length > 0 || criteria.value.some(isSet) || Boolean(order.value)))
+const pinned = computed(() => pins.isPinned(shownSearch.value))
+function togglePin() {
+  if (shownSearch.value) void pins.toggle(shownSearch.value, pinButton.value)
+}
+
+// --- Keyboard ---------------------------------------------------------------
+
+// The arrows walk away from the field and back: through the chosen tags
+// (when nothing is typed), then the list's options. Away is down on the
+// desktop column and up where the field is below the list.
+const away = computed(() => fieldBelow.value ? 'ArrowUp' : 'ArrowDown')
+const back = computed(() => fieldBelow.value ? 'ArrowDown' : 'ArrowUp')
+/** The chosen tags in walking order, the one next to the field first. */
+const walkTerms = computed(() => mode.value === 'results' ? (props.mobile ? [...terms.value].reverse() : terms.value) : [])
+
+function focusTerm(term: string | undefined) {
+  if (term === undefined) return field.value?.focus()
+  termFocus.value = terms.value.indexOf(term)
+  active.value = -1
+  void nextTick(() => termList.value?.querySelectorAll<HTMLElement>('.sp-term')[termFocus.value]?.focus())
+}
+
+function keydown(event: KeyboardEvent) {
+  if (event.isComposing) return
+  const items = options.value.length
+  if (event.key === 'Enter' && (apple ? event.metaKey : event.ctrlKey)) {
+    event.preventDefault()
+    run(true)
+  } else if (event.key === 'Enter') {
+    // Here rather than by the form: in the phone's pill the field is outside it.
+    event.preventDefault()
+    submit()
+  } else if (event.key === 'ArrowUp' && !props.mobile && mode.value === 'results' && !input.value && active.value < 0 && showHistory.value) {
+    event.preventDefault()
+    openHistory(true)
+  } else if (event.key === away.value) {
+    event.preventDefault()
+    if (active.value < 0 && walkTerms.value.length) focusTerm(walkTerms.value[0])
+    else if (items) active.value = Math.min(items - 1, active.value + 1)
+  } else if (event.key === back.value && active.value >= 0) {
+    event.preventDefault()
+    if (active.value === 0 && walkTerms.value.length) focusTerm(walkTerms.value[walkTerms.value.length - 1])
+    else active.value -= 1
+  } else if (event.key === back.value && mode.value === 'history') {
+    event.preventDefault()
+    openHistory(false)
+  } else if ((event.key === 'Escape' || event.key === 'Tab') && historyOpen.value) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    openHistory(false)
+  } else if (event.key === 'Escape' && (mode.value !== 'results' || active.value >= 0)) {
+    event.preventDefault()
+    event.stopPropagation()
+    if (input.value) input.value = ''
+    else active.value = -1
+  }
+}
+
+// On a chosen tag: the arrows walk on, Delete removes it, the exclude key
+// excludes or includes it, Enter takes it back into the field, Escape returns.
+function termKeydown(event: KeyboardEvent, term: string) {
+  if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.target !== event.currentTarget) return
+  const walk = walkTerms.value
+  const at = walk.indexOf(term)
+  if (event.key === away.value) {
+    event.preventDefault()
+    if (at < walk.length - 1) focusTerm(walk[at + 1])
+    else if (options.value.length) {
+      field.value?.focus()
+      active.value = 0
+    }
+  } else if (event.key === back.value) {
+    event.preventDefault()
+    focusTerm(at > 0 ? walk[at - 1] : undefined)
+  } else if (event.key === 'Delete' || event.key === 'Backspace') {
+    event.preventDefault()
+    const next = walk[at + 1] ?? walk[at - 1]
+    removeTerm(term)
+    focusTerm(next)
+  } else if (event.key === 'Enter') {
+    event.preventDefault()
+    terms.value = terms.value.filter((item) => item !== term)
+    excludeNext.value = term.startsWith('-')
+    input.value = displayTag(term)
+    field.value?.focus()
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    field.value?.focus()
+  }
+}
+
+useShortcuts({
+  'search-exclude': {
+    when: () => document.activeElement?.parentElement === termList.value && document.activeElement?.classList.contains('sp-term') === true,
+    run: () => {
+      const term = terms.value[termFocus.value]
+      if (!term) return
+      const flipped = term.startsWith('-') ? term.slice(1) : '-' + term
+      toggleTerm(term)
+      focusTerm(flipped)
+    }
+  }
+})
+
+watch(input, () => { active.value = input.value.trim() ? 0 : -1 })
+
+/** Scrolls the list to its first item, next to the field: the top, or the bottom where the field is below. */
+function settle() {
+  void nextTick(() => {
+    const element = list.value
+    if (element) element.scrollTop = fieldBelow.value ? element.scrollHeight : 0
+  })
+}
+watch([terms, scopeId, () => mode.value, () => galleryResults.value, tab], settle)
+
+/**
+ * Scrolls a list just enough to show an item clear of its fades. Only that
+ * list moves: scrollIntoView would scroll the page and the column too.
+ */
+function reveal(container: HTMLElement | undefined, item: Element | null | undefined) {
+  if (!container || !item) return
+  const fade = parseFloat(getComputedStyle(container).getPropertyValue('--fade-size')) * 16 || 0
+  const box = container.getBoundingClientRect()
+  const rect = item.getBoundingClientRect()
+  if (rect.top < box.top + fade) container.scrollTop -= box.top + fade - rect.top
+  else if (rect.bottom > box.bottom - fade) container.scrollTop += rect.bottom - (box.bottom - fade)
+}
+
+watch(active, async (index) => {
+  await nextTick()
+  reveal(list.value, list.value?.querySelector(`[data-index="${index}"]`))
+})
+
+// --- Criteria -----------------------------------------------------------------
+
+// Rows the user added, each a small form for one metatag. Only the ones in
+// use show; the rest wait in the Add criterion menu.
+const criteriaList = ref<HTMLElement>()
+const available = computed(() => criteriaFor(scope.value.kind))
+const boardChoices = computed(() => boards.value.map((board) => ({ value: board.key, label: board.label })))
+function choicesOf(def: CriterionDef) {
+  return def.id === 'board' ? boardChoices.value : def.choices ?? []
+}
+const addGroups = computed(() => {
+  const found = new Map<string, CriterionDef[]>()
+  for (const def of available.value) {
+    if (criteria.value.some((criterion) => criterion.id === def.id)) continue
+    found.set(def.group, [...(found.get(def.group) ?? []), def])
+  }
+  return [...found].map(([label, items]) => ({ label, items }))
+})
+const scopeRatings = computed(() => inFavorites.value ? allRatings : defaultRatings)
+/** Filters that narrow the results beyond the scope's defaults, for the phone's tab. */
+const filterCount = computed(() => criteria.value.filter(isSet).length + (order.value && !inFavorites.value ? 1 : 0) +
+  (sameRatings(ratings.value, scopeRatings.value) ? 0 : 1))
+
+function focusCriterion(criterionId: string) {
+  void nextTick(() => {
+    const row = criteriaList.value?.querySelector<HTMLElement>(`[data-criterion="${criterionId}"]`)
+    reveal(criteriaList.value, row)
+    row?.querySelector<HTMLElement>('input, [role="radio"]')?.focus({ preventScroll: true })
+  })
+}
+
+function addCriterion(def: CriterionDef) {
+  criteria.value = [...criteria.value, { id: def.id, value: def.editor === 'min' ? [''] : [] }]
+  focusCriterion(def.id)
+}
+
+function removeCriterion(criterionId: string) {
+  criteria.value = criteria.value.filter((criterion) => criterion.id !== criterionId)
+}
+
+function setMin(criterionId: string, value: string) {
+  criteria.value = criteria.value.map((criterion) => criterion.id === criterionId ? { ...criterion, value: [value] } : criterion)
+}
+
+function toggleChoice(criterion: Criterion, value: string) {
+  const multiple = criterionDef(criterion.id).multiple
+  const on = criterion.value.includes(value)
+  const next = multiple ? (on ? criterion.value.filter((item) => item !== value) : [...criterion.value, value]) : [value]
+  criteria.value = criteria.value.map((item) => item.id === criterion.id ? { ...item, value: next } : item)
+}
+
+function segmentKeydown(event: KeyboardEvent) {
+  const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
+  if (!step) return
+  event.preventDefault()
+  const buttons = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="radio"]')]
+  const next = buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + step + buttons.length) % buttons.length]
+  next?.focus()
+  next?.click()
+}
+
+// --- Layout -------------------------------------------------------------------
+
+onMounted(settle)
+
+// The filters' height, which the column's top layer leaves free at its foot.
+const foot = ref<HTMLElement>()
+const footHeight = ref(0)
+const footObserver = new ResizeObserver(() => { footHeight.value = foot.value?.offsetHeight ?? 0 })
+onMounted(() => { if (foot.value) footObserver.observe(foot.value) })
+onBeforeUnmount(() => footObserver.disconnect())
+
+// Whether the column's top layer is stuck, for browsers without scroll-state
+// queries (Safari 26): a class that flips once as it sticks or lets go.
+const top = ref<HTMLElement>()
+const stuck = ref(false)
+function checkStuck() {
+  const element = top.value
+  if (!element || !props.column) return
+  stuck.value = element.getBoundingClientRect().top <= (parseFloat(getComputedStyle(element).top) || 0) + 0.5 && window.scrollY > 0
+}
+if (props.column && !CSS.supports('container-type: scroll-state')) {
+  onMounted(() => { window.addEventListener('scroll', checkStuck, { passive: true }); checkStuck() })
+  onBeforeUnmount(() => window.removeEventListener('scroll', checkStuck))
+}
+
+// --- Following the page ------------------------------------------------------
+
+// The panel follows the search the page shows. Elsewhere (a post, Recents)
+// it keeps what it had.
+watch(() => [route.name, route.query.board, route.query.tags, route.query.rating, route.query.sort] as const, () => {
+  const draft = routeDraft()
+  if (!draft) return
+  populate(draft)
+  appliedKey.value = draftKey(draft)
+}, { immediate: true })
+
+// Recents' "Edit search" fills the panel the header or the sheet shows.
+watch(() => uiState.searchDraft, (draft) => {
+  if (!draft || props.column) return
+  uiState.searchDraft = null
+  populate(boardDraft({ ...draft }))
+  void nextTick(() => field.value?.focus())
+}, { immediate: true })
+
+defineExpose({ focus: () => { field.value?.focus(); settle() } })
+</script>
+
+<template>
+  <form
+    class="sp tag-search"
+    :class="{ 'sp-column': column, 'sp-mobile': mobile, 'sp-box': !column && !mobile, 'sp-history': mode === 'history', [`sp-tab-${tab}`]: mobile }"
+    role="search"
+    :style="{ '--sp-foot': `${footHeight}px` }"
+    @submit.prevent="submit"
+  >
+    <!-- In the gallery's column the panel is two sticky layers: this one,
+         with the panel's surface, sticks to the top; the filters stick to
+         the bottom over its lower end. Elsewhere it is no box at all. -->
+    <div ref="top" class="sp-top" :class="{ 'sp-stuck': stuck }">
+      <h2 class="sp-title">
+        <PopMenu label="Search in" :sheet="mobile" hang>
+          <template #trigger="{ id: menuId, open }">
+            <button
+              type="button"
+              class="button button-quiet sp-scope grad-type"
+              aria-haspopup="menu"
+              :aria-expanded="open"
+              :popovertarget="menuId"
+            >
+              {{ scope.label }}
+              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+          </template>
+          <template v-for="group in scopeGroups" :key="group.label">
+            <p v-if="group.label" class="tag-category-title pop-menu-label" aria-hidden="true">{{ group.label }}</p>
+            <button
+              v-for="item in group.items"
+              :key="item.id"
+              type="button"
+              class="list-row pop-menu-item"
+              role="menuitemradio"
+              :aria-checked="item.id === scopeId"
+              tabindex="-1"
+              @click="chooseScope(item)"
+            >
+              <Icon v-if="item.kind === 'favorites'" name="page-favorites" />
+              <Icon v-else-if="item.kind === 'all'" name="page-posts" />
+              <Icon v-else name="gallery-board" />
+              <span>{{ item.label }}</span>
+            </button>
+          </template>
+          <button type="button" class="list-row pop-menu-item sp-manage" role="menuitem" tabindex="-1" @click="manageBoards">Manage boards…</button>
+        </PopMenu>
+      </h2>
+
+      <div class="sp-entry">
+        <Teleport defer :to="inputTarget" :disabled="!inputTarget">
+          <div
+            class="tag-input on-light"
+            :class="{ 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip, 'tag-input-dock': inputTarget }"
+            data-near
+            style="view-transition-name: sp-field"
+          >
+            <button
+              class="button button-quiet button-icon exclude-toggle"
+              type="button"
+              aria-label="Exclude tags"
+              data-tip="Add tags as excluded"
+              :aria-pressed="excludeNext"
+              @click="excludeNext = !excludeNext; field?.focus()"
+            ><img :src="removeIcon" alt=""></button>
+            <input
+              ref="field"
+              v-model="input"
+              class="field-inner"
+              type="text"
+              role="combobox"
+              aria-label="Add tag"
+              aria-autocomplete="list"
+              aria-expanded="true"
+              :aria-controls="`${id}-list`"
+              :aria-activedescendant="active >= 0 ? `${id}-option-${active}` : undefined"
+              :placeholder="excludeNext ? 'Exclude tag...' : 'Add tag...'"
+              autocomplete="off"
+              autocapitalize="off"
+              :spellcheck="false"
+              :enterkeyhint="input.trim() ? 'done' : 'search'"
+              @keydown="keydown"
+            >
+            <button
+              v-if="showPin"
+              ref="pinButton"
+              type="button"
+              class="button button-quiet button-icon search-pin"
+              :aria-label="pinned ? 'Unpin this search' : 'Pin this search to Home'"
+              :data-tip="pinned ? 'Unpin this search' : 'Pin to Home'"
+              data-shortcut="grid-pin"
+              :aria-keyshortcuts="ariaKeys('grid-pin')"
+              :aria-pressed="pinned"
+              :disabled="pins.busy.value"
+              @mousedown.prevent
+              @click="togglePin"
+            ><Icon name="mode-pin" /></button>
+            <button
+              v-else-if="!input && showHistory"
+              type="button"
+              class="button button-quiet button-icon search-history"
+              aria-label="Recent searches"
+              data-tip="Recent searches"
+              :aria-expanded="historyOpen"
+              @mousedown.prevent
+              @click="openHistory(!historyOpen)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 4v5h5m-5 0a9 9 0 1 1 .5 7m8.5-9v5l3 2" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="button button-quiet button-icon search-submit"
+              :aria-label="stale ? 'Search' : 'Search again'"
+              :data-tip="stale ? 'Search' : 'Search again'"
+              data-shortcut="submit"
+              @click="run()"
+            >
+              <svg width="36.7" height="36.7" viewBox="0 0 36.7077 36.7065" fill="none" aria-hidden="true">
+                <path d="M28 24L23.514 19.506L28 24ZM26 13.5C26 15.7543 25.1045 17.9163 23.5104 19.5104C21.9163 21.1045 19.7543 22 17.5 22C15.2457 22 13.0837 21.1045 11.4896 19.5104C9.89553 17.9163 9 15.7543 9 13.5C9 11.2457 9.89553 9.08365 11.4896 7.48959C13.0837 5.89553 15.2457 5 17.5 5C19.7543 5 21.9163 5.89553 23.5104 7.48959C25.1045 9.08365 26 11.2457 26 13.5V13.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+        </Teleport>
+      </div>
+
+      <p :id="`${id}-term-keys`" class="visually-hidden">Delete removes the tag. Enter edits it.</p>
+      <ul v-if="terms.length && mode !== 'history'" ref="termList" class="sp-terms" aria-label="Search tags">
+        <li
+          v-for="(term, index) in terms"
+          :key="tagName(term)"
+          class="sp-term"
+          :class="{ 'is-excluded': term.startsWith('-') }"
+          :tabindex="index === Math.min(termFocus, terms.length - 1) ? 0 : -1"
+          :aria-label="(term.startsWith('-') ? 'not ' : '') + displayTag(term)"
+          :aria-describedby="`${id}-term-keys`"
+          :aria-keyshortcuts="`Delete Backspace Enter ${ariaKeys('search-exclude')}`"
+          :style="flying === tagName(term) ? { viewTransitionName: 'sp-fly' } : undefined"
+          @focus="termFocus = index"
+          @keydown="termKeydown($event, term)"
+        >
+          <span class="sp-term-name" :class="`tag-${termCategory(term)}`">
+            <span class="visually-hidden">{{ term.startsWith('-') ? 'not ' : '' }}</span>{{ displayTag(term) }}
+          </span>
+          <span class="sp-term-tools">
+            <button
+              type="button"
+              tabindex="-1"
+              class="button button-quiet button-icon"
+              :class="mobile ? 'button-m' : 'button-s'"
+              :aria-label="`${term.startsWith('-') ? 'Include' : 'Exclude'} ${displayTag(term)}`"
+              :data-tip="term.startsWith('-') ? 'Include' : 'Exclude'"
+              data-shortcut="search-exclude"
+              @click="toggleTerm(term)"
+            ><TagGlyph :name="term.startsWith('-') ? 'add' : 'exclude'" /></button>
+            <button
+              type="button"
+              tabindex="-1"
+              class="button button-quiet button-icon"
+              :class="mobile ? 'button-m' : 'button-s'"
+              :aria-label="`Remove ${displayTag(term)}`"
+              data-tip="Remove"
+              @click="removeTerm(term)"
+            ><img :src="clearIcon" alt=""></button>
+          </span>
+        </li>
+      </ul>
+
+      <div v-if="terms.length && mode !== 'history'" class="sp-divider">
+        <button v-if="terms.length > 1" type="button" class="button button-quiet button-xs" @click="clearTerms">Clear all</button>
+      </div>
+
+      <div v-if="mobile" v-thumb class="segmented sp-tabs" role="tablist" aria-label="Search options">
+        <button type="button" role="tab" :aria-selected="tab === 'tags'" @click="tab = 'tags'"><img :src="tagIcon" alt=""> Tags</button>
+        <button type="button" role="tab" :aria-selected="tab === 'filters'" @click="tab = 'filters'">
+          <img :src="criteriaIcon" alt=""> Filters<span v-if="filterCount" class="sp-tab-count" :aria-label="`, ${filterCount} on`">{{ filterCount }}</span>
+        </button>
+      </div>
+
+      <section v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="heading" style="view-transition-name: sp-list">
+        <div ref="list" class="sp-scroll">
+          <p v-if="entries.length" class="sp-heading tag-category-title" aria-hidden="true">{{ heading }}</p>
+          <ul :id="`${id}-list`" class="sp-rows" role="listbox" :aria-label="heading">
+            <template v-for="entry in entries" :key="entry.key">
+              <li v-if="entry.kind === 'label'" class="sp-group tag-category-title" role="presentation" aria-hidden="true">{{ entry.text }}</li>
+              <li v-else-if="entry.kind === 'meta'" role="presentation">
+                <button
+                  :id="`${id}-option-${entry.index}`"
+                  :data-index="entry.index"
+                  type="button"
+                  class="list-row sp-row sp-meta"
+                  role="option"
+                  tabindex="-1"
+                  :aria-selected="entry.index === active"
+                  @mousedown.prevent
+                  @click="applyMetatag(entry.option)"
+                >
+                  <span class="sp-name"><TagGlyph name="add" /> {{ entry.option.label }}</span>
+                </button>
+              </li>
+              <li v-else-if="entry.kind === 'past'" role="presentation">
+                <button
+                  :id="`${id}-option-${entry.index}`"
+                  :data-index="entry.index"
+                  type="button"
+                  class="list-row sp-row sp-past"
+                  role="option"
+                  tabindex="-1"
+                  :aria-selected="entry.index === active"
+                  @mousedown.prevent
+                  @click="useHistory(entry.item)"
+                >
+                  <span class="sp-past-terms">
+                    <span v-for="term in pastParts(entry.item).tags" :key="term" :class="{ 'is-excluded': term.startsWith('-') }">{{ displayTag(term) }}</span>
+                    <span v-if="!pastParts(entry.item).tags.length">All posts</span>
+                  </span>
+                  <small>{{ pastParts(entry.item).details }}</small>
+                </button>
+              </li>
+              <li v-else class="sp-row-wrap" role="presentation">
+                <button
+                  :id="`${id}-option-${entry.index}`"
+                  :data-index="entry.index"
+                  type="button"
+                  class="list-row sp-row"
+                  :class="`tag-${entry.tag.category}`"
+                  role="option"
+                  tabindex="-1"
+                  :aria-selected="entry.index === active"
+                  :style="flying === entry.tag.name ? { viewTransitionName: 'sp-fly' } : undefined"
+                  @mousedown.prevent
+                  @click="addTag(entry.tag.name)"
+                >
+                  <span class="sp-name">{{ displayTag(entry.tag.name) }}</span>
+                  <span v-if="entry.tag.count !== undefined" class="sp-count" :title="countTitle(entry.tag)">{{ countLabel(entry.tag) }}</span>
+                </button>
+                <span class="button-group sp-tools" aria-hidden="true">
+                  <button type="button" class="button button-quiet button-icon button-xs" tabindex="-1" data-tip="Add" @mousedown.prevent @click="addTag(entry.tag.name, false)"><TagGlyph name="add" /></button>
+                  <button type="button" class="button button-quiet button-icon button-xs" tabindex="-1" data-tip="Exclude" @mousedown.prevent @click="addTag(entry.tag.name, true)"><TagGlyph name="exclude" /></button>
+                </span>
+              </li>
+            </template>
+          </ul>
+          <p v-if="!entries.length && emptyText" class="sp-empty" role="status">{{ emptyText }}</p>
+        </div>
+      </section>
+    </div>
+
+    <div v-show="!mobile || tab === 'filters'" ref="foot" class="sp-filters">
+      <div class="sp-rating">
+        <span :id="`${id}-rating`" class="tag-category-title">Rating</span>
+        <RatingPicker v-model="ratings" :labelledby="`${id}-rating`" />
+      </div>
+
+      <!-- A plain choice of words: the platform's own picker. -->
+      <label v-if="sortOptions.length" class="sp-line">
+        <span class="sp-line-label">Sort by</span>
+        <span class="trigger select select-s sp-sort">
+          <select v-model="sort">
+            <option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </span>
+      </label>
+
+      <ul v-if="criteria.length" ref="criteriaList" class="sp-criteria" aria-label="Criteria">
+        <li v-for="criterion in criteria" :key="criterion.id" class="sp-criterion" :class="{ 'is-unset': !isSet(criterion) }" :data-criterion="criterion.id">
+          <span class="sp-criterion-label">{{ criterionDef(criterion.id).label }}</span>
+          <span v-if="criterionDef(criterion.id).editor === 'min'" class="sp-min">
+            <span aria-hidden="true">≥</span>
+            <input
+              type="number"
+              inputmode="numeric"
+              min="0"
+              placeholder="Any"
+              :value="criterion.value[0]"
+              :aria-label="`Minimum ${criterionDef(criterion.id).label.toLowerCase()}`"
+              @input="setMin(criterion.id, ($event.target as HTMLInputElement).value)"
+              @keydown.enter.prevent="run()"
+            >
+            <span v-if="criterionDef(criterion.id).unit" aria-hidden="true">{{ criterionDef(criterion.id).unit }}</span>
+          </span>
+          <!-- Any of several: chips that check on and off. -->
+          <span v-else-if="criterionDef(criterion.id).multiple" class="sp-choices" role="group" :aria-label="criterionDef(criterion.id).label">
+            <label v-for="choice in choicesOf(criterionDef(criterion.id))" :key="choice.value" class="chip chip-check">
+              <input type="checkbox" :checked="criterion.value.includes(choice.value)" @change="toggleChoice(criterion, choice.value)">
+              {{ choice.label }}
+            </label>
+          </span>
+          <!-- One of several: the segmented selector with its sliding thumb. -->
+          <div
+            v-else
+            v-thumb
+            class="segmented segmented-s sp-segments"
+            role="radiogroup"
+            :aria-label="criterionDef(criterion.id).label"
+            @keydown="segmentKeydown"
+          >
+            <button
+              v-for="choice in choicesOf(criterionDef(criterion.id))"
+              :key="choice.value"
+              type="button"
+              role="radio"
+              :aria-checked="criterion.value.includes(choice.value)"
+              :tabindex="criterion.value.includes(choice.value) || (!isSet(criterion) && choice === choicesOf(criterionDef(criterion.id))[0]) ? 0 : -1"
+              @click="toggleChoice(criterion, choice.value)"
+            >{{ choice.label }}</button>
+          </div>
+          <button
+            type="button"
+            class="button button-quiet button-icon button-s sp-criterion-remove"
+            :aria-label="`Remove ${criterionDef(criterion.id).label.toLowerCase()}`"
+            data-tip="Remove"
+            @click="removeCriterion(criterion.id)"
+          ><img :src="clearIcon" alt=""></button>
+        </li>
+      </ul>
+
+      <div v-if="addGroups.length" class="sp-add">
+        <PopMenu label="Add criterion" :sheet="mobile" hang>
+          <template #trigger="{ id: menuId, open }">
+            <button
+              type="button"
+              class="button button-quiet button-s button-hang sp-add-button"
+              aria-haspopup="menu"
+              :aria-expanded="open"
+              :popovertarget="menuId"
+            ><TagGlyph name="add" /> Add criterion</button>
+          </template>
+          <template v-for="group in addGroups" :key="group.label">
+            <p class="tag-category-title pop-menu-label" aria-hidden="true">{{ group.label }}</p>
+            <button
+              v-for="def in group.items"
+              :key="def.id"
+              type="button"
+              class="list-row pop-menu-item"
+              role="menuitem"
+              tabindex="-1"
+              @click="addCriterion(def)"
+            >{{ def.label }}</button>
+          </template>
+        </PopMenu>
+      </div>
+    </div>
+  </form>
+</template>
+
+<style scoped>
+/* The column: the title, the field, the chosen tags, then one region that
+   takes the rest of the height, and the criteria at the foot. */
+.sp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  min-height: 0;
+  color: hsl(var(--neutral-light));
+}
+.sp > *, .sp-top > * { flex: none; }
+.sp:not(.sp-column) .sp-top { display: contents; }
+
+/* The desktop: two sticky layers in a page column that runs the grid's
+   height. The page sets --panel-top (where it sticks), --panel-gap (its
+   bottom margin), --panel-full (its height when stuck) and --panel-lift
+   (how far a header over the grid holds it down). The top layer is always
+   --panel-full tall: under a header its foot simply runs below the
+   window. The filters stay on the window's bottom over it, the list's last
+   --panel-lift of scroll is room to reach its end from under them, and its
+   bottom fade is drawn on the filters' top edge. Both layers stick only
+   within the column, so the column must end --panel-gap above the page's
+   end (the gallery's bottom padding is that gap); a page with more padding
+   under it pushes the panel up at the very end. */
+.sp-column {
+  display: block;
+  height: auto;
+  min-height: 100%;
+  timeline-scope: --sp-list;
+}
+.sp-column .sp-top {
+  position: sticky;
+  top: var(--panel-top, 0px);
+  box-sizing: border-box;
+  height: var(--panel-full, 100dvh);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  /* Room for the filters; with a header taller than them, as much room as
+     the header holds it down, so no row ever shows below the filters. */
+  padding: 1.25rem 1.25rem max(var(--sp-foot) + var(--space-3), var(--panel-lift, 0px));
+  border-radius: var(--radius-m);
+  /* The surface reaches the filters' top while a header holds the layer
+     down, and stops there: it never runs below the window's bottom gap. */
+  background: linear-gradient(hsl(var(--surface)), hsl(var(--surface))) top / 100% calc(100% - var(--sp-foot) - var(--panel-lift, 0px)) no-repeat;
+  container-type: scroll-state;
+}
+/* Under the top layer and on the window's bottom: the surface between where
+   the top layer's stops and the filters, once the page has scrolled. */
+.sp-column::before {
+  content: '';
+  position: sticky;
+  top: calc(100dvh - var(--panel-gap, 0px) - var(--sp-foot) - var(--panel-lift, 0px));
+  bottom: var(--panel-gap, 0px);
+  display: block;
+  height: calc(var(--sp-foot) + var(--panel-lift, 0px));
+  margin-block-end: calc((var(--sp-foot) + var(--panel-lift, 0px)) * -1);
+  border-radius: 0 0 var(--radius-m) var(--radius-m);
+  background: hsl(var(--surface));
+}
+.sp-title { order: 0; }
+.sp-entry { order: 1; }
+.sp-terms { order: 2; }
+.sp-divider { order: 3; }
+.sp-region { order: 4; flex: 1 1 0; }
+.sp-filters { order: 6; }
+
+/* Browsing history: the field glides down above the criteria and the past
+   searches open above it, newest nearest. */
+.sp-history .sp-entry { order: 5; }
+/* Above the filters even while a header holds the top layer down. */
+.sp-history.sp-column .sp-entry {
+  position: sticky;
+  bottom: calc(var(--panel-gap, 0px) + var(--sp-foot) + var(--space-3));
+  z-index: 1;
+  border-radius: calc(var(--size-l) / 2 + 2px);
+  box-shadow: 0 0 0 var(--space-3) hsl(var(--surface));
+}
+
+/* The header's popout: a box of a fixed height, so the list has room to scroll. */
+.sp-box {
+  box-sizing: border-box;
+  /* The popout's own padding surrounds it. */
+  height: min(42rem, calc(100dvh - var(--header-bottom) - 4.5rem));
+  text-align: start;
+}
+
+/* The phone's sheet: it opens to fit the panel above the pill (its
+   data-fit-sheet), so the panel is the window's height less the status bar,
+   the sheet's 2rem above it, and the pill with its gap and 1rem of air. */
+.sp-mobile {
+  height: calc(var(--viewport-height, 100dvh) - var(--safe-top, 0px) - 9.5rem);
+  text-align: start;
+}
+
+/* The phone sheet, bottom up: the region, the chosen tags, the tabs, the field. */
+.sp-mobile .sp-title { order: 0; }
+.sp-mobile .sp-region,
+.sp-mobile .sp-filters { order: 1; flex: 1 1 0; }
+/* Filters sit at the bottom, next to the tabs; the criteria scroll when they outgrow it. */
+.sp-mobile .sp-filters { display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; padding: 0; border: 0; }
+.sp-mobile .sp-filters { max-height: none; }
+.sp-mobile .sp-divider { order: 2; }
+.sp-mobile .sp-terms { order: 3; }
+.sp-mobile .sp-tabs { order: 4; }
+.sp-mobile .sp-entry { order: 5; }
+
+/* Title: the scope trigger, the panel's salmon heading. */
+.sp-title {
+  margin: 0;
+  font-size: var(--type-title);
+  font-weight: 800;
+}
+.sp-scope {
+  gap: var(--space-2);
+  min-height: var(--size-m);
+  /* the text lines up with the panel's edge, the shape hangs into the margin */
+  margin-inline-start: calc(var(--inset-m) * -1);
+  padding-inline: var(--inset-m);
+  font: inherit;
+}
+.sp-scope .chevron {
+  width: 0.75em;
+  height: 0.75em;
+  stroke: hsl(var(--link));
+  fill: none;
+  stroke-width: 2.6;
+}
+.sp-scope[aria-expanded='true'] .chevron { rotate: 180deg; }
+
+.sp-manage { margin-block-start: var(--space-2); color: hsl(var(--link)); }
+
+/* The field, as TagSearch drew it: the glow under the lens, the pulse
+   while the search would change, and its shape in the phone's pill. */
+.tag-input { display: flex; align-items: center; }
+.tag-input {
+  box-sizing: border-box;
+  min-height: 3rem;
+  /* 2px at each end: the 44px buttons then share their centres with the
+     48px pill's rounded ends */
+  padding-inline: 2px;
+  border-radius: calc(var(--size-l) / 2 + 2px);
+  background: hsl(var(--neutral-light));
+  color: hsl(var(--accent));
+  box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 40%);
+}
+
+.tag-input input {
+  flex: 1;
+  width: 0;
+}
+
+.tag-input:has(> input:focus) {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 2px;
+}
+
+/* In the mobile pill the field is the pill's inside; the open sheet already
+   shows where typing goes. */
+.tag-input-dock:has(> input:focus) {
+  outline: none;
+}
+
+.tag-input input::placeholder {
+  color: inherit;
+}
+
+/* The search would change: a soft glow swells from under the search icon
+   and fades, inside the field. It is a background layer, so it stays under
+   the icon and text and inside the pill's shape. */
+@property --stale-radius {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --stale-alpha {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --aim {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+.tag-input {
+  /* the centre of the 44px search button */
+  --stale-x: calc(100% - 24px);
+  /* Search is the app's cornerstone: the button takes no hover fill, which
+     would fight the lens's handle; the glow under it swells instead. */
+  --aim-glow: radial-gradient(
+    circle at var(--stale-x) 50%,
+    hsl(var(--primary-light) / var(--aim)) 0,
+    hsl(var(--primary-light) / calc(var(--aim) * 0.85)) 1.1rem,
+    hsl(var(--primary-light) / calc(var(--aim) * 0.3)) 2.2rem,
+    transparent 3.75rem
+  );
+  background: var(--aim-glow), hsl(var(--neutral-light));
+  /* The glow grows with the pointer's approach (--near, set by the
+     spotlight) up to most of its hover strength. */
+  --aim: var(--near, 0);
+  transition: --aim var(--dur-snap) var(--ease-out-soft), outline-color var(--dur-snap);
+}
+@media (hover: hover) {
+  .tag-input:has(> .search-submit:hover) { --aim: 1; }
+}
+.tag-input:has(> .search-submit:active) { --aim: 1; }
+.tag-input .search-submit {
+  --light-r: 0px;
+}
+.tag-input .search-submit:is(:hover, :active) {
+  --_layer: transparent;
+  --_halo: transparent;
+}
+/* At full glow the lens turns white on the orange. */
+.search-submit {
+  color: hsl(var(--primary-dark));
+  transition: color var(--dur-snap) var(--ease-out-soft);
+}
+@media (hover: hover) {
+  .tag-input .search-submit:hover { color: #fff; }
+}
+.tag-input .search-submit:active { color: #fff; }
+.tag-input.is-stale .search-submit:not(:hover, :active) path { stroke: var(--shine); }
+html.reduce-motion .tag-input.is-stale .search-submit path { stroke: currentColor; }
+.tag-input.is-stale {
+  background:
+    var(--aim-glow),
+    radial-gradient(
+      circle at var(--stale-x) 50%,
+      hsl(var(--primary-light) / calc(var(--stale-alpha) * 0.6)) 0,
+      hsl(var(--primary-light) / calc(var(--stale-alpha) * 0.25)) calc(var(--stale-radius) * 0.55),
+      transparent var(--stale-radius)
+    ),
+    hsl(var(--neutral-light));
+  animation: stale-pulse-a 2.4s ease-out infinite;
+}
+.tag-input.is-stale.pulse-flip {
+  animation-name: stale-pulse-b;
+}
+@keyframes stale-pulse-a {
+  0% { --stale-radius: 0.5rem; --stale-alpha: 0; }
+  35% { --stale-alpha: 1; }
+  100% { --stale-radius: 9rem; --stale-alpha: 0; }
+}
+@keyframes stale-pulse-b {
+  0% { --stale-radius: 0.5rem; --stale-alpha: 0; }
+  35% { --stale-alpha: 1; }
+  100% { --stale-radius: 9rem; --stale-alpha: 0; }
+}
+html.reduce-motion .tag-input.is-stale {
+  animation: none;
+  --stale-radius: 5rem;
+  --stale-alpha: 0.6;
+}
+
+/* In the mobile pill the visible shape is the 60px pill around this 48px
+   field, so the 44px buttons sit 8px from its ends, as from its top and
+   bottom. */
+.tag-input-dock {
+  box-shadow: none;
+  min-height: 3rem;
+  width: 100%;
+  padding-inline: 8px;
+  --stale-x: calc(100% - 30px);
+}
+.exclude-toggle {
+  margin-inline-end: 0.35rem;
+}
+.exclude-toggle img {
+  width: 16.5px;
+  height: 16.5px;
+  filter: brightness(0) saturate(100%) invert(27%) sepia(24%) saturate(1800%) hue-rotate(320deg);
+  opacity: 0.5;
+  transition: opacity var(--dur-snap);
+}
+/* On: the wine tint of every toggle, and the field reads as excluding */
+.exclude-toggle[aria-pressed='true'] img { opacity: 1; }
+.is-excluding input { color: hsl(var(--primary-dark)); }
+.tag-input .button:focus-visible { outline-offset: -2px; }
+
+/* Mirrored so the handle points into the field. The lens circle is then
+   0.85 units right of and 4.85 units above the 36.7-unit icon's centre (the
+   icon keeps room below for its drop shadow), so shift it by 2.3% and 13.2%
+   of its size to put the circle on the centre of the pill's rounded end. */
+.search-submit svg {
+  /* The drawn icon keeps its own size, room for its old shadow included */
+  width: 36.7px;
+  height: 36.7px;
+  scale: -1 1;
+  translate: -2.3% 13.2%;
+}
+
+
+.search-pin { color: hsl(var(--compl-background) / 55%); }
+.search-pin[aria-pressed='true'] { color: hsl(var(--primary-dark)); }
+.search-pin .icon { width: 1.25rem; height: 1.25rem; }
+
+/* The chosen tags: filled tokens, so they never read as the list's rows.
+   An excluded one is hollow, dashed and struck through. */
+.sp-terms {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sp-term {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  --sp-term-gap: calc((var(--size-m) - var(--size-s)) / 2);
+  min-height: var(--size-m);
+  box-sizing: border-box;
+  padding-inline: var(--inset-m) var(--sp-term-gap);
+  border-radius: 999px;
+  background: var(--fill-tonal);
+  font-size: var(--type-control-m);
+  font-weight: 700;
+}
+.sp-term-name { min-width: 0; overflow-wrap: anywhere; }
+.sp-term:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
+/* Excluded: the wine tint of a toggle that is on, the name struck and faded. */
+.sp-term.is-excluded { background: var(--fill-tint); }
+/* Include or exclude, and remove: the same size, apart, each its own target. */
+.sp-term-tools { display: flex; gap: var(--space-2); }
+.sp-term .button img { width: 1.1em; height: 1.1em; }
+.sp-term .button .tag-glyph { width: 1.27em; height: 1.27em; }
+.sp-mobile .sp-term { --sp-term-gap: calc((var(--size-l) - var(--size-m)) / 2); min-height: var(--size-l); }
+.sp-term.is-excluded .sp-term-name {
+  color: hsl(var(--text-muted));
+  text-decoration: line-through 1.5px hsl(var(--link));
+}
+
+/* A thin line between what is chosen and what can be added, Clear all in it. */
+.sp-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-xs);
+  margin-block: var(--space-1);
+}
+.sp-divider::before,
+.sp-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: hsl(var(--line));
+}
+.sp-divider .button { color: hsl(var(--text-muted)); }
+/* Without Clear all (one tag) the line runs whole. */
+.sp-divider:not(:has(.button)) { gap: 0; }
+
+/* The region: it scrolls by itself, and its ends fade where there is more. */
+.sp-region {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.sp-scroll {
+  --fade-size: 3rem;
+  /* No height of its own beyond room for a few rows, so the region never
+     grows with the list and the card under it never pushes it shut. */
+  flex: 1 1 auto;
+  height: 0;
+  min-height: 5rem;
+  padding-block: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding-block: var(--fade-size);
+  /* the rows' hover shapes keep their room inside the mask */
+  margin-inline: calc(var(--space-2) * -1);
+  padding-inline: var(--space-2);
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to bottom, black, transparent) 0 0 / 100% var(--fade-start) no-repeat no-clip,
+    linear-gradient(to bottom, transparent, black) 0 100% / 100% var(--fade-end) no-repeat no-clip;
+  animation: sp-fade-start linear both, sp-fade-end linear both;
+  animation-timeline: scroll(self block);
+  animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+}
+@keyframes sp-fade-start { to { --fade-start: var(--fade-size); } }
+.sp-column .sp-scroll {
+  scroll-timeline: --sp-list block;
+  animation: sp-fade-start linear both;
+  animation-timeline: scroll(self block);
+  animation-range: 0 var(--fade-size);
+}
+/* Stuck, nothing holds the panel down: the list needs no room to reach
+   its end from under the filters (where scroll-state queries work). */
+/* Room at the list's end, inside what it scrolls (padding would size the
+   box): enough to scroll the last rows out from under the filters. */
+.sp-column .sp-scroll::after {
+  content: '';
+  display: block;
+  height: var(--panel-lift, 0px);
+}
+@container scroll-state(stuck: top) {
+  .sp-scroll::after { height: 0 !important; }
+}
+.sp-column .sp-stuck .sp-scroll::after { height: 0; }
+@keyframes sp-fade-end { from { --fade-end: var(--fade-size); } }
+
+.sp-heading { margin: 0 0 var(--space-2); padding-inline: var(--inset-m); }
+.sp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sp-group { padding: var(--space-3) var(--inset-m) 0; font-size: 0.65rem; opacity: 0.8; }
+.sp-group:first-child { padding-block-start: 0; }
+.sp-row-wrap { position: relative; }
+.sp-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-s);
+  padding: 0.35rem var(--inset-m);
+  border: 0;
+  border-radius: calc(var(--radius-m) - var(--space-2));
+  font-size: var(--type-control-m);
+  font-weight: 700;
+  text-align: start;
+}
+.sp-name { min-width: 0; overflow-wrap: anywhere; }
+.sp-count {
+  flex: none;
+  color: hsl(var(--text-muted));
+  font-size: var(--type-meta);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Add and exclude on hover, where a pointer can aim; a tap adds, and the
+   field's exclude toggle turns a tap into excluding. */
+.sp-tools {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--space-1);
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sp-row-wrap:hover .sp-tools { opacity: 1; pointer-events: auto; }
+  .sp-row-wrap:hover .sp-count { opacity: 0; }
+}
+.sp-tools .button { color: hsl(var(--neutral-light)); }
+
+.sp-past { flex-direction: column; align-items: stretch; gap: 0; color: inherit; }
+.sp-past-terms { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); }
+.sp-past-terms .is-excluded { text-decoration: line-through 1.5px hsl(var(--link)); color: hsl(var(--text-muted)); }
+.sp-past small { color: hsl(var(--text-muted)); font-size: var(--type-meta); font-weight: 600; }
+.sp-empty { margin: 0; padding-inline: var(--inset-m); color: hsl(var(--text-muted)); font-size: var(--type-meta); }
+
+/* Under the fade: how far the tag reading got. */
+.sp-reading {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: calc(var(--radius-m) - var(--space-2));
+  background: var(--fill-track);
+  font-size: var(--type-meta);
+  color: hsl(var(--text-muted));
+}
+.sp-reading p { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.sp-reading .loader { --loader-size: 1.5rem; flex: none; color: hsl(var(--primary-light)); }
+.sp-reading progress {
+  width: 100%;
+  height: 0.35rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-track);
+  box-shadow: var(--sunk);
+  overflow: hidden;
+  appearance: none;
+}
+.sp-reading progress::-webkit-progress-bar { background: transparent; }
+.sp-reading progress::-webkit-progress-value { background: linear-gradient(to bottom, var(--g-top), var(--g-bot)); border-radius: 999px; }
+.sp-reading progress::-moz-progress-bar { background: linear-gradient(to bottom, var(--g-top), var(--g-bot)); border-radius: 999px; }
+
+.sp-filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  /* At most half the panel, so the tags keep the other half; inside it
+     only the criteria shrink, and scroll. */
+  box-sizing: border-box;
+  max-height: 50%;
+  min-height: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid hsl(var(--line));
+}
+/* The bottom layer: on the window's bottom, over the top layer's foot. */
+.sp-column .sp-filters {
+  position: sticky;
+  top: calc(100dvh - var(--panel-gap, 0px) - var(--sp-foot));
+  bottom: var(--panel-gap, 0px);
+  z-index: 2;
+  max-height: calc(var(--panel-full, 100dvh) / 2);
+  margin-block-start: calc(var(--sp-foot) * -1);
+  padding: var(--space-3) 1.25rem 1.25rem;
+  border-radius: 0 0 var(--radius-m) var(--radius-m);
+  background: hsl(var(--surface));
+}
+/* The list's bottom fade, on the filters' edge, gone at the list's end. */
+.sp-column .sp-filters::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 1px);
+  height: 3rem;
+  background: linear-gradient(to bottom, hsl(var(--surface) / 0%), hsl(var(--surface)));
+  pointer-events: none;
+  animation: sp-foot-fade linear both;
+  animation-timeline: --sp-list;
+  animation-range: calc(100% - 3rem) 100%;
+}
+@keyframes sp-foot-fade { to { opacity: 0; } }
+.sp-rating { display: grid; gap: var(--space-2); }
+
+/* Sort by: one line, its menu from the trigger. */
+.sp-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.sp-line-label { color: hsl(var(--text-muted)); font-size: var(--type-meta); font-weight: 600; }
+.sp-sort { min-width: 0; }
+
+/* The criteria in use: a list capped in height that scrolls, fading at its
+   ends like the tag list, so many criteria never push the tags shut. */
+.sp-criteria {
+  --fade-size: 2rem;
+  display: grid;
+  gap: var(--space-2);
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0 calc(var(--space-2) * -1);
+  padding: var(--space-1) var(--space-2);
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to bottom, black, transparent) 0 0 / 100% var(--fade-start) no-repeat no-clip,
+    linear-gradient(to bottom, transparent, black) 0 100% / 100% var(--fade-end) no-repeat no-clip;
+  animation: sp-fade-start linear both, sp-fade-end linear both;
+  animation-timeline: scroll(self block);
+  animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+}
+.sp-criterion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  font-size: var(--type-control-m);
+  font-weight: 700;
+}
+.sp-criterion-label { grid-column: 1; }
+.sp-criterion-remove { grid-column: 3; grid-row: 1; }
+.sp-criterion-remove img { width: 1.1em; height: 1.1em; }
+.sp-criterion.is-unset .sp-criterion-label { color: hsl(var(--text-muted)); }
+.sp-min { grid-column: 2; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); color: hsl(var(--text-muted)); font-weight: 600; }
+.sp-min input {
+  width: 5.5rem;
+  min-height: var(--size-s);
+  box-sizing: border-box;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-track);
+  color: hsl(var(--neutral-light));
+  font: inherit;
+  font-size: var(--type-field);
+  text-align: end;
+  -moz-appearance: textfield;
+}
+.sp-min input::-webkit-inner-spin-button,
+.sp-min input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.sp-min input:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
+.sp-choices { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.sp-segments { grid-column: 1 / -1; grid-row: 2; }
+.sp-filters > :not(.sp-criteria) { flex: none; }
+
+.sp-criterion-label { grid-row: 1; }
+.sp-segments > :not(.seg-thumb) { flex: 1; }
+
+.sp-add { display: flex; }
+.sp-add-button { gap: var(--space-2); color: hsl(var(--link)); }
+.sp-meta .sp-name { display: flex; align-items: center; gap: var(--space-2); color: hsl(var(--link)); }
+
+.sp-tab-count {
+  min-width: 1.2em;
+  margin-inline-start: var(--space-1);
+  padding: 0 0.3em;
+  border-radius: 999px;
+  background: hsl(var(--primary-light));
+  color: hsl(var(--accent));
+  font-size: 0.75em;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.sp-tabs img { width: 1rem; height: 1rem; }
+</style>
+
+<style>
+/* The panel's view transitions: the field glides and a chosen tag flies
+   into the terms, on the glide token. Scoped to the panel's runs. */
+html.sp-vt::view-transition-group(*) {
+  animation-duration: var(--dur-glide);
+  animation-timing-function: var(--ease-out-soft);
+}
+html.sp-vt::view-transition-old(root),
+html.sp-vt::view-transition-new(root) { animation: none; }
+</style>
