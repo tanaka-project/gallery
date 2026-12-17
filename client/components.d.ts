@@ -26,6 +26,7 @@ declare module 'vue' {
     CommentItem: typeof import('./src/components/commentItem.vue')['default']
     ContentSettings: typeof import('./src/components/contentSettings.vue')['default']
     ControlsSettings: typeof import('./src/components/controlsSettings.vue')['default']
+    CountdownLine: typeof import('./src/components/countdownLine.vue')['default']
     DeviceSessions: typeof import('./src/components/deviceSessions.vue')['default']
     DivergenceMeter: typeof import('./src/components/divergenceMeter.vue')['default']
     Dtext: typeof import('./src/components/dtext.vue')['default']
