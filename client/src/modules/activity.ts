@@ -1,7 +1,8 @@
 import { useLocalStorage } from '@vueuse/core'
-import { boardLabel as labelFor, defaultBoard, everywhereId, galleryLink, postLink, validBoardKey } from '@/modules/boards'
+import { boardLabel as labelFor, defaultBoard, everywhereId, galleryLink, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
+import { boardSorts, criterionSummary, splitTerms } from '@/modules/searchCriteria'
 import { useAuthStore } from '@/stores/auth'
-import { displayTag, parseRatings, parseTagQuery, ratingOptions, searchFilterParams, searchFilters, searchSortOptions } from '@/modules/searchQuery'
+import { boardSearch, displayTag, parseRatings, ratingOptions, searchFilterParams } from '@/modules/searchQuery'
 import { tanakaRequest } from '@/modules/tanakaApi'
 
 // A board key, or "all" for a search across the user's boards.
@@ -40,23 +41,21 @@ const pendingActivity = new Set<Promise<void>>()
 export function savedSearch(query: Record<string, unknown>): SavedSearch | undefined {
   const board = typeof query.board === 'string' ? query.board : defaultBoard.value?.key
   if (!board || (board !== everywhereId && !validBoardKey(board))) return
-  const tags = parseTagQuery(query.tags).join(' ')
-  const { sort, width, height, ratings } = searchFilters(query)
-  return {
-    kind: 'search',
-    board,
-    tags: tags || undefined,
-    sort: sort === 'newest' ? undefined : sort,
-    width,
-    height,
-    rating: ratings?.join(',')
-  }
+  const { terms, filters } = boardSearch(query)
+  const tags = terms.join(' ')
+  return { kind: 'search', board, tags: tags || undefined, rating: filters.ratings?.join(',') }
 }
 
+/**
+ * Sort, width and height are metatags in the tags now. Older records still
+ * name them apart, and their link folds them in, so the same search has one
+ * link and one key either way.
+ */
 export function searchLink(search: SavedSearch) {
+  const { terms, filters } = boardSearch({ ...search })
   return galleryLink(search.board, {
-    tags: search.tags || undefined,
-    ...searchFilterParams(searchFilters({ ...search }))
+    tags: terms.join(' ') || undefined,
+    ...searchFilterParams(filters)
   })
 }
 
@@ -68,14 +67,25 @@ export function boardLabel(board: Board) {
   return board === everywhereId ? 'All boards' : labelFor(board)
 }
 
+/**
+ * A saved search as the search panel shows it: its tags, then its order and
+ * criteria in words ("Sorted by score", "Width ≥ 1920 px"), whether the
+ * record keeps them in its tags or, from before, apart.
+ */
+export function searchParts(search: SavedSearch) {
+  const kind = search.board === everywhereId ? 'all' : resolveBoard(search.board)?.family ?? 'danbooru2'
+  const { tags, criteria, order } = splitTerms(boardSearch({ ...search }).terms, kind)
+  const sort = order ? boardSorts(kind).find((option) => option.value === order)?.label ?? order : undefined
+  return { tags, details: [...(sort ? [`Sorted by ${sort.toLowerCase()}`] : []), ...criteria.map((criterion) => criterionSummary(criterion))] }
+}
+
 export function searchLabel(search: SavedSearch) {
-  return parseTagQuery(search.tags).map((tag) => (tag.startsWith('-') ? 'not ' : '') + displayTag(tag)).join(', ') || 'All posts'
+  return searchParts(search).tags.map((tag) => (tag.startsWith('-') ? 'not ' : '') + displayTag(tag)).join(', ') || 'All posts'
 }
 
 export function searchFiltersLabel(search: SavedSearch) {
-  const sort = searchSortOptions.find((option) => option.value === search.sort)?.label
   const ratings = parseRatings(search.rating)?.map((rating) => ratingOptions.find((option) => option.value === rating)?.label).join(' or ')
-  return [sort, ratings, search.width && `width ≥ ${search.width}px`, search.height && `height ≥ ${search.height}px`].filter(Boolean).join(', ')
+  return [...searchParts(search).details, ratings].filter(Boolean).join(', ')
 }
 
 export function searchKey(search: SavedSearch) {

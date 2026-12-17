@@ -79,22 +79,52 @@ phone touch controls, timestamp tooltips, switching popovers without a
 visible frame at the viewport origin, and removal and Undo. Physical Safari
 remains unverified.
 
-**Recent searches (2026-12-06).** The empty field opens the signed-in user's
-recent searches only through the history button beside the lens. This leaves
-the arrow toward the added tags available as soon as the field gets focus.
-On desktop, ↑ recalls queries newest first, ↓ steps back toward the empty
-field, and Escape clears the recalled query. On the mobile dock, ↑ still
-focuses the added tags. The history list uses the tag autocomplete's layout
-and keyboard selection. Selecting an entry adds its tags to the current
-search through the same path as confirming each tag individually. The current
-board and criteria stay in place. Desktop arrow recall fills the field with
-editable tag syntax and Enter submits it with the saved board and criteria.
+**Search panel (2026-12-17).** `components/searchPanel.vue` serves the
+gallery's column, the header's search popout on other pages and the phone's
+sheet. Its title chooses the scope (All boards, Favorites, a board). One list
+under the field shows the tags of the gallery's loaded posts
+(`modules/galleryResults.ts`), suggestions while typing, or recent searches.
+What is typed waits, as in a booru's tag string: Enter adds the typed tag or
+the chosen suggestion, and runs the search only from an empty field; the lens
+and Ctrl/⌘+Enter run it at any time, the latter landing on the first result.
+Until it runs, the field pulses and a glint runs through the lens (a masked
+white copy, since an animated SVG gradient stands still in WebKit). Every
+other change runs at once while the page shows the panel's search (the
+gallery, Favorites or an album): a tag picked from the results, a chosen tag excluded
+or removed, Clear all, the scope, a rating, the sort, a criterion, and a
+typed number once it is left. Such a run keeps the phone's sheet open; each
+change is a step for Back. On a post or Recents everything waits. On desktop, ↑ from the empty field opens recent searches above the
+field, which moves down to them; ↓ or Escape closes them. On the phone ↑
+walks the chosen tags. Choosing a recent search replaces the whole search,
+board and criteria included, and runs it. While the field shows the search
+the page shows, a pin button takes the history button's place; Clear all or
+any change brings history back, and desktop ↑ reaches it either way. Pinned
+state is shared by every panel (`modules/pinnedSearch.ts`). Recents' "Edit
+search" fills the popout or the sheet, never the gallery's column.
 
-**Verified.** Chromium with simulated activity and board responses covered
-desktop history traversal, adding tags with the keyboard and mouse, keeping
-the current board when adding tags, and guest tag suggestions. The simulated
-phone viewport covered ↑ into added tags, touch selection from history, and
-return to the gallery. Physical iPhone Safari remains open.
+On the desktop the panel is one sticky box the window's height, in a column
+beside the grid, with nothing above it: each page's title is the panel's
+scope. A box that sticks cannot grow as a header above it scrolls away
+without jumping. Commit d3a2e88 has a version that can: two sticky layers,
+the top one always full height and the filters on the window's bottom over
+its foot, with `--panel-lift` for how far a header holds the panel down
+(`searchPanel.vue`, and the prototype at
+`client/src/pages/kitchen/search-panel.vue`). Bring it back from there if a
+page needs a header over the panel or a panel that shrinks.
+
+A grid replaced by a new search must not take the request to focus the first
+result: `postList.vue` keeps it until its first tile is placed, and the panel
+raises it after the navigation's render.
+
+**Verified.** Playwright Chromium and WebKit on an isolated server with a
+synthetic account covered the sticky column at the page's end, suggestions,
+metatags becoming criteria, running from an empty field, Ctrl/⌘+Enter
+landing on the first result, ↑ to history and Escape back, pinning, a scope
+change to Favorites, the popout on Recents with `q` and Edit search, and an
+emulated iPhone 13 adding, running, opening a post and returning; and the
+at-once changes, with typed tags and a typed width waiting, on desktop and
+the emulated iPhone. Physical
+iPhone Safari remains open.
 
 ## History and return transitions
 

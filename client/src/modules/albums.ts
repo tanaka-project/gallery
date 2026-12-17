@@ -50,6 +50,9 @@ export function publicPreview(post: Post, size: 'small' | 'medium' = 'medium') {
   }
 }
 
+/** Called with the posts each fetchPosts read from their boards (not the stored ones). */
+export const postsRead = new Set<(posts: { board: string; postId: number; post: Post }[]) => void>()
+
 // Posts being read right now, so two pages asking for the same post share one request.
 const inflight = new Map<string, Promise<Post | null>>()
 
@@ -101,9 +104,10 @@ export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground') 
     const board = resolved[at]
     if (!board || board.aggregate) return [Promise.reject(new Error('Unknown board.'))]
     const ids = [...postIds]
-    // Danbooru answers an id list of up to 200 (checked live). The 100 here keeps
-    // the query well under the 2 KB the server's board proxy accepts.
-    const size = board.family === 'danbooru2' ? 100 : 1
+    // Danbooru answers an id list of up to 200 (checked live), Moebooru
+    // (Konachan, yande.re) one of 100. The 100 here keeps the query well
+    // under the 2 KB the server's board proxy accepts.
+    const size = 100
     return Array.from({ length: Math.ceil(ids.length / size) }, async (_, index) => {
       const batch = ids.slice(index * size, (index + 1) * size)
       const keyOf = (postId: number) => albumItemKey({ board: key, postId })
@@ -118,7 +122,9 @@ export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground') 
         // Danbooru leaves deleted posts out of a search unless asked.
         const found = board.family === 'danbooru2'
           ? await board.posts([`id:${batch.join(',')}`, 'status:any'], batch.length, lane)
-          : [await board.post(batch[0], lane)]
+          : batch.length === 1
+            ? [await board.post(batch[0], lane)]
+            : await board.posts([`id:${batch.join(',')}`], batch.length, lane)
         const matched = found.filter((post) => batch.includes(post.id))
         const seen = new Set(matched.map((post) => post.id))
         for (const post of matched) {
@@ -143,6 +149,7 @@ export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground') 
   }).flat()
   const results = await Promise.allSettled(requests)
   await storePosts(fetched)
+  if (fetched.length) for (const listener of postsRead) listener(fetched)
   const settled = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : [])
   for (const result of settled) {
     for (const [key, post] of result.found) posts[key] = post

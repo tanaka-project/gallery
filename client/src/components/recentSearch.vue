@@ -2,7 +2,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { springEnter, springLeave, stopMotion } from '@/modules/motion'
 import moreIcon from '@/assets/search/more.svg'
-import { boardLabel, searchFiltersLabel, searchLabel, searchLink, type Activity } from '@/modules/activity'
+import { boardLabel, searchFiltersLabel, searchLabel, searchLink, searchParts, type Activity } from '@/modules/activity'
 import { displayTag, parseTagQuery, ratingOptions, searchFilters, tagName } from '@/modules/searchQuery'
 import { tagCategoryKey } from '@/modules/tagCategories'
 import { Mode, useUiStore } from '@/stores/ui'
@@ -20,7 +20,8 @@ const trigger = ref<HTMLButtonElement>()
 const menu = ref<HTMLElement>()
 const menuId = useId()
 const open = ref(false)
-const tags = computed(() => parseTagQuery(props.search.tags))
+const parts = computed(() => searchParts(props.search))
+const tags = computed(() => parts.value.tags)
 const ratings = computed(() => {
   const allowed = searchFilters({ ...props.search }).ratings
   return ratingOptions.filter(option => !allowed || allowed.includes(option.value))
@@ -112,16 +113,10 @@ function swipe(event: TouchEvent) {
             <Icon v-for="rating in ratings" :key="rating.value" :name="'rating-' + rating.value" size="1rem"
               :style="{ color: 'hsl(var(--rating-' + rating.value + '))' }" :data-tip="rating.label" />
           </span>
-          <span v-if="search.sort">{{ search.sort === 'favorites' ? '♥ Favs' : search.sort === 'score' ? '↓ Score' : '↑ Oldest' }}</span>
-          <span v-if="search.width">≥{{ search.width }}w</span>
-          <span v-if="search.height">≥{{ search.height }}h</span>
+          <span v-for="detail in parts.details" :key="detail">{{ detail }}</span>
         </span>
       </span>
     </component>
-    <div class="list-meta stamp">
-      <time v-if="search.seenAt" :datetime="search.seenAt" :data-tip="timestamp.toLocaleString()" :aria-label="timestamp.toLocaleString()">{{ age }}</time>
-      <svg v-if="search.pinnedAt" viewBox="0 0 24 24" aria-label="Pinned" class="pinned"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" /></svg>
-    </div>
     <template v-if="!editing">
       <button ref="trigger" class="button button-quiet button-icon button-m" aria-label="Search actions"
         data-tip="Search actions" :aria-expanded="open" :popovertarget="menuId">
@@ -146,11 +141,16 @@ function swipe(event: TouchEvent) {
         </div>
       </div>
     </template>
+    <div class="list-meta stamp">
+      <time v-if="search.seenAt" :datetime="search.seenAt" :data-tip="timestamp.toLocaleString()" :aria-label="timestamp.toLocaleString()">{{ age }}</time>
+      <svg v-if="search.pinnedAt" viewBox="0 0 24 24" aria-label="Pinned" class="pinned"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" /></svg>
+    </div>
   </li>
 </template>
 
 <style scoped>
-li.list-row { gap: var(--space-2); touch-action: pan-y pinch-zoom; }
+/* The time ends the row, inset as the row's text starts. */
+li.list-row { gap: var(--space-2); padding-inline-end: 0.75rem; touch-action: pan-y pinch-zoom; }
 .list-main { padding-block: var(--space-2); padding-inline-end: 0; }
 .summary { display: grid; min-width: 0; }
 .terms {

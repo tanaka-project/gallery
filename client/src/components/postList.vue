@@ -806,10 +806,21 @@ useShortcuts({
 }, { when: () => enabled })
 
 // A search sent with ctrl/⌘+Enter lands on its first result.
+// A grid on its way out (its search just replaced) leaves the request to the
+// one that follows; a new grid places its tiles a frame or two after its
+// layout, so the first tile is awaited for up to about a second.
+function focusFirstResult(frames = 60) {
+  const first = layout.value.tiles[0]
+  if (!focusResults.value || !first || !enabled) return
+  if (grid.value?.querySelector(`[data-tile="${first.index}"]`)) {
+    focusResults.value = false
+    focusTile(first)
+  } else if (frames > 0) {
+    requestAnimationFrame(() => focusFirstResult(frames - 1))
+  }
+}
 watch([focusResults, () => layout.value.tiles.length], ([wanted, count]) => {
-  if (!wanted || !count || !enabled) return
-  focusResults.value = false
-  void nextTick(() => focusTile(layout.value.tiles[0]))
+  if (wanted && count) void nextTick(() => focusFirstResult())
 }, { immediate: true })
 
 // --- Details card -------------------------------------------------------------

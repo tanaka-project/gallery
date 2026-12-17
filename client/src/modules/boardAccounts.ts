@@ -1,5 +1,6 @@
 import { boards, resolveBoard, moebooruKeyPrefix, moebooruSalts, updateAccount, type BoardAccount, type BoardDefinition } from '@/modules/boards'
 import { tanakaRequest } from '@/modules/tanakaApi'
+import { flushPostTags, rememberPostTags, type PostTags } from '@/modules/favoriteSearch'
 import { openSecret, sealSecret, vaultState, withVault } from '@/modules/vault'
 import { useAuthStore } from '@/stores/auth'
 import type { PostComment } from '@/modules/safebooru'
@@ -107,14 +108,27 @@ async function danbooruPages(board: BoardDefinition, account: BoardAccount, apiK
   }
 }
 
-async function danbooruFavorites(board: BoardDefinition, account: BoardAccount, apiKey: string, recent: boolean, progress: (count: number) => void) {
+async function danbooruFavorites(board: BoardDefinition, account: BoardAccount, apiKey: string, recent: boolean,
+  progress: (count: number) => void, tags: PostTags[]) {
   const limit = recent ? recentLimit : danbooruPage
   const items: FavoriteItem[] = []
+  const text = (value: unknown) => typeof value === 'string' ? value : ''
   await danbooruPages(board, account, apiKey, '/favorites.json', {
-    'search[user_id]': String(account.userId), only: 'id,post_id,post[created_at]'
+    'search[user_id]': String(account.userId),
+    only: 'id,post_id,post[created_at,rating,tag_string,tag_string_artist,tag_string_character,tag_string_copyright,tag_string_meta]'
   }, limit, (rows) => {
     for (const row of rows) {
-      if (Number.isSafeInteger(row?.post_id)) items.push({ id: row.post_id, posted: milliseconds(row.post?.created_at) })
+      if (!Number.isSafeInteger(row?.post_id)) continue
+      const posted = milliseconds(row.post?.created_at)
+      items.push({ id: row.post_id, posted })
+      // The rows carry each post's tags, kept for favorites search.
+      if (row.post) {
+        tags.push({
+          board: board.key, postId: row.post_id, rating: text(row.post.rating), tags: text(row.post.tag_string),
+          artists: text(row.post.tag_string_artist), characters: text(row.post.tag_string_character),
+          copyrights: text(row.post.tag_string_copyright), metas: text(row.post.tag_string_meta), posted
+        })
+      }
     }
     progress(items.length)
     return !recent
@@ -145,13 +159,14 @@ async function danbooruFavorites(board: BoardDefinition, account: BoardAccount, 
   return items
 }
 
-async function moebooruFavorites(key: string, secret: string, recent: boolean, progress: (count: number) => void) {
+async function moebooruFavorites(key: string, secret: string, recent: boolean, progress: (count: number) => void, tags: PostTags[]) {
   const { auth } = signedIn()
   const items: FavoriteItem[] = []
   for (let page = 1; page;) {
-    const read = await tanakaRequest<{ items: FavoriteItem[]; next: number }>(accountPath(key) + '/favorites', 'POST',
+    const read = await tanakaRequest<{ items: FavoriteItem[]; posts?: PostTags[]; next: number }>(accountPath(key) + '/favorites', 'POST',
       { secret, page, pages: recent ? 1 : moebooruPages }, auth.csrfToken)
     items.push(...read.items)
+    tags.push(...read.posts ?? [])
     progress(items.length)
     page = recent ? 0 : read.next
   }
@@ -213,9 +228,10 @@ export async function syncFavoritesNow(key: string, recent = false, progress: Sy
   if (!account) throw new Error('Connect an account on this board first.')
   const secret = await openSecret(user, key, account.secret)
   const reading = (count: number) => progress('reading', count)
+  const tags: PostTags[] = []
   const items = board.family === 'danbooru2'
-    ? await danbooruFavorites(board, account, secret, recent, reading)
-    : await moebooruFavorites(key, secret, recent, reading)
+    ? await danbooruFavorites(board, account, secret, recent, reading, tags)
+    : await moebooruFavorites(key, secret, recent, reading, tags)
   const oldestFirst = items.reverse()
   let imported = 0
   let floor: number | undefined
@@ -229,6 +245,9 @@ export async function syncFavoritesNow(key: string, recent = false, progress: Sy
     if (final) break
   }
   recentChecks.set(`${user}:${key}`, Date.now())
+  // Once the favorites are in, their tags can be stored for search.
+  rememberPostTags(tags)
+  void flushPostTags()
   return imported
 }
 

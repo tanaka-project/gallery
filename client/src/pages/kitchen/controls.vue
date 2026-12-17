@@ -31,7 +31,6 @@ import albumIcon from '@/assets/gallery/album.svg'
 import copyLinkIcon from '@/assets/gallery/copy-link.svg'
 import chevronIcon from '@/assets/gallery/chevron.svg'
 import layoutIcon from '@/assets/gallery/layout.svg'
-import boardIcon from '@/assets/gallery/board.svg'
 import languageIcon from '@/assets/gallery/language.svg'
 import moreIcon from '@/assets/search/more.svg'
 
@@ -64,6 +63,8 @@ const shape = ref<'original' | 'square'>('square')
 const mode = ref<'off' | 'blur' | 'on'>('blur')
 const section = ref<'tags' | 'criteria' | 'sorting'>('tags')
 const sort = ref('newest')
+const menuScope = ref('danbooru')
+const menuScopes = [{ value: 'all', label: 'All boards' }, { value: 'danbooru', label: 'Danbooru' }, { value: 'konachan', label: 'Konachan' }]
 const pinned = ref(true)
 const favorite = ref(false)
 const translated = ref(true)
@@ -196,7 +197,7 @@ const sections = [
             </div>
           </div>
         </KitchenSpec>
-        <KitchenSpec id="B5" name="Shortcut hint in a button" origin="core" :where="['tagSearch Unblurred']">
+        <KitchenSpec id="B5" name="Shortcut hint in a button" origin="core" :where="['searchPanel']">
           <button type="button" class="button button-quiet button-xs" aria-pressed="true">Unblurred <kbd>B</kbd></button>
         </KitchenSpec>
         <KitchenSpec id="B6" name="Block button" origin="core" :where="['auth submit', 'guest Sign in']">
@@ -218,7 +219,7 @@ const sections = [
         <code>.button-group</code> pill, so two round highlights never touch.
       </p>
       <div class="specs">
-        <KitchenSpec id="I1" name="Quiet, tonal and small" origin="core" :where="['tagWiki back, close', 'postNavigation', 'tagSearch options']">
+        <KitchenSpec id="I1" name="Quiet, tonal and small" origin="core" :where="['tagWiki back, close', 'postNavigation', 'searchPanel criteria']">
           <button type="button" class="button button-quiet button-icon" aria-label="Back"><img :src="backIcon" alt=""></button>
           <button type="button" class="button button-icon button-m" aria-label="Next"><img :src="chevronIcon" alt=""></button>
           <button type="button" class="button button-quiet button-icon button-m" aria-label="Options"><img :src="moreIcon" alt="" class="kc-1rem"></button>
@@ -254,16 +255,17 @@ const sections = [
     <section id="choices" class="kind">
       <h2 class="section-title">Toggles and choices</h2>
       <p class="kind-intro">
-        One thing on or off is <code>aria-pressed</code> with the wine tint (sunset on glass). One of a few short options
+        One thing on or off is <code>aria-pressed</code> with the wine tint (sunset on glass); a chip that checks on
+        and off holds a small checkbox instead (<code>.chip-check</code>). One of a few short options
         is a segmented control or a StateSwitch; options that want a description are a RadioList, always stacked.
         Every track is sunk.
       </p>
       <div class="specs">
-        <KitchenSpec id="G1" name="Toggle button and filter chip" origin="core" :where="['pinSearch Pin this search', 'shortcutEditor Modified']">
+        <KitchenSpec id="G1" name="Toggle button and filter chip" origin="core" :where="['searchPanel Pin', 'shortcutEditor Modified']">
           <button type="button" class="button button-m" :aria-pressed="pinned" @click="pinned = !pinned"><Icon name="mode-pin" />Pinned</button>
-          <button type="button" class="chip" :aria-pressed="pinned" @click="pinned = !pinned">Modified</button>
+          <label class="chip chip-check"><input v-model="pinned" type="checkbox"> Modified</label>
         </KitchenSpec>
-        <KitchenSpec id="S1" name="Segmented and PreferenceChoice" origin="component" :where="['preferenceChoice.vue', 'tagSearch sections', 'viewerSettings panels']">
+        <KitchenSpec id="S1" name="Segmented and PreferenceChoice" origin="component" :where="['preferenceChoice.vue', 'searchPanel tabs', 'viewerSettings panels']">
           <div class="kc-column stack">
             <PreferenceChoice v-model="choice" label="Example" :options="(['system', 'on', 'off'] as const)" />
             <div v-thumb class="segmented segmented-s" role="tablist" aria-label="Search">
@@ -309,12 +311,17 @@ const sections = [
     <!-- Chips -->
     <section id="chips" class="kind">
       <h2 class="section-title">Chips</h2>
-      <p class="kind-intro">Tokens only: a filter, a label, a quick suggestion or a filter toggle. A choice between panels is segmented, never chips.</p>
+      <p class="kind-intro">Tokens only: a filter, a label, a quick suggestion or a filter toggle. A choice between panels is segmented, never chips. A filter toggle holds a small checkbox at its start, so it reads apart from chips that only inform or act.</p>
       <div class="specs">
         <KitchenSpec id="C1" name="Chips" origin="core" :where="['boardSettings suggested boards', 'shortcutEditor lookup']">
           <button type="button" class="chip">+ Danbooru</button>
           <button type="button" class="chip">⌘K ×</button>
           <button type="button" class="chip" disabled>busy</button>
+        </KitchenSpec>
+        <KitchenSpec id="C2" name="Filter toggle chips" origin="core" :where="['shortcutEditor Modified', 'search panel criteria']">
+          <label class="chip chip-check"><input type="checkbox" checked> png</label>
+          <label class="chip chip-check"><input type="checkbox"> gif</label>
+          <label class="chip chip-check" style="--chip-size: var(--size-s); --box: 0.85rem; min-height: var(--size-s); font-size: var(--type-control-s)"><input type="checkbox" checked> Danbooru 30</label>
         </KitchenSpec>
       </div>
     </section>
@@ -324,7 +331,8 @@ const sections = [
       <h2 class="section-title">Triggers and disclosures</h2>
       <p class="kind-intro">
         Things that open a popout or expand in place. One chevron turns with <code>aria-expanded</code> or an open
-        details. A select is a core trigger around a native select, so it lights and keeps the native picker.
+        details. A select is a core trigger around a native select, so it lights and keeps the native picker; a
+        choice that needs more than words (icons, groups, counts, an action) is a PopMenu.
       </p>
       <div class="specs">
         <KitchenSpec id="D1" name="Triggers" origin="core" :where="['base.css .trigger', 'galleryOptions', 'theHeader account']">
@@ -339,12 +347,37 @@ const sections = [
             <select aria-label="Board"><option>Danbooru</option><option>Konachan</option><option>Testbooru</option></select>
             <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </span>
+          <span class="trigger select select-s">
+            <select aria-label="Sort by"><option>Newest</option><option>Score</option><option>Favorites</option></select>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </span>
         </KitchenSpec>
         <KitchenSpec id="D4" name="Details" origin="core" :where="['commentItem quote', 'boardSettings permissions', 'tagWiki old links']">
           <details class="kc-details">
             <summary class="trigger trigger-s">Quoting kotone <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
             <p class="kc-prose">The quoted text.</p>
           </details>
+        </KitchenSpec>
+        <KitchenSpec id="D5" name="Pop menu" origin="component" :where="['popMenu.vue', 'search panel scope', 'search panel Add criterion']">
+          <PopMenu label="Search in">
+            <template #trigger="{ id: menuId, open }">
+              <button type="button" class="trigger" aria-haspopup="menu" :aria-expanded="open" :popovertarget="menuId">
+                {{ menuScopes.find((item) => item.value === menuScope)?.label }}
+                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </button>
+            </template>
+            <p class="tag-category-title pop-menu-label" aria-hidden="true">Boards</p>
+            <button
+              v-for="item in menuScopes"
+              :key="item.value"
+              type="button"
+              class="list-row pop-menu-item"
+              role="menuitemradio"
+              tabindex="-1"
+              :aria-checked="item.value === menuScope"
+              @click="menuScope = item.value"
+            ><Icon name="page-boards" /><span>{{ item.label }}</span></button>
+          </PopMenu>
         </KitchenSpec>
       </div>
     </section>
@@ -366,7 +399,7 @@ const sections = [
               Favorite
             </button>
             <button type="button" class="tile-action"><img :src="copyLinkIcon" alt="">Copy link</button>
-            <button type="button" class="tile-action" disabled><img :src="boardIcon" alt="">Disabled</button>
+            <button type="button" class="tile-action" disabled><Icon name="gallery-board" />Disabled</button>
           </div>
         </KitchenSpec>
         <KitchenSpec id="A2" name="Favorites · Activation" origin="component" wide>

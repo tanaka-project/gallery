@@ -142,12 +142,81 @@ saved before this change shows General and Sensitive until it is saved again.
 opening Tanaka sends `rating:g,s`, and the criteria show General and Sensitive
 selected.
 
+Sort, width, height and the panel's other criteria are board metatags kept
+in `tags` (`order:score`, `width:>=1920`, `ratio:>1`, `age:<1w`), so links,
+saved positions, recent searches and pins carry them like tags
+(`modules/searchCriteria.ts`). Links that still name `sort`, `width` or
+`height` redirect in place, and older records fold them in for their link and
+key (`boardSearch`). The server unpins only the record it was sent, so an
+older pin is unpinned with its stored record. Checked live (2026-12-17):
+Danbooru software (Testbooru) takes every criterion and `order:random`;
+Moebooru (Konachan) takes `order:score`, `order:id`, `order:random`,
+`width:>=`, `score:>=` and `ratio:`, ignores `order:favcount` and returns
+nothing for `filetype:` and `age:`, so the panel offers it less. On a single
+Danbooru board the panel shows each listed tag's board-wide count, read in
+batches from `tags.json`; Moebooru and All boards show none.
+
 For `?board=all`, query boards by page. Merge duplicates by MD5 when
 available and fall back to board key plus post ID. Keep the source board
 for links. Show partial failures alongside successful results. Check that
 two posts sharing a numeric ID but lacking hashes both survive. Aggregate
 search disables cursor pagination and position restoration. See
 [Gallery](gallery.md) for the single-board rules.
+
+## Favorites and album search
+
+Favorites and albums store a board and a post ID only. To search them by
+tag, each user has their own copy of the tags of the posts they saved
+(`profile_post_tags`, `server/favorite_search.go`). One account's copy never
+reaches another account's results. The browser sends tags in batches
+(`client/src/modules/favoriteSearch.ts`). It sends them from posts that
+`fetchPosts` reads fresh from a board and from the pages a favorite sync
+reads anyway (Danbooru `favorites.json` with `post[tag_string…]`, Moebooru
+`vote:3` rows). In the background it sends them for saved posts the server
+lists as unread, through the background lane, 100 posts per request on both
+board families. The Favorites page shows the reading's progress whenever it
+runs, filtered or not. The server stores tags only
+for posts the user keeps as favorites or in an album. A post its board no
+longer has is stored without tags, so it stops waiting. The copy refreshes
+when the post cache's week runs out and a page reads the post again.
+
+Tags match by exact name across boards. Mapping names between boards is out
+of scope until a separate, verified alias list exists. Ratings are stored as
+the board gave them: `g`, `s`, `q`, `e`, and `gs` for a Moebooru `s`, which
+matches both General and Sensitive, as in board search. An absent `rating`
+on Favorites allows every rating, unlike board search. Leaving a board scope
+for Favorites turns the board default (General and Sensitive) into all, and
+back. Danbooru meta tags are stored apart. They match searches but stay out
+of the common tags. A post's tags count as an artist, character or copyright
+when any matching post's board said so. Moebooru posts read through Tanaka
+carry categories too.
+
+The search panel offers Favorites beside the boards, with the boards as its
+one criterion. That criterion lists the boards the saved posts come from,
+each with its count as if no board were chosen. It suggests tags from
+the favorites the current search finds, with counts. `fav:me` or
+`ordfav:me` in any search opens Favorites with the other tags. A board
+metatag such as `order:` is refused with a message, and `*` works only at a
+tag's end. Favorites and an album show the search panel as the gallery does (a column
+on the desktop, the pill's sheet on the phone). On an album page the panel
+offers that album as a scope, named after it, with the boards as its one
+criterion and no sort, as an album keeps its own order. The list shows the
+tags most common among the saved posts found, as the server counts them
+(`savedResults` in `galleryResults.ts`), and suggestions count the posts of
+the scope: favorites, or the album (`/albums/{id}/items/tags`). A post seen on, or opened from, Favorites
+or an album adds and excludes tags in that page's search (`tagSearchLinks.ts`).
+Both pages keep their search while a post from them is open, so Back returns
+to the same grid. Offline, they filter the posts this device still has
+(`matchesOnDevice`) and say so.
+
+`TestFavoriteSearch` covers matching, ratings, boards, order, common tags,
+suggestions, two accounts, album search and the unread list. Verified
+(2026-12-17) with an isolated server on a synthetic account with 38
+favorites from Danbooru and Konachan. Checks used Yab on desktop and
+Playwright Chromium emulating an iPhone 13 with touch, plus offline.
+**Open.** Check on a physical iPhone. Check a library of several thousand
+favorites: the time to read their tags in the background and the server's
+response times for search and common tags.
 
 ## Pools
 
@@ -162,6 +231,8 @@ Open /pools/:id?board=… directly. Preserve Danbooru post_ids order across
 batches and use numbered pool:ID pages for Moebooru. The 500-post viewer
 neighbor lookup limit is separate. Suppress only the matching pool row
 in the viewer. Test stepping and return through detail to the filtered index.
+Search in this pool opens the gallery with `pool:ID` in the tags, which
+Danbooru and Moebooru both read; the search's sort replaces the pool's order.
 
 PostList owns frame, radius and lift for both grids. Measure mobile
 PoolSearch above the dock so the last sort choices remain reachable.

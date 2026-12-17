@@ -3,6 +3,7 @@ import { useAuthStore } from '@/stores/auth'
 import { openSignIn, signInRedirect } from '@/modules/signInPrompt'
 import { createRouter, createWebHistory, type RouteLocation } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
+import { boardSearch, hasLegacyFilters } from '@/modules/searchQuery'
 
 // Post links used to be /posts/123?board=danbooru, with Safebooru as default.
 const legacyBoards: Record<string, string> = {
@@ -30,7 +31,7 @@ export const router = createRouter({
   ],
   scrollBehavior(to, from, savedPosition) {
     if (to.name === 'posts' && from.name === 'posts' &&
-        ['board', 'tags', 'sort', 'width', 'height'].every((key) => to.query[key] === from.query[key])) {
+        ['board', 'tags', 'rating'].every((key) => to.query[key] === from.query[key])) {
       return savedPosition ?? false
     }
     if (to.name === 'post' || to.name === 'posts' || to.name === 'pools' || to.name === 'pool') {
@@ -43,6 +44,15 @@ router.afterEach((to) => {
   const routeTitle = to.meta.title
   const appName = import.meta.env.VITE_APP_NAME
   document.title = routeTitle ? `${routeTitle} – ${appName}` : appName
+})
+
+// Gallery links used to name sort, width and height apart; they are metatags
+// in the tags now, so the grid, its saved position and pins see one shape.
+router.beforeEach((to) => {
+  if (to.name !== 'posts' || !hasLegacyFilters(to.query)) return
+  const { sort: _sort, width: _width, height: _height, ...query } = to.query
+  const tags = boardSearch(to.query).terms.join(' ')
+  return { path: to.path, hash: to.hash, query: { ...query, tags: tags || undefined }, replace: true }
 })
 
 router.beforeEach(async (to, from) => {

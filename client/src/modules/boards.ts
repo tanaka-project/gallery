@@ -7,7 +7,7 @@ import { DanbooruBoard, MoebooruBoard, type Post, type PostComments, type PostCu
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
 import { loadVault, lockVault, openSecret, requestUnlock, vaultState } from '@/modules/vault'
-import { ratingTerms, type SearchFilters } from '@/modules/searchQuery'
+import { ratingTerms, searchOrder, type SearchFilters } from '@/modules/searchQuery'
 import type { Artist } from '@/modules/artistLinks'
 
 export type BoardFamily = 'danbooru2' | 'moebooru'
@@ -313,15 +313,20 @@ function connectBoard(definition: BoardDefinition, listed: boolean) {
     tagCategories: danbooru
       ? async (names: string[]) => {
         const found = new Map<string, number>()
-        const batches: string[][] = [[]]
-        for (const name of names) {
-          const batch = batches.at(-1)!
-          if (batch.length >= 100 || batch.join(',').length + name.length > 1200) batches.push([name])
-          else batch.push(name)
-        }
-        for (const batch of batches.filter((list) => list.length)) {
+        for (const batch of nameBatches(names)) {
           const { value } = await read((adapter) => (adapter as DanbooruBoard).tagCategories(batch))
           value.forEach((category, name) => found.set(name, category))
+        }
+        return found
+      }
+      : undefined,
+    /** Board-wide post counts (and categories) of several tags; Danbooru only. */
+    tagCounts: danbooru
+      ? async (names: string[]) => {
+        const found = new Map<string, { category: number; count: number }>()
+        for (const batch of nameBatches(names)) {
+          const { value } = await read((adapter) => (adapter as DanbooruBoard).tagCounts(batch))
+          value.forEach((info, name) => found.set(name, info))
         }
         return found
       }
@@ -362,6 +367,17 @@ export const defaultBoard = computed(() => boards.value[0])
 
 // "All boards" searches every listed board at once. Each result remembers the
 // board it came from, and posts shared between boards (same md5) appear once.
+/** Tag names in batches that keep a request's address short. */
+function nameBatches(names: string[]) {
+  const batches: string[][] = [[]]
+  for (const name of names) {
+    const batch = batches.at(-1)!
+    if (batch.length >= 100 || batch.join(',').length + name.length > 1200) batches.push([name])
+    else batch.push(name)
+  }
+  return batches.filter((list) => list.length)
+}
+
 export const everywhereId = 'all'
 const postBoards = new WeakMap<Post, string>()
 export const everywhereFailures = shallowRef<string[]>([])
@@ -412,6 +428,7 @@ const everywhere = computed(() => {
     comments: async (): Promise<PostComments> => ({ comments: [], capped: false }),
     mediaAssets: undefined,
     tagCategories: undefined,
+    tagCounts: undefined,
     artist: async (): Promise<Artist | undefined> => undefined,
     artistUrl: () => '',
     tagCategory: async (): Promise<number | undefined> => undefined,
@@ -439,7 +456,9 @@ const everywhere = computed(() => {
         for (const post of posts) postBoards.set(post, result.base)
         return posts
       })
-      return interleave(lists, filters.sort === 'newest')
+      // Without an order of their own, posts from every board merge by date.
+      const order = searchOrder(terms)
+      return interleave(lists, filters.sort === 'newest' && (!order || order === 'id_desc'))
     }
   }
 })

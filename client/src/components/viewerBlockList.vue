@@ -57,7 +57,7 @@ function reorder(from: number, to: number) {
 .edit::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 .caption { display: flex; align-items: center; gap: var(--space-2); font-size: var(--type-meta); font-weight: 700; color: hsl(var(--text-muted)); }
 .caption .grad-type { font-size: var(--type-title); }
-.block > .grip { z-index: 2; position: absolute; right: var(--space-1); top: var(--space-1); }
+.block > .grip { z-index: 2; position: absolute; right: var(--space-1); top: var(--space-1); border-radius: calc(var(--radius-s) - var(--space-1)); }
 .block:is(:hover,:focus-within,.lifted,.selected) { outline: 2px solid hsl(var(--primary-light)); }
 .block:is(:hover,:focus-within,.lifted,.selected) .edit::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 .caption { color: hsl(var(--link)); }

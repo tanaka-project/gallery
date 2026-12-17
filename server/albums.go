@@ -68,6 +68,8 @@ func registerAlbumRoutes(route *routing.Router) {
 	albums.Get("/{album}", showAlbum)
 	albums.Post("/{album}/items", addAlbumItem)
 	albums.Delete("/{album}/items", removeAlbumItem)
+	albums.Get("/{album}/items/search", searchAlbum)
+	albums.Get("/{album}/items/tags", suggestAlbumTags)
 	albums.Put("/{album}/share", enableAlbumShare)
 	albums.Delete("/{album}/share", disableAlbumShare)
 	albums.Get("/shared/{token}", showSharedAlbum)

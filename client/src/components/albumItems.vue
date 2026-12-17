@@ -6,8 +6,8 @@ import { useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
 import { galleryHandoff } from '@/modules/galleryNavigation'
 import type { Post } from '@/modules/safebooru'
 
-const props = defineProps<{ items: AlbumItem[]; editable?: boolean; busy?: boolean; empty?: string }>()
-const emit = defineEmits<{ (event: 'remove', item: AlbumItem): void }>()
+const props = defineProps<{ items: AlbumItem[]; editing?: boolean; selected?: Set<string>; busy?: boolean; empty?: string }>()
+const emit = defineEmits<{ toggle: [key: string] }>()
 const route = useRoute()
 const { size, square, gap } = useGalleryLayout()
 const batch = 60
@@ -80,9 +80,13 @@ function retry() {
   generation.value++
 }
 
-function itemOf(entry: GalleryEntry) {
-  return { board: entry.board ?? '', postId: entry.post.id }
+function keyOf(entry: GalleryEntry) {
+  return albumItemKey({ board: entry.board ?? '', postId: entry.post.id })
 }
+
+/** What an edit can choose: the tiles shown, and posts their boards lost. */
+const choosable = computed(() => [...entries.value.map(keyOf), ...removed.value.map(albumItemKey)])
+defineExpose({ choosable })
 </script>
 
 <template>
@@ -90,12 +94,13 @@ function itemOf(entry: GalleryEntry) {
     <div v-if="!items.length" class="empty-state">
       <Icon name="page-posts" thickness="1.5" />
       <h2>{{ empty ?? 'This album is empty' }}</h2>
+      <slot name="empty" />
     </div>
     <p v-if="unavailable.length && !loading" class="notice" role="status">
       {{ unavailable.length === 1 ? 'One post' : `${unavailable.length} posts` }} could not be loaded.
       <button type="button" class="button button-m" @click="retry">Try again</button>
     </p>
-    <p v-if="removed.length && !loading" class="notice" role="status">
+    <p v-if="removed.length && !loading && !editing" class="notice" role="status">
       {{ removed.length === 1 ? 'One post is' : `${removed.length} posts are` }} no longer available on {{ removed.length === 1 ? 'its board' : 'their boards' }}.
     </p>
     <PostList
@@ -106,21 +111,24 @@ function itemOf(entry: GalleryEntry) {
       :gap="gap"
       label="Album posts"
       :complete="settled && limit >= items.length"
+      :selecting="editing"
       @more="more"
     >
-      <template v-if="editable" #overlay="{ entry }">
-        <button
-          type="button"
-          class="button glass button-icon button-m remove-item"
-          :disabled="busy"
-          :aria-label="`Remove ${albumBoardName(entry.board ?? '')} #${entry.post.id} from album`"
-          data-tip="Remove from album"
-          @click="emit('remove', itemOf(entry))"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-        </button>
+      <template v-if="editing" #overlay="{ entry }">
+        <label class="check select-post">
+          <input type="checkbox" :disabled="busy" :checked="selected?.has(keyOf(entry))"
+            :aria-label="`Select ${albumBoardName(entry.board ?? '')} post ${entry.post.id}`" @change="emit('toggle', keyOf(entry))">
+        </label>
       </template>
     </PostList>
+    <ul v-if="editing && removed.length && !loading" class="list" data-spotlight aria-label="Posts no longer on their boards">
+      <li v-for="item in removed" :key="albumItemKey(item)" class="list-row">
+        <label class="list-main check">
+          <input type="checkbox" :checked="selected?.has(albumItemKey(item))" :disabled="busy" @change="emit('toggle', albumItemKey(item))">
+          {{ albumBoardName(item.board) }} #{{ item.postId }}
+        </label>
+      </li>
+    </ul>
     <p v-if="loading" class="loading-state" :class="{ 'loading-state-initial': !entries.length }" role="status">
       <Loader />
       {{ entries.length ? 'Loading more posts…' : 'Loading posts…' }}
@@ -132,27 +140,5 @@ function itemOf(entry: GalleryEntry) {
 .album-items {
   display: grid;
   gap: var(--space-4);
-}
-
-.remove-item {
-  position: absolute;
-  top: 0.35rem;
-  right: 0.35rem;
-  color: hsl(var(--link));
-}
-
-.remove-item::before {
-  content: '';
-  position: absolute;
-  inset: -0.4rem;
-}
-
-.remove-item svg {
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.5;
-  stroke-linecap: round;
 }
 </style>

@@ -27,6 +27,12 @@ Opening Search changes the pill's width while keeping its vertical position.
 A gentle release begins one return to the half-open position. A fast drag
 past the dismissal threshold closes the sheet.
 
+The search panel opens the sheet to fit it above the pill (`data-fit-sheet`)
+and is the window's height less the status bar, the sheet's top room and the
+pill. Search parks no avatar, so its content does not move down as the sheet
+expands; the fit is measured before that move would happen and the tabs would
+end under the pill.
+
 The displayed pill mode follows geometry independently of scroll completion.
 Home switches to navigation when its dock reaches its resting height. Search
 switches when the descending sheet reaches the top of the stationary pill.
@@ -77,6 +83,12 @@ still run. Preserve desktop browser zoom. Check on physical iPhone Safari,
 Home Screen and Android that pinch changes grid density or stage zoom
 without scaling the page. Pull down to dismiss at fit, then repeat while
 zoomed and confirm that the image pans instead.
+
+Tooltips follow keyboard focus only. Safari counts focus that a tap moved
+(a card focusing its close button) as visible, so `appTooltip.vue` shows no
+tip on focus after a touch or pen press until a key is pressed. Simulated
+WebKit draws no `backdrop-filter`, so glass looks clear there; judge glass
+on a device.
 
 ## Selects on iOS
 

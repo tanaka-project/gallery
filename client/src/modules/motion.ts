@@ -67,6 +67,34 @@ function play(el: Element, animations: Animation[], done: () => void) {
   })
 }
 
+// Where the pointer last pressed, so a popout can grow from the spot that
+// opened it rather than a fixed corner.
+// A key pressed since forgets it: that popout opened from the keyboard.
+let lastPress: { x: number; y: number; time: number } | undefined
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', (event) => {
+    lastPress = { x: event.clientX, y: event.clientY, time: event.timeStamp }
+  }, { capture: true, passive: true })
+  window.addEventListener('keydown', () => { lastPress = undefined }, { capture: true, passive: true })
+}
+
+/**
+ * Sets a popout's transform origin to the point that opened it: where the
+ * pointer just pressed its trigger, or the middle of the trigger when it
+ * opened from the keyboard. Returns false when it knows neither, so a
+ * caller keeps its own fallback origin. Call it once the popout is laid out.
+ */
+export function growFrom(el: HTMLElement, trigger?: Element | null) {
+  const box = el.getBoundingClientRect()
+  const area = trigger?.getBoundingClientRect()
+  const recent = lastPress && performance.now() - lastPress.time < 800 ? lastPress : undefined
+  const onTrigger = recent && (!area || (recent.x >= area.left && recent.x <= area.right && recent.y >= area.top && recent.y <= area.bottom))
+  const point = onTrigger ? recent : area ? { x: area.left + area.width / 2, y: area.top + area.height / 2 } : undefined
+  if (!point) return false
+  el.style.transformOrigin = `${point.x - box.left}px ${point.y - box.top}px`
+  return true
+}
+
 export function springEnter(el: Element, done: () => void) {
   stopMotion(el)
   if (noMotion()) return done()
@@ -81,11 +109,54 @@ export function springEnter(el: Element, done: () => void) {
 }
 
 export function springLeave(el: Element, done: () => void) {
+  // It leaves from wherever an unfinished entry had got to.
+  const now = getComputedStyle(el)
+  const opacity = +now.opacity
+  const scale = now.scale === 'none' ? 1 : parseFloat(now.scale)
   stopMotion(el)
   if (noMotion()) return done()
-  const keyframes: PropertyIndexedKeyframes = { opacity: [1, 0] }
-  if (!reduceMotion()) keyframes.scale = [1, 0.5]
+  const keyframes: PropertyIndexedKeyframes = { opacity: [opacity, 0] }
+  if (!reduceMotion()) keyframes.scale = [scale, 0.5]
   play(el, [el.animate(keyframes, { duration: reduceMotion() ? 120 : 200, easing: easeInQuad, fill: 'forwards' })], done)
+}
+
+/**
+ * A popover's exit. Call it from beforetoggle when the popover closes. The
+ * popover itself hides at once; an inert copy of it, shown in the top layer
+ * where it was, plays springLeave's motion from wherever the entry had got
+ * to, and is removed. CSS cannot draw this exit everywhere: without the
+ * overlay property (Safari, Firefox) a closing popover leaves the top layer
+ * at once and paints under the page while it fades. `to` replaces the
+ * shrink, as a sheet from the bottom edge slides down instead.
+ */
+export function popoverLeave(el: HTMLElement, to?: Keyframe) {
+  if (noMotion()) return stopMotion(el)
+  const now = getComputedStyle(el)
+  const from: Keyframe = { opacity: now.opacity, scale: now.scale, translate: now.translate }
+  stopMotion(el)
+  const box = el.getBoundingClientRect()
+  const ghost = el.cloneNode(true) as HTMLElement
+  ghost.removeAttribute('id')
+  ghost.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'))
+  ghost.setAttribute('popover', 'manual')
+  ghost.setAttribute('aria-hidden', 'true')
+  ghost.inert = true
+  Object.assign(ghost.style, {
+    inset: 'auto', margin: '0', boxSizing: 'border-box', top: `${box.top}px`, left: `${box.left}px`,
+    width: `${box.width}px`, height: `${box.height}px`, positionArea: 'none', transition: 'none'
+  })
+  const scrolled = el.scrollTop
+  el.after(ghost)
+  // No popover may show while another hides, so the copy shows in the next
+  // frame's callbacks: still before that frame paints without the popover.
+  requestAnimationFrame(() => {
+    if (!ghost.isConnected) return
+    ghost.showPopover()
+    ghost.scrollTop = scrolled
+    const end = to ?? (reduceMotion() ? { opacity: 0 } : { opacity: 0, scale: 0.5 })
+    const start = Object.fromEntries(Object.keys(end).map((key) => [key, from[key]]))
+    play(ghost, [ghost.animate([start, end], { duration: reduceMotion() && !to ? 120 : 200, easing: easeInQuad, fill: 'forwards' })], () => ghost.remove())
+  })
 }
 
 export function stopMotion(el: Element) {

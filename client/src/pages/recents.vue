@@ -361,17 +361,6 @@ watch(section, async (next, previous) => {
 }
 h3.day { margin: var(--space-4) 0 var(--space-2) var(--space-3); }
 h3.day:first-child { margin-top: 0; }
-.recent-posts :deep(.tile-overlay) { z-index: 2; }
-.select-post {
-  position: absolute;
-  inset: 0;
-  align-items: start;
-  justify-content: end;
-  padding: var(--space-2);
-  cursor: pointer;
-  border-radius: var(--radius-s);
-}
-.select-post:has(:checked) { box-shadow: inset 0 0 0 3px hsl(var(--primary-light)); background: var(--fill-tint); }
 .history-bar, dialog { color: inherit; border: 0; }
 .history-bar, .actions { display: flex; align-items: center; gap: var(--space-2); justify-content: center; }
 .history-bar {

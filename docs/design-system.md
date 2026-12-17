@@ -104,7 +104,8 @@ One family, Sora (variable, 400–800). Nine roles:
   down, the add and exclude tools of a tag). Markup: `.button-group`
   around `.button`s; the group takes the hover layer and the spotlight as
   one pill, a button keeps only its own states, and hit areas grow only
-  up and down so neighbours never overlap.
+  up and down so neighbours never overlap. In a row that shows its own shape the
+  group takes the row's corner instead of a pill (Radii).
   Filled buttons (tonal, glass) are always spaced by the scale, at least
   `--space-1` (previous and next in post navigation, the wiki footer).
 - **R** Different kinds of control side by side keep a gap from the scale:
@@ -160,6 +161,24 @@ One family, Sora (variable, 400–800). Nine roles:
   size so the glyph follows. Tile actions use their own larger ratio.
   Components do not override glyph sizes. The hand-drawn icons in
   `client/src/icons` stay as drawn.
+- **Open: one glyph system.** The rule above holds only for the
+  hand-drawn icons (`Icon`). `TagGlyph` (the tag tools' and the wiki's
+  search, wiki, info, add and exclude) sets itself to 1em, about twenty
+  components draw their own inline SVG (the pin in Recents, history in the
+  search field), and components override sizes anyway (the wiki card's
+  button font size, and the 1em on its favorites icon that makes the star
+  match TagGlyph). To do, as its own task:
+  1. List every glyph by source and context, and measure its optical size
+     (how much of the box the drawing fills: a circle fills more than a
+     star), on desktop and on the phone, side by side in `/kitchen/controls`.
+  2. Decide whether TagGlyph and the inline SVGs follow the 1.25em ratio,
+     redrawing their outlines to the hand-drawn icons' optical size, or
+     whether a second ratio is written here with where it applies.
+  3. Move the inline SVGs into TagGlyph or a sibling component, so a glyph
+     has one source and the button's rule sizes it.
+  4. Remove the per-component overrides, the wiki's included, and check
+     each control's glyph against its neighbours. The hand-drawn icons stay
+     as drawn; only their box may change.
 
 ### Radii
 
@@ -181,6 +200,12 @@ One family, Sora (variable, 400–800). Nine roles:
     follows the text alignment rule below and clears the curve that way;
   - anything farther from the corner than its radius: the container keeps
     its level's radius and nothing needs to be concentric.
+- **R** A row with a shape of its own (a fill, a hover or active highlight,
+  the spotlight) is such a container for the controls at its edge: they sit
+  inset evenly on every side and take the row's radius less that inset,
+  instead of a pill (a list row's add, exclude and wiki tools: the row's
+  `calc(--radius-m - --space-2)` less `--space-1`). A row that never shows
+  its shape draws no corner to match, so its controls stay full pills.
 
 ### Surfaces
 
@@ -204,8 +229,26 @@ One family, Sora (variable, 400–800). Nine roles:
 | Token | Curve | Use |
 |---|---|---|
 | `--dur-snap` 150ms | `--ease-out-soft` | colour, opacity, hover, small state changes |
-| `--dur-glide` 280ms | `--ease-out-soft` | size, position, chevrons, a popout's entry |
+| `--dur-glide` 280ms | `--ease-out-soft` | size, position, chevrons, a sheet sliding in |
 | `--dur-spring` 520ms | `--ease-spring` | thumbs, toggles, settling, sliders |
+
+- **R** Popouts, menus and dialogs move one way (`motion.ts`): `springEnter`
+  grows them from 0.5 on the pop spring (about 1.1s to rest, a 7% swell at
+  200ms) while they fade in over 400ms (easeOutExpo); `springLeave` shrinks
+  them back to 0.5 and fades them over 200ms, easing in. Reduced motion
+  keeps the fade. A popover runs `springEnter` from its `toggle` event,
+  hidden from `beforetoggle` until then, so it is laid out when it grows,
+  and leaves through `popoverLeave` from `beforetoggle`: an inert copy in
+  the top layer plays the exit. Never draw a popover's exit in CSS
+  (`allow-discrete`): Safari lacks `overlay`, so a closing popover drops
+  out of the top layer and fades under the page. Never imitate the pop
+  with `--ease-spring`: that curve is shorter and bouncier, for thumbs and
+  toggles.
+- **R** A popout grows from the point that opened it: where the pointer
+  pressed its trigger, or the trigger's middle when it opened from the
+  keyboard (`growFrom`; PopTransition applies it, its `origin` is only the
+  fallback). It leaves toward the same point. A sheet from the bottom edge
+  slides instead.
 
 - **R** Transitions use these tokens, never literal durations or curves.
   Choreographed effects (keyframe animations, staged reveals with delays)
@@ -264,7 +307,8 @@ Which control fits which job. All are **D** unless marked **R**.
   the strongest in its row.
 - **Icon buttons.** Round, tonal, quiet or glass, sizes l to xs. Tight
   clusters of quiet ones form a button group.
-- **Toggle.** A button with `aria-pressed`: one thing on or off.
+- **Toggle.** A button with `aria-pressed`: one thing on or off. A chip
+  that toggles is a filter toggle chip instead (below).
 - **Segmented selector.** One of several, side by side, with text labels:
   choosing between views or sections (search sections, settings tabs,
   control types, viewer panels). Sliding thumb, arrow keys.
@@ -292,15 +336,64 @@ Which control fits which job. All are **D** unless marked **R**.
   on real inputs through the label.
 - **Chips.** Tokens only: a filter, a label, a quick suggestion, or a filter
   toggle. Never one of several.
+- **Filter toggle chips** (**R**). A chip that checks on and off (any of
+  several: boards, file types, Modified) is `.chip-check`: a label around a
+  small native checkbox at its start, which carries the state, so the chip
+  keeps its tonal fill and reads apart from chips that only inform or act.
+  The box sits as far from the chip's start as from its top (`--chip-size`,
+  `--box` for a size-s chip), and a click anywhere on the chip toggles it.
+  Not `aria-pressed` on a chip: its wine tint barely shows on a surface.
 - **Triggers and selects.** A trigger opens a popout or expands in place.
   Every select is a trigger: a tonal pill with the chevron, since it picks
-  rather than takes typing. Its text stays 1rem (an iPhone zooms in on a smaller
-  one). A native select cannot carry the pointer light, so it sits inside
+  rather than takes typing. A choice of plain words (an order, a limit) is
+  a native select; one that needs more than words is a pop menu (below).
+  Its text stays 1rem (an iPhone zooms in on a smaller one). A native
+  select cannot carry the pointer light, so it sits inside
   `<span class="trigger select">` with a `.chevron`: the wrapper has the
-  fill, light, ripple and focus, and the select keeps the platform picker. One chevron everywhere, at 1em, turned with
+  fill, light, ripple and focus, and the select keeps the platform picker.
+  Beside compact controls (a panel's order) it is `.select-s`, sized as
+  `.trigger-s`; its smaller text relies on the viewport's `maximum-scale=1`
+  to keep an iPhone from zooming in. One chevron everywhere, at 1em, turned with
   `rotate` over `--dur-glide` (`.chevron`, turned by `aria-expanded` or an
   open `<details>`). `<details>` has no native marker; its summary is a
   trigger (`.trigger-s` beside text).
+- **Popouts and menus** (**R**). One component for a menu that pops out
+  of its trigger: `PopMenu` (popMenu.vue, Controls kitchen D5). Use it for
+  a choice whose items carry icons, groups, counts or an action beside them
+  (the search scope), and for a list of actions (Add criterion). A plain
+  choice of words stays a native select, which brings the platform's picker
+  and needs none of this.
+  - Mechanics: a popover (`popover="auto"`) in the top layer, opened by the
+    trigger's `popovertarget`, so a second press on the trigger, a click
+    outside and Escape close it. Escape closes only the menu, never a dialog
+    or sheet around it. Choosing an item closes it.
+  - Roles and keys: `role="menu"` with a label; items are buttons with
+    `menuitem` or `menuitemradio` (`aria-checked`), `tabindex="-1"`, class
+    `.pop-menu-item`; a group's heading is `.pop-menu-label`, hidden from
+    assistive tech. The trigger has `aria-haspopup="menu"` and
+    `aria-expanded`. On opening, focus goes to the checked item or the
+    first; arrows, Home and End move it; on closing from inside, focus goes
+    back to the trigger.
+  - Look: glass, `--radius-m`, items with radius `--radius-m` minus the
+    menu's padding; the checked item is lit with the sun, as the current
+    place is. At most 28rem tall, then it scrolls without chaining.
+  - Placement: under the trigger, lined up with its start (`align="end"`:
+    its end; `hang` when the trigger hangs into the margin), above it when
+    there is no room below. It anchors to a wrapper, not the trigger, which
+    scales when pressed. CSS anchor positioning places it; PopMenu also
+    measures it, since Safari 26 never flips on a scrolling page.
+  - On the phone (`sheet`): a card from the bottom edge, full width, with
+    tall rows and the safe area below them; it slides up and back down.
+    It opens over a scrim that dims the page toward the card (a gradient
+    clearing upward). A tap on the scrim closes it and presses nothing under
+    it, so the sheet is a manual popover with no light dismiss: a press that
+    began before it opened (a long press on a row) leaves it open on
+    release. Escape and choosing an item close it as before.
+  - Motion: the popout motion above (grows from the point that opened it,
+    leaves through `popoverLeave`).
+  - Older popouts (galleryOptions, gallerySidebar) toggle with `v-if` or
+    `v-show` inside PopTransition; they move to PopMenu or to a popover
+    when they next change.
 - **Fields** (**R** for the shape). Radius half the single-line height: one
   line is a pill, a field that grows becomes a rounded rectangle with the
   same radius, so a round button in its corner stays concentric. Text 1rem.

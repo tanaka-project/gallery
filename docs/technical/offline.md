@@ -30,7 +30,9 @@ favorites and albums, settings, and media metadata.
   offline as signed in. The session and CSRF token are never stored.
 
 Not covered yet: renaming and sharing albums, search pins and activity (still
-server round trips); tag searches and cursor pages (still not cached). Signing
+server round trips); tag searches and cursor pages (still not cached).
+Favorites and album search filters the posts the device still has, so it
+can miss saved posts it has not shown within the post cache's week. Signing
 out with unsent writes keeps them for that account until it signs in again. An
 album URL opened before its first sync holds a local id; after the sync the
 album reads from its server id on the next navigation.
@@ -86,10 +88,12 @@ cleared when the account changes. Returning to favorites, albums or recents
 makes no board requests while the entries are fresh, and two pages asking for
 the same post share one request (`albums.ts`, `fetchPosts`).
 
-Keep Danbooru ID batches below the proxy's query length limit. A 200-ID
+Keep ID batches below the proxy's query length limit. A 200-ID Danbooru
 request worked directly but exceeded the proxy's 2 KB limit. Use 100 as
-the regression case. For boards requiring individual reads, verify that
-background copies yield to visible pages.
+the regression case. Moebooru boards answer `id:a,b,…` too (checked live on
+Konachan with 100 IDs and yande.re with 40, 2026-12-17), so they are read in
+the same batches with categorized tags; a single post still uses `post()`.
+Verify that background copies yield to visible pages.
 
 ## LAN testing
 

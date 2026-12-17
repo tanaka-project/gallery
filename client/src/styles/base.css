@@ -157,6 +157,22 @@ input.field-inner {
   pointer-events: none;
 }
 
+/* A small select, sized as .trigger-s, beside compact controls. Its text is
+   below 1rem; the viewport's maximum-scale=1 keeps an iPhone from zooming. */
+.trigger.select-s {
+  min-height: var(--size-s);
+  font-size: var(--type-control-s);
+}
+
+.select-s > select {
+  min-height: var(--size-s);
+  padding: 0 calc(var(--inset-s) + 1.4em) 0 var(--inset-s);
+}
+
+.select-s > .chevron {
+  inset-inline-end: var(--inset-s);
+}
+
 .select:has(> select:focus-visible) {
   outline: 2px solid hsl(var(--primary-light));
   outline-offset: 2px;
@@ -809,6 +825,9 @@ input.field-inner {
 
 :where(.tile-action), a:where(.tile-action) { color: inherit; }
 
+/* An Icon in a tile is as large as the tiles' drawn pictures (24px). */
+.tile-action .icon { width: 1.5rem; height: 1.5rem; flex: none; }
+
 .tile-action[aria-pressed='true'] :is(img, svg) {
   filter: drop-shadow(0 0 0.4rem hsl(var(--primary-dark) / 70%));
 }
@@ -940,6 +959,21 @@ summary::-webkit-details-marker {
 
 .chip {
   flex: none;
+}
+
+/* A chip that checks on and off (a filter toggle): a label around a small
+   native checkbox at its start, which carries the state. The box sits as far
+   from the chip's start as from its top, and the whole chip toggles it.
+   Chips without the box only inform or act. --chip-size follows a smaller
+   chip (size s), with a smaller box. */
+.chip-check {
+  --chip-size: var(--size-m);
+  --box: 1rem;
+  padding-inline-start: calc((var(--chip-size) - var(--box)) / 2);
+}
+.chip-check > input[type='checkbox'] {
+  width: var(--box);
+  height: var(--box);
 }
 
 :where(.segmented > :not(.seg-thumb), .chip), a:where(.segmented > *, .chip) { color: inherit; }
@@ -1162,7 +1196,8 @@ summary::-webkit-details-marker {
   min-height: var(--size-m);
   padding-inline-end: 0.6rem;
   /* Concentric with the list: its radius less its padding */
-  border-radius: calc(var(--radius-m) - 0.35rem);
+  --row-radius: calc(var(--radius-m) - 0.35rem);
+  border-radius: var(--row-radius);
 }
 
 

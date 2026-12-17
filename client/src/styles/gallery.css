@@ -8,6 +8,25 @@
   color: hsl(var(--neutral-light));
 }
 .gallery-results { position: relative; overflow-anchor: none; }
+/* The search panel's column, beside the gallery's and Favorites' grids. */
+.gallery-column {
+  --panel-top: calc(var(--header-bottom) + var(--header-overhang));
+  --panel-gap: 0.5rem;
+  --panel-full: calc(100dvh - var(--panel-top) - var(--panel-gap));
+}
+/* Until one appearance control serves every grid, the grid's floats over it. */
+.gallery-appearance-float {
+  position: sticky;
+  z-index: 2;
+  top: calc(var(--header-bottom) + var(--header-overhang) + var(--space-2));
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+  padding-inline-end: var(--space-2);
+  pointer-events: none;
+}
+.gallery-appearance-float > * { pointer-events: auto; }
+
 .everywhere-notice { margin: 0.75rem; font-size: var(--type-meta); }
 @media (min-width: 1025px) {
   .gallery {
@@ -63,3 +82,17 @@
   width: 0.9rem;
   opacity: 0.8;
 }
+
+/* Choosing posts in a grid (Recents, an album being edited): the whole tile
+   is the checkbox's label, over a grid whose posts do not open or lift. */
+.tile-overlay:has(> .select-post) { z-index: 2; }
+.select-post {
+  position: absolute;
+  inset: 0;
+  align-items: start;
+  justify-content: end;
+  padding: var(--space-2);
+  cursor: pointer;
+  border-radius: var(--tile-radius, 0px);
+}
+.select-post:has(:checked) { box-shadow: inset 0 0 0 3px hsl(var(--primary-light)); background: var(--fill-tint); }

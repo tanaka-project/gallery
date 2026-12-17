@@ -15,10 +15,10 @@ import FloatingCard from './floatingCard.vue'
 import { glide } from '@/modules/floatingCard'
 import { isTagCategoryKnown, rememberTagCategory, tagCategoryKey } from '@/modules/tagCategories'
 import { useTagSearchLinks } from '@/modules/tagSearchLinks'
+import { useAuthStore } from '@/stores/auth'
 import type { Artist } from '@/modules/artistLinks'
 import backIcon from '@/assets/gallery/back.svg'
 import sourceIcon from '@/assets/gallery/source.svg'
-import boardIcon from '@/assets/gallery/board.svg'
 import closeIcon from '@/assets/search/clear.svg'
 
 // A tag's wiki page. On desktop it floats beside the tag column, grown out
@@ -26,6 +26,7 @@ import closeIcon from '@/assets/search/clear.svg'
 // a sheet from the bottom edge. It is a modal dialog either way, so focus,
 // Escape and a click outside behave as everywhere else.
 const props = defineProps<{ board: AnyBoard | undefined; boardKey: string }>()
+const auth = useAuthStore()
 
 type WikiPage = NonNullable<Awaited<ReturnType<AnyBoard['wiki']>>>
 interface Loaded { page?: WikiPage; blocks: Block[]; posts: Map<number, Post>; assets: Map<number, Post>; artist?: Artist }
@@ -338,13 +339,23 @@ defineExpose({ show, showTitle })
         <RouterLink
           class="button button-icon button-m"
           :to="galleryLink(boardKey, { tags: current.title })"
+          aria-current="false"
           aria-label="Search this tag"
           data-tip="Search this tag"
         ><TagGlyph name="search" /></RouterLink>
         <RouterLink
+          v-if="auth.user"
+          class="button button-icon button-m"
+          :to="{ name: 'favorites', query: { tags: current.title } }"
+          aria-current="false"
+          aria-label="Search your favorites"
+          data-tip="Search your favorites"
+        ><Icon name="page-favorites" /></RouterLink>
+        <RouterLink
           class="button button-icon button-m"
           :class="{ 'is-on': state === 1 }"
           :to="links.link(current.title, false)"
+          aria-current="false"
           :aria-label="state === 1 ? 'Remove from search' : 'Add to search'"
           :data-tip="state === 1 ? 'Remove from search' : 'Add to search'"
         ><TagGlyph name="add" /></RouterLink>
@@ -352,6 +363,7 @@ defineExpose({ show, showTitle })
           class="button button-icon button-m"
           :class="{ 'is-on': state === -1 }"
           :to="links.link(current.title, true)"
+          aria-current="false"
           :aria-label="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
           :data-tip="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
         ><TagGlyph name="exclude" /></RouterLink>
@@ -361,7 +373,7 @@ defineExpose({ show, showTitle })
           :href="viewUrl"
           target="_blank"
           rel="noopener noreferrer"
-        ><img :src="boardIcon" alt="">View on {{ boardName }}</a>
+        ><Icon name="gallery-board" />View on {{ boardName }}</a>
       </footer>
     </template>
   </FloatingCard>
@@ -436,6 +448,8 @@ defineExpose({ show, showTitle })
   border-block-start: 1px solid hsl(var(--neutral-light) / 9%);
 }
 .wiki-actions .button-icon { font-size: 1.15rem; }
+/* The favorites icon takes the glyphs' size, which a button's icon rule exceeds. */
+.wiki-actions .button-icon > .icon { width: 1em; height: 1em; }
 .wiki-actions .is-on { --_fill: var(--fill-tint); color: hsl(var(--link)); }
 .wiki-external { min-width: 0; margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis; }
 .tag-wiki.is-floating .wiki-actions { padding-block-end: 1rem; }

@@ -383,6 +383,19 @@ export class DanbooruBoard extends Danbooru2 {
     return found
   }
 
+  /** Board-wide post counts and categories of several tags; tags the board lacks are left out. */
+  async tagCounts(names: string[]) {
+    const query = new URLSearchParams({ 'search[name_comma]': names.join(','), only: 'name,category,post_count', limit: String(names.length) })
+    const rows = await this.fetch('/tags.json?' + query)
+    const found = new Map<string, { category: number; count: number }>()
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (typeof row?.name === 'string' && typeof row.category === 'number' && typeof row.post_count === 'number') {
+        found.set(row.name, { category: row.category, count: row.post_count })
+      }
+    }
+    return found
+  }
+
   /** Media assets by id, the pictures behind "!asset" in wiki pages. */
   async mediaAssets(ids: number[]) {
     const query = new URLSearchParams({ 'search[id]': ids.join(','), limit: String(ids.length) })

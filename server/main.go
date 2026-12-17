@@ -76,6 +76,7 @@ func newApp(env *config.Env) (*laravel.App, error) {
 				registerMailRoutes(route)
 				registerAlbumRoutes(route)
 				registerProfileBoardRoutes(route)
+				registerFavoriteSearchRoutes(route)
 				registerActivityRoutes(route)
 			},
 		},
