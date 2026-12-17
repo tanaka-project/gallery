@@ -24,7 +24,7 @@ const props = defineProps<{
 defineEmits<{
   select: [visit: string]
   pin: [search: NonNullable<Visit['search']>]
-  removeSearch: [id: number]
+  removeVisit: [visit: string]
 }>()
 const { width } = useWindowSize()
 watch([timelineHeight, timelineLayout, timelineSquare], () => loosePeek.value?.dismiss())
@@ -104,7 +104,7 @@ async function openPost(event: MouseEvent, index: number, position: number) {
       <ul v-if="visits[index].search" class="visit-head">
         <RecentSearch class="visit-row" timeline :check-id="checkId(index)" :search="visits[index].search!" :now="now.getTime()"
           :editing :busy :selected="false"
-          @pin="$emit('pin', visits[index].search!)" @remove="$emit('removeSearch', visits[index].search!.id)">
+          @pin="$emit('pin', visits[index].search!)" @remove="$emit('removeVisit', items[index].key)">
           <template #lead><span class="list-meta"><time :datetime="visits[index].at">{{ items[index].time }}</time></span></template>
           <template #end>
             <input :id="checkId(index)" type="checkbox" :checked="selected.has(items[index].key)" :disabled="busy"

@@ -101,7 +101,8 @@ while clearing a kind includes entries beyond the latest 50. POST
 /activity/remove only affects the signed-in account's history. Keep pins,
 albums, favorites and the synced library separate. Search actions in both
 Timeline and Searches are a PopMenu (a sheet on the phone, also opened by a
-sideways swipe on the row) with pin, Edit search and remove.
+sideways swipe on the row) with pin, Edit search and remove. In Timeline,
+remove acts on that visit; in Searches it removes the search from every visit.
 
 Undo is available for ten seconds. POST /activity/undo consumes a one-use
 token scoped to the account. The process keeps only its latest snapshot

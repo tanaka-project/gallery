@@ -9,7 +9,8 @@ import { Mode, useUiStore } from '@/stores/ui'
 
 const props = defineProps<{
   /** A visit's head in the timeline: the time leads, the visit's own
-      checkbox (checkId) replaces the search's, and the stamp is left out. */
+      checkbox (checkId) replaces the search's, the stamp is left out, and
+      remove acts on the visit rather than the search everywhere. */
   timeline?: boolean
   checkId?: string
   search: Activity['searches'][number]
@@ -107,7 +108,7 @@ function swipe(event: TouchEvent) {
         </button>
         <button type="button" class="list-row pop-menu-item danger" role="menuitem" tabindex="-1" :disabled="busy" @click="emit('remove')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7" /></svg>
-          Remove from history
+          {{ timeline ? 'Remove visit' : 'Remove from history' }}
         </button>
       </PopMenu>
       <slot v-else name="end" />

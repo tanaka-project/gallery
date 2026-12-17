@@ -384,7 +384,7 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
     <div v-if="activity" class="recents">
       <section v-if="section === 'Timeline'">
         <RecentTimeline :visits :posts :now :editing :busy :selected="selectedVisits" @select="toggleVisit"
-          @pin="pin => change({ pin })" @remove-search="id => confirmRemoval({ ids: [id] })" />
+          @pin="pin => change({ pin })" @remove-visit="visit => confirmRemoval({ visits: [visit] })" />
         <p v-if="paging" class="loading-state" role="status"><Loader /> Loading visits…</p>
         <div v-else-if="more" class="loading-state"><button class="button" @click="refreshVisits(true)">Load earlier visits</button></div>
         <p v-else-if="!visits.length && !error" class="notice">New visits will appear here.</p>
