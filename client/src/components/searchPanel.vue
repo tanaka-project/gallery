@@ -526,11 +526,10 @@ function openWiki(tag: ListTag, from?: HTMLElement | null) {
 }
 
 // On a touch screen a long press on a row offers what a pointer finds on
-// hover: add, exclude, and the wiki. The row shows it is held, and the menu
-// opens on release: opened under the finger, the release would count as a
-// press outside it and dismiss it at once.
+// hover: add, exclude, and the wiki, in a sheet over a scrim. The sheet
+// opens while the finger still holds the row; its release lands on the
+// scrim and leaves it open.
 const pressed = ref<ListTag>()
-const holding = ref<string>()
 const holdTrigger = ref<HTMLButtonElement>()
 let holdTimer = 0
 let holdStart: [number, number] | undefined
@@ -545,25 +544,16 @@ function holdDown(event: PointerEvent, tag: ListTag) {
     holdFired = true
     getSelection()?.removeAllRanges()
     pressed.value = tag
-    holding.value = tag.name
     navigator.vibrate?.(10)
+    void nextTick(() => holdTrigger.value?.click())
   }, 500)
 }
 function holdMove(event: PointerEvent) {
   if (holdStart && Math.hypot(event.clientX - holdStart[0], event.clientY - holdStart[1]) > 8) holdCancel()
 }
-function holdUp() {
-  clearTimeout(holdTimer)
-  holdStart = undefined
-  if (!holding.value) return
-  holding.value = undefined
-  // After this release has been handled, so it cannot dismiss the menu.
-  setTimeout(() => holdTrigger.value?.click())
-}
 function holdCancel() {
   clearTimeout(holdTimer)
   holdStart = undefined
-  holding.value = undefined
 }
 /** A row's tap, unless it ended a long press. */
 function rowClick(tag: ListTag) {
@@ -1139,7 +1129,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
                   :data-index="entry.index"
                   type="button"
                   class="list-row sp-row"
-                  :class="[`tag-${entry.tag.category}`, { 'is-held': holding === entry.tag.name }]"
+                  :class="`tag-${entry.tag.category}`"
                   role="option"
                   tabindex="-1"
                   :aria-selected="entry.index === active"
@@ -1148,7 +1138,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
                   @click="rowClick(entry.tag)"
                   @pointerdown="holdDown($event, entry.tag)"
                   @pointermove="holdMove"
-                  @pointerup="holdUp"
+                  @pointerup="holdCancel"
                   @pointercancel="holdCancel"
                   @contextmenu="$event.pointerType !== 'mouse' && $event.preventDefault()"
                 >
@@ -1727,7 +1717,6 @@ html.reduce-motion .tag-input.is-stale {
 /* A long press offers the row's actions: no text selection or callout,
    which would take the touch and close the menu. */
 .sp-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.sp-row.is-held { background: var(--layer-hover); scale: 0.98; transition: scale var(--dur-snap) var(--ease-out-soft); }
 
 .sp-past { flex-direction: column; align-items: stretch; gap: 0; color: inherit; }
 .sp-past-terms { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); }

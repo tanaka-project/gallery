@@ -7,7 +7,8 @@ import { cssEase, growFrom, popoverLeave, springEnter, stopMotion } from '@/modu
 // menus). A popover in the top layer, so it light-dismisses and a second
 // press on the trigger closes it; anchored under the trigger and flipped
 // above it near the window's bottom; on the phone (sheet) a card from the
-// bottom edge. Items are buttons with role menuitem or menuitemradio and
+// bottom edge over a scrim that dims the page and closes it, rather than a
+// click outside, which would also press what lies under it. Items are buttons with role menuitem or menuitemradio and
 // the .pop-menu-item class; .pop-menu-label heads a group.
 //
 // The trigger comes through its slot, bound to the menu by id:
@@ -58,7 +59,7 @@ function beforeToggle(event: Event) {
     // Focus inside goes back to the trigger; focus that moved elsewhere
     // (a click outside) stays where it went.
     if (element.contains(document.activeElement)) trigger()?.focus({ preventScroll: true })
-    popoverLeave(element, props.sheet && !reduceMotion() ? { translate: '0 100%' } : undefined)
+    popoverLeave(element, props.sheet && !reduceMotion() ? { opacity: 0, translate: '0 30%' } : undefined)
     return
   }
   setAbove(element, false)
@@ -102,7 +103,8 @@ function toggled(event: Event) {
   element.style.opacity = ''
   if (!noMotion()) {
     if (props.sheet) {
-      if (!reduceMotion()) element.animate({ translate: ['0 100%', '0 0'] }, { duration: 280, easing: cssEase('--ease-out-soft') })
+      element.animate({ opacity: [0, 1] }, { duration: 280, easing: cssEase('--ease-out-soft') })
+      if (!reduceMotion()) element.querySelector('.pop-menu-card')?.animate({ translate: ['0 100%', '0 0'] }, { duration: 280, easing: cssEase('--ease-out-soft') })
     } else {
       growFrom(element, trigger())
       springEnter(element, () => {})
@@ -110,6 +112,20 @@ function toggled(event: Event) {
   }
   emit('open')
   void nextTick(() => (menu.value?.querySelector<HTMLElement>('[aria-checked="true"]') ?? items()[0])?.focus())
+}
+
+// The sheet is a manual popover that covers the window: the scrim around
+// its card. A tap outside the card lands on the scrim and closes it without
+// pressing what is under it, and a press that began before it opened (a
+// long press) does not close it on release: only a press on the scrim does.
+let pressedScrim = false
+function scrimDown(event: PointerEvent) {
+  pressedScrim = props.sheet && event.target === menu.value
+}
+function clicked(event: MouseEvent) {
+  if ((event.target as HTMLElement).closest('[role=menuitem], [role=menuitemradio]')) return close()
+  if (pressedScrim && event.target === menu.value) close()
+  pressedScrim = false
 }
 
 function keydown(event: KeyboardEvent) {
@@ -137,7 +153,7 @@ defineExpose({ close })
     <div
       :id="id"
       ref="menu"
-      popover="auto"
+      :popover="sheet ? 'manual' : 'auto'"
       class="pop-menu glass-rim"
       :class="{ 'pop-menu-sheet': sheet, 'pop-menu-end': align === 'end', 'pop-menu-hang': hang, 'pop-menu-above': above }"
       role="menu"
@@ -146,9 +162,11 @@ defineExpose({ close })
       @beforetoggle="beforeToggle"
       @toggle="toggled"
       @keydown="keydown"
-      @click="($event.target as HTMLElement).closest('[role=menuitem], [role=menuitemradio]') && close()"
+      @pointerdown="scrimDown"
+      @click="clicked"
     >
-      <slot :close="close" />
+      <div v-if="sheet" class="pop-menu-card"><slot :close="close" /></div>
+      <slot v-else :close="close" />
     </div>
   </span>
 </template>
@@ -217,14 +235,35 @@ defineExpose({ close })
 /* The phone: a card from the bottom edge, with taller rows. */
 .pop-menu-sheet {
   position: fixed;
-  inset: auto 0 0;
+  inset: 0;
   width: 100%;
+  height: 100%;
   max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+  /* The scrim: the page dims toward the card. */
+  background: linear-gradient(to top, hsl(var(--compl-background) / 70%), hsl(var(--compl-background) / 30%) 55%, hsl(var(--compl-background) / 0%));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.pop-menu-sheet:popover-open { display: flex; flex-direction: column; justify-content: flex-end; }
+/* No rim on the scrim; the card is the sheet. */
+.pop-menu-sheet.glass-rim::after { content: none; }
+.pop-menu-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
   max-height: 70dvh;
   box-sizing: border-box;
   padding: var(--space-3) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
   border-radius: var(--radius-m) var(--radius-m) 0 0;
   background: hsl(var(--surface-raised));
+  box-shadow: var(--popout-shadow);
 }
 .pop-menu-sheet .pop-menu-item { min-height: var(--size-l); }
 </style>

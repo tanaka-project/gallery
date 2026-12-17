@@ -161,6 +161,24 @@ One family, Sora (variable, 400–800). Nine roles:
   size so the glyph follows. Tile actions use their own larger ratio.
   Components do not override glyph sizes. The hand-drawn icons in
   `client/src/icons` stay as drawn.
+- **Open: one glyph system.** The rule above holds only for the
+  hand-drawn icons (`Icon`). `TagGlyph` (the tag tools' and the wiki's
+  search, wiki, info, add and exclude) sets itself to 1em, about twenty
+  components draw their own inline SVG (the pin in Recents, history in the
+  search field), and components override sizes anyway (the wiki card's
+  button font size, and the 1em on its favorites icon that makes the star
+  match TagGlyph). To do, as its own task:
+  1. List every glyph by source and context, and measure its optical size
+     (how much of the box the drawing fills: a circle fills more than a
+     star), on desktop and on the phone, side by side in `/kitchen/controls`.
+  2. Decide whether TagGlyph and the inline SVGs follow the 1.25em ratio,
+     redrawing their outlines to the hand-drawn icons' optical size, or
+     whether a second ratio is written here with where it applies.
+  3. Move the inline SVGs into TagGlyph or a sibling component, so a glyph
+     has one source and the button's rule sizes it.
+  4. Remove the per-component overrides, the wiki's included, and check
+     each control's glyph against its neighbours. The hand-drawn icons stay
+     as drawn; only their box may change.
 
 ### Radii
 
@@ -366,6 +384,11 @@ Which control fits which job. All are **D** unless marked **R**.
     measures it, since Safari 26 never flips on a scrolling page.
   - On the phone (`sheet`): a card from the bottom edge, full width, with
     tall rows and the safe area below them; it slides up and back down.
+    It opens over a scrim that dims the page toward the card (a gradient
+    clearing upward). A tap on the scrim closes it and presses nothing under
+    it, so the sheet is a manual popover with no light dismiss: a press that
+    began before it opened (a long press on a row) leaves it open on
+    release. Escape and choosing an item close it as before.
   - Motion: the popout motion above (grows from the point that opened it,
     leaves through `popoverLeave`).
   - Older popouts (galleryOptions, gallerySidebar) toggle with `v-if` or
