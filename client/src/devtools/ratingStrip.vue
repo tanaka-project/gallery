@@ -8,7 +8,7 @@ import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
 // never have to fit inside a toggle and no list needs to fold out.
 // - include: the search keeps or leaves out a rating; one always stays in.
 // - blur: previews of a rating are blurred, drawn as in the header pill.
-const props = defineProps<{ kind: 'include' | 'blur'; labelledby?: string; note?: string }>()
+const props = defineProps<{ kind: 'include' | 'blur'; labelledby?: string; note?: string; revealed?: boolean }>()
 // include: the ratings in the search. blur: the blurred ratings.
 const model = defineModel<SearchRating[]>({ required: true })
 
@@ -46,7 +46,7 @@ const caption = computed(() => {
 </script>
 
 <template>
-  <div class="rating-strip" :class="`strip-${kind}`">
+  <div class="rating-strip" :class="[`strip-${kind}`, { 'is-revealed': revealed }]">
     <div class="strip-track" role="group" :aria-labelledby="labelledby" @pointerleave="pointed = undefined">
       <button
         v-for="option in ratingOptions"
@@ -165,6 +165,13 @@ const caption = computed(() => {
 
 .strip-caption b {
   color: hsl(var(--neutral-light));
+}
+
+/* Revealed: everything shows for now, so the icons sharpen too and keep
+   only the white of a blurred rating. */
+.strip-blur.is-revealed .is-marked .strip-glyph {
+  filter: none;
+  opacity: 1;
 }
 
 html.reduce-motion .strip-glyph,

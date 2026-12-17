@@ -128,7 +128,7 @@ function columnsOf(count: number) {
                 ><Icon :name="`rating-${option.value}`" size="1.2rem" /></span>
               </span>
               <span class="ak-again">
-                <kbd v-for="cap in revealCaps" :key="cap" class="key-s">{{ cap }}</kbd>
+                <kbd v-for="cap in revealCaps" :key="cap">{{ cap }}</kbd>
                 {{ revealCaps.length ? 'Blur again' : 'Unblurred' }}
               </span>
             </span>
@@ -154,12 +154,12 @@ function columnsOf(count: number) {
                 </div>
                 <div class="ak-blur">
                   <span :id="`${id}-blur`" class="ak-title">Blur</span>
-                  <RatingStrip v-model="blurred" kind="blur" :labelledby="`${id}-blur`"
+                  <RatingStrip v-model="blurred" kind="blur" :revealed="revealBlurred" :labelledby="`${id}-blur`"
                     :note="revealBlurred && blurred.length ? 'Showing everything for now' : undefined" />
                   <button type="button" class="button button-quiet button-s ak-reveal"
                     :disabled="!blurred.length" @click="revealBlurred = !revealBlurred">
                     {{ revealBlurred ? 'Blur again' : 'Unblur all for now' }}
-                    <kbd v-for="cap in revealCaps" :key="cap" class="key-s">{{ cap }}</kbd>
+                    <kbd v-for="cap in revealCaps" :key="cap">{{ cap }}</kbd>
                   </button>
                 </div>
                 <div class="ak-row">
@@ -235,7 +235,7 @@ function columnsOf(count: number) {
               </div>
               <div class="ak-blur">
                 <span :id="`${id}-mblur`" class="ak-title">Blur</span>
-                <RatingStrip v-model="blurred" kind="blur" :labelledby="`${id}-mblur`"
+                <RatingStrip v-model="blurred" kind="blur" :revealed="revealBlurred" :labelledby="`${id}-mblur`"
                   :note="revealBlurred && blurred.length ? 'Showing everything for now' : undefined" />
                 <button type="button" class="button button-quiet button-s ak-reveal" :disabled="!blurred.length" @click="revealBlurred = !revealBlurred">
                   {{ revealBlurred ? 'Blur again' : 'Unblur all for now' }}
@@ -399,8 +399,14 @@ function columnsOf(count: number) {
   gap: 0.3rem;
   white-space: nowrap;
   font-size: var(--type-control-s);
+  color: hsl(var(--primary-light));
   opacity: 0;
   translate: 0 0.3rem;
+}
+
+.ak-again kbd {
+  background: hsl(var(--primary-light) / 16%);
+  box-shadow: inset 0 -1px hsl(var(--primary-light) / 30%);
 }
 
 .is-revealing .ak-ratings {
