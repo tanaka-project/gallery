@@ -21,6 +21,7 @@ import clearIcon from '@/assets/search/clear.svg'
 import removeIcon from '@/assets/search/remove.svg'
 import tagIcon from '@/assets/search/tag.svg'
 import criteriaIcon from '@/assets/search/criteria.svg'
+import TagWiki from '@/components/tagWiki.vue'
 
 // The search panel (docs/technical/navigation.md, Search panel): the scope as
 // its title, the field, the chosen tags, then one region that lists the tags
@@ -508,6 +509,58 @@ function applyMetatag(option: { criterion?: Criterion; order?: string }) {
   void nextTick(() => reveal(criteriaList.value, criteriaList.value?.querySelector(`[data-criterion="${criterion.id}"]`)))
 }
 
+// --- A tag's wiki ---------------------------------------------------------------
+
+// Read from the scope's board; for All boards or saved posts, from the one
+// board chosen, else the default board.
+const wiki = ref<InstanceType<typeof TagWiki>>()
+const wikiBoard = computed(() => {
+  if (!inSaved.value && scopeId.value !== everywhereId) return resolveBoard(scopeId.value)
+  const chosen = criteria.value.find((criterion) => criterion.id === 'board')?.value
+  return resolveBoard(chosen?.length === 1 ? chosen[0] : defaultBoard.value?.key)
+})
+const rowOf = (tag: ListTag) => list.value?.querySelector<HTMLElement>(`[data-index="${options.value.indexOf(tag)}"]`)
+function openWiki(tag: ListTag, from?: HTMLElement | null) {
+  const anchor = from ?? rowOf(tag)
+  if (anchor && wikiBoard.value) void wiki.value?.show(tag.name, tag.category, anchor)
+}
+
+// On a touch screen a long press on a row offers what a pointer finds on
+// hover: add, exclude, and the wiki.
+const pressed = ref<ListTag>()
+const holdTrigger = ref<HTMLButtonElement>()
+let holdTimer = 0
+let holdStart: [number, number] | undefined
+let holdFired = false
+function holdDown(event: PointerEvent, tag: ListTag) {
+  if (event.pointerType === 'mouse') return
+  holdFired = false
+  holdStart = [event.clientX, event.clientY]
+  clearTimeout(holdTimer)
+  holdTimer = window.setTimeout(() => {
+    holdFired = true
+    getSelection()?.removeAllRanges()
+    pressed.value = tag
+    navigator.vibrate?.(10)
+    void nextTick(() => holdTrigger.value?.click())
+  }, 500)
+}
+function holdMove(event: PointerEvent) {
+  if (holdStart && Math.hypot(event.clientX - holdStart[0], event.clientY - holdStart[1]) > 8) holdCancel()
+}
+function holdCancel() {
+  clearTimeout(holdTimer)
+  holdStart = undefined
+}
+/** A row's tap, unless it ended a long press. */
+function rowClick(tag: ListTag) {
+  if (holdFired) {
+    holdFired = false
+    return
+  }
+  addTag(tag.name)
+}
+
 // --- Running the search -----------------------------------------------------
 
 const isOwnFavorites = (term: string) => /^(ord)?fav:me$/i.test(term)
@@ -658,6 +711,9 @@ function keydown(event: KeyboardEvent) {
   } else if (event.key === back.value && mode.value === 'history') {
     event.preventDefault()
     openHistory(false)
+  } else if (event.key === 'ArrowRight' && active.value >= 0 && field.value?.selectionStart === input.value.length && options.value[active.value] && 'category' in options.value[active.value]) {
+    event.preventDefault()
+    openWiki(options.value[active.value] as ListTag)
   } else if ((event.key === 'Escape' || event.key === 'Tab') && historyOpen.value) {
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -1076,12 +1132,26 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
                   :aria-selected="entry.index === active"
                   :style="flying === entry.tag.name ? { viewTransitionName: 'sp-fly' } : undefined"
                   @mousedown.prevent
-                  @click="addTag(entry.tag.name)"
+                  @click="rowClick(entry.tag)"
+                  @pointerdown="holdDown($event, entry.tag)"
+                  @pointermove="holdMove"
+                  @pointerup="holdCancel"
+                  @pointercancel="holdCancel"
+                  @contextmenu="$event.pointerType !== 'mouse' && $event.preventDefault()"
                 >
                   <span class="sp-name">{{ displayTag(entry.tag.name) }}</span>
                   <span v-if="entry.tag.count !== undefined" class="sp-count" :title="countTitle(entry.tag)">{{ countLabel(entry.tag) }}</span>
                 </button>
                 <span class="button-group sp-tools" aria-hidden="true">
+                  <button
+                    v-if="wikiBoard"
+                    type="button"
+                    class="button button-quiet button-icon button-xs"
+                    tabindex="-1"
+                    :data-tip="entry.tag.category === 'artist' ? 'Artist' : 'Wiki'"
+                    @mousedown.prevent
+                    @click="openWiki(entry.tag, ($event.currentTarget as HTMLElement).closest<HTMLElement>('.sp-row-wrap'))"
+                  ><TagGlyph :name="entry.tag.category === 'artist' ? 'info' : 'wiki'" /></button>
                   <button type="button" class="button button-quiet button-icon button-xs" tabindex="-1" data-tip="Add" @mousedown.prevent @click="addTag(entry.tag.name, false)"><TagGlyph name="add" /></button>
                   <button type="button" class="button button-quiet button-icon button-xs" tabindex="-1" data-tip="Exclude" @mousedown.prevent @click="addTag(entry.tag.name, true)"><TagGlyph name="exclude" /></button>
                 </span>
@@ -1189,6 +1259,22 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </PopMenu>
       </div>
     </div>
+
+    <!-- A long press on a row: its actions, as a sheet. -->
+    <PopMenu v-if="mobile" :label="pressed ? displayTag(pressed.name) : 'Tag'" sheet>
+      <template #trigger="{ id: menuId }">
+        <button ref="holdTrigger" type="button" class="visually-hidden" tabindex="-1" aria-hidden="true" :popovertarget="menuId" />
+      </template>
+      <template v-if="pressed">
+        <p class="tag-category-title pop-menu-label" :class="`tag-${pressed.category}`" aria-hidden="true">{{ displayTag(pressed.name) }}</p>
+        <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="addTag(pressed.name, false)"><TagGlyph name="add" /> Add</button>
+        <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="addTag(pressed.name, true)"><TagGlyph name="exclude" /> Exclude</button>
+        <button v-if="wikiBoard" type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="openWiki(pressed, holdTrigger)">
+          <TagGlyph :name="pressed.category === 'artist' ? 'info' : 'wiki'" /> {{ pressed.category === 'artist' ? 'Artist' : 'Wiki' }}
+        </button>
+      </template>
+    </PopMenu>
+    <TagWiki ref="wiki" :board="wikiBoard" :board-key="wikiBoard?.key ?? ''" />
   </form>
 </template>
 
@@ -1599,12 +1685,15 @@ html.reduce-motion .tag-input.is-stale {
 
 /* Add and exclude on hover, where a pointer can aim; a tap adds, and the
    field's exclude toggle turns a tap into excluding. */
+/* Inset alike on every side, with the row's corner less the inset. */
 .sp-tools {
+  --tools-inset: var(--space-1);
   position: absolute;
-  inset-block: 0;
-  inset-inline-end: var(--space-1);
+  inset-block: var(--tools-inset);
+  inset-inline-end: var(--tools-inset);
   display: flex;
-  align-items: center;
+  align-items: stretch;
+  border-radius: calc(var(--radius-m) - var(--space-2) - var(--tools-inset));
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-snap) var(--ease-out-soft);
@@ -1613,7 +1702,18 @@ html.reduce-motion .tag-input.is-stale {
   .sp-row-wrap:hover .sp-tools { opacity: 1; pointer-events: auto; }
   .sp-row-wrap:hover .sp-count { opacity: 0; }
 }
-.sp-tools .button { color: hsl(var(--neutral-light)); }
+.sp-tools .button {
+  min-height: 0;
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: inherit;
+  color: hsl(var(--neutral-light));
+}
+.sp-tools .button::before { border-radius: inherit; }
+/* A long press offers the row's actions: no text selection or callout,
+   which would take the touch and close the menu. */
+.sp-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
 .sp-past { flex-direction: column; align-items: stretch; gap: 0; color: inherit; }
 .sp-past-terms { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); }

@@ -104,7 +104,8 @@ One family, Sora (variable, 400–800). Nine roles:
   down, the add and exclude tools of a tag). Markup: `.button-group`
   around `.button`s; the group takes the hover layer and the spotlight as
   one pill, a button keeps only its own states, and hit areas grow only
-  up and down so neighbours never overlap.
+  up and down so neighbours never overlap. In a row that shows its own shape the
+  group takes the row's corner instead of a pill (Radii).
   Filled buttons (tonal, glass) are always spaced by the scale, at least
   `--space-1` (previous and next in post navigation, the wiki footer).
 - **R** Different kinds of control side by side keep a gap from the scale:
@@ -181,6 +182,12 @@ One family, Sora (variable, 400–800). Nine roles:
     follows the text alignment rule below and clears the curve that way;
   - anything farther from the corner than its radius: the container keeps
     its level's radius and nothing needs to be concentric.
+- **R** A row with a shape of its own (a fill, a hover or active highlight,
+  the spotlight) is such a container for the controls at its edge: they sit
+  inset evenly on every side and take the row's radius less that inset,
+  instead of a pill (a list row's add, exclude and wiki tools: the row's
+  `calc(--radius-m - --space-2)` less `--space-1`). A row that never shows
+  its shape draws no corner to match, so its controls stay full pills.
 
 ### Surfaces
 
