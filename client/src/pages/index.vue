@@ -23,7 +23,7 @@ import { recordActivity, savedSearch } from '@/modules/activity'
 import { galleryResults, rememberPostCategories } from '@/modules/galleryResults'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
 import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition, useAppearanceControl } from '@/modules/galleryLayout'
-import { boardSearch, searchOrder } from '@/modules/searchQuery'
+import { boardSearch, rememberRatings, searchOrder } from '@/modules/searchQuery'
 import { useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
 
@@ -59,6 +59,8 @@ watch(() => route.query.board, async (key) => {
 }, { immediate: true })
 // Sort and size are metatags in the tags; older links still name them apart.
 const search = computed(() => boardSearch(route.query))
+// With Remember on, the ratings of every board search become the default.
+watch(() => route.name === 'posts' && search.value.filters.ratings, (ratings) => { if (ratings !== false) rememberRatings(ratings) }, { immediate: true })
 const tags = computed(() => search.value.terms)
 const filters = computed(() => search.value.filters)
 const activitySearch = computed(() => savedSearch(route.query))

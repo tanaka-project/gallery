@@ -43,7 +43,9 @@ export function savedSearch(query: Record<string, unknown>): SavedSearch | undef
   if (!board || (board !== everywhereId && !validBoardKey(board))) return
   const { terms, filters } = boardSearch(query)
   const tags = terms.join(' ')
-  return { kind: 'search', board, tags: tags || undefined, rating: filters.ratings?.join(',') }
+  // Every rating is written out: a record without one means the default.
+  const rating = (filters.ratings ?? ratingOptions.map((option) => option.value)).join(',')
+  return { kind: 'search', board, tags: tags || undefined, rating }
 }
 
 /**

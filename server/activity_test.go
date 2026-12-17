@@ -9,7 +9,7 @@ func TestCanonicalRating(t *testing.T) {
 	}{
 		{"", "", true},
 		{"explicit,safe", "safe,explicit", true},
-		{"safe,sensitive,questionable,explicit", "", true},
+		{"explicit,questionable,sensitive,safe", "safe,sensitive,questionable,explicit", true},
 		{"safe,safe", "", false},
 		{"general", "", false},
 		{"safe,", "", false},

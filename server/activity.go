@@ -130,8 +130,9 @@ func decodeActivity(r *web.Request) (activityItem, *bool, bool) {
 
 var ratingOrder = []string{"safe", "sensitive", "questionable", "explicit"}
 
-// canonicalRating orders a comma-separated rating filter. Every rating, like
-// none, means no filter and is stored empty.
+// canonicalRating orders a comma-separated rating filter. An empty filter
+// means the reader's default ratings, so every rating is kept as a list;
+// records from before stored it empty and now read as the default.
 func canonicalRating(value string) (string, bool) {
 	if value == "" {
 		return "", true
@@ -148,9 +149,6 @@ func canonicalRating(value string) (string, bool) {
 	}
 	if len(allowed) != len(requested) {
 		return "", false
-	}
-	if len(allowed) == len(ratingOrder) {
-		return "", true
 	}
 	return strings.Join(allowed, ","), true
 }

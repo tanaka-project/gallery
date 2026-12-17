@@ -99,7 +99,7 @@ const criteria = ref<Criterion[]>([])
 /** The board order (order:score), or '' for newest. */
 const order = ref('')
 const favoriteSort = ref<FavoriteSort>('newest')
-const ratings = ref<SearchRating[]>([...defaultRatings])
+const ratings = ref<SearchRating[]>([...defaultRatings.value])
 
 interface Draft { scope: string; terms: string[]; criteria: Criterion[]; order: string; favoriteSort: FavoriteSort; ratings: SearchRating[] }
 
@@ -180,8 +180,8 @@ function chooseScope(item: Scope) {
   void morph(() => {
     // Favorites show every rating by default, boards General and Sensitive;
     // a choice of the user's own stays.
-    if (isSavedKind(item.kind) && !isSavedKind(before.kind) && sameRatings(ratings.value, defaultRatings)) ratings.value = [...allRatings]
-    if (!isSavedKind(item.kind) && isSavedKind(before.kind) && sameRatings(ratings.value, allRatings)) ratings.value = [...defaultRatings]
+    if (isSavedKind(item.kind) && !isSavedKind(before.kind) && sameRatings(ratings.value, defaultRatings.value)) ratings.value = [...allRatings]
+    if (!isSavedKind(item.kind) && isSavedKind(before.kind) && sameRatings(ratings.value, allRatings)) ratings.value = [...defaultRatings.value]
     scopeId.value = item.id
     const ids = criteriaFor(item.kind).map((def) => def.id)
     criteria.value = criteria.value.filter((criterion) => ids.includes(criterion.id))
@@ -358,7 +358,7 @@ watch(() => [auth.user?.id, uiState.historyVersion], () => { history.value = [] 
 function pastParts(search: SavedSearch) {
   const parts = searchParts(search)
   const ratingsShown = boardSearch({ ...search }).filters.ratings
-  const extras = ratingsShown && !sameRatings(ratingsShown, defaultRatings)
+  const extras = ratingsShown && !sameRatings(ratingsShown, defaultRatings.value)
     ? [ratingsShown.map((rating) => ratingOptions.find((option) => option.value === rating)?.label).join(' or ')] : []
   return { tags: parts.tags, details: [boardLabel(search.board), ...parts.details, ...extras].join(' · ') }
 }
@@ -585,7 +585,7 @@ function destination(): RouteLocationRaw | undefined {
     }
   }
   if (inFavorites.value || own) {
-    const boardDefault = !inFavorites.value && sameRatings(ratings.value, defaultRatings)
+    const boardDefault = !inFavorites.value && sameRatings(ratings.value, defaultRatings.value)
     return {
       name: 'favorites',
       query: favoriteSearchQuery({
@@ -835,7 +835,7 @@ const addGroups = computed(() => {
   }
   return [...found].map(([label, items]) => ({ label, items }))
 })
-const scopeRatings = computed(() => inSaved.value ? allRatings : defaultRatings)
+const scopeRatings = computed(() => inSaved.value ? allRatings : defaultRatings.value)
 /** Filters that narrow the results beyond the scope's defaults, for the phone's tab. */
 const filterCount = computed(() => criteria.value.filter(isSet).length + (order.value && !inSaved.value ? 1 : 0) +
   (sameRatings(ratings.value, scopeRatings.value) ? 0 : 1))

@@ -130,17 +130,18 @@ deep Moebooru pagination.
 
 ## Ratings and aggregate search
 
-A search whose URL names no `rating` now shows General
-and Sensitive only (`defaultRatings` in `client/src/modules/searchQuery.ts`),
-as Safebooru does. Questionable and Explicit stay off until the criteria turn
-them on. The default is left out of the URL; an explicit list of all four is
-written as `rating=safe,sensitive,questionable,explicit`, because an absent
-parameter now means the default and not every rating. Saved pins and activity
-records without a rating field are read with the new default too, so a search
-saved before this change shows General and Sensitive until it is saved again.
-**Open.** Check on a phone and in Yab on Danbooru: the first search after
-opening Tanaka sends `rating:g,s`, and the criteria show General and Sensitive
-selected.
+A board search whose URL names no `rating` searches the user's default
+ratings (`defaultRatings` in `client/src/modules/searchQuery.ts`). Content &
+filters sets them on this device: General and Sensitive at first, as Safebooru
+shows, any fixed choice, or with Remember on the ratings of the last board
+search. The default is left out of the URL, so the gallery link, a tag's link
+and Home keep the user's ratings, and a shared link shows its reader theirs.
+Every other choice is written out, all four included. Pins and recent searches
+name every rating they allow; the server kept all four as an empty field
+before, and such records, like ones from before ratings existed, read as the
+default. Favorites and albums start with every rating.
+**Open.** Check on a phone: with Remember on, a rating changed in the panel
+survives the gallery link and a tag link from a post.
 
 Sort, width, height and the panel's other criteria are board metatags kept
 in `tags` (`order:score`, `width:>=1920`, `ratio:>1`, `age:<1w`), so links,

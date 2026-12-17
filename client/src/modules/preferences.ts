@@ -12,14 +12,14 @@ function legacyBlur() {
 }
 
 /**
- * Ratings whose thumbnails stay blurred until hovered. The search form sets
- * each rating to off, blurred, or on; off is part of the search itself.
+ * Ratings whose thumbnails stay blurred until hovered, set in the gallery
+ * appearance control. Which ratings a search includes is its own choice.
  */
 export const blurredRatings = useLocalStorage<SearchRating[]>('tanaka-blurred-ratings', legacyBlur() ? ['explicit'] : [])
 
 /**
  * `b` shows the blurred ratings until pressed again, like Danbooru's
- * blacklist toggle. It leaves the saved Off/Blur/On choice alone.
+ * blacklist toggle. It leaves the saved blur choice alone.
  */
 export const revealBlurred = ref(false)
 /** The ratings blurred on screen right now. */
