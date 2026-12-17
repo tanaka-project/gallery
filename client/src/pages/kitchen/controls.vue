@@ -197,7 +197,7 @@ const sections = [
             </div>
           </div>
         </KitchenSpec>
-        <KitchenSpec id="B5" name="Shortcut hint in a button" origin="core" :where="['tagSearch Unblurred']">
+        <KitchenSpec id="B5" name="Shortcut hint in a button" origin="core" :where="['searchPanel']">
           <button type="button" class="button button-quiet button-xs" aria-pressed="true">Unblurred <kbd>B</kbd></button>
         </KitchenSpec>
         <KitchenSpec id="B6" name="Block button" origin="core" :where="['auth submit', 'guest Sign in']">
@@ -219,7 +219,7 @@ const sections = [
         <code>.button-group</code> pill, so two round highlights never touch.
       </p>
       <div class="specs">
-        <KitchenSpec id="I1" name="Quiet, tonal and small" origin="core" :where="['tagWiki back, close', 'postNavigation', 'tagSearch options']">
+        <KitchenSpec id="I1" name="Quiet, tonal and small" origin="core" :where="['tagWiki back, close', 'postNavigation', 'searchPanel criteria']">
           <button type="button" class="button button-quiet button-icon" aria-label="Back"><img :src="backIcon" alt=""></button>
           <button type="button" class="button button-icon button-m" aria-label="Next"><img :src="chevronIcon" alt=""></button>
           <button type="button" class="button button-quiet button-icon button-m" aria-label="Options"><img :src="moreIcon" alt="" class="kc-1rem"></button>
@@ -261,11 +261,11 @@ const sections = [
         Every track is sunk.
       </p>
       <div class="specs">
-        <KitchenSpec id="G1" name="Toggle button and filter chip" origin="core" :where="['pinSearch Pin this search', 'shortcutEditor Modified']">
+        <KitchenSpec id="G1" name="Toggle button and filter chip" origin="core" :where="['searchPanel Pin', 'shortcutEditor Modified']">
           <button type="button" class="button button-m" :aria-pressed="pinned" @click="pinned = !pinned"><Icon name="mode-pin" />Pinned</button>
           <label class="chip chip-check"><input v-model="pinned" type="checkbox"> Modified</label>
         </KitchenSpec>
-        <KitchenSpec id="S1" name="Segmented and PreferenceChoice" origin="component" :where="['preferenceChoice.vue', 'tagSearch sections', 'viewerSettings panels']">
+        <KitchenSpec id="S1" name="Segmented and PreferenceChoice" origin="component" :where="['preferenceChoice.vue', 'searchPanel tabs', 'viewerSettings panels']">
           <div class="kc-column stack">
             <PreferenceChoice v-model="choice" label="Example" :options="(['system', 'on', 'off'] as const)" />
             <div v-thumb class="segmented segmented-s" role="tablist" aria-label="Search">

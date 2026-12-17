@@ -450,23 +450,6 @@ useShortcuts({
 </template>
 
 <style scoped>
-.gallery-column {
-  --panel-top: calc(var(--header-bottom) + var(--header-overhang));
-  --panel-gap: 0.5rem;
-  --panel-full: calc(100dvh - var(--panel-top) - var(--panel-gap));
-  --panel-lift: 0px;
-}
-.gallery-appearance-float {
-  position: sticky;
-  z-index: 2;
-  top: calc(var(--header-bottom) + var(--header-overhang) + var(--space-2));
-  display: flex;
-  justify-content: flex-end;
-  height: 0;
-  padding-inline-end: var(--space-2);
-  pointer-events: none;
-}
-.gallery-appearance-float > * { pointer-events: auto; }
 .earlier-button {
   position: absolute;
   z-index: 1;

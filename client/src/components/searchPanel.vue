@@ -4,7 +4,7 @@ import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type R
 import { boardLabel, loadActivity, savedSearch, searchKey, searchLink, searchParts, type SavedSearch } from '@/modules/activity'
 import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
 import { favoriteSearchFrom, favoriteSearchQuery, favoritesScope, favoriteSortOptions, suggestFavoriteTags, type FavoriteSort } from '@/modules/favoriteSearch'
-import { galleryResults, resultTags } from '@/modules/galleryResults'
+import { favoriteResults, galleryResults, resultTags } from '@/modules/galleryResults'
 import { focusResults } from '@/modules/galleryNavigation'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
@@ -249,7 +249,9 @@ function categoryKey(category: number): TagCategoryKey {
   return tagCategories.find((item) => item.id === category)?.key ?? 'general'
 }
 
-// The tags in the gallery's results, with board-wide counts on one Danbooru board.
+// The tags in the gallery's results, with board-wide counts on one Danbooru
+// board; on Favorites, the most common tags among the favorites found.
+const facetsShown = computed(() => inFavorites.value && route.name === 'favorites' ? favoriteResults.value?.facets : undefined)
 const resultsShown = computed(() => {
   const results = galleryResults.value
   return results && (route.name === 'posts' || route.name === 'post') && !inFavorites.value ? results : undefined
@@ -266,7 +268,10 @@ const resultGroups = computed(() => (['character', 'copyright', 'artist', 'gener
   .map((key) => ({
     key,
     label: groupLabels[key],
-    tags: listedTags.value.filter((tag) => tag.category === key).slice(0, limits[key])
+    tags: facetsShown.value
+      ? facetsShown.value[key].filter((facet) => !terms.value.some((term) => tagName(term) === facet.tag)).slice(0, limits[key])
+        .map((facet): ListTag => ({ name: facet.tag, category: key, count: facet.count }))
+      : listedTags.value.filter((tag) => tag.category === key).slice(0, limits[key])
       .map((tag): ListTag => ({ name: tag.name, category: tag.category, count: countBoard.value ? boardCounts.value.get(tag.name) : undefined }))
   }))
   .filter((group) => group.tags.length))

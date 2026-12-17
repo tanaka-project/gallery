@@ -1,5 +1,6 @@
 import { shallowRef } from 'vue'
 import type { Post } from '@/modules/safebooru'
+import type { FavoriteFacets } from '@/modules/favoriteSearch'
 import { rememberTagCategory, tagCategories, type TagCategoryKey } from '@/modules/tagCategories'
 
 /**
@@ -8,6 +9,12 @@ import { rememberTagCategory, tagCategories, type TagCategoryKey } from '@/modul
  * the panel over the post still lists them.
  */
 export const galleryResults = shallowRef<{ board: string; key: string; posts: Post[] }>()
+
+/**
+ * The tags most common among the favorites the Favorites page shows, as the
+ * server counts them over the whole result, for the same list.
+ */
+export const favoriteResults = shallowRef<{ key: string; facets: FavoriteFacets }>()
 
 export interface ResultTag {
   name: string

@@ -10,8 +10,10 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { computed, onActivated, onDeactivated, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, inject, onActivated, onDeactivated, ref, watch } from 'vue'
+import { isMobileKey } from '@/types/symbols'
+import { favoriteResults } from '@/modules/galleryResults'
+import { useRoute } from 'vue-router'
 import type { AlbumItem } from '@/modules/albums'
 import { syncRecentFavorites } from '@/modules/boardAccounts'
 import { boards } from '@/modules/boards'
@@ -21,15 +23,14 @@ import { favoritesList, mirror } from '@/modules/accountMirror'
 import { storedPosts } from '@/modules/postCache'
 import { rememberTagCategory } from '@/modules/tagCategories'
 import {
-  favoriteSearchFrom, favoriteSearchQuery, indexSavedPosts, isFiltered, matchesOnDevice, searchFavorites, tagIndex,
-  type FavoriteFacets, type FavoriteSearch, type FavoriteSearchResult
+  favoriteSearchFrom, favoriteSearchQuery, indexSavedPosts, isFiltered, matchesOnDevice, searchFavorites, tagIndex
 } from '@/modules/favoriteSearch'
 import { vaultState } from '@/modules/vault'
 
 defineOptions({ name: 'FavoritesGallery' })
 
 const route = useRoute()
-const router = useRouter()
+const mobile = inject(isMobileKey)
 // The page stays alive while a post from it is open; its search follows the
 // address only while the address is its own.
 const query = ref(route.query)
@@ -40,8 +41,6 @@ const searchKey = computed(() => JSON.stringify(favoriteSearchQuery(search.value
 const items = ref<AlbumItem[]>()
 // The grid starts over at the top when another search's list arrives.
 const itemsKey = ref('')
-const facets = ref<FavoriteFacets>()
-const boardCounts = ref<FavoriteSearchResult['boards']>([])
 const error = ref('')
 // Nothing saved on this device yet, and the server is out of reach.
 const waiting = ref(false)
@@ -67,8 +66,7 @@ async function load() {
     onDevice.value = false
     itemsKey.value = searchKey.value
     items.value = result.items
-    facets.value = result.facets
-    boardCounts.value = result.boards
+    favoriteResults.value = { key: searchKey.value, facets: result.facets }
     untagged.value = result.waiting
     for (const category of ['artist', 'copyright', 'character', 'general'] as const) {
       const id = { artist: 1, copyright: 3, character: 4, general: 0 }[category]
@@ -84,8 +82,7 @@ async function load() {
 
 async function fromDevice(current: number) {
   const list = favoritesList()
-  facets.value = undefined
-  boardCounts.value = []
+  favoriteResults.value = undefined
   if (filtered.value) {
     const posts = await storedPosts(list)
     if (current !== generation) return
@@ -101,10 +98,6 @@ async function fromDevice(current: number) {
     onDevice.value = false
   }
   waiting.value = !mirror.favoritesComplete && !list.length
-}
-
-function change(next: FavoriteSearch) {
-  void router.push({ name: 'favorites', query: favoriteSearchQuery(next) })
 }
 
 // Loads on the first visit and again on every return, as a favorite may
@@ -136,34 +129,50 @@ watch(
 </script>
 
 <template>
-  <section class="page page-wide">
-    <header class="page-header">
+  <!-- As the gallery: the search panel in a column on the desktop; on the
+       phone the pill opens it. -->
+  <section :class="mobile ? 'page page-wide' : 'gallery'">
+    <header v-if="mobile" class="page-header">
       <div class="page-title-row">
         <h1 class="page-title grad-type">Favorites</h1>
         <GalleryOptions />
       </div>
     </header>
-    <SavedFilters v-if="items && !error" :search="search" :facets="facets" :boards="boardCounts" @change="change" />
-    <UntaggedNotice v-if="(untagged > 0 || (tagIndex.running && tagIndex.favorites > 0)) && !onDevice && items" :count="untagged" kind="favorite" :filtered="filtered" />
-    <p v-if="onDevice" class="notice" role="status">Offline, the search covers only favorites this device has seen recently.</p>
-    <OfflineNotice v-if="waiting" :state="offlineStatus.online ? 'unreachable' : 'offline'">
-      Your favorites will appear when you’re back online.
-      <template v-if="offlineStatus.online" #actions>
+    <template v-else>
+      <h1 class="visually-hidden">Favorites</h1>
+      <aside id="gallery-settings" class="gallery-column" aria-label="Search">
+        <SearchPanel column />
+      </aside>
+    </template>
+    <div class="gallery-results favorites-results">
+      <div v-if="!mobile" class="gallery-appearance-float">
+        <GalleryOptions />
+      </div>
+      <UntaggedNotice v-if="(untagged > 0 || (tagIndex.running && tagIndex.favorites > 0)) && !onDevice && items" :count="untagged" kind="favorite" :filtered="filtered" />
+      <p v-if="onDevice" class="notice" role="status">Offline, the search covers only favorites this device has seen recently.</p>
+      <OfflineNotice v-if="waiting" :state="offlineStatus.online ? 'unreachable' : 'offline'">
+        Your favorites will appear when you’re back online.
+        <template v-if="offlineStatus.online" #actions>
+          <button type="button" class="button button-m" @click="load">Try again</button>
+        </template>
+      </OfflineNotice>
+      <p v-else-if="error" class="notice notice-error" role="alert">
+        {{ error }}
         <button type="button" class="button button-m" @click="load">Try again</button>
-      </template>
-    </OfflineNotice>
-    <p v-else-if="error" class="notice notice-error" role="alert">
-      {{ error }}
-      <button type="button" class="button button-m" @click="load">Try again</button>
-    </p>
-    <AlbumItems
-      v-else-if="items"
-      :key="itemsKey"
-      :items="items"
-      :empty="filtered ? 'Tanaka couldn’t find anything.' : 'Tanaka is still waiting for your first favorite!'"
-    >
-      <template v-if="filtered && search.tags.length > 1" #empty><p>Maybe one fewer tag?</p></template>
-    </AlbumItems>
-    <p v-else class="loading-state loading-state-initial" role="status"><Loader /> Loading favorites…</p>
+      </p>
+      <AlbumItems
+        v-else-if="items"
+        :key="itemsKey"
+        :items="items"
+        :empty="filtered ? 'Tanaka couldn’t find anything.' : 'Tanaka is still waiting for your first favorite!'"
+      >
+        <template v-if="filtered && search.tags.length > 1" #empty><p>Maybe one fewer tag?</p></template>
+      </AlbumItems>
+      <p v-else class="loading-state loading-state-initial" role="status"><Loader /> Loading favorites…</p>
+    </div>
   </section>
 </template>
+
+<style scoped>
+.favorites-results > .notice { margin: 0 0 var(--space-3); }
+</style>
