@@ -24,6 +24,9 @@ func TestProbeOnceRecordsWhatTheBoardSays(t *testing.T) {
 			w.Header().Set("Content-Type", "text/html")
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte("<html>\n  Just a moment...\x00\x01</html>"))
+		case "/banned":
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`<!DOCTYPE html><html><head><title>Access denied | board used Cloudflare to restrict access</title></head><body><h1><span class="cf-error-type">Error</span> <span class="cf-error-code">1020</span></h1></body></html>`))
 		case "/cdn-cgi/trace":
 			_, _ = w.Write([]byte("fl=1\nip=203.0.113.9\ncolo=FRA\nloc=DE\nhttp=http/2\ntls=TLSv1.3\nuag=secret\n"))
 		case "/slow":
@@ -41,8 +44,13 @@ func TestProbeOnceRecordsWhatTheBoardSays(t *testing.T) {
 	}
 	blocked := probeOnce(context.Background(), client, upstream.URL+"/challenge", "agent/1", probeResult{Kind: "api"})
 	if blocked.Status != 403 || blocked.Mitigated != "challenge" || blocked.Ray != "abc-FRA" ||
-		blocked.Snippet != "<html> Just a moment...??</html>" {
+		blocked.Snippet != "<html> Just a moment...??</html>" || blocked.Title != "" || blocked.CFError != "" {
 		t.Fatalf("challenge = %+v", blocked)
+	}
+	banned := probeOnce(context.Background(), client, upstream.URL+"/banned", "agent/1", probeResult{Kind: "api"})
+	if banned.Status != 403 || banned.Mitigated != "" || banned.CFError != "1020" ||
+		banned.Title != "Access denied | board used Cloudflare to restrict access" {
+		t.Fatalf("block page = %+v", banned)
 	}
 	trace := probeOnce(context.Background(), client, upstream.URL+"/cdn-cgi/trace", "agent/1", probeResult{Kind: "trace"})
 	if trace.Seen != "ip=203.0.113.9 colo=FRA loc=DE http=http/2 tls=TLSv1.3" || strings.Contains(trace.Seen, "secret") {

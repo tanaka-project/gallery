@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -60,7 +61,9 @@ type probeResult struct {
 	Millis      int64  `json:"ms"`
 	Error       string `json:"error,omitempty"`
 	Snippet     string `json:"snippet,omitempty"`
-	Seen        string `json:"seen,omitempty"` // what Cloudflare reports about the request
+	Title       string `json:"title,omitempty"`   // <title> of an HTML answer
+	CFError     string `json:"cfError,omitempty"` // Cloudflare's error code, such as 1020
+	Seen        string `json:"seen,omitempty"`    // what Cloudflare reports about the request
 }
 
 // probeClient is the relay's own client, or with h2 the same one allowed to
@@ -108,6 +111,24 @@ func limitText(text string, n int) string {
 	return out.String()
 }
 
+var (
+	pageTitle   = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+	pageCFError = regexp.MustCompile(`(?i)cf-error-code[^>]*>\s*(\d{3,4})\s*<`)
+)
+
+// pageMarks reads what an HTML refusal says about itself: its title and, on
+// Cloudflare's block pages, the error code (1020 is a firewall rule, 1006 to
+// 1008 a banned address, 1010 a banned browser signature, 1015 a rate limit).
+func pageMarks(body string) (title, code string) {
+	if match := pageTitle.FindStringSubmatch(body); match != nil {
+		title = limitText(match[1], 100)
+	}
+	if match := pageCFError.FindStringSubmatch(body); match != nil {
+		code = match[1]
+	}
+	return title, code
+}
+
 // traceSummary keeps the lines of Cloudflare's /cdn-cgi/trace that say what it
 // saw: the address, the data center, the country and the protocols.
 func traceSummary(body string) string {
@@ -144,7 +165,7 @@ func probeOnce(ctx context.Context, client *http.Client, address, agent string, 
 		return result
 	}
 	defer response.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
+	body, _ := io.ReadAll(io.LimitReader(response.Body, 16384))
 	result.Proto = response.Proto
 	result.Status = response.StatusCode
 	result.Mitigated = response.Header.Get("cf-mitigated")
@@ -156,6 +177,7 @@ func probeOnce(ctx context.Context, client *http.Client, address, agent string, 
 		result.Seen = traceSummary(string(body))
 	} else if response.StatusCode != http.StatusOK || !json.Valid(body) {
 		result.Snippet = limitText(string(body), probeSnippet)
+		result.Title, result.CFError = pageMarks(string(body))
 	}
 	return result
 }
