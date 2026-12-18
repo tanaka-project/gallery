@@ -106,7 +106,57 @@ key refused at once, and a favorite added and removed.
 **Open.** Moebooru accounts on boards that refuse Render's address cannot
 work from the Render deployment.
 
-## Favorite imports
+## Board probe: why a board refuses the server
+
+`server/probe.go` records what each catalog board answers the server from
+wherever it runs. It does nothing unless `TANAKA_PROBE=1`, sends no
+credentials and takes no input. It logs one JSON line per request with the
+prefix `probe`: status, `cf-mitigated`, `cf-ray`, server, size, time, the
+start of a body that is not JSON and an error class (`timeout`,
+`connection reset`, `no such host`, `tls:`). Each cycle also reads
+Cloudflare's own trace for the egress address. Every fourth cycle compares the
+contact agent, HTTP/2 and each board's `/cdn-cgi/trace`, which says what
+Cloudflare saw (address, data center, country, protocols).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TANAKA_PROBE` | off | `1` turns the probe on |
+| `TANAKA_PROBE_EVERY` | `15m` | Time between cycles, at least one minute |
+| `TANAKA_PROBE_CYCLES` | `96` | Cycles to run, then it stops (a day at the default) |
+| `TANAKA_PROBE_CONTACT` | none | `https://` URL for the contact agent `Tanaka/1.0 (+URL)`, the form Danbooru asks bots to use |
+
+The refusals leave different marks. `cf-mitigated: challenge` with HTML is a
+Cloudflare challenge, decided by the address, the agent and the connection.
+A 403 without it is the board's own block. A reset or timeout is a firewall,
+and a 429 is a rate limit, which a shared egress address can share with
+strangers. The probe measures the relay as built, with its address guard and
+agent, so a result is what the relay would get.
+
+**Observed locally (2026-12-18, a home address in CZ, not Render).**
+- The relay's client speaks HTTP/1.1 to boards: a transport with its own
+  dialer drops HTTP/2 unless `ForceAttemptHTTP2` is set. The probe's `h2`
+  variant tests whether that matters.
+- Danbooru, Safebooru and Testbooru returned JSON for `Tanaka/1.0 (image board
+  browser)`, for the contact agent and for `curl`, and a challenge for a
+  browser agent sent by a client that is not a browser (Danbooru asks bots to
+  send a custom agent, so a browser agent does not help). Konachan.com,
+  Konachan.net and yande.re returned JSON for every agent. Konachan is behind
+  Cloudflare, yande.re is not.
+- The same boards answered differently earlier: on 2026-12-13 Safebooru
+  challenged every agent from this address and Render's relay was refused by it
+  (see [accounts](accounts.md)), and Safebooru's challenge is the reason
+  Danbooru is the default board. Whatever the refusal is, it changes with time,
+  so one reading proves little: read the log over a day.
+
+**Run on staging.** Set the variables in the Render dashboard of the staging
+service and read the service log. A free Render service sleeps without
+incoming requests, and the probe's own requests do not wake it: keep it awake
+for the day, or accept that cycles only run while someone uses it. Each start
+logs a first, wide cycle, which also samples a cold start.
+
+**Open.** Read the first day of staging and compare it with the home address.
+If Konachan and yande.re are refused from Render, try the same probe from a
+Cloudflare Worker and from a small VPS before changing how the relay fetches.
 
 Imports add missing favorites and never infer deletions from absence.
 Opening Favorites can check the newest page per synced board while unlocked,
