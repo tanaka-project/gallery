@@ -363,9 +363,20 @@ function pastParts(search: SavedSearch) {
   return { tags: parts.tags, details: [boardLabel(search.board), ...parts.details, ...extras].join(' · ') }
 }
 
+/** Recent searches the typed text narrows: every word must be in a search's
+    tags or board, so typing in the history finds a past search. */
+const shownHistory = computed(() => {
+  const words = input.value.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return history.value
+  return history.value.filter((search) => {
+    const text = `${pastParts(search).tags.join(' ')} ${boardLabel(search.board)}`.toLowerCase()
+    return words.every((word) => text.includes(word))
+  })
+})
+
 /** The options in their own order, the one next to the field first. */
 const options = computed<(ListTag | SavedSearch | MetaOption)[]>(() => mode.value === 'history'
-  ? history.value
+  ? shownHistory.value
   : [...(metatag.value ? [metatag.value] : []), ...groups.value.flatMap((group) => group.tags)])
 
 type Entry =
@@ -378,7 +389,7 @@ type Entry =
     groups and their rows run upward, each group's label above its rows. */
 const entries = computed<Entry[]>(() => {
   if (mode.value === 'history') {
-    const past = history.value.map((item, index) => ({ kind: 'past' as const, key: `past-${searchKey(item)}`, item, index }))
+    const past = shownHistory.value.map((item, index) => ({ kind: 'past' as const, key: `past-${searchKey(item)}`, item, index }))
     return fieldBelow.value ? past.reverse() : past
   }
   const rows: Entry[] = []
@@ -401,7 +412,10 @@ const heading = computed(() => {
 })
 
 const emptyText = computed(() => {
-  if (mode.value === 'history') return historyStatus.value === 'loading' ? 'Loading recent searches…' : historyStatus.value === 'unavailable' ? 'Recent searches unavailable.' : 'No recent searches yet.'
+  if (mode.value === 'history') {
+    if (history.value.length && input.value.trim()) return 'No recent search like that. Enter adds it as a tag.'
+    return historyStatus.value === 'loading' ? 'Loading recent searches…' : historyStatus.value === 'unavailable' ? 'Recent searches unavailable.' : 'No recent searches yet.'
+  }
   if (mode.value === 'suggest') {
     if (suggestionStatus.value === 'loading') return 'Looking up tags…'
     if (suggestionStatus.value === 'unavailable') return 'Suggestions unavailable. Enter adds the tag anyway.'
@@ -485,6 +499,17 @@ function openHistory(open: boolean) {
   void morph(() => {
     historyOpen.value = open
     active.value = open ? 0 : -1
+  })
+}
+
+/** ↓ from the newest search on the desktop: back to the field in the tag
+    mode, where typing still works (chosen tags take focus and block it). Typed
+    text has its first suggestion ready; the next ↓ goes on from there. */
+function leaveHistory() {
+  const typed = Boolean(input.value.trim())
+  void morph(() => {
+    historyOpen.value = false
+    active.value = typed ? 0 : -1
   })
 }
 
@@ -657,6 +682,7 @@ function runLive() {
 function submit() {
   const chosen = options.value[active.value]
   if (mode.value === 'history' && chosen) return useHistory(chosen as SavedSearch)
+  if (mode.value === 'history' && input.value.trim()) historyOpen.value = false
   if (chosen && 'label' in chosen) return applyMetatag(chosen)
   if (chosen) return addTag((chosen as ListTag).name)
   if (input.value.trim()) return addTag(input.value)
@@ -707,6 +733,9 @@ function keydown(event: KeyboardEvent) {
     event.preventDefault()
     if (active.value < 0 && walkTerms.value.length) focusTerm(walkTerms.value[0])
     else if (items) active.value = Math.min(items - 1, active.value + 1)
+  } else if (event.key === 'ArrowDown' && !props.mobile && mode.value === 'history' && active.value <= 0) {
+    event.preventDefault()
+    leaveHistory()
   } else if (event.key === back.value && active.value >= 0) {
     event.preventDefault()
     if (active.value === 0 && walkTerms.value.length) focusTerm(walkTerms.value[walkTerms.value.length - 1])
@@ -778,7 +807,7 @@ useShortcuts({
   }
 })
 
-watch(input, () => { active.value = input.value.trim() ? 0 : -1 })
+watch(input, () => { active.value = input.value.trim() || historyOpen.value ? 0 : -1 })
 
 /** Scrolls the list to its first item, next to the field: the top, or the bottom where the field is below. */
 function settle() {
@@ -788,6 +817,8 @@ function settle() {
   })
 }
 watch([terms, scopeId, () => mode.value, () => galleryResults.value, tab], settle)
+// The first open shows the list before the searches arrive, and typing narrows it.
+watch(() => shownHistory.value.length, () => { if (mode.value === 'history') settle() })
 
 /**
  * Scrolls a list just enough to show an item clear of its fades. Only that
@@ -989,7 +1020,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               aria-expanded="true"
               :aria-controls="`${id}-list`"
               :aria-activedescendant="active >= 0 ? `${id}-option-${active}` : undefined"
-              :placeholder="excludeNext ? 'Exclude tag...' : 'Add tag...'"
+              :placeholder="mode === 'history' ? 'Search history...' : excludeNext ? 'Exclude tag...' : 'Add tag...'"
               autocomplete="off"
               autocapitalize="off"
               :spellcheck="false"
@@ -1094,7 +1125,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
       </div>
 
       <section v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="heading" style="view-transition-name: sp-list">
-        <div ref="list" class="sp-scroll">
+        <div ref="list" class="sp-scroll" :class="{ 'sp-scroll-below': fieldBelow }">
           <p v-if="entries.length" class="sp-heading tag-category-title" aria-hidden="true">{{ heading }}</p>
           <ul :id="`${id}-list`" class="sp-rows" role="listbox" :aria-label="heading">
             <template v-for="entry in entries" :key="entry.key">
@@ -1661,6 +1692,10 @@ html.reduce-motion .tag-input.is-stale {
 @keyframes sp-fade-start { to { --fade-start: var(--fade-size); } }
 @keyframes sp-fade-end { from { --fade-end: var(--fade-size); } }
 
+/* Where the field is below, a short list sits against it, not at the top.
+   The auto margin keeps the top of an overflowing list reachable. */
+.sp-scroll-below { display: flex; flex-direction: column; }
+.sp-scroll-below > :first-child { margin-block-start: auto; }
 .sp-heading { margin: 0 0 var(--space-2); padding-inline: var(--inset-m); }
 .sp-rows {
   display: flex;
