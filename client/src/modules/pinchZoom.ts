@@ -1,5 +1,5 @@
 import { controls } from '@/modules/controls'
-import { computed, ref, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 
 // Zoom for the post image. Touch pinches arrive as two pointers, trackpad
@@ -55,6 +55,17 @@ export function usePinchZoom(
   const followingNote = ref(false)
   const offset = ref<Point>({ x: 0, y: 0 })
   const gesturing = ref(false)
+  // Continuous trackpad panning/pinching arrives as wheel events without
+  // start/end hooks; disable the CSS transform transition while they stream so
+  // Safari does not restart a 280 ms transition on every frame.
+  const wheelDirect = ref(false)
+  let wheelDirectTimer: ReturnType<typeof setTimeout> | undefined
+  function directWheel() {
+    wheelDirect.value = true
+    clearTimeout(wheelDirectTimer)
+    wheelDirectTimer = setTimeout(() => { wheelDirect.value = false }, 150)
+  }
+  onScopeDispose(() => clearTimeout(wheelDirectTimer))
   // The point the last zoom went to, and a counter that ticks on every zoom
   // the user made, for the zoom dial.
   const focus = ref<Point>()
@@ -62,7 +73,7 @@ export function usePinchZoom(
   const zoomed = computed(() => scale.value > 1.01)
   const style = computed(() => scale.value === 1 && !offset.value.x && !offset.value.y ? undefined : {
     transform: `translate(${offset.value.x}px, ${offset.value.y}px) scale(${scale.value})`,
-    transition: gesturing.value ? 'none' : followingNote.value
+    transition: gesturing.value || wheelDirect.value ? 'none' : followingNote.value
       ? `transform ${notePan.duration}ms ${notePan.easing}` : undefined
   })
 
@@ -270,12 +281,15 @@ export function usePinchZoom(
     const mode = wheelMode()
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault()
+      if (!burst.mouse) directWheel()
       zoomAt({ x: event.clientX, y: event.clientY }, scale.value * Math.exp(-event.deltaY / 100))
     } else if (burst.mouse && mode !== 'off' && (mode === 'on' || sticky || zoomed.value || event.deltaY < 0)) {
       event.preventDefault()
       wheelZoom({ x: event.clientX, y: event.clientY }, wheelFactor(event))
     } else if (zoomed.value) {
       event.preventDefault()
+      if (followingNote.value) takeOverPan()
+      directWheel()
       panBy(-event.deltaX, -event.deltaY)
     }
   }, { passive: false })
