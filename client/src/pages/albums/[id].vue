@@ -17,19 +17,14 @@ import { albumDetail, isLocalAlbum, updateAlbumLocal } from '@/modules/accountMi
 import { offlineStatus } from '@/modules/offlineStatus'
 import { enqueueAlbumItem } from '@/modules/outbox'
 import {
-  albumBoardName,
   albumItemKey,
-  albumPostLink,
   albumsApi,
   fetchPosts,
-  publicPreview,
-  ratingCodeLabel,
   type Album,
   type AlbumDetail,
   type AlbumItem
 } from '@/modules/albums'
 import type { Post } from '@/modules/safebooru'
-import { mediaReferrer } from '@/modules/preferences'
 import { announce, useShortcuts } from '@/modules/shortcuts'
 import { storedPosts } from '@/modules/postCache'
 import { rememberTagCategory } from '@/modules/tagCategories'
@@ -436,76 +431,27 @@ useAppearanceControl(() => Boolean(album.value))
     <p v-else-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <template v-if="album">
       <!-- Owner approval queue (expanded from header pill) -->
-      <section v-if="isOwner && reviewing && pendingItems.length" class="queue-block card" aria-label="Posts waiting for approval">
-        <div class="queue-head">
-          <span class="queue-heading">{{ pendingItems.length }} {{ pendingItems.length === 1 ? 'post' : 'posts' }} waiting for approval</span>
-          <div class="album-actions">
-            <button
-              v-if="pendingItems.length > 1"
-              type="button"
-              class="button button-primary button-s"
-              :disabled="pending"
-              @click="approveItems(pendingItems)"
-            >
-              Approve all
-            </button>
-            <button type="button" class="button button-quiet button-s" @click="reviewing = false">Hide</button>
-          </div>
-        </div>
-        <ul class="list" data-spotlight aria-label="Pending posts">
-          <li v-for="item in pendingItems" :key="albumItemKey(item)" class="list-row queue-row">
-            <RouterLink class="queue-post" :to="albumPostLink(item)">
-              <img
-                v-if="pendingPosts[albumItemKey(item)] && publicPreview(pendingPosts[albumItemKey(item)], 'small')"
-                class="queue-thumb"
-                :src="publicPreview(pendingPosts[albumItemKey(item)], 'small')"
-                :referrerpolicy="mediaReferrer(publicPreview(pendingPosts[albumItemKey(item)], 'small'))"
-                alt=""
-              >
-              <span v-else class="queue-thumb queue-thumb-empty" aria-hidden="true">#</span>
-              <span class="queue-text">
-                <span class="queue-title">{{ albumBoardName(item.board) }} #{{ item.postId }}</span>
-                <span class="queue-meta">
-                  {{ item.addedByName ? `by ${item.addedByName} · ` : '' }}{{ item.ratingVerified ? ratingCodeLabel(item.rating) : `Unverified (${ratingCodeLabel(postRatingCode(item))})` }}
-                </span>
-              </span>
-            </RouterLink>
-            <div class="album-actions">
-              <button type="button" class="button button-primary button-s" :disabled="pending" @click="approveItems([item])">Approve</button>
-              <button type="button" class="button button-quiet button-s button-danger" :disabled="pending" @click="rejectItems([item])">Reject</button>
-            </div>
-          </li>
-        </ul>
-      </section>
+      <AlbumPendingReview
+        v-if="isOwner && reviewing && pendingItems.length"
+        :items="pendingItems"
+        :posts="pendingPosts"
+        mode="owner"
+        :busy="pending"
+        @approve="approveItems"
+        @reject="rejectItems"
+        @close="reviewing = false"
+      />
 
       <!-- Member's own pending posts (expanded from header pill) -->
-      <section v-if="!isOwner && showMyPending && myPending.length" class="queue-block card" aria-label="Your pending posts">
-        <div class="queue-head">
-          <span class="queue-heading">Waiting for owner approval</span>
-          <button type="button" class="button button-quiet button-s" @click="showMyPending = false">Hide</button>
-        </div>
-        <ul class="list" data-spotlight aria-label="Your pending posts">
-          <li v-for="item in myPending" :key="albumItemKey(item)" class="list-row queue-row">
-            <RouterLink class="queue-post" :to="albumPostLink(item)">
-              <img
-                v-if="pendingPosts[albumItemKey(item)] && publicPreview(pendingPosts[albumItemKey(item)], 'small')"
-                class="queue-thumb"
-                :src="publicPreview(pendingPosts[albumItemKey(item)], 'small')"
-                :referrerpolicy="mediaReferrer(publicPreview(pendingPosts[albumItemKey(item)], 'small'))"
-                alt=""
-              >
-              <span v-else class="queue-thumb queue-thumb-empty" aria-hidden="true">#</span>
-              <span class="queue-text">
-                <span class="queue-title">{{ albumBoardName(item.board) }} #{{ item.postId }}</span>
-                <span class="queue-meta">{{ item.ratingVerified ? ratingCodeLabel(item.rating) : 'Waiting for rating check' }}</span>
-              </span>
-            </RouterLink>
-            <button type="button" class="button button-quiet button-s button-danger" :disabled="pending" @click="withdrawPending(item)">
-              Withdraw
-            </button>
-          </li>
-        </ul>
-      </section>
+      <AlbumPendingReview
+        v-if="!isOwner && showMyPending && myPending.length"
+        :items="myPending"
+        :posts="pendingPosts"
+        mode="member"
+        :busy="pending"
+        @withdraw="withdrawPending"
+        @close="showMyPending = false"
+      />
 
       <UntaggedNotice v-if="untagged > 0 && !onDevice" :count="untagged" kind="post" :filtered="filtered" />
       <p v-if="filtered && onDevice" class="notice saved-search-notice" role="status">Offline, the search covers only posts this device has seen recently.</p>
@@ -572,80 +518,6 @@ useAppearanceControl(() => Boolean(album.value))
 .album-meta-main > .page-subtitle { margin: 0; }
 .album-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .status-pill { --_fill: var(--fill-tint); }
-
-.queue-block {
-  display: grid;
-  gap: var(--space-2);
-  margin-block-end: var(--space-4);
-  padding: var(--space-3);
-}
-
-.queue-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding-inline: var(--space-1);
-}
-
-.queue-heading {
-  color: hsl(var(--text-muted));
-  font-size: var(--type-meta);
-  font-weight: 600;
-}
-
-.queue-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2);
-}
-
-.queue-post {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-  flex: 1 1 12rem;
-  color: inherit;
-  text-decoration: none;
-}
-
-.queue-thumb {
-  flex: none;
-  width: 3rem;
-  height: 3rem;
-  object-fit: cover;
-  border-radius: var(--radius-s);
-  background: var(--fill-track);
-}
-
-.queue-thumb-empty {
-  display: grid;
-  place-items: center;
-  color: hsl(var(--text-muted));
-  font-weight: 700;
-}
-
-.queue-text {
-  display: grid;
-  min-width: 0;
-}
-
-.queue-title {
-  overflow: hidden;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.queue-meta {
-  color: hsl(var(--text-muted));
-  font-size: var(--type-meta);
-}
 
 .hidden-section {
   display: grid;
