@@ -104,7 +104,9 @@ Verified locally on Konachan (2026-12-13): connecting with an API key, a wrong
 key refused at once, and a favorite added and removed.
 
 **Open.** Moebooru accounts on boards that refuse Render's address cannot
-work from the Render deployment.
+work from the Render deployment. The [probe](#board-probe-why-a-board-refuses-the-server)
+found Konachan refusing Render's address while Danbooru works, and the choice
+of the production host decides whether it matters.
 
 ## Board probe: why a board refuses the server
 
@@ -146,7 +148,34 @@ agent, so a result is what the relay would get.
   challenged every agent from this address and Render's relay was refused by it
   (see [accounts](accounts.md)), and Safebooru's challenge is the reason
   Danbooru is the default board. Whatever the refusal is, it changes with time,
-  so one reading proves little: read the log over a day.
+  so one reading proves little.
+
+**Observed on Render staging (2026-12-18, first cycle only).** The service
+left through `74.220.51.161` (Cloudflare colo FRA, country DE), an address in
+Render's own `74.220.48.0/20` block. For the relay's client, for HTTP/2 and for
+the contact agent alike:
+- Danbooru, Safebooru, Testbooru and yande.re answered 200 with JSON. The relay
+  to Danbooru works, and so does Safebooru, which the relay did not reach on
+  2026-12-13. The Danbooru failure seen at first is unexplained; a missing
+  User-Agent in an early version is the likely cause and was not confirmed.
+- Konachan.com and Konachan.net answered 403 within about 50 ms with
+  Cloudflare's "Attention Required! | Cloudflare" block page. There is no
+  `cf-mitigated`, so it is a block by a firewall rule or an address rule of the
+  zone, not a challenge or a rate limit, and the page carries no error code.
+  The agent and the HTTP version made no difference. The rule that matched is
+  visible only to the zone's owner (Security events, by Ray ID), so the cause
+  cannot be narrowed from outside. The same request from a home address
+  answers 200, and `/cdn-cgi/trace` from Render answers 200 (it is served
+  before the zone's rules and proves nothing).
+- A throwaway Cloudflare Worker made the same three requests (Konachan.com,
+  Konachan.net, yande.re) and all returned 200 with JSON, once, by hand. A
+  Worker sends from Cloudflare's addresses, outside the blocked range, so it is
+  a candidate fetch point for anonymous reads. One reading does not show it
+  holds, and a zone can block Workers as well.
+
+**Not measured.** The probe runs on the server, so it says nothing about
+browser reads. Safebooru's challenge for browser reads (the reason for
+`defaultKeys` in `boards.ts`) was not tested again.
 
 **Run on staging.** Set the variables in the Render dashboard of the staging
 service and read the service log. A free Render service sleeps without
@@ -154,9 +183,23 @@ incoming requests, and the probe's own requests do not wake it: keep it awake
 for the day, or accept that cycles only run while someone uses it. Each start
 logs a first, wide cycle, which also samples a cold start.
 
-**Open.** Read the first day of staging and compare it with the home address.
-If Konachan and yande.re are refused from Render, try the same probe from a
-Cloudflare Worker and from a small VPS before changing how the relay fetches.
+**Decision (2026-12-18).** Danbooru needs no relay change. For Konachan the
+block follows Render's address, so it depends on where the production server
+runs. Production hosting is being reconsidered, so do not build a fallback
+through a Worker yet. When a host is chosen, run the probe there first: if
+Konachan answers, the problem is gone with the move.
+
+**Open.**
+- Read a full day of the probe on staging, in particular whether Konachan
+  ever answers and whether the Worker route holds.
+- If the new host is also refused by Konachan: a Worker as the fetch point for
+  anonymous reads (allowlist of hosts and paths, a signed request, a short
+  cache, no logging of URLs), or a word with the board's administrators with
+  the Ray ID and address of a refused request. Accounts through a Worker need a
+  decision in [security.md](../security.md) first, because the keys would pass
+  through a Cloudflare account.
+
+## Favorite imports
 
 Imports add missing favorites and never infer deletions from absence.
 Opening Favorites can check the newest page per synced board while unlocked,

@@ -63,7 +63,9 @@ the user's approval.
     under a Cloudflare challenge.
   - Sending account requests through the server with Basic auth would work
     for danbooru and testbooru from Render (checked on staging), but not for
-    safebooru, which challenges every non-browser client. It would let the
+    safebooru, which challenged every non-browser client on 2026-12-13
+    (Render's relay reached it on 2026-12-18, see the board probe in
+    [boards](technical/boards.md)). It would let the
     server see every key in plaintext, against the vault's model. It would
     break keys restricted to the user's IP addresses, share Render's address
     for Danbooru's rate limits, and leave two request modes.
