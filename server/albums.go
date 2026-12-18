@@ -170,15 +170,32 @@ func addAlbumItem(r *web.Request) *web.Response {
 	if failure != nil {
 		return failure
 	}
-	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
-	var item albumItem
-	if err := r.JSONInto(&item); err != nil || item.PostID < 1 || item.PostID > 9007199254740991 || !validBoardKey(item.Board) {
+	r.Body = http.MaxBytesReader(nil, r.Body, postTagsBody)
+	var input struct {
+		Board  string `json:"board"`
+		PostID int64  `json:"postId"`
+		// Tags sent with the item are stored with it, so search finds the post at once.
+		Tags *postTagsInput `json:"tags"`
+	}
+	if err := r.JSONInto(&input); err != nil || input.PostID < 1 || input.PostID > 9007199254740991 || !validBoardKey(input.Board) {
 		return problem(http.StatusBadRequest, "Choose a post from a supported board.")
 	}
-	_, err := db.Exec(r.Context(), `
-		insert into album_items (album_id, board, post_id) values (?, ?, ?)
-		on conflict (album_id, board, post_id) do nothing
-	`, row.ID, item.Board, item.PostID)
+	item := albumItem{Board: input.Board, PostID: input.PostID}
+	user := auth.User[User](r.Context())
+	err := db.Transaction(r.Context(), func(ctx context.Context) error {
+		if _, err := db.Exec(ctx, `
+			insert into album_items (album_id, board, post_id) values (?, ?, ?)
+			on conflict (album_id, board, post_id) do nothing
+		`, row.ID, item.Board, item.PostID); err != nil {
+			return err
+		}
+		if input.Tags == nil {
+			return nil
+		}
+		input.Tags.Board, input.Tags.PostID = item.Board, item.PostID
+		_, err := savePostTags(ctx, user.ID, *input.Tags)
+		return err
+	})
 	if err != nil {
 		return albumProblem(err)
 	}

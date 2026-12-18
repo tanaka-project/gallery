@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { heartPath } from '@/modules/favoriteMotion/zing'
 import FavoriteStar from '@/components/favoriteStar.vue'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { infoWidth } from '@/modules/postViewer'
 import { ignite } from '@/modules/ignite'
 import { activate } from '@/modules/favoriteMotion'
-import { rarities, type Variant } from '@/modules/favoriteMotion/variants'
+import { forcedRank, forcedRanks, forceRank, rarities, type Variant } from '@/modules/favoriteMotion/variants'
 
 const samples = ref<HTMLElement>()
 function buttons(name: Variant) {
@@ -17,6 +17,9 @@ const formats = ['Square', 'Narrow', 'Default'] as const
 const format = ref<typeof formats[number]>('Default')
 const showWide = ref(false)
 const showNames = ref(true)
+// Every real favorite on this device draws this rank until it is set back to Random.
+const draws = ref(forcedRank())
+watch(draws, forceRank)
 onMounted(() => {
   if (location.hash === '#spec-A2') requestAnimationFrame(() => samples.value?.scrollIntoView({ block: 'start' }))
 })
@@ -56,6 +59,7 @@ function playAll() {
       <PreferenceChoice v-model="format" class="segmented-s" label="Action tile size" :options="formats" />
       <label class="check"><input v-model="showWide" type="checkbox">Wide tiles</label>
       <label class="check"><input v-model="showNames" type="checkbox">Names</label>
+      <PreferenceChoice v-model="draws" class="segmented-s" label="Favorites draw" :options="forcedRanks" />
     </div>
     <div ref="samples" class="samples" data-spotlight
       :style="{ '--column': (format === 'Narrow' ? infoWidth.min : infoWidth.default) + 'rem' }">

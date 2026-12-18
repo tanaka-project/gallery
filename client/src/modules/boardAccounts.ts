@@ -288,11 +288,12 @@ export function syncsFavorites(key: string) {
   return Boolean(board && !board.aggregate && board.account?.syncFavorites)
 }
 
-export function writeFavorite(key: string, postId: number, wanted: boolean) {
-  return withVault(() => writeFavoriteUnlocked(key, postId, wanted))
+/** Tags sent with a favorite are stored with it, for favorites search. */
+export function writeFavorite(key: string, postId: number, wanted: boolean, tags?: PostTags) {
+  return withVault(() => writeFavoriteUnlocked(key, postId, wanted, tags))
 }
 
-async function writeFavoriteUnlocked(key: string, postId: number, wanted: boolean) {
+async function writeFavoriteUnlocked(key: string, postId: number, wanted: boolean, tags?: PostTags) {
   const { auth, user } = signedIn()
   const board = resolveBoard(key)
   const account = board && !board.aggregate ? board.account : undefined
@@ -303,7 +304,7 @@ async function writeFavoriteUnlocked(key: string, postId: number, wanted: boolea
     else secret = credential
   }
   const path = `/profile/favorites/${encodeURIComponent(key)}/${postId}`
-  return (await tanakaRequest<{ favorite: boolean }>(path, 'PUT', { favorite: wanted, secret }, auth.csrfToken)).favorite
+  return (await tanakaRequest<{ favorite: boolean }>(path, 'PUT', { favorite: wanted, secret, tags }, auth.csrfToken)).favorite
 }
 
 // Comments are written to Danbooru2 boards with the connected account, from

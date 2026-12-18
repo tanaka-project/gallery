@@ -10,7 +10,10 @@ import { tileLift, activeGrid, columnRange, masonry, sizeForColumns, visibleTile
 import { activePostTransition, focusResults, galleryHandoff, gallerySequence, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { postBoard } from '@/modules/boards'
 import { useGalleryLayout } from '@/modules/galleryLayout'
-import { writeFavorite } from '@/modules/boardAccounts'
+import { syncsFavorites } from '@/modules/boardAccounts'
+import { enqueueFavorite } from '@/modules/outbox'
+import { isFavorite } from '@/modules/accountMirror'
+import { postTags } from '@/modules/favoriteSearch'
 import { announce, nothingFocused, useShortcuts } from '@/modules/shortcuts'
 import { useAuthStore } from '@/stores/auth'
 import { shownBlurredRatings } from '@/modules/preferences'
@@ -874,8 +877,37 @@ function focusedTile() {
   return Number.isInteger(index) ? layout.value.tiles[index] : undefined
 }
 
+// The pointer and the keyboard each point at a tile. The favorite keys take
+// the one that moved last: the tile under the pointer once the mouse moves,
+// the focused one once the keyboard moves focus again.
+let pointerAt = -1
+let keyboardAt = 0
+function pointerMoved(event: PointerEvent) {
+  if (event.pointerType !== 'touch') pointerAt = performance.now()
+}
+function keyboardFocused(event: FocusEvent) {
+  if ((event.currentTarget as HTMLElement).matches(':focus-visible')) keyboardAt = performance.now()
+}
+
+function hoveredTile() {
+  if (!hoverable.matches) return undefined
+  const link = grid.value?.querySelector<HTMLElement>('[data-tile]:hover')
+  const index = Number(link?.dataset.tile)
+  return link && Number.isInteger(index) ? layout.value.tiles[index] : undefined
+}
+
+function shortcutTile() {
+  const focusedOne = focusedTile()
+  const hovered = hoveredTile()
+  return hovered && (!focusedOne || pointerAt > keyboardAt) ? hovered : focusedOne
+}
+
+// A favorite changed by key plays over its tile (favoriteBurst.vue).
+let burstId = 0
+const bursts = ref(new Map<string, { id: number; wanted: boolean }>())
+
 async function favoriteFocused(wanted: boolean) {
-  const tile = focusedTile()
+  const tile = shortcutTile()
   if (!tile) return false
   if (!auth.user) {
     announce('Sign in to favorite posts.')
@@ -883,7 +915,10 @@ async function favoriteFocused(wanted: boolean) {
   }
   const board = entryBoard(tile) ?? props.board ?? ''
   try {
-    await writeFavorite(board, tile.post.id, wanted)
+    if (isFavorite(board, tile.post.id) === wanted) return announce(wanted ? 'Already a favorite' : 'Not a favorite')
+    bursts.value.set(tileKey(tile), { id: ++burstId, wanted })
+    // Through the outbox, as on the post page, so this device's copy knows at once.
+    await enqueueFavorite(board, tile.post.id, wanted, syncsFavorites(board), postTags(board, tile.post))
     announce(`${wanted ? 'Favorited' : 'Unfavorited'} post #${tile.post.id}`)
   } catch (reason) {
     announce(reason instanceof Error ? reason.message : 'Could not update the favorite.')
@@ -922,8 +957,8 @@ useShortcuts({
   'grid-next': () => stepPage(1),
   'grid-more-columns': () => changeColumns(1),
   'grid-fewer-columns': () => changeColumns(-1),
-  'grid-favorite': { run: () => favoriteFocused(true), when: () => Boolean(focusedTile()) },
-  'grid-unfavorite': { run: () => favoriteFocused(false), when: () => Boolean(focusedTile()) }
+  'grid-favorite': { run: () => favoriteFocused(true), when: () => Boolean(shortcutTile()) },
+  'grid-unfavorite': { run: () => favoriteFocused(false), when: () => Boolean(shortcutTile()) }
 }, { when: () => enabled })
 
 // A search sent with ctrl/⌘+Enter lands on its first result.
@@ -1082,6 +1117,7 @@ function describe(tile: Tile) {
     @contextmenu="guardHold"
     @dragstart="guardHold"
     @focusout="focused = undefined"
+    @pointermove.passive="pointerMoved"
   >
     <div
       v-for="tile in tiles"
@@ -1109,13 +1145,24 @@ function describe(tile: Tile) {
         :held="pressed === tileKey(tile)"
         class="post-tile"
         :class="{ 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
-        @focus="focused = tile.index; focusPeek($event, tile)"
+        @focus="focused = tile.index; keyboardFocused($event); focusPeek($event, tile)"
         @blur="peek.release(tileKey(tile), 'focus')"
         @pointerenter="pointerPeek($event, tile)"
         @pointerleave="peek.release(tileKey(tile), 'pointer')"
         @keydown="moveFocus($event, tile)"
       />
       <span :id="`${uid}-${tile.index}`" class="visually-hidden">{{ describe(tile) }}</span>
+      <div
+        v-if="bursts.has(tileKey(tile))"
+        class="tile-overlay tile-burst"
+        :style="{ ...box(tile), '--tile-lift-origin': position(tile)['--tile-lift-origin'] }"
+      >
+        <FavoriteBurst
+          :key="bursts.get(tileKey(tile))!.id"
+          :wanted="bursts.get(tileKey(tile))!.wanted"
+          @done="bursts.delete(tileKey(tile))"
+        />
+      </div>
       <div v-if="$slots.overlay" class="tile-overlay" :style="box(tile)">
         <slot name="overlay" :entry="tile" />
       </div>
@@ -1230,6 +1277,38 @@ function describe(tile: Tile) {
 
 .tile-overlay > :deep(*) {
   pointer-events: auto;
+}
+
+/* Above the tile, its lift and its own overlay, and never in the pointer's way.
+   It lifts with its tile, as the picture frame does (post.vue). */
+.post-masonry > .tile-item > .tile-burst {
+  z-index: 4;
+}
+.post-masonry > .tile-item > :deep(.post-tile:focus-visible) ~ .tile-burst {
+  --tile-rise: calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0));
+  --tile-scale: calc(1 + (var(--tile-lift-scale, 1) - 1) * var(--tile-lift-amount, 0));
+}
+@media (hover: hover) {
+  .post-masonry > .tile-item > :deep(.post-tile:hover) ~ .tile-burst {
+    --tile-rise: calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0));
+    --tile-scale: calc(1 + (var(--tile-lift-scale, 1) - 1) * var(--tile-lift-amount, 0));
+  }
+}
+.post-masonry.is-live > .tile-item.is-lifted > .tile-burst {
+  --tile-rise: 0px;
+  --tile-scale: 1;
+}
+.tile-overlay.tile-burst > :deep(.favorite-burst) {
+  transform: translateY(var(--tile-rise, 0px)) scale(var(--tile-scale, 1));
+  transform-origin: var(--tile-lift-origin, 50%) 50%;
+  transition: transform var(--dur-glide) var(--ease-out-soft);
+}
+html.reduce-motion .tile-overlay.tile-burst > :deep(.favorite-burst),
+html.reduce-motion .tile-overlay.tile-burst :deep(.burst-star) { transition: none; }
+.tile-overlay.tile-burst > :deep(*) {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .post-masonry > .tile-item > :deep(.post-tile:focus-visible) {

@@ -253,25 +253,27 @@ func listProfileFavorites(r *web.Request) *web.Response {
 }
 
 func readProfileFavorite(r *web.Request) *web.Response {
-	return profileFavorite(r, nil, "")
+	return profileFavorite(r, nil, "", nil)
 }
 
 func writeProfileFavorite(r *web.Request) *web.Response {
-	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
+	r.Body = http.MaxBytesReader(nil, r.Body, postTagsBody)
 	var input struct {
-		Favorite *bool  `json:"favorite"`
-		Secret   string `json:"secret"`
+		Favorite *bool          `json:"favorite"`
+		Secret   string         `json:"secret"`
+		Tags     *postTagsInput `json:"tags"`
 	}
 	if err := r.JSONInto(&input); err != nil || input.Favorite == nil {
 		return problem(http.StatusBadRequest, "Specify whether to favorite this post.")
 	}
-	return profileFavorite(r, input.Favorite, input.Secret)
+	return profileFavorite(r, input.Favorite, input.Secret, input.Tags)
 }
 
 // With favorite sync on a Moebooru board, the vote is cast here first with the
 // password hash the browser sent, so a rejected vote leaves both sides
 // unchanged. Danbooru2 boards are written by the browser before this call.
-func profileFavorite(r *web.Request, wanted *bool, secret string) *web.Response {
+// Tags sent with a favorite are stored with it, so search finds the post at once.
+func profileFavorite(r *web.Request, wanted *bool, secret string, tags *postTagsInput) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
 		return loginRequired()
@@ -310,6 +312,12 @@ func profileFavorite(r *web.Request, wanted *bool, secret string) *web.Response 
 			return profileBoardProblem()
 		}
 		current = *wanted
+	}
+	if current && tags != nil {
+		tags.Board, tags.PostID = board, postID
+		if _, err := savePostTags(r.Context(), user.ID, *tags); err != nil {
+			return profileBoardProblem()
+		}
 	}
 	return web.JSON(map[string]bool{"favorite": current}).WithHeader("Cache-Control", "no-store")
 }

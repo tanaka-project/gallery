@@ -10,6 +10,7 @@ import {
 } from '@/modules/accountMirror'
 import { writeFavorite } from '@/modules/boardAccounts'
 import { vaultState } from '@/modules/vault'
+import { cachedPostTags, type PostTags } from '@/modules/favoriteSearch'
 
 // Account writes are applied to the local mirror at once and queued here. The
 // queue replays in order once the server answers, after the session has been
@@ -17,9 +18,9 @@ import { vaultState } from '@/modules/vault'
 // write stays queued, marked failed, until the user dismisses it.
 
 type Op =
-  | { kind: 'favorite'; board: string; postId: number; wanted: boolean; sync: boolean }
+  | { kind: 'favorite'; board: string; postId: number; wanted: boolean; sync: boolean; tags?: PostTags }
   | { kind: 'album.create'; localId: number; title: string; serverId?: number }
-  | { kind: 'album.add'; albumId: number; board: string; postId: number }
+  | { kind: 'album.add'; albumId: number; board: string; postId: number; tags?: PostTags }
   | { kind: 'album.remove'; albumId: number; board: string; postId: number }
 
 interface Row {
@@ -72,16 +73,18 @@ function countStatus() {
     !row.failed && row.op.kind === 'favorite' && row.op.sync && vaultState.value !== 'unlocked').length
 }
 
-/** Queues a favorite change. The mirror shows it at once. */
-export async function enqueueFavorite(board: string, postId: number, wanted: boolean, sync: boolean) {
+/** Queues a favorite change. The mirror shows it at once. Tags default to those of a post read lately. */
+export async function enqueueFavorite(board: string, postId: number, wanted: boolean, sync: boolean, known?: PostTags) {
   const user = mirror.user
   if (user === undefined) throw new Error('Sign in to save favorites.')
   setFavoriteLocal(board, postId, wanted)
+  // The tags travel with the favorite, so search finds it without reading the board again.
+  const tags = wanted ? known ?? await cachedPostTags(board, postId) : undefined
   await enqueue({
     user,
     key: `favorite|${favoriteKey(board, postId)}`,
     label: `${wanted ? 'Favorite' : 'Unfavorite'} ${board} #${postId}`,
-    op: { kind: 'favorite', board, postId, wanted, sync }
+    op: { kind: 'favorite', board, postId, wanted, sync, tags }
   })
   scheduleFlush()
 }
@@ -107,13 +110,14 @@ export async function enqueueAlbumItem(localOrServerId: number, board: string, p
   // A picker may still hold the local id of an album that was sent meanwhile.
   const albumId = resolvedAlbumId(localOrServerId)
   setAlbumItemLocal(albumId, { board, postId }, present)
+  const tags = present ? await cachedPostTags(board, postId) : undefined
   const title = mirror.albums.find((album) => album.id === albumId)?.title ?? 'album'
   await enqueue({
     user,
     key: `item|${albumId}|${favoriteKey(board, postId)}`,
     label: `${present ? 'Add to' : 'Remove from'} “${title}”`,
     op: present
-      ? { kind: 'album.add', albumId, board, postId }
+      ? { kind: 'album.add', albumId, board, postId, tags }
       : { kind: 'album.remove', albumId, board, postId }
   })
   scheduleFlush()
@@ -208,7 +212,7 @@ async function execute(row: Row, csrfToken: string): Promise<{ serverId?: number
   const op = row.op
   if (op.kind === 'favorite') {
     // The mirror already holds the latest intent; a reply for an older one must not overwrite it.
-    await writeFavorite(op.board, op.postId, op.wanted)
+    await writeFavorite(op.board, op.postId, op.wanted, op.tags)
     return {}
   }
   if (op.kind === 'album.create') {
@@ -225,7 +229,7 @@ async function execute(row: Row, csrfToken: string): Promise<{ serverId?: number
     return { serverId: album.id }
   }
   if (op.kind === 'album.add') {
-    await tanakaRequest(`${albumsApi}/${op.albumId}/items`, 'POST', { board: op.board, postId: op.postId }, csrfToken)
+    await tanakaRequest(`${albumsApi}/${op.albumId}/items`, 'POST', { board: op.board, postId: op.postId, tags: op.tags }, csrfToken)
     return {}
   }
   const query = new URLSearchParams({ board: op.board, postId: String(op.postId) })

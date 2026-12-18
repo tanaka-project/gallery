@@ -5,11 +5,8 @@ import { isFavorite } from '@/modules/accountMirror'
 import { enqueueFavorite } from '@/modules/outbox'
 import { syncsFavorites } from '@/modules/boardAccounts'
 import { offlineStatus } from '@/modules/offlineStatus'
-import { activate } from '@/modules/favoriteMotion'
-import { drawVariant } from '@/modules/favoriteMotion/variants'
-import { takeReunion } from '@/modules/favoriteMotion/reunion'
+import { celebrate } from '@/modules/favoriteMotion'
 import { heartPath } from '@/modules/favoriteMotion/zing'
-import { reduceMotion } from '@/modules/interfaceSettings'
 import { ignite } from '@/modules/ignite'
 import { announce, ariaKeys } from '@/modules/shortcuts'
 
@@ -25,10 +22,7 @@ function animateChange(wanted: boolean) {
   const control = button.value
   heart.value = false
   if (!control) return
-  if (!wanted || reduceMotion() || !control.offsetWidth) return ignite(control, wanted)
-  const name = takeReunion() ? 'Reunion' : drawVariant(!!props.compact)
-  heart.value = name === 'ZING!'
-  activate(control, name)
+  heart.value = celebrate(control, wanted, props.compact ? 'glass' : 'tile')
 }
 
 // A favorite that was never read: offline, a click sets it, online it reads first.

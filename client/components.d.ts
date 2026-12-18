@@ -31,6 +31,7 @@ declare module 'vue' {
     DivergenceMeter: typeof import('./src/components/divergenceMeter.vue')['default']
     Dtext: typeof import('./src/components/dtext.vue')['default']
     ExpandableDText: typeof import('./src/components/expandableDText.vue')['default']
+    FavoriteBurst: typeof import('./src/components/favoriteBurst.vue')['default']
     FavoriteStar: typeof import('./src/components/favoriteStar.vue')['default']
     FloatingCard: typeof import('./src/components/floatingCard.vue')['default']
     GalleryAppearance: typeof import('./src/components/galleryAppearance.vue')['default']
