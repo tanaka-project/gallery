@@ -366,8 +366,16 @@ func favoritesOf(userID int64) itemSet {
 	return itemSet{userID: userID, from: "profile_favorites f", where: "f.user_id = ?", args: []any{userID}}
 }
 
-func albumOf(userID, albumID int64) itemSet {
-	return itemSet{userID: userID, from: "album_items f", where: "f.album_id = ?", args: []any{albumID}}
+func albumOf(userID, albumID int64, policy ratingPolicy) itemSet {
+	if !policy.restricted() {
+		return itemSet{userID: userID, from: "album_items f", where: "f.album_id = ? and f.status = 'visible'", args: []any{albumID}}
+	}
+	return itemSet{
+		userID: userID,
+		from:   "album_items f",
+		where:  "f.album_id = ? and f.status = 'visible' and f.rating = any(?::text[])",
+		args:   []any{albumID, pgArray(policy.allowedCodes())},
+	}
 }
 
 // matching is a query over the set's posts that match q, joined to the
@@ -528,7 +536,7 @@ func searchAlbum(r *web.Request) *web.Response {
 	if err != nil {
 		return problem(http.StatusUnprocessableEntity, err.Error())
 	}
-	result, err := searchItems(r.Context(), albumOf(user.ID, row.ID), q, "f.id")
+	result, err := searchItems(r.Context(), albumOf(user.ID, row.ID, row.policy()), q, "f.id")
 	if err != nil {
 		return albumProblem(err)
 	}
@@ -558,7 +566,7 @@ func suggestAlbumTags(r *web.Request) *web.Response {
 	if failure != nil {
 		return failure
 	}
-	return suggestTags(r, albumOf(user.ID, row.ID), func() *web.Response { return albumProblem(nil) })
+	return suggestTags(r, albumOf(user.ID, row.ID, row.policy()), func() *web.Response { return albumProblem(nil) })
 }
 
 func suggestTags(r *web.Request, set itemSet, failed func() *web.Response) *web.Response {
@@ -631,7 +639,7 @@ const unindexedSQL = `select distinct on (board, post_id) board, post_id, kind, 
 		select f.board, f.post_id, 0 as kind, f.favorited_at as at, f.id from profile_favorites f where f.user_id = ?
 		union all
 		select i.board, i.post_id, 1, null, i.id from album_items i join albums a on a.id = i.album_id
-			where a.user_id = ? or exists (select 1 from album_members m where m.album_id = a.id and m.user_id = ?)
+			where i.status = 'visible' and (a.user_id = ? or exists (select 1 from album_members m where m.album_id = a.id and m.user_id = ?))
 	) saved
 	where not exists (select 1 from profile_post_tags t where t.user_id = ? and t.board = saved.board and t.post_id = saved.post_id)
 	order by board, post_id, kind`

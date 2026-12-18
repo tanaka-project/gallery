@@ -12,7 +12,7 @@ import { useAuthStore } from '@/stores/auth'
 import { openSignIn } from '@/modules/signInPrompt'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { refreshAccountMirror } from '@/modules/accountMirror'
-import { albumInvitesApi, type AlbumInvitePreview } from '@/modules/albums'
+import { albumInvitesApi, isPolicyRestricted, policySummary, type AlbumInvitePreview } from '@/modules/albums'
 
 const route = useRoute()
 const router = useRouter()
@@ -87,6 +87,9 @@ async function join() {
     <div v-else-if="preview" class="stack">
       <p class="invite-meta">
         Invited by <strong>{{ preview.ownerName }}</strong> · {{ summary }}
+      </p>
+      <p v-if="isPolicyRestricted(preview.ratings)" class="invite-meta">
+        {{ policySummary(preview.ratings) }}
       </p>
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
       <template v-if="preview.isOwner || preview.alreadyMember">

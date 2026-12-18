@@ -1425,7 +1425,7 @@ useShortcuts({
         </button>
       </Transition>
       <AddToAlbum v-if="auth.user && !hasAction('album')" ref="shortcutAlbum" shortcut-only
-        :key="`${auth.user.id}:${boardKey}:${post.id}`" :board="boardKey" :post-id="post.id" />
+        :key="`${auth.user.id}:${boardKey}:${post.id}`" :board="boardKey" :post-id="post.id" :rating="post.rating" />
       <section ref="info" class="post-info" aria-label="Post information" tabindex="-1">
         <h1 class="visually-hidden">Post #{{ post.id }}</h1>
         <PostInfoStatus v-if="!infoBlocks.some(block => block.id === 'information')"

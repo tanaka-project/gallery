@@ -1,28 +1,54 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
+import { defaultRatingPolicy, policySummary, type RatingPolicy, type RatingRule } from '@/modules/albums'
 
-// Ratings as four icon toggles and one caption under them, in the search
-// and the gallery appearance. The caption names the rating under the pointer
-// or focus, and otherwise sums up the strip, so long names never have to fit
-// inside a toggle and no list needs to fold out.
+// Ratings as four icon toggles and one caption under them, in the search,
+// gallery appearance, and album rating policy. The caption names the rating
+// under the pointer or focus, and otherwise sums up the strip, so long names
+// never have to fit inside a toggle and no list needs to fold out.
 // - include: the search keeps or leaves out a rating; one always stays in.
 // - blur: previews of a rating are blurred, its icon blurred as in the
 //   appearance pill; `revealed` sharpens them while B shows everything.
-const props = defineProps<{ kind: 'include' | 'blur'; labelledby?: string; note?: string; revealed?: boolean }>()
+// - policy: album policy per rating (allow -> approve -> block); at least one
+//   rating stays open (allow or approve).
+const props = defineProps<{ kind: 'include' | 'blur' | 'policy'; labelledby?: string; note?: string; revealed?: boolean; disabled?: boolean }>()
 // include: the ratings in the search. blur: the blurred ratings.
-const model = defineModel<SearchRating[]>({ required: true })
+const model = defineModel<SearchRating[]>({ default: () => [] })
+// policy: allow / approve / block per rating.
+const policy = defineModel<RatingPolicy>('policy', { default: () => defaultRatingPolicy() })
 
 const words = computed(() => props.kind === 'include'
   ? { on: 'Included', off: 'Excluded' }
   : { on: 'Blurred', off: 'Shown' })
-const marked = (rating: SearchRating) => model.value.includes(rating)
-const locked = (rating: SearchRating) => props.kind === 'include' && model.value.length === 1 && marked(rating)
+const ruleOf = (rating: SearchRating): RatingRule => policy.value?.[rating] ?? 'allow'
+const marked = (rating: SearchRating) => props.kind === 'policy'
+  ? ruleOf(rating) !== 'block'
+  : model.value.includes(rating)
+const openPolicyCount = computed(() => ratingOptions.filter((option) => ruleOf(option.value) !== 'block').length)
+const locked = (rating: SearchRating) => {
+  if (props.kind === 'include') return model.value.length === 1 && marked(rating)
+  return false
+}
 const nameOf = (rating: SearchRating) => ratingOptions.find(option => option.value === rating)!.label
-const stateOf = (rating: SearchRating) => marked(rating) ? words.value.on : words.value.off
+const stateOf = (rating: SearchRating) => {
+  if (props.kind === 'policy') {
+    const rule = ruleOf(rating)
+    return rule === 'allow' ? 'Allowed' : rule === 'approve' ? 'Needs approval' : 'Blocked'
+  }
+  return marked(rating) ? words.value.on : words.value.off
+}
 
 function toggle(rating: SearchRating) {
-  if (locked(rating)) return
+  if (props.disabled || locked(rating)) return
+  if (props.kind === 'policy') {
+    const current = ruleOf(rating)
+    let next: RatingRule = current === 'allow' ? 'approve' : current === 'approve' ? 'block' : 'allow'
+    // Keep at least one rating not blocked.
+    if (next === 'block' && openPolicyCount.value <= 1) next = 'allow'
+    policy.value = { ...defaultRatingPolicy(), ...policy.value, [rating]: next }
+    return
+  }
   model.value = marked(rating) ? model.value.filter(value => value !== rating) : [...model.value, rating]
 }
 
@@ -61,6 +87,9 @@ const caption = computed(() => {
     return { name: nameOf(rating), state: stateOf(rating) }
   }
   if (props.note) return { name: '', state: props.note }
+  if (props.kind === 'policy') {
+    return { name: '', state: policySummary(policy.value) }
+  }
   if (props.kind === 'include') {
     const out = ratingOptions.map(option => option.value).filter(value => !marked(value))
     return { name: '', state: out.length ? `Excluding ${list(out)}` : 'Every rating' }
@@ -78,9 +107,13 @@ const captionKey = computed(() => `${caption.value.name}|${caption.value.state}`
         :key="option.value"
         type="button"
         class="button button-quiet strip-toggle"
-        :class="[`rating-${option.value}`, { 'is-marked': marked(option.value) }]"
-        :aria-pressed="marked(option.value)"
+        :class="[
+          `rating-${option.value}`,
+          { 'is-marked': marked(option.value), 'is-approve': kind === 'policy' && ruleOf(option.value) === 'approve' }
+        ]"
+        :aria-pressed="kind === 'policy' ? undefined : marked(option.value)"
         :aria-label="`${option.label}: ${stateOf(option.value).toLowerCase()}`"
+        :disabled="disabled || undefined"
         :aria-disabled="locked(option.value) || undefined"
         @pointerenter="point(option.value)"
         @focus="point(option.value)"
@@ -89,7 +122,8 @@ const captionKey = computed(() => `${caption.value.name}|${caption.value.state}`
       >
         <span class="strip-glyph">
           <Icon :name="`rating-${option.value}`" size="1.5rem" />
-          <svg v-if="kind === 'include'" class="strip-strike" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3.5 3.5 20.5 20.5" /></svg>
+          <svg v-if="kind === 'include' || kind === 'policy'" class="strip-strike" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3.5 3.5 20.5 20.5" /></svg>
+          <span v-if="kind === 'policy' && ruleOf(option.value) === 'approve'" class="strip-hold" aria-hidden="true" />
         </span>
       </button>
     </div>
@@ -152,9 +186,24 @@ const captionKey = computed(() => `${caption.value.name}|${caption.value.state}`
   transition: filter var(--dur-glide) var(--ease-out-soft), opacity var(--dur-glide) var(--ease-out-soft), color var(--dur-glide);
 }
 
-/* Include: a left-out rating fades and is struck through. */
-.strip-include .strip-toggle:not(.is-marked) .strip-glyph {
+/* Include & policy: a left-out / blocked rating fades and is struck through. */
+:is(.strip-include, .strip-policy) .strip-toggle:not(.is-marked) .strip-glyph {
   color: hsl(var(--neutral-light) / 40%);
+}
+
+.strip-policy .is-approve .strip-glyph {
+  opacity: 0.78;
+}
+
+.strip-hold {
+  position: absolute;
+  top: -0.1rem;
+  right: -0.15rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: hsl(var(--primary-light));
+  box-shadow: 0 0 0 2px hsl(var(--compl-background));
 }
 
 .strip-strike {
@@ -171,7 +220,7 @@ const captionKey = computed(() => `${caption.value.name}|${caption.value.state}`
   transition: stroke-dashoffset var(--dur-glide) var(--ease-out-soft);
 }
 
-.strip-include .strip-toggle:not(.is-marked) .strip-strike { stroke-dashoffset: 0; }
+:is(.strip-include, .strip-policy) .strip-toggle:not(.is-marked) .strip-strike { stroke-dashoffset: 0; }
 
 /* Blur: the icon itself blurs, as in the header pill, a little less so it
    stays recognisable at this size. */

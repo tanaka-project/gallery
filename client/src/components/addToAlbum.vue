@@ -2,19 +2,36 @@
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import FloatingCard from './floatingCard.vue'
 import PopTransition from './popTransition.vue'
-import { albumItemKey, fetchPosts, type Album, type AlbumItem } from '@/modules/albums'
-import { albumContains, readAlbums } from '@/modules/accountMirror'
+import {
+  albumItemKey,
+  albumsApi,
+  fetchPosts,
+  isPolicyRestricted,
+  policyRuleFor,
+  ratingCodeFromPost,
+  ratingCodeLabel,
+  type Album,
+  type AlbumItem
+} from '@/modules/albums'
+import { albumContains, isLocalAlbum, readAlbums, setAlbumItemLocal } from '@/modules/accountMirror'
+import { cachedPostTags } from '@/modules/favoriteSearch'
+import { offlineStatus } from '@/modules/offlineStatus'
+import { tanakaRequest } from '@/modules/tanakaApi'
+import { useAuthStore } from '@/stores/auth'
 import { enqueueAlbumCreate, enqueueAlbumItem } from '@/modules/outbox'
 import type { Post } from '@/modules/safebooru'
 import albumIcon from '@/assets/gallery/album.svg'
 import { announce, ariaKeys } from '@/modules/shortcuts'
 
 const props = defineProps<AlbumItem & { visual?: boolean; shortcutOnly?: boolean }>()
+const auth = useAuthStore()
 const albums = ref<Album[]>([])
 const coverPosts = shallowRef<Record<string, Post>>({})
+const postRating = ref<string>(ratingCodeFromPost(props.rating ?? undefined))
 const title = ref('')
 const creating = ref(false)
 const saved = ref<Album>()
+const savedPending = ref(false)
 const open = ref(false)
 const pending = ref(false)
 const error = ref('')
@@ -35,15 +52,34 @@ function inAlbum(album: Album) {
   return albumContains(album.id, props.board, props.postId)
 }
 
+function ruleFor(album: Album) {
+  if (!isPolicyRestricted(album.ratings) || !postRating.value) return 'allow'
+  return policyRuleFor(album.ratings, postRating.value)
+}
+
+function isBlocked(album: Album) {
+  return ruleFor(album) === 'block'
+}
+
 function albumMeta(album: Album) {
+  const rule = ruleFor(album)
+  if (rule === 'block') return `${ratingCodeLabel(postRating.value)} blocked`
   const parts: string[] = []
   if (album.role === 'member' && album.ownerName) parts.push(`by ${album.ownerName}`)
+  if (rule === 'approve' && album.role === 'member') parts.push('Needs approval')
   if (inAlbum(album)) parts.push('In album')
   return parts.join(' · ')
 }
 
+async function resolveRating() {
+  if (postRating.value) return
+  const tags = await cachedPostTags(props.board, props.postId).catch(() => undefined)
+  if (tags?.rating) postRating.value = tags.rating
+}
+
 async function loadAlbums() {
-  albums.value = await readAlbums()
+  const [list] = await Promise.all([readAlbums(), resolveRating()])
+  albums.value = list
   creating.value = albums.value.length === 0
   const items = albums.value.flatMap((album) => album.covers ?? [])
   if (items.length) {
@@ -83,7 +119,7 @@ async function openPicker() {
   if (!open.value) await toggle()
   await nextTick()
   if (props.shortcutOnly) picker.value?.show()
-  panel.value?.querySelector<HTMLElement>('button.album-pick, input')?.focus()
+  panel.value?.querySelector<HTMLElement>('button.album-pick:not(:disabled), input')?.focus()
 }
 
 async function addToIndex(number: number) {
@@ -94,6 +130,8 @@ async function addToIndex(number: number) {
     } catch (reason) {
       return announce((reason as Error).message)
     }
+  } else {
+    await resolveRating()
   }
   const album = ordered.value[number - 1]
   if (!album) {
@@ -101,19 +139,39 @@ async function addToIndex(number: number) {
       ? `There is no album ${number}. You have ${ordered.value.length}.`
       : 'No albums yet. Press P to create one.')
   }
+  if (isBlocked(album)) {
+    return announce(`${album.title} blocks ${ratingCodeLabel(postRating.value)} posts.`)
+  }
   await pickAlbum(album)
-  announce(error.value || `Added to ${album.title}`)
+  if (error.value) return announce(error.value)
+  announce(savedPending.value ? `Sent to ${album.title} for owner approval` : `Added to ${album.title}`)
 }
 defineExpose({ openPicker, addToIndex })
 
 async function pickAlbum(album: Album) {
+  if (isBlocked(album)) return
   error.value = ''
   pending.value = true
+  savedPending.value = false
   try {
-    await enqueueAlbumItem(album.id, props.board, props.postId, true)
+    // Online writes to restricted albums go directly to the server so
+    // verification errors or approval status show immediately on the post.
+    if (isPolicyRestricted(album.ratings) && offlineStatus.online && !isLocalAlbum(album.id)) {
+      const tags = await cachedPostTags(props.board, props.postId).catch(() => undefined)
+      const res = await tanakaRequest<{ status?: string; unverified?: boolean }>(
+        `${albumsApi}/${album.id}/items`,
+        'POST',
+        { board: props.board, postId: props.postId, rating: postRating.value || tags?.rating, tags },
+        auth.csrfToken
+      )
+      savedPending.value = res.status === 'pending'
+      if (!savedPending.value) setAlbumItemLocal(album.id, { board: props.board, postId: props.postId }, true)
+    } else {
+      await enqueueAlbumItem(album.id, props.board, props.postId, true)
+    }
     saved.value = album
     if (props.shortcutOnly && open.value) {
-      announce('Added to ' + album.title)
+      announce(savedPending.value ? `Sent to ${album.title} for approval` : `Added to ${album.title}`)
       void close()
     } else {
       open.value = false
@@ -130,6 +188,7 @@ async function createAndAdd() {
   if (!name) return
   error.value = ''
   pending.value = true
+  savedPending.value = false
   try {
     const album = await enqueueAlbumCreate(name)
     albums.value = [album, ...albums.value]
@@ -164,7 +223,7 @@ async function createAndAdd() {
       @click="toggle"
     >
       <img v-if="visual" :src="albumIcon" alt="">
-      {{ saved ? 'Saved' : 'Add to Album' }}
+      {{ saved ? (savedPending ? 'Pending' : 'Saved') : 'Add to Album' }}
     </button>
     <component :is="shortcutOnly ? FloatingCard : PopTransition"
       ref="picker"
@@ -185,7 +244,8 @@ async function createAndAdd() {
                 <button
                   type="button"
                   class="list-row album-pick"
-                  :disabled="pending"
+                  :class="{ 'is-blocked': isBlocked(album) }"
+                  :disabled="pending || isBlocked(album)"
                   @click="pickAlbum(album)"
                 >
                   <span class="pick-cover" aria-hidden="true">
@@ -195,7 +255,7 @@ async function createAndAdd() {
                     <span class="pick-title">{{ album.title }}</span>
                     <span v-if="albumMeta(album)" class="pick-meta">{{ albumMeta(album) }}</span>
                   </span>
-                  <kbd v-if="indexOf(album) < 9" class="key-s">{{ indexOf(album) + 1 }}</kbd>
+                  <kbd v-if="indexOf(album) < 9 && !isBlocked(album)" class="key-s">{{ indexOf(album) + 1 }}</kbd>
                 </button>
               </li>
             </ul>
@@ -208,7 +268,8 @@ async function createAndAdd() {
                 <button
                   type="button"
                   class="list-row album-pick"
-                  :disabled="pending"
+                  :class="{ 'is-blocked': isBlocked(album) }"
+                  :disabled="pending || isBlocked(album)"
                   @click="pickAlbum(album)"
                 >
                   <span class="pick-cover" aria-hidden="true">
@@ -218,7 +279,7 @@ async function createAndAdd() {
                     <span class="pick-title">{{ album.title }}</span>
                     <span v-if="albumMeta(album)" class="pick-meta">{{ albumMeta(album) }}</span>
                   </span>
-                  <kbd v-if="indexOf(album) < 9" class="key-s">{{ indexOf(album) + 1 }}</kbd>
+                  <kbd v-if="indexOf(album) < 9 && !isBlocked(album)" class="key-s">{{ indexOf(album) + 1 }}</kbd>
                 </button>
               </li>
             </ul>
@@ -244,7 +305,7 @@ async function createAndAdd() {
     </component>
     <p v-if="!shortcutOnly && error && !open" class="album-status" role="alert">{{ error }}</p>
     <p v-if="!shortcutOnly && saved" class="album-status" role="status">
-      In <RouterLink :to="{ name: 'album', params: { id: saved.id } }">{{ saved.title }}</RouterLink>
+      {{ savedPending ? 'Waiting for approval in ' : 'In ' }}<RouterLink :to="{ name: 'album', params: { id: saved.id } }">{{ saved.title }}</RouterLink>
     </p>
   </section>
 </template>
@@ -331,6 +392,10 @@ async function createAndAdd() {
   background: transparent;
   color: inherit;
   text-align: start;
+}
+
+.album-pick.is-blocked {
+  opacity: 0.45;
 }
 
 .pick-cover {

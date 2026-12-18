@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -35,21 +36,25 @@ const (
 )
 
 type album struct {
-	ID          int64   `json:"id"`
-	Title       string  `json:"title"`
-	ShareToken  *string `json:"shareToken"`
-	Role        string  `json:"role"`
-	OwnerID     int64   `json:"ownerId"`
-	OwnerName   string  `json:"ownerName"`
-	MemberCount int     `json:"memberCount"`
+	ID           int64        `json:"id"`
+	Title        string       `json:"title"`
+	ShareToken   *string      `json:"shareToken"`
+	Role         string       `json:"role"`
+	OwnerID      int64        `json:"ownerId"`
+	OwnerName    string       `json:"ownerName"`
+	MemberCount  int          `json:"memberCount"`
+	Ratings      ratingPolicy `json:"ratings,omitempty"`
+	PendingCount int          `json:"pendingCount,omitempty"`
 }
 
 type albumItem struct {
-	Board       string  `json:"board"`
-	PostID      int64   `json:"postId"`
-	AddedBy     *int64  `json:"addedBy,omitempty"`
-	AddedByName *string `json:"addedByName,omitempty"`
-	Rating      *string `json:"rating,omitempty"`
+	Board          string  `json:"board"`
+	PostID         int64   `json:"postId"`
+	AddedBy        *int64  `json:"addedBy,omitempty"`
+	AddedByName    *string `json:"addedByName,omitempty"`
+	Rating         *string `json:"rating,omitempty"`
+	Status         string  `json:"status,omitempty"`
+	RatingVerified bool    `json:"ratingVerified,omitempty"`
 }
 
 type publicAlbumItem struct {
@@ -59,26 +64,32 @@ type publicAlbumItem struct {
 
 type albumDetail struct {
 	album
-	Items  []albumItem               `json:"items"`
-	Boards map[string]albumBoardInfo `json:"boards,omitempty"`
+	Items        []albumItem               `json:"items"`
+	HiddenItems  []albumItem               `json:"hiddenItems,omitempty"`
+	PendingItems []albumItem               `json:"pendingItems,omitempty"`
+	MyPending    []albumItem               `json:"myPending,omitempty"`
+	Boards       map[string]albumBoardInfo `json:"boards,omitempty"`
 }
 
-// albumSummary lists an album with up to three of its newest items as covers.
+// albumSummary lists an album with up to three of its newest allowed items as covers.
 type albumSummary struct {
 	album
-	Covers     []publicAlbumItem         `json:"covers"`
-	CoversJSON string                    `json:"-"`
-	Boards     map[string]albumBoardInfo `json:"boards,omitempty"`
+	Covers      []publicAlbumItem         `json:"covers"`
+	CoversJSON  string                    `json:"-"`
+	RatingsJSON *string                   `json:"-"`
+	Boards      map[string]albumBoardInfo `json:"boards,omitempty"`
 }
 
 type albumAccessRow struct {
-	ID          int64
-	OwnerID     int64
-	OwnerName   string
-	Title       string
-	ShareToken  *string
-	IsMember    bool
-	MemberCount int
+	ID           int64
+	OwnerID      int64
+	OwnerName    string
+	Title        string
+	ShareToken   *string
+	RatingsJSON  *string
+	IsMember     bool
+	MemberCount  int
+	PendingCount int
 }
 
 func (a albumAccessRow) role(userID int64) albumRole {
@@ -91,21 +102,29 @@ func (a albumAccessRow) role(userID int64) albumRole {
 	return 0
 }
 
+func (a albumAccessRow) policy() ratingPolicy {
+	return parseRatingPolicy(a.RatingsJSON)
+}
+
 func (a albumAccessRow) toAlbum(userID int64) album {
 	roleName := "member"
 	var shareToken *string
+	pendingCount := 0
 	if a.OwnerID == userID {
 		roleName = "owner"
 		shareToken = a.ShareToken
+		pendingCount = a.PendingCount
 	}
 	return album{
-		ID:          a.ID,
-		Title:       a.Title,
-		ShareToken:  shareToken,
-		Role:        roleName,
-		OwnerID:     a.OwnerID,
-		OwnerName:   a.OwnerName,
-		MemberCount: a.MemberCount,
+		ID:           a.ID,
+		Title:        a.Title,
+		ShareToken:   shareToken,
+		Role:         roleName,
+		OwnerID:      a.OwnerID,
+		OwnerName:    a.OwnerName,
+		MemberCount:  a.MemberCount,
+		Ratings:      a.policy().normalized(),
+		PendingCount: pendingCount,
 	}
 }
 
@@ -212,8 +231,8 @@ func registerAlbumRoutes(route *routing.Router) {
 	albums.Put("/{album}/share", enableAlbumShare)
 	albums.Delete("/{album}/share", disableAlbumShare)
 
-	// Member and invite management sit under /access/ so 4-segment GET routes
-	// do not conflict with GET /tanaka-api/albums/shared/{token}.
+	// Member, invite and approval management sit under /access/ so 4-segment GET
+	// routes do not conflict with GET /tanaka-api/albums/shared/{token}.
 	albums.Get("/{album}/access/members", listAlbumMembers)
 	albums.Delete("/{album}/access/members/me", leaveAlbum)
 	albums.Delete("/{album}/access/members/{user}", removeAlbumMember)
@@ -222,9 +241,22 @@ func registerAlbumRoutes(route *routing.Router) {
 	albums.Post("/{album}/access/invites", createAlbumInvite)
 	albums.Delete("/{album}/access/invites/{invite}", revokeAlbumInvite)
 
+	albums.Post("/{album}/access/pending/approve", approvePendingItems)
+	albums.Post("/{album}/access/pending/reject", rejectPendingItems)
+
 	invites := route.Prefix("/tanaka-api/album-invites").JSON()
 	invites.Middleware(middleware.ThrottlePerMinute(30).WithBucket("album-invite-preview")).Get("/{token}", previewAlbumInvite)
 	invites.Middleware(middleware.ThrottlePerMinute(20).WithBucket("album-invite-join")).Post("/{token}/join", joinAlbumInvite)
+}
+
+func itemAllowedByPolicy(policy ratingPolicy, rating *string) bool {
+	if !policy.restricted() {
+		return true
+	}
+	if rating == nil || *rating == "" {
+		return false
+	}
+	return policy.ruleFor(*rating) != "block"
 }
 
 func listAlbums(r *web.Request) *web.Response {
@@ -238,28 +270,48 @@ func listAlbums(r *web.Request) *web.Response {
 			case when a.user_id = ? then 'owner' else 'member' end as role,
 			a.user_id as owner_id,
 			u.name as owner_name,
+			a.ratings::text as ratings_json,
 			(select count(*) from album_members m where m.album_id = a.id) as member_count,
+			case when a.user_id = ?
+				then (select count(*) from album_items p where p.album_id = a.id and p.status = 'pending')
+				else 0 end as pending_count,
 			coalesce((
-				select json_agg(json_build_object('board', board, 'postId', post_id) order by id desc)::text
-				from (select id, board, post_id from album_items where album_id = a.id order by id desc limit 3) cover
+				select json_agg(json_build_object('board', board, 'postId', post_id, 'rating', rating) order by id desc)::text
+				from (select id, board, post_id, rating from album_items where album_id = a.id and status = 'visible' order by id desc limit 24) cover
 			), '[]') as covers_json
 		from albums a
 		join users u on u.id = a.user_id
 		where a.user_id = ?
 			or exists (select 1 from album_members m where m.album_id = a.id and m.user_id = ?)
 		order by (a.user_id = ?) desc, a.id desc
-	`, user.ID, user.ID, user.ID, user.ID, user.ID)
+	`, user.ID, user.ID, user.ID, user.ID, user.ID, user.ID)
 	if err != nil {
 		return albumProblem(err)
 	}
 	var coverBoards []string
 	for index := range rows {
-		if err := json.Unmarshal([]byte(rows[index].CoversJSON), &rows[index].Covers); err != nil {
+		policy := parseRatingPolicy(rows[index].RatingsJSON)
+		rows[index].Ratings = policy.normalized()
+		var candidates []struct {
+			Board  string  `json:"board"`
+			PostID int64   `json:"postId"`
+			Rating *string `json:"rating"`
+		}
+		if err := json.Unmarshal([]byte(rows[index].CoversJSON), &candidates); err != nil {
 			return albumProblem(err)
 		}
-		for _, cover := range rows[index].Covers {
-			coverBoards = append(coverBoards, cover.Board)
+		covers := make([]publicAlbumItem, 0, 3)
+		for _, candidate := range candidates {
+			if !itemAllowedByPolicy(policy, candidate.Rating) {
+				continue
+			}
+			covers = append(covers, publicAlbumItem{Board: candidate.Board, PostID: candidate.PostID})
+			coverBoards = append(coverBoards, candidate.Board)
+			if len(covers) == 3 {
+				break
+			}
 		}
+		rows[index].Covers = covers
 	}
 	if len(coverBoards) > 0 {
 		if boards, err := lookupAlbumBoards(r.Context(), coverBoards); err == nil && len(boards) > 0 {
@@ -341,8 +393,10 @@ func albumAccess(r *web.Request, min albumRole) (albumAccessRow, *User, *web.Res
 	}
 	row, err := db.SelectOne[albumAccessRow](r.Context(), `
 		select a.id, a.user_id as owner_id, u.name as owner_name, a.title, a.share_token,
+			a.ratings::text as ratings_json,
 			exists (select 1 from album_members m where m.album_id = a.id and m.user_id = ?) as is_member,
-			(select count(*) from album_members m where m.album_id = a.id) as member_count
+			(select count(*) from album_members m where m.album_id = a.id) as member_count,
+			(select count(*) from album_items p where p.album_id = a.id and p.status = 'pending') as pending_count
 		from albums a
 		join users u on u.id = a.user_id
 		where a.id = ?
@@ -360,9 +414,9 @@ func albumAccess(r *web.Request, min albumRole) (albumAccessRow, *User, *web.Res
 	return row, user, nil
 }
 
-func albumItems(ctx context.Context, id int64) ([]albumItem, error) {
+func allAlbumItems(ctx context.Context, id int64) ([]albumItem, error) {
 	items, err := db.Select[albumItem](ctx, `
-		select i.board, i.post_id, i.added_by, u.name as added_by_name, i.rating
+		select i.board, i.post_id, i.added_by, u.name as added_by_name, i.rating, i.status, i.rating_verified
 		from album_items i
 		left join users u on u.id = i.added_by
 		where i.album_id = ?
@@ -374,34 +428,57 @@ func albumItems(ctx context.Context, id int64) ([]albumItem, error) {
 	return items, err
 }
 
-func publicAlbumItems(ctx context.Context, id int64) ([]publicAlbumItem, error) {
-	items, err := db.Select[publicAlbumItem](ctx, `
-		select board, post_id from album_items where album_id = ? order by id
-	`, id)
-	if items == nil {
-		items = []publicAlbumItem{}
-	}
-	return items, err
-}
-
 func showAlbum(r *web.Request) *web.Response {
 	row, user, failure := albumAccess(r, roleMember)
 	if failure != nil {
 		return failure
 	}
-	items, err := albumItems(r.Context(), row.ID)
+	all, err := allAlbumItems(r.Context(), row.ID)
 	if err != nil {
 		return albumProblem(err)
 	}
-	keys := make([]string, len(items))
-	for index, item := range items {
-		keys[index] = item.Board
+	policy := row.policy()
+	isOwner := row.role(user.ID) == roleOwner
+
+	visible := make([]albumItem, 0, len(all))
+	var hidden []albumItem
+	var pending []albumItem
+	var myPending []albumItem
+	var keys []string
+
+	for _, item := range all {
+		if item.Status == "pending" {
+			if isOwner {
+				pending = append(pending, item)
+				keys = append(keys, item.Board)
+			} else if item.AddedBy != nil && *item.AddedBy == user.ID {
+				myPending = append(myPending, item)
+				keys = append(keys, item.Board)
+			}
+			continue
+		}
+		if itemAllowedByPolicy(policy, item.Rating) {
+			visible = append(visible, item)
+			keys = append(keys, item.Board)
+		} else if isOwner {
+			hidden = append(hidden, item)
+			keys = append(keys, item.Board)
+		}
 	}
+
 	boards, err := lookupAlbumBoards(r.Context(), keys)
 	if err != nil {
 		return albumProblem(err)
 	}
-	return web.JSON(albumDetail{album: row.toAlbum(user.ID), Items: items, Boards: boards}).WithHeader("Cache-Control", "no-store")
+	detail := albumDetail{
+		album:        row.toAlbum(user.ID),
+		Items:        visible,
+		HiddenItems:  hidden,
+		PendingItems: pending,
+		MyPending:    myPending,
+		Boards:       boards,
+	}
+	return web.JSON(detail).WithHeader("Cache-Control", "no-store")
 }
 
 func updateAlbum(r *web.Request) *web.Response {
@@ -411,19 +488,33 @@ func updateAlbum(r *web.Request) *web.Response {
 	}
 	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
 	var input struct {
-		Title string `json:"title"`
+		Title   *string           `json:"title"`
+		Ratings map[string]string `json:"ratings"`
 	}
 	if err := r.JSONInto(&input); err != nil {
-		return problem(http.StatusBadRequest, "Enter an album name of up to 100 characters.")
+		return problem(http.StatusBadRequest, "Invalid album update.")
 	}
-	title, invalid := validateAlbumTitle(input.Title)
-	if invalid != nil {
-		return invalid
+	if input.Title == nil && input.Ratings == nil {
+		return problem(http.StatusBadRequest, "Nothing to update.")
 	}
-	if _, err := db.Exec(r.Context(), "update albums set title = ? where id = ?", title, row.ID); err != nil {
+	if input.Title != nil {
+		title, invalid := validateAlbumTitle(*input.Title)
+		if invalid != nil {
+			return invalid
+		}
+		row.Title = title
+	}
+	if input.Ratings != nil {
+		policy, err := validateRatingPolicy(input.Ratings)
+		if err != nil {
+			return problem(http.StatusBadRequest, "Choose valid rating rules, with at least one rating not blocked.")
+		}
+		row.RatingsJSON = policy.jsonValue()
+	}
+	if _, err := db.Exec(r.Context(), "update albums set title = ?, ratings = ?::jsonb where id = ?",
+		row.Title, row.RatingsJSON, row.ID); err != nil {
 		return albumProblem(err)
 	}
-	row.Title = title
 	return web.JSON(row.toAlbum(user.ID))
 }
 
@@ -437,6 +528,12 @@ func deleteAlbum(r *web.Request) *web.Response {
 	}
 	return web.JSON(map[string]bool{"deleted": true})
 }
+
+var (
+	errAlbumFull       = errors.New("album full")
+	errAlbumPendingMax = errors.New("album pending full")
+	errMemberPending   = errors.New("member pending full")
+)
 
 func addAlbumItem(r *web.Request) *web.Response {
 	row, user, failure := albumAccess(r, roleMember)
@@ -458,16 +555,76 @@ func addAlbumItem(r *web.Request) *web.Response {
 	if rawRating == "" && input.Tags != nil {
 		rawRating = input.Tags.Rating
 	}
-	var rating *string
+	var claimedRating string
 	if slices.Contains(postRatings, rawRating) {
-		rating = &rawRating
+		claimedRating = rawRating
+	}
+
+	policy := row.policy()
+	isOwner := row.role(user.ID) == roleOwner
+	status := "visible"
+	effectiveRating := claimedRating
+	ratingVerified := false
+	var checkedAt *time.Time
+	unverifiedReason := false
+
+	if policy.restricted() {
+		if isOwner {
+			// Best-effort server verification for owner additions; falls back to
+			// claimed so owner is never blocked by an unreachable board.
+			verifyCtx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+			verified, err := verifyPostRating(verifyCtx, user.ID, input.Board, input.PostID)
+			cancel()
+			if err == nil && verified != "" {
+				effectiveRating = verified
+				ratingVerified = true
+				now := time.Now().UTC()
+				checkedAt = &now
+			}
+			if effectiveRating != "" && policy.ruleFor(effectiveRating) == "block" {
+				return permanentProblem(http.StatusUnprocessableEntity,
+					fmt.Sprintf("This album blocks %s posts.", ratingLabel(effectiveRating)))
+			}
+		} else {
+			verified, err := verifyPostRating(r.Context(), user.ID, input.Board, input.PostID)
+			if errors.Is(err, errPostMissing) {
+				return permanentProblem(http.StatusUnprocessableEntity, "This post was not found on its board.")
+			}
+			if err == nil && verified != "" {
+				effectiveRating = verified
+				ratingVerified = true
+				now := time.Now().UTC()
+				checkedAt = &now
+				switch policy.ruleFor(verified) {
+				case "block":
+					return permanentProblem(http.StatusUnprocessableEntity,
+						fmt.Sprintf("This album blocks %s posts.", ratingLabel(verified)))
+				case "approve":
+					status = "pending"
+				default:
+					status = "visible"
+				}
+			} else {
+				// Could not verify rating from board (e.g. Cloudflare block):
+				// hold in owner's approval queue instead of trusting a member claim.
+				status = "pending"
+				effectiveRating = claimedRating
+				ratingVerified = false
+				unverifiedReason = true
+			}
+		}
+	}
+
+	var ratingPtr *string
+	if effectiveRating != "" {
+		ratingPtr = &effectiveRating
 	}
 
 	var stored albumItem
 	var added bool
 	err := db.Transaction(r.Context(), func(ctx context.Context) error {
 		existing, err := db.SelectOne[albumItem](ctx, `
-			select i.board, i.post_id, i.added_by, u.name as added_by_name, i.rating
+			select i.board, i.post_id, i.added_by, u.name as added_by_name, i.rating, i.status, i.rating_verified
 			from album_items i
 			left join users u on u.id = i.added_by
 			where i.album_id = ? and i.board = ? and i.post_id = ?
@@ -485,10 +642,29 @@ func addAlbumItem(r *web.Request) *web.Response {
 			if count.Count >= maxAlbumItems {
 				return errAlbumFull
 			}
+			if status == "pending" {
+				pendingCounts, err := db.SelectOne[struct {
+					Total int
+					Mine  int
+				}](ctx, `
+					select count(*) as total, count(*) filter (where added_by = ?) as mine
+					from album_items where album_id = ? and status = 'pending'
+				`, user.ID, row.ID)
+				if err != nil {
+					return err
+				}
+				if pendingCounts.Total >= maxAlbumPending {
+					return errAlbumPendingMax
+				}
+				if pendingCounts.Mine >= maxMemberPending {
+					return errMemberPending
+				}
+			}
 			result, err := db.Exec(ctx, `
-				insert into album_items (album_id, board, post_id, added_by, rating) values (?, ?, ?, ?, ?)
+				insert into album_items (album_id, board, post_id, added_by, rating, status, rating_verified, rating_checked_at)
+				values (?, ?, ?, ?, ?, ?, ?, ?)
 				on conflict (album_id, board, post_id) do nothing
-			`, row.ID, input.Board, input.PostID, user.ID, rating)
+			`, row.ID, input.Board, input.PostID, user.ID, ratingPtr, status, ratingVerified, checkedAt)
 			if err != nil {
 				return err
 			}
@@ -497,11 +673,13 @@ func addAlbumItem(r *web.Request) *web.Response {
 			addedBy := user.ID
 			addedByName := user.Name
 			stored = albumItem{
-				Board:       input.Board,
-				PostID:      input.PostID,
-				AddedBy:     &addedBy,
-				AddedByName: &addedByName,
-				Rating:      rating,
+				Board:          input.Board,
+				PostID:         input.PostID,
+				AddedBy:        &addedBy,
+				AddedByName:    &addedByName,
+				Rating:         ratingPtr,
+				Status:         status,
+				RatingVerified: ratingVerified,
 			}
 		}
 		if input.Tags == nil {
@@ -514,16 +692,109 @@ func addAlbumItem(r *web.Request) *web.Response {
 	if errors.Is(err, errAlbumFull) {
 		return permanentProblem(http.StatusUnprocessableEntity, "This album has reached its maximum number of posts.")
 	}
+	if errors.Is(err, errAlbumPendingMax) {
+		return permanentProblem(http.StatusUnprocessableEntity, "This album already has too many posts waiting for approval.")
+	}
+	if errors.Is(err, errMemberPending) {
+		return permanentProblem(http.StatusUnprocessableEntity, "You already have several posts waiting for approval in this album.")
+	}
 	if err != nil {
 		return albumProblem(err)
 	}
 	return web.JSON(struct {
 		albumItem
-		Added bool `json:"added"`
-	}{albumItem: stored, Added: added})
+		Added      bool `json:"added"`
+		Unverified bool `json:"unverified,omitempty"`
+	}{albumItem: stored, Added: added, Unverified: unverifiedReason})
 }
 
-var errAlbumFull = errors.New("album full")
+func approvePendingItems(r *web.Request) *web.Response {
+	row, _, failure := albumAccess(r, roleOwner)
+	if failure != nil {
+		return failure
+	}
+	r.Body = http.MaxBytesReader(nil, r.Body, 64<<10)
+	var input struct {
+		Items []struct {
+			Board  string `json:"board"`
+			PostID int64  `json:"postId"`
+			Rating string `json:"rating"`
+		} `json:"items"`
+	}
+	if err := r.JSONInto(&input); err != nil || len(input.Items) == 0 || len(input.Items) > 100 {
+		return problem(http.StatusBadRequest, "Choose between 1 and 100 pending posts to approve.")
+	}
+	approved := 0
+	err := db.Transaction(r.Context(), func(ctx context.Context) error {
+		for _, item := range input.Items {
+			if !validBoardKey(item.Board) || item.PostID < 1 {
+				continue
+			}
+			var rating *string
+			if slices.Contains(postRatings, item.Rating) {
+				v := item.Rating
+				rating = &v
+			}
+			res, err := db.Exec(ctx, `
+				update album_items
+				set status = 'visible',
+					rating = case when rating_verified then rating else coalesce(?, rating) end
+				where album_id = ? and board = ? and post_id = ? and status = 'pending'
+			`, rating, row.ID, item.Board, item.PostID)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				approved++
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return albumProblem(err)
+	}
+	return web.JSON(map[string]int{"approved": approved})
+}
+
+func rejectPendingItems(r *web.Request) *web.Response {
+	row, _, failure := albumAccess(r, roleOwner)
+	if failure != nil {
+		return failure
+	}
+	r.Body = http.MaxBytesReader(nil, r.Body, 64<<10)
+	var input struct {
+		Items []struct {
+			Board  string `json:"board"`
+			PostID int64  `json:"postId"`
+		} `json:"items"`
+	}
+	if err := r.JSONInto(&input); err != nil || len(input.Items) == 0 || len(input.Items) > 100 {
+		return problem(http.StatusBadRequest, "Choose between 1 and 100 pending posts to reject.")
+	}
+	rejected := 0
+	err := db.Transaction(r.Context(), func(ctx context.Context) error {
+		for _, item := range input.Items {
+			if !validBoardKey(item.Board) || item.PostID < 1 {
+				continue
+			}
+			res, err := db.Exec(ctx, `
+				delete from album_items
+				where album_id = ? and board = ? and post_id = ? and status = 'pending'
+			`, row.ID, item.Board, item.PostID)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				rejected++
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return albumProblem(err)
+	}
+	return web.JSON(map[string]int{"rejected": rejected})
+}
 
 func removeAlbumItem(r *web.Request) *web.Response {
 	row, user, failure := albumAccess(r, roleMember)
@@ -542,7 +813,7 @@ func removeAlbumItem(r *web.Request) *web.Response {
 		}
 		return web.JSON(map[string]bool{"removed": true})
 	}
-	// Members may remove only posts they added themselves.
+	// Members may remove only posts they added themselves (visible or pending).
 	existing, err := db.SelectOne[struct{ AddedBy *int64 }](r.Context(), `
 		select added_by from album_items where album_id = ? and board = ? and post_id = ?
 	`, row.ID, board, postID)
@@ -621,19 +892,32 @@ func showSharedAlbum(r *web.Request) *web.Response {
 		return albumProblem(sql.ErrNoRows)
 	}
 	row, err := db.SelectOne[struct {
-		ID    int64
-		Title string
-	}](r.Context(), "select id, title from albums where share_token = ?", token)
+		ID          int64
+		Title       string
+		RatingsJSON *string
+	}](r.Context(), "select id, title, ratings::text as ratings_json from albums where share_token = ?", token)
 	if err != nil {
 		return albumProblem(err)
 	}
-	items, err := publicAlbumItems(r.Context(), row.ID)
+	policy := parseRatingPolicy(row.RatingsJSON)
+	rawItems, err := db.Select[struct {
+		Board  string
+		PostID int64
+		Rating *string
+	}](r.Context(), `
+		select board, post_id, rating from album_items where album_id = ? and status = 'visible' order by id
+	`, row.ID)
 	if err != nil {
 		return albumProblem(err)
 	}
-	keys := make([]string, len(items))
-	for index, item := range items {
-		keys[index] = item.Board
+	items := make([]publicAlbumItem, 0, len(rawItems))
+	keys := make([]string, 0, len(rawItems))
+	for _, item := range rawItems {
+		if !itemAllowedByPolicy(policy, item.Rating) {
+			continue
+		}
+		items = append(items, publicAlbumItem{Board: item.Board, PostID: item.PostID})
+		keys = append(keys, item.Board)
 	}
 	boards, err := lookupAlbumBoards(r.Context(), keys)
 	if err != nil {
@@ -653,7 +937,7 @@ func listAlbumMembers(r *web.Request) *web.Response {
 	}
 	members, err := db.Select[albumMemberRow](r.Context(), `
 		select m.user_id, u.name, m.joined_at,
-			(select count(*) from album_items i where i.album_id = m.album_id and i.added_by = m.user_id) as item_count
+			(select count(*) from album_items i where i.album_id = m.album_id and i.added_by = m.user_id and i.status = 'visible') as item_count
 		from album_members m
 		join users u on u.id = m.user_id
 		where m.album_id = ?
@@ -802,11 +1086,11 @@ func previewAlbumInvite(r *web.Request) *web.Response {
 		AlbumTitle  string
 		OwnerID     int64
 		OwnerName   string
-		ItemCount   int
+		RatingsJSON *string
 		MemberCount int
 	}](r.Context(), `
 		select a.id as album_id, a.title as album_title, a.user_id as owner_id, u.name as owner_name,
-			(select count(*) from album_items i where i.album_id = a.id) as item_count,
+			a.ratings::text as ratings_json,
 			(select count(*) from album_members m where m.album_id = a.id) as member_count
 		from album_invites inv
 		join albums a on a.id = inv.album_id
@@ -822,13 +1106,32 @@ func previewAlbumInvite(r *web.Request) *web.Response {
 	if err != nil {
 		return albumProblem(err)
 	}
+	policy := parseRatingPolicy(invite.RatingsJSON)
+	var itemCount int
+	if !policy.restricted() {
+		c, err := db.SelectOne[struct{ Count int }](r.Context(),
+			"select count(*) as count from album_items where album_id = ? and status = 'visible'", invite.AlbumID)
+		if err == nil {
+			itemCount = c.Count
+		}
+	} else {
+		c, err := db.SelectOne[struct{ Count int }](r.Context(),
+			"select count(*) as count from album_items where album_id = ? and status = 'visible' and rating = any(?::text[])",
+			invite.AlbumID, pgArray(policy.allowedCodes()))
+		if err == nil {
+			itemCount = c.Count
+		}
+	}
 	payload := map[string]any{
-		"albumTitle":  invite.AlbumTitle,
-		"ownerName":   invite.OwnerName,
-		"itemCount":   invite.ItemCount,
-		"memberCount": invite.MemberCount,
-		"isOwner":     false,
+		"albumTitle":    invite.AlbumTitle,
+		"ownerName":     invite.OwnerName,
+		"itemCount":     itemCount,
+		"memberCount":   invite.MemberCount,
+		"isOwner":       false,
 		"alreadyMember": false,
+	}
+	if norm := policy.normalized(); norm != nil {
+		payload["ratings"] = norm
 	}
 	if user := auth.User[User](r.Context()); user != nil {
 		if invite.OwnerID == user.ID {
@@ -848,7 +1151,7 @@ func previewAlbumInvite(r *web.Request) *web.Response {
 }
 
 var (
-	errInviteInvalid = errors.New("invite invalid")
+	errInviteInvalid    = errors.New("invite invalid")
 	errAlbumMembersFull = errors.New("album members full")
 )
 

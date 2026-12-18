@@ -90,6 +90,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_17_000020_visit_sources", Run: addVisitSources},
 	{Name: "2026_12_18_000021_boards_registry", Run: createBoardsRegistry},
 	{Name: "2026_12_18_000022_shared_albums", Run: createSharedAlbums},
+	{Name: "2026_12_18_000023_album_rating_policy", Run: createAlbumRatingPolicy},
 }
 
 type accountInput struct {

@@ -9,11 +9,15 @@ import { offlineStatus } from '@/modules/offlineStatus'
 import { isLocalAlbum, removeAlbumLocal, updateAlbumLocal } from '@/modules/accountMirror'
 import {
   albumsApi,
+  isPolicyRestricted,
+  normalizeRatingPolicy,
+  policySummary,
   type Album,
   type AlbumDetail,
   type AlbumInvite,
   type AlbumMember,
-  type AlbumMembersResponse
+  type AlbumMembersResponse,
+  type RatingPolicy
 } from '@/modules/albums'
 
 const props = defineProps<{
@@ -24,6 +28,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   updated: [album: Partial<Album>]
+  reload: []
   deleted: []
   left: []
 }>()
@@ -73,10 +78,12 @@ const confirmingMember = ref<number | null>(null)
 
 // Settings state
 const title = ref(props.album.title)
+const policy = ref<RatingPolicy>(normalizeRatingPolicy(props.album.ratings))
 const confirmingDelete = ref(false)
 const confirmingLeave = ref(false)
 
 watch(() => props.album.title, (next) => { title.value = next })
+watch(() => props.album.ratings, (next) => { policy.value = normalizeRatingPolicy(next) })
 
 watch(() => props.open, async (isOpen) => {
   error.value = ''
@@ -235,6 +242,22 @@ function saveTitle() {
     const updated = await tanakaRequest<Album>(address.value, 'PATCH', { title: next }, auth.csrfToken)
     updateAlbumLocal({ id: props.album.id, title: updated.title })
     emit('updated', { title: updated.title })
+  })
+}
+
+function savePolicy(next: RatingPolicy) {
+  const previous = policy.value
+  policy.value = next
+  return run('policy', async () => {
+    try {
+      const updated = await tanakaRequest<Album>(address.value, 'PATCH', { ratings: next }, auth.csrfToken)
+      updateAlbumLocal({ id: props.album.id, ratings: updated.ratings })
+      emit('updated', { ratings: updated.ratings })
+      emit('reload')
+    } catch (reason) {
+      policy.value = previous
+      throw reason
+    }
   })
 }
 
@@ -468,6 +491,20 @@ function backdropClick(event: MouseEvent) {
           </label>
         </form>
 
+        <section class="group">
+          <h3 id="album-rating-policy-label" class="group-label">Allowed ratings</h3>
+          <RatingStrip
+            kind="policy"
+            :policy="policy"
+            labelledby="album-rating-policy-label"
+            :disabled="Boolean(blocked) || busy !== ''"
+            @update:policy="savePolicy"
+          />
+          <p class="hint">
+            Click a rating to cycle Allowed, Needs approval, or Blocked. Applies to members, shared links, and webhooks. Blocked posts are hidden, not deleted. Moebooru Safe follows the stricter of General and Sensitive.
+          </p>
+        </section>
+
         <section class="group danger-group">
           <h3 class="group-label">Danger zone</h3>
           <div v-if="!confirmingDelete" class="danger-row">
@@ -495,6 +532,11 @@ function backdropClick(event: MouseEvent) {
 
       <!-- Member: Album info -->
       <div v-else class="section-stack">
+        <section v-if="isPolicyRestricted(album.ratings)" class="group">
+          <h3 class="group-label">Allowed ratings</h3>
+          <p class="meta">{{ policySummary(album.ratings) }}</p>
+        </section>
+
         <section class="group">
           <h3 class="group-label">People</h3>
           <p v-if="loadingAccess && !membersData" class="meta">Loading…</p>

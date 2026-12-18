@@ -2,7 +2,8 @@
 
 ## Shared albums: members, rating policy, approval (2026-12-18)
 
-Status: Stage 1 in progress (roles, invites, board registry, album management).
+Status: Stage 1 and Stage 2 implemented on `shared-albums` (roles, invites,
+board registry, 3-state rating policy, server verification, approval queue).
 The aim is albums several people write to ("multiplayer albums" from the
 original plan), with the owner deciding who may write, which ratings the album
 allows or holds for approval, and whether it can be read without signing in.

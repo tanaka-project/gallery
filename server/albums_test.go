@@ -152,3 +152,202 @@ func TestSharedAlbumsRolesInvitesAndBoards(t *testing.T) {
 	owner.call(t, server.URL, "DELETE", albumPath, "", http.StatusOK)
 	owner.call(t, server.URL, "GET", albumPath, "", http.StatusNotFound)
 }
+
+func TestRatingPolicyMoebooruGS(t *testing.T) {
+	p := ratingPolicy{"safe": "allow", "sensitive": "approve", "questionable": "block", "explicit": "block"}
+	if got := p.ruleFor("g"); got != "allow" {
+		t.Fatalf("g = %q, want allow", got)
+	}
+	if got := p.ruleFor("gs"); got != "approve" {
+		t.Fatalf("gs = %q, want approve (stricter of safe/sensitive)", got)
+	}
+	p["sensitive"] = "block"
+	if got := p.ruleFor("gs"); got != "block" {
+		t.Fatalf("gs = %q, want block when sensitive is blocked", got)
+	}
+	if got := p.ruleFor(""); got != "block" {
+		t.Fatalf("empty rating under restricted policy = %q, want block", got)
+	}
+}
+
+func TestSharedAlbumsRatingPolicyVerificationAndApproval(t *testing.T) {
+	databaseURL := os.Getenv("TANAKA_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("set TANAKA_TEST_DATABASE_URL to run the rating policy integration test")
+	}
+	allowLoopbackBoards(t)
+
+	// Mock Danbooru2 board: post 1 = g, post 2 = s, post 3 = e.
+	danbooru := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/posts/1.json":
+			_, _ = w.Write([]byte(`{"id":1,"rating":"g"}`))
+		case "/posts/2.json":
+			_, _ = w.Write([]byte(`{"id":2,"rating":"s"}`))
+		case "/posts/3.json":
+			_, _ = w.Write([]byte(`{"id":3,"rating":"e"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer danbooru.Close()
+
+	// Mock Moebooru board: post 10 = s (combined gs).
+	moebooru := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/post.json" && r.URL.Query().Get("tags") == "id:10" {
+			_, _ = w.Write([]byte(`[{"id":10,"rating":"s"}]`))
+			return
+		}
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	defer moebooru.Close()
+
+	// Mock blocked board (simulates Konachan 403 Cloudflare block).
+	blocked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`<html><title>Attention Required! | Cloudflare</title></html>`))
+	}))
+	defer blocked.Close()
+
+	env := config.NewEnv(map[string]string{
+		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL, "MAIL_MAILER": "memory",
+	})
+	app, err := newApp(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+	server := httptest.NewServer(appHandler(app))
+	defer server.Close()
+
+	danKey := boardKey(danbooru.URL)
+	moeKey := boardKey(moebooru.URL)
+	blkKey := boardKey(blocked.URL)
+
+	ctx := app.Context(context.Background())
+	rememberBoard(ctx, danbooru.URL, "danbooru2", true)
+	rememberBoard(ctx, moebooru.URL, "moebooru", true)
+	rememberBoard(ctx, blocked.URL, "moebooru", true)
+	defer func() {
+		_, _ = db.Exec(ctx, "delete from boards where key in (?, ?, ?)", danKey, moeKey, blkKey)
+	}()
+
+	owner := newBrowserClient(t)
+	member := newBrowserClient(t)
+	emailOwner := strings.ToLower(rand.Text()) + "@example.invalid"
+	emailMember := strings.ToLower(rand.Text()) + "@example.invalid"
+	password := rand.Text()
+	defer func() {
+		_, _ = db.Exec(ctx, "delete from sessions where user_id in (select id from users where email in (?, ?))", emailOwner, emailMember)
+		_, _ = db.Exec(ctx, "delete from users where email in (?, ?)", emailOwner, emailMember)
+	}()
+
+	for _, reg := range []struct {
+		client *browserClient
+		name   string
+		email  string
+	}{
+		{owner, "Owner", emailOwner},
+		{member, "Member", emailMember},
+	} {
+		reg.client.call(t, server.URL, "GET", accountPrefix, "", http.StatusOK)
+		body, _ := json.Marshal(accountInput{Name: reg.name, Email: reg.email, Password: password})
+		registerThroughMail(t, reg.client, server.URL, string(body))
+	}
+
+	created := owner.call(t, server.URL, "POST", "/tanaka-api/albums", `{"title":"SFW club"}`, http.StatusCreated)
+	albumID := int64(created["id"].(float64))
+	albumPath := fmt.Sprintf("/tanaka-api/albums/%d", albumID)
+
+	// Set policy: safe=allow, sensitive=approve, questionable=block, explicit=block.
+	owner.call(t, server.URL, "PATCH", albumPath,
+		`{"ratings":{"safe":"allow","sensitive":"approve","questionable":"block","explicit":"block"}}`, http.StatusOK)
+	shared := owner.call(t, server.URL, "PUT", albumPath+"/share", "", http.StatusOK)
+	shareToken := shared["shareToken"].(string)
+
+	// Invite and join member.
+	inv := owner.call(t, server.URL, "POST", albumPath+"/access/invites", `{}`, http.StatusCreated)
+	member.call(t, server.URL, "POST", "/tanaka-api/album-invites/"+inv["token"].(string)+"/join", "", http.StatusOK)
+
+	// 1. Spoofed explicit post claimed as "g" is verified and refused (422 permanent).
+	spoof := member.call(t, server.URL, "POST", albumPath+"/items",
+		fmt.Sprintf(`{"board":%q,"postId":3,"rating":"g"}`, danKey), http.StatusUnprocessableEntity)
+	if spoof["permanent"] != true {
+		t.Fatalf("expected permanent=true on spoofed explicit post, got %+v", spoof)
+	}
+
+	// 2. General post is verified and immediately visible.
+	okAdd := member.call(t, server.URL, "POST", albumPath+"/items",
+		fmt.Sprintf(`{"board":%q,"postId":1,"rating":"g"}`, danKey), http.StatusOK)
+	if okAdd["status"] != "visible" || okAdd["ratingVerified"] != true {
+		t.Fatalf("expected visible verified general post, got %+v", okAdd)
+	}
+
+	// 3. Moebooru Safe ("gs") goes to pending because sensitive=approve.
+	gsAdd := member.call(t, server.URL, "POST", albumPath+"/items",
+		fmt.Sprintf(`{"board":%q,"postId":10,"rating":"gs"}`, moeKey), http.StatusOK)
+	if gsAdd["status"] != "pending" || gsAdd["ratingVerified"] != true {
+		t.Fatalf("expected pending verified gs post, got %+v", gsAdd)
+	}
+
+	// 4. Unreachable/blocked board goes to pending as unverified instead of failing.
+	blkAdd := member.call(t, server.URL, "POST", albumPath+"/items",
+		fmt.Sprintf(`{"board":%q,"postId":99,"rating":"g"}`, blkKey), http.StatusOK)
+	if blkAdd["status"] != "pending" || blkAdd["unverified"] != true {
+		t.Fatalf("expected pending unverified post from blocked board, got %+v", blkAdd)
+	}
+
+	// Shared link sees only the 1 visible post.
+	pub := strangerGet(t, server.URL+"/tanaka-api/albums/shared/"+shareToken)
+	if items := pub["items"].([]any); len(items) != 1 {
+		t.Fatalf("shared link should see 1 visible item, got %d", len(items))
+	}
+
+	// Owner sees 2 pending items; approves gs post and rejects blocked post.
+	ownerView := owner.call(t, server.URL, "GET", albumPath, "", http.StatusOK)
+	if pending := ownerView["pendingItems"].([]any); len(pending) != 2 {
+		t.Fatalf("expected 2 pending items for owner, got %d", len(pending))
+	}
+	owner.call(t, server.URL, "POST", albumPath+"/access/pending/approve",
+		fmt.Sprintf(`{"items":[{"board":%q,"postId":10}]}`, moeKey), http.StatusOK)
+	owner.call(t, server.URL, "POST", albumPath+"/access/pending/reject",
+		fmt.Sprintf(`{"items":[{"board":%q,"postId":99}]}`, blkKey), http.StatusOK)
+
+	// Shared link now sees 2 visible items.
+	pubAfter := strangerGet(t, server.URL+"/tanaka-api/albums/shared/"+shareToken)
+	if items := pubAfter["items"].([]any); len(items) != 2 {
+		t.Fatalf("shared link should see 2 visible items after approval, got %d", len(items))
+	}
+
+	// Tightening policy to block sensitive hides the gs item from shared link and moves it to owner's hiddenItems.
+	owner.call(t, server.URL, "PATCH", albumPath,
+		`{"ratings":{"safe":"allow","sensitive":"block","questionable":"block","explicit":"block"}}`, http.StatusOK)
+	pubTight := strangerGet(t, server.URL+"/tanaka-api/albums/shared/"+shareToken)
+	if items := pubTight["items"].([]any); len(items) != 1 {
+		t.Fatalf("shared link should hide gs item when sensitive is blocked, got %d", len(items))
+	}
+	ownerTight := owner.call(t, server.URL, "GET", albumPath, "", http.StatusOK)
+	if hidden := ownerTight["hiddenItems"].([]any); len(hidden) != 1 {
+		t.Fatalf("owner should see 1 hidden item, got %+v", ownerTight["hiddenItems"])
+	}
+}
+
+func strangerGet(t *testing.T, url string) map[string]any {
+	t.Helper()
+	res, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("GET %s -> %s", url, res.Status)
+	}
+	var out map[string]any
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}

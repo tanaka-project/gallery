@@ -7,7 +7,7 @@ meta:
 
 <script setup lang="ts">
 import { useAppearanceControl } from '@/modules/galleryLayout'
-import { computed, inject, onActivated, onDeactivated, ref, watch } from 'vue'
+import { computed, inject, onActivated, onDeactivated, ref, shallowRef, watch } from 'vue'
 import { isMobileKey } from '@/types/symbols'
 import { openAlbum, savedResults } from '@/modules/galleryResults'
 import { useRoute, useRouter } from 'vue-router'
@@ -16,7 +16,20 @@ import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumDetail, isLocalAlbum, updateAlbumLocal } from '@/modules/accountMirror'
 import { offlineStatus } from '@/modules/offlineStatus'
 import { enqueueAlbumItem } from '@/modules/outbox'
-import { albumItemKey, albumsApi, type Album, type AlbumDetail, type AlbumItem } from '@/modules/albums'
+import {
+  albumBoardName,
+  albumItemKey,
+  albumPostLink,
+  albumsApi,
+  fetchPosts,
+  publicPreview,
+  ratingCodeLabel,
+  type Album,
+  type AlbumDetail,
+  type AlbumItem
+} from '@/modules/albums'
+import type { Post } from '@/modules/safebooru'
+import { mediaReferrer } from '@/modules/preferences'
 import { announce, useShortcuts } from '@/modules/shortcuts'
 import { storedPosts } from '@/modules/postCache'
 import { rememberTagCategory } from '@/modules/tagCategories'
@@ -35,12 +48,21 @@ const loading = ref(false)
 const pending = ref(false)
 const error = ref('')
 const managing = ref(false)
+const reviewing = ref(false)
+const showMyPending = ref(false)
+const showHidden = ref(false)
+const pendingPosts = shallowRef<Record<string, Post>>({})
+
 // The page stays alive while a post from it is open, so it follows the
 // route's id only while the route is its own.
 const albumId = ref(String(route.params.id))
 watch(() => route.name === 'album' ? String(route.params.id) : undefined, (id) => { if (id !== undefined) albumId.value = id })
 const path = computed(() => `${albumsApi}/${encodeURIComponent(albumId.value)}`)
 const isOwner = computed(() => album.value?.role === 'owner')
+
+const pendingItems = computed(() => album.value?.pendingItems ?? [])
+const myPending = computed(() => album.value?.myPending ?? [])
+const hiddenItems = computed(() => album.value?.hiddenItems ?? [])
 
 const shareLink = computed(() => {
   if (!album.value?.shareToken) return undefined
@@ -67,9 +89,19 @@ const canSelectItem = (item: AlbumItem) => {
 
 const hasEditableItems = computed(() => {
   if (!album.value) return false
-  if (album.value.role === 'owner') return album.value.items.length > 0
+  if (album.value.role === 'owner') return album.value.items.length > 0 || (showHidden.value && hiddenItems.value.length > 0)
   return album.value.items.some((item) => item.addedBy === auth.user?.id)
 })
+
+async function reloadAlbum() {
+  const address = path.value
+  try {
+    const result = await albumDetail(Number(albumId.value))
+    if (address === path.value) album.value = result
+  } catch {
+    // Keep current view on background refresh error.
+  }
+}
 
 watch(path, async (_address, _, onCleanup) => {
   let current = true
@@ -77,6 +109,9 @@ watch(path, async (_address, _, onCleanup) => {
   album.value = undefined
   error.value = ''
   managing.value = false
+  reviewing.value = false
+  showMyPending.value = false
+  showHidden.value = false
   loading.value = true
   try {
     const result = await albumDetail(Number(albumId.value))
@@ -88,6 +123,18 @@ watch(path, async (_address, _, onCleanup) => {
   }
 }, { immediate: true })
 
+// Fetch post previews whenever the approval or my-pending list is expanded.
+watch([reviewing, showMyPending, pendingItems, myPending], async ([rev, mine, pItems, mItems]) => {
+  const list = [...(rev ? pItems : []), ...(mine ? mItems : [])]
+  if (!list.length) return
+  try {
+    const result = await fetchPosts(list)
+    pendingPosts.value = { ...pendingPosts.value, ...result.posts }
+  } catch {
+    // Cards still render board + post ID if preview fails.
+  }
+})
+
 // The page stays alive between visits; each return reads the album again in
 // place, as a post may have left or joined it meanwhile.
 let visited = false
@@ -96,14 +143,8 @@ onActivated(async () => {
     visited = true
     return
   }
-  const address = path.value
-  if (!album.value || loading.value) return
-  try {
-    const result = await albumDetail(Number(albumId.value))
-    if (address === path.value && !pending.value) album.value = result
-  } catch {
-    // Keep what is shown.
-  }
+  if (!album.value || loading.value || pending.value) return
+  await reloadAlbum()
 })
 
 async function change(action: (active: AlbumDetail, address: string) => Promise<void>) {
@@ -123,6 +164,52 @@ async function change(action: (active: AlbumDetail, address: string) => Promise<
 function applyUpdate(patch: Partial<Album>) {
   if (!album.value) return
   album.value = { ...album.value, ...patch }
+}
+
+function postRatingCode(item: AlbumItem): string | undefined {
+  const post = pendingPosts.value[albumItemKey(item)]
+  const raw = post?.rating?.toLowerCase()
+  if (raw === 'general' || raw === 'g') return 'g'
+  if (raw === 'sensitive' || raw === 's') return 's'
+  if (raw === 'questionable' || raw === 'q') return 'q'
+  if (raw === 'explicit' || raw === 'e') return 'e'
+  if (raw === 'safe') return 'gs'
+  return item.rating ?? undefined
+}
+
+function approveItems(items: AlbumItem[]) {
+  if (!items.length) return
+  return change(async (_active, address) => {
+    await tanakaRequest(`${address}/access/pending/approve`, 'POST', {
+      items: items.map((item) => ({
+        board: item.board,
+        postId: item.postId,
+        rating: postRatingCode(item)
+      }))
+    }, auth.csrfToken)
+    await reloadAlbum()
+    if (!pendingItems.value.length) reviewing.value = false
+  })
+}
+
+function rejectItems(items: AlbumItem[]) {
+  if (!items.length) return
+  return change(async (_active, address) => {
+    await tanakaRequest(`${address}/access/pending/reject`, 'POST', {
+      items: items.map((item) => ({ board: item.board, postId: item.postId }))
+    }, auth.csrfToken)
+    await reloadAlbum()
+    if (!pendingItems.value.length) reviewing.value = false
+  })
+}
+
+function withdrawPending(item: AlbumItem) {
+  return change(async (_active, address) => {
+    const query = new URLSearchParams({ board: item.board, postId: String(item.postId) })
+    await tanakaRequest(`${address}/items?${query}`, 'DELETE', undefined, auth.csrfToken)
+    await reloadAlbum()
+    if (!myPending.value.length) showMyPending.value = false
+  })
 }
 
 // l copies the share link for the owner, creating it first when the album has none.
@@ -151,8 +238,12 @@ useShortcuts({
 const editing = ref(false)
 const selected = ref(new Set<string>())
 const grid = ref<{ choosable: string[] }>()
+const hiddenGrid = ref<{ choosable: string[] }>()
 const confirmation = ref<HTMLDialogElement>()
-const choosable = computed(() => grid.value?.choosable ?? [])
+const choosable = computed(() => [
+  ...(grid.value?.choosable ?? []),
+  ...(showHidden.value ? (hiddenGrid.value?.choosable ?? []) : [])
+])
 const all = computed(() => choosable.value.length > 0 && choosable.value.every((key) => selected.value.has(key)))
 
 function finish() {
@@ -177,10 +268,12 @@ function removeSelected() {
 function remove() {
   const keys = new Set(selected.value)
   return change(async (active) => {
-    for (const item of active.items.filter((row) => keys.has(albumItemKey(row)) && canSelectItem(row))) {
+    const allKnown = [...active.items, ...(active.hiddenItems ?? [])]
+    for (const item of allKnown.filter((row) => keys.has(albumItemKey(row)) && canSelectItem(row))) {
       await enqueueAlbumItem(Number(albumId.value), item.board, item.postId, false)
     }
     active.items = active.items.filter((row) => !keys.has(albumItemKey(row)))
+    if (active.hiddenItems) active.hiddenItems = active.hiddenItems.filter((row) => !keys.has(albumItemKey(row)))
     if (found.value) found.value = found.value.filter((row) => !keys.has(albumItemKey(row)))
     finish()
   })
@@ -300,6 +393,95 @@ useAppearanceControl(() => Boolean(album.value))
     <OfflineNotice v-if="error && !album && !offlineStatus.online">{{ error }}</OfflineNotice>
     <p v-else-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <template v-if="album">
+      <!-- Owner approval queue -->
+      <section v-if="isOwner && pendingItems.length" class="queue-block" aria-label="Posts waiting for approval">
+        <div class="notice notice-row" role="status">
+          <span>{{ pendingItems.length }} {{ pendingItems.length === 1 ? 'post is' : 'posts are' }} waiting for approval.</span>
+          <div class="album-actions">
+            <button
+              v-if="reviewing && pendingItems.length > 1"
+              type="button"
+              class="button button-primary button-s"
+              :disabled="pending"
+              @click="approveItems(pendingItems)"
+            >
+              Approve all
+            </button>
+            <button
+              type="button"
+              class="button button-s"
+              :aria-expanded="reviewing"
+              @click="reviewing = !reviewing"
+            >
+              {{ reviewing ? 'Hide' : 'Review' }}
+            </button>
+          </div>
+        </div>
+        <ul v-if="reviewing" class="list queue-list card" data-spotlight aria-label="Pending posts">
+          <li v-for="item in pendingItems" :key="albumItemKey(item)" class="list-row queue-row">
+            <RouterLink class="queue-post" :to="albumPostLink(item)">
+              <img
+                v-if="pendingPosts[albumItemKey(item)] && publicPreview(pendingPosts[albumItemKey(item)], 'small')"
+                class="queue-thumb"
+                :src="publicPreview(pendingPosts[albumItemKey(item)], 'small')"
+                :referrerpolicy="mediaReferrer(publicPreview(pendingPosts[albumItemKey(item)], 'small'))"
+                alt=""
+              >
+              <span v-else class="queue-thumb queue-thumb-empty" aria-hidden="true">#</span>
+              <span class="queue-text">
+                <span class="queue-title">{{ albumBoardName(item.board) }} #{{ item.postId }}</span>
+                <span class="queue-meta">
+                  {{ item.addedByName ? `by ${item.addedByName} · ` : '' }}{{ item.ratingVerified ? ratingCodeLabel(item.rating) : `Unverified (${ratingCodeLabel(postRatingCode(item))})` }}
+                </span>
+              </span>
+            </RouterLink>
+            <div class="album-actions">
+              <button type="button" class="button button-primary button-s" :disabled="pending" @click="approveItems([item])">Approve</button>
+              <button type="button" class="button button-quiet button-s button-danger" :disabled="pending" @click="rejectItems([item])">Reject</button>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Member's own pending posts -->
+      <section v-if="!isOwner && myPending.length" class="queue-block" aria-label="Your pending posts">
+        <div class="notice notice-row" role="status">
+          <span>{{ myPending.length }} of your {{ myPending.length === 1 ? 'post is' : 'posts are' }} waiting for owner approval.</span>
+          <button type="button" class="button button-s" :aria-expanded="showMyPending" @click="showMyPending = !showMyPending">
+            {{ showMyPending ? 'Hide' : 'Show' }}
+          </button>
+        </div>
+        <ul v-if="showMyPending" class="list queue-list card" data-spotlight aria-label="Your pending posts">
+          <li v-for="item in myPending" :key="albumItemKey(item)" class="list-row queue-row">
+            <RouterLink class="queue-post" :to="albumPostLink(item)">
+              <img
+                v-if="pendingPosts[albumItemKey(item)] && publicPreview(pendingPosts[albumItemKey(item)], 'small')"
+                class="queue-thumb"
+                :src="publicPreview(pendingPosts[albumItemKey(item)], 'small')"
+                :referrerpolicy="mediaReferrer(publicPreview(pendingPosts[albumItemKey(item)], 'small'))"
+                alt=""
+              >
+              <span v-else class="queue-thumb queue-thumb-empty" aria-hidden="true">#</span>
+              <span class="queue-text">
+                <span class="queue-title">{{ albumBoardName(item.board) }} #{{ item.postId }}</span>
+                <span class="queue-meta">{{ item.ratingVerified ? ratingCodeLabel(item.rating) : 'Waiting for rating check' }}</span>
+              </span>
+            </RouterLink>
+            <button type="button" class="button button-quiet button-s button-danger" :disabled="pending" @click="withdrawPending(item)">
+              Withdraw
+            </button>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Owner hidden posts above rating policy -->
+      <div v-if="isOwner && hiddenItems.length && !filtered" class="notice notice-row queue-block" role="status">
+        <span>{{ hiddenItems.length }} {{ hiddenItems.length === 1 ? 'post is' : 'posts are' }} hidden by this album’s rating policy.</span>
+        <button type="button" class="button button-quiet button-s" :aria-expanded="showHidden" @click="showHidden = !showHidden">
+          {{ showHidden ? 'Hide' : 'Show hidden' }}
+        </button>
+      </div>
+
       <UntaggedNotice v-if="untagged > 0 && !onDevice" :count="untagged" kind="post" :filtered="filtered" />
       <p v-if="filtered && onDevice" class="notice saved-search-notice" role="status">Offline, the search covers only posts this device has seen recently.</p>
       <AlbumItems
@@ -317,6 +499,19 @@ useAppearanceControl(() => Boolean(album.value))
         <template v-if="filtered && search.tags.length > 1" #empty><p>Maybe one fewer tag?</p></template>
       </AlbumItems>
       <p v-else-if="!error" class="loading-state" role="status"><Loader /> Searching the album…</p>
+
+      <section v-if="isOwner && showHidden && hiddenItems.length && !filtered" class="hidden-section" aria-label="Hidden posts">
+        <h2 class="hidden-heading">Hidden by rating policy</h2>
+        <AlbumItems
+          ref="hiddenGrid"
+          :items="hiddenItems"
+          :busy="pending"
+          :editing
+          :selected
+          :can-select="canSelectItem"
+          @toggle="toggle"
+        />
+      </section>
     </template>
     </div>
     <AlbumManageDialog
@@ -325,6 +520,7 @@ useAppearanceControl(() => Boolean(album.value))
       :open="managing"
       @close="managing = false"
       @updated="applyUpdate"
+      @reload="reloadAlbum"
       @deleted="router.replace({ name: 'albums' })"
       @left="router.replace({ name: 'albums' })"
     />
@@ -351,6 +547,91 @@ useAppearanceControl(() => Boolean(album.value))
 /* The appearance control floats at the desktop grid's top right corner. */
 .album-results .album-meta { justify-content: flex-start; }
 .album-actions { display: flex; align-items: center; gap: var(--space-2); }
+
+.queue-block {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+}
+
+.notice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+
+.queue-list {
+  padding: var(--space-2);
+}
+
+.queue-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2);
+}
+
+.queue-post {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1 1 12rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.queue-thumb {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: var(--radius-s);
+  background: var(--fill-track);
+}
+
+.queue-thumb-empty {
+  display: grid;
+  place-items: center;
+  color: hsl(var(--text-muted));
+  font-weight: 700;
+}
+
+.queue-text {
+  display: grid;
+  min-width: 0;
+}
+
+.queue-title {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-meta {
+  color: hsl(var(--text-muted));
+  font-size: var(--type-meta);
+}
+
+.hidden-section {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-start: var(--space-5);
+  opacity: 0.78;
+}
+
+.hidden-heading {
+  margin: 0;
+  color: hsl(var(--text-muted));
+  font-size: var(--type-heading);
+  font-weight: 700;
+}
 
 /* As Recents' bar: floating over the foot of the page, above the pill on the phone. */
 .selection-bar, dialog { color: inherit; border: 0; }
