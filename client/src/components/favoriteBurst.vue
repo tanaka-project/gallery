@@ -49,7 +49,7 @@ onUnmounted(() => { gone = true })
 
 <template>
   <div ref="stage" class="favorite-burst" aria-hidden="true">
-    <span ref="control" :class="wholeTile ? 'bare-star' : 'button glass button-icon'" :aria-pressed="wanted">
+    <span ref="control" :class="['burst-star', wholeTile ? 'bare-star' : 'button glass button-icon']" :aria-pressed="wanted">
       <FavoriteStar :heart="heart ? heartPath : undefined" />
     </span>
   </div>
@@ -66,7 +66,8 @@ onUnmounted(() => { gone = true })
   pointer-events: none;
 }
 
-.favorite-burst > * {
+/* Only the star: a scene's canvas joins this box too and must grow with it. */
+.burst-star {
   pointer-events: none;
   scale: calc(1 / var(--tile-scale, 1));
   transition: scale var(--dur-glide) var(--ease-out-soft);

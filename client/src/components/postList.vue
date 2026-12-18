@@ -1304,7 +1304,7 @@ function describe(tile: Tile) {
   transition: transform var(--dur-glide) var(--ease-out-soft);
 }
 html.reduce-motion .tile-overlay.tile-burst > :deep(.favorite-burst),
-html.reduce-motion .tile-overlay.tile-burst :deep(.favorite-burst > *) { transition: none; }
+html.reduce-motion .tile-overlay.tile-burst :deep(.burst-star) { transition: none; }
 .tile-overlay.tile-burst > :deep(*) {
   width: 100%;
   height: 100%;
