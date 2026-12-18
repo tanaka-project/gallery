@@ -22,7 +22,7 @@ function animateChange(wanted: boolean) {
   const control = button.value
   heart.value = false
   if (!control) return
-  heart.value = celebrate(control, wanted, !!props.compact)
+  heart.value = celebrate(control, wanted, props.compact ? 'glass' : 'tile')
 }
 
 // A favorite that was never read: offline, a click sets it, online it reads first.

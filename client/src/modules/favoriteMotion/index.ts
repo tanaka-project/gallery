@@ -22,7 +22,7 @@ import { timeStop } from './timeStop'
 import { lightingEnabled, reduceMotion } from '@/modules/interfaceSettings'
 import { twinkle } from './twinkle'
 import { ignite } from '@/modules/ignite'
-import { drawVariant, type Variant } from './variants'
+import { drawVariant, rankOf, type Stage, type Variant } from './variants'
 import { takeReunion } from './reunion'
 
 const pink = '#ff74af'
@@ -40,16 +40,17 @@ function trace(frame: (t: number) => Keyframe) {
 
 /**
  * Plays a favorite change on a control that holds the star: a drawn scene
- * for a new favorite, the plain turn otherwise. Returns whether the drawn
- * scene wants the star's heart (ZING!).
+ * for a new favorite, the plain turn otherwise. On the grid stage, `tile`
+ * is the grid tile around the glass button, and an SSR scene takes it whole.
+ * Returns whether the drawn scene wants the star's heart (ZING!).
  */
-export function celebrate(control: HTMLElement, wanted: boolean, compact: boolean) {
+export function celebrate(control: HTMLElement, wanted: boolean, stage: Stage, tile?: HTMLElement) {
   if (!wanted || reduceMotion() || !control.offsetWidth) {
     ignite(control, wanted)
     return false
   }
-  const name = takeReunion() ? 'Reunion' : drawVariant(compact)
-  activate(control, name)
+  const name = takeReunion() ? 'Reunion' : drawVariant(stage)
+  activate(tile && rankOf(name) === 'SSR' ? tile : control, name)
   return name === 'ZING!'
 }
 

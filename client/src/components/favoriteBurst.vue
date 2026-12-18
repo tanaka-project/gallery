@@ -5,10 +5,12 @@ import { heartPath } from '@/modules/favoriteMotion/zing'
 import { reduceMotion } from '@/modules/interfaceSettings'
 
 // A favorite changed from the grid plays over its tile, on the glass star the
-// post page floats on a phone, drawn from the same pool. The star appears for
-// the scene and leaves once every part of it has finished.
+// post page floats on a phone, drawn from the same pool. An SSR scene takes
+// the whole grid tile instead. The star appears for the scene and leaves once
+// every part of it has finished.
 const props = defineProps<{ wanted: boolean }>()
 const emit = defineEmits<{ done: [] }>()
+const stage = ref<HTMLElement>()
 const control = ref<HTMLElement>()
 const heart = ref(false)
 const longest = 6_000
@@ -20,14 +22,15 @@ function wait(ms: number) {
 
 onMounted(async () => {
   const button = control.value
-  if (!button) return emit('done')
+  const tile = stage.value
+  if (!button || !tile) return emit('done')
   const still = reduceMotion()
   const appear = still ? undefined : button.animate(
     [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }],
     { duration: 180, easing: 'cubic-bezier(.2, .9, .3, 1.3)' })
-  heart.value = celebrate(button, props.wanted, true)
+  heart.value = celebrate(button, props.wanted, 'grid', tile)
   await new Promise(requestAnimationFrame)
-  const scene = button.getAnimations({ subtree: true })
+  const scene = tile.getAnimations({ subtree: true })
     .filter((animation) => animation !== appear && !(animation instanceof CSSTransition))
   await Promise.race([Promise.allSettled(scene.map((animation) => animation.finished)), wait(longest)])
   await wait(still ? 700 : 250)
@@ -41,7 +44,7 @@ onUnmounted(() => { gone = true })
 </script>
 
 <template>
-  <div class="favorite-burst" aria-hidden="true">
+  <div ref="stage" class="favorite-burst" aria-hidden="true">
     <span ref="control" class="button glass button-icon" :aria-pressed="wanted">
       <FavoriteStar :heart="heart ? heartPath : undefined" />
     </span>
@@ -50,6 +53,10 @@ onUnmounted(() => { gone = true })
 
 <style scoped>
 .favorite-burst {
+  /* The stage of an SSR scene: its canvas covers this box, in the glass's ink. */
+  position: relative;
+  border-radius: var(--tile-radius, 0);
+  color: hsl(var(--neutral-light));
   display: grid;
   place-items: center;
   pointer-events: none;

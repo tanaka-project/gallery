@@ -190,8 +190,13 @@ after ZING!, reduced motion and a simulated return. No live board writes.
 pointer once the mouse has moved since the keyboard last moved focus, and on
 the focused tile otherwise. They go through the outbox like the post page.
 The change plays over the tile on the glass star (`favoriteBurst.vue`,
-`celebrate` in `modules/favoriteMotion`), drawn from the glass pool, which
-leaves when its scene ends. Not yet checked in a browser.
+`celebrate` in `modules/favoriteMotion`), which leaves when its scene ends.
+The grid draws at 65/20/12/3 percent: N, R and SR from the glass pool, and
+an SSR scene takes the whole grid tile as its stage. The Controls kitchen's
+favorite study can force a rank for every draw on the device ("Favorites
+draw"), kept in local storage until set back to Random. A forced SSR on the
+glass button alone, which has no SSR scenes, draws at random. Not yet
+checked in a browser.
 
 **SVG motion on iPad (2026-12-15).** A physical iPad showed a static
 Posts skirt and Account wings, frozen Recents digits, letters visible before
