@@ -1006,7 +1006,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               aria-expanded="true"
               :aria-controls="`${id}-list`"
               :aria-activedescendant="active >= 0 ? `${id}-option-${active}` : undefined"
-              :placeholder="mode === 'history' ? 'Find a recent search...' : excludeNext ? 'Exclude tag...' : 'Add tag...'"
+              :placeholder="mode === 'history' ? 'Search history...' : excludeNext ? 'Exclude tag...' : 'Add tag...'"
               autocomplete="off"
               autocapitalize="off"
               :spellcheck="false"
