@@ -825,10 +825,10 @@ let scrollFrame = 0
 let scrollFallbackTimer: ReturnType<typeof setTimeout> | undefined
 const supportsScrollEnd = typeof HTMLElement !== 'undefined' && 'onscrollend' in HTMLElement.prototype
 
-// Fade the sidebar out 1:1 with scroll as the active post leaves centre, hold
-// it hidden past the midpoint, and let CSS fade the new post's sidebar back in
-// once committed (without clobbering the fade-in during the final sub-pixel
-// scroll tail).
+// Gently dim the sidebar 1:1 with user trackpad/touch scroll as the active
+// post leaves centre (never to blank 0), then ease it back to 1 once the new
+// post commits. Keyboard/button glides skip this so rapid stepping stays calm.
+const infoDimFloor = 0.38
 function updateInfoFade(left: number) {
   const panel = info.value
   if (!panel || !hasTrack.value || activeIndex.value < 0) return
@@ -842,20 +842,21 @@ function updateInfoFade(left: number) {
     panel.style.opacity = ''
     return
   }
-  const opacity = Math.max(0, 1 - distance / (stride * 0.45))
+  const progress = Math.min(1, distance / (stride * 0.5))
+  const opacity = 1 - progress * (1 - infoDimFloor)
   panel.style.transition = 'none'
   panel.style.opacity = String(opacity)
 }
 
 function revealInfo() {
   const panel = info.value
-  if (!panel) return
+  if (!panel || !panel.style.opacity) return
   if (reduceMotion()) {
     panel.style.transition = ''
     panel.style.opacity = ''
     return
   }
-  fadingInUntil = performance.now() + 260
+  fadingInUntil = performance.now() + 240
   panel.style.transition = ''
   void panel.offsetHeight
   panel.style.opacity = ''
@@ -901,7 +902,6 @@ function glideTrack(targetIndex: number) {
     const t = Math.min(1, (now - start) / duration)
     el.scrollLeft = from + distance * ease(t)
     lastScrollLeft = el.scrollLeft
-    updateInfoFade(el.scrollLeft)
     if (t < 1) {
       glideFrame = requestAnimationFrame(step)
       return
@@ -1746,7 +1746,7 @@ html.reduce-motion .dial-readout-enter-from, html.reduce-motion .dial-readout-le
   gap: var(--space-5);
   padding: 0.75rem 1.25rem 1rem;
   scroll-margin-top: calc(var(--safe-top) + 1rem);
-  transition: opacity 220ms var(--ease-out-soft);
+  transition: opacity 200ms var(--ease-out-soft);
 }
 .info-block { min-width: 0; }
 .post-info h2 {
