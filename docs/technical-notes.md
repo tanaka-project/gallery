@@ -13,6 +13,8 @@ regression checks and outstanding questions. Paths beginning with
 | [Mobile](technical/mobile.md) | Pill and sheet gestures, Home, touch, iOS selects and safe areas |
 | [Offline](technical/offline.md) | Outbox, worker updates, media caching, board request pacing and LAN testing |
 | [Accounts](technical/accounts.md) | Verification and open checks for the [security plan](security.md) |
+| [Albums](technical/albums.md) | Proposed shared albums: members, invites, rating limit and how a rating is trusted |
+| [Webhooks](technical/webhooks.md) | Proposed outgoing webhooks for favorites and albums: events, per-hook options, delay and grouping, delivery and security |
 | [Infrastructure](technical/infrastructure.md) | Database boundaries, CI and deployment |
 
 Keep decisions in the topic that owns them and link across topics when needed.
