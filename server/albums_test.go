@@ -351,3 +351,35 @@ func strangerGet(t *testing.T, url string) map[string]any {
 	}
 	return out
 }
+
+func TestAlbumEventHub(t *testing.T) {
+	hub := &albumEventHub{subs: make(map[int64]map[*albumSubscriber]struct{})}
+	subA, unsubA := hub.subscribe(42, 1)
+	defer unsubA()
+	subB, unsubB := hub.subscribe(42, 2)
+	defer unsubB()
+
+	hub.publish(42, "items", 0, 0)
+	if ev := <-subA.ch; ev.Kind != "items" || ev.AlbumID != 42 {
+		t.Fatalf("subA got %+v", ev)
+	}
+	if ev := <-subB.ch; ev.Kind != "items" {
+		t.Fatalf("subB got %+v", ev)
+	}
+
+	hub.publish(42, "removed", 2, 0)
+	if ev := <-subB.ch; ev.Kind != "removed" {
+		t.Fatalf("subB got %+v", ev)
+	}
+	select {
+	case ev := <-subA.ch:
+		t.Fatalf("subA should not receive targeted event, got %+v", ev)
+	default:
+	}
+
+	unsubA()
+	unsubB()
+	if len(hub.subs) != 0 {
+		t.Fatalf("expected empty hub after unsubscribe, got %d groups", len(hub.subs))
+	}
+}

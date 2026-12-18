@@ -13,7 +13,8 @@ import { openAlbum, savedResults } from '@/modules/galleryResults'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
-import { albumDetail, isLocalAlbum, updateAlbumLocal } from '@/modules/accountMirror'
+import { albumDetail, isLocalAlbum, removeAlbumLocal, updateAlbumLocal } from '@/modules/accountMirror'
+import { useAlbumEvents } from '@/modules/albumEvents'
 import { offlineStatus } from '@/modules/offlineStatus'
 import { enqueueAlbumItem } from '@/modules/outbox'
 import {
@@ -52,6 +53,7 @@ const pendingPosts = shallowRef<Record<string, Post>>({})
 // route's id only while the route is its own.
 const albumId = ref(String(route.params.id))
 watch(() => route.name === 'album' ? String(route.params.id) : undefined, (id) => { if (id !== undefined) albumId.value = id })
+const numericAlbumId = computed(() => Number(albumId.value))
 const path = computed(() => `${albumsApi}/${encodeURIComponent(albumId.value)}`)
 const isOwner = computed(() => album.value?.role === 'owner')
 
@@ -241,10 +243,35 @@ const choosable = computed(() => [
 ])
 const all = computed(() => choosable.value.length > 0 && choosable.value.every((key) => selected.value.has(key)))
 
+// Live updates from other members or devices via SSE. While editing, defer
+// the refresh until the user finishes so their selection is not disturbed.
+let staleWhileEditing = false
+useAlbumEvents(numericAlbumId, {
+  onChanged: () => {
+    if (!album.value || loading.value || pending.value) return
+    if (editing.value) {
+      staleWhileEditing = true
+      return
+    }
+    void reloadAlbum()
+  },
+  onRemoved: (kind) => {
+    removeAlbumLocal(numericAlbumId.value)
+    finish()
+    managing.value = false
+    album.value = undefined
+    error.value = kind === 'deleted' ? 'This album was deleted.' : 'You were removed from this album.'
+  }
+})
+
 function finish() {
   selected.value.clear()
   editing.value = false
   confirmation.value?.close()
+  if (staleWhileEditing) {
+    staleWhileEditing = false
+    void reloadAlbum()
+  }
 }
 function toggle(key: string) {
   if (!selected.value.delete(key)) selected.value.add(key)

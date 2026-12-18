@@ -243,6 +243,7 @@ func registerAlbumRoutes(route *routing.Router) {
 
 	albums.Post("/{album}/access/pending/approve", approvePendingItems)
 	albums.Post("/{album}/access/pending/reject", rejectPendingItems)
+	albums.Get("/{album}/access/events", streamAlbumEvents)
 
 	invites := route.Prefix("/tanaka-api/album-invites").JSON()
 	invites.Middleware(middleware.ThrottlePerMinute(30).WithBucket("album-invite-preview")).Get("/{token}", previewAlbumInvite)
@@ -515,6 +516,7 @@ func updateAlbum(r *web.Request) *web.Response {
 		row.Title, row.RatingsJSON, row.ID); err != nil {
 		return albumProblem(err)
 	}
+	notifyAlbum(row.ID, "settings")
 	return web.JSON(row.toAlbum(user.ID))
 }
 
@@ -526,6 +528,7 @@ func deleteAlbum(r *web.Request) *web.Response {
 	if _, err := db.Exec(r.Context(), "delete from albums where id = ?", row.ID); err != nil {
 		return albumProblem(err)
 	}
+	notifyAlbum(row.ID, "deleted")
 	return web.JSON(map[string]bool{"deleted": true})
 }
 
@@ -701,6 +704,13 @@ func addAlbumItem(r *web.Request) *web.Response {
 	if err != nil {
 		return albumProblem(err)
 	}
+	if added {
+		if stored.Status == "pending" {
+			notifyAlbum(row.ID, "pending")
+		} else {
+			notifyAlbum(row.ID, "items")
+		}
+	}
 	return web.JSON(struct {
 		albumItem
 		Added      bool `json:"added"`
@@ -753,6 +763,9 @@ func approvePendingItems(r *web.Request) *web.Response {
 	if err != nil {
 		return albumProblem(err)
 	}
+	if approved > 0 {
+		notifyAlbum(row.ID, "items")
+	}
 	return web.JSON(map[string]int{"approved": approved})
 }
 
@@ -793,6 +806,9 @@ func rejectPendingItems(r *web.Request) *web.Response {
 	if err != nil {
 		return albumProblem(err)
 	}
+	if rejected > 0 {
+		notifyAlbum(row.ID, "pending")
+	}
 	return web.JSON(map[string]int{"rejected": rejected})
 }
 
@@ -811,6 +827,7 @@ func removeAlbumItem(r *web.Request) *web.Response {
 			row.ID, board, postID); err != nil {
 			return albumProblem(err)
 		}
+		notifyAlbum(row.ID, "items")
 		return web.JSON(map[string]bool{"removed": true})
 	}
 	// Members may remove only posts they added themselves (visible or pending).
@@ -830,6 +847,7 @@ func removeAlbumItem(r *web.Request) *web.Response {
 		row.ID, board, postID, user.ID); err != nil {
 		return albumProblem(err)
 	}
+	notifyAlbum(row.ID, "items")
 	return web.JSON(map[string]bool{"removed": true})
 }
 
@@ -871,6 +889,7 @@ func enableAlbumShare(r *web.Request) *web.Response {
 		return albumProblem(err)
 	}
 	row.ShareToken = &token
+	notifyAlbum(row.ID, "settings")
 	return web.JSON(row.toAlbum(user.ID))
 }
 
@@ -883,6 +902,7 @@ func disableAlbumShare(r *web.Request) *web.Response {
 		return albumProblem(err)
 	}
 	row.ShareToken = nil
+	notifyAlbum(row.ID, "settings")
 	return web.JSON(row.toAlbum(user.ID))
 }
 
@@ -966,6 +986,7 @@ func leaveAlbum(r *web.Request) *web.Response {
 	if _, err := db.Exec(r.Context(), "delete from album_members where album_id = ? and user_id = ?", row.ID, user.ID); err != nil {
 		return albumProblem(err)
 	}
+	notifyAlbumExcept(row.ID, user.ID, "members")
 	return web.JSON(map[string]bool{"left": true})
 }
 
@@ -981,6 +1002,8 @@ func removeAlbumMember(r *web.Request) *web.Response {
 	if _, err := db.Exec(r.Context(), "delete from album_members where album_id = ? and user_id = ?", row.ID, memberID); err != nil {
 		return albumProblem(err)
 	}
+	notifyAlbumUser(row.ID, memberID, "removed")
+	notifyAlbumExcept(row.ID, memberID, "members")
 	return web.JSON(map[string]bool{"removed": true})
 }
 
@@ -1238,6 +1261,9 @@ func joinAlbumInvite(r *web.Request) *web.Response {
 	}
 	if err != nil {
 		return albumProblem(err)
+	}
+	if joined {
+		notifyAlbum(albumID, "members")
 	}
 	return web.JSON(map[string]any{"albumId": albumID, "joined": joined})
 }
