@@ -1,4 +1,5 @@
 import { hoverDelay } from '@/modules/controls'
+import { pointerAway } from '@/modules/pointerAway'
 import { onUnmounted, shallowRef, watch } from 'vue'
 import { useEventListener, useLocalStorage } from '@vueuse/core'
 import type { Post } from '@/modules/safebooru'
@@ -138,6 +139,12 @@ export function usePostPeek() {
     if (hovered) want(hovered)
   }, { passive: true })
   useEventListener(window, 'blur', dismiss)
+  // The pointer left the page or the window lost it: no tile is under it now.
+  watch(pointerAway, (away) => {
+    if (!away) return
+    hovered = undefined
+    dismiss()
+  })
 
   // An element taken out of the page sends no pointerleave or blur, so an open
   // card checks each frame that its anchor is still there and goes with it.
