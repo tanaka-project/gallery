@@ -1,7 +1,7 @@
 import { loadBoardProfile } from '@/modules/boards'
 import { useAuthStore } from '@/stores/auth'
 import { openSignIn, signInRedirect } from '@/modules/signInPrompt'
-import { createRouter, createWebHistory, type RouteLocation } from 'vue-router'
+import { createRouter, createWebHistory, type RouteLocation, type RouteRecordRaw } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 import { boardSearch, hasLegacyFilters } from '@/modules/searchQuery'
 import { devMode, isDevPath } from '@/modules/devMode'
@@ -19,18 +19,23 @@ function legacyPost(to: RouteLocation) {
   return { name: 'post', params: { board: key, id: to.params.id }, query }
 }
 
+const allRoutes: RouteRecordRaw[] = [
+  ...routes,
+  { path: '/posts/:id(\\d+)', redirect: legacyPost },
+  // Relations of a post at a desktop's width and at a phone's.
+  ...(import.meta.env.DEV
+    ? [
+      { path: '/dev/relations', component: () => import('@/devtools/RelationsMatrix.vue'), meta: { title: 'Relations', requiresAuth: false } }
+    ]
+    : []),
+]
+// The developer pages join the router only in dev mode, so without it their
+// paths fall through to Page not found.
+const devRoutes = allRoutes.filter((route) => isDevPath(route.path))
+
 export const router = createRouter({
   history: createWebHistory(),
-  routes: [
-    ...routes,
-    { path: '/posts/:id(\\d+)', redirect: legacyPost },
-    // Every control in every state, for checking the design system while developing.
-    ...(import.meta.env.DEV
-      ? [
-        { path: '/dev/relations', component: () => import('@/devtools/RelationsMatrix.vue'), meta: { title: 'Relations', requiresAuth: false } }
-      ]
-      : []),
-  ],
+  routes: allRoutes.filter((route) => !devRoutes.includes(route)),
   scrollBehavior(to, from, savedPosition) {
     if (to.name === 'posts' && from.name === 'posts' &&
         ['board', 'tags', 'rating'].every((key) => to.query[key] === from.query[key])) {
@@ -57,17 +62,16 @@ router.beforeEach((to) => {
   return { path: to.path, hash: to.hash, query: { ...query, tags: tags || undefined }, replace: true }
 })
 
-// Developer pages exist only in dev mode; otherwise they are not found.
-router.beforeEach((to) => {
-  if (devMode.value || !isDevPath(to.path)) return
-  const notFound = router.getRoutes().find((record) => record.path.includes(':all'))
-  if (!notFound?.name) return false
-  if (to.name === notFound.name) return
-  return { name: notFound.name, params: { all: to.path.slice(1).split('/') }, query: to.query, hash: to.hash }
-})
+let removeDevRoutes: (() => void)[] = []
+function syncDevRoutes(on: boolean) {
+  removeDevRoutes.forEach((remove) => remove())
+  removeDevRoutes = on ? devRoutes.map((route) => router.addRoute(route)) : []
+}
+syncDevRoutes(devMode.value)
 // Turning dev mode on opens the developer page in view; turning it off
 // leaves for the gallery.
 watch(devMode, (on) => {
+  syncDevRoutes(on)
   const current = router.currentRoute.value
   if (!isDevPath(current.path)) return
   void router.replace(on ? { path: current.path, query: current.query, hash: current.hash, force: true } : { name: 'posts' })

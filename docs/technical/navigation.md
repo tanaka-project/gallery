@@ -24,8 +24,10 @@ focus. Text fields are ignored. Dev mode adds a Developer group to the
 palette and a Kitchen link between Help and About in the profile footer and
 after About on mobile Home. `/kitchen` lists every `/kitchen/*` and `/dev/*`
 route by its title, so a new developer page needs no link of its own.
-Without dev mode the router resolves those paths to Page not found, keeping
-the URL. Turning dev mode on reopens the page in view; turning it off on a
+Those routes join the router only in dev mode (`router.ts` adds and removes
+them), so without it their paths fall through to Page not found with the URL
+kept. Do not redirect to the catch-all by name: `/:all(.*)` takes one string
+and encodes its slashes. Turning dev mode on reopens the page in view; turning it off on a
 developer page goes to the gallery.
 
 **Konami swipes (2026-12-18):** touch events, not pointer events, because
