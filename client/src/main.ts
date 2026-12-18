@@ -7,6 +7,7 @@ import { watchBoardProfile } from '@/modules/boards'
 import { router } from '@/router'
 import { installHistoryTransitions } from '@/modules/galleryNavigation'
 import { installSpotlight } from '@/modules/spotlight'
+import { installPointerAway } from '@/modules/pointerAway'
 import { installGlassLight } from '@/modules/glassLight'
 import { installNoPageZoom } from '@/modules/pageZoom'
 import { installSelectTouch } from '@/modules/selectTouch'
@@ -33,6 +34,7 @@ installVisitTracking(router)
 app.use(router)
 app.directive('thumb', vThumb)
 app.mount('#app')
+installPointerAway()
 installSpotlight()
 installGlassLight()
 installNoPageZoom()

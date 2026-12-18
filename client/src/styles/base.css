@@ -11,6 +11,13 @@ html {
   touch-action: manipulation;
 }
 
+/* The mouse left the page or the window lost it (modules/pointerAway.ts).
+   Browsers often keep the last :hover then, so tiles stay lifted at the edge.
+   With nothing to hit, every :hover ends; the first movement brings it back. */
+html.pointer-away body {
+  pointer-events: none;
+}
+
 body {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;

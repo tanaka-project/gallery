@@ -2,6 +2,7 @@
 import { controls, holdDelay, hoverDelay } from '@/modules/controls'
 import { useElementVisibility } from '@vueuse/core'
 import { preferences } from '@/modules/interfaceSettings'
+import { pointerAway } from '@/modules/pointerAway'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { Fidelity, CensorCriteria } from '@/types/common'
@@ -164,6 +165,7 @@ function restEnd() {
   restingOn.value = false
 }
 onBeforeUnmount(restEnd)
+watch(pointerAway, (away) => { if (away) { restEnd(); motionRestEnd() } })
 
 /** Once the sample has shown, a blurred tile keeps it rather than dropping back to the preview. */
 function onLoad() {
