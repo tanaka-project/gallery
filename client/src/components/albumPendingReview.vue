@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { springEnter } from '@/modules/motion'
-import { loosePeek } from '@/modules/postPeekLink'
+import { springEnter, springLeave } from '@/modules/motion'
+import { loosePeek, vPostPeek } from '@/modules/postPeekLink'
 import { mediaReferrer } from '@/modules/preferences'
-import { displayTag } from '@/modules/searchQuery'
+import { displayTag, type SearchRating } from '@/modules/searchQuery'
+import { tagCategories } from '@/modules/tagCategories'
 import {
   albumBoardName,
   albumItemKey,
@@ -30,6 +31,7 @@ const emit = defineEmits<{
 
 const dialog = ref<HTMLDialogElement>()
 const inspectIndex = ref<number | null>(null)
+let closing = false
 
 const activeItem = computed(() => {
   if (inspectIndex.value === null) return undefined
@@ -50,6 +52,22 @@ function ratingOf(item: AlbumItem): string {
   if (raw === 'explicit' || raw === 'e') return 'e'
   if (raw === 'safe') return 'gs'
   return item.rating ?? ''
+}
+
+function ratingIconOf(item: AlbumItem): SearchRating | undefined {
+  switch (ratingOf(item)) {
+    case 'g':
+    case 'gs':
+      return 'safe'
+    case 's':
+      return 'sensitive'
+    case 'q':
+      return 'questionable'
+    case 'e':
+      return 'explicit'
+    default:
+      return undefined
+  }
 }
 
 function ratingText(item: AlbumItem): string {
@@ -78,20 +96,32 @@ function fullImage(item: AlbumItem): string | undefined {
   return undefined
 }
 
-const activeTags = computed(() => {
-  const post = activePost.value
-  if (!post) return []
-  const list = [
-    ...(post.tags.artist ?? []),
-    ...(post.tags.character ?? []),
-    ...(post.tags.copyright ?? []),
-    ...(post.tags.general ?? [])
-  ]
-  return [...new Set(list)].slice(0, 12)
+const namedTags = computed(() => {
+  const tags = activePost.value?.tags
+  if (!tags) return []
+  return tagCategories
+    .filter((category) => category.key !== 'general' && category.key !== 'meta')
+    .map((category) => {
+      const list = (tags[category.key] ?? []).filter(Boolean)
+      return { ...category, shown: list.slice(0, 6), more: Math.max(0, list.length - 6) }
+    })
+    .filter((group) => group.shown.length)
+})
+
+const generalTags = computed(() => {
+  const tags = activePost.value?.tags
+  if (!tags) return { shown: [] as string[], long: false }
+  const placed = new Set(
+    tagCategories.filter((category) => category.key !== 'general').flatMap((category) => tags[category.key] ?? [])
+  )
+  const list = [...new Set([...(tags.general ?? []), ...tags.all.filter((tag) => !placed.has(tag))])].filter(Boolean)
+  const shown = list.slice(0, 30)
+  return { shown, long: shown.join('  ').length > 160 }
 })
 
 async function openInspect(index: number) {
   loosePeek.value?.dismiss()
+  closing = false
   inspectIndex.value = index
   await nextTick()
   if (dialog.value && !dialog.value.open) {
@@ -101,8 +131,18 @@ async function openInspect(index: number) {
 }
 
 function closeInspect() {
-  inspectIndex.value = null
-  dialog.value?.close()
+  const element = dialog.value
+  if (!element || !element.open) {
+    inspectIndex.value = null
+    return
+  }
+  if (closing) return
+  closing = true
+  springLeave(element, () => {
+    closing = false
+    element.close()
+    inspectIndex.value = null
+  })
 }
 
 function step(delta: number) {
@@ -203,9 +243,20 @@ function backdropClick(event: MouseEvent) {
           </span>
         </button>
         <div class="pending-info">
-          <span class="pending-meta">
-            {{ mode === 'owner' && item.addedByName ? `by ${item.addedByName} · ` : '' }}{{ ratingText(item) }}
-          </span>
+          <div class="pending-meta-row">
+            <span class="pending-meta">
+              {{ mode === 'owner' && item.addedByName ? item.addedByName : `#${item.postId}` }}
+            </span>
+            <span
+              v-if="ratingIconOf(item)"
+              class="pending-rating"
+              :class="[`rating-${ratingIconOf(item)}`, { 'is-unverified': !item.ratingVerified }]"
+              :data-tip="ratingText(item)"
+              :aria-label="ratingText(item)"
+            >
+              <Icon :name="`rating-${ratingIconOf(item)}`" size="1rem" />
+            </span>
+          </div>
           <div class="pending-actions">
             <template v-if="mode === 'owner'">
               <button type="button" class="button button-primary button-s" :disabled="busy" @click="emit('approve', [item])">Approve</button>
@@ -230,26 +281,33 @@ function backdropClick(event: MouseEvent) {
     >
       <div v-if="activeItem && inspectIndex !== null" class="review-body">
         <header class="review-header">
-          <div class="review-nav">
-            <button
-              v-if="items.length > 1"
-              type="button"
-              class="button button-quiet button-s"
-              aria-label="Previous pending post"
-              @click="step(-1)"
-            >
-              Prev
-            </button>
-            <span class="review-counter">{{ inspectIndex + 1 }} / {{ items.length }}</span>
-            <button
-              v-if="items.length > 1"
-              type="button"
-              class="button button-quiet button-s"
-              aria-label="Next pending post"
-              @click="step(1)"
-            >
-              Next
-            </button>
+          <div class="review-head-left">
+            <div class="review-nav">
+              <button
+                v-if="items.length > 1"
+                type="button"
+                class="button button-quiet button-s"
+                aria-label="Previous pending post"
+                @click="step(-1)"
+              >
+                Prev
+              </button>
+              <span class="review-counter">{{ inspectIndex + 1 }} / {{ items.length }}</span>
+              <button
+                v-if="items.length > 1"
+                type="button"
+                class="button button-quiet button-s"
+                aria-label="Next pending post"
+                @click="step(1)"
+              >
+                Next
+              </button>
+            </div>
+            <p class="review-meta">
+              <strong>{{ albumBoardName(activeItem.board) }} #{{ activeItem.postId }}</strong>
+              <span v-if="mode === 'owner' && activeItem.addedByName"> · by {{ activeItem.addedByName }}</span>
+              <span> · {{ ratingText(activeItem) }}</span>
+            </p>
           </div>
           <div class="review-header-actions">
             <RouterLink class="button button-quiet button-s" :to="albumPostLink(activeItem)" @click="closeInspect">
@@ -263,6 +321,7 @@ function backdropClick(event: MouseEvent) {
           <img
             v-if="fullImage(activeItem)"
             :key="albumItemKey(activeItem)"
+            class="review-image"
             :src="fullImage(activeItem)"
             :referrerpolicy="mediaReferrer(fullImage(activeItem))"
             alt=""
@@ -273,14 +332,18 @@ function backdropClick(event: MouseEvent) {
         </div>
 
         <footer class="review-footer">
-          <div class="review-details">
-            <p class="review-meta">
-              <strong>{{ albumBoardName(activeItem.board) }} #{{ activeItem.postId }}</strong>
-              <span v-if="mode === 'owner' && activeItem.addedByName"> · by {{ activeItem.addedByName }}</span>
-              <span> · {{ ratingText(activeItem) }}</span>
-            </p>
-            <p v-if="activeTags.length" class="review-tags">
-              {{ activeTags.map(displayTag).join(', ') }}
+          <div v-if="namedTags.length || generalTags.shown.length" class="review-tags-block">
+            <dl v-if="namedTags.length" class="review-named">
+              <template v-for="group in namedTags" :key="group.key">
+                <dt class="visually-hidden">{{ group.label }}</dt>
+                <dd>
+                  <span v-for="tag in group.shown" :key="tag" :class="`tag-${group.key}`">{{ displayTag(tag) }}</span>
+                  <span v-if="group.more" class="review-more">+{{ group.more }}</span>
+                </dd>
+              </template>
+            </dl>
+            <p v-if="generalTags.shown.length" class="review-general" :class="{ 'is-long': generalTags.long }">
+              <span v-for="tag in generalTags.shown" :key="tag">{{ displayTag(tag) }}</span>
             </p>
           </div>
           <div class="review-decisions">
@@ -371,7 +434,7 @@ function backdropClick(event: MouseEvent) {
   display: grid;
   place-items: center;
   width: 100%;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 1;
   padding: 0;
   border: 0;
   border-radius: var(--radius-s);
@@ -401,12 +464,47 @@ function backdropClick(event: MouseEvent) {
   gap: var(--space-2);
 }
 
+.pending-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-inline: var(--space-1);
+}
+
 .pending-meta {
   overflow: hidden;
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pending-rating {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  color: hsl(var(--tint));
+}
+
+.rating-safe { --tint: var(--rating-safe); }
+.rating-sensitive { --tint: var(--rating-sensitive); }
+.rating-questionable { --tint: var(--rating-questionable); }
+.rating-explicit { --tint: var(--rating-explicit); }
+
+.pending-rating.is-unverified::after {
+  content: '';
+  position: absolute;
+  top: -0.1rem;
+  right: -0.15rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: hsl(var(--primary-light));
+  box-shadow: 0 0 0 1.5px hsl(var(--compl-background));
 }
 
 .pending-actions {
@@ -454,7 +552,15 @@ function backdropClick(event: MouseEvent) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-3);
+}
+
+.review-head-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
 }
 
 .review-nav, .review-header-actions {
@@ -470,39 +576,7 @@ function backdropClick(event: MouseEvent) {
   font-variant-numeric: tabular-nums;
 }
 
-.review-stage {
-  display: grid;
-  place-items: center;
-  min-height: 16rem;
-  max-height: 62dvh;
-  border-radius: var(--radius-s);
-  background: var(--fill-track);
-  box-shadow: var(--sunk);
-  overflow: hidden;
-}
-
-.review-stage img {
-  max-width: 100%;
-  max-height: 62dvh;
-  object-fit: contain;
-  display: block;
-}
-
-.review-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.review-details {
-  display: grid;
-  min-width: 0;
-  flex: 1 1 18rem;
-}
-
-.review-meta, .review-tags {
+.review-meta {
   margin: 0;
   font-size: var(--type-meta);
   color: hsl(var(--text-muted));
@@ -512,16 +586,78 @@ function backdropClick(event: MouseEvent) {
   color: hsl(var(--neutral-light));
 }
 
-.review-tags {
+.review-stage {
+  display: grid;
+  place-items: center;
+  min-height: 14rem;
+  max-height: 60dvh;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.review-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 60dvh;
+  border-radius: var(--radius-s);
+}
+
+.review-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.review-tags-block {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 20rem;
+  min-width: 0;
+  font-size: var(--type-meta);
+  line-height: 1.4;
+}
+
+.review-named {
+  display: grid;
+  margin: 0;
+  font-weight: 700;
+}
+
+.review-named dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin: 0;
+}
+
+.review-more {
+  color: hsl(var(--text-muted));
+  font-weight: 600;
+}
+
+.review-general {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  max-height: calc(1.4em * 3);
+  margin: 0;
+  overflow: hidden;
+  color: hsl(var(--neutral-light) / 78%);
+}
+
+.review-general.is-long {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.4em), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.4em), transparent);
 }
 
 .review-decisions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  margin-inline-start: auto;
 }
 
 .key-inline {

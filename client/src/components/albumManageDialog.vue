@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { springEnter } from '@/modules/motion'
+import { springEnter, springLeave } from '@/modules/motion'
 import { ageOf } from '@/modules/age'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
@@ -85,6 +85,9 @@ const confirmingLeave = ref(false)
 watch(() => props.album.title, (next) => { title.value = next })
 watch(() => props.album.ratings, (next) => { policy.value = normalizeRatingPolicy(next) })
 
+const mounted = ref(false)
+let closing = false
+
 watch(() => props.open, async (isOpen) => {
   error.value = ''
   copiedKey.value = ''
@@ -94,9 +97,21 @@ watch(() => props.open, async (isOpen) => {
   showInviteForm.value = false
   title.value = props.album.title
   if (!isOpen) {
-    dialog.value?.close()
+    const element = dialog.value
+    if (element?.open && !closing) {
+      closing = true
+      springLeave(element, () => {
+        closing = false
+        element.close()
+        mounted.value = false
+      })
+    } else if (!closing) {
+      mounted.value = false
+    }
     return
   }
+  closing = false
+  mounted.value = true
   tab.value = 'sharing'
   await nextTick()
   if (dialog.value && !dialog.value.open) {
@@ -300,7 +315,7 @@ function backdropClick(event: MouseEvent) {
     @pointerdown="pressedOutside = outside($event)"
     @click="backdropClick"
   >
-    <div v-if="open" class="dialog-body">
+    <div v-if="mounted" class="dialog-body">
       <header class="dialog-header">
         <h2 class="dialog-title">{{ isOwner ? 'Share & settings' : 'Album info' }}</h2>
         <button type="button" class="button button-quiet button-s" @click="emit('close')">Done</button>
