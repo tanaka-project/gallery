@@ -1,21 +1,57 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import FloatingCard from './floatingCard.vue'
 import PopTransition from './popTransition.vue'
-import type { Album, AlbumItem } from '@/modules/albums'
-import { readAlbums } from '@/modules/accountMirror'
+import { albumItemKey, fetchPosts, type Album, type AlbumItem } from '@/modules/albums'
+import { albumContains, readAlbums } from '@/modules/accountMirror'
 import { enqueueAlbumCreate, enqueueAlbumItem } from '@/modules/outbox'
+import type { Post } from '@/modules/safebooru'
 import albumIcon from '@/assets/gallery/album.svg'
 import { announce, ariaKeys } from '@/modules/shortcuts'
 
 const props = defineProps<AlbumItem & { visual?: boolean; shortcutOnly?: boolean }>()
 const albums = ref<Album[]>([])
-const selected = ref<number>()
+const coverPosts = shallowRef<Record<string, Post>>({})
 const title = ref('')
+const creating = ref(false)
 const saved = ref<Album>()
 const open = ref(false)
 const pending = ref(false)
 const error = ref('')
+
+const ownAlbums = computed(() => albums.value.filter((album) => album.role !== 'member'))
+const sharedAlbums = computed(() => albums.value.filter((album) => album.role === 'member'))
+const ordered = computed(() => [...ownAlbums.value, ...sharedAlbums.value])
+
+function indexOf(album: Album) {
+  return ordered.value.findIndex((row) => row.id === album.id)
+}
+
+function covers(album: Album) {
+  return (album.covers ?? []).flatMap((item) => coverPosts.value[albumItemKey(item)] ?? [])
+}
+
+function inAlbum(album: Album) {
+  return albumContains(album.id, props.board, props.postId)
+}
+
+function albumMeta(album: Album) {
+  const parts: string[] = []
+  if (album.role === 'member' && album.ownerName) parts.push(`by ${album.ownerName}`)
+  if (inAlbum(album)) parts.push('In album')
+  return parts.join(' · ')
+}
+
+async function loadAlbums() {
+  albums.value = await readAlbums()
+  creating.value = albums.value.length === 0
+  const items = albums.value.flatMap((album) => album.covers ?? [])
+  if (items.length) {
+    void fetchPosts(items, 'background').then((result) => {
+      coverPosts.value = result.posts
+    }).catch(() => {})
+  }
+}
 
 async function toggle() {
   open.value = !open.value
@@ -23,8 +59,7 @@ async function toggle() {
   error.value = ''
   pending.value = true
   try {
-    albums.value = await readAlbums()
-    selected.value = albums.value[0]?.id
+    await loadAlbums()
   } catch (reason) {
     error.value = (reason as Error).message
   } finally {
@@ -34,8 +69,9 @@ async function toggle() {
 
 const picker = ref<InstanceType<typeof FloatingCard>>()
 const trigger = ref<HTMLButtonElement>()
-const form = ref<HTMLFormElement>()
+const panel = ref<HTMLElement>()
 function close() {
+  creating.value = false
   if (props.shortcutOnly) return picker.value?.close()
   open.value = false
   trigger.value?.focus({ preventScroll: true })
@@ -47,42 +83,66 @@ async function openPicker() {
   if (!open.value) await toggle()
   await nextTick()
   if (props.shortcutOnly) picker.value?.show()
-  form.value?.querySelector<HTMLElement>('select, input')?.focus()
+  panel.value?.querySelector<HTMLElement>('button.album-pick, input')?.focus()
 }
+
 async function addToIndex(number: number) {
   if (pending.value) return
   if (!albums.value.length) {
     try {
-      albums.value = await readAlbums()
+      await loadAlbums()
     } catch (reason) {
       return announce((reason as Error).message)
     }
   }
-  const album = albums.value[number - 1]
-  if (!album) return announce(albums.value.length ? `There is no album ${number}. You have ${albums.value.length}.` : 'No albums yet. Press P to create one.')
-  selected.value = album.id
-  await add()
+  const album = ordered.value[number - 1]
+  if (!album) {
+    return announce(ordered.value.length
+      ? `There is no album ${number}. You have ${ordered.value.length}.`
+      : 'No albums yet. Press P to create one.')
+  }
+  await pickAlbum(album)
   announce(error.value || `Added to ${album.title}`)
 }
 defineExpose({ openPicker, addToIndex })
 
-async function add() {
+async function pickAlbum(album: Album) {
   error.value = ''
   pending.value = true
   try {
-    let album = albums.value.find((row) => row.id === selected.value)
-    if (!album) {
-      album = await enqueueAlbumCreate(title.value)
-      albums.value.push(album)
-      selected.value = album.id
-    }
     await enqueueAlbumItem(album.id, props.board, props.postId, true)
     saved.value = album
     if (props.shortcutOnly && open.value) {
       announce('Added to ' + album.title)
       void close()
-    } else open.value = false
+    } else {
+      open.value = false
+    }
+  } catch (reason) {
+    error.value = (reason as Error).message
+  } finally {
+    pending.value = false
+  }
+}
+
+async function createAndAdd() {
+  const name = title.value.trim()
+  if (!name) return
+  error.value = ''
+  pending.value = true
+  try {
+    const album = await enqueueAlbumCreate(name)
+    albums.value = [album, ...albums.value]
+    await enqueueAlbumItem(album.id, props.board, props.postId, true)
+    saved.value = album
     title.value = ''
+    creating.value = false
+    if (props.shortcutOnly && open.value) {
+      announce('Added to ' + album.title)
+      void close()
+    } else {
+      open.value = false
+    }
   } catch (reason) {
     error.value = (reason as Error).message
   } finally {
@@ -108,29 +168,79 @@ async function add() {
     </button>
     <component :is="shortcutOnly ? FloatingCard : PopTransition"
       ref="picker"
-      v-bind="shortcutOnly ? { 'aria-label': 'Add to album', onDismissed: () => open = false } : {}">
-      <form v-if="open" ref="form" class="stack" :class="shortcutOnly ? 'shortcut-form' : 'album-form popover glass-rim'" @submit.prevent="add">
-        <h2 class="album-form-title">Add to album</h2>
-        <label v-if="albums.length" class="field">
-          Album
-          <span class="trigger select">
-            <select v-model="selected" :disabled="pending">
-              <option v-for="(album, index) in albums" :key="album.id" :value="album.id">{{ index < 9 ? `${index + 1} · ` : '' }}{{ album.title }}</option>
-              <option :value="undefined">New album…</option>
-            </select>
-            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-          </span>
-        </label>
-        <label v-if="selected === undefined" class="field">
-          New album name
-          <input v-model="title" required maxlength="100" :disabled="pending" placeholder="e.g. Amagami">
-        </label>
+      v-bind="shortcutOnly ? { 'aria-label': 'Add to album', onDismissed: () => { open = false; creating = false } } : {}">
+      <div v-if="open" ref="panel" class="stack" :class="shortcutOnly ? 'shortcut-form' : 'album-form popover glass-rim'">
+        <header class="picker-head">
+          <h2 class="album-form-title">Add to album</h2>
+          <button type="button" class="button button-quiet button-s" @click="close">Close</button>
+        </header>
+
         <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
-        <div class="row album-form-actions">
-          <button type="button" class="button button-quiet" @click="close">Cancel</button>
-          <button type="submit" class="button button-primary" :disabled="pending">Add post</button>
+
+        <div v-if="ordered.length" class="picker-scroll">
+          <template v-if="ownAlbums.length">
+            <p v-if="sharedAlbums.length" class="picker-group-label">Your albums</p>
+            <ul class="list" data-spotlight aria-label="Your albums">
+              <li v-for="album in ownAlbums" :key="album.id">
+                <button
+                  type="button"
+                  class="list-row album-pick"
+                  :disabled="pending"
+                  @click="pickAlbum(album)"
+                >
+                  <span class="pick-cover" aria-hidden="true">
+                    <PrintStack album :pool-key="'pick:' + album.id" :posts="covers(album)" />
+                  </span>
+                  <span class="pick-text">
+                    <span class="pick-title">{{ album.title }}</span>
+                    <span v-if="albumMeta(album)" class="pick-meta">{{ albumMeta(album) }}</span>
+                  </span>
+                  <kbd v-if="indexOf(album) < 9" class="key-s">{{ indexOf(album) + 1 }}</kbd>
+                </button>
+              </li>
+            </ul>
+          </template>
+
+          <template v-if="sharedAlbums.length">
+            <p class="picker-group-label">Shared with you</p>
+            <ul class="list" data-spotlight aria-label="Shared albums">
+              <li v-for="album in sharedAlbums" :key="album.id">
+                <button
+                  type="button"
+                  class="list-row album-pick"
+                  :disabled="pending"
+                  @click="pickAlbum(album)"
+                >
+                  <span class="pick-cover" aria-hidden="true">
+                    <PrintStack album :pool-key="'pick:' + album.id" :posts="covers(album)" />
+                  </span>
+                  <span class="pick-text">
+                    <span class="pick-title">{{ album.title }}</span>
+                    <span v-if="albumMeta(album)" class="pick-meta">{{ albumMeta(album) }}</span>
+                  </span>
+                  <kbd v-if="indexOf(album) < 9" class="key-s">{{ indexOf(album) + 1 }}</kbd>
+                </button>
+              </li>
+            </ul>
+          </template>
         </div>
-      </form>
+
+        <form v-if="creating" class="create-form" @submit.prevent="createAndAdd">
+          <label class="field">
+            New album name
+            <input v-model="title" required maxlength="100" :disabled="pending" placeholder="e.g. Amagami">
+          </label>
+          <div class="row album-form-actions">
+            <button v-if="ordered.length" type="button" class="button button-quiet button-m" @click="creating = false">Cancel</button>
+            <button type="submit" class="button button-primary button-m" :disabled="pending">Create & add</button>
+          </div>
+        </form>
+        <div v-else class="row album-form-actions">
+          <button type="button" class="button button-quiet button-m" :disabled="pending" @click="creating = true">
+            New album…
+          </button>
+        </div>
+      </div>
     </component>
     <p v-if="!shortcutOnly && error && !open" class="album-status" role="alert">{{ error }}</p>
     <p v-if="!shortcutOnly && saved" class="album-status" role="status">
@@ -167,7 +277,7 @@ async function add() {
 
 .album-form {
   position: relative;
-  width: min(100%, 22rem);
+  width: min(100%, 24rem);
   text-align: start;
 }
 
@@ -180,16 +290,80 @@ async function add() {
   margin-inline: auto;
 }
 
+.picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 .album-form-title {
   margin: 0;
   font-size: var(--type-heading);
   font-weight: 700;
 }
 
+.picker-scroll {
+  display: grid;
+  gap: var(--space-3);
+  max-height: 22rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.picker-group-label {
+  margin: 0;
+  padding-inline-start: var(--inset-s);
+  color: hsl(var(--text-muted));
+  font-size: var(--type-label);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.album-pick {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+}
+
+.pick-cover {
+  flex: none;
+  width: 2.75rem;
+  pointer-events: none;
+}
+
+.pick-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.pick-title {
+  overflow: hidden;
+  font-size: var(--type-control-l);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-meta {
+  color: hsl(var(--text-muted));
+  font-size: var(--type-meta);
+}
+
+.create-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .album-form-actions {
   justify-content: flex-end;
 }
-
-
-
 </style>

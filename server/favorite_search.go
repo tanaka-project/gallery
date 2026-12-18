@@ -197,14 +197,15 @@ func savePostTags(ctx context.Context, userID int64, post postTagsInput) (bool, 
 		select ?, ?, ?, ?, ?::text[], ?::text[], ?::text[], ?::text[], ?::text[], ?, now()
 		where exists (select 1 from profile_favorites where user_id = ? and board = ? and post_id = ?)
 			or exists (select 1 from album_items i join albums a on a.id = i.album_id
-				where a.user_id = ? and i.board = ? and i.post_id = ?)
+				where i.board = ? and i.post_id = ?
+					and (a.user_id = ? or exists (select 1 from album_members m where m.album_id = a.id and m.user_id = ?)))
 		on conflict (user_id, board, post_id) do update set rating = excluded.rating, tags = excluded.tags,
 			artists = excluded.artists, characters = excluded.characters, copyrights = excluded.copyrights, metas = excluded.metas,
 			posted_at = coalesce(excluded.posted_at, profile_post_tags.posted_at), indexed_at = excluded.indexed_at
 	`, userID, post.Board, post.PostID, rating, pgArray(splitTags(post.Tags)),
 		pgArray(splitTags(post.Artists)), pgArray(splitTags(post.Characters)), pgArray(splitTags(post.Copyrights)),
 		pgArray(splitTags(post.Metas)), posted,
-		userID, post.Board, post.PostID, userID, post.Board, post.PostID)
+		userID, post.Board, post.PostID, post.Board, post.PostID, userID, userID)
 	if err != nil {
 		return false, err
 	}
@@ -516,10 +517,10 @@ func searchItems(ctx context.Context, set itemSet, q favoriteQuery, order string
 	return map[string]any{"items": items, "waiting": waiting.Count, "facets": facets, "boards": boards}, nil
 }
 
-// searchAlbum lists the posts of one of the user's albums that match a
-// search, in the album's order.
+// searchAlbum lists the posts of an album the user owns or belongs to that
+// match a search, in the album's order.
 func searchAlbum(r *web.Request) *web.Response {
-	row, failure := ownedAlbum(r)
+	row, user, failure := albumAccess(r, roleMember)
 	if failure != nil {
 		return failure
 	}
@@ -527,7 +528,6 @@ func searchAlbum(r *web.Request) *web.Response {
 	if err != nil {
 		return problem(http.StatusUnprocessableEntity, err.Error())
 	}
-	user := auth.User[User](r.Context())
 	result, err := searchItems(r.Context(), albumOf(user.ID, row.ID), q, "f.id")
 	if err != nil {
 		return albumProblem(err)
@@ -551,14 +551,13 @@ func suggestFavoriteTags(r *web.Request) *web.Response {
 	return suggestTags(r, favoritesOf(user.ID), profileBoardProblem)
 }
 
-// suggestAlbumTags lists the tags in the matching posts of one of the user's
-// albums, as suggestFavoriteTags does for favorites.
+// suggestAlbumTags lists the tags in the matching posts of an album the user
+// owns or belongs to, as suggestFavoriteTags does for favorites.
 func suggestAlbumTags(r *web.Request) *web.Response {
-	row, failure := ownedAlbum(r)
+	row, user, failure := albumAccess(r, roleMember)
 	if failure != nil {
 		return failure
 	}
-	user := auth.User[User](r.Context())
 	return suggestTags(r, albumOf(user.ID, row.ID), func() *web.Response { return albumProblem(nil) })
 }
 
@@ -610,7 +609,7 @@ func listUnindexedFavorites(r *web.Request) *web.Response {
 		limit = unindexedLimit
 	}
 	items, err := db.Select[albumItem](r.Context(), `select board, post_id from (`+unindexedSQL+`) u
-		order by kind, at desc nulls last, id desc limit ?`, user.ID, user.ID, user.ID, limit)
+		order by kind, at desc nulls last, id desc limit ?`, user.ID, user.ID, user.ID, user.ID, limit)
 	if err != nil {
 		return profileBoardProblem()
 	}
@@ -619,7 +618,7 @@ func listUnindexedFavorites(r *web.Request) *web.Response {
 	}
 	waiting, err := db.SelectOne[struct{ Count, Favorites int64 }](r.Context(),
 		"select count(*) as count, count(*) filter (where kind = 0) as favorites from ("+unindexedSQL+") u",
-		user.ID, user.ID, user.ID)
+		user.ID, user.ID, user.ID, user.ID)
 	if err != nil {
 		return profileBoardProblem()
 	}
@@ -627,11 +626,12 @@ func listUnindexedFavorites(r *web.Request) *web.Response {
 }
 
 // unindexedSQL lists a user's saved posts without a tag copy, once each.
-// It takes the user's ID three times.
+// It takes the user's ID four times.
 const unindexedSQL = `select distinct on (board, post_id) board, post_id, kind, at, id from (
 		select f.board, f.post_id, 0 as kind, f.favorited_at as at, f.id from profile_favorites f where f.user_id = ?
 		union all
-		select i.board, i.post_id, 1, null, i.id from album_items i join albums a on a.id = i.album_id where a.user_id = ?
+		select i.board, i.post_id, 1, null, i.id from album_items i join albums a on a.id = i.album_id
+			where a.user_id = ? or exists (select 1 from album_members m where m.album_id = a.id and m.user_id = ?)
 	) saved
 	where not exists (select 1 from profile_post_tags t where t.user_id = ? and t.board = saved.board and t.post_id = saved.post_id)
 	order by board, post_id, kind`

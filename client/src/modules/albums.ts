@@ -1,30 +1,78 @@
 import { BoardHttpError, BoardNotFoundError } from 'zen-bridge'
-import { boardLabel, ensureBoard, postLink } from '@/modules/boards'
+import { boardLabel, ensureBoard, postLink, type BoardFamily } from '@/modules/boards'
 import { thumbnail } from '@/modules/preferences'
 import type { Lane } from '@/modules/boardGate'
 import { storedPosts, storePosts } from '@/modules/postCache'
 import type { Post } from '@/modules/safebooru'
 
+export interface AlbumBoardInfo {
+  base: string
+  family: BoardFamily
+}
+
 export interface AlbumItem {
   board: string
   postId: number
+  addedBy?: number | null
+  addedByName?: string | null
+  rating?: string | null
 }
+
+export type AlbumRole = 'owner' | 'member'
 
 export interface Album {
   id: number
   title: string
   shareToken: string | null
+  role: AlbumRole
+  ownerId: number
+  ownerName: string
+  memberCount: number
   covers?: AlbumItem[]
+  boards?: Record<string, AlbumBoardInfo>
 }
 
 export interface SharedAlbum {
   title: string
   items: AlbumItem[]
+  boards?: Record<string, AlbumBoardInfo>
 }
 
 export type AlbumDetail = Album & SharedAlbum
 
+export interface AlbumMember {
+  userId: number
+  name: string
+  joinedAt: string
+  itemCount: number
+}
+
+export interface AlbumMembersResponse {
+  owner: { userId: number; name: string }
+  members: AlbumMember[]
+}
+
+export interface AlbumInvite {
+  id: number
+  token: string
+  expiresAt: string | null
+  maxUses: number | null
+  uses: number
+  createdAt: string
+}
+
+export interface AlbumInvitePreview {
+  albumTitle: string
+  ownerName: string
+  itemCount: number
+  memberCount: number
+  isOwner: boolean
+  alreadyMember: boolean
+  albumId?: number
+}
+
 export const albumsApi = '/albums'
+export const albumInvitesApi = '/album-invites'
 
 export function albumItemKey(item: AlbumItem) {
   return `${item.board}:${item.postId}`

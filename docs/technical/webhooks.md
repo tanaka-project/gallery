@@ -100,12 +100,14 @@ a sample event, using the real format.
   never contain board credentials, session data or private album contents.
   The user decides whether a preview belongs in the channel, and the rating
   filter helps with that.
-- An album's rating limit is a hard ceiling on what its hook sends, whoever
+- An album's rating policy is a hard ceiling on what its hook sends, whoever
   added the item (see [albums](albums.md)). The hook's own filter can only
-  narrow it. An item whose rating is not verified for the album sends nothing,
-  and the rating is read again just before delivery, because the delay leaves
-  room for the owner to tighten the limit: rows above it are dropped, not
-  sent. Previews join a message only after that check.
+  narrow it. A `pending` item sends nothing until the owner approves it; a
+  member's item whose rating is not verified for the album sends nothing,
+  while the owner's own additions (verified best-effort or claimed) are
+  trusted. The rating is read again just before delivery, because the delay
+  leaves room for the owner to tighten the policy: rows above it are dropped,
+  not sent. Previews join a message only after that check.
 - An album hook on an album without a limit says so in its settings: the
   owner answers for what members add.
 - Limit hooks per account and events per hook per minute, and keep the settings

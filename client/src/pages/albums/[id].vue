@@ -13,7 +13,7 @@ import { openAlbum, savedResults } from '@/modules/galleryResults'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
-import { albumDetail, isLocalAlbum } from '@/modules/accountMirror'
+import { albumDetail, isLocalAlbum, updateAlbumLocal } from '@/modules/accountMirror'
 import { offlineStatus } from '@/modules/offlineStatus'
 import { enqueueAlbumItem } from '@/modules/outbox'
 import { albumItemKey, albumsApi, type Album, type AlbumDetail, type AlbumItem } from '@/modules/albums'
@@ -34,12 +34,14 @@ const album = ref<AlbumDetail>()
 const loading = ref(false)
 const pending = ref(false)
 const error = ref('')
-const copied = ref(false)
+const managing = ref(false)
 // The page stays alive while a post from it is open, so it follows the
 // route's id only while the route is its own.
 const albumId = ref(String(route.params.id))
 watch(() => route.name === 'album' ? String(route.params.id) : undefined, (id) => { if (id !== undefined) albumId.value = id })
 const path = computed(() => `${albumsApi}/${encodeURIComponent(albumId.value)}`)
+const isOwner = computed(() => album.value?.role === 'owner')
+
 const shareLink = computed(() => {
   if (!album.value?.shareToken) return undefined
   return new URL(router.resolve({
@@ -47,12 +49,34 @@ const shareLink = computed(() => {
   }).href, window.location.origin).href
 })
 
-watch(path, async (address, _, onCleanup) => {
+const subtitle = computed(() => {
+  const current = album.value
+  if (!current) return ''
+  const parts = [`${current.items.length} ${current.items.length === 1 ? 'post' : 'posts'}`]
+  if (current.role === 'member' && current.ownerName) parts.push(`by ${current.ownerName}`)
+  if (current.memberCount > 0) parts.push(`${current.memberCount} ${current.memberCount === 1 ? 'member' : 'members'}`)
+  if (current.role === 'owner' && current.shareToken) parts.push('link on')
+  return parts.join(' · ')
+})
+
+const canSelectItem = (item: AlbumItem) => {
+  if (!album.value) return false
+  if (album.value.role === 'owner') return true
+  return item.addedBy === auth.user?.id
+}
+
+const hasEditableItems = computed(() => {
+  if (!album.value) return false
+  if (album.value.role === 'owner') return album.value.items.length > 0
+  return album.value.items.some((item) => item.addedBy === auth.user?.id)
+})
+
+watch(path, async (_address, _, onCleanup) => {
   let current = true
   onCleanup(() => { current = false })
   album.value = undefined
   error.value = ''
-  copied.value = false
+  managing.value = false
   loading.value = true
   try {
     const result = await albumDetail(Number(albumId.value))
@@ -96,42 +120,29 @@ async function change(action: (active: AlbumDetail, address: string) => Promise<
   }
 }
 
-// A share link comes from the server, so it waits for a connection, and for
-// an album made offline to reach the account.
-const shareBlocked = computed(() => {
-  if (!offlineStatus.online || !offlineStatus.apiReachable) return 'Sharing needs a connection.'
-  if (isLocalAlbum(Number(albumId.value))) return 'Sharing opens once this album is saved to your account.'
-  return ''
-})
-
-function share(enabled: boolean) {
-  return change(async (active, address) => {
-    const updated = await tanakaRequest<Album>(
-      `${address}/share`, enabled ? 'PUT' : 'DELETE', undefined, auth.csrfToken
-    )
-    active.shareToken = updated.shareToken
-    if (album.value === active) copied.value = false
-  })
+function applyUpdate(patch: Partial<Album>) {
+  if (!album.value) return
+  album.value = { ...album.value, ...patch }
 }
 
-async function copyLink() {
-  if (!shareLink.value) return
-  try {
-    await navigator.clipboard.writeText(shareLink.value)
-    copied.value = true
-  } catch {
-    error.value = 'Could not copy the link. You can open or copy it directly.'
-  }
-}
-
-// l copies the share link, creating it first when the album has none.
+// l copies the share link for the owner, creating it first when the album has none.
 useShortcuts({
   'album-link': async () => {
-    if (!album.value) return
-    if (!shareLink.value) await share(true)
+    if (!album.value || !isOwner.value) return
+    if (!shareLink.value) {
+      await change(async (active, address) => {
+        const updated = await tanakaRequest<Album>(`${address}/share`, 'PUT', undefined, auth.csrfToken)
+        active.shareToken = updated.shareToken
+        updateAlbumLocal({ id: active.id, shareToken: updated.shareToken })
+      })
+    }
     if (!shareLink.value) return announce(error.value || 'Could not create the share link.')
-    await copyLink()
-    announce(copied.value ? 'Share link copied' : error.value)
+    try {
+      await navigator.clipboard.writeText(shareLink.value)
+      announce('Share link copied')
+    } catch {
+      announce('Could not copy the link.')
+    }
   }
 }, { when: () => route.name === 'album' })
 
@@ -166,7 +177,7 @@ function removeSelected() {
 function remove() {
   const keys = new Set(selected.value)
   return change(async (active) => {
-    for (const item of active.items.filter((row) => keys.has(albumItemKey(row)))) {
+    for (const item of active.items.filter((row) => keys.has(albumItemKey(row)) && canSelectItem(row))) {
       await enqueueAlbumItem(Number(albumId.value), item.board, item.postId, false)
     }
     active.items = active.items.filter((row) => !keys.has(albumItemKey(row)))
@@ -175,7 +186,10 @@ function remove() {
   })
 }
 watch(albumId, finish)
-onDeactivated(finish)
+onDeactivated(() => {
+  finish()
+  managing.value = false
+})
 
 // The search panel offers the album shown as its scope.
 watch(album, (shown) => { if (shown) openAlbum.value = { id: shown.id, title: shown.title } }, { immediate: true })
@@ -259,36 +273,33 @@ useAppearanceControl(() => Boolean(album.value))
         <h1 class="page-title grad-type">{{ album.title }}</h1>
       </div>
       <div v-if="album" class="album-meta">
-        <p class="page-subtitle">
-          {{ album.items.length }} {{ album.items.length === 1 ? 'post' : 'posts' }}{{ shareLink ? ' · shared' : '' }}
-        </p>
-        <button v-if="editing || album.items.length" type="button" class="button button-m" :aria-pressed="editing"
-          :disabled="pending" @click="editing ? finish() : editing = true">{{ editing ? 'Done' : 'Edit' }}</button>
+        <p class="page-subtitle">{{ subtitle }}</p>
+        <div class="album-actions">
+          <button
+            v-if="editing || hasEditableItems"
+            type="button"
+            class="button button-m"
+            :aria-pressed="editing"
+            :disabled="pending"
+            @click="editing ? finish() : editing = true"
+          >
+            {{ editing ? 'Done' : 'Edit' }}
+          </button>
+          <button
+            type="button"
+            class="button button-m"
+            :disabled="pending"
+            @click="managing = true"
+          >
+            {{ isOwner ? 'Share & settings' : 'Album info' }}
+          </button>
+        </div>
       </div>
     </header>
     <p v-if="loading" class="loading-state loading-state-initial" role="status"><Loader /> Loading album…</p>
     <OfflineNotice v-if="error && !album && !offlineStatus.online">{{ error }}</OfflineNotice>
     <p v-else-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <template v-if="album">
-      <section class="share card" aria-label="Sharing">
-        <template v-if="!shareLink">
-          <p>
-            Anyone with a read-only link can view this album without signing in.
-            <span v-if="shareBlocked" class="share-blocked">{{ shareBlocked }}</span>
-          </p>
-          <button type="button" class="button button-primary" :disabled="pending || Boolean(shareBlocked)" @click="share(true)">
-            Create link
-          </button>
-        </template>
-        <template v-else>
-          <input class="share-link" :value="shareLink" readonly aria-label="Shared album link" @focus="($event.target as HTMLInputElement).select()">
-          <div class="row">
-            <button type="button" class="button button-primary button-m" data-tip="Copy link" data-shortcut="album-link" @click="copyLink">{{ copied ? 'Copied' : 'Copy link' }}</button>
-            <a class="button button-m" :href="shareLink">Open</a>
-            <button type="button" class="button button-quiet button-m button-danger" :disabled="pending || Boolean(shareBlocked)" :data-tip="shareBlocked || undefined" @click="share(false)">Revoke</button>
-          </div>
-        </template>
-      </section>
       <UntaggedNotice v-if="untagged > 0 && !onDevice" :count="untagged" kind="post" :filtered="filtered" />
       <p v-if="filtered && onDevice" class="notice saved-search-notice" role="status">Offline, the search covers only posts this device has seen recently.</p>
       <AlbumItems
@@ -299,6 +310,7 @@ useAppearanceControl(() => Boolean(album.value))
         :busy="pending"
         :editing
         :selected
+        :can-select="canSelectItem"
         :empty="filtered ? 'Tanaka couldn’t find anything.' : 'Tanaka brought the album. You bring the pictures!'"
         @toggle="toggle"
       >
@@ -307,6 +319,15 @@ useAppearanceControl(() => Boolean(album.value))
       <p v-else-if="!error" class="loading-state" role="status"><Loader /> Searching the album…</p>
     </template>
     </div>
+    <AlbumManageDialog
+      v-if="album"
+      :album="album"
+      :open="managing"
+      @close="managing = false"
+      @updated="applyUpdate"
+      @deleted="router.replace({ name: 'albums' })"
+      @left="router.replace({ name: 'albums' })"
+    />
     <div v-if="editing" class="selection-bar popover glass-rim">
       <button class="button button-quiet button-m" :disabled="pending || !choosable.length" @click="toggleAll">{{ all ? 'Deselect all' : 'Select all' }}</button>
       <span role="status">{{ selected.size }} selected</span>
@@ -325,10 +346,11 @@ useAppearanceControl(() => Boolean(album.value))
 
 <style scoped>
 .album-results > .page-header { margin-block-end: var(--space-3); }
-.album-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.album-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .album-meta > .page-subtitle { margin: 0; }
 /* The appearance control floats at the desktop grid's top right corner. */
 .album-results .album-meta { justify-content: flex-start; }
+.album-actions { display: flex; align-items: center; gap: var(--space-2); }
 
 /* As Recents' bar: floating over the foot of the page, above the pill on the phone. */
 .selection-bar, dialog { color: inherit; border: 0; }
@@ -357,34 +379,4 @@ dialog h2 { font-size: var(--type-title); margin: 0; }
 dialog p { color: hsl(var(--text-muted)); }
 .actions { justify-content: end; }
 .saved-search-notice { margin-block-end: var(--space-4); }
-
-.share {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-  margin-block-end: 1.75rem;
-  padding: 1rem 1.1rem;
-}
-
-.share p {
-  flex: 1 1 14rem;
-  margin: 0;
-  color: hsl(var(--text-muted));
-  font-size: var(--type-body);
-}
-
-.share-blocked {
-  display: block;
-  margin-block-start: 0.25rem;
-  color: hsl(var(--neutral-light));
-}
-
-.share-link {
-  flex: 1 1 14rem;
-  min-height: 2.25rem;
-  padding-block: 0.4rem;
-  font-size: var(--type-body);
-}
 </style>

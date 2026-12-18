@@ -10,6 +10,7 @@ import { useAppearanceControl } from '@/modules/galleryLayout'
 import { onActivated, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { tanakaRequest } from '@/modules/tanakaApi'
+import { rememberAlbumBoards } from '@/modules/boards'
 import { albumsApi, type SharedAlbum } from '@/modules/albums'
 
 defineOptions({ name: 'SharedAlbumGallery' })
@@ -30,6 +31,7 @@ watch(token, async (token, _, onCleanup) => {
   error.value = ''
   try {
     const result = await tanakaRequest<SharedAlbum>(`${albumsApi}/shared/${encodeURIComponent(String(token))}`)
+    rememberAlbumBoards(result.boards)
     if (current) album.value = result
   } catch (reason) {
     if (current) error.value = (reason as Error).message
@@ -48,6 +50,7 @@ onActivated(async () => {
   if (!album.value) return
   try {
     const result = await tanakaRequest<SharedAlbum>(`${albumsApi}/shared/${encodeURIComponent(current)}`)
+    rememberAlbumBoards(result.boards)
     if (current === token.value) album.value = result
   } catch {
     // Keep what is shown.

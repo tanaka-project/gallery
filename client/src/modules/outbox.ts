@@ -93,7 +93,7 @@ export async function enqueueFavorite(board: string, postId: number, wanted: boo
 export async function enqueueAlbumCreate(title: string): Promise<Album> {
   const user = mirror.user
   if (user === undefined) throw new Error('Sign in to make albums.')
-  const album = addAlbumLocal(title)
+  const album = addAlbumLocal(title, useAuthStore().user?.name ?? '')
   await enqueue({
     user,
     key: `album|${album.id}`,
@@ -184,8 +184,15 @@ async function runFlush() {
         sent++
       } catch (reason) {
         const status = (reason as { status?: number }).status
-        if (isNetworkFailure(reason) || status === 401 || status === 403) break
+        const permanent = (reason as { permanent?: boolean }).permanent === true
+        if (isNetworkFailure(reason) || status === 401 || (status === 403 && !permanent)) break
         await markFailed(row, reason instanceof Error ? reason.message : 'The server refused this change.')
+        // Reconcile the local mirror when a write to an album is permanently refused.
+        if (row.op.kind === 'album.add') {
+          setAlbumItemLocal(row.op.albumId, { board: row.op.board, postId: row.op.postId }, false)
+        } else if (row.op.kind === 'album.remove') {
+          setAlbumItemLocal(row.op.albumId, { board: row.op.board, postId: row.op.postId }, true)
+        }
       }
       outbox.rows = await readRows()
     }
@@ -229,7 +236,12 @@ async function execute(row: Row, csrfToken: string): Promise<{ serverId?: number
     return { serverId: album.id }
   }
   if (op.kind === 'album.add') {
-    await tanakaRequest(`${albumsApi}/${op.albumId}/items`, 'POST', { board: op.board, postId: op.postId, tags: op.tags }, csrfToken)
+    await tanakaRequest(`${albumsApi}/${op.albumId}/items`, 'POST', {
+      board: op.board,
+      postId: op.postId,
+      rating: op.tags?.rating,
+      tags: op.tags
+    }, csrfToken)
     return {}
   }
   const query = new URLSearchParams({ board: op.board, postId: String(op.postId) })

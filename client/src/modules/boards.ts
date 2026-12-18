@@ -481,6 +481,25 @@ export function resolveBoard(value: unknown): AnyBoard | undefined {
 
 const detecting = new Map<string, Promise<Board | undefined>>()
 
+/**
+ * Registers custom boards returned with an album or shared album so viewers
+ * and members can resolve them immediately without guessing https or running
+ * live detection.
+ */
+export function rememberAlbumBoards(map?: Record<string, { base: string; family: BoardFamily }>) {
+  if (!map) return
+  let next: Map<string, BoardDefinition> | undefined
+  for (const [key, info] of Object.entries(map)) {
+    if (!validBoardKey(key) || !info?.base || (info.family !== 'danbooru2' && info.family !== 'moebooru')) continue
+    if (savedBoards.value.some((board) => board.key === key)) continue
+    if (boardCatalog.some((board) => board.key === key)) continue
+    if (visiting.value.has(key)) continue
+    next ??= new Map(visiting.value)
+    next.set(key, { key, base: info.base, family: info.family })
+  }
+  if (next) visiting.value = next
+}
+
 /** Resolves a board, waiting for the account list and detecting unknown boards. */
 export function ensureBoard(key: string): Promise<AnyBoard | undefined> {
   const found = resolveBoard(key)

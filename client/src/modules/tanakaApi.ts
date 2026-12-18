@@ -31,7 +31,8 @@ export async function tanakaRequest<T>(
   if (!response.ok || !data) {
     throw Object.assign(new Error(data?.message || 'Could not reach the Tanaka server.'), {
       status: response.status,
-      reauthenticate: data?.reauthenticate === true
+      reauthenticate: data?.reauthenticate === true,
+      permanent: data?.permanent === true
     })
   }
   return data as T
