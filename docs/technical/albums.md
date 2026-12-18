@@ -83,16 +83,15 @@ tells the user instead of retrying in silence. Albums without a limit verify
 nothing. The check goes through the board relay with the existing request
 pacing, in batches for several items.
 
-**Relay constraint (observed 2026-12-13, see [boards](boards.md)).** The
-relay does not work everywhere. Konachan refuses Render's address (verified
-working from a local address, so it is the reputation of the egress address),
-and Danbooru's Cloudflare check blocks it; a user agent made no difference.
-Consequently, on these boards a member cannot add to a limited album yet. This
-is the price of not letting a false rating through, and the rule loosens
-by itself as the relay improves. Improving the relay (an egress address with a
-better reputation, a Cloudflare Worker as the fetch point, whether a signed-in
-Danbooru read passes the check) is a separate piece of work, to be measured
-on both boards before anything is built on it.
+**Relay constraint (measured 2026-12-18, see [boards](boards.md)).** From
+Render the relay reads Danbooru, Safebooru, Testbooru and yande.re, so a member
+can add to a limited album on them. Konachan refuses Render's address with a
+Cloudflare block page (a home address is not refused), so on Konachan a member
+cannot add to a limited album yet. This is the price of not letting a false
+rating through. Whether it matters depends on where production runs, which is
+undecided; the board probe measures a new host before the choice is final. If
+Konachan still refuses it, a Cloudflare Worker as the fetch point for
+anonymous reads worked once by hand and is the next thing to build.
 
 **Later.**
 - A `pending` state for items nobody has verified: not visible to readers and

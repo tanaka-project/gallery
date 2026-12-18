@@ -94,6 +94,11 @@ JSON for danbooru and testbooru and was refused by safebooru. Account
 requests still go straight from the browser (see the decision in
 security.md).
 
+*Update (2026-12-18).* The board probe ([boards](boards.md#board-probe-why-a-board-refuses-the-server))
+found Danbooru, Safebooru and Testbooru answering JSON from Render staging for
+this agent, for the contact form of it and over HTTP/2, so the refusals above
+no longer hold for them. Konachan refuses Render's address.
+
 Verified (2026-12-13): favorites and comments on Testbooru with the
 credentials in the query, and a Konachan favorite vote with the form body,
 locally (Konachan refuses Render's address).

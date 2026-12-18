@@ -104,7 +104,100 @@ Verified locally on Konachan (2026-12-13): connecting with an API key, a wrong
 key refused at once, and a favorite added and removed.
 
 **Open.** Moebooru accounts on boards that refuse Render's address cannot
-work from the Render deployment.
+work from the Render deployment. The [probe](#board-probe-why-a-board-refuses-the-server)
+found Konachan refusing Render's address while Danbooru works, and the choice
+of the production host decides whether it matters.
+
+## Board probe: why a board refuses the server
+
+`server/probe.go` records what each catalog board answers the server from
+wherever it runs. It does nothing unless `TANAKA_PROBE=1`, sends no
+credentials and takes no input. It logs one JSON line per request with the
+prefix `probe`: status, `cf-mitigated`, `cf-ray`, server, size, time, the
+start of a body that is not JSON and an error class (`timeout`,
+`connection reset`, `no such host`, `tls:`). Each cycle also reads
+Cloudflare's own trace for the egress address. Every fourth cycle compares the
+contact agent, HTTP/2 and each board's `/cdn-cgi/trace`, which says what
+Cloudflare saw (address, data center, country, protocols).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TANAKA_PROBE` | off | `1` turns the probe on |
+| `TANAKA_PROBE_EVERY` | `15m` | Time between cycles, at least one minute |
+| `TANAKA_PROBE_CYCLES` | `96` | Cycles to run, then it stops (a day at the default) |
+| `TANAKA_PROBE_CONTACT` | none | `https://` URL for the contact agent `Tanaka/1.0 (+URL)`, the form Danbooru asks bots to use |
+
+The refusals leave different marks. `cf-mitigated: challenge` with HTML is a
+Cloudflare challenge, decided by the address, the agent and the connection.
+A 403 without it is the board's own block. A reset or timeout is a firewall,
+and a 429 is a rate limit, which a shared egress address can share with
+strangers. The probe measures the relay as built, with its address guard and
+agent, so a result is what the relay would get.
+
+**Observed locally (2026-12-18, a home address in CZ, not Render).**
+- The relay's client speaks HTTP/1.1 to boards: a transport with its own
+  dialer drops HTTP/2 unless `ForceAttemptHTTP2` is set. The probe's `h2`
+  variant tests whether that matters.
+- Danbooru, Safebooru and Testbooru returned JSON for `Tanaka/1.0 (image board
+  browser)`, for the contact agent and for `curl`, and a challenge for a
+  browser agent sent by a client that is not a browser (Danbooru asks bots to
+  send a custom agent, so a browser agent does not help). Konachan.com,
+  Konachan.net and yande.re returned JSON for every agent. Konachan is behind
+  Cloudflare, yande.re is not.
+- The same boards answered differently earlier: on 2026-12-13 Safebooru
+  challenged every agent from this address and Render's relay was refused by it
+  (see [accounts](accounts.md)), and Safebooru's challenge is the reason
+  Danbooru is the default board. Whatever the refusal is, it changes with time,
+  so one reading proves little.
+
+**Observed on Render staging (2026-12-18, first cycle only).** The service
+left through `74.220.51.161` (Cloudflare colo FRA, country DE), an address in
+Render's own `74.220.48.0/20` block. For the relay's client, for HTTP/2 and for
+the contact agent alike:
+- Danbooru, Safebooru, Testbooru and yande.re answered 200 with JSON. The relay
+  to Danbooru works, and so does Safebooru, which the relay did not reach on
+  2026-12-13. The Danbooru failure seen at first is unexplained; a missing
+  User-Agent in an early version is the likely cause and was not confirmed.
+- Konachan.com and Konachan.net answered 403 within about 50 ms with
+  Cloudflare's "Attention Required! | Cloudflare" block page. There is no
+  `cf-mitigated`, so it is a block by a firewall rule or an address rule of the
+  zone, not a challenge or a rate limit, and the page carries no error code.
+  The agent and the HTTP version made no difference. The rule that matched is
+  visible only to the zone's owner (Security events, by Ray ID), so the cause
+  cannot be narrowed from outside. The same request from a home address
+  answers 200, and `/cdn-cgi/trace` from Render answers 200 (it is served
+  before the zone's rules and proves nothing).
+- A throwaway Cloudflare Worker made the same three requests (Konachan.com,
+  Konachan.net, yande.re) and all returned 200 with JSON, once, by hand. A
+  Worker sends from Cloudflare's addresses, outside the blocked range, so it is
+  a candidate fetch point for anonymous reads. One reading does not show it
+  holds, and a zone can block Workers as well.
+
+**Not measured.** The probe runs on the server, so it says nothing about
+browser reads. Safebooru's challenge for browser reads (the reason for
+`defaultKeys` in `boards.ts`) was not tested again.
+
+**Run on staging.** Set the variables in the Render dashboard of the staging
+service and read the service log. A free Render service sleeps without
+incoming requests, and the probe's own requests do not wake it: keep it awake
+for the day, or accept that cycles only run while someone uses it. Each start
+logs a first, wide cycle, which also samples a cold start.
+
+**Decision (2026-12-18).** Danbooru needs no relay change. For Konachan the
+block follows Render's address, so it depends on where the production server
+runs. Production hosting is being reconsidered, so do not build a fallback
+through a Worker yet. When a host is chosen, run the probe there first: if
+Konachan answers, the problem is gone with the move.
+
+**Open.**
+- Read a full day of the probe on staging, in particular whether Konachan
+  ever answers and whether the Worker route holds.
+- If the new host is also refused by Konachan: a Worker as the fetch point for
+  anonymous reads (allowlist of hosts and paths, a signed request, a short
+  cache, no logging of URLs), or a word with the board's administrators with
+  the Ray ID and address of a refused request. Accounts through a Worker need a
+  decision in [security.md](../security.md) first, because the keys would pass
+  through a Cloudflare account.
 
 ## Favorite imports
 
