@@ -76,7 +76,7 @@ const subtitle = computed(() => {
   if (!current) return ''
   const parts = [`${current.items.length} ${current.items.length === 1 ? 'post' : 'posts'}`]
   if (current.role === 'member' && current.ownerName) parts.push(`by ${current.ownerName}`)
-  if (current.memberCount > 0) parts.push(`${current.memberCount} ${current.memberCount === 1 ? 'member' : 'members'}`)
+  if (current.memberCount > 0) parts.push(`${current.memberCount + 1} members`)
   if (current.role === 'owner' && current.shareToken) parts.push('link on')
   return parts.join(' · ')
 })
@@ -279,6 +279,11 @@ function remove() {
   })
 }
 watch(albumId, finish)
+watch(showHidden, (visible) => {
+  if (!visible) {
+    for (const item of hiddenItems.value) selected.value.delete(albumItemKey(item))
+  }
+})
 onDeactivated(() => {
   finish()
   managing.value = false
@@ -366,25 +371,62 @@ useAppearanceControl(() => Boolean(album.value))
         <h1 class="page-title grad-type">{{ album.title }}</h1>
       </div>
       <div v-if="album" class="album-meta">
-        <p class="page-subtitle">{{ subtitle }}</p>
-        <div class="album-actions">
+        <div class="album-meta-main">
+          <p class="page-subtitle">{{ subtitle }}</p>
+          <div class="album-actions">
+            <button
+              v-if="editing || hasEditableItems"
+              type="button"
+              class="button button-m"
+              :aria-pressed="editing"
+              :disabled="pending"
+              @click="editing ? finish() : editing = true"
+            >
+              {{ editing ? 'Done' : 'Edit' }}
+            </button>
+            <button
+              type="button"
+              class="button button-m"
+              :disabled="pending"
+              @click="managing = true"
+            >
+              {{ isOwner ? 'Share & settings' : 'Album info' }}
+            </button>
+          </div>
+        </div>
+        <div
+          v-if="(isOwner && pendingItems.length) || (!isOwner && myPending.length) || (isOwner && hiddenItems.length && !filtered)"
+          class="album-actions"
+        >
           <button
-            v-if="editing || hasEditableItems"
+            v-if="isOwner && pendingItems.length"
             type="button"
-            class="button button-m"
-            :aria-pressed="editing"
-            :disabled="pending"
-            @click="editing ? finish() : editing = true"
+            class="button button-m status-pill"
+            :aria-pressed="reviewing"
+            :aria-expanded="reviewing"
+            @click="reviewing = !reviewing"
           >
-            {{ editing ? 'Done' : 'Edit' }}
+            {{ pendingItems.length }} pending
           </button>
           <button
+            v-if="!isOwner && myPending.length"
             type="button"
-            class="button button-m"
-            :disabled="pending"
-            @click="managing = true"
+            class="button button-m status-pill"
+            :aria-pressed="showMyPending"
+            :aria-expanded="showMyPending"
+            @click="showMyPending = !showMyPending"
           >
-            {{ isOwner ? 'Share & settings' : 'Album info' }}
+            {{ myPending.length }} pending
+          </button>
+          <button
+            v-if="isOwner && hiddenItems.length && !filtered"
+            type="button"
+            class="button button-m status-pill"
+            :aria-pressed="showHidden"
+            :aria-expanded="showHidden"
+            @click="showHidden = !showHidden"
+          >
+            {{ hiddenItems.length }} hidden
           </button>
         </div>
       </div>
@@ -393,13 +435,13 @@ useAppearanceControl(() => Boolean(album.value))
     <OfflineNotice v-if="error && !album && !offlineStatus.online">{{ error }}</OfflineNotice>
     <p v-else-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <template v-if="album">
-      <!-- Owner approval queue -->
-      <section v-if="isOwner && pendingItems.length" class="queue-block" aria-label="Posts waiting for approval">
-        <div class="notice notice-row" role="status">
-          <span>{{ pendingItems.length }} {{ pendingItems.length === 1 ? 'post is' : 'posts are' }} waiting for approval.</span>
+      <!-- Owner approval queue (expanded from header pill) -->
+      <section v-if="isOwner && reviewing && pendingItems.length" class="queue-block card" aria-label="Posts waiting for approval">
+        <div class="queue-head">
+          <span class="queue-heading">{{ pendingItems.length }} {{ pendingItems.length === 1 ? 'post' : 'posts' }} waiting for approval</span>
           <div class="album-actions">
             <button
-              v-if="reviewing && pendingItems.length > 1"
+              v-if="pendingItems.length > 1"
               type="button"
               class="button button-primary button-s"
               :disabled="pending"
@@ -407,17 +449,10 @@ useAppearanceControl(() => Boolean(album.value))
             >
               Approve all
             </button>
-            <button
-              type="button"
-              class="button button-s"
-              :aria-expanded="reviewing"
-              @click="reviewing = !reviewing"
-            >
-              {{ reviewing ? 'Hide' : 'Review' }}
-            </button>
+            <button type="button" class="button button-quiet button-s" @click="reviewing = false">Hide</button>
           </div>
         </div>
-        <ul v-if="reviewing" class="list queue-list card" data-spotlight aria-label="Pending posts">
+        <ul class="list" data-spotlight aria-label="Pending posts">
           <li v-for="item in pendingItems" :key="albumItemKey(item)" class="list-row queue-row">
             <RouterLink class="queue-post" :to="albumPostLink(item)">
               <img
@@ -443,15 +478,13 @@ useAppearanceControl(() => Boolean(album.value))
         </ul>
       </section>
 
-      <!-- Member's own pending posts -->
-      <section v-if="!isOwner && myPending.length" class="queue-block" aria-label="Your pending posts">
-        <div class="notice notice-row" role="status">
-          <span>{{ myPending.length }} of your {{ myPending.length === 1 ? 'post is' : 'posts are' }} waiting for owner approval.</span>
-          <button type="button" class="button button-s" :aria-expanded="showMyPending" @click="showMyPending = !showMyPending">
-            {{ showMyPending ? 'Hide' : 'Show' }}
-          </button>
+      <!-- Member's own pending posts (expanded from header pill) -->
+      <section v-if="!isOwner && showMyPending && myPending.length" class="queue-block card" aria-label="Your pending posts">
+        <div class="queue-head">
+          <span class="queue-heading">Waiting for owner approval</span>
+          <button type="button" class="button button-quiet button-s" @click="showMyPending = false">Hide</button>
         </div>
-        <ul v-if="showMyPending" class="list queue-list card" data-spotlight aria-label="Your pending posts">
+        <ul class="list" data-spotlight aria-label="Your pending posts">
           <li v-for="item in myPending" :key="albumItemKey(item)" class="list-row queue-row">
             <RouterLink class="queue-post" :to="albumPostLink(item)">
               <img
@@ -473,14 +506,6 @@ useAppearanceControl(() => Boolean(album.value))
           </li>
         </ul>
       </section>
-
-      <!-- Owner hidden posts above rating policy -->
-      <div v-if="isOwner && hiddenItems.length && !filtered" class="notice notice-row queue-block" role="status">
-        <span>{{ hiddenItems.length }} {{ hiddenItems.length === 1 ? 'post is' : 'posts are' }} hidden by this album’s rating policy.</span>
-        <button type="button" class="button button-quiet button-s" :aria-expanded="showHidden" @click="showHidden = !showHidden">
-          {{ showHidden ? 'Hide' : 'Show hidden' }}
-        </button>
-      </div>
 
       <UntaggedNotice v-if="untagged > 0 && !onDevice" :count="untagged" kind="post" :filtered="filtered" />
       <p v-if="filtered && onDevice" class="notice saved-search-notice" role="status">Offline, the search covers only posts this device has seen recently.</p>
@@ -542,29 +567,32 @@ useAppearanceControl(() => Boolean(album.value))
 
 <style scoped>
 .album-results > .page-header { margin-block-end: var(--space-3); }
-.album-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.album-meta > .page-subtitle { margin: 0; }
-/* The appearance control floats at the desktop grid's top right corner. */
-.album-results .album-meta { justify-content: flex-start; }
-.album-actions { display: flex; align-items: center; gap: var(--space-2); }
+.album-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.album-meta-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.album-meta-main > .page-subtitle { margin: 0; }
+.album-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.status-pill { --_fill: var(--fill-tint); }
 
 .queue-block {
   display: grid;
   gap: var(--space-2);
   margin-block-end: var(--space-4);
+  padding: var(--space-3);
 }
 
-.notice-row {
+.queue-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
+  gap: var(--space-2);
+  padding-inline: var(--space-1);
 }
 
-.queue-list {
-  padding: var(--space-2);
+.queue-heading {
+  color: hsl(var(--text-muted));
+  font-size: var(--type-meta);
+  font-weight: 600;
 }
 
 .queue-row {

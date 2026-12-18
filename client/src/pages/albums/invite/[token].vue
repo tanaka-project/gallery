@@ -46,7 +46,7 @@ const summary = computed(() => {
   if (!data) return ''
   const posts = `${data.itemCount} ${data.itemCount === 1 ? 'post' : 'posts'}`
   if (data.memberCount > 0) {
-    return `${posts} · ${data.memberCount} ${data.memberCount === 1 ? 'member' : 'members'}`
+    return `${posts} · ${data.memberCount + 1} members`
   }
   return posts
 })

@@ -72,7 +72,7 @@ function metaOf(album: Album) {
   if (album.role === 'member') return album.ownerName ? `by ${album.ownerName}` : 'Shared'
   const parts: string[] = []
   if (album.pendingCount) parts.push(`${album.pendingCount} pending`)
-  if (album.memberCount > 0) parts.push(`${album.memberCount} ${album.memberCount === 1 ? 'member' : 'members'}`)
+  if (album.memberCount > 0) parts.push(`${album.memberCount + 1} members`)
   if (album.shareToken) parts.push(parts.length ? 'link' : 'Shared')
   return parts.join(' · ')
 }

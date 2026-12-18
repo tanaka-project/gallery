@@ -501,7 +501,7 @@ function backdropClick(event: MouseEvent) {
             @update:policy="savePolicy"
           />
           <p class="hint">
-            Click a rating to cycle Allowed, Needs approval, or Blocked. Applies to members, shared links, and webhooks. Blocked posts are hidden, not deleted. Moebooru Safe follows the stricter of General and Sensitive.
+            Blocked posts are hidden, not deleted. Moebooru Safe follows the stricter of General and Sensitive.
           </p>
         </section>
 
