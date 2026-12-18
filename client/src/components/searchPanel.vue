@@ -803,6 +803,8 @@ function settle() {
   })
 }
 watch([terms, scopeId, () => mode.value, () => galleryResults.value, tab], settle)
+// The first open shows the list before the searches arrive, and typing narrows it.
+watch(() => shownHistory.value.length, () => { if (mode.value === 'history') settle() })
 
 /**
  * Scrolls a list just enough to show an item clear of its fades. Only that
