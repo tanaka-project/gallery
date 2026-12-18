@@ -588,6 +588,7 @@ let leaveTimer: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => clearTimeout(leaveTimer))
 
 function startSwipe(event: TouchEvent) {
+  stopGlide()
   pendingTarget = undefined
   const finger = event.touches[0]
   if (event.touches.length !== 1 || zoomed.value || leaving || !finger) {
@@ -805,49 +806,102 @@ function trackDisplaced() {
 function alignTrack(index: number) {
   const el = track.value
   if (!el || index < 0) return
+  stopGlide()
   viewIndex.value = index
-  el.scrollLeft = hasTrack.value ? slideOffset(index) : 0
+  const target = hasTrack.value ? slideOffset(index) : 0
+  el.scrollLeft = target
+  lastScrollLeft = target
   stage.value?.classList.remove('is-sliding')
 }
 
 let pendingTarget: number | undefined
-let pendingStartLeft = 0
 let lastCommittedIndex = -1
+let lastScrollLeft = 0
+let lastTrackWidth = 0
+let glideFrame = 0
 let scrollFrame = 0
 let scrollFallbackTimer: ReturnType<typeof setTimeout> | undefined
 const supportsScrollEnd = typeof HTMLElement !== 'undefined' && 'onscrollend' in HTMLElement.prototype
 
+function stopGlide() {
+  if (!glideFrame) return
+  cancelAnimationFrame(glideFrame)
+  glideFrame = 0
+  track.value?.classList.remove('is-gliding')
+}
+
+function glideTrack(targetIndex: number) {
+  const el = track.value
+  if (!el) return
+  stopGlide()
+  pendingTarget = targetIndex
+  viewIndex.value = targetIndex
+  stage.value?.classList.add('is-sliding')
+  el.classList.add('is-gliding')
+  const from = el.scrollLeft
+  const to = slideOffset(targetIndex)
+  const distance = to - from
+  if (Math.abs(distance) < 1) {
+    el.classList.remove('is-gliding')
+    stage.value?.classList.remove('is-sliding')
+    pendingTarget = undefined
+    void commitIndex(targetIndex)
+    return
+  }
+  const duration = 260
+  const start = performance.now()
+  const ease = (t: number) => 1 - (1 - t) ** 3
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / duration)
+    el.scrollLeft = from + distance * ease(t)
+    lastScrollLeft = el.scrollLeft
+    if (t < 1) {
+      glideFrame = requestAnimationFrame(step)
+      return
+    }
+    glideFrame = 0
+    el.classList.remove('is-gliding')
+    stage.value?.classList.remove('is-sliding')
+    pendingTarget = undefined
+    void commitIndex(targetIndex)
+  }
+  glideFrame = requestAnimationFrame(step)
+}
+
 function settleTrack() {
   clearTimeout(scrollFallbackTimer)
   const el = track.value
-  if (!el || !hasTrack.value) return
-  const settled = nearestIndex()
-  // Ignore a stale scrollend from an earlier scroll right before a newly
-  // requested scripted smooth scroll has started moving.
-  if (pendingTarget !== undefined && settled !== pendingTarget && Math.abs(el.scrollLeft - pendingStartLeft) < 2) return
+  if (!el || !hasTrack.value || glideFrame) return
   pendingTarget = undefined
   stage.value?.classList.remove('is-sliding')
+  const settled = nearestIndex()
   viewIndex.value = settled
-  if (settled !== activeIndex.value) void commitIndex(settled)
+  if (settled !== activeIndex.value && settled !== lastCommittedIndex) void commitIndex(settled)
 }
 
 function onTrackScroll() {
-  if (!hasTrack.value) return
+  if (!hasTrack.value || glideFrame) return
   if (!scrollFrame) {
     scrollFrame = requestAnimationFrame(() => {
       scrollFrame = 0
       const el = track.value
-      if (!el || !hasTrack.value) return
+      if (!el || !hasTrack.value || glideFrame) return
+      const left = el.scrollLeft
+      const speed = Math.abs(left - lastScrollLeft)
+      lastScrollLeft = left
       const displaced = trackDisplaced()
       stage.value?.classList.toggle('is-sliding', displaced)
-      // Skip live index updates during a scripted smooth scroll so Safari does
-      // not stutter; pendingTarget already positioned the ghost window.
-      if (pendingTarget === undefined) {
-        const nearest = nearestIndex()
-        if (viewIndex.value !== nearest) viewIndex.value = nearest
-        if (nearest >= listItems.value.length - 3 && gallerySequence.value?.hasMore()) {
-          void gallerySequence.value.more()
-        }
+      const nearest = nearestIndex()
+      if (viewIndex.value !== nearest) viewIndex.value = nearest
+      if (nearest >= listItems.value.length - 3 && gallerySequence.value?.hasMore()) {
+        void gallerySequence.value.more()
+      }
+      // Commit as soon as the slide visually lands instead of waiting for
+      // Safari's long sub-pixel scrollend deceleration tail, while skipping
+      // high-speed passes during multi-post flicks.
+      if (nearest !== activeIndex.value && nearest !== lastCommittedIndex &&
+          speed < 6 && Math.abs(left - slideOffset(nearest)) <= 16) {
+        void commitIndex(nearest)
       }
     })
   }
@@ -861,17 +915,26 @@ useEventListener(track, 'scroll', onTrackScroll, { passive: true })
 if (supportsScrollEnd) useEventListener(track, 'scrollend', settleTrack)
 // A user trackpad or pointer gesture interrupts any scripted keyboard step.
 useEventListener(track, 'wheel', (event: WheelEvent) => {
-  if (Math.abs(event.deltaX) > 0) pendingTarget = undefined
+  if (Math.abs(event.deltaX) > 0) {
+    stopGlide()
+    pendingTarget = undefined
+  }
 }, { passive: true })
-useEventListener(track, 'pointerdown', () => { pendingTarget = undefined }, { passive: true })
+useEventListener(track, 'pointerdown', () => {
+  stopGlide()
+  pendingTarget = undefined
+}, { passive: true })
 
 // Keep the active slide aligned on mount, external route jumps, or toggling
 // the track on/off, without fighting a swipe we just committed in place.
 watch([track, activeIndex, hasTrack], ([el, index, enabled]) => {
   if (!el) return
+  lastTrackWidth = el.clientWidth
   if (!enabled) {
+    stopGlide()
     pendingTarget = undefined
     el.scrollLeft = 0
+    lastScrollLeft = 0
     stage.value?.classList.remove('is-sliding')
     return
   }
@@ -883,21 +946,25 @@ watch([track, activeIndex, hasTrack], ([el, index, enabled]) => {
   alignTrack(index)
 }, { flush: 'post', immediate: true })
 
-// Re-align when the stage width changes (window resize or column drag).
+// Re-align only when the track's width actually changes (window resize or column drag).
 useResizeObserver(track, () => {
-  if (hasTrack.value && activeIndex.value >= 0 && pendingTarget === undefined) {
+  const width = track.value?.clientWidth ?? 0
+  if (!width || width === lastTrackWidth) return
+  lastTrackWidth = width
+  if (hasTrack.value && activeIndex.value >= 0 && pendingTarget === undefined && !glideFrame) {
     alignTrack(activeIndex.value)
   }
 })
 
 // Re-confirm alignment when unlocking after zoom or pull-to-dismiss.
 watch(trackLocked, (locked) => {
-  if (!locked && hasTrack.value && activeIndex.value >= 0 && pendingTarget === undefined) {
+  if (!locked && hasTrack.value && activeIndex.value >= 0 && pendingTarget === undefined && !glideFrame) {
     alignTrack(activeIndex.value)
   }
 }, { flush: 'post' })
 
 onBeforeUnmount(() => {
+  stopGlide()
   cancelAnimationFrame(scrollFrame)
   clearTimeout(scrollFallbackTimer)
 })
@@ -988,11 +1055,7 @@ async function neighbour(step: 1 | -1) {
   }
   if (!list[targetIndex]) return announce(step > 0 ? 'This is the last post' : 'This is the first post')
   if (hasTrack.value && !zoomed.value && track.value) {
-    pendingTarget = targetIndex
-    pendingStartLeft = track.value.scrollLeft
-    viewIndex.value = targetIndex
-    stage.value?.classList.add('is-sliding')
-    track.value.scrollTo({ left: slideOffset(targetIndex), behavior: 'smooth' })
+    glideTrack(targetIndex)
     return
   }
   await commitIndex(targetIndex)
@@ -1512,6 +1575,7 @@ useShortcuts({
   gap: 16px;
   overflow-x: auto;
   overflow-y: hidden;
+  overflow-anchor: none;
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
@@ -1522,14 +1586,16 @@ useShortcuts({
   overflow-x: hidden;
   scroll-snap-type: none;
 }
+.stage-track.is-gliding {
+  scroll-snap-type: none;
+}
 .stage-slide {
   flex: 0 0 100%;
   min-width: 100%;
   position: relative;
   display: grid;
   place-items: center;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
+  scroll-snap-align: center;
 }
 .stage-slide > img, .stage-slide > .stage-video {
   grid-area: 1 / 1;
