@@ -309,7 +309,7 @@ function strokeMatches(stroke: string, event: KeyboardEvent): number | boolean {
   return event.key === key && event.shiftKey === wantsShift
 }
 
-function inField(target: EventTarget | null) {
+export function inField(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
   return target.isContentEditable || Boolean(target.closest('input, textarea, select'))
 }

@@ -3,6 +3,7 @@ import { useAuthStore } from '@/stores/auth'
 import { Mode, useUiStore } from '@/stores/ui'
 import { useSignOut } from '@/modules/signOut'
 import { attention } from '@/modules/offlineStatus'
+import { devMode } from '@/modules/devMode'
 
 // Mobile Home sheet. Desktop splits this into the pins and account popouts in the header.
 const authStore = useAuthStore()
@@ -44,6 +45,7 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
     <div class="home-links">
       <RouterLink v-if="!authStore.isLoggedIn" class="button button-quiet" to="/help" @click="uiState.close"><Icon name="page-help" /> Help</RouterLink>
       <RouterLink class="button button-quiet" to="/about" @click="uiState.close"><Icon name="page-about" /> About Tanaka</RouterLink>
+      <RouterLink v-if="devMode" class="button button-quiet" to="/kitchen" @click="uiState.close">Kitchen</RouterLink>
     </div>
   </div>
 </template>

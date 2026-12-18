@@ -1,6 +1,13 @@
+<route>
+name: kitchenrelations
+meta:
+  title: Relations
+  requiresAuth: false
+</route>
+
 <script setup lang="ts">
 // The relations diagram with made-up families, at the info column's width and
-// at a phone's. Development only (router.ts adds the route under import.meta.env.DEV).
+// at a phone's.
 import { ref } from 'vue'
 import PostRelations from '@/components/postRelations.vue'
 import type { Post, PostRelations as Relations } from '@/modules/safebooru'
