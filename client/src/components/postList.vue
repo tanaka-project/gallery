@@ -11,6 +11,7 @@ import { activePostTransition, focusResults, galleryHandoff, gallerySequence, pl
 import { postBoard } from '@/modules/boards'
 import { useGalleryLayout } from '@/modules/galleryLayout'
 import { writeFavorite } from '@/modules/boardAccounts'
+import { postTags } from '@/modules/favoriteSearch'
 import { announce, nothingFocused, useShortcuts } from '@/modules/shortcuts'
 import { useAuthStore } from '@/stores/auth'
 import { shownBlurredRatings } from '@/modules/preferences'
@@ -883,7 +884,7 @@ async function favoriteFocused(wanted: boolean) {
   }
   const board = entryBoard(tile) ?? props.board ?? ''
   try {
-    await writeFavorite(board, tile.post.id, wanted)
+    await writeFavorite(board, tile.post.id, wanted, wanted ? postTags(board, tile.post) : undefined)
     announce(`${wanted ? 'Favorited' : 'Unfavorited'} post #${tile.post.id}`)
   } catch (reason) {
     announce(reason instanceof Error ? reason.message : 'Could not update the favorite.')

@@ -261,5 +261,21 @@ func TestFavoriteSearch(t *testing.T) {
 		t.Errorf("posts without tags: %+v", waiting)
 	}
 
+	// Tags sent with a favorite or an album item are stored with it; the path names the post.
+	call(first, "PUT", "/tanaka-api/profile/favorites/danbooru.donmai.us/50", `{"favorite":true,"tags":{"board":"konachan.net","postId":3,"rating":"g","tags":"sent_with_favorite"}}`, http.StatusOK)
+	if got := ids(search(first, url.Values{"tags": {"sent_with_favorite"}})); !slices.Equal(got, []string{"danbooru:50"}) {
+		t.Errorf("favorite sent with tags: %v", got)
+	}
+	call(first, "PUT", "/tanaka-api/profile/favorites/danbooru.donmai.us/51", `{"favorite":false,"tags":{"tags":"not_kept"}}`, http.StatusOK)
+	call(first, "POST", albumPath+"/items", `{"board":"danbooru.donmai.us","postId":52,"tags":{"rating":"g","tags":"sent_with_item"}}`, http.StatusOK)
+	if got := ids(inAlbum(first, url.Values{"tags": {"sent_with_item"}})); !slices.Equal(got, []string{"danbooru:52"}) {
+		t.Errorf("album item sent with tags: %v", got)
+	}
+	kept, err := db.SelectOne[struct{ Count int64 }](app.Context(context.Background()), `select count(*) as count from profile_post_tags t
+		join users u on u.id = t.user_id where u.email = ? and (t.post_id = 51 or 'sent_with_favorite' = any(t.tags) and t.board = ?)`, emailA, moe)
+	if err != nil || kept.Count != 0 {
+		t.Errorf("tags stored for a post not saved or another post: %d %v", kept.Count, err)
+	}
+
 	call(first, "PUT", "/tanaka-api/profile/post-tags", `{"posts":[`+strings.Repeat(`{"board":"x","postId":1},`, postTagsChunk)+`{"board":"x","postId":1}]}`, http.StatusBadRequest)
 }

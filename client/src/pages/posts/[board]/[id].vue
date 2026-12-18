@@ -47,6 +47,7 @@ import PostNavigation,{ type ListPosition } from '@/components/postNavigation.vu
 import PostInfoTools from '@/components/postInfoTools.vue'
 import PostFavoriteFloat from '@/components/postFavoriteFloat.vue'
 import { enqueueFavorite } from '@/modules/outbox'
+import { showingPost } from '@/modules/favoriteSearch'
 import { syncsFavorites } from '@/modules/boardAccounts'
 import { isFavorite } from '@/modules/accountMirror'
 import AddToAlbum from '@/components/addToAlbum.vue'
@@ -85,6 +86,8 @@ provide(openWikiKey, (title, from) => tagWiki.value?.showTitle(title, from))
 
 const boardName = computed(() => board.value?.label ?? boardKey.value.replaceAll('~', '/'))
 const post = ref<Post>()
+// Its tags go with a favorite or an album item made here, for favorites search.
+watch(post, (shownPost) => { if (shownPost) showingPost(boardKey.value, shownPost) })
 const relationsEmpty = ref(false)
 const navigationEmpty = ref(true)
 const infoBlocks = visibleInfoBlocks

@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import { resolveBoard } from '@/modules/boards'
 import { fetchPosts, postsRead, type AlbumItem } from '@/modules/albums'
+import { storedPosts } from '@/modules/postCache'
 import { favoriteKey, mirror } from '@/modules/accountMirror'
 import { offlineStatus } from '@/modules/offlineStatus'
 import { tanakaRequest } from '@/modules/tanakaApi'
@@ -149,6 +150,27 @@ export function postTags(board: string, post: Post): PostTags {
     metas: list(post.tags.meta),
     posted: Number.isFinite(posted) && posted > 0 ? posted : undefined
   }
+}
+
+const shown = new Map<string, PostTags>()
+
+/** Keeps the tags of a post on screen, in case it is favorited or put in an album. */
+export function showingPost(board: string, post: Post) {
+  const key = favoriteKey(board, post.id)
+  shown.delete(key)
+  shown.set(key, postTags(board, post))
+  if (shown.size > 50) shown.delete(shown.keys().next().value!)
+}
+
+/**
+ * The tags of a post this device read lately, to send with a favorite or an
+ * album item so search finds the post at once.
+ */
+export async function cachedPostTags(board: string, postId: number): Promise<PostTags | undefined> {
+  const tags = shown.get(favoriteKey(board, postId))
+  if (tags) return tags
+  const post = (await storedPosts([{ board, postId }])).get(`${board}:${postId}`)
+  return post ? postTags(board, post) : undefined
 }
 
 const chunk = 100

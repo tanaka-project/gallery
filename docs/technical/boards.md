@@ -170,7 +170,12 @@ Favorites and albums store a board and a post ID only. To search them by
 tag, each user has their own copy of the tags of the posts they saved
 (`profile_post_tags`, `server/favorite_search.go`). One account's copy never
 reaches another account's results. The browser sends tags in batches
-(`client/src/modules/favoriteSearch.ts`). It sends them from posts that
+(`client/src/modules/favoriteSearch.ts`). A favorite or an album item
+made on a post page or a grid carries the post's tags in the same request
+(`tags` on `PUT /profile/favorites/{board}/{post}` and
+`POST /albums/{id}/items`), so a new favorite is searchable at once. The
+outbox keeps those tags with the queued write, so one made offline still
+sends them. The browser also sends tags from posts that
 `fetchPosts` reads fresh from a board and from the pages a favorite sync
 reads anyway (Danbooru `favorites.json` with `post[tag_string…]`, Moebooru
 `vote:3` rows). In the background it sends them for saved posts the server
@@ -211,7 +216,8 @@ to the same grid. Offline, they filter the posts this device still has
 (`matchesOnDevice`) and say so.
 
 `TestFavoriteSearch` covers matching, ratings, boards, order, common tags,
-suggestions, two accounts, album search and the unread list. Verified
+suggestions, two accounts, album search, the unread list, and tags sent
+with a favorite or an album item. Verified
 (2026-12-17) with an isolated server on a synthetic account with 38
 favorites from Danbooru and Konachan. Checks used Yab on desktop and
 Playwright Chromium emulating an iPhone 13 with touch, plus offline.

@@ -34,6 +34,8 @@ const (
 	// A post with more tags than this is cut short; boards rarely go past 150.
 	postTagsLimit = 1000
 	postTagLength = 200
+	// A favorite or an album item sent with one post's tags is at most this large.
+	postTagsBody = 256 << 10
 	// A search names at most this many tags.
 	favoriteSearchTerms = 40
 	// Each facet category lists at most this many tags.
@@ -160,35 +162,11 @@ func storePostTags(r *web.Request) *web.Response {
 	stored := 0
 	err := db.Transaction(r.Context(), func(ctx context.Context) error {
 		for _, post := range input.Posts {
-			if !validBoardKey(post.Board) || post.PostID < 1 || post.PostID > 9007199254740991 {
-				continue
-			}
-			var rating any
-			if slices.Contains(postRatings, post.Rating) {
-				rating = post.Rating
-			}
-			var posted any
-			if post.Posted > 0 {
-				posted = time.UnixMilli(post.Posted)
-			}
-			tags := splitTags(post.Tags)
-			result, err := db.Exec(ctx, `
-				insert into profile_post_tags (user_id, board, post_id, rating, tags, artists, characters, copyrights, metas, posted_at, indexed_at)
-				select ?, ?, ?, ?, ?::text[], ?::text[], ?::text[], ?::text[], ?::text[], ?, now()
-				where exists (select 1 from profile_favorites where user_id = ? and board = ? and post_id = ?)
-					or exists (select 1 from album_items i join albums a on a.id = i.album_id
-						where a.user_id = ? and i.board = ? and i.post_id = ?)
-				on conflict (user_id, board, post_id) do update set rating = excluded.rating, tags = excluded.tags,
-					artists = excluded.artists, characters = excluded.characters, copyrights = excluded.copyrights, metas = excluded.metas,
-					posted_at = coalesce(excluded.posted_at, profile_post_tags.posted_at), indexed_at = excluded.indexed_at
-			`, user.ID, post.Board, post.PostID, rating, pgArray(tags),
-				pgArray(splitTags(post.Artists)), pgArray(splitTags(post.Characters)), pgArray(splitTags(post.Copyrights)),
-				pgArray(splitTags(post.Metas)), posted,
-				user.ID, post.Board, post.PostID, user.ID, post.Board, post.PostID)
+			saved, err := savePostTags(ctx, user.ID, post)
 			if err != nil {
 				return err
 			}
-			if count, _ := result.RowsAffected(); count > 0 {
+			if saved {
 				stored++
 			}
 		}
@@ -198,6 +176,40 @@ func storePostTags(r *web.Request) *web.Response {
 		return profileBoardProblem()
 	}
 	return web.JSON(map[string]int{"stored": stored})
+}
+
+// savePostTags saves one post's tags when the user keeps the post as a
+// favorite or in an album, and reports whether it did.
+func savePostTags(ctx context.Context, userID int64, post postTagsInput) (bool, error) {
+	if !validBoardKey(post.Board) || post.PostID < 1 || post.PostID > 9007199254740991 {
+		return false, nil
+	}
+	var rating any
+	if slices.Contains(postRatings, post.Rating) {
+		rating = post.Rating
+	}
+	var posted any
+	if post.Posted > 0 {
+		posted = time.UnixMilli(post.Posted)
+	}
+	result, err := db.Exec(ctx, `
+		insert into profile_post_tags (user_id, board, post_id, rating, tags, artists, characters, copyrights, metas, posted_at, indexed_at)
+		select ?, ?, ?, ?, ?::text[], ?::text[], ?::text[], ?::text[], ?::text[], ?, now()
+		where exists (select 1 from profile_favorites where user_id = ? and board = ? and post_id = ?)
+			or exists (select 1 from album_items i join albums a on a.id = i.album_id
+				where a.user_id = ? and i.board = ? and i.post_id = ?)
+		on conflict (user_id, board, post_id) do update set rating = excluded.rating, tags = excluded.tags,
+			artists = excluded.artists, characters = excluded.characters, copyrights = excluded.copyrights, metas = excluded.metas,
+			posted_at = coalesce(excluded.posted_at, profile_post_tags.posted_at), indexed_at = excluded.indexed_at
+	`, userID, post.Board, post.PostID, rating, pgArray(splitTags(post.Tags)),
+		pgArray(splitTags(post.Artists)), pgArray(splitTags(post.Characters)), pgArray(splitTags(post.Copyrights)),
+		pgArray(splitTags(post.Metas)), posted,
+		userID, post.Board, post.PostID, userID, post.Board, post.PostID)
+	if err != nil {
+		return false, err
+	}
+	count, _ := result.RowsAffected()
+	return count > 0, nil
 }
 
 // favoriteQuery is a parsed favorites search.
