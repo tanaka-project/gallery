@@ -34,7 +34,9 @@
   and `DEV_CLIENT_PORT` overrides it. Ctrl+C stops both. Agents use
   `./dev start`, `./dev status`, `./dev logs` and `./dev stop`, which run both
   in the background with logs in `.dev/`. Add `--lan` to open the client to a
-  phone on the same network.
+  phone on the same network. LAN mode serves over HTTPS (`https://…:5180`,
+  required for WebCrypto/vault in Safari); check `./dev status` for the actual
+  address and use `curl -k` instead of plain `http://`.
 - Before changing behavior, read the relevant topic in
   [technical notes](docs/technical-notes.md). Update it in place when a
   decision, constraint, regression check or unresolved issue changes.
@@ -69,6 +71,11 @@
 - Check mobile changes with touch, keyboard, and mouse controls where applicable.
   Verify the search and gallery return paths with the existing mobile pill and
   preserve one visible set of controls for each mode.
+- For UI work, hand the user a concrete "Vyzkoušej" checklist (including edge
+  cases such as timings, keyboard/mouse/touch, scroll, narrow widths, toggles
+  off, and reduced motion) instead of driving the browser for routine checks.
+  Use the browser directly only when setup would be tedious (synthetic data,
+  sign-in/out, multi-account states, or precise timing measurements).
 
 ## Local validation
 
