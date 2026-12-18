@@ -568,5 +568,5 @@ html:not(.reduce-motion) .note-bounds.cue:not(.embedded) .region {
 .text-only .note-actions { margin-top: 0; }
 .note-actions span { flex: 1; text-align: center; }
 .note-actions .button:last-child { margin-inline-start: auto; }
-:global(.post-stage:is(.is-sliding, .is-pulling)) .note-frame { visibility: hidden; }
+:global(.post-stage:is(.is-sliding, .is-pulling) .note-frame) { visibility: hidden; }
 </style>
