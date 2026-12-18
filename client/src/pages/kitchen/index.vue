@@ -9,8 +9,8 @@ meta:
 import { useRouter } from 'vue-router'
 import { devPages, setDevMode } from '@/modules/devMode'
 
-// The way into every developer page. It reads the router, so a page added
-// under pages/kitchen/ (or a /dev/ route in router.ts) lists itself here.
+// The way into every kitchen page. It reads the router, so a page added
+// under pages/kitchen/ lists itself here.
 const pages = devPages(useRouter())
 </script>
 

@@ -6,7 +6,7 @@ import { announce, inField } from '@/modules/shortcuts'
 // Kitchen link to the profile popout and the phone's Home sheet. The Konami
 // code turns it on or off: ↑ ↑ ↓ ↓ ← → ← → B A on a keyboard, or the eight
 // arrows as swipes on a touch screen. It is kept per browser, in every build.
-// Without it the developer pages are not found (router.ts).
+// Without it the kitchen pages are not found (router.ts).
 
 export const devMode = useLocalStorage('tanaka-dev-mode', false)
 
@@ -15,15 +15,15 @@ export function setDevMode(on: boolean) {
   announce(on ? 'Dev mode on. The kitchen is open!' : 'Dev mode off.')
 }
 
-/** Whether a path is a developer page, which the router shows only in dev mode. */
-export function isDevPath(path: string) {
-  return /^\/(kitchen|dev)(\/|$)/.test(path)
+/** Whether a path is in the kitchen, which the router has only in dev mode. */
+export function isKitchenPath(path: string) {
+  return /^\/kitchen(\/|$)/.test(path)
 }
 
-/** The developer pages, read from the router so a new kitchen lists itself. */
+/** The kitchen pages, read from the router so a new one lists itself. */
 export function devPages(router: Router) {
   return router.getRoutes()
-    .filter((route) => /^\/(kitchen|dev)\/[^/:]+$/.test(route.path))
+    .filter((route) => /^\/kitchen\/[^/:]+$/.test(route.path))
     .map((route) => ({ path: route.path, title: route.meta.title || route.path }))
     .sort((a, b) => a.title.localeCompare(b.title))
 }

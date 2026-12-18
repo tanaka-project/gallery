@@ -1,10 +1,10 @@
 import { loadBoardProfile } from '@/modules/boards'
 import { useAuthStore } from '@/stores/auth'
 import { openSignIn, signInRedirect } from '@/modules/signInPrompt'
-import { createRouter, createWebHistory, type RouteLocation, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory, type RouteLocation } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 import { boardSearch, hasLegacyFilters } from '@/modules/searchQuery'
-import { devMode, isDevPath } from '@/modules/devMode'
+import { devMode, isKitchenPath } from '@/modules/devMode'
 import { watch } from 'vue'
 
 // Post links used to be /posts/123?board=danbooru, with Safebooru as default.
@@ -19,23 +19,16 @@ function legacyPost(to: RouteLocation) {
   return { name: 'post', params: { board: key, id: to.params.id }, query }
 }
 
-const allRoutes: RouteRecordRaw[] = [
-  ...routes,
-  { path: '/posts/:id(\\d+)', redirect: legacyPost },
-  // Relations of a post at a desktop's width and at a phone's.
-  ...(import.meta.env.DEV
-    ? [
-      { path: '/dev/relations', component: () => import('@/devtools/RelationsMatrix.vue'), meta: { title: 'Relations', requiresAuth: false } }
-    ]
-    : []),
-]
-// The developer pages join the router only in dev mode, so without it their
-// paths fall through to Page not found.
-const devRoutes = allRoutes.filter((route) => isDevPath(route.path))
+// The kitchen joins the router only in dev mode, so without it its paths
+// fall through to Page not found.
+const kitchen = routes.find((route) => route.path === '/kitchen')
 
 export const router = createRouter({
   history: createWebHistory(),
-  routes: allRoutes.filter((route) => !devRoutes.includes(route)),
+  routes: [
+    ...routes.filter((route) => route !== kitchen),
+    { path: '/posts/:id(\\d+)', redirect: legacyPost },
+  ],
   scrollBehavior(to, from, savedPosition) {
     if (to.name === 'posts' && from.name === 'posts' &&
         ['board', 'tags', 'rating'].every((key) => to.query[key] === from.query[key])) {
@@ -62,18 +55,18 @@ router.beforeEach((to) => {
   return { path: to.path, hash: to.hash, query: { ...query, tags: tags || undefined }, replace: true }
 })
 
-let removeDevRoutes: (() => void)[] = []
-function syncDevRoutes(on: boolean) {
-  removeDevRoutes.forEach((remove) => remove())
-  removeDevRoutes = on ? devRoutes.map((route) => router.addRoute(route)) : []
+let removeKitchen: (() => void) | undefined
+function syncKitchen(on: boolean) {
+  removeKitchen?.()
+  removeKitchen = on && kitchen ? router.addRoute(kitchen) : undefined
 }
-syncDevRoutes(devMode.value)
-// Turning dev mode on opens the developer page in view; turning it off
+syncKitchen(devMode.value)
+// Turning dev mode on opens the kitchen page in view; turning it off
 // leaves for the gallery.
 watch(devMode, (on) => {
-  syncDevRoutes(on)
+  syncKitchen(on)
   const current = router.currentRoute.value
-  if (!isDevPath(current.path)) return
+  if (!isKitchenPath(current.path)) return
   void router.replace(on ? { path: current.path, query: current.query, hash: current.hash, force: true } : { name: 'posts' })
 })
 

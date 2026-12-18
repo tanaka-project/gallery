@@ -22,13 +22,12 @@ swipes on touch. Its capture listener swallows the closing B and A so they
 neither reveal blurred ratings nor turn the page; the arrows keep moving
 focus. Text fields are ignored. Dev mode adds a Developer group to the
 palette and a Kitchen link between Help and About in the profile footer and
-after About on mobile Home. `/kitchen` lists every `/kitchen/*` and `/dev/*`
-route by its title, so a new developer page needs no link of its own.
-Those routes join the router only in dev mode (`router.ts` adds and removes
-them), so without it their paths fall through to Page not found with the URL
-kept. Do not redirect to the catch-all by name: `/:all(.*)` takes one string
-and encodes its slashes. Turning dev mode on reopens the page in view; turning it off on a
-developer page goes to the gallery.
+after About on mobile Home. `/kitchen` lists every page in `pages/kitchen/` by
+its title, so a new kitchen page needs no link of its own.
+The kitchen routes join the router only in dev mode (`router.ts` adds and
+removes them), so without it their paths fall through to Page not found with
+the URL kept. Turning dev mode on reopens the page in view; turning it off on
+a kitchen page goes to the gallery.
 
 **Konami swipes (2026-12-18):** touch events, not pointer events, because
 iOS cancels the pointer when the page scrolls. Not yet checked on a phone.
