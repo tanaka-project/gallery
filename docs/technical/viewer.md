@@ -162,12 +162,21 @@ Check hidden notes stay hidden on navigation and a cancelled swipe restores visi
 
 ## Swiping between posts
 
-The viewer uses the opening gallery sequence for adjacent previews.
-Wait for the current image before competing for bandwidth. Omit adjacent
-ghosts while zoomed or with reduced motion. Check short drag cancellation,
-release across the threshold, rapid stepping, swipes starting on controls
-and the end of the sequence. A vertical pull at fit should still dismiss.
-Repeat on a physical phone.
+The viewer renders the opening gallery sequence in a native horizontal
+scroll-snap track (`.stage-track` with `scroll-snap-type: x mandatory`,
+`scroll-snap-stop: always`, and `overscroll-behavior-x: contain`) so both
+trackpad two-finger swipes and touch drags use OS-native tracking, inertia and
+continuous multi-post flicks without resetting `scrollLeft`. Only the active
+post and a ±2 ghost window around the current scroll position render media,
+waiting for the current image before competing for bandwidth. Omit adjacent
+ghosts and lock the track while zoomed, pulling down, or with reduced motion.
+Commit the route and detail fetch once scrolling settles (`scrollend`, with a
+debounced `scroll` fallback where unsupported), and proactively request the
+next page near the end of the loaded list. Check short drag cancellation,
+continuous rapid trackpad and touch flicks, keyboard/button stepping, zooming
+in and out after swiping, swipes starting on controls or videos, the ends of
+the sequence, and vertical pull-to-dismiss at fit. Repeat on a MacBook trackpad
+(Safari and Chrome) and a physical phone.
 
 ## Favorite and icon motion
 
