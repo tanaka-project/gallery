@@ -1152,7 +1152,11 @@ function describe(tile: Tile) {
         @keydown="moveFocus($event, tile)"
       />
       <span :id="`${uid}-${tile.index}`" class="visually-hidden">{{ describe(tile) }}</span>
-      <div v-if="bursts.has(tileKey(tile))" class="tile-overlay tile-burst" :style="box(tile)">
+      <div
+        v-if="bursts.has(tileKey(tile))"
+        class="tile-overlay tile-burst"
+        :style="{ ...box(tile), '--tile-lift-origin': position(tile)['--tile-lift-origin'] }"
+      >
         <FavoriteBurst
           :key="bursts.get(tileKey(tile))!.id"
           :wanted="bursts.get(tileKey(tile))!.wanted"
@@ -1275,10 +1279,32 @@ function describe(tile: Tile) {
   pointer-events: auto;
 }
 
-/* Above the tile, its lift and its own overlay, and never in the pointer's way. */
+/* Above the tile, its lift and its own overlay, and never in the pointer's way.
+   It lifts with its tile, as the picture frame does (post.vue). */
 .post-masonry > .tile-item > .tile-burst {
   z-index: 4;
 }
+.post-masonry > .tile-item > :deep(.post-tile:focus-visible) ~ .tile-burst {
+  --tile-rise: calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0));
+  --tile-scale: calc(1 + (var(--tile-lift-scale, 1) - 1) * var(--tile-lift-amount, 0));
+}
+@media (hover: hover) {
+  .post-masonry > .tile-item > :deep(.post-tile:hover) ~ .tile-burst {
+    --tile-rise: calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0));
+    --tile-scale: calc(1 + (var(--tile-lift-scale, 1) - 1) * var(--tile-lift-amount, 0));
+  }
+}
+.post-masonry.is-live > .tile-item.is-lifted > .tile-burst {
+  --tile-rise: 0px;
+  --tile-scale: 1;
+}
+.tile-overlay.tile-burst > :deep(.favorite-burst) {
+  transform: translateY(var(--tile-rise, 0px)) scale(var(--tile-scale, 1));
+  transform-origin: var(--tile-lift-origin, 50%) 50%;
+  transition: transform var(--dur-glide) var(--ease-out-soft);
+}
+html.reduce-motion .tile-overlay.tile-burst > :deep(.favorite-burst),
+html.reduce-motion .tile-overlay.tile-burst :deep(.favorite-burst > *) { transition: none; }
 .tile-overlay.tile-burst > :deep(*) {
   width: 100%;
   height: 100%;

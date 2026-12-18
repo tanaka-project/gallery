@@ -38,18 +38,23 @@ function trace(frame: (t: number) => Keyframe) {
   return Array.from({ length: 49 }, (_, i) => frame(i / 48))
 }
 
+/** Draws the scene of a new favorite ahead, for a stage that dresses for it. */
+export function drawFavorite(stage: Stage): Variant {
+  return takeReunion() ? 'Reunion' : drawVariant(stage)
+}
+
 /**
  * Plays a favorite change on a control that holds the star: a drawn scene
  * for a new favorite, the plain turn otherwise. On the grid stage, `tile`
  * is the grid tile around the glass button, and an SSR scene takes it whole.
  * Returns whether the drawn scene wants the star's heart (ZING!).
  */
-export function celebrate(control: HTMLElement, wanted: boolean, stage: Stage, tile?: HTMLElement) {
+export function celebrate(control: HTMLElement, wanted: boolean, stage: Stage, tile?: HTMLElement, drawn?: Variant) {
   if (!wanted || reduceMotion() || !control.offsetWidth) {
     ignite(control, wanted)
     return false
   }
-  const name = takeReunion() ? 'Reunion' : drawVariant(stage)
+  const name = drawn ?? drawFavorite(stage)
   activate(tile && rankOf(name) === 'SSR' ? tile : control, name)
   return name === 'ZING!'
 }

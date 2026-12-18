@@ -192,7 +192,9 @@ the focused tile otherwise. They go through the outbox like the post page.
 The change plays over the tile on the glass star (`favoriteBurst.vue`,
 `celebrate` in `modules/favoriteMotion`), which leaves when its scene ends.
 The grid draws at 65/20/12/3 percent: N, R and SR from the glass pool, and
-an SSR scene takes the whole grid tile as its stage. The Controls kitchen's
+an SSR scene takes the whole grid tile as its stage, with the bare star in
+place of the glass button. The stage lifts and grows with its tile, and the
+star keeps its size. The Controls kitchen's
 favorite study can force a rank for every draw on the device ("Favorites
 draw"), kept in local storage until set back to Random. A forced SSR on the
 glass button alone, which has no SSR scenes, draws at random. Not yet

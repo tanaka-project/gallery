@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { celebrate } from '@/modules/favoriteMotion'
+import { celebrate, drawFavorite } from '@/modules/favoriteMotion'
+import { rankOf } from '@/modules/favoriteMotion/variants'
 import { heartPath } from '@/modules/favoriteMotion/zing'
 import { reduceMotion } from '@/modules/interfaceSettings'
 
 // A favorite changed from the grid plays over its tile, on the glass star the
 // post page floats on a phone, drawn from the same pool. An SSR scene takes
-// the whole grid tile instead. The star appears for the scene and leaves once
-// every part of it has finished.
+// the whole grid tile instead, with the bare star where the glass would be. The
+// star appears for the scene and leaves once every part of it has finished.
+// The grid lifts this box with its tile (postList.vue); the star keeps its size.
 const props = defineProps<{ wanted: boolean }>()
 const emit = defineEmits<{ done: [] }>()
 const stage = ref<HTMLElement>()
 const control = ref<HTMLElement>()
 const heart = ref(false)
+const drawn = props.wanted && !reduceMotion() ? drawFavorite('grid') : undefined
+const wholeTile = drawn !== undefined && rankOf(drawn) === 'SSR'
 const longest = 6_000
 let gone = false
 
@@ -25,10 +29,10 @@ onMounted(async () => {
   const tile = stage.value
   if (!button || !tile) return emit('done')
   const still = reduceMotion()
-  const appear = still ? undefined : button.animate(
+  const appear = still || wholeTile ? undefined : button.animate(
     [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }],
     { duration: 180, easing: 'cubic-bezier(.2, .9, .3, 1.3)' })
-  heart.value = celebrate(button, props.wanted, 'grid', tile)
+  heart.value = celebrate(button, props.wanted, 'grid', tile, drawn)
   await new Promise(requestAnimationFrame)
   const scene = tile.getAnimations({ subtree: true })
     .filter((animation) => animation !== appear && !(animation instanceof CSSTransition))
@@ -45,7 +49,7 @@ onUnmounted(() => { gone = true })
 
 <template>
   <div ref="stage" class="favorite-burst" aria-hidden="true">
-    <span ref="control" class="button glass button-icon" :aria-pressed="wanted">
+    <span ref="control" :class="wholeTile ? 'bare-star' : 'button glass button-icon'" :aria-pressed="wanted">
       <FavoriteStar :heart="heart ? heartPath : undefined" />
     </span>
   </div>
@@ -62,7 +66,20 @@ onUnmounted(() => { gone = true })
   pointer-events: none;
 }
 
-.favorite-burst > .button {
+.favorite-burst > * {
   pointer-events: none;
+  scale: calc(1 / var(--tile-scale, 1));
+  transition: scale var(--dur-glide) var(--ease-out-soft);
+}
+
+/* The star alone, as large as in the glass button, for a scene that takes the tile. */
+.bare-star {
+  display: grid;
+  place-items: center;
+  width: var(--size-l);
+  height: var(--size-l);
+}
+.bare-star[aria-pressed='true'] > :deep(.favorite-star) {
+  filter: drop-shadow(0 0 0.4rem hsl(var(--primary-dark) / 70%));
 }
 </style>
