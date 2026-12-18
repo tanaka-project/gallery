@@ -502,6 +502,17 @@ function openHistory(open: boolean) {
   })
 }
 
+/** ↓ out of the history on the desktop: to the chosen tags when nothing is
+    typed, to the suggestions for what is typed otherwise. The field is no stop. */
+function leaveHistory() {
+  const typed = Boolean(input.value.trim())
+  void morph(() => {
+    historyOpen.value = false
+    if (!typed && terms.value.length) focusTerm(terms.value[0])
+    else active.value = 0
+  })
+}
+
 /** A past search replaces the whole search and runs. */
 function useHistory(item: SavedSearch) {
   historyOpen.value = false
@@ -722,6 +733,9 @@ function keydown(event: KeyboardEvent) {
     event.preventDefault()
     if (active.value < 0 && walkTerms.value.length) focusTerm(walkTerms.value[0])
     else if (items) active.value = Math.min(items - 1, active.value + 1)
+  } else if (event.key === 'ArrowDown' && !props.mobile && mode.value === 'history') {
+    event.preventDefault()
+    leaveHistory()
   } else if (event.key === back.value && active.value >= 0) {
     event.preventDefault()
     if (active.value === 0 && walkTerms.value.length) focusTerm(walkTerms.value[walkTerms.value.length - 1])
