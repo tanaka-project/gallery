@@ -10,7 +10,9 @@ import { tileLift, activeGrid, columnRange, masonry, sizeForColumns, visibleTile
 import { activePostTransition, focusResults, galleryHandoff, gallerySequence, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { postBoard } from '@/modules/boards'
 import { useGalleryLayout } from '@/modules/galleryLayout'
-import { writeFavorite } from '@/modules/boardAccounts'
+import { syncsFavorites } from '@/modules/boardAccounts'
+import { enqueueFavorite } from '@/modules/outbox'
+import { isFavorite } from '@/modules/accountMirror'
 import { postTags } from '@/modules/favoriteSearch'
 import { announce, nothingFocused, useShortcuts } from '@/modules/shortcuts'
 import { useAuthStore } from '@/stores/auth'
@@ -884,7 +886,9 @@ async function favoriteFocused(wanted: boolean) {
   }
   const board = entryBoard(tile) ?? props.board ?? ''
   try {
-    await writeFavorite(board, tile.post.id, wanted, wanted ? postTags(board, tile.post) : undefined)
+    if (isFavorite(board, tile.post.id) === wanted) return announce(wanted ? 'Already a favorite' : 'Not a favorite')
+    // Through the outbox, as on the post page, so this device's copy knows at once.
+    await enqueueFavorite(board, tile.post.id, wanted, syncsFavorites(board), postTags(board, tile.post))
     announce(`${wanted ? 'Favorited' : 'Unfavorited'} post #${tile.post.id}`)
   } catch (reason) {
     announce(reason instanceof Error ? reason.message : 'Could not update the favorite.')

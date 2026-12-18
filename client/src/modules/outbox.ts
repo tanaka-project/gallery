@@ -73,13 +73,13 @@ function countStatus() {
     !row.failed && row.op.kind === 'favorite' && row.op.sync && vaultState.value !== 'unlocked').length
 }
 
-/** Queues a favorite change. The mirror shows it at once. */
-export async function enqueueFavorite(board: string, postId: number, wanted: boolean, sync: boolean) {
+/** Queues a favorite change. The mirror shows it at once. Tags default to those of a post read lately. */
+export async function enqueueFavorite(board: string, postId: number, wanted: boolean, sync: boolean, known?: PostTags) {
   const user = mirror.user
   if (user === undefined) throw new Error('Sign in to save favorites.')
   setFavoriteLocal(board, postId, wanted)
   // The tags travel with the favorite, so search finds it without reading the board again.
-  const tags = wanted ? await cachedPostTags(board, postId) : undefined
+  const tags = wanted ? known ?? await cachedPostTags(board, postId) : undefined
   await enqueue({
     user,
     key: `favorite|${favoriteKey(board, postId)}`,
