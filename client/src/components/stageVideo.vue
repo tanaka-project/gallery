@@ -358,7 +358,7 @@ defineExpose({ root, video, toggle, toggleMute })
 /* Zoomed like the stage's picture: scaled from the top-left corner, which
    must live in the stylesheet (see pinchZoom.ts). */
 .stage-video > video {
-  touch-action: pan-y;
+  touch-action: pan-x pan-y;
   transform-origin: 0 0;
   transition: transform var(--dur-glide) var(--ease-out-soft);
 }
