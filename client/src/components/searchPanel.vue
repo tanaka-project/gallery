@@ -502,15 +502,14 @@ function openHistory(open: boolean) {
   })
 }
 
-/** The second ↓ out of the history on the desktop (the first rests in the
-    field, where typing still works): to the chosen tags when nothing is
-    typed, to the suggestions for what is typed otherwise. */
+/** ↓ from the newest search on the desktop: back to the field in the tag
+    mode, where typing still works (chosen tags take focus and block it). Typed
+    text has its first suggestion ready; the next ↓ goes on from there. */
 function leaveHistory() {
   const typed = Boolean(input.value.trim())
   void morph(() => {
     historyOpen.value = false
-    if (!typed && terms.value.length) focusTerm(terms.value[0])
-    else active.value = 0
+    active.value = typed ? 0 : -1
   })
 }
 
@@ -734,7 +733,7 @@ function keydown(event: KeyboardEvent) {
     event.preventDefault()
     if (active.value < 0 && walkTerms.value.length) focusTerm(walkTerms.value[0])
     else if (items) active.value = Math.min(items - 1, active.value + 1)
-  } else if (event.key === 'ArrowDown' && !props.mobile && mode.value === 'history' && active.value < 0) {
+  } else if (event.key === 'ArrowDown' && !props.mobile && mode.value === 'history' && active.value <= 0) {
     event.preventDefault()
     leaveHistory()
   } else if (event.key === back.value && active.value >= 0) {

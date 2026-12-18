@@ -161,7 +161,7 @@ gallery, Favorites or an album): a tag picked from the results, a chosen tag exc
 or removed, Clear all, the scope, a rating, the sort, a criterion, and a
 typed number once it is left. Such a run keeps the phone's sheet open; each
 change is a step for Back. On a post or Recents everything waits. On desktop, ↑ from the empty field opens recent searches above the
-field, which moves down to them; Escape closes them, and ↓ walks back to the field, where typing works (chosen tags take focus and block it). A second ↓ leaves them: to the first chosen tag when nothing is typed, to the suggestions for the typed text otherwise. Typing while they are open narrows them to the searches whose tags or board contain every typed word, and Enter with no match adds the text as a tag and closes them. On the phone ↑
+field, which moves down to them; Escape closes them, and ↓ from the newest one returns to the field in the tag mode, where typing works (chosen tags take focus and block it). Only the next ↓ goes on: to the first chosen tag when nothing is typed, to the suggestions for the typed text, whose first one is ready. Typing while they are open narrows them to the searches whose tags or board contain every typed word, and Enter with no match adds the text as a tag and closes them. On the phone ↑
 walks the chosen tags. Choosing a recent search replaces the whole search,
 board and criteria included, and runs it. While the field shows the search
 the page shows, a pin button takes the history button's place; Clear all or
