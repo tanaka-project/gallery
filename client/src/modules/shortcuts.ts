@@ -60,8 +60,8 @@ export const defaults: ShortcutEntry[] = [
   { id: 'grid-board-next', keys: ['BracketRight'], label: 'Next board', group: 'Grid' },
   { id: 'grid-pin-run', keys: ['digit'], label: 'Run pinned search', group: 'Grid', keyOnly: true },
   { id: 'grid-pin', keys: ['p'], label: 'Pin or unpin this search', group: 'Grid' },
-  { id: 'grid-favorite', keys: ['f'], label: 'Favorite the focused post', group: 'Grid', keyOnly: true },
-  { id: 'grid-unfavorite', keys: ['shift+f'], label: 'Unfavorite the focused post', group: 'Grid', keyOnly: true },
+  { id: 'grid-favorite', keys: ['f'], label: 'Favorite the post under the pointer or focused', group: 'Grid', keyOnly: true },
+  { id: 'grid-unfavorite', keys: ['shift+f'], label: 'Unfavorite the post under the pointer or focused', group: 'Grid', keyOnly: true },
 
   { id: 'album-link', keys: ['l'], label: 'Copy the album’s share link', group: 'Album' },
 

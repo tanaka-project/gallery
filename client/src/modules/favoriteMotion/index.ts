@@ -22,7 +22,8 @@ import { timeStop } from './timeStop'
 import { lightingEnabled, reduceMotion } from '@/modules/interfaceSettings'
 import { twinkle } from './twinkle'
 import { ignite } from '@/modules/ignite'
-import type { Variant } from './variants'
+import { drawVariant, type Variant } from './variants'
+import { takeReunion } from './reunion'
 
 const pink = '#ff74af'
 const mint = '#48daca'
@@ -35,6 +36,21 @@ function pose(x: number, y: number, scale: number, angle = 0) {
 
 function trace(frame: (t: number) => Keyframe) {
   return Array.from({ length: 49 }, (_, i) => frame(i / 48))
+}
+
+/**
+ * Plays a favorite change on a control that holds the star: a drawn scene
+ * for a new favorite, the plain turn otherwise. Returns whether the drawn
+ * scene wants the star's heart (ZING!).
+ */
+export function celebrate(control: HTMLElement, wanted: boolean, compact: boolean) {
+  if (!wanted || reduceMotion() || !control.offsetWidth) {
+    ignite(control, wanted)
+    return false
+  }
+  const name = takeReunion() ? 'Reunion' : drawVariant(compact)
+  activate(control, name)
+  return name === 'ZING!'
 }
 
 export function activate(button: HTMLElement, name: Variant) {

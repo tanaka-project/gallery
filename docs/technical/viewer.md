@@ -186,6 +186,13 @@ consume the flag. Tested in Chromium with a local offline mirror and blocked
 network, including add/remove from both controls, interruption, a remount
 after ZING!, reduced motion and a simulated return. No live board writes.
 
+**Grid favorite keys.** F and Shift+F in a grid act on the tile under the
+pointer once the mouse has moved since the keyboard last moved focus, and on
+the focused tile otherwise. They go through the outbox like the post page.
+The change plays over the tile on the glass star (`favoriteBurst.vue`,
+`celebrate` in `modules/favoriteMotion`), drawn from the glass pool, which
+leaves when its scene ends. Not yet checked in a browser.
+
 **SVG motion on iPad (2026-12-15).** A physical iPad showed a static
 Posts skirt and Account wings, frozen Recents digits, letters visible before
 their flicker and cropped moving Favorite stars. Playwright WebKit 27.2
