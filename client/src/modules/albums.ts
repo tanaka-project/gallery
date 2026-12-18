@@ -1,30 +1,159 @@
 import { BoardHttpError, BoardNotFoundError } from 'zen-bridge'
-import { boardLabel, ensureBoard, postLink } from '@/modules/boards'
+import { boardLabel, ensureBoard, postLink, type BoardFamily } from '@/modules/boards'
 import { thumbnail } from '@/modules/preferences'
 import type { Lane } from '@/modules/boardGate'
 import { storedPosts, storePosts } from '@/modules/postCache'
 import type { Post } from '@/modules/safebooru'
+import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
+
+export type RatingRule = 'allow' | 'approve' | 'block'
+export type RatingPolicy = Record<SearchRating, RatingRule>
+
+export function defaultRatingPolicy(): RatingPolicy {
+  return { safe: 'allow', sensitive: 'allow', questionable: 'allow', explicit: 'allow' }
+}
+
+export function normalizeRatingPolicy(policy?: Partial<RatingPolicy> | null): RatingPolicy {
+  const out = defaultRatingPolicy()
+  if (!policy) return out
+  for (const option of ratingOptions) {
+    const value = policy[option.value]
+    if (value === 'allow' || value === 'approve' || value === 'block') out[option.value] = value
+  }
+  return out
+}
+
+export function isPolicyRestricted(policy?: Partial<RatingPolicy> | null): boolean {
+  if (!policy) return false
+  return ratingOptions.some((option) => policy[option.value] && policy[option.value] !== 'allow')
+}
+
+function stricterRule(a: RatingRule, b: RatingRule): RatingRule {
+  const rank = { allow: 0, approve: 1, block: 2 }
+  return rank[a] >= rank[b] ? a : b
+}
+
+export function ratingCodeFromPost(boardFamilyOrRating: string | undefined): string {
+  const raw = (boardFamilyOrRating ?? '').toLowerCase()
+  if (raw === 'g' || raw === 's' || raw === 'q' || raw === 'e' || raw === 'gs') return raw
+  if (raw === 'general' || raw === 'safe') return 'g'
+  if (raw === 'sensitive') return 's'
+  if (raw === 'questionable') return 'q'
+  if (raw === 'explicit') return 'e'
+  return ''
+}
+
+export function policyRuleFor(policy: Partial<RatingPolicy> | undefined | null, ratingCode?: string | null): RatingRule {
+  const norm = normalizeRatingPolicy(policy)
+  if (!isPolicyRestricted(norm)) return 'allow'
+  const code = ratingCodeFromPost(ratingCode ?? undefined)
+  if (code === 'g') return norm.safe
+  if (code === 's') return norm.sensitive
+  if (code === 'q') return norm.questionable
+  if (code === 'e') return norm.explicit
+  if (code === 'gs') return stricterRule(norm.safe, norm.sensitive)
+  return 'block'
+}
+
+export function ratingCodeLabel(code?: string | null): string {
+  switch (code) {
+    case 'g': return 'General'
+    case 's': return 'Sensitive'
+    case 'q': return 'Questionable'
+    case 'e': return 'Explicit'
+    case 'gs': return 'General / Sensitive'
+    default: return 'Unrated'
+  }
+}
+
+export function policySummary(policy?: Partial<RatingPolicy> | null): string {
+  const norm = normalizeRatingPolicy(policy)
+  const blocked = ratingOptions.filter((o) => norm[o.value] === 'block').map((o) => o.label)
+  const approve = ratingOptions.filter((o) => norm[o.value] === 'approve').map((o) => o.label)
+  if (!blocked.length && !approve.length) return 'Every rating allowed'
+  const parts: string[] = []
+  if (approve.length) parts.push(`Approval for ${approve.join(', ')}`)
+  if (blocked.length) parts.push(`Blocking ${blocked.join(', ')}`)
+  return parts.join(' · ')
+}
+
+export interface AlbumBoardInfo {
+  base: string
+  family: BoardFamily
+}
 
 export interface AlbumItem {
   board: string
   postId: number
+  addedBy?: number | null
+  addedByName?: string | null
+  rating?: string | null
+  status?: 'visible' | 'pending'
+  ratingVerified?: boolean
 }
+
+export type AlbumRole = 'owner' | 'member'
 
 export interface Album {
   id: number
   title: string
   shareToken: string | null
+  role: AlbumRole
+  ownerId: number
+  ownerName: string
+  memberCount: number
+  ratings?: RatingPolicy
+  pendingCount?: number
   covers?: AlbumItem[]
+  boards?: Record<string, AlbumBoardInfo>
 }
 
 export interface SharedAlbum {
   title: string
   items: AlbumItem[]
+  boards?: Record<string, AlbumBoardInfo>
 }
 
-export type AlbumDetail = Album & SharedAlbum
+export type AlbumDetail = Album & SharedAlbum & {
+  hiddenItems?: AlbumItem[]
+  pendingItems?: AlbumItem[]
+  myPending?: AlbumItem[]
+}
+
+export interface AlbumMember {
+  userId: number
+  name: string
+  joinedAt: string
+  itemCount: number
+}
+
+export interface AlbumMembersResponse {
+  owner: { userId: number; name: string }
+  members: AlbumMember[]
+}
+
+export interface AlbumInvite {
+  id: number
+  token: string
+  expiresAt: string | null
+  maxUses: number | null
+  uses: number
+  createdAt: string
+}
+
+export interface AlbumInvitePreview {
+  albumTitle: string
+  ownerName: string
+  itemCount: number
+  memberCount: number
+  ratings?: RatingPolicy
+  isOwner: boolean
+  alreadyMember: boolean
+  albumId?: number
+}
 
 export const albumsApi = '/albums'
+export const albumInvitesApi = '/album-invites'
 
 export function albumItemKey(item: AlbumItem) {
   return `${item.board}:${item.postId}`

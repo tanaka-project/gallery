@@ -6,7 +6,14 @@ import { useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
 import { galleryHandoff } from '@/modules/galleryNavigation'
 import type { Post } from '@/modules/safebooru'
 
-const props = defineProps<{ items: AlbumItem[]; editing?: boolean; selected?: Set<string>; busy?: boolean; empty?: string }>()
+const props = defineProps<{
+  items: AlbumItem[]
+  editing?: boolean
+  selected?: Set<string>
+  busy?: boolean
+  empty?: string
+  canSelect?: (item: AlbumItem) => boolean
+}>()
 const emit = defineEmits<{ toggle: [key: string] }>()
 const route = useRoute()
 const { size, square, gap } = useGalleryLayout()
@@ -84,8 +91,18 @@ function keyOf(entry: GalleryEntry) {
   return albumItemKey({ board: entry.board ?? '', postId: entry.post.id })
 }
 
-/** What an edit can choose: the tiles shown, and posts their boards lost. */
-const choosable = computed(() => [...entries.value.map(keyOf), ...removed.value.map(albumItemKey)])
+const itemByKey = computed(() => new Map(props.items.map((item) => [albumItemKey(item), item] as const)))
+function selectable(key: string) {
+  if (!props.canSelect) return true
+  const item = itemByKey.value.get(key)
+  return item ? props.canSelect(item) : false
+}
+
+/** What an edit can choose: the selectable tiles shown, and selectable posts their boards lost. */
+const choosable = computed(() => [
+  ...entries.value.map(keyOf).filter(selectable),
+  ...removed.value.map(albumItemKey).filter(selectable)
+])
 defineExpose({ choosable })
 </script>
 
@@ -115,14 +132,14 @@ defineExpose({ choosable })
       @more="more"
     >
       <template v-if="editing" #overlay="{ entry }">
-        <label class="check select-post">
+        <label v-if="selectable(keyOf(entry))" class="check select-post">
           <input type="checkbox" :disabled="busy" :checked="selected?.has(keyOf(entry))"
             :aria-label="`Select ${albumBoardName(entry.board ?? '')} post ${entry.post.id}`" @change="emit('toggle', keyOf(entry))">
         </label>
       </template>
     </PostList>
-    <ul v-if="editing && removed.length && !loading" class="list" data-spotlight aria-label="Posts no longer on their boards">
-      <li v-for="item in removed" :key="albumItemKey(item)" class="list-row">
+    <ul v-if="editing && removed.some((item) => selectable(albumItemKey(item))) && !loading" class="list" data-spotlight aria-label="Posts no longer on their boards">
+      <li v-for="item in removed.filter((row) => selectable(albumItemKey(row)))" :key="albumItemKey(item)" class="list-row">
         <label class="list-main check">
           <input type="checkbox" :checked="selected?.has(albumItemKey(item))" :disabled="busy" @change="emit('toggle', albumItemKey(item))">
           {{ albumBoardName(item.board) }} #{{ item.postId }}

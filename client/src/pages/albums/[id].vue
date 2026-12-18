@@ -7,16 +7,25 @@ meta:
 
 <script setup lang="ts">
 import { useAppearanceControl } from '@/modules/galleryLayout'
-import { computed, inject, onActivated, onDeactivated, ref, watch } from 'vue'
+import { computed, inject, onActivated, onDeactivated, ref, shallowRef, watch } from 'vue'
 import { isMobileKey } from '@/types/symbols'
 import { openAlbum, savedResults } from '@/modules/galleryResults'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
-import { albumDetail, isLocalAlbum } from '@/modules/accountMirror'
+import { albumDetail, isLocalAlbum, removeAlbumLocal, updateAlbumLocal } from '@/modules/accountMirror'
+import { useAlbumEvents } from '@/modules/albumEvents'
 import { offlineStatus } from '@/modules/offlineStatus'
 import { enqueueAlbumItem } from '@/modules/outbox'
-import { albumItemKey, albumsApi, type Album, type AlbumDetail, type AlbumItem } from '@/modules/albums'
+import {
+  albumItemKey,
+  albumsApi,
+  fetchPosts,
+  type Album,
+  type AlbumDetail,
+  type AlbumItem
+} from '@/modules/albums'
+import type { Post } from '@/modules/safebooru'
 import { announce, useShortcuts } from '@/modules/shortcuts'
 import { storedPosts } from '@/modules/postCache'
 import { rememberTagCategory } from '@/modules/tagCategories'
@@ -34,12 +43,24 @@ const album = ref<AlbumDetail>()
 const loading = ref(false)
 const pending = ref(false)
 const error = ref('')
-const copied = ref(false)
+const managing = ref(false)
+const reviewing = ref(false)
+const showMyPending = ref(false)
+const showHidden = ref(false)
+const pendingPosts = shallowRef<Record<string, Post>>({})
+
 // The page stays alive while a post from it is open, so it follows the
 // route's id only while the route is its own.
 const albumId = ref(String(route.params.id))
 watch(() => route.name === 'album' ? String(route.params.id) : undefined, (id) => { if (id !== undefined) albumId.value = id })
+const numericAlbumId = computed(() => Number(albumId.value))
 const path = computed(() => `${albumsApi}/${encodeURIComponent(albumId.value)}`)
+const isOwner = computed(() => album.value?.role === 'owner')
+
+const pendingItems = computed(() => album.value?.pendingItems ?? [])
+const myPending = computed(() => album.value?.myPending ?? [])
+const hiddenItems = computed(() => album.value?.hiddenItems ?? [])
+
 const shareLink = computed(() => {
   if (!album.value?.shareToken) return undefined
   return new URL(router.resolve({
@@ -47,12 +68,47 @@ const shareLink = computed(() => {
   }).href, window.location.origin).href
 })
 
-watch(path, async (address, _, onCleanup) => {
+const subtitle = computed(() => {
+  const current = album.value
+  if (!current) return ''
+  const parts = [`${current.items.length} ${current.items.length === 1 ? 'post' : 'posts'}`]
+  if (current.role === 'member' && current.ownerName) parts.push(`by ${current.ownerName}`)
+  if (current.memberCount > 0) parts.push(`${current.memberCount + 1} members`)
+  if (current.role === 'owner' && current.shareToken) parts.push('link on')
+  return parts.join(' · ')
+})
+
+const canSelectItem = (item: AlbumItem) => {
+  if (!album.value) return false
+  if (album.value.role === 'owner') return true
+  return item.addedBy === auth.user?.id
+}
+
+const hasEditableItems = computed(() => {
+  if (!album.value) return false
+  if (album.value.role === 'owner') return album.value.items.length > 0 || (showHidden.value && hiddenItems.value.length > 0)
+  return album.value.items.some((item) => item.addedBy === auth.user?.id)
+})
+
+async function reloadAlbum() {
+  const address = path.value
+  try {
+    const result = await albumDetail(Number(albumId.value))
+    if (address === path.value) album.value = result
+  } catch {
+    // Keep current view on background refresh error.
+  }
+}
+
+watch(path, async (_address, _, onCleanup) => {
   let current = true
   onCleanup(() => { current = false })
   album.value = undefined
   error.value = ''
-  copied.value = false
+  managing.value = false
+  reviewing.value = false
+  showMyPending.value = false
+  showHidden.value = false
   loading.value = true
   try {
     const result = await albumDetail(Number(albumId.value))
@@ -64,6 +120,18 @@ watch(path, async (address, _, onCleanup) => {
   }
 }, { immediate: true })
 
+// Fetch post previews whenever the approval or my-pending list is expanded.
+watch([reviewing, showMyPending, pendingItems, myPending], async ([rev, mine, pItems, mItems]) => {
+  const list = [...(rev ? pItems : []), ...(mine ? mItems : [])]
+  if (!list.length) return
+  try {
+    const result = await fetchPosts(list)
+    pendingPosts.value = { ...pendingPosts.value, ...result.posts }
+  } catch {
+    // Cards still render board + post ID if preview fails.
+  }
+})
+
 // The page stays alive between visits; each return reads the album again in
 // place, as a post may have left or joined it meanwhile.
 let visited = false
@@ -72,14 +140,8 @@ onActivated(async () => {
     visited = true
     return
   }
-  const address = path.value
-  if (!album.value || loading.value) return
-  try {
-    const result = await albumDetail(Number(albumId.value))
-    if (address === path.value && !pending.value) album.value = result
-  } catch {
-    // Keep what is shown.
-  }
+  if (!album.value || loading.value || pending.value) return
+  await reloadAlbum()
 })
 
 async function change(action: (active: AlbumDetail, address: string) => Promise<void>) {
@@ -96,42 +158,75 @@ async function change(action: (active: AlbumDetail, address: string) => Promise<
   }
 }
 
-// A share link comes from the server, so it waits for a connection, and for
-// an album made offline to reach the account.
-const shareBlocked = computed(() => {
-  if (!offlineStatus.online || !offlineStatus.apiReachable) return 'Sharing needs a connection.'
-  if (isLocalAlbum(Number(albumId.value))) return 'Sharing opens once this album is saved to your account.'
-  return ''
-})
+function applyUpdate(patch: Partial<Album>) {
+  if (!album.value) return
+  album.value = { ...album.value, ...patch }
+}
 
-function share(enabled: boolean) {
-  return change(async (active, address) => {
-    const updated = await tanakaRequest<Album>(
-      `${address}/share`, enabled ? 'PUT' : 'DELETE', undefined, auth.csrfToken
-    )
-    active.shareToken = updated.shareToken
-    if (album.value === active) copied.value = false
+function postRatingCode(item: AlbumItem): string | undefined {
+  const post = pendingPosts.value[albumItemKey(item)]
+  const raw = post?.rating?.toLowerCase()
+  if (raw === 'general' || raw === 'g') return 'g'
+  if (raw === 'sensitive' || raw === 's') return 's'
+  if (raw === 'questionable' || raw === 'q') return 'q'
+  if (raw === 'explicit' || raw === 'e') return 'e'
+  if (raw === 'safe') return 'gs'
+  return item.rating ?? undefined
+}
+
+function approveItems(items: AlbumItem[]) {
+  if (!items.length) return
+  return change(async (_active, address) => {
+    await tanakaRequest(`${address}/access/pending/approve`, 'POST', {
+      items: items.map((item) => ({
+        board: item.board,
+        postId: item.postId,
+        rating: postRatingCode(item)
+      }))
+    }, auth.csrfToken)
+    await reloadAlbum()
+    if (!pendingItems.value.length) reviewing.value = false
   })
 }
 
-async function copyLink() {
-  if (!shareLink.value) return
-  try {
-    await navigator.clipboard.writeText(shareLink.value)
-    copied.value = true
-  } catch {
-    error.value = 'Could not copy the link. You can open or copy it directly.'
-  }
+function rejectItems(items: AlbumItem[]) {
+  if (!items.length) return
+  return change(async (_active, address) => {
+    await tanakaRequest(`${address}/access/pending/reject`, 'POST', {
+      items: items.map((item) => ({ board: item.board, postId: item.postId }))
+    }, auth.csrfToken)
+    await reloadAlbum()
+    if (!pendingItems.value.length) reviewing.value = false
+  })
 }
 
-// l copies the share link, creating it first when the album has none.
+function withdrawPending(item: AlbumItem) {
+  return change(async (_active, address) => {
+    const query = new URLSearchParams({ board: item.board, postId: String(item.postId) })
+    await tanakaRequest(`${address}/items?${query}`, 'DELETE', undefined, auth.csrfToken)
+    await reloadAlbum()
+    if (!myPending.value.length) showMyPending.value = false
+  })
+}
+
+// l copies the share link for the owner, creating it first when the album has none.
 useShortcuts({
   'album-link': async () => {
-    if (!album.value) return
-    if (!shareLink.value) await share(true)
+    if (!album.value || !isOwner.value) return
+    if (!shareLink.value) {
+      await change(async (active, address) => {
+        const updated = await tanakaRequest<Album>(`${address}/share`, 'PUT', undefined, auth.csrfToken)
+        active.shareToken = updated.shareToken
+        updateAlbumLocal({ id: active.id, shareToken: updated.shareToken })
+      })
+    }
     if (!shareLink.value) return announce(error.value || 'Could not create the share link.')
-    await copyLink()
-    announce(copied.value ? 'Share link copied' : error.value)
+    try {
+      await navigator.clipboard.writeText(shareLink.value)
+      announce('Share link copied')
+    } catch {
+      announce('Could not copy the link.')
+    }
   }
 }, { when: () => route.name === 'album' })
 
@@ -140,14 +235,43 @@ useShortcuts({
 const editing = ref(false)
 const selected = ref(new Set<string>())
 const grid = ref<{ choosable: string[] }>()
+const hiddenGrid = ref<{ choosable: string[] }>()
 const confirmation = ref<HTMLDialogElement>()
-const choosable = computed(() => grid.value?.choosable ?? [])
+const choosable = computed(() => [
+  ...(grid.value?.choosable ?? []),
+  ...(showHidden.value ? (hiddenGrid.value?.choosable ?? []) : [])
+])
 const all = computed(() => choosable.value.length > 0 && choosable.value.every((key) => selected.value.has(key)))
+
+// Live updates from other members or devices via SSE. While editing, defer
+// the refresh until the user finishes so their selection is not disturbed.
+let staleWhileEditing = false
+useAlbumEvents(numericAlbumId, {
+  onChanged: () => {
+    if (!album.value || loading.value || pending.value) return
+    if (editing.value) {
+      staleWhileEditing = true
+      return
+    }
+    void reloadAlbum()
+  },
+  onRemoved: (kind) => {
+    removeAlbumLocal(numericAlbumId.value)
+    finish()
+    managing.value = false
+    album.value = undefined
+    error.value = kind === 'deleted' ? 'This album was deleted.' : 'You were removed from this album.'
+  }
+})
 
 function finish() {
   selected.value.clear()
   editing.value = false
   confirmation.value?.close()
+  if (staleWhileEditing) {
+    staleWhileEditing = false
+    void reloadAlbum()
+  }
 }
 function toggle(key: string) {
   if (!selected.value.delete(key)) selected.value.add(key)
@@ -166,16 +290,26 @@ function removeSelected() {
 function remove() {
   const keys = new Set(selected.value)
   return change(async (active) => {
-    for (const item of active.items.filter((row) => keys.has(albumItemKey(row)))) {
+    const allKnown = [...active.items, ...(active.hiddenItems ?? [])]
+    for (const item of allKnown.filter((row) => keys.has(albumItemKey(row)) && canSelectItem(row))) {
       await enqueueAlbumItem(Number(albumId.value), item.board, item.postId, false)
     }
     active.items = active.items.filter((row) => !keys.has(albumItemKey(row)))
+    if (active.hiddenItems) active.hiddenItems = active.hiddenItems.filter((row) => !keys.has(albumItemKey(row)))
     if (found.value) found.value = found.value.filter((row) => !keys.has(albumItemKey(row)))
     finish()
   })
 }
 watch(albumId, finish)
-onDeactivated(finish)
+watch(showHidden, (visible) => {
+  if (!visible) {
+    for (const item of hiddenItems.value) selected.value.delete(albumItemKey(item))
+  }
+})
+onDeactivated(() => {
+  finish()
+  managing.value = false
+})
 
 // The search panel offers the album shown as its scope.
 watch(album, (shown) => { if (shown) openAlbum.value = { id: shown.id, title: shown.title } }, { immediate: true })
@@ -259,36 +393,93 @@ useAppearanceControl(() => Boolean(album.value))
         <h1 class="page-title grad-type">{{ album.title }}</h1>
       </div>
       <div v-if="album" class="album-meta">
-        <p class="page-subtitle">
-          {{ album.items.length }} {{ album.items.length === 1 ? 'post' : 'posts' }}{{ shareLink ? ' · shared' : '' }}
-        </p>
-        <button v-if="editing || album.items.length" type="button" class="button button-m" :aria-pressed="editing"
-          :disabled="pending" @click="editing ? finish() : editing = true">{{ editing ? 'Done' : 'Edit' }}</button>
+        <div class="album-meta-main">
+          <p class="page-subtitle">{{ subtitle }}</p>
+          <div class="album-actions">
+            <button
+              v-if="editing || hasEditableItems"
+              type="button"
+              class="button button-m"
+              :aria-pressed="editing"
+              :disabled="pending"
+              @click="editing ? finish() : editing = true"
+            >
+              {{ editing ? 'Done' : 'Edit' }}
+            </button>
+            <button
+              type="button"
+              class="button button-m"
+              :disabled="pending"
+              @click="managing = true"
+            >
+              {{ isOwner ? 'Share & settings' : 'Album info' }}
+            </button>
+          </div>
+        </div>
+        <div
+          v-if="(isOwner && pendingItems.length) || (!isOwner && myPending.length) || (isOwner && hiddenItems.length && !filtered)"
+          class="album-actions"
+        >
+          <button
+            v-if="isOwner && pendingItems.length"
+            type="button"
+            class="button button-m status-pill"
+            :aria-pressed="reviewing"
+            :aria-expanded="reviewing"
+            @click="reviewing = !reviewing"
+          >
+            {{ pendingItems.length }} pending
+          </button>
+          <button
+            v-if="!isOwner && myPending.length"
+            type="button"
+            class="button button-m status-pill"
+            :aria-pressed="showMyPending"
+            :aria-expanded="showMyPending"
+            @click="showMyPending = !showMyPending"
+          >
+            {{ myPending.length }} pending
+          </button>
+          <button
+            v-if="isOwner && hiddenItems.length && !filtered"
+            type="button"
+            class="button button-m status-pill"
+            :aria-pressed="showHidden"
+            :aria-expanded="showHidden"
+            @click="showHidden = !showHidden"
+          >
+            {{ hiddenItems.length }} hidden
+          </button>
+        </div>
       </div>
     </header>
     <p v-if="loading" class="loading-state loading-state-initial" role="status"><Loader /> Loading album…</p>
     <OfflineNotice v-if="error && !album && !offlineStatus.online">{{ error }}</OfflineNotice>
     <p v-else-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <template v-if="album">
-      <section class="share card" aria-label="Sharing">
-        <template v-if="!shareLink">
-          <p>
-            Anyone with a read-only link can view this album without signing in.
-            <span v-if="shareBlocked" class="share-blocked">{{ shareBlocked }}</span>
-          </p>
-          <button type="button" class="button button-primary" :disabled="pending || Boolean(shareBlocked)" @click="share(true)">
-            Create link
-          </button>
-        </template>
-        <template v-else>
-          <input class="share-link" :value="shareLink" readonly aria-label="Shared album link" @focus="($event.target as HTMLInputElement).select()">
-          <div class="row">
-            <button type="button" class="button button-primary button-m" data-tip="Copy link" data-shortcut="album-link" @click="copyLink">{{ copied ? 'Copied' : 'Copy link' }}</button>
-            <a class="button button-m" :href="shareLink">Open</a>
-            <button type="button" class="button button-quiet button-m button-danger" :disabled="pending || Boolean(shareBlocked)" :data-tip="shareBlocked || undefined" @click="share(false)">Revoke</button>
-          </div>
-        </template>
-      </section>
+      <!-- Owner approval queue (expanded from header pill) -->
+      <AlbumPendingReview
+        v-if="isOwner && reviewing && pendingItems.length"
+        :items="pendingItems"
+        :posts="pendingPosts"
+        mode="owner"
+        :busy="pending"
+        @approve="approveItems"
+        @reject="rejectItems"
+        @close="reviewing = false"
+      />
+
+      <!-- Member's own pending posts (expanded from header pill) -->
+      <AlbumPendingReview
+        v-if="!isOwner && showMyPending && myPending.length"
+        :items="myPending"
+        :posts="pendingPosts"
+        mode="member"
+        :busy="pending"
+        @withdraw="withdrawPending"
+        @close="showMyPending = false"
+      />
+
       <UntaggedNotice v-if="untagged > 0 && !onDevice" :count="untagged" kind="post" :filtered="filtered" />
       <p v-if="filtered && onDevice" class="notice saved-search-notice" role="status">Offline, the search covers only posts this device has seen recently.</p>
       <AlbumItems
@@ -299,14 +490,38 @@ useAppearanceControl(() => Boolean(album.value))
         :busy="pending"
         :editing
         :selected
+        :can-select="canSelectItem"
         :empty="filtered ? 'Tanaka couldn’t find anything.' : 'Tanaka brought the album. You bring the pictures!'"
         @toggle="toggle"
       >
         <template v-if="filtered && search.tags.length > 1" #empty><p>Maybe one fewer tag?</p></template>
       </AlbumItems>
       <p v-else-if="!error" class="loading-state" role="status"><Loader /> Searching the album…</p>
+
+      <section v-if="isOwner && showHidden && hiddenItems.length && !filtered" class="hidden-section" aria-label="Hidden posts">
+        <h2 class="hidden-heading">Hidden by rating policy</h2>
+        <AlbumItems
+          ref="hiddenGrid"
+          :items="hiddenItems"
+          :busy="pending"
+          :editing
+          :selected
+          :can-select="canSelectItem"
+          @toggle="toggle"
+        />
+      </section>
     </template>
     </div>
+    <AlbumManageDialog
+      v-if="album"
+      :album="album"
+      :open="managing"
+      @close="managing = false"
+      @updated="applyUpdate"
+      @reload="reloadAlbum"
+      @deleted="router.replace({ name: 'albums' })"
+      @left="router.replace({ name: 'albums' })"
+    />
     <div v-if="editing" class="selection-bar popover glass-rim">
       <button class="button button-quiet button-m" :disabled="pending || !choosable.length" @click="toggleAll">{{ all ? 'Deselect all' : 'Select all' }}</button>
       <span role="status">{{ selected.size }} selected</span>
@@ -325,10 +540,25 @@ useAppearanceControl(() => Boolean(album.value))
 
 <style scoped>
 .album-results > .page-header { margin-block-end: var(--space-3); }
-.album-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.album-meta > .page-subtitle { margin: 0; }
-/* The appearance control floats at the desktop grid's top right corner. */
-.album-results .album-meta { justify-content: flex-start; }
+.album-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.album-meta-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.album-meta-main > .page-subtitle { margin: 0; }
+.album-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.status-pill { --_fill: var(--fill-tint); }
+
+.hidden-section {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-start: var(--space-5);
+  opacity: 0.78;
+}
+
+.hidden-heading {
+  margin: 0;
+  color: hsl(var(--text-muted));
+  font-size: var(--type-heading);
+  font-weight: 700;
+}
 
 /* As Recents' bar: floating over the foot of the page, above the pill on the phone. */
 .selection-bar, dialog { color: inherit; border: 0; }
@@ -357,34 +587,4 @@ dialog h2 { font-size: var(--type-title); margin: 0; }
 dialog p { color: hsl(var(--text-muted)); }
 .actions { justify-content: end; }
 .saved-search-notice { margin-block-end: var(--space-4); }
-
-.share {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-  margin-block-end: 1.75rem;
-  padding: 1rem 1.1rem;
-}
-
-.share p {
-  flex: 1 1 14rem;
-  margin: 0;
-  color: hsl(var(--text-muted));
-  font-size: var(--type-body);
-}
-
-.share-blocked {
-  display: block;
-  margin-block-start: 0.25rem;
-  color: hsl(var(--neutral-light));
-}
-
-.share-link {
-  flex: 1 1 14rem;
-  min-height: 2.25rem;
-  padding-block: 0.4rem;
-  font-size: var(--type-body);
-}
 </style>

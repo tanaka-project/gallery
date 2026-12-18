@@ -145,6 +145,10 @@ func problem(status int, message string) *web.Response {
 	return web.JSON(map[string]string{"message": message}).WithStatus(status)
 }
 
+func permanentProblem(status int, message string) *web.Response {
+	return web.JSON(map[string]any{"message": message, "permanent": true}).WithStatus(status)
+}
+
 func main() {
 	env := config.ReadEnv(".")
 	if env.String("DATABASE_URL", "") == "" || env.String("APP_KEY", "") == "" {

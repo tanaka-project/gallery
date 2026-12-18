@@ -10,16 +10,14 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
 import { offlineStatus } from '@/modules/offlineStatus'
 import { readAlbums } from '@/modules/accountMirror'
 import { enqueueAlbumCreate, flushOutbox, resolvedAlbumId } from '@/modules/outbox'
 import { albumItemKey, fetchPosts, type Album } from '@/modules/albums'
 import type { Post } from '@/modules/safebooru'
 
-const auth = useAuthStore()
 const router = useRouter()
 const albums = ref<Album[]>([])
 const posts = shallowRef<Record<string, Post>>({})
@@ -27,6 +25,9 @@ const title = ref('')
 const loading = ref(true)
 const creating = ref(false)
 const error = ref('')
+
+const ownAlbums = computed(() => albums.value.filter((album) => album.role !== 'member'))
+const sharedAlbums = computed(() => albums.value.filter((album) => album.role === 'member'))
 
 async function load() {
   loading.value = true
@@ -66,6 +67,15 @@ watch(() => offlineStatus.online, (online) => { if (online && !albums.value.leng
 function covers(album: Album) {
   return (album.covers ?? []).flatMap(item => posts.value[albumItemKey(item)] ?? [])
 }
+
+function metaOf(album: Album) {
+  if (album.role === 'member') return album.ownerName ? `by ${album.ownerName}` : 'Shared'
+  const parts: string[] = []
+  if (album.pendingCount) parts.push(`${album.pendingCount} pending`)
+  if (album.memberCount > 0) parts.push(`${album.memberCount + 1} members`)
+  if (album.shareToken) parts.push(parts.length ? 'link' : 'Shared')
+  return parts.join(' · ')
+}
 </script>
 
 <template>
@@ -89,15 +99,32 @@ function covers(album: Album) {
       <Icon name="page-albums" thickness="1.5" />
       <h2>Every collection starts somewhere!</h2>
     </div>
-    <ul v-else class="album-cards">
-      <li v-for="album in albums" :key="album.id">
-        <RouterLink class="album-card" :to="{ name: 'album', params: { id: album.id } }">
-          <PrintStack album :pool-key="'album:' + album.id" :posts="covers(album)" />
-          <span class="album-name">{{ album.title }}</span>
-          <span v-if="album.shareToken" class="album-meta">Shared</span>
-        </RouterLink>
-      </li>
-    </ul>
+    <div v-else class="album-sections">
+      <section v-if="ownAlbums.length" class="album-section">
+        <h2 v-if="sharedAlbums.length" class="section-heading">Your albums</h2>
+        <ul class="album-cards">
+          <li v-for="album in ownAlbums" :key="album.id">
+            <RouterLink class="album-card" :to="{ name: 'album', params: { id: album.id } }">
+              <PrintStack album :pool-key="'album:' + album.id" :posts="covers(album)" />
+              <span class="album-name">{{ album.title }}</span>
+              <span v-if="metaOf(album)" class="album-meta">{{ metaOf(album) }}</span>
+            </RouterLink>
+          </li>
+        </ul>
+      </section>
+      <section v-if="sharedAlbums.length" class="album-section">
+        <h2 class="section-heading">Shared with you</h2>
+        <ul class="album-cards">
+          <li v-for="album in sharedAlbums" :key="album.id">
+            <RouterLink class="album-card" :to="{ name: 'album', params: { id: album.id } }">
+              <PrintStack album :pool-key="'album:' + album.id" :posts="covers(album)" />
+              <span class="album-name">{{ album.title }}</span>
+              <span v-if="metaOf(album)" class="album-meta">{{ metaOf(album) }}</span>
+            </RouterLink>
+          </li>
+        </ul>
+      </section>
+    </div>
   </section>
 </template>
 
@@ -112,6 +139,22 @@ function covers(album: Album) {
 .create-album input {
   flex: 1;
   min-width: 0;
+}
+
+.album-sections {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.album-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.section-heading {
+  margin: 0;
+  font-size: var(--type-heading);
+  font-weight: 700;
 }
 
 .album-cards {

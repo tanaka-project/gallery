@@ -273,6 +273,7 @@ func detectProfileBoard(r *web.Request) *web.Response {
 	}
 	for range probes {
 		if family := <-found; family != "" {
+			rememberBoard(r.Context(), input.Base, family, true)
 			return web.JSON(map[string]string{"family": family})
 		}
 	}

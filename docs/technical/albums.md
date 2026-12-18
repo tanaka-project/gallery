@@ -1,125 +1,139 @@
 # Albums
 
-## Shared albums: members, rating limit (2026-12-18)
+## Shared albums: members, rating policy, approval (2026-12-18)
 
-Status: proposed, nothing implemented. The aim is albums several people write
-to ("multiplayer albums" from the original plan), with the owner deciding who
-may write, which ratings the album allows and whether it can be read without
-signing in. [Webhooks](webhooks.md) build on this: an album can post to a
-channel, so what gets in must be trustworthy.
+Status: Stage 1 and Stage 2 implemented on `shared-albums` (roles, invites,
+board registry, 3-state rating policy, server verification, approval queue).
+The aim is albums several people write to ("multiplayer albums" from the
+original plan), with the owner deciding who may write, which ratings the album
+allows or holds for approval, and whether it can be read without signing in.
+[Webhooks](webhooks.md) build on this: an album can post to a channel, so what
+gets in must be trustworthy.
 
 **Observed (in the code).**
 - `albums` has an owner (`user_id`) and a `share_token`. Reading by link is
   open to anyone with the token, and setting or clearing the token turns it
   on and off. There is no listing and no other form of public access.
-- Every album route resolves the album with `ownedAlbum` (`server/albums.go`):
-  only the owner reads their album list, and only the owner writes items.
-- `album_items` holds `album_id`, `board`, `post_id`. It records neither who
-  added an item nor its rating. Ratings and tags are saved by `savePostTags`
-  for the user who sent them, not for the album.
+- Every album route previously resolved the album with `ownedAlbum`
+  (`server/albums.go`): only the owner read their album list, searched it,
+  and wrote items.
+- `album_items` held `album_id`, `board`, `post_id` without who added an item
+  or its rating. Ratings and tags were saved only in `profile_post_tags` for
+  the user who sent them.
 - Album media is resolved through the boards' public reads, so membership
   does not change what a board lets a reader see.
 - The client mirrors albums per account and replays offline writes through its
   outbox ([offline](offline.md)). A write the server refuses must not be
-  replayed forever.
+  replayed forever; `outbox.ts` must distinguish permanent 403/422 refusals
+  from session/CSRF retries and reconcile the local mirror on refusal.
 
 **Decision: roles.** An album has an owner and members.
-- The owner can do everything: edit and delete the album, add and remove any
-  item, invite and remove members, set the rating limit, turn the link on and
-  off, manage the album's webhooks.
-- A member can read the album, add items, and remove the items they added.
-  They cannot remove other people's items, change settings or invite anyone.
-- A reader with the link (no account needed) can read what the limit allows.
-- Not now: a moderator who removes anyone's items, and an approval step where
-  the owner accepts a member's addition before it shows (see Later).
+- The owner can do everything: rename and delete the album, add and remove any
+  item, approve or reject pending items, invite and remove members, set the
+  rating policy, turn the read-only link on and off, manage the album's
+  webhooks.
+- A member can read the album, search it, add items, and remove the items they
+  added (and withdraw their own pending items). They cannot remove other
+  people's items, change settings or invite anyone.
+- A reader with the link (no account needed) can read visible items the rating
+  policy allows.
+- Not now: a moderator role who removes anyone's items, and a switch allowing
+  members to remove any item.
 
 Reading is always open to members, even when the link is off. The link is
 independent of membership.
 
-**Decision: membership.**
+**Decision: shared board registry (`boards`).**
+- `boards` (`key` PK, `base`, `family`, `verified_at`) holds known boards so
+  both the server (for rating verification) and clients (for shared albums and
+  links to custom boards) can resolve a board key without guessing `https://`
+  or re-running live detection.
+- Seeded with the built-in catalog and updated on verified detections. An
+  unverified user entry never overwrites a verified row, and `https://` is
+  never downgraded to `http://`.
+- No public listing endpoint: album responses (`GET /albums/{id}`,
+  `GET /albums/shared/{token}`) include a `boards` map only for non-catalog
+  boards referenced by items in that album.
+
+**Decision: membership & invites.**
 - `album_members` (`album_id`, `user_id`, `joined_at`), unique per pair. A
   member row means write access; the owner is not a row.
-- `album_items.added_by` (nullable `user_id`). The migration is additive and
-  leaves existing rows null, which reads as "added by the owner". Deleting
-  an account sets it null and keeps the items.
-- Invite by link: `album_invites` holds a token, the album, an expiry and an
-  optional use count, and the owner can revoke it. Opening one while signed
-  in makes the visitor a member; otherwise it carries them through sign-in.
+- `album_items.added_by` (nullable `user_id`, `on delete set null`). The
+  migration backfills existing rows to `albums.user_id`, so `null`
+  unambiguously means a deleted account. Deleting an account keeps its items.
+- `album_items.rating` (nullable `varchar(2)`) is stored on every add (even
+  solo albums without a policy yet), and existing rows are backfilled from the
+  owner's `profile_post_tags` where present.
+- Invite by link: `album_invites` holds a token, `album_id`, optional
+  `expires_at`, optional `max_uses`, `uses`, `revoked_at`, `created_at`.
   Inviting by email or username is out: it shows which accounts exist.
-- The owner sees the members and can remove one. Removing a member keeps
-  their items. A member can leave.
-- Limits: members per album, items per album and a writes-per-minute throttle
-  per member, so one account cannot flood an album.
-- Every route that calls `ownedAlbum` today needs a decision about the role
-  it requires; replace it with an access check that takes the minimum role,
-  and review every album route when doing so. It is the security surface of
-  this change, not a rename.
+- Opening `/albums/invite/:token` (`GET`) never mutates state (protects
+  against link-preview bots and accidental clicks): it shows an album preview
+  and joins only on an explicit `POST` button click, or sends guests through
+  sign-in first. Expired, revoked, used-up and unknown invites return the same
+  error.
+- The owner sees members (with join time and item count, since `users.name` is
+  not unique) and can remove one. Removing a member keeps their items. A member
+  can leave.
+- Limits: members per album, items per album, pending items per album/member,
+  and a writes-per-minute throttle per member.
+- Replace `ownedAlbum` with an access check (`albumAccess(minRole)`), and
+  update `favorite_search.go` (`savePostTags`, `unindexedSQL`, `searchAlbum`,
+  `suggestAlbumTags`) and album cover queries to respect both membership and
+  the rating policy.
 
-**Decision: rating limit.** The owner sets the ratings an album allows
-(`albums.ratings`, a list; empty or null means all, as today). It is a
-ceiling for the whole album: it applies to writes, to reading by members and
-by link, and to everything the album sends out. The owner is bound by it too,
-so "this album is safe for work" means the same to everyone. A hook's own
-rating filter can only narrow it.
-- Tightening the limit hides items above it. It does not delete them, so
-  loosening it again brings them back.
-- The album needs its own rating per item: `album_items.rating` and
-  `rating_verified` (a flag, plus the time it was checked). The rating in the
-  tag table belongs to one user and is not a source for the album.
-
-**Trust in a rating.** The client sends a rating with an item, and a changed
-client can send a false one, so the server cannot treat it as fact for
-members. Two levels:
-- *Verified*: the server read the post from the board itself and took the
-  rating from that.
-- *Claimed*: the rating came from the client.
-
-The owner's client reads boards directly, as it must to show previews, and the
-owner answers for the album, so the owner's additions are stored as claimed
-and accepted. A member's addition into an album with a limit is accepted only
-when the server can verify it; if it cannot, the write is refused with a
-message that checking the rating is not possible right now, and the client
-tells the user instead of retrying in silence. Albums without a limit verify
-nothing. The check goes through the board relay with the existing request
-pacing, in batches for several items.
+**Decision: 3-state rating policy and approval (Stage 2).**
+- The owner sets a rule per rating (`safe`, `sensitive`, `questionable`,
+  `explicit`) in `albums.ratings`: `allow`, `approve`, or `block` (default:
+  all `allow`).
+- `album_items.status` (`visible` | `pending`), `rating_verified` (bool),
+  `rating_checked_at` (timestamp).
+- `block` refuses new writes and hides existing items above the policy without
+  deleting them (loosening brings them back). Hidden items are absent from
+  member views, search/facets, covers, shared links and webhooks; the owner
+  sees a notice with a toggle to inspect or remove them.
+- `approve` puts a member's addition into `pending`: visible only to the owner
+  (for Approve/Reject) and to the member who added it (with Withdraw), never
+  to other members, shared links, or webhooks until approved.
+- **Moebooru `"gs"` (combined Safe):** evaluated by the stricter of `safe` and
+  `sensitive` (`block` > `approve` > `allow`). In an album that allows
+  `safe` and holds `sensitive` for approval, a Moebooru Safe post goes to
+  `pending` for the owner.
+- **Trust in a rating:**
+  - *Verified*: the server read the post from the board itself (using `boards`
+    with per-board pacing and a short in-memory cache) and took its rating.
+  - *Claimed*: the rating came from the client.
+  - The owner answers for the album: owner additions attempt best-effort
+    verification and otherwise store as `claimed` and `visible`, and count as
+    trusted for the album and its webhooks.
+  - A member's addition into an album with any `approve` or `block` rule is
+    verified by the server. If the server cannot verify the board (e.g.
+    Konachan refusing Render's address), the item lands in `pending`
+    (`rating_verified = false`) so the owner's browser can read the post
+    directly and approve or reject it, instead of dead-ending.
+  - Boards returning no known rating are refused/held in limited albums.
 
 **Relay constraint (measured 2026-12-18, see [boards](boards.md)).** From
 Render the relay reads Danbooru, Safebooru, Testbooru and yande.re, so a member
-can add to a limited album on them. Konachan refuses Render's address with a
-Cloudflare block page (a home address is not refused), so on Konachan a member
-cannot add to a limited album yet. This is the price of not letting a false
-rating through. Whether it matters depends on where production runs, which is
-undecided; the board probe measures a new host before the choice is final. If
-Konachan still refuses it, a Cloudflare Worker as the fetch point for
-anonymous reads worked once by hand and is the next thing to build.
-
-**Later.**
-- A `pending` state for items nobody has verified: not visible to readers and
-  not sent to hooks. The server retries the check, or the owner's client
-  confirms the rating when it opens the album and reads the post directly.
-  The approval step ("the owner accepts a member's addition") uses the same
-  state, so build them together.
-- A moderator role with the right to remove any item.
-- A switch for members removing any item, if someone asks for it.
+can add to a limited album on them directly. Konachan refuses Render's address
+with a Cloudflare block page (a home address is not refused), so Konachan
+additions by members into restricted albums fall into the owner's `pending`
+queue until production hosting or a Worker fetch point resolves it.
 
 **Check before shipping.**
-- A member cannot add, remove another's item, change settings or invite; the
-  owner can. A non-member signed-in user gets the same answer as a stranger.
-- A revoked or expired invite, and one already used up, join nobody.
+- A member can add and remove their own item, and cannot remove another's
+  item, change settings, delete the album or invite; the owner can. A
+  non-member signed-in user gets the same answer as a stranger.
+- Opening an invite link with `GET` does not join; `POST` joins. A revoked,
+  expired, or used-up invite joins nobody.
 - Removing a member keeps their items; deleting an account keeps them too,
   and sets `added_by` to null.
+- Album search, tag suggestions and album covers work for members and never
+  leak blocked or pending items.
 - A changed client sending `rating: "g"` for an explicit post into a limited
-  album is refused or verified, never accepted as claimed from a member.
-- With a limit set, items above it are absent from the member view, the link
-  view and what a hook sends; widening the limit shows them again.
-- A refused offline write ends in a message and leaves the outbox.
+  album is verified or held pending, never accepted as claimed from a member.
+- Blocked and pending items are absent from other members, shared links and
+  webhooks; widening the policy or approving shows them again.
+- A refused offline write ends in a message, reconciles the local mirror and
+  leaves the outbox.
 - Run the first member write on Testbooru, before a real board.
-
-**Open.**
-- Whether the limit should hide items above it from the owner's own view, or
-  show them dimmed with a note. The decision above only says the owner is
-  bound for sending out and for the link.
-- How boards without ratings behave in a limited album (probably refuse,
-  since the rating cannot be known).
-- Migration of existing albums: the limit starts empty (all ratings) and
-  members empty, so nothing changes until the owner opts in.

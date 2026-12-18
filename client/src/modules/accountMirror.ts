@@ -3,6 +3,7 @@ import { clearPostCache } from '@/modules/postCache'
 import { dbDelete, dbGet, dbPut, stores } from '@/modules/offlineDb'
 import { isNetworkFailure, tanakaRequest } from '@/modules/tanakaApi'
 import { offlineStatus } from '@/modules/offlineStatus'
+import { rememberAlbumBoards } from '@/modules/boards'
 import { albumsApi, type Album, type AlbumDetail, type AlbumItem } from '@/modules/albums'
 
 // A copy of this account's favorites and albums on this device. The server
@@ -111,12 +112,26 @@ export function albumContains(id: number, board: string, postId: number) {
   return (mirror.items[String(id)] ?? []).some((item) => item.board === board && item.postId === postId)
 }
 
-export function addAlbumLocal(title: string): Album {
-  const album: Album = { id: localAlbumId(), title, shareToken: null, covers: [] }
-  mirror.albums = [...mirror.albums, album]
+export function addAlbumLocal(title: string, ownerName = ''): Album {
+  const album: Album = {
+    id: localAlbumId(),
+    title,
+    shareToken: null,
+    role: 'owner',
+    ownerId: mirror.user ?? 0,
+    ownerName,
+    memberCount: 0,
+    covers: []
+  }
+  mirror.albums = [album, ...mirror.albums]
   mirror.items = { ...mirror.items, [String(album.id)]: [] }
   void persist()
   return album
+}
+
+export function updateAlbumLocal(updated: Partial<Album> & { id: number }) {
+  mirror.albums = mirror.albums.map((album) => album.id === updated.id ? { ...album, ...updated } : album)
+  void persist()
 }
 
 export function setAlbumItemLocal(id: number, item: AlbumItem, present: boolean) {
@@ -150,9 +165,11 @@ export async function refreshAccountMirror(user: number) {
     tanakaRequest<{ board: string; postId: number }[]>('/profile/favorites'),
     tanakaRequest<Album[]>(albumsApi)
   ])
+  for (const album of albums) rememberAlbumBoards(album.boards)
   const items: Record<string, AlbumItem[]> = {}
   await Promise.all(albums.slice(0, maxAlbumsRefreshed).map(async (album) => {
-    const detail = await tanakaRequest<{ items: AlbumItem[] }>(`${albumsApi}/${album.id}`)
+    const detail = await tanakaRequest<AlbumDetail>(`${albumsApi}/${album.id}`)
+    rememberAlbumBoards(detail.boards)
     items[String(album.id)] = detail.items ?? []
   }))
   if (mirror.user !== user) return
@@ -186,13 +203,16 @@ export function setAlbumList(albums: Album[]) {
 export async function albumDetail(id: number): Promise<AlbumDetail> {
   if (!isLocalAlbum(id) && offlineStatus.online && offlineStatus.pending === 0) {
     try {
-      return await tanakaRequest<AlbumDetail>(`${albumsApi}/${id}`)
+      const detail = await tanakaRequest<AlbumDetail>(`${albumsApi}/${id}`)
+      rememberAlbumBoards(detail.boards)
+      return detail
     } catch (reason) {
       if (!isNetworkFailure(reason)) throw reason
     }
   }
   const album = mirror.albums.find((row) => row.id === id)
   if (!album) throw new Error(offlineStatus.online ? 'Could not find this album.' : 'This album is not saved on this device.')
+  rememberAlbumBoards(album.boards)
   return { ...album, shareToken: album.shareToken ?? null, items: mirror.items[String(id)] ?? [] }
 }
 
@@ -201,11 +221,13 @@ export async function readAlbums(): Promise<Album[]> {
   if (offlineStatus.online && offlineStatus.pending === 0) {
     try {
       const list = await tanakaRequest<Album[]>(albumsApi)
+      for (const album of list) rememberAlbumBoards(album.boards)
       setAlbumList(list)
       return list
     } catch (reason) {
       if (!isNetworkFailure(reason)) throw reason
     }
   }
+  for (const album of mirror.albums) rememberAlbumBoards(album.boards)
   return mirror.albums
 }

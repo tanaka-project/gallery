@@ -34,6 +34,117 @@ var defaultBoards = []boardDefinition{
 	{Base: "https://danbooru.donmai.us", Family: "danbooru2"},
 }
 
+// catalogBoards are well-known boards seeded into the shared boards registry
+// as verified so shared albums and server checks can resolve them directly.
+var catalogBoards = []boardDefinition{
+	{Base: "https://danbooru.donmai.us", Family: "danbooru2"},
+	{Base: "https://safebooru.donmai.us", Family: "danbooru2"},
+	{Base: "https://testbooru.donmai.us", Family: "danbooru2"},
+	{Base: "https://konachan.com", Family: "moebooru"},
+	{Base: "https://konachan.net", Family: "moebooru"},
+	{Base: "https://yande.re", Family: "moebooru"},
+}
+
+func isCatalogBoard(key string) bool {
+	for _, board := range catalogBoards {
+		if boardKey(board.Base) == key {
+			return true
+		}
+	}
+	return false
+}
+
+func createBoardsRegistry(ctx context.Context) error {
+	if _, err := db.Exec(ctx, `create table boards (
+		key varchar(255) primary key,
+		base varchar(255) not null,
+		family varchar(32) not null,
+		verified_at timestamp(3) with time zone
+	)`); err != nil {
+		return err
+	}
+	for _, board := range catalogBoards {
+		if _, err := db.Exec(ctx, `
+			insert into boards (key, base, family, verified_at) values (?, ?, ?, now())
+			on conflict (key) do nothing
+		`, boardKey(board.Base), board.Base, board.Family); err != nil {
+			return err
+		}
+	}
+	_, err := db.Exec(ctx, `
+		insert into boards (key, base, family, verified_at)
+		select distinct on (key) key, base, family, null
+		from profile_boards
+		order by key, (base like 'https://%') desc, created_at asc
+		on conflict (key) do nothing
+	`)
+	return err
+}
+
+// rememberBoard records a board in the shared registry. Verified detections
+// update existing entries (never downgrading https to http); unverified user
+// saves only insert when no record exists yet.
+func rememberBoard(ctx context.Context, base, family string, verified bool) {
+	if !validProfileBase(base) || (family != "danbooru2" && family != "moebooru") {
+		return
+	}
+	key := boardKey(base)
+	if !verified {
+		_, _ = db.Exec(ctx, `
+			insert into boards (key, base, family, verified_at) values (?, ?, ?, null)
+			on conflict (key) do nothing
+		`, key, base, family)
+		return
+	}
+	_, _ = db.Exec(ctx, `
+		insert into boards (key, base, family, verified_at) values (?, ?, ?, now())
+		on conflict (key) do update set
+			base = case
+				when boards.base like 'https://%' and excluded.base like 'http://%' then boards.base
+				else excluded.base
+			end,
+			family = excluded.family,
+			verified_at = now()
+	`, key, base, family)
+}
+
+// albumBoardInfo is the minimal board metadata attached to album responses so
+// viewers and members can resolve custom boards without guessing https or
+// running live detection.
+type albumBoardInfo struct {
+	Base   string `json:"base"`
+	Family string `json:"family"`
+}
+
+func lookupAlbumBoards(ctx context.Context, keys []string) (map[string]albumBoardInfo, error) {
+	custom := make([]string, 0)
+	seen := make(map[string]bool)
+	for _, key := range keys {
+		if key == "" || seen[key] || isCatalogBoard(key) {
+			continue
+		}
+		seen[key] = true
+		custom = append(custom, key)
+	}
+	if len(custom) == 0 {
+		return nil, nil
+	}
+	rows, err := db.Select[profileBoard](ctx, `
+		select key, base, family from boards where key = any(?::text[])
+	`, pgArray(custom))
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	result := make(map[string]albumBoardInfo, len(rows))
+	for _, row := range rows {
+		result[row.Key] = albumBoardInfo{Base: row.Base, Family: row.Family}
+	}
+	return result, nil
+}
+
 var boardKeyPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?(~[A-Za-z0-9._-]+)*$`)
 
 func validBoardKey(key string) bool {
@@ -214,6 +325,7 @@ func saveProfileBoard(r *web.Request) *web.Response {
 	if err != nil {
 		return profileBoardProblem()
 	}
+	rememberBoard(r.Context(), row.Base, row.Family, false)
 	return web.JSON(boardListEntry{profileBoard: row})
 }
 
