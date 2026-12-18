@@ -14,6 +14,21 @@ profile footer below the sign-in or sign-out action. Mobile Home keeps
 Help in the signed-in top bar. About is last, after any sync summary,
 with Help alongside it for guests.
 
+## Dev mode
+
+The Konami code (`modules/devMode.ts`) toggles dev mode per browser, in
+every build: ↑ ↑ ↓ ↓ ← → ← → B A on a keyboard, or the eight arrows as
+swipes on touch. Its capture listener swallows the closing B and A so they
+neither reveal blurred ratings nor turn the page; the arrows keep moving
+focus. Text fields are ignored. Dev mode adds a Developer group to the
+palette and a Kitchen link between Help and About in the profile footer and
+after About on mobile Home. `/kitchen` lists every `/kitchen/*` and `/dev/*`
+route by its title, so a new developer page needs no link of its own.
+The routes stay reachable by URL without dev mode.
+
+**Konami swipes (2026-12-18):** touch events, not pointer events, because
+iOS cancels the pointer when the page scrolls. Not yet checked on a phone.
+
 ## Keyboard shortcuts and focus
 
 The catalog combines defaults with per-action

@@ -52,7 +52,8 @@
   and board credentials. Use `server/.env.example` for configuration examples.
 - Follow [docs/design-system.md](docs/design-system.md) for client UI changes.
   Look for existing icons and components in `client/src/{icons,assets,components}`
-  and `/kitchen/controls`. Reuse them before creating new ones.
+  and `/kitchen/controls` (`/kitchen` lists every developer page; the Konami
+  code turns on dev mode, which links it). Reuse them before creating new ones.
   Compare the rendered UI with related controls on desktop and mobile.
   Check glyph and control sizes, tap areas, even insets and concentric
   corners (outer radius = inner radius + inset).

@@ -10,6 +10,7 @@ import { installSpotlight } from '@/modules/spotlight'
 import { installGlassLight } from '@/modules/glassLight'
 import { installNoPageZoom } from '@/modules/pageZoom'
 import { installSelectTouch } from '@/modules/selectTouch'
+import { installDevMode } from '@/modules/devMode'
 import { vThumb } from '@/directives/thumb'
 import { startOutboxSync } from '@/modules/outbox'
 import { startMediaCache } from '@/modules/mediaCache'
@@ -36,6 +37,7 @@ installSpotlight()
 installGlassLight()
 installNoPageZoom()
 installSelectTouch()
+installDevMode()
 
 startOutboxSync()
 startTagIndex()

@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useSignOut } from '@/modules/signOut'
 import { plainClick, returnToGallery } from '@/modules/galleryNavigation'
 import { appearanceWanted } from '@/modules/galleryLayout'
+import { devMode } from '@/modules/devMode'
 import backIcon from '@/assets/gallery/back.svg'
 
 const authStore = useAuthStore()
@@ -152,6 +153,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
         <div class="account-actions">
           <RouterLink class="button button-m button-quiet" to="/help"><Icon name="page-help" /> Help</RouterLink>
+          <RouterLink v-if="devMode" class="button button-m button-quiet" to="/kitchen">Kitchen</RouterLink>
           <RouterLink class="button button-m button-quiet" to="/about">About Tanaka <Icon name="page-about" /></RouterLink>
         </div>
       </section>
