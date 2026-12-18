@@ -1111,7 +1111,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
       </div>
 
       <section v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="heading" style="view-transition-name: sp-list">
-        <div ref="list" class="sp-scroll">
+        <div ref="list" class="sp-scroll" :class="{ 'sp-scroll-below': fieldBelow }">
           <p v-if="entries.length" class="sp-heading tag-category-title" aria-hidden="true">{{ heading }}</p>
           <ul :id="`${id}-list`" class="sp-rows" role="listbox" :aria-label="heading">
             <template v-for="entry in entries" :key="entry.key">
@@ -1678,6 +1678,10 @@ html.reduce-motion .tag-input.is-stale {
 @keyframes sp-fade-start { to { --fade-start: var(--fade-size); } }
 @keyframes sp-fade-end { from { --fade-end: var(--fade-size); } }
 
+/* Where the field is below, a short list sits against it, not at the top.
+   The auto margin keeps the top of an overflowing list reachable. */
+.sp-scroll-below { display: flex; flex-direction: column; }
+.sp-scroll-below > :first-child { margin-block-start: auto; }
 .sp-heading { margin: 0 0 var(--space-2); padding-inline: var(--inset-m); }
 .sp-rows {
   display: flex;
