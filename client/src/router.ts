@@ -4,6 +4,8 @@ import { openSignIn, signInRedirect } from '@/modules/signInPrompt'
 import { createRouter, createWebHistory, type RouteLocation } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 import { boardSearch, hasLegacyFilters } from '@/modules/searchQuery'
+import { devMode, isDevPath } from '@/modules/devMode'
+import { watch } from 'vue'
 
 // Post links used to be /posts/123?board=danbooru, with Safebooru as default.
 const legacyBoards: Record<string, string> = {
@@ -53,6 +55,22 @@ router.beforeEach((to) => {
   const { sort: _sort, width: _width, height: _height, ...query } = to.query
   const tags = boardSearch(to.query).terms.join(' ')
   return { path: to.path, hash: to.hash, query: { ...query, tags: tags || undefined }, replace: true }
+})
+
+// Developer pages exist only in dev mode; otherwise they are not found.
+router.beforeEach((to) => {
+  if (devMode.value || !isDevPath(to.path)) return
+  const notFound = router.getRoutes().find((record) => record.path.includes(':all'))
+  if (!notFound?.name) return false
+  if (to.name === notFound.name) return
+  return { name: notFound.name, params: { all: to.path.slice(1).split('/') }, query: to.query, hash: to.hash }
+})
+// Turning dev mode on opens the developer page in view; turning it off
+// leaves for the gallery.
+watch(devMode, (on) => {
+  const current = router.currentRoute.value
+  if (!isDevPath(current.path)) return
+  void router.replace(on ? { path: current.path, query: current.query, hash: current.hash, force: true } : { name: 'posts' })
 })
 
 router.beforeEach(async (to, from) => {

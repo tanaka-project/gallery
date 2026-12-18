@@ -7,7 +7,7 @@ meta:
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { devMode, devPages, setDevMode } from '@/modules/devMode'
+import { devPages, setDevMode } from '@/modules/devMode'
 
 // The way into every developer page. It reads the router, so a page added
 // under pages/kitchen/ (or a /dev/ route in router.ts) lists itself here.
@@ -27,9 +27,8 @@ const pages = devPages(useRouter())
         </RouterLink>
       </li>
     </ul>
-    <button v-if="devMode" type="button" class="button button-quiet" @click="setDevMode(false)">Leave dev mode</button>
-    <button v-else type="button" class="button button-quiet" @click="setDevMode(true)">Turn on dev mode</button>
-    <p v-if="devMode" class="page-subtitle">Hides the Kitchen link and the developer commands again. The Konami code brings them back.</p>
+    <button type="button" class="button button-quiet" @click="setDevMode(false)">Leave dev mode</button>
+    <p class="page-subtitle">Closes the kitchen, returns to the gallery and hides the kitchen's link and commands. The Konami code opens it again.</p>
   </article>
 </template>
 
