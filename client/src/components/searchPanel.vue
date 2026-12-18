@@ -363,9 +363,20 @@ function pastParts(search: SavedSearch) {
   return { tags: parts.tags, details: [boardLabel(search.board), ...parts.details, ...extras].join(' · ') }
 }
 
+/** Recent searches the typed text narrows: every word must be in a search's
+    tags or board, so typing in the history finds a past search. */
+const shownHistory = computed(() => {
+  const words = input.value.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return history.value
+  return history.value.filter((search) => {
+    const text = `${pastParts(search).tags.join(' ')} ${boardLabel(search.board)}`.toLowerCase()
+    return words.every((word) => text.includes(word))
+  })
+})
+
 /** The options in their own order, the one next to the field first. */
 const options = computed<(ListTag | SavedSearch | MetaOption)[]>(() => mode.value === 'history'
-  ? history.value
+  ? shownHistory.value
   : [...(metatag.value ? [metatag.value] : []), ...groups.value.flatMap((group) => group.tags)])
 
 type Entry =
@@ -378,7 +389,7 @@ type Entry =
     groups and their rows run upward, each group's label above its rows. */
 const entries = computed<Entry[]>(() => {
   if (mode.value === 'history') {
-    const past = history.value.map((item, index) => ({ kind: 'past' as const, key: `past-${searchKey(item)}`, item, index }))
+    const past = shownHistory.value.map((item, index) => ({ kind: 'past' as const, key: `past-${searchKey(item)}`, item, index }))
     return fieldBelow.value ? past.reverse() : past
   }
   const rows: Entry[] = []
@@ -401,7 +412,10 @@ const heading = computed(() => {
 })
 
 const emptyText = computed(() => {
-  if (mode.value === 'history') return historyStatus.value === 'loading' ? 'Loading recent searches…' : historyStatus.value === 'unavailable' ? 'Recent searches unavailable.' : 'No recent searches yet.'
+  if (mode.value === 'history') {
+    if (history.value.length && input.value.trim()) return 'No recent search like that. Enter adds it as a tag.'
+    return historyStatus.value === 'loading' ? 'Loading recent searches…' : historyStatus.value === 'unavailable' ? 'Recent searches unavailable.' : 'No recent searches yet.'
+  }
   if (mode.value === 'suggest') {
     if (suggestionStatus.value === 'loading') return 'Looking up tags…'
     if (suggestionStatus.value === 'unavailable') return 'Suggestions unavailable. Enter adds the tag anyway.'
@@ -657,6 +671,7 @@ function runLive() {
 function submit() {
   const chosen = options.value[active.value]
   if (mode.value === 'history' && chosen) return useHistory(chosen as SavedSearch)
+  if (mode.value === 'history' && input.value.trim()) historyOpen.value = false
   if (chosen && 'label' in chosen) return applyMetatag(chosen)
   if (chosen) return addTag((chosen as ListTag).name)
   if (input.value.trim()) return addTag(input.value)
@@ -778,7 +793,7 @@ useShortcuts({
   }
 })
 
-watch(input, () => { active.value = input.value.trim() ? 0 : -1 })
+watch(input, () => { active.value = input.value.trim() || historyOpen.value ? 0 : -1 })
 
 /** Scrolls the list to its first item, next to the field: the top, or the bottom where the field is below. */
 function settle() {
