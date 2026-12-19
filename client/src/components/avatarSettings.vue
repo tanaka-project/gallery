@@ -79,53 +79,56 @@ async function removeAvatar() {
 </script>
 
 <template>
-  <div class="avatar-settings">
-    <div class="avatar-row">
-      <div class="avatar-preview">
-        <Avatar />
-      </div>
-      <div class="avatar-body">
-        <p class="avatar-label">Profile picture</p>
-        <p v-if="avatar" class="avatar-meta">
-          From
-          <RouterLink
-            class="source-link"
-            :to="{ name: 'post', params: { board: avatar.board, id: String(avatar.postId) } }"
-          >
-            {{ sourceLabel }}
-          </RouterLink>
-        </p>
-        <p class="avatar-meta">
-          You can also pick any General or Sensitive post from its actions menu.
-        </p>
-        <div class="avatar-actions">
-          <button
-            type="button"
-            class="button button-s"
-            :disabled="busy !== ''"
-            @click="recentsOpen = true"
-          >
-            Choose from recents
-          </button>
-          <button
-            v-if="avatar"
-            type="button"
-            class="button button-quiet button-s"
-            :disabled="busy !== ''"
-            @click="openAdjustCrop"
-          >
-            {{ busy === 'adjust' ? 'Loading…' : 'Adjust crop' }}
-          </button>
-          <button
-            v-if="avatar"
-            type="button"
-            class="button button-quiet button-s button-danger"
-            :disabled="busy !== ''"
-            @click="removeAvatar"
-          >
-            {{ busy === 'remove' ? 'Removing…' : 'Remove' }}
-          </button>
+  <div class="account-identity inset">
+    <div class="identity-row">
+      <div class="identity-main">
+        <div class="identity-avatar">
+          <Avatar />
         </div>
+        <div class="identity-text">
+          <p class="identity-name">{{ auth.user?.name }}</p>
+          <p v-if="avatar" class="identity-meta">
+            Avatar from
+            <RouterLink
+              class="source-link"
+              :to="{ name: 'post', params: { board: avatar.board, id: String(avatar.postId) } }"
+            >
+              {{ sourceLabel }}
+            </RouterLink>
+          </p>
+          <p v-else class="identity-meta">
+            Pick a General or Sensitive post from recents or a post’s actions.
+          </p>
+        </div>
+      </div>
+
+      <div class="identity-actions">
+        <button
+          type="button"
+          class="button button-m"
+          :disabled="busy !== ''"
+          @click="recentsOpen = true"
+        >
+          {{ avatar ? 'Change avatar' : 'Choose from recents' }}
+        </button>
+        <button
+          v-if="avatar"
+          type="button"
+          class="button button-quiet button-m"
+          :disabled="busy !== ''"
+          @click="openAdjustCrop"
+        >
+          {{ busy === 'adjust' ? 'Loading…' : 'Adjust crop' }}
+        </button>
+        <button
+          v-if="avatar"
+          type="button"
+          class="button button-quiet button-m button-danger"
+          :disabled="busy !== ''"
+          @click="removeAvatar"
+        >
+          {{ busy === 'remove' ? 'Removing…' : 'Remove' }}
+        </button>
       </div>
     </div>
 
@@ -151,37 +154,49 @@ async function removeAvatar() {
 </template>
 
 <style scoped>
-.avatar-settings {
+.account-identity {
   display: grid;
   gap: var(--space-3);
+  border-bottom: 1px solid hsl(var(--neutral-light) / 8%);
+  margin-block-end: var(--space-2);
 }
 
-.avatar-row {
+.identity-row {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 
-.avatar-preview {
-  width: 4.5rem;
-  height: 4.5rem;
+.identity-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.identity-avatar {
+  width: 4.25rem;
+  height: 4.25rem;
   flex: none;
 }
 
-.avatar-body {
-  display: grid;
-  gap: var(--space-2);
+.identity-text {
   min-width: 0;
-  flex: 1;
 }
 
-.avatar-label {
+.identity-name {
   margin: 0;
-  font-size: var(--type-control-l);
+  font-size: var(--type-heading);
   font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.avatar-meta {
+.identity-meta {
   margin: 0;
   font-size: var(--type-meta);
   font-weight: 600;
@@ -197,11 +212,10 @@ async function removeAvatar() {
   text-decoration: underline;
 }
 
-.avatar-actions {
+.identity-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin-block-start: var(--space-1);
 }
 </style>

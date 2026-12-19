@@ -1033,8 +1033,7 @@ onBeforeUnmount(() => {
   animation: vf-brackets-wake 280ms var(--ease-out-soft) 75ms both;
 }
 
-.is-waking .vf-hud,
-.is-waking .lens-svg {
+.is-waking .vf-hud {
   animation: vf-hud-wake 240ms var(--ease-out-soft) 95ms both;
 }
 
@@ -1611,7 +1610,6 @@ onBeforeUnmount(() => {
   .is-waking .vf-lit,
   .is-waking .vf-parallax-glow,
   .is-waking .vf-hud,
-  .is-waking .lens-svg,
   .vf-flash-group.is-snapping .vf-shutter-flash,
   .vf-flash-group.is-snapping .vf-shutter-ring {
     animation: none;
