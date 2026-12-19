@@ -21,7 +21,7 @@ const labels = {
   stage: 'Stage', actions: 'Actions', navigation: 'Navigation',
   information: 'Information', relations: 'Related', tags: 'Tags'
 }
-const actionLabels = { share: 'Share', album: 'Album', favorite: 'Favorite', 'copy-image': 'Copy image', 'copy-link': 'Copy link' }
+const actionLabels = { share: 'Share', album: 'Album', favorite: 'Favorite', 'copy-image': 'Copy image', 'copy-link': 'Copy link', avatar: 'Avatar' }
 const tagLabels = Object.fromEntries(tagCategories.map(tag => [tag.key, tag.label]))
 const groups = computed(() => tagOrder.value.map(id => ({ id })))
 const sides = ['left', 'right', 'below'] as const

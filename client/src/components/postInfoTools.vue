@@ -7,9 +7,8 @@ defineProps<{
   full?: string
   quality?: { state: string; label: string; size?: string }
   qualityToggle: boolean
-  canSetAvatar?: boolean
 }>()
-defineEmits<{ 'toggle-original': []; 'set-avatar': [] }>()
+defineEmits<{ 'toggle-original': [] }>()
 </script>
 
 <template>
@@ -34,24 +33,7 @@ defineEmits<{ 'toggle-original': []; 'set-avatar': [] }>()
         <span v-if="quality" class="quality-label">{{ quality.label }}</span>
       </span>
     </component>
-    <div v-if="canSetAvatar || full" class="tool-links">
-      <button
-        v-if="canSetAvatar"
-        type="button"
-        class="tool-action"
-        aria-label="Use as profile picture"
-        data-tip="Use as profile picture"
-        @click="$emit('set-avatar')"
-      >
-        <span class="tool-label">Avatar</span>
-        <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <circle cx="12" cy="9.5" r="2.75" />
-          <path d="M7.2 18.2a5.5 5.5 0 0 1 9.6 0" />
-        </svg>
-      </button>
-      <a v-if="full" class="tool-original" :href="full" target="_blank" rel="noopener noreferrer" aria-label="Original file" data-tip="Original file"><span class="tool-label">Original file</span> <img :src="downloadIcon" alt=""></a>
-    </div>
+    <a v-if="full" class="tool-original" :href="full" target="_blank" rel="noopener noreferrer" aria-label="Original file" data-tip="Original file"><span class="tool-label">Original file</span> <img :src="downloadIcon" alt=""></a>
   </div>
 </template>
 
@@ -120,39 +102,14 @@ defineEmits<{ 'toggle-original': []; 'set-avatar': [] }>()
   background: radial-gradient(circle at 50% 35%, hsl(var(--lux)), hsl(var(--primary-dark)));
   box-shadow: 0 0 0.45rem 0.05rem hsl(var(--primary-dark) / 65%);
 }
-.tool-links {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex: none;
-}
-.post-tools a,
-.tool-action {
+.post-tools a {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: var(--space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-family: inherit;
   font-size: var(--type-control-m);
   font-weight: 700;
   text-decoration: none;
 }
-.tool-action {
-  cursor: default;
-}
-.tool-icon {
-  width: 1.15em;
-  height: 1.15em;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.post-tools a:is(:hover, :focus-visible),
-.tool-action:is(:hover, :focus-visible) { text-decoration: underline; }
+.post-tools a:is(:hover, :focus-visible) { text-decoration: underline; }
 </style>

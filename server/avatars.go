@@ -203,7 +203,8 @@ func setAccountAvatar(r *web.Request) *web.Response {
 		return problem(http.StatusInternalServerError, "Could not look up that board.")
 	}
 
-	post, err := fetchAvatarSourcePost(r.Context(), board, input.PostID)
+	preferFull := input.Crop.Size < 0.5
+	post, err := fetchAvatarSourcePost(r.Context(), board, input.PostID, preferFull)
 	if errors.Is(err, errPostMissing) {
 		return problem(http.StatusNotFound, "That post could not be found on the board.")
 	}
@@ -300,7 +301,7 @@ func pickStaticImageURL(base string, candidates ...string) string {
 	return ""
 }
 
-func fetchAvatarSourcePost(ctx context.Context, board profileBoard, postID int64) (avatarSourcePost, error) {
+func fetchAvatarSourcePost(ctx context.Context, board profileBoard, postID int64, preferFull bool) (avatarSourcePost, error) {
 	if err := paceBoard(ctx, board.Key); err != nil {
 		return avatarSourcePost{}, err
 	}
@@ -339,7 +340,16 @@ func fetchAvatarSourcePost(ctx context.Context, board profileBoard, postID int64
 		if !isSupportedStaticExt(post.FileExt) && post.FileExt != "" {
 			return avatarSourcePost{rating: rating}, nil
 		}
-		candidates := []string{post.LargeFileURL}
+		var candidates []string
+		if preferFull {
+			candidates = append(candidates, post.FileURL)
+			for _, v := range post.MediaAsset.Variants {
+				if v.Type == "original" {
+					candidates = append(candidates, v.URL)
+				}
+			}
+		}
+		candidates = append(candidates, post.LargeFileURL)
 		for _, v := range post.MediaAsset.Variants {
 			if v.Type == "sample" || v.Type == "720x720" || v.Type == "original" {
 				candidates = append(candidates, v.URL)
@@ -380,9 +390,15 @@ func fetchAvatarSourcePost(ctx context.Context, board profileBoard, postID int64
 		if !isSupportedStaticExt(posts[0].FileExt) && posts[0].FileExt != "" {
 			return avatarSourcePost{rating: rating}, nil
 		}
+		var candidates []string
+		if preferFull {
+			candidates = []string{posts[0].FileURL, posts[0].SampleURL, posts[0].PreviewURL}
+		} else {
+			candidates = []string{posts[0].SampleURL, posts[0].FileURL, posts[0].PreviewURL}
+		}
 		return avatarSourcePost{
 			rating:   rating,
-			imageURL: pickStaticImageURL(board.Base, posts[0].SampleURL, posts[0].FileURL, posts[0].PreviewURL),
+			imageURL: pickStaticImageURL(board.Base, candidates...),
 		}, nil
 
 	default:

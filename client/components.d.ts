@@ -22,6 +22,7 @@ declare module 'vue' {
     Auth: typeof import('./src/components/auth.vue')['default']
     Avatar: typeof import('./src/components/avatar.vue')['default']
     AvatarCropDialog: typeof import('./src/components/avatarCropDialog.vue')['default']
+    AvatarRecentsDialog: typeof import('./src/components/avatarRecentsDialog.vue')['default']
     AvatarSettings: typeof import('./src/components/avatarSettings.vue')['default']
     BoardSelect: typeof import('./src/components/boardSelect.vue')['default']
     BoardSettings: typeof import('./src/components/boardSettings.vue')['default']

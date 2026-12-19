@@ -184,7 +184,7 @@ export const swipeNavigation = computed<boolean>({
  * page is offered here: the board, the source and the original file have
  * their own links.
  */
-export type ActionId = 'share' | 'album' | 'favorite' | 'copy-image' | 'copy-link'
+export type ActionId = 'share' | 'album' | 'favorite' | 'copy-image' | 'copy-link' | 'avatar'
 
 export interface ActionItem {
   id: ActionId
@@ -196,7 +196,8 @@ export const defaultActions: readonly ActionItem[] = [
   { id: 'album', visible: true },
   { id: 'favorite', visible: true },
   { id: 'copy-image', visible: false },
-  { id: 'copy-link', visible: false }
+  { id: 'copy-link', visible: false },
+  { id: 'avatar', visible: false }
 ]
 
 /** Saved actions merged with the known ones, as `mergeInfoBlocks` does for the blocks. */
@@ -222,6 +223,8 @@ export const actions = computed<ActionItem[]>({
 })
 /** The ids to draw, in order. */
 export const visibleActions = computed(() => actions.value.filter((action) => action.visible).map((action) => action.id))
+/** Hidden actions revealed by the low overflow expander below the grid. */
+export const hiddenActions = computed(() => actions.value.filter((action) => !action.visible).map((action) => action.id))
 
 /** All blocks in their saved order, hidden ones included (the settings list them). */
 export const infoBlocks = computed<InfoBlock[]>({

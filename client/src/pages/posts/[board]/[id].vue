@@ -40,7 +40,7 @@ import zoomIcon from '@/assets/gallery/zoom.svg'
 import zoomOutIcon from '@/assets/gallery/zoom-out.svg'
 import TagWiki from '@/components/tagWiki.vue'
 import { openWikiKey } from '@/types/symbols'
-import { factsMode, infoColumnWidth, infoSide, originalFirst, relationsMode, stageGlow, tagOrder, tagSearchTools, visibleActions, zoomDial, visibleInfoBlocks, wheelZoom, swipeNavigation } from '@/modules/postViewer'
+import { factsMode, hiddenActions, infoColumnWidth, infoSide, originalFirst, relationsMode, stageGlow, tagOrder, tagSearchTools, visibleActions, zoomDial, visibleInfoBlocks, wheelZoom, swipeNavigation } from '@/modules/postViewer'
 import PostColumnHandle from '@/components/postColumnHandle.vue'
 import { displayTag, parseTagQuery } from '@/modules/searchQuery'
 import PostNavigation,{ type ListPosition } from '@/components/postNavigation.vue'
@@ -118,13 +118,20 @@ const mediaFailed = ref(false)
 
 const full = computed(() => post.value?.files.full)
 const avatarCropOpen = ref(false)
+const staticImageRe = /\.(jpe?g|png)(?:$|\?)/i
 const avatarImageUrl = computed(() => {
   const current = post.value
   if (!current || playableFile(current.files)) return ''
   for (const candidate of [current.files.sample, current.files.full, current.files.preview]) {
-    if (candidate && /\.(jpe?g|png)(?:$|\?)/i.test(candidate)) return candidate
+    if (candidate && staticImageRe.test(candidate)) return candidate
   }
   return ''
+})
+const avatarFullUrl = computed(() => {
+  const current = post.value
+  if (!current || playableFile(current.files)) return ''
+  const candidate = current.files.full
+  return candidate && staticImageRe.test(candidate) ? candidate : ''
 })
 const canSetAvatar = computed(() => {
   const current = post.value
@@ -1531,6 +1538,7 @@ useShortcuts({
         :board="boardKey"
         :post-id="post.id"
         :image-url="avatarImageUrl"
+        :full-url="avatarFullUrl"
         :initial-crop="avatarInitialCrop"
         @close="avatarCropOpen = false"
       />
@@ -1545,9 +1553,7 @@ useShortcuts({
               :full="full"
               :quality="quality"
               :quality-toggle="qualityToggle"
-              :can-set-avatar="canSetAvatar"
               @toggle-original="toggleOriginal"
-              @set-avatar="avatarCropOpen = true"
             />
             <PostInfoActions
               ref="actionBlocks"
@@ -1556,9 +1562,12 @@ useShortcuts({
               :board-name="boardName"
               :sync-favorites="Boolean(board?.account?.syncFavorites)"
               :ids="visibleActions"
+              :overflow-ids="hiddenActions"
+              :can-set-avatar="canSetAvatar"
               @share="share"
               @copy-image="copyImage()"
               @copy-link="copyPostLink"
+              @set-avatar="avatarCropOpen = true"
             />
             <p v-if="shareResult" class="share-result" role="status">{{ shareResult }}</p>
           </div>
