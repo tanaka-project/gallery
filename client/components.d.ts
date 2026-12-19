@@ -119,6 +119,7 @@ declare module 'vue' {
     ViewerOrder: typeof import('./src/components/viewerOrder.vue')['default']
     ViewerSettings: typeof import('./src/components/viewerSettings.vue')['default']
     WebhookEditorDialog: typeof import('./src/components/webhookEditorDialog.vue')['default']
+    WebhookRow: typeof import('./src/components/webhookRow.vue')['default']
     WebhookSettings: typeof import('./src/components/webhookSettings.vue')['default']
     ZoomDial: typeof import('./src/components/zoomDial.vue')['default']
   }

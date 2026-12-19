@@ -22,10 +22,10 @@ import {
 import {
   listWebhooks,
   updateWebhook,
-  webhookSummary,
   type WebhookItem
 } from '@/modules/webhooks'
 import WebhookEditorDialog from '@/components/webhookEditorDialog.vue'
+import WebhookRow from '@/components/webhookRow.vue'
 
 const props = defineProps<{
   album: AlbumDetail
@@ -577,33 +577,17 @@ function backdropClick(event: MouseEvent) {
           </div>
 
           <p v-if="loadingHooks && !albumHooks.length" class="meta">Loading…</p>
-          <ul v-else-if="albumHooks.length" class="list" data-spotlight aria-label="Album webhooks">
-            <li v-for="hook in albumHooks" :key="hook.id" class="list-row access-row">
-              <div class="row-text">
-                <span class="row-title">{{ hook.name }}</span>
-                <span class="row-meta">{{ webhookSummary(hook) }} · {{ hook.urlHint }}</span>
-                <span v-if="!hook.enabled && hook.disabledReason" class="row-error">{{ hook.disabledReason }}</span>
-              </div>
-              <div class="row">
-                <StateSwitch
-                  :model-value="hook.enabled"
-                  :options="shareOptions"
-                  :label="`Enable ${hook.name}`"
-                  size="s"
-                  :class="{ 'is-disabled': Boolean(blocked) || togglingHookId === hook.id }"
-                  @update:model-value="(value: boolean) => toggleAlbumHook(hook, value)"
-                />
-                <button
-                  type="button"
-                  class="button button-s"
-                  :disabled="Boolean(blocked)"
-                  @click="openEditHook(hook)"
-                >
-                  Edit
-                </button>
-              </div>
-            </li>
-          </ul>
+          <div v-else-if="albumHooks.length" class="hook-list" aria-label="Album webhooks">
+            <WebhookRow
+              v-for="hook in albumHooks"
+              :key="hook.id"
+              :hook="hook"
+              :disabled="Boolean(blocked)"
+              :busy="togglingHookId === hook.id"
+              @toggle="(value) => toggleAlbumHook(hook, value)"
+              @edit="openEditHook(hook)"
+            />
+          </div>
           <p v-else class="meta">No webhooks for this album yet. Fires for any member's approved additions.</p>
         </section>
       </div>
@@ -898,9 +882,9 @@ function backdropClick(event: MouseEvent) {
   justify-content: flex-end;
 }
 
-.row-error {
-  font-size: var(--type-meta);
-  color: hsl(var(--danger));
+.hook-list {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .is-disabled {

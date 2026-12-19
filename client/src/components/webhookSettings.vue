@@ -5,10 +5,10 @@ import { offlineStatus } from '@/modules/offlineStatus'
 import {
   listWebhooks,
   updateWebhook,
-  webhookSummary,
   type WebhookItem
 } from '@/modules/webhooks'
 import WebhookEditorDialog from '@/components/webhookEditorDialog.vue'
+import WebhookRow from '@/components/webhookRow.vue'
 
 const auth = useAuthStore()
 const hooks = ref<WebhookItem[]>([])
@@ -25,11 +25,6 @@ const blocked = computed(() =>
 
 const personalHooks = computed(() => hooks.value.filter((h) => !h.albumId))
 const albumHooks = computed(() => hooks.value.filter((h) => Boolean(h.albumId)))
-
-const toggleOptions = [
-  { value: false, label: 'Off' },
-  { value: true, label: 'On' }
-] as const
 
 async function load() {
   if (!auth.user || blocked.value) return
@@ -60,11 +55,6 @@ function openNew() {
 function openEdit(hook: WebhookItem) {
   editingHook.value = hook
   editorOpen.value = true
-}
-
-function hookHelp(hook: WebhookItem): string {
-  const base = `${webhookSummary(hook)} · ${hook.urlHint}`
-  return !hook.enabled && hook.disabledReason ? `${base} — ${hook.disabledReason}` : base
 }
 
 async function toggleEnabled(hook: WebhookItem, next: boolean) {
@@ -126,61 +116,32 @@ function onDeleted(id: number) {
           </button>
         </template>
 
-        <SettingRow
-          v-for="hook in personalHooks"
-          :key="hook.id"
-          :name="`webhook-${hook.id}`"
-          :label="hook.name"
-          :help="hookHelp(hook)"
-        >
-          <div class="hook-actions">
-            <StateSwitch
-              :model-value="hook.enabled"
-              :options="toggleOptions"
-              :label="`Enable ${hook.name}`"
-              size="s"
-              :class="{ 'is-disabled': Boolean(blocked) || togglingId === hook.id }"
-              @update:model-value="(value: boolean) => toggleEnabled(hook, value)"
-            />
-            <button
-              type="button"
-              class="button button-m button-quiet"
-              :disabled="Boolean(blocked)"
-              @click="openEdit(hook)"
-            >
-              Edit
-            </button>
-          </div>
-        </SettingRow>
+        <div class="hook-list">
+          <WebhookRow
+            v-for="hook in personalHooks"
+            :key="hook.id"
+            :hook="hook"
+            :disabled="Boolean(blocked)"
+            :busy="togglingId === hook.id"
+            @toggle="(value) => toggleEnabled(hook, value)"
+            @edit="openEdit(hook)"
+          />
+        </div>
       </PreferencePanel>
 
       <PreferencePanel v-if="albumHooks.length" title="Album webhooks">
-        <SettingRow
-          v-for="hook in albumHooks"
-          :key="hook.id"
-          :name="`webhook-${hook.id}`"
-          :label="hook.name"
-          :help="hookHelp(hook)"
-        >
-          <div class="hook-actions">
-            <StateSwitch
-              :model-value="hook.enabled"
-              :options="toggleOptions"
-              :label="`Enable ${hook.name}`"
-              size="s"
-              :class="{ 'is-disabled': Boolean(blocked) || togglingId === hook.id }"
-              @update:model-value="(value: boolean) => toggleEnabled(hook, value)"
-            />
-            <button
-              type="button"
-              class="button button-m button-quiet"
-              :disabled="Boolean(blocked)"
-              @click="openEdit(hook)"
-            >
-              Edit
-            </button>
-          </div>
-        </SettingRow>
+        <div class="hook-list">
+          <WebhookRow
+            v-for="hook in albumHooks"
+            :key="hook.id"
+            :hook="hook"
+            show-album
+            :disabled="Boolean(blocked)"
+            :busy="togglingId === hook.id"
+            @toggle="(value) => toggleEnabled(hook, value)"
+            @edit="openEdit(hook)"
+          />
+        </div>
       </PreferencePanel>
 
       <WebhookEditorDialog
@@ -195,14 +156,8 @@ function onDeleted(id: number) {
 </template>
 
 <style scoped>
-.hook-actions {
-  display: flex;
-  align-items: center;
+.hook-list {
+  display: grid;
   gap: var(--space-2);
-}
-
-.is-disabled {
-  opacity: 0.45;
-  pointer-events: none;
 }
 </style>
