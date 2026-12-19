@@ -189,8 +189,6 @@ const sort = ref<'newest' | 'oldest' | 'score'>('newest')
   color: hsl(var(--text-muted));
   font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .target-grid {
@@ -321,8 +319,6 @@ const sort = ref<'newest' | 'oldest' | 'score'>('newest')
   color: hsl(var(--text-muted));
   font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .t-heading {

@@ -367,8 +367,6 @@ function cancel(event: Event) {
   color: hsl(var(--text-muted));
   font-size: var(--type-label);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 /* Core rows: the active option takes the hover layer through aria-selected. */
 .palette-row {

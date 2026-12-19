@@ -19,6 +19,13 @@ import {
   type AlbumMembersResponse,
   type RatingPolicy
 } from '@/modules/albums'
+import {
+  listWebhooks,
+  updateWebhook,
+  type WebhookItem
+} from '@/modules/webhooks'
+import WebhookEditorDialog from '@/components/webhookEditorDialog.vue'
+import WebhookRow from '@/components/webhookRow.vue'
 
 const props = defineProps<{
   album: AlbumDetail
@@ -36,7 +43,7 @@ const emit = defineEmits<{
 const router = useRouter()
 const auth = useAuthStore()
 const dialog = ref<HTMLDialogElement>()
-const tab = ref<'sharing' | 'settings'>('sharing')
+const tab = ref<'sharing' | 'webhooks' | 'settings'>('sharing')
 
 const isOwner = computed(() => props.album.role === 'owner')
 const address = computed(() => `${albumsApi}/${encodeURIComponent(String(props.album.id))}`)
@@ -82,6 +89,13 @@ const policy = ref<RatingPolicy>(normalizeRatingPolicy(props.album.ratings))
 const confirmingDelete = ref(false)
 const confirmingLeave = ref(false)
 
+// Webhooks state
+const albumHooks = ref<WebhookItem[]>([])
+const loadingHooks = ref(false)
+const togglingHookId = ref<number | null>(null)
+const hookEditorOpen = ref(false)
+const editingHook = ref<WebhookItem | null>(null)
+
 watch(() => props.album.title, (next) => { title.value = next })
 watch(() => props.album.ratings, (next) => { policy.value = normalizeRatingPolicy(next) })
 
@@ -118,8 +132,61 @@ watch(() => props.open, async (isOpen) => {
     dialog.value.showModal()
     springEnter(dialog.value, () => {})
   }
-  if (!blocked.value) void loadAccess()
+  if (!blocked.value) {
+    void loadAccess()
+    if (isOwner.value) void loadAlbumHooks()
+  }
 })
+
+async function loadAlbumHooks() {
+  loadingHooks.value = true
+  try {
+    albumHooks.value = await listWebhooks(props.album.id)
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : 'Could not load webhooks.'
+  } finally {
+    loadingHooks.value = false
+  }
+}
+
+function openNewHook() {
+  editingHook.value = null
+  hookEditorOpen.value = true
+}
+
+function openEditHook(hook: WebhookItem) {
+  editingHook.value = hook
+  hookEditorOpen.value = true
+}
+
+async function toggleAlbumHook(hook: WebhookItem, next: boolean) {
+  if (togglingHookId.value !== null || blocked.value) return
+  togglingHookId.value = hook.id
+  error.value = ''
+  try {
+    const updated = await updateWebhook(hook.id, { enabled: next }, auth.csrfToken)
+    albumHooks.value = albumHooks.value.map((item) => (item.id === updated.id ? updated : item))
+    emit('updated', { hasWebhooks: albumHooks.value.some((h) => h.enabled) })
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : 'Could not update webhook.'
+  } finally {
+    togglingHookId.value = null
+  }
+}
+
+function onHookSaved(saved: WebhookItem) {
+  const exists = albumHooks.value.some((item) => item.id === saved.id)
+  albumHooks.value = exists
+    ? albumHooks.value.map((item) => (item.id === saved.id ? saved : item))
+    : [saved, ...albumHooks.value]
+  editingHook.value = saved
+  emit('updated', { hasWebhooks: albumHooks.value.some((h) => h.enabled) })
+}
+
+function onHookDeleted(id: number) {
+  albumHooks.value = albumHooks.value.filter((item) => item.id !== id)
+  emit('updated', { hasWebhooks: albumHooks.value.some((h) => h.enabled) })
+}
 
 async function loadAccess() {
   loadingAccess.value = true
@@ -309,6 +376,7 @@ function backdropClick(event: MouseEvent) {
 <template>
   <dialog
     ref="dialog"
+    v-glide-size
     class="album-dialog popover glass-rim"
     :aria-label="isOwner ? 'Share and settings' : 'Album info'"
     @cancel.prevent="emit('close')"
@@ -323,6 +391,7 @@ function backdropClick(event: MouseEvent) {
 
       <div v-if="isOwner" v-thumb class="segmented" role="tablist" aria-label="Album sections">
         <button type="button" role="tab" :aria-selected="tab === 'sharing'" @click="tab = 'sharing'">Sharing</button>
+        <button type="button" role="tab" :aria-selected="tab === 'webhooks'" @click="tab = 'webhooks'">Webhooks</button>
         <button type="button" role="tab" :aria-selected="tab === 'settings'" @click="tab = 'settings'">Settings</button>
       </div>
 
@@ -488,6 +557,41 @@ function backdropClick(event: MouseEvent) {
         </section>
       </div>
 
+      <!-- Owner: Webhooks -->
+      <div v-else-if="isOwner && tab === 'webhooks'" class="section-stack">
+        <p v-if="!isPolicyRestricted(album.ratings)" class="notice">
+          This album has no rating limit. Set one in Settings or narrow each webhook's rating filter.
+        </p>
+
+        <section class="group">
+          <div class="group-head">
+            <h3 class="group-label">Album webhooks</h3>
+            <button
+              type="button"
+              class="button button-primary button-s"
+              :disabled="Boolean(blocked)"
+              @click="openNewHook"
+            >
+              Add webhook
+            </button>
+          </div>
+
+          <p v-if="loadingHooks && !albumHooks.length" class="meta">Loading…</p>
+          <div v-else-if="albumHooks.length" class="hook-list" aria-label="Album webhooks">
+            <WebhookRow
+              v-for="hook in albumHooks"
+              :key="hook.id"
+              :hook="hook"
+              :disabled="Boolean(blocked)"
+              :busy="togglingHookId === hook.id"
+              @toggle="(value) => toggleAlbumHook(hook, value)"
+              @edit="openEditHook(hook)"
+            />
+          </div>
+          <p v-else class="meta">No webhooks for this album yet. Fires for any member's approved additions.</p>
+        </section>
+      </div>
+
       <!-- Owner: Settings -->
       <div v-else-if="isOwner && tab === 'settings'" class="section-stack">
         <form class="group" @submit.prevent="saveTitle">
@@ -547,6 +651,10 @@ function backdropClick(event: MouseEvent) {
 
       <!-- Member: Album info -->
       <div v-else class="section-stack">
+        <p v-if="album.hasWebhooks" class="notice">
+          Additions to this album are posted to a webhook with your username.
+        </p>
+
         <section v-if="isPolicyRestricted(album.ratings)" class="group">
           <h3 class="group-label">Allowed ratings</h3>
           <p class="meta">{{ policySummary(album.ratings) }}</p>
@@ -596,6 +704,17 @@ function backdropClick(event: MouseEvent) {
       </div>
     </div>
   </dialog>
+
+  <WebhookEditorDialog
+    :open="hookEditorOpen"
+    :hook="editingHook"
+    :album-id="album.id"
+    :album-title="album.title"
+    :album-ratings="album.ratings"
+    @close="hookEditorOpen = false"
+    @saved="onHookSaved"
+    @deleted="onHookDeleted"
+  />
 </template>
 
 <style scoped>
@@ -611,18 +730,25 @@ function backdropClick(event: MouseEvent) {
   backdrop-filter: var(--popout-filter);
   color: hsl(var(--neutral-light));
   box-shadow: var(--popout-shadow);
-  overflow: auto;
+  overflow: hidden;
+}
+
+.album-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .album-dialog::backdrop {
   background: hsl(var(--compl-background) / 55%);
-  backdrop-filter: blur(6px);
 }
 
 .dialog-body {
   display: grid;
   gap: var(--space-4);
   padding: var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
 }
 
 .dialog-header {
@@ -659,10 +785,8 @@ function backdropClick(event: MouseEvent) {
   margin: 0;
   padding-inline-start: var(--inset-s);
   color: hsl(var(--text-muted));
-  font-size: var(--type-label);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--type-meta);
+  font-weight: 600;
 }
 
 .share-box {
@@ -756,6 +880,11 @@ function backdropClick(event: MouseEvent) {
 
 .row.end {
   justify-content: flex-end;
+}
+
+.hook-list {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .is-disabled {

@@ -355,7 +355,7 @@ const sections = [
           </span>
         </KitchenSpec>
         <KitchenSpec id="D4" name="Details" origin="core" :where="['commentItem quote', 'boardSettings permissions', 'tagWiki old links']">
-          <details class="kc-details">
+          <details v-glide-size class="kc-details">
             <summary class="trigger trigger-s">Quoting kotone <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
             <p class="kc-prose">The quoted text.</p>
           </details>
@@ -515,8 +515,6 @@ const sections = [
   color: hsl(var(--text-muted));
   font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .bar-hint {

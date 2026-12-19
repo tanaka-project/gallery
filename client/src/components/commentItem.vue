@@ -87,7 +87,7 @@ const score = computed(() => comment.value.score ?? 0)
         Hidden for its low score. Show it
       </button>
       <template v-else>
-        <details v-if="item.quote" class="comment-quote">
+        <details v-if="item.quote" v-glide-size class="comment-quote">
           <summary class="trigger trigger-s">Quoting {{ item.quote.author }}<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
           <DText :blocks="quoteBlocks" :board="board.key" :board-base="board.base" :wiki-href="wikiHref" @wiki="readWiki" />
         </details>

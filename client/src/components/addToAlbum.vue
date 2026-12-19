@@ -378,8 +378,6 @@ async function createAndAdd() {
   color: hsl(var(--text-muted));
   font-size: var(--type-label);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .album-pick {

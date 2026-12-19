@@ -910,7 +910,7 @@ html.reduce-motion .tile-action:has(> .favorite-star)::before {
 }
 
 [aria-expanded='true'] > .chevron,
-details[open] > summary > .chevron {
+details[open]:not([data-closing]) > summary > .chevron {
   rotate: 180deg;
 }
 
@@ -1359,8 +1359,6 @@ html.reduce-motion .seg-thumb { transition: opacity var(--dur-snap) !important; 
   color: hsl(var(--text-muted));
   font-size: var(--type-label);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 /* Key labels in the shortcut hint, the palette and the sheet */

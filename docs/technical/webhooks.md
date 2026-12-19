@@ -1,8 +1,8 @@
 # Webhooks
 
-## Outgoing webhooks: design (2026-12-18)
+## Outgoing webhooks (2026-12-19)
 
-Status: proposed, nothing implemented. The aim is to let a user send a message
+Status: implemented and live-verified against Discord on branch `webhooks`. The aim is to let a user send a message
 to Discord, or to an automation tool (n8n, Zapier, Home Assistant), when they
 favorite a post or add it to an album. Tanaka does not grow a workflow engine:
 a webhook is a fixed set of options, and the generic JSON format is the way
@@ -113,11 +113,14 @@ a sample event, using the real format.
 - Limit hooks per account and events per hook per minute, and keep the settings
   endpoints under the existing session and CSRF flow.
 
-**UI sketch.** A list of hooks in Preferences › Account, and a shortcut on an
-album that opens a new hook already scoped to it ("this album to a channel").
-Defaults are cautious: preview off for non-general ratings, delay 10 seconds,
-origin `user`. Options other than URL, format and events sit in a collapsed
-section. A Discord hook needs only the URL.
+**UI.** Webhooks live in their own **Preferences › Webhooks** section (`#webhooks`, with the Copland OS Enterprise icon and Wired pulse activation animation) and in an album's **Share & settings › Webhooks** tab (`albumManageDialog.vue`), sharing `webhookEditorDialog.vue` and `webhookRow.vue`.
+Defaults are cautious: previews set to `General only`, delay 10 seconds,
+origin `user` (with an explicit warning on `Include board sync imports`).
+Options other than URL, format and events sit in a collapsed `<details>`
+section; removal events (`favorite.removed`, `album.item_removed`) are off by
+default, shown inline for `JSON` and tucked into Options for `Discord`. A
+Discord hook needs only the URL. Albums with an enabled hook show `posts to
+webhook` in their subtitle and a notice in `Album info` for members.
 
 **Check before shipping.**
 - Favorite and album add/remove each queue exactly one row; a repeated request
@@ -136,14 +139,6 @@ section. A Discord hook needs only the URL.
   sample event, before the user tries it.
 
 **Open.**
-- Whether `favorite.removed` and `album.item_removed` should be sendable at all.
-- Order of work: roles, invites and `added_by` come first ([albums](albums.md)),
-  then rating limits, then hooks. Album hooks depend on both; personal hooks
-  do not and could ship earlier for favorites.
-- A hook on a pending item (an addition waiting for verification or approval,
-  both later work) sends once the item shows, not when it is queued.
-- Whether the owner's album hook should also receive a member's removal of
-  their own item, as a cancellation of the earlier message.
 - Custom message templates with placeholders. Not now: they need an
   escaping story, and the toggles cover the requests so far.
 - Read-only API tokens or a per-album Atom feed as a polling alternative for

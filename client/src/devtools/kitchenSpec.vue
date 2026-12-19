@@ -197,8 +197,6 @@ watch(kitchen.forced, applyForced)
   color: hsl(var(--text-muted));
   font-size: 0.65rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .spec-origin[data-origin='core'] { color: hsl(var(--aqua)); }

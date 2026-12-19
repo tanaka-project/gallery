@@ -75,6 +75,7 @@ const subtitle = computed(() => {
   if (current.role === 'member' && current.ownerName) parts.push(`by ${current.ownerName}`)
   if (current.memberCount > 0) parts.push(`${current.memberCount + 1} members`)
   if (current.role === 'owner' && current.shareToken) parts.push('link on')
+  if (current.hasWebhooks) parts.push('posts to webhook')
   return parts.join(' · ')
 })
 

@@ -21,6 +21,7 @@ const ContentSettings = defineAsyncComponent(() => import('@/components/contentS
 const AccountSettings = defineAsyncComponent(() => import('@/components/accountSettings.vue'))
 const PrivacySettings = defineAsyncComponent(() => import('@/components/privacySettings.vue'))
 const BoardSettings = defineAsyncComponent(() => import('@/components/boardSettings.vue'))
+const WebhookSettings = defineAsyncComponent(() => import('@/components/webhookSettings.vue'))
 const OfflineSettings = defineAsyncComponent(() => import('@/components/offlineSettings.vue'))
 const ControlsSettings = defineAsyncComponent(() => import('@/components/controlsSettings.vue'))
 
@@ -135,6 +136,44 @@ function animateKey(icon: SVGSVGElement) {
   icon.querySelector('.key-light')?.animate({ opacity: [0, 1, 0] }, { delay: 960, duration: 620 })
 }
 
+function animateWebhooks(icon: SVGSVGElement) {
+  // Copland OS core pulses a signal outward through the flanking arcs and
+  // pings the three satellite nodes in a clockwise Wired relay.
+  icon.querySelector('.core')?.animate([
+    { transform: 'scale(1)', easing: 'ease-in' },
+    { transform: 'scale(0.55)', offset: .18, easing: 'ease-out' },
+    { transform: 'scale(1.38)', offset: .45, easing: 'ease-in-out' },
+    { transform: 'scale(1)' }
+  ], { duration: 540 })
+
+  icon.querySelector('.pulse')?.animate([
+    { transform: 'scale(0.9)', opacity: 0, strokeWidth: 1.5, easing: 'ease-out' },
+    { transform: 'scale(1.6)', opacity: .75, strokeWidth: 1.1, offset: .22, easing: 'ease-out' },
+    { transform: 'scale(4.6)', opacity: 0, strokeWidth: 0.35 }
+  ], { delay: 90, duration: 760 })
+
+  const flare = (dx: number) => [
+    { transform: 'translateX(0)', easing: 'ease-out' },
+    { transform: `translateX(${dx}px)`, offset: .38, easing: 'ease-in-out' },
+    { transform: 'translateX(0)' }
+  ]
+  icon.querySelector('.eye-left')?.animate(flare(-1.45), { delay: 140, duration: 560 })
+  icon.querySelector('.eye-right')?.animate(flare(1.45), { delay: 140, duration: 560 })
+
+  const nodes: [string, string, number][] = [
+    ['.node-top', 'translateY(-1.25px)', 220],
+    ['.node-right', 'translate(1.1px, 0.65px)', 350],
+    ['.node-left', 'translate(-1.1px, 0.65px)', 480]
+  ]
+  for (const [selector, shift, delay] of nodes) {
+    icon.querySelector(selector)?.animate([
+      { transform: 'translate(0, 0) scale(1)', easing: 'ease-out' },
+      { transform: `${shift} scale(1.65)`, offset: .4, easing: 'ease-in-out' },
+      { transform: 'translate(0, 0) scale(1)' }
+    ], { delay, duration: 480 })
+  }
+}
+
 function animatePreference(event: MouseEvent) {
   if (compact.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   const icon = (event.currentTarget as HTMLElement).querySelector('svg')
@@ -147,9 +186,11 @@ function animatePreference(event: MouseEvent) {
   const ball = icon.querySelector('.ball')
   const face = icon.classList.contains('privacy')
   const key = icon.classList.contains('account-key')
-  if (!grip && !profile && !scan && !steam && !cards && !ball && !face && !key) return
+  const copland = icon.classList.contains('copland')
+  if (!grip && !profile && !scan && !steam && !cards && !ball && !face && !key && !copland) return
   icon.getAnimations({ subtree: true }).forEach(animation => animation.cancel())
   if (key) animateKey(icon)
+  else if (copland) animateWebhooks(icon)
   else if (face) animatePrivacy(icon)
   else if (ball) animateCapture(ball)
   else if (cards) cycleCards(icon)
@@ -276,6 +317,16 @@ watch(selected, () => {
           </g>
           <use class="front-card" href="#school-id" />
         </svg>
+        <svg v-else-if="item.hash === '#webhooks'" class="icon copland" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <use href="#webhooks-base" />
+          <circle class="pulse" cx="12" cy="10" r="2" stroke="currentColor" stroke-width="1.5" opacity="0" />
+          <use class="core" href="#webhooks-center" />
+          <use class="eye-left" href="#webhooks-eye-left" />
+          <use class="eye-right" href="#webhooks-eye-right" />
+          <use class="node-top" href="#webhooks-top" />
+          <use class="node-right" href="#webhooks-right" />
+          <use class="node-left" href="#webhooks-left" />
+        </svg>
         <svg v-else-if="item.hash === '#offline'" class="icon capture" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <g class="ball">
             <use href="#icon-preferences-data" />
@@ -308,6 +359,7 @@ watch(selected, () => {
       <AccountSettings v-else-if="current.hash === '#account'" />
       <PrivacySettings v-else-if="current.hash === '#privacy'" />
       <BoardSettings v-else-if="current.hash === '#boards'" />
+      <WebhookSettings v-else-if="current.hash === '#webhooks'" />
       <OfflineSettings v-else-if="current.hash === '#offline'" />
     </div>
   </article>
@@ -341,7 +393,11 @@ nav {
 .icon { width: 1.4rem; height: 1.4rem; }
 .fresh-steam { stroke-width: 1.5; transform-origin: 22px 22px; }
 .smile { transform-origin: 10.5px 14.3px; }
-.cards, .capture, .privacy, .account-key { overflow: visible; }
+.cards, .capture, .privacy, .account-key, .copland { overflow: visible; }
+.copland .core, .copland .pulse { transform-origin: 12px 10px; }
+.copland .node-top { transform-origin: 12px 2px; }
+.copland .node-right { transform-origin: 22px 15.5px; }
+.copland .node-left { transform-origin: 2px 15.5px; }
 .ball { transform-origin: 12px 12px; }
 .back-card { transform: translate(0, 4px) rotate(15deg); }
 .front-card, .back-card { transform-origin: 12px 10px; }

@@ -557,7 +557,6 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
   letter-spacing: .06em;
   font-weight: 650;
   color: hsl(var(--text-muted));
-  text-transform: uppercase;
 }
 h3.day { margin: var(--space-4) 0 var(--space-2) var(--space-3); }
 h3.day:first-child { margin-top: 0; }

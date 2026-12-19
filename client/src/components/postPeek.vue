@@ -321,8 +321,6 @@ useEventListener(window, 'resize', follow, { passive: true })
   color: hsl(var(--chip));
   font-size: var(--type-label);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .peek-rating.rating-sensitive { --chip: var(--rating-sensitive); }
 .peek-rating.rating-questionable { --chip: var(--rating-questionable); }

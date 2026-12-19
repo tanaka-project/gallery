@@ -153,7 +153,6 @@ async function submit() {
 
 .vault-unlock::backdrop {
   background: hsl(var(--compl-background) / 55%);
-  backdrop-filter: blur(6px);
 }
 
 .vault-unlock h2 {

@@ -60,7 +60,7 @@ One family, Sora (variable, 400–800). Nine roles:
 | control-m | 0.8rem / 700 | size-m controls, chips, segmented |
 | control-s | 0.75rem / 700 | size-s and xs controls, tooltips |
 | meta | 0.8rem / 600, muted | secondary text, help, counts |
-| label | 0.7rem / 700, uppercase, 0.06em | small group labels |
+| label | 0.7rem / 700 | small group labels |
 
 - **R** Every text takes a role through its token (`--type-display` to
   `--type-label`, and `--type-field`). Glyph sizes follow the control
@@ -72,8 +72,8 @@ One family, Sora (variable, 400–800). Nine roles:
   tiny numbers inside the gallery appearance pill's shape glyphs.
 - **R** Field text is 1rem, the one deviation from body: an iPhone zooms in
   on a focused field below 16px.
-- **R** No `text-transform` outside the label role. Labels are written in
-  sentence case in the source, not capitalized from values.
+- **R** No `text-transform` anywhere. Labels are written in
+  sentence case in the source, never uppercased.
 
 ### Spacing
 
@@ -236,7 +236,8 @@ One family, Sora (variable, 400–800). Nine roles:
   grows them from 0.5 on the pop spring (about 1.1s to rest, a 7% swell at
   200ms) while they fade in over 400ms (easeOutExpo); `springLeave` shrinks
   them back to 0.5 and fades them over 200ms, easing in. Reduced motion
-  keeps the fade. A popover runs `springEnter` from its `toggle` event,
+  keeps the fade. Modal backdrops dim the page without blur (the glass surface
+  carries the blur) and fade in and out with the modal. A popover runs `springEnter` from its `toggle` event,
   hidden from `beforetoggle` until then, so it is laid out when it grows,
   and leaves through `popoverLeave` from `beforetoggle`: an inert copy in
   the top layer plays the exit. Never draw a popover's exit in CSS
@@ -250,6 +251,9 @@ One family, Sora (variable, 400–800). Nine roles:
   fallback). It leaves toward the same point. A sheet from the bottom edge
   slides instead.
 
+- **R** Size changes of containers that grow or shrink in place (tabbed
+  modals, disclosures, expanding panels) glide smoothly over `--dur-glide`
+  with `--ease-out-soft` (`v-glide-size`); reduced motion snaps.
 - **R** Transitions use these tokens, never literal durations or curves.
   Choreographed effects (keyframe animations, staged reveals with delays)
   keep their own timing and are named exceptions below; a delay may be
@@ -309,9 +313,14 @@ Which control fits which job. All are **D** unless marked **R**.
   clusters of quiet ones form a button group.
 - **Toggle.** A button with `aria-pressed`: one thing on or off. A chip
   that toggles is a filter toggle chip instead (below).
-- **Segmented selector.** One of several, side by side, with text labels:
-  choosing between views or sections (search sections, settings tabs,
-  control types, viewer panels). Sliding thumb, arrow keys.
+- **Segmented selector.** One of several, side by side, with text labels.
+  Sliding thumb, arrow keys. Its width carries its role:
+  - full-width (or centred in a header) without a field label: choosing
+    between views or sections (Recents, modal tabs, search sections, viewer
+    panels);
+  - compact, content-sized, inline opposite its label in a row: choosing a
+    value (like a multi-state switch with visible labels). Never stretch a
+    value segmented to full width under a tab bar.
 - **State switch** (`StateSwitch`, `components/stateSwitch.vue`). The state of one thing, where every
   option has an icon: compact icons, and the selected one widens into a
   pill that reveals its label (Original/Square, Off/Blur/On, Details on
@@ -328,6 +337,16 @@ Which control fits which job. All are **D** unless marked **R**.
   are muted, the chosen one ink, and hovering a row shows where the ball
   would go: a small ghost ball glides out of the chosen one to that row. Built
   on real inputs through the label.
+- **Choosing between StateSwitch, Segmented, RadioList and Select** (**D**).
+  - *StateSwitch* when every state has an obvious icon (2–3 states, e.g.
+    On/Off, Off/Blur/On) and compactness matters.
+  - *Segmented* for 2–4 short one-word labels side by side that never crowd or
+    wrap: full-width for view/tab switchers, compact inline opposite a label
+    for a quick mode choice.
+  - *RadioList* when labels are longer than a word, when options benefit from
+    a short description, or inside a form/dialog where another horizontal pill
+    bar would clash with tabs or crowd narrow widths.
+  - *Select* for longer lists of plain words (boards, albums, delay presets).
 - **Checkbox** (the native input, styled in base.css; `.check` is its label). Round, about 1.35rem, on the track fill, sunk (`--sunk`) with a light
   rim so an empty box reads on a dark page; a faint tick fades in on hover.
   Checked fills
@@ -453,6 +472,6 @@ Which control fits which job. All are **D** unless marked **R**.
 | Favorite in post actions | The tile tint and star glow fade in over 460ms after a 140ms lead or a delay set by the selected effect, then fade out over 320ms on removal | keeps the tint behind the turn and lets the sparks finish independently |
 | Floating favorite | The pressed star carries the sunset gradient on the same glass as the unpressed control. Only icon-sized SVG animations play here | keeps the gradient visible over a picture |
 | Recents divergence meter | The desktop link temporarily replaces its icon and label with a centred 96 × 26 SVG readout. Mobile history changes use the same tubes in the Undo bar. Controls kitchen N3 compares both display styles. Orange wire digits use a 1.5 unit stroke, a short afterglow and staggered switching. | The orange discharge and optional glass envelopes identify the Nixie display at menu scale. A local green arc sweeps into the display and an amber trace returns to the microwave. The letters flicker on in a shuffled order. The special reading holds for an extra second. |
-| Effects | navigation activation (Posts turning the pleated hem, Albums inserting a Polaroid under the partly open cover, Pools swapping pictures and crossfading their fills), preference icon activation (Controls winding twice, Interface switching posts behind the profile popout, Post viewer scanning the lens, Content & filters replacing the steam, Board connections cycling school IDs, Data & storage rolling three times and sparkling, Privacy laughing between two image glitches, Account & security lifting the key with two wingbeats), keyframe animations (touch ripple, the favorite star turning, filling and sparkling, sheens, loaders, the stale search pulse, the fresh comment, tile arrival), the spotlight's 500ms fade, the blur reveal of censored pictures and pins, the zoom dial's and stage's choreography | effects, not state changes; their timing is the design |
+| Effects | navigation activation (Posts turning the pleated hem, Albums inserting a Polaroid under the partly open cover, Pools swapping pictures and crossfading their fills), preference icon activation (Controls winding twice, Interface switching posts behind the profile popout, Post viewer scanning the lens, Content & filters replacing the steam, Board connections cycling school IDs, Webhooks pulsing the Copland OS core through its arcs and three nodes, Data & storage rolling three times and sparkling, Privacy laughing between two image glitches, Account & security lifting the key with two wingbeats), keyframe animations (touch ripple, the favorite star turning, filling and sparkling, sheens, loaders, the stale search pulse, the fresh comment, tile arrival), the spotlight's 500ms fade, the blur reveal of censored pictures and pins, the zoom dial's and stage's choreography | effects, not state changes; their timing is the design |
 | Countdown line (`CountdownLine`) | UI that goes away by itself (the Recents Undo bar, the shortcut toast) draws a 2px line in `--primary-light` at 45% along its foot, on the straight part between its round ends, and runs it out linearly over the time left | its duration is the timer's, not a motion token; it says the UI is leaving before it does |
 | Press | the press scale settles in 90ms | feedback has to be immediate, under `--dur-snap` |

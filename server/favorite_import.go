@@ -198,9 +198,22 @@ func importBoardFavorites(r *web.Request) *web.Response {
 				_, err = db.Exec(ctx, `update profile_favorites set favorited_at = ?, favorited_precision = ?
 					where user_id = ? and board = ? and post_id = ?`, at, row.precision, user.ID, key, row.postID)
 			} else {
-				_, err = db.Exec(ctx, `insert into profile_favorites (user_id, board, post_id, favorited_at, favorited_precision)
+				res, execErr := db.Exec(ctx, `insert into profile_favorites (user_id, board, post_id, favorited_at, favorited_precision)
 					values (?, ?, ?, ?, ?) on conflict (user_id, board, post_id) do nothing`, user.ID, key, row.postID, at, row.precision)
-				imported++
+				err = execErr
+				if err == nil {
+					if n, _ := res.RowsAffected(); n > 0 {
+						imported++
+						err = enqueuePersonalWebhooks(ctx, user.ID, webhookEnqueueEvent{
+							Event:     "favorite.added",
+							Origin:    "sync",
+							ActorID:   user.ID,
+							ActorName: user.Name,
+							Board:     key,
+							PostID:    row.postID,
+						})
+					}
+				}
 			}
 			if err != nil {
 				return err

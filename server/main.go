@@ -78,6 +78,7 @@ func newApp(env *config.Env) (*laravel.App, error) {
 				registerProfileBoardRoutes(route)
 				registerFavoriteSearchRoutes(route)
 				registerActivityRoutes(route)
+				registerWebhookRoutes(route)
 			},
 		},
 	})
@@ -183,6 +184,8 @@ func main() {
 	}
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	configureWebhookSiteBase(env)
+	go runWebhookWorker(app.Context(stop))
 	if env.String("TANAKA_PROBE", "") == "1" {
 		go runBoardProbe(stop, env)
 	}
