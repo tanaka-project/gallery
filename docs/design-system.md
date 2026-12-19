@@ -313,9 +313,14 @@ Which control fits which job. All are **D** unless marked **R**.
   clusters of quiet ones form a button group.
 - **Toggle.** A button with `aria-pressed`: one thing on or off. A chip
   that toggles is a filter toggle chip instead (below).
-- **Segmented selector.** One of several, side by side, with text labels:
-  choosing between views or sections (search sections, settings tabs,
-  control types, viewer panels). Sliding thumb, arrow keys.
+- **Segmented selector.** One of several, side by side, with text labels.
+  Sliding thumb, arrow keys. Its width carries its role:
+  - full-width (or centred in a header) without a field label: choosing
+    between views or sections (Recents, modal tabs, search sections, viewer
+    panels);
+  - compact, content-sized, inline opposite its label in a row: choosing a
+    value (like a multi-state switch with visible labels). Never stretch a
+    value segmented to full width under a tab bar.
 - **State switch** (`StateSwitch`, `components/stateSwitch.vue`). The state of one thing, where every
   option has an icon: compact icons, and the selected one widens into a
   pill that reveals its label (Original/Square, Off/Blur/On, Details on

@@ -441,9 +441,9 @@ function backdropClick(event: MouseEvent) {
           This album allows every rating. Set a rating limit in Settings or narrow the ratings below so explicit posts stay out of a public channel.
         </p>
 
-        <div class="field">
-          Format
-          <div v-thumb class="segmented" role="radiogroup" aria-label="Webhook format">
+        <div class="inline-field">
+          <span class="inline-label">Format</span>
+          <div v-thumb class="segmented segmented-s" role="radiogroup" aria-label="Webhook format">
             <button type="button" role="radio" :aria-checked="format === 'discord'" @click="chooseFormat('discord')">Discord</button>
             <button type="button" role="radio" :aria-checked="format === 'json'" @click="chooseFormat('json')">JSON</button>
           </div>
@@ -568,8 +568,8 @@ function backdropClick(event: MouseEvent) {
               </p>
             </div>
 
-            <div class="field">
-              Previews
+            <div class="inline-field">
+              <span class="inline-label">Previews</span>
               <div v-thumb class="segmented segmented-s" role="radiogroup" aria-label="Preview images">
                 <button
                   v-for="opt in previewOptions"
@@ -772,6 +772,21 @@ function backdropClick(event: MouseEvent) {
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.inline-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.inline-label {
+  padding-inline-start: var(--inset-s);
+  color: hsl(var(--text-muted));
+  font-size: var(--type-meta);
+  font-weight: 600;
 }
 
 .group-label {
