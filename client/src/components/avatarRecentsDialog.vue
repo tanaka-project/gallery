@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { nextTick, ref, shallowRef, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { loadActivity } from '@/modules/activity'
 import { albumBoardName, albumItemKey, fetchPosts, ratingCodeFromPost } from '@/modules/albums'
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { mediaReferrer } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
 
@@ -21,11 +22,13 @@ const emit = defineEmits<{
 
 const dialog = ref<HTMLDialogElement>()
 const mounted = ref(false)
+const closing = ref(false)
 const loading = ref(false)
 const error = ref('')
 const candidates = shallowRef<AvatarCandidate[]>([])
 
 let pressedOutside = false
+let closeTimer: ReturnType<typeof setTimeout> | undefined
 const staticImageRe = /\.(jpe?g|png)(?:$|\?)/i
 const allowedRatings = new Set(['g', 's', 'gs'])
 
@@ -90,21 +93,38 @@ function backdropClick(event: MouseEvent) {
 
 watch(() => props.open, async (isOpen) => {
   if (isOpen) {
+    clearTimeout(closeTimer)
+    closing.value = false
     mounted.value = true
     await nextTick()
     if (dialog.value && !dialog.value.open) dialog.value.showModal()
     void loadRecents()
   } else {
-    if (dialog.value?.open) dialog.value.close()
-    mounted.value = false
+    if (dialog.value?.open && !reduceMotion()) {
+      closing.value = true
+      closeTimer = setTimeout(() => {
+        closing.value = false
+        if (dialog.value?.open) dialog.value.close()
+        mounted.value = false
+      }, 170)
+    } else {
+      closing.value = false
+      if (dialog.value?.open) dialog.value.close()
+      mounted.value = false
+    }
   }
 }, { immediate: true })
+
+onBeforeUnmount(() => {
+  clearTimeout(closeTimer)
+})
 </script>
 
 <template>
   <dialog
     ref="dialog"
     class="recents-picker popover glass-rim"
+    :class="{ 'is-closing': closing }"
     aria-label="Choose from recent posts"
     @cancel.prevent="emit('close')"
     @pointerdown="pressedOutside = outside($event)"
@@ -167,16 +187,48 @@ watch(() => props.open, async (isOpen) => {
   color: hsl(var(--neutral-light));
   box-shadow: var(--popout-shadow);
   overflow: hidden;
+  opacity: 0;
+  transform: translateY(8px) scale(0.95);
+  transition:
+    opacity 190ms var(--ease-out-soft),
+    transform 230ms var(--ease-out-soft);
 }
 
 .recents-picker[open] {
   display: flex;
   flex-direction: column;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  .recents-picker[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.95);
+  }
+  .recents-picker[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.recents-picker.is-closing {
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  transition:
+    opacity 150ms ease-in,
+    transform 150ms ease-in;
 }
 
 .recents-picker::backdrop {
   background: hsl(var(--compl-background) / 62%);
   backdrop-filter: blur(8px);
+  opacity: 1;
+  transition: opacity 190ms var(--ease-out-soft);
+}
+
+.recents-picker.is-closing::backdrop {
+  opacity: 0;
+  transition: opacity 150ms ease-in;
 }
 
 .dialog-body {
@@ -260,6 +312,8 @@ watch(() => props.open, async (isOpen) => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .recents-picker,
+  .recents-picker::backdrop,
   .picker-tile {
     transition: none;
   }

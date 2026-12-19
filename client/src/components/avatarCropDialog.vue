@@ -22,6 +22,10 @@ const auth = useAuthStore()
 const dialog = ref<HTMLDialogElement>()
 const stage = ref<HTMLElement>()
 const mounted = ref(false)
+const closing = ref(false)
+const waking = ref(false)
+let closeTimer: ReturnType<typeof setTimeout> | undefined
+let wakeTimer: ReturnType<typeof setTimeout> | undefined
 
 // Active displayed URL starts with imageUrl (usually already cached) and upgrades
 // seamlessly to fullUrl once the original finishes loading.
@@ -578,7 +582,11 @@ function backdropClick(event: MouseEvent) {
 
 watch(() => props.open, async (isOpen) => {
   if (isOpen) {
+    clearTimeout(closeTimer)
+    clearTimeout(wakeTimer)
+    closing.value = false
     mounted.value = true
+    waking.value = !reduceMotion()
     error.value = ''
     loadError.value = ''
     loaded.value = false
@@ -593,8 +601,14 @@ watch(() => props.open, async (isOpen) => {
       resizeObserver.observe(stage.value)
     }
     startFullPreload()
+    if (waking.value) {
+      wakeTimer = setTimeout(() => {
+        waking.value = false
+      }, 360)
+    }
   } else {
-    if (dialog.value?.open) dialog.value.close()
+    clearTimeout(wakeTimer)
+    waking.value = false
     resizeObserver?.disconnect()
     resizeObserver = undefined
     if (fullPreloader) {
@@ -606,7 +620,18 @@ watch(() => props.open, async (isOpen) => {
     glideFrame = 0
     clearTimeout(afTimer)
     clearTimeout(flashTimer)
-    mounted.value = false
+    if (dialog.value?.open && !reduceMotion()) {
+      closing.value = true
+      closeTimer = setTimeout(() => {
+        closing.value = false
+        if (dialog.value?.open) dialog.value.close()
+        mounted.value = false
+      }, 170)
+    } else {
+      closing.value = false
+      if (dialog.value?.open) dialog.value.close()
+      mounted.value = false
+    }
   }
 }, { immediate: true })
 
@@ -615,6 +640,8 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(glideFrame)
   clearTimeout(afTimer)
   clearTimeout(flashTimer)
+  clearTimeout(closeTimer)
+  clearTimeout(wakeTimer)
   if (fullPreloader) {
     fullPreloader.onload = null
     fullPreloader.onerror = null
@@ -626,6 +653,7 @@ onBeforeUnmount(() => {
   <dialog
     ref="dialog"
     class="avatar-crop-dialog popover glass-rim"
+    :class="{ 'is-closing': closing, 'is-waking': waking }"
     aria-label="Frame profile picture"
     @cancel.prevent="!saving && emit('close')"
     @pointerdown="pressedOutside = outside($event)"
@@ -950,16 +978,91 @@ onBeforeUnmount(() => {
   color: hsl(var(--neutral-light));
   box-shadow: var(--popout-shadow);
   overflow: hidden;
+  opacity: 0;
+  transform: translateY(8px) scale(0.95);
+  transition:
+    opacity 190ms var(--ease-out-soft),
+    transform 230ms var(--ease-out-soft);
 }
 
 .avatar-crop-dialog[open] {
   display: flex;
   flex-direction: column;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  .avatar-crop-dialog[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.95);
+  }
+  .avatar-crop-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.avatar-crop-dialog.is-closing {
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  transition:
+    opacity 150ms ease-in,
+    transform 150ms ease-in;
 }
 
 .avatar-crop-dialog::backdrop {
   background: hsl(var(--compl-background) / 62%);
   backdrop-filter: blur(8px);
+  opacity: 1;
+  transition: opacity 190ms var(--ease-out-soft);
+}
+
+.avatar-crop-dialog.is-closing::backdrop {
+  opacity: 0;
+  transition: opacity 150ms ease-in;
+}
+
+/* Viewfinder HUD wake-up on open (ZoomDial-style lens power-on) */
+.is-waking .vf-lit {
+  transform-origin: 150px 150px;
+  animation: vf-ring-wake 300ms var(--ease-out-soft) 50ms both;
+}
+
+.is-waking .vf-parallax-glow {
+  transform-origin: 150px 150px;
+  animation: vf-brackets-wake 280ms var(--ease-out-soft) 75ms both;
+}
+
+.is-waking .vf-hud,
+.is-waking .lens-svg {
+  animation: vf-hud-wake 240ms var(--ease-out-soft) 95ms both;
+}
+
+@keyframes vf-ring-wake {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+  to {
+    opacity: 0.86;
+    transform: scale(1);
+  }
+}
+
+@keyframes vf-brackets-wake {
+  from {
+    opacity: 0;
+    transform: scale(1.09);
+  }
+  to {
+    opacity: 0.86;
+    transform: scale(1);
+  }
+}
+
+@keyframes vf-hud-wake {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .dialog-body {
@@ -1490,6 +1593,8 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .avatar-crop-dialog,
+  .avatar-crop-dialog::backdrop,
   .crop-image,
   .vf-frosted-surround,
   .vf-parallax-plane,
@@ -1503,6 +1608,10 @@ onBeforeUnmount(() => {
     transition: none;
   }
 
+  .is-waking .vf-lit,
+  .is-waking .vf-parallax-glow,
+  .is-waking .vf-hud,
+  .is-waking .lens-svg,
   .vf-flash-group.is-snapping .vf-shutter-flash,
   .vf-flash-group.is-snapping .vf-shutter-ring {
     animation: none;

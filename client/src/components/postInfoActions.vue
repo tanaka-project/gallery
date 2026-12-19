@@ -39,6 +39,7 @@ function isAvailable(id: ActionId) {
 
 const primaryIds = computed(() => props.ids.filter(isAvailable))
 const extraIds = computed(() => (props.preview ? [] : (props.overflowIds ?? []).filter(isAvailable)))
+const extraSet = computed(() => new Set(extraIds.value))
 const shownIds = computed(() => (expanded.value ? [...primaryIds.value, ...extraIds.value] : primaryIds.value))
 
 type AlbumControl = { openPicker: () => Promise<void>; addToIndex: (number: number) => Promise<void> }
@@ -55,10 +56,10 @@ defineExpose({
 </script>
 
 <template>
-  <div class="post-actions-wrap">
+  <div v-glide-size class="post-actions-wrap">
     <div class="post-actions tile-grid" data-spotlight>
       <template v-for="action in shownIds" :key="action">
-        <button v-if="action === 'share'" type="button" class="tile-action" data-tip="Share" data-shortcut="post-link" :aria-keyshortcuts="ariaKeys('post-link')" @click="$emit('share')"><img :src="shareIcon" alt=""> Share</button>
+        <button v-if="action === 'share'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Share" data-shortcut="post-link" :aria-keyshortcuts="ariaKeys('post-link')" @click="$emit('share')"><img :src="shareIcon" alt=""> Share</button>
         <template v-else-if="action === 'album'">
           <AddToAlbum
             v-if="auth.user && !preview"
@@ -68,9 +69,9 @@ defineExpose({
             :post-id="postId"
             visual
           />
-          <RouterLink v-else :to="signIn" class="tile-action" data-tip="Sign in to add to album" data-shortcut="post-album"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
+          <RouterLink v-else :to="signIn" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Sign in to add to album" data-shortcut="post-album"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
         </template>
-        <div v-else-if="action === 'favorite'" class="favorite-dock">
+        <div v-else-if="action === 'favorite'" class="favorite-dock" :class="{ 'is-overflow-tile': extraSet.has(action) }">
           <ProfileFavorite
             v-if="auth.user && !preview"
             :ref="(control) => { favoriteControl = (control ?? undefined) as unknown as FavoriteControl | undefined }"
@@ -84,9 +85,9 @@ defineExpose({
             <FavoriteStar /><span>Favorite</span>
           </RouterLink>
         </div>
-        <button v-else-if="action === 'copy-image'" type="button" class="tile-action" data-tip="Copy image" data-shortcut="post-copy" :aria-keyshortcuts="ariaKeys('post-copy')" @click="$emit('copy-image')"><img :src="copyImageIcon" alt=""> Copy image</button>
-        <button v-else-if="action === 'copy-link'" type="button" class="tile-action" @click="$emit('copy-link')"><img :src="copyLinkIcon" alt=""> Copy link</button>
-        <button v-else-if="action === 'avatar'" type="button" class="tile-action" data-tip="Use as profile picture" @click="$emit('set-avatar')">
+        <button v-else-if="action === 'copy-image'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Copy image" data-shortcut="post-copy" :aria-keyshortcuts="ariaKeys('post-copy')" @click="$emit('copy-image')"><img :src="copyImageIcon" alt=""> Copy image</button>
+        <button v-else-if="action === 'copy-link'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" @click="$emit('copy-link')"><img :src="copyLinkIcon" alt=""> Copy link</button>
+        <button v-else-if="action === 'avatar'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Use as profile picture" @click="$emit('set-avatar')">
           <svg class="tile-svg" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="9" />
             <circle cx="12" cy="9.5" r="2.75" />
@@ -186,5 +187,25 @@ a { color: inherit; }
   stroke-width: 2.1;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.is-overflow-tile {
+  animation: overflow-tile-in 200ms var(--ease-out-soft) both;
+}
+
+@keyframes overflow-tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-overflow-tile {
+    animation: none;
+  }
 }
 </style>
