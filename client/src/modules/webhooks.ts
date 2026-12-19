@@ -1,7 +1,7 @@
 import { tanakaRequest } from '@/modules/tanakaApi'
 import type { SearchRating } from '@/modules/searchQuery'
 
-export const webhooksApi = '/tanaka-api/webhooks'
+export const webhooksApi = '/webhooks'
 
 export type WebhookFormat = 'discord' | 'json'
 export type WebhookPreviewMode = 'off' | 'general' | 'all'

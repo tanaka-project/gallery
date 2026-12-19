@@ -715,18 +715,37 @@ function backdropClick(event: MouseEvent) {
 
 <style scoped>
 .webhook-dialog {
+  box-sizing: border-box;
   width: min(34rem, calc(100vw - 2rem));
-  max-height: min(86vh, 48rem);
-  overflow-y: auto;
+  max-height: calc(100dvh - 3rem);
   padding: 0;
-  border: none;
-  color: var(--neutral-light);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
+  color: hsl(var(--neutral-light));
+  box-shadow: var(--popout-shadow);
+  overflow: hidden;
+}
+
+.webhook-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.webhook-dialog::backdrop {
+  background: hsl(var(--compl-background) / 55%);
+  backdrop-filter: blur(6px);
 }
 
 .dialog-body {
   display: grid;
   gap: var(--space-4);
   padding: var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
 }
 
 .dialog-header {
@@ -738,7 +757,8 @@ function backdropClick(event: MouseEvent) {
 
 .dialog-title {
   margin: 0;
-  font: var(--type-title);
+  font-size: var(--type-title);
+  font-weight: 800;
 }
 
 .section-stack {
@@ -755,10 +775,13 @@ function backdropClick(event: MouseEvent) {
 }
 
 .group-label {
-  font: var(--type-label);
-  color: var(--text-muted);
-  text-transform: uppercase;
+  margin: 0;
   padding-inline-start: var(--inset-s);
+  color: hsl(var(--text-muted));
+  font-size: var(--type-label);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .chip-row {
@@ -778,12 +801,18 @@ function backdropClick(event: MouseEvent) {
   padding: var(--space-4);
   border-radius: var(--radius-m);
   background: var(--fill-track);
+  box-shadow: var(--sunk);
 }
 
 .scope-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-2);
+}
+
+.scope-grid .select,
+.delay-row .select {
+  width: 100%;
 }
 
 .delay-row {
@@ -794,6 +823,7 @@ function backdropClick(event: MouseEvent) {
 
 .delay-custom {
   width: 6.5rem;
+  flex-shrink: 0;
 }
 
 .secret-box {
@@ -802,11 +832,13 @@ function backdropClick(event: MouseEvent) {
   padding: var(--space-3);
   border-radius: var(--radius-m);
   background: var(--fill-track);
+  box-shadow: var(--sunk);
 }
 
 .secret-title {
   margin: 0;
-  font: var(--type-control-m);
+  font-size: var(--type-control-m);
+  font-weight: 700;
 }
 
 .secret-value {
@@ -835,16 +867,18 @@ function backdropClick(event: MouseEvent) {
   padding-top: var(--space-2);
 }
 
-.meta {
+.meta,
+.hint,
+.row-meta {
   margin: 0;
-  font: var(--type-meta);
-  color: var(--text-muted);
+  color: hsl(var(--text-muted));
+  font-size: var(--type-meta);
+  font-weight: 600;
 }
 
-.hint {
-  margin: 0;
-  font: var(--type-meta);
-  color: var(--text-muted);
+.field-group > .hint,
+.meta {
+  padding-inline-start: var(--inset-s);
 }
 
 .delivery-row {
@@ -852,6 +886,7 @@ function backdropClick(event: MouseEvent) {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  padding-inline: var(--space-3);
 }
 
 .row-text {
@@ -860,15 +895,14 @@ function backdropClick(event: MouseEvent) {
 }
 
 .row-title {
-  font: var(--type-control-m);
+  font-size: var(--type-control-l);
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .row-meta {
-  font: var(--type-meta);
-  color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -876,11 +910,24 @@ function backdropClick(event: MouseEvent) {
 
 .delivery-status {
   flex-shrink: 0;
-  font: var(--type-control-s);
-  color: var(--text-muted);
+  font-size: var(--type-control-s);
+  font-weight: 700;
+  color: hsl(var(--text-muted));
 }
 
 .delivery-status.status-failed {
-  color: var(--danger);
+  color: hsl(var(--danger));
+}
+
+@media (max-width: 600px) {
+  .webhook-dialog {
+    width: calc(100vw - 1rem);
+  }
+  .dialog-body {
+    padding: var(--space-4);
+  }
+  .scope-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

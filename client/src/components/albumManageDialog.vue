@@ -893,8 +893,8 @@ function backdropClick(event: MouseEvent) {
 }
 
 .row-error {
-  font: var(--type-meta);
-  color: var(--danger);
+  font-size: var(--type-meta);
+  color: hsl(var(--danger));
 }
 
 .is-disabled {

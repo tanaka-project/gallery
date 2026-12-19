@@ -58,6 +58,11 @@ function openEdit(hook: WebhookItem) {
   editorOpen.value = true
 }
 
+function hookHelp(hook: WebhookItem): string {
+  const base = `${webhookSummary(hook)} · ${hook.urlHint}`
+  return !hook.enabled && hook.disabledReason ? `${base} — ${hook.disabledReason}` : base
+}
+
 async function toggleEnabled(hook: WebhookItem, next: boolean) {
   if (togglingId.value !== null || blocked.value) return
   togglingId.value = hook.id
@@ -102,76 +107,76 @@ function onDeleted(id: number) {
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
 
       <PreferencePanel title="Personal webhooks">
-        <div class="panel-actions">
+        <SettingRow
+          v-for="hook in personalHooks"
+          :key="hook.id"
+          :name="`webhook-${hook.id}`"
+          :label="hook.name"
+          :help="hookHelp(hook)"
+        >
+          <div class="hook-actions">
+            <StateSwitch
+              :model-value="hook.enabled"
+              :options="toggleOptions"
+              :label="`Enable ${hook.name}`"
+              size="s"
+              :class="{ 'is-disabled': Boolean(blocked) || togglingId === hook.id }"
+              @update:model-value="(value: boolean) => toggleEnabled(hook, value)"
+            />
+            <button
+              type="button"
+              class="button button-m button-quiet"
+              :disabled="Boolean(blocked)"
+              @click="openEdit(hook)"
+            >
+              Edit
+            </button>
+          </div>
+        </SettingRow>
+
+        <SettingRow
+          name="webhook-add"
+          :label="personalHooks.length ? 'Another webhook' : 'Personal webhook'"
+          :help="loading && !hooks.length ? 'Loading…' : (personalHooks.length ? undefined : 'Send favorites or album changes to Discord or a JSON endpoint.')"
+        >
           <button
             type="button"
-            class="button button-primary button-m"
+            class="button button-m"
             :disabled="Boolean(blocked)"
             @click="openNew"
           >
             New webhook
           </button>
-        </div>
-
-        <p v-if="loading && !hooks.length" class="meta">Loading…</p>
-        <ul v-else-if="personalHooks.length" class="list" data-spotlight aria-label="Personal webhooks">
-          <li v-for="hook in personalHooks" :key="hook.id" class="list-row hook-row">
-            <div class="row-text">
-              <span class="row-title">{{ hook.name }}</span>
-              <span class="row-meta">{{ webhookSummary(hook) }} · {{ hook.urlHint }}</span>
-              <span v-if="!hook.enabled && hook.disabledReason" class="row-error">{{ hook.disabledReason }}</span>
-            </div>
-            <div class="row-controls">
-              <StateSwitch
-                :model-value="hook.enabled"
-                :options="toggleOptions"
-                :label="`Enable ${hook.name}`"
-                size="s"
-                :class="{ 'is-disabled': Boolean(blocked) || togglingId === hook.id }"
-                @update:model-value="(value: boolean) => toggleEnabled(hook, value)"
-              />
-              <button
-                type="button"
-                class="button button-s"
-                :disabled="Boolean(blocked)"
-                @click="openEdit(hook)"
-              >
-                Edit
-              </button>
-            </div>
-          </li>
-        </ul>
-        <p v-else class="meta">No personal webhooks yet.</p>
+        </SettingRow>
       </PreferencePanel>
 
       <PreferencePanel v-if="albumHooks.length" title="Album webhooks">
-        <ul class="list" data-spotlight aria-label="Album webhooks">
-          <li v-for="hook in albumHooks" :key="hook.id" class="list-row hook-row">
-            <div class="row-text">
-              <span class="row-title">{{ hook.name }}</span>
-              <span class="row-meta">{{ webhookSummary(hook) }} · {{ hook.urlHint }}</span>
-              <span v-if="!hook.enabled && hook.disabledReason" class="row-error">{{ hook.disabledReason }}</span>
-            </div>
-            <div class="row-controls">
-              <StateSwitch
-                :model-value="hook.enabled"
-                :options="toggleOptions"
-                :label="`Enable ${hook.name}`"
-                size="s"
-                :class="{ 'is-disabled': Boolean(blocked) || togglingId === hook.id }"
-                @update:model-value="(value: boolean) => toggleEnabled(hook, value)"
-              />
-              <button
-                type="button"
-                class="button button-s"
-                :disabled="Boolean(blocked)"
-                @click="openEdit(hook)"
-              >
-                Edit
-              </button>
-            </div>
-          </li>
-        </ul>
+        <SettingRow
+          v-for="hook in albumHooks"
+          :key="hook.id"
+          :name="`webhook-${hook.id}`"
+          :label="hook.name"
+          :help="hookHelp(hook)"
+        >
+          <div class="hook-actions">
+            <StateSwitch
+              :model-value="hook.enabled"
+              :options="toggleOptions"
+              :label="`Enable ${hook.name}`"
+              size="s"
+              :class="{ 'is-disabled': Boolean(blocked) || togglingId === hook.id }"
+              @update:model-value="(value: boolean) => toggleEnabled(hook, value)"
+            />
+            <button
+              type="button"
+              class="button button-m button-quiet"
+              :disabled="Boolean(blocked)"
+              @click="openEdit(hook)"
+            >
+              Edit
+            </button>
+          </div>
+        </SettingRow>
       </PreferencePanel>
 
       <WebhookEditorDialog
@@ -186,54 +191,14 @@ function onDeleted(id: number) {
 </template>
 
 <style scoped>
-.panel-actions {
-  display: flex;
-  justify-content: flex-start;
-  margin-bottom: var(--space-3);
-}
-
-.hook-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.row-text {
-  display: grid;
-  min-width: 0;
-}
-
-.row-title {
-  font: var(--type-control-m);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.row-meta {
-  font: var(--type-meta);
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.row-error {
-  font: var(--type-meta);
-  color: var(--danger);
-}
-
-.row-controls {
+.hook-actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  flex-shrink: 0;
 }
 
-.meta {
-  margin: 0;
-  font: var(--type-meta);
-  color: var(--text-muted);
+.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
 }
 </style>
