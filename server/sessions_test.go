@@ -129,10 +129,8 @@ func TestSignOutOtherDevices(t *testing.T) {
 	// A session restored from a remember cookie has no recent proof, so
 	// signing devices out asks for the password first.
 	device(false)
-	for _, action := range []struct{ method, path string }{{"POST", "/export"}, {"DELETE", "/data/0"}} {
-		if call(keeper, action.method, accountPrefix+action.path, "", http.StatusForbidden)["reauthenticate"] != true {
-			t.Fatal("account data requires recent authentication")
-		}
+	if call(keeper, "POST", accountPrefix+"/export", "", http.StatusForbidden)["reauthenticate"] != true {
+		t.Fatal("export requires recent authentication")
 	}
 	if refused := call(keeper, "DELETE", accountPrefix+"/sessions/others", "", http.StatusForbidden); refused["reauthenticate"] != true {
 		t.Fatalf("the refusal does not ask to reauthenticate: %v", refused)

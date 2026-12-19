@@ -65,6 +65,7 @@ func registerPasskeyRoutes(route *routing.Router) {
 	signIn.Post("/login", passkeyLogin)
 	confirm := passkeys.Middleware(middleware.ThrottlePerMinute(20).WithBucket("passkey-confirm"))
 	confirm.Post("/confirm/options", passkeyConfirmOptions)
+	confirm.Post("/delete/options", func(r *web.Request) *web.Response { return assertionOptions(r, "delete") })
 	confirm.Post("/confirm", passkeyConfirm)
 	passkeys.Middleware(recentAuth).Patch("/{passkey}", renamePasskey)
 	passkeys.Middleware(recentAuth).Delete("/{passkey}", removePasskey)
@@ -382,6 +383,10 @@ func passkeyLogin(r *web.Request) *web.Response {
 }
 
 func passkeyConfirmOptions(r *web.Request) *web.Response {
+	return assertionOptions(r, "confirm")
+}
+
+func assertionOptions(r *web.Request, purpose string) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
 		return loginRequired()
@@ -401,18 +406,26 @@ func passkeyConfirmOptions(r *web.Request) *web.Response {
 		webauthn.WithLoginOrigin(origin),
 		webauthn.WithUserVerification(protocol.VerificationRequired),
 	)
-	if err != nil || beginCeremony(r, "confirm", session) != nil {
+	if err != nil || beginCeremony(r, purpose, session) != nil {
 		return passkeyProblem()
 	}
 	return web.JSON(assertion)
 }
 
 func passkeyConfirm(r *web.Request) *web.Response {
+	if failure := verifyAccountPasskey(r, "confirm"); failure != nil {
+		return failure
+	}
+	markConfirmed(r)
+	return web.JSON(map[string]bool{"confirmed": true})
+}
+
+func verifyAccountPasskey(r *web.Request, purpose string) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
 		return loginRequired()
 	}
-	session, ok := takeCeremony(r, "confirm")
+	session, ok := takeCeremony(r, purpose)
 	if !ok {
 		return problem(http.StatusBadRequest, "The passkey request expired. Try again.")
 	}
@@ -432,8 +445,7 @@ func passkeyConfirm(r *web.Request) *web.Response {
 	if err != nil || !recordPasskeyUse(r.Context(), user.ID, credential) {
 		return problem(http.StatusUnauthorized, "The passkey could not be verified. Try again.")
 	}
-	markConfirmed(r)
-	return web.JSON(map[string]bool{"confirmed": true})
+	return nil
 }
 
 // recordPasskeyUse saves the new sign count and flags. A count that went

@@ -282,6 +282,23 @@ async function assert<T>(
   body: () => Record<string, unknown>,
   request: { mediation?: CredentialMediationRequirement; signal?: AbortSignal } = {}
 ): Promise<{ result: T; credential: string; output?: BufferSource } | undefined> {
+  const selection = await pickAssertion(kind, request)
+  if (!selection) return undefined
+  const { publicKey, picked } = selection
+  const credential = picked.json
+  try {
+    const result = await tanakaRequest<T>(`${passkeysPath}/${kind}`, 'POST', { ...body(), credential }, useAuthStore().csrfToken)
+    return { result, credential: credential.id, output: picked.output }
+  } catch (reason) {
+    if ((reason as { status?: number }).status === 404 && kind === 'login') await forgetUnknown(publicKey.rpId, credential.id)
+    throw reason
+  }
+}
+
+async function pickAssertion(
+  kind: 'login' | 'confirm' | 'delete',
+  request: { mediation?: CredentialMediationRequirement; signal?: AbortSignal } = {}
+) {
   const passkeys = api()
   if (!passkeys) throw new Error('This browser cannot use passkeys.')
   const token = await csrf()
@@ -295,14 +312,12 @@ async function assert<T>(
     if (wasCancelled(reason)) return undefined
     throw browserProblem(reason)
   }
-  const credential = picked.json
-  try {
-    const result = await tanakaRequest<T>(`${passkeysPath}/${kind}`, 'POST', { ...body(), credential }, useAuthStore().csrfToken)
-    return { result, credential: credential.id, output: picked.output }
-  } catch (reason) {
-    if ((reason as { status?: number }).status === 404 && kind === 'login') await forgetUnknown(publicKey.rpId, credential.id)
-    throw reason
-  }
+  return { publicKey, picked }
+}
+
+export async function deletionCredential() {
+  const selection = await pickAssertion('delete')
+  return selection?.picked.json
 }
 
 /** Opens the vault with a passkey's PRF output, when that passkey has a wrap. */

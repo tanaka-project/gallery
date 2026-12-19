@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { springEnter } from '@/modules/motion'
 import { unlockRequest, vaultHasPassword } from '@/modules/vault'
 import { confirmRequest } from '@/modules/confirmIdentity'
-import { canUsePasskeys, confirmWithPasskey, listPasskeys, unlockWithPasskey } from '@/modules/passkeys'
+import { canUsePasskeys, confirmWithPasskey, deletionCredential, listPasskeys, unlockWithPasskey } from '@/modules/passkeys'
 import { useAuthStore } from '@/stores/auth'
 
 // One dialog asks for the Tanaka password for both reasons: to unlock board
@@ -23,11 +23,19 @@ const withPassword = computed(() => mode.value === 'confirm' ? auth.user?.hasPas
 // A confirmation accepts any of the account's passkeys; unlocking, one that
 // has a vault wrap.
 const passkey = ref(false)
+const deleteUser = computed(() => mode.value === 'confirm' ? confirmRequest.value?.deleteUser : undefined)
 
 async function offerPasskey(next: 'unlock' | 'confirm') {
   passkey.value = false
   if (next === 'unlock') vaultPassword.value = await vaultHasPassword().catch(() => false)
-  if (!await canUsePasskeys()) return
+  if (!await canUsePasskeys()) {
+    if (deleteUser.value && !withPassword.value) error.value = 'Open Tanaka in a browser that supports passkeys to delete this account.'
+    return
+  }
+  if (deleteUser.value && !withPassword.value) {
+    passkey.value = true
+    return
+  }
   const passkeys = await listPasskeys().catch(() => [])
   passkey.value = next === 'confirm' ? passkeys.length > 0 : passkeys.some((passkey) => passkey.unlocks)
 }
@@ -51,6 +59,7 @@ watch(unlockRequest, (request) => { if (request) void open('unlock') })
 watch(confirmRequest, (request) => { if (request) void open('confirm') })
 
 function finish(done: boolean) {
+  password.value = ''
   dialog.value?.close()
   const request = mode.value === 'confirm' ? confirmRequest.value : unlockRequest.value
   request?.resolve(done)
@@ -61,7 +70,13 @@ async function usePasskey() {
   error.value = ''
   try {
     if (mode.value === 'confirm') {
-      if (await confirmWithPasskey()) finish(true)
+      const id = deleteUser.value
+      if (id !== undefined) {
+        const credential = await deletionCredential()
+        if (!credential || deleteUser.value !== id) return
+        await auth.deleteAccount(id, { credential })
+        finish(true)
+      } else if (await confirmWithPasskey()) finish(true)
       return
     }
     const opened = await unlockWithPasskey()
@@ -78,7 +93,8 @@ async function submit() {
   pending.value = true
   error.value = ''
   try {
-    if (mode.value === 'confirm') await auth.confirmIdentity(password.value)
+    if (deleteUser.value !== undefined) await auth.deleteAccount(deleteUser.value, { password: password.value })
+    else if (mode.value === 'confirm') await auth.confirmIdentity(password.value)
     else await auth.unlockBoardAccounts(password.value)
     password.value = ''
     finish(true)
@@ -92,15 +108,16 @@ async function submit() {
 </script>
 
 <template>
-  <dialog ref="dialog" class="vault-unlock glass-rim" aria-labelledby="vault-unlock-title" @cancel.prevent="finish(false)">
+  <dialog ref="dialog" class="vault-unlock glass-rim" aria-labelledby="vault-unlock-title" @cancel.prevent="!pending && finish(false)">
     <form class="stack" @submit.prevent="submit">
       <svg class="vault-lock" viewBox="0 0 24 24" aria-hidden="true">
         <rect x="5" y="11" width="14" height="10" rx="2.5" />
         <path d="M8 11V8a4 4 0 0 1 8 0v3" />
       </svg>
       <template v-if="mode === 'confirm'">
-        <h2 id="vault-unlock-title">Confirm it’s you</h2>
-        <p v-if="withPassword">Enter your <strong>Tanaka</strong> password{{ passkey ? ' or use a passkey' : '' }} to continue.</p>
+        <h2 id="vault-unlock-title">{{ deleteUser ? 'Delete account permanently?' : 'Confirm it’s you' }}</h2>
+        <p v-if="deleteUser">Verifying now permanently deletes <strong>{{ auth.user?.email || auth.user?.name }}</strong> and your Tanaka data. This can’t be undone.</p>
+        <p v-else-if="withPassword">Enter your <strong>Tanaka</strong> password{{ passkey ? ' or use a passkey' : '' }} to continue.</p>
         <p v-else>Use one of your passkeys to continue.</p>
       </template>
       <template v-else>
@@ -120,15 +137,15 @@ async function submit() {
       </label>
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
       <div class="vault-actions">
-        <button v-if="passkey && withPassword" type="button" class="button button-quiet vault-passkey" :disabled="pending" @click="usePasskey">
-          Use a passkey
+        <button v-if="passkey && withPassword" type="button" class="button button-quiet vault-passkey" :class="{ 'button-danger': deleteUser }" :disabled="pending" @click="usePasskey">
+          {{ deleteUser ? 'Delete with passkey' : 'Use a passkey' }}
         </button>
         <button type="button" class="button button-quiet" :disabled="pending" @click="finish(false)">Cancel</button>
-        <button v-if="!withPassword && passkey" type="button" class="button button-primary" :disabled="pending" @click="usePasskey">
-          {{ pending ? 'One moment…' : 'Use a passkey' }}
+        <button v-if="!withPassword && passkey" type="button" class="button" :class="deleteUser ? 'button-danger' : 'button-primary'" :disabled="pending" @click="usePasskey">
+          {{ pending ? 'One moment…' : deleteUser ? 'Delete with passkey' : 'Use a passkey' }}
         </button>
-        <button v-if="withPassword" type="submit" class="button button-primary" :disabled="pending">
-          {{ mode === 'confirm' ? (pending ? 'Confirming…' : 'Confirm') : (pending ? 'Unlocking…' : 'Unlock') }}
+        <button v-if="withPassword" type="submit" class="button" :class="deleteUser ? 'button-danger' : 'button-primary'" :disabled="pending">
+          {{ mode === 'confirm' ? (pending ? 'Confirming…' : deleteUser ? 'Delete permanently' : 'Confirm') : (pending ? 'Unlocking…' : 'Unlock') }}
         </button>
       </div>
     </form>

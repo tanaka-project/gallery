@@ -67,7 +67,8 @@ func newApp(env *config.Env) (*laravel.App, error) {
 				accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("login")).Post("/login", loginAccount)
 				accounts.Post("/logout", logoutAccount)
 				accounts.Middleware(recentAuth).Post("/export", exportAccount)
-				accounts.Middleware(recentAuth).Delete("/data/{user}", deleteAccount)
+				accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("confirm-password")).Delete("/data/{user}", deleteAccount)
+				accounts.Middleware(middleware.ThrottlePerMinute(20).WithBucket("passkey-confirm")).Delete("/data/{user}/passkey", deleteAccountPasskey)
 				accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("confirm-password")).Post("/confirm-password", confirmPassword)
 
 				registerSessionRoutes(route)

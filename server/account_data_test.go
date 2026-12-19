@@ -79,7 +79,12 @@ func TestAccountData(t *testing.T) {
 	}
 	path := accountPrefix + "/data/" + fmt.Sprint(archive["profile"].(map[string]any)["id"])
 	call(stranger, "DELETE", path, "", 409)
-	call(owner, "DELETE", path, "", 200)
+	call(owner, "DELETE", path, "", 400)
+	call(owner, "DELETE", path, `{"password":"wrong"}`, 401)
+	proof, _ := json.Marshal(map[string]string{"password": password})
+	call(owner, "POST", accountPrefix+"/confirm-password", string(proof), 200)
+	call(owner, "DELETE", path, "", 400)
+	call(owner, "DELETE", path, string(proof), 200)
 	remaining := call(stranger, "POST", accountPrefix+"/export", "", 200)
 	if len(remaining["albums"].([]any)) != 1 {
 		t.Fatal("unrelated album removed")

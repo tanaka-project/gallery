@@ -5,12 +5,12 @@ import { ref } from 'vue'
 // `reauthenticate`; the VaultUnlock dialog then asks for the password, which
 // also unlocks board accounts, and the work runs again.
 
-export const confirmRequest = ref<{ resolve: (confirmed: boolean) => void }>()
+export const confirmRequest = ref<{ deleteUser?: number; resolve: (confirmed: boolean) => void }>()
 
-export function requestConfirmation() {
+export function requestConfirmation(deleteUser?: number) {
   confirmRequest.value?.resolve(false)
   return new Promise<boolean>((resolve) => {
-    confirmRequest.value = { resolve: (confirmed) => { confirmRequest.value = undefined; resolve(confirmed) } }
+    confirmRequest.value = { deleteUser, resolve: (confirmed) => { confirmRequest.value = undefined; resolve(confirmed) } }
   })
 }
 

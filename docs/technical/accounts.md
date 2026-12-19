@@ -310,7 +310,11 @@ phone on staging; a recovery sign-in that opens board accounts.
 ## Account data and beta contact
 
 Preferences → Account & security uses POST /tanaka-api/account/export and
-DELETE /tanaka-api/account/data/{user}. Both require CSRF and recentAuth.
+DELETE /tanaka-api/account/data/{user} (append /passkey for WebAuthn).
+Both require CSRF. Export accepts recentAuth for ten minutes. Deletion
+always verifies the login password or a user-verified assertion in the
+DELETE request itself. Only /passkeys/delete/options starts a deletion
+ceremony. Sign-in, vault unlock and generic confirmation cannot replace it.
 The path ID must match the session so an old confirmation cannot delete a
 different account. Export uses a single PostgreSQL snapshot of the saved
 library, profile, avatar, connections, history, pins, webhook settings and
@@ -326,7 +330,7 @@ vault key and mirror. Discard pending writes only for the deleted account.
 Other offline devices, cached media, external board accounts and previously
 sent webhooks are outside the server's control.
 
-Run TestAccountData and TestSignOutOtherDevices against a migrated disposable
+Run TestAccountData, TestPasskeys and TestSignOutOtherDevices against a migrated disposable
 PostgreSQL database. Check account isolation, remembered sessions, credential
 exclusion and a stale account ID. On mobile, verify the JSON download and
 Cancel before testing permanent deletion on a disposable account.

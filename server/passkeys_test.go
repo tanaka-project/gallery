@@ -171,4 +171,31 @@ func TestPasskeys(t *testing.T) {
 		t.Fatal("removing a passkey left another device signed in")
 	}
 	signIn(browser(), authenticator, rp, http.StatusNotFound)
+
+	// Re-enroll and require an assertion made specifically for deletion.
+	options, err = virtualwebauthn.ParseAttestationOptions(raw(call(owner, "POST", accountPrefix+"/passkeys/register/options", "", 200)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	authenticator.Options.UserHandle = []byte(options.UserID)
+	credential = virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+	attestation = virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *options)
+	call(owner, "POST", accountPrefix+"/passkeys/register", fmt.Sprintf(`{"credential":%s,"name":"Delete test"}`, attestation), 201)
+	user := call(owner, "GET", accountPrefix, "", 200)["user"].(map[string]any)
+	path := accountPrefix + "/data/" + fmt.Sprint(user["id"]) + "/passkey"
+	for _, purpose := range []string{"confirm", "delete"} {
+		opts, err := virtualwebauthn.ParseAssertionOptions(raw(call(owner, "POST", accountPrefix+"/passkeys/"+purpose+"/options", "", 200)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		answer := virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *opts)
+		status := 400
+		if purpose == "delete" {
+			status = 200
+		}
+		call(owner, "DELETE", path, fmt.Sprintf(`{"credential":%s}`, answer), status)
+	}
+	if signedIn(owner) {
+		t.Fatal("passkey deletion did not sign out")
+	}
 }

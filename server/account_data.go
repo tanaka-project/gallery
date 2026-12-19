@@ -37,9 +37,25 @@ func exportAccount(r *web.Request) *web.Response {
 }
 
 func deleteAccount(r *web.Request) *web.Response {
+	return deleteWithProof(r, verifyAccountPassword)
+}
+
+func deleteAccountPasskey(r *web.Request) *web.Response {
+	return deleteWithProof(r, func(r *web.Request) *web.Response { return verifyAccountPasskey(r, "delete") })
+}
+
+// Verify inside the destructive request. Neither sign-in nor confirmation
+// for another operation authorizes deletion.
+func deleteWithProof(r *web.Request, verify func(*web.Request) *web.Response) *web.Response {
 	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
 	if r.PathValue("user") != strconv.FormatInt(user.ID, 10) {
 		return problem(http.StatusConflict, "Your signed-in account changed. Reload before continuing.")
+	}
+	if failure := verify(r); failure != nil {
+		return failure
 	}
 	type affectedAlbum struct {
 		ID    int64

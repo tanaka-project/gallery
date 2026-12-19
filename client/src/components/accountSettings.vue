@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { withConfirmation } from '@/modules/confirmIdentity'
+import { requestConfirmation, withConfirmation } from '@/modules/confirmIdentity'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { discardAccountWrites } from '@/modules/outbox'
 import DeviceSessions from '@/components/deviceSessions.vue'
@@ -22,8 +22,7 @@ async function run(action: 'export' | 'delete') {
   try {
     if (action === 'delete') {
       if (deleting.value !== id) return
-      await auth.deleteAccount(id)
-      await discardAccountWrites(id)
+      if (await requestConfirmation(id)) await discardAccountWrites(id)
       return
     }
     const archive = await withConfirmation(() =>
@@ -70,7 +69,7 @@ async function run(action: 'export' | 'delete') {
         <SettingRow v-else name="delete" :label="'Permanently delete ' + (auth.user.email || auth.user.name) + '?'"
           help="You’ll lose your Tanaka data, including unsynced changes and every album you own, even for other members. Posts you added to others’ albums stay without your name. Board accounts and their favorites stay intact. This can’t be undone.">
           <button class="button button-m button-quiet" :disabled="busy" @click="deleting = undefined">Cancel</button>
-          <button class="button button-m button-danger" :disabled="busy" @click="run('delete')">Delete permanently</button>
+          <button class="button button-m button-danger" :disabled="busy" @click="run('delete')">Verify to delete…</button>
         </SettingRow>
         <p v-if="error" class="notice notice-error inset" role="alert">{{ error }}</p>
       </PreferencePanel>

@@ -196,6 +196,14 @@ func logoutAccount(r *web.Request) *web.Response {
 // recentAuth). The browser also uses the password to re-derive its vault key
 // after the session was restored without one.
 func confirmPassword(r *web.Request) *web.Response {
+	if failure := verifyAccountPassword(r); failure != nil {
+		return failure
+	}
+	markConfirmed(r)
+	return web.JSON(map[string]bool{"confirmed": true})
+}
+
+func verifyAccountPassword(r *web.Request) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
 		return loginRequired()
@@ -213,6 +221,5 @@ func confirmPassword(r *web.Request) *web.Response {
 	if !hash.Check(input.Password, *user.Password) {
 		return problem(http.StatusUnauthorized, "The password is incorrect.")
 	}
-	markConfirmed(r)
-	return web.JSON(map[string]bool{"confirmed": true})
+	return nil
 }
