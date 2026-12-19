@@ -95,6 +95,8 @@ declare module 'vue' {
     RelationNode: typeof import('./src/components/relationNode.vue')['default']
     RelationRow: typeof import('./src/components/relationRow.vue')['default']
     ReorderHandle: typeof import('./src/components/reorderHandle.vue')['default']
+    RouterLink: typeof import('vue-router')['RouterLink']
+    RouterView: typeof import('vue-router')['RouterView']
     SearchPanel: typeof import('./src/components/searchPanel.vue')['default']
     SettingLink: typeof import('./src/components/settingLink.vue')['default']
     SettingRow: typeof import('./src/components/settingRow.vue')['default']
