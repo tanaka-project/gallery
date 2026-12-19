@@ -306,3 +306,31 @@ authenticator).
 
 **Open.** Passkey sign-up in Safari and Chromium on localhost and on a
 phone on staging; a recovery sign-in that opens board accounts.
+
+## Account data and beta contact
+
+Preferences → Account & security uses POST /tanaka-api/account/export and
+DELETE /tanaka-api/account/data/{user}. Both require CSRF and recentAuth.
+The path ID must match the session so an old confirmation cannot delete a
+different account. Export uses a single PostgreSQL snapshot of the saved
+library, profile, avatar, connections, history, pins, webhook settings and
+devices. Keep the column list explicit and exclude credentials, session
+handles, sharing tokens and webhook destinations. Local caches, unsent
+changes and derived tag indexes are outside the export.
+
+Deletion removes sessions and webhook deliveries naming the actor in the
+same transaction as the user. Foreign keys remove owned data including
+shared albums and clear attribution on contributions to other albums.
+Publish album events only after commit. Sign-out clears the local identity,
+vault key and mirror. Discard pending writes only for the deleted account.
+Other offline devices, cached media, external board accounts and previously
+sent webhooks are outside the server's control.
+
+Run TestAccountData and TestSignOutOtherDevices against a migrated disposable
+PostgreSQL database. Check account isolation, remembered sessions, credential
+exclusion and a stale account ID. On mobile, verify the JSON download and
+Cancel before testing permanent deletion on a disposable account.
+
+Set VITE_FEEDBACK_URL at client build time to a public HTTPS form or mailto
+link. About hides the feedback section when unset. Verify access as a guest
+before releasing the beta.

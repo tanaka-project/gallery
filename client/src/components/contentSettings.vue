@@ -46,12 +46,6 @@ const startRatings = computed({
           label="Reveal on touch and hold" :value="controls.hold === 'preview' && controls.reveal ? 'On' : 'Off'" />
       </div>
     </PreferencePanel>
-    <PreferencePanel title="Filtering" planned>
-      <SettingRow name="blacklist" label="Tag blacklist" help="Hide or blur posts matching any blocked tag across all boards." />
-      <SettingRow name="deleted" label="Deleted posts" help="Hide removed posts or keep a placeholder in results." />
-      <SettingRow name="media" label="Media types" />
-      <SettingRow name="exceptions" label="Board exceptions" help="Override the global filters for individual boards." />
-    </PreferencePanel>
   </section>
 </template>
 

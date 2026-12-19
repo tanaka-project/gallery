@@ -58,9 +58,6 @@ async function startOver() {
     </SettingRow>
     <p v-if="resetError" class="notice notice-error inset" role="alert">{{ resetError }}</p>
   </PreferencePanel>
-  <PreferencePanel title="Automatic locking" planned>
-    <SettingRow name="timeout" label="Auto-lock vault" />
-  </PreferencePanel>
 </template>
 
 <style scoped>

@@ -164,6 +164,13 @@ export const useAuthStore = defineStore('auth', {
       this.$patch({ ...session, loaded: true })
       await saveIdentity(session.user)
     },
+    async deleteAccount(id: number) {
+      const session = await withConfirmation(() =>
+        tanakaRequest<AccountSession>(accountPath + '/data/' + id, 'DELETE', undefined, this.csrfToken))
+      this.$patch({ ...session, loaded: true })
+      offlineStatus.sessionCached = false
+      await Promise.all([lockVault(id), saveIdentity(null)])
+    },
     async logout() {
       const user = this.user?.id
       await lockVault(user)

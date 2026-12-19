@@ -14,8 +14,5 @@ import { historySettings } from '@/modules/activity'
       </SettingRow>
       <p class="inset page-subtitle">Turning these off won’t remove anything already in Recents.</p>
     </PreferencePanel>
-    <PreferencePanel title="Private browsing" planned>
-      <SettingRow name="private" label="Private session" help="Pause history and offline media storage until the session ends." />
-    </PreferencePanel>
   </section>
 </template>

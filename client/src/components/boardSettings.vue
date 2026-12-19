@@ -314,10 +314,6 @@ function importedText(count: number) {
         <RouterLink class="button button-primary button-m" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
       </div>
       <VaultSettings v-if="auth.user" />
-      <PreferencePanel title="Board preferences" planned>
-        <SettingRow name="order" label="Board order" help="The first board is the default for new searches." />
-        <SettingRow name="overrides" label="Per-board filters" help="Choose which content rules to inherit." />
-      </PreferencePanel>
     </section>
 </template>
 

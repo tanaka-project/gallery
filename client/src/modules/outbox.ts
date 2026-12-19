@@ -302,3 +302,13 @@ export function startOutboxSync() {
     scheduleFlush()
   }, { immediate: true })
 }
+
+export async function discardAccountWrites(user: number) {
+  const rows = await readRows()
+  await dbWrite(stores.outbox, (store) => {
+    for (const row of rows) {
+      if (row.user === user && row.id !== undefined) store.delete(row.id)
+    }
+  }).catch(() => {})
+  outbox.rows = await readRows()
+}
