@@ -412,14 +412,45 @@ func profileFavorite(r *web.Request, wanted *bool, secret string, tags *postTags
 				}
 			}
 		}
-		if *wanted {
-			_, err = db.Exec(r.Context(), `
-				insert into profile_favorites (user_id, board, post_id, favorited_at, favorited_precision)
-				values (?, ?, ?, now(), ?) on conflict (user_id, board, post_id) do nothing
-			`, user.ID, board, postID, precisionExact)
-		} else {
-			_, err = db.Exec(r.Context(), "delete from profile_favorites where user_id = ? and board = ? and post_id = ?", user.ID, board, postID)
-		}
+		err = db.Transaction(r.Context(), func(ctx context.Context) error {
+			if *wanted {
+				res, err := db.Exec(ctx, `
+					insert into profile_favorites (user_id, board, post_id, favorited_at, favorited_precision)
+					values (?, ?, ?, now(), ?) on conflict (user_id, board, post_id) do nothing
+				`, user.ID, board, postID, precisionExact)
+				if err != nil {
+					return err
+				}
+				if n, _ := res.RowsAffected(); n > 0 {
+					var payload webhookEventPayload
+					if tags != nil {
+						payload.Rating = tags.Rating
+					}
+					if err := enqueuePersonalWebhooks(ctx, user.ID, webhookEnqueueEvent{
+						Event:     "favorite.added",
+						Origin:    "user",
+						ActorID:   user.ID,
+						ActorName: user.Name,
+						Board:     board,
+						PostID:    postID,
+						Payload:   payload,
+					}); err != nil {
+						return err
+					}
+				}
+			} else {
+				res, err := db.Exec(ctx, "delete from profile_favorites where user_id = ? and board = ? and post_id = ?", user.ID, board, postID)
+				if err != nil {
+					return err
+				}
+				if n, _ := res.RowsAffected(); n > 0 {
+					if err := handleFavoriteRemoved(ctx, user, board, postID); err != nil {
+						return err
+					}
+				}
+			}
+			return nil
+		})
 		if err != nil {
 			return profileBoardProblem()
 		}

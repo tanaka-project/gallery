@@ -21,6 +21,7 @@ export const sections = [
   { hash: '#viewer', label: 'Post viewer', icon: 'preferences-viewer' },
   { hash: '#content', label: 'Content & filters', icon: 'preferences-content' },
   { hash: '#boards', label: 'Board connections', icon: 'preferences-boards' },
+  { hash: '#webhooks', label: 'Webhooks', icon: 'preferences-webhooks' },
   { hash: '#offline', label: 'Data & storage', icon: 'preferences-data' },
   { hash: '#privacy', label: 'Privacy', icon: 'preferences-privacy' },
   { hash: '#account', label: 'Account & security', icon: 'preferences-account' }

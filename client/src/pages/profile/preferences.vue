@@ -21,6 +21,7 @@ const ContentSettings = defineAsyncComponent(() => import('@/components/contentS
 const AccountSettings = defineAsyncComponent(() => import('@/components/accountSettings.vue'))
 const PrivacySettings = defineAsyncComponent(() => import('@/components/privacySettings.vue'))
 const BoardSettings = defineAsyncComponent(() => import('@/components/boardSettings.vue'))
+const WebhookSettings = defineAsyncComponent(() => import('@/components/webhookSettings.vue'))
 const OfflineSettings = defineAsyncComponent(() => import('@/components/offlineSettings.vue'))
 const ControlsSettings = defineAsyncComponent(() => import('@/components/controlsSettings.vue'))
 
@@ -308,6 +309,7 @@ watch(selected, () => {
       <AccountSettings v-else-if="current.hash === '#account'" />
       <PrivacySettings v-else-if="current.hash === '#privacy'" />
       <BoardSettings v-else-if="current.hash === '#boards'" />
+      <WebhookSettings v-else-if="current.hash === '#webhooks'" />
       <OfflineSettings v-else-if="current.hash === '#offline'" />
     </div>
   </article>

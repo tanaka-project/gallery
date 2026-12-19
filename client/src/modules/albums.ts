@@ -104,6 +104,7 @@ export interface Album {
   memberCount: number
   ratings?: RatingPolicy
   pendingCount?: number
+  hasWebhooks?: boolean
   covers?: AlbumItem[]
   boards?: Record<string, AlbumBoardInfo>
 }

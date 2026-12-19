@@ -45,6 +45,7 @@ type album struct {
 	MemberCount  int          `json:"memberCount"`
 	Ratings      ratingPolicy `json:"ratings,omitempty"`
 	PendingCount int          `json:"pendingCount,omitempty"`
+	HasWebhooks  bool         `json:"hasWebhooks,omitempty"`
 }
 
 type albumItem struct {
@@ -90,6 +91,7 @@ type albumAccessRow struct {
 	IsMember     bool
 	MemberCount  int
 	PendingCount int
+	HasWebhooks  bool
 }
 
 func (a albumAccessRow) role(userID int64) albumRole {
@@ -125,6 +127,7 @@ func (a albumAccessRow) toAlbum(userID int64) album {
 		MemberCount:  a.MemberCount,
 		Ratings:      a.policy().normalized(),
 		PendingCount: pendingCount,
+		HasWebhooks:  a.HasWebhooks,
 	}
 }
 
@@ -359,13 +362,33 @@ func createAlbum(r *web.Request) *web.Response {
 	if invalid != nil {
 		return invalid
 	}
-	created, err := db.SelectOne[struct {
+	var created struct {
 		ID         int64
 		Title      string
 		ShareToken *string
-	}](r.Context(), `
-		insert into albums (user_id, title) values (?, ?) returning id, title, share_token
-	`, user.ID, title)
+	}
+	err := db.Transaction(r.Context(), func(ctx context.Context) error {
+		row, err := db.SelectOne[struct {
+			ID         int64
+			Title      string
+			ShareToken *string
+		}](ctx, `
+			insert into albums (user_id, title) values (?, ?) returning id, title, share_token
+		`, user.ID, title)
+		if err != nil {
+			return err
+		}
+		created = row
+		albumID := created.ID
+		return enqueuePersonalWebhooks(ctx, user.ID, webhookEnqueueEvent{
+			Event:     "album.created",
+			Origin:    "user",
+			ActorID:   user.ID,
+			ActorName: user.Name,
+			AlbumID:   &albumID,
+			Payload:   webhookEventPayload{AlbumTitle: created.Title},
+		})
+	})
 	if err != nil {
 		return albumProblem(err)
 	}
@@ -397,7 +420,8 @@ func albumAccess(r *web.Request, min albumRole) (albumAccessRow, *User, *web.Res
 			a.ratings::text as ratings_json,
 			exists (select 1 from album_members m where m.album_id = a.id and m.user_id = ?) as is_member,
 			(select count(*) from album_members m where m.album_id = a.id) as member_count,
-			(select count(*) from album_items p where p.album_id = a.id and p.status = 'pending') as pending_count
+			(select count(*) from album_items p where p.album_id = a.id and p.status = 'pending') as pending_count,
+			exists (select 1 from webhooks w where w.album_id = a.id and w.enabled = true) as has_webhooks
 		from albums a
 		join users u on u.id = a.user_id
 		where a.id = ?
@@ -684,6 +708,29 @@ func addAlbumItem(r *web.Request) *web.Response {
 				Status:         status,
 				RatingVerified: ratingVerified,
 			}
+			if added && status == "visible" {
+				albumID := row.ID
+				ev := webhookEnqueueEvent{
+					Event:     "album.item_added",
+					Origin:    "user",
+					ActorID:   user.ID,
+					ActorName: user.Name,
+					AlbumID:   &albumID,
+					Board:     input.Board,
+					PostID:    input.PostID,
+					Payload: webhookEventPayload{
+						AlbumTitle:     row.Title,
+						Rating:         effectiveRating,
+						RatingVerified: ratingVerified,
+					},
+				}
+				if err := enqueueAlbumWebhooks(ctx, row.ID, ev); err != nil {
+					return err
+				}
+				if err := enqueuePersonalWebhooks(ctx, user.ID, ev); err != nil {
+					return err
+				}
+			}
 		}
 		if input.Tags == nil {
 			return nil
@@ -745,17 +792,59 @@ func approvePendingItems(r *web.Request) *web.Response {
 				v := item.Rating
 				rating = &v
 			}
-			res, err := db.Exec(ctx, `
+			updated, err := db.SelectOne[struct {
+				AddedBy        *int64  `db:"added_by"`
+				Rating         *string `db:"rating"`
+				RatingVerified bool    `db:"rating_verified"`
+			}](ctx, `
 				update album_items
 				set status = 'visible',
 					rating = case when rating_verified then rating else coalesce(?, rating) end
 				where album_id = ? and board = ? and post_id = ? and status = 'pending'
+				returning added_by, rating, rating_verified
 			`, rating, row.ID, item.Board, item.PostID)
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
 			if err != nil {
 				return err
 			}
-			if n, _ := res.RowsAffected(); n > 0 {
-				approved++
+			approved++
+			var actorID int64
+			var actorName string
+			if updated.AddedBy != nil {
+				actorID = *updated.AddedBy
+				if actor, err := db.SelectOne[struct{ Name string }](ctx, "select name from users where id = ?", actorID); err == nil {
+					actorName = actor.Name
+				}
+			}
+			itemRating := ""
+			if updated.Rating != nil {
+				itemRating = *updated.Rating
+			}
+			albumID := row.ID
+			ev := webhookEnqueueEvent{
+				Event:     "album.item_added",
+				Origin:    "user",
+				ActorID:   actorID,
+				ActorName: actorName,
+				AlbumID:   &albumID,
+				Board:     item.Board,
+				PostID:    item.PostID,
+				Payload: webhookEventPayload{
+					AlbumTitle:      row.Title,
+					Rating:          itemRating,
+					RatingVerified:  updated.RatingVerified,
+					ApprovedByOwner: true,
+				},
+			}
+			if err := enqueueAlbumWebhooks(ctx, row.ID, ev); err != nil {
+				return err
+			}
+			if actorID > 0 {
+				if err := enqueuePersonalWebhooks(ctx, actorID, ev); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -823,8 +912,17 @@ func removeAlbumItem(r *web.Request) *web.Response {
 		return problem(http.StatusBadRequest, "Invalid album item.")
 	}
 	if row.role(user.ID) == roleOwner {
-		if _, err := db.Exec(r.Context(), `delete from album_items where album_id = ? and board = ? and post_id = ?`,
-			row.ID, board, postID); err != nil {
+		if err := db.Transaction(r.Context(), func(ctx context.Context) error {
+			res, err := db.Exec(ctx, `delete from album_items where album_id = ? and board = ? and post_id = ?`,
+				row.ID, board, postID)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				return handleAlbumItemRemoved(ctx, user, row.ID, row.Title, board, postID)
+			}
+			return nil
+		}); err != nil {
 			return albumProblem(err)
 		}
 		notifyAlbum(row.ID, "items")
@@ -843,8 +941,17 @@ func removeAlbumItem(r *web.Request) *web.Response {
 	if existing.AddedBy == nil || *existing.AddedBy != user.ID {
 		return permanentProblem(http.StatusForbidden, "You can only remove posts you added.")
 	}
-	if _, err := db.Exec(r.Context(), `delete from album_items where album_id = ? and board = ? and post_id = ? and added_by = ?`,
-		row.ID, board, postID, user.ID); err != nil {
+	if err := db.Transaction(r.Context(), func(ctx context.Context) error {
+		res, err := db.Exec(ctx, `delete from album_items where album_id = ? and board = ? and post_id = ? and added_by = ?`,
+			row.ID, board, postID, user.ID)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			return handleAlbumItemRemoved(ctx, user, row.ID, row.Title, board, postID)
+		}
+		return nil
+	}); err != nil {
 		return albumProblem(err)
 	}
 	notifyAlbum(row.ID, "items")
@@ -1191,11 +1298,12 @@ func joinAlbumInvite(r *web.Request) *web.Response {
 	var joined bool
 	err := db.Transaction(r.Context(), func(ctx context.Context) error {
 		inv, err := db.SelectOne[struct {
-			ID      int64
-			AlbumID int64
-			OwnerID int64
+			ID         int64
+			AlbumID    int64
+			OwnerID    int64
+			AlbumTitle string
 		}](ctx, `
-			select inv.id, inv.album_id, a.user_id as owner_id
+			select inv.id, inv.album_id, a.user_id as owner_id, a.title as album_title
 			from album_invites inv
 			join albums a on a.id = inv.album_id
 			where inv.token = ?
@@ -1251,7 +1359,15 @@ func joinAlbumInvite(r *web.Request) *web.Response {
 			return err
 		}
 		joined = true
-		return nil
+		idCopy := inv.AlbumID
+		return enqueueAlbumWebhooks(ctx, inv.AlbumID, webhookEnqueueEvent{
+			Event:     "album.member_joined",
+			Origin:    "user",
+			ActorID:   user.ID,
+			ActorName: user.Name,
+			AlbumID:   &idCopy,
+			Payload:   webhookEventPayload{AlbumTitle: inv.AlbumTitle},
+		})
 	})
 	if errors.Is(err, errInviteInvalid) {
 		return problem(http.StatusNotFound, invalidInviteMessage)

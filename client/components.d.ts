@@ -92,8 +92,6 @@ declare module 'vue' {
     RelationNode: typeof import('./src/components/relationNode.vue')['default']
     RelationRow: typeof import('./src/components/relationRow.vue')['default']
     ReorderHandle: typeof import('./src/components/reorderHandle.vue')['default']
-    RouterLink: typeof import('vue-router')['RouterLink']
-    RouterView: typeof import('vue-router')['RouterView']
     SearchPanel: typeof import('./src/components/searchPanel.vue')['default']
     SettingLink: typeof import('./src/components/settingLink.vue')['default']
     SettingRow: typeof import('./src/components/settingRow.vue')['default']
@@ -120,6 +118,8 @@ declare module 'vue' {
     ViewerBlockSample: typeof import('./src/components/viewerBlockSample.vue')['default']
     ViewerOrder: typeof import('./src/components/viewerOrder.vue')['default']
     ViewerSettings: typeof import('./src/components/viewerSettings.vue')['default']
+    WebhookEditorDialog: typeof import('./src/components/webhookEditorDialog.vue')['default']
+    WebhookSettings: typeof import('./src/components/webhookSettings.vue')['default']
     ZoomDial: typeof import('./src/components/zoomDial.vue')['default']
   }
 }
