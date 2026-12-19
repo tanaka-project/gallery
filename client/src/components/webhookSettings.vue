@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { offlineStatus } from '@/modules/offlineStatus'
 import {
@@ -44,9 +44,13 @@ async function load() {
   }
 }
 
-onMounted(() => {
-  void load()
-})
+watch(
+  () => [auth.user?.id ?? 0, Boolean(blocked.value)] as const,
+  ([userId, isBlocked]) => {
+    if (userId && !isBlocked) void load()
+  },
+  { immediate: true }
+)
 
 function openNew() {
   editingHook.value = null
