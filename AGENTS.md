@@ -42,9 +42,10 @@
   decision, constraint, regression check or unresolved issue changes.
   Remove superseded advice and leave implementation history to Git.
   Distinguish simulated checks from physical-device observations.
-- Follow [docs/security.md](docs/security.md) when changing sign-in, sessions,
+- Follow [docs/security-model.md](docs/security-model.md) when changing sign-in, sessions,
   the board vault or how board credentials are sent. It holds the security
-  decisions and the step-by-step plan for passkeys and two-factor sign-in.
+  decisions and accepted risks. Vulnerability reports follow
+  [SECURITY.md](SECURITY.md).
 - Keep guest browsing available within each board's public access. Keep Tanaka
   account features on `/tanaka-api`, and pass account writes through the existing
   session and CSRF flow. Scope private records to the signed-in user and resolve

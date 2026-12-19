@@ -3,7 +3,7 @@ import { withConfirmation } from '@/modules/confirmIdentity'
 import { recoveredAccount } from '@/modules/recovery'
 import { useAuthStore, type AccountSession } from '@/stores/auth'
 
-// The account's email (docs/security.md, step 10). A verified address gets
+// The account's email (docs/security-model.md, "Email"). A verified address gets
 // the account back with a link and hears about changes to how it signs in.
 // Links from mails open /account/verify and /account/recover, which post the
 // token from the URL's fragment, so the token never reaches a server log.

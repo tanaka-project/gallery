@@ -25,7 +25,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// Mail (docs/security.md, step 10): a verified email address gets the
+// Mail (docs/security-model.md, "Email"): a verified email address gets the
 // account back when its passkeys and password are gone, and hears about
 // every change to how the account signs in. Links point to pages of the
 // client, which post the token back; opening a link changes nothing, so a

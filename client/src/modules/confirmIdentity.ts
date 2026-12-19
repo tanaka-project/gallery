@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 
 // The server asks for a recent proof before it signs devices out or changes
-// how the account signs in (docs/security.md). Such a refusal carries
+// how the account signs in (docs/security-model.md). Such a refusal carries
 // `reauthenticate`; the VaultUnlock dialog then asks for the password, which
 // also unlocks board accounts, and the work runs again.
 

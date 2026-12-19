@@ -13,7 +13,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// "This was not me" (docs/security.md, step 10). When the email changes, the
+// "This was not me" (docs/security-model.md, "Email"). When the email changes, the
 // old address gets a link that puts it back. A change needs a recent proof,
 // so whoever made it held a passkey, the password or a recovery code, and
 // may have added a passkey of their own: the link also signs out every

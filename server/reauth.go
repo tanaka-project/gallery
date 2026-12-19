@@ -13,7 +13,7 @@ import (
 // recent proof that the person at this device is the owner, not just a
 // session that was left open or stolen. Signing in sets the proof, and so
 // does confirming the password again (later also a passkey, see
-// docs/security.md). It is kept in the session as a Unix time.
+// docs/security-model.md). It is kept in the session as a Unix time.
 
 const (
 	confirmedKey     = "auth.confirmed_at"

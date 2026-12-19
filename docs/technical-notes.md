@@ -12,11 +12,11 @@ regression checks and outstanding questions. Paths beginning with
 | [Viewer](technical/viewer.md) | Previews, wiki, removed posts, comments, related posts, preferences, swipes, animations and video |
 | [Mobile](technical/mobile.md) | Pill and sheet gestures, Home, touch, iOS selects and safe areas |
 | [Offline](technical/offline.md) | Outbox, worker updates, media caching, board request pacing and LAN testing |
-| [Accounts](technical/accounts.md) | Verification and open checks for the [security plan](security.md) |
+| [Accounts](technical/accounts.md) | Verification and open checks for the [security model](security-model.md) |
 | [Albums](technical/albums.md) | Proposed shared albums: members, invites, rating limit and how a rating is trusted |
 | [Webhooks](technical/webhooks.md) | Proposed outgoing webhooks for favorites and albums: events, per-hook options, delay and grouping, delivery and security |
 | [Infrastructure](technical/infrastructure.md) | Database boundaries, CI and deployment |
 
 Keep decisions in the topic that owns them and link across topics when needed.
-The [design system](design-system.md) owns UI rules. The [security plan](security.md)
-owns security decisions and its step-by-step verification requirements.
+The [design system](design-system.md) owns UI rules. The [security model](security-model.md)
+owns security decisions and accepted risks.

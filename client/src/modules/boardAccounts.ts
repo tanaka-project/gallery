@@ -13,7 +13,7 @@ import type { PostComment } from '@/modules/safebooru'
 // request.query_parameters), and with them in a form body a write is treated
 // as a cookie session without a CSRF token and refused with 403. The header
 // needs a preflight, which carries no cookies and so fails while Cloudflare
-// challenges the browser (docs/security.md, step 3).
+// challenges the browser (docs/security-model.md, "Board credentials").
 // Moebooru boards send no CORS headers; the server makes those requests with
 // the password hash the browser decrypts for each one.
 

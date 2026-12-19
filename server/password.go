@@ -12,7 +12,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// Removing the login password (docs/security.md, step 9). An account that
+// Removing the login password (docs/security-model.md, "Passwords"). An account that
 // has a passkey can drop its password and sign in with passkeys alone. The
 // vault password goes with it, so a passkey must already open the vault:
 // the server refuses to leave the account without a way to sign in or

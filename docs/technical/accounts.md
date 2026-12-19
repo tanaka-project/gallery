@@ -2,7 +2,7 @@
 
 ## Account security: proxy, cookie and sign-in limits
 
-The plan and decisions live in [security.md](../security.md); this records step 1.
+The decisions live in "Proxies and limits" in the [security model](../security-model.md).
 
 **Observed (in the code).** The server trusted no proxy, so Laravel Go stripped
 `X-Forwarded-*`. On Render, TLS ends at the proxy, so `SecureAuto` saw plain
@@ -43,7 +43,7 @@ address.
 
 ## Account security: signed-in devices
 
-Step 2 of [security.md](../security.md).
+See "Sessions and devices" in the [security model](../security-model.md).
 
 **Implemented.** `server/sessions.go` lists the user's unexpired rows in
 `sessions` under a hash of the session ID. It signs out one device (deleting
@@ -65,7 +65,7 @@ lost session.
 
 ## Account security: board credentials out of URLs
 
-Step 3 of [security.md](../security.md).
+See "Board credentials" in the [security model](../security-model.md).
 
 **Implemented.** The server's Moebooru favorite vote sends `id`, `score`,
 `login` and `password_hash` as a form body; Moebooru reads them from `params`,
@@ -91,8 +91,8 @@ returned JSON on danbooru and testbooru for that agent and for
 `Go-http-client`, a challenge for a browser agent on danbooru, and a
 challenge on safebooru for every agent. On Render staging the relay returned
 JSON for danbooru and testbooru and was refused by safebooru. Account
-requests still go straight from the browser (see the decision in
-security.md).
+requests still go straight from the browser (see "Board credentials" in the
+[security model](../security-model.md)).
 
 *Update (2026-12-18).* The board probe ([boards](boards.md#board-probe-why-a-board-refuses-the-server))
 found Danbooru, Safebooru and Testbooru answering JSON from Render staging for
@@ -105,7 +105,7 @@ locally (Konachan refuses Render's address).
 
 ## Account security: confirming it's the owner
 
-Step 4 of [security.md](../security.md).
+See "Re-authentication" in the [security model](../security-model.md).
 
 **Implemented.** Sign-in, registration and `confirm-password` record
 `auth.confirmed_at` in the session (`server/reauth.go`). Routes behind
@@ -124,7 +124,7 @@ the session that signing out issues again. `npm run typecheck` and
 
 ## Account security: passkeys
 
-Step 5 of [security.md](../security.md).
+See "Passkeys" in the [security model](../security-model.md).
 
 **Implemented.** `server/passkeys.go` with `go-webauthn/webauthn`: the
 `webauthn_credentials` table and a random 64-byte `users.webauthn_handle`
@@ -138,7 +138,7 @@ minutes, before the five-minute ceremony ends), a "Use a passkey" choice in
 the confirm dialog when the account has one, and a Passkeys panel in
 Preferences › Account & security. A new passkey is named after the browser
 and system and can be renamed. After a passkey sign-in, board accounts stay
-locked until the password unlocks them (step 6 adds the PRF wrapper).
+locked until the password unlocks them; a PRF wrapper now opens them too.
 
 **Verified.** `go test ./...` on the Neon `dev` branch runs every ceremony
 against `descope/virtualwebauthn`: registration (64-byte handle, PRF and
@@ -154,7 +154,7 @@ an IP).
 
 ## Account security: vault v2
 
-Step 6 of [security.md](../security.md).
+See "The board vault" in the [security model](../security-model.md).
 
 **Implemented.** A random DEK seals board secrets (`v2.` format, same AAD).
 The vault password and each PRF passkey wrap the DEK; the wraps live in
@@ -185,7 +185,7 @@ Each device unlocks once after the update, since a v1 key is not restored.
 
 ## Account security: registration by mail link
 
-Step 11 of [security.md](../security.md).
+See "Registration" in the [security model](../security-model.md).
 
 **Implemented.** Registering with an email and a password mails a link and
 makes nothing until the link's page is confirmed; a taken address gets a
@@ -208,7 +208,7 @@ happens there, and silently).
 
 ## Account security: mail, and the shape of the users table
 
-Step 10 of [security.md](../security.md).
+See "Email" in the [security model](../security-model.md).
 
 **Constraint found.** `DATABASE_URL` goes through Neon's pooler, which
 keeps prepared statements on its server connections. Laravel Go reads the
@@ -219,7 +219,7 @@ connections; a new server process did not help. On Render this would sign
 everyone out with a 500 after the deploy. So: **do not add or drop columns
 of `users`** (or of another table read with `select *` through the pooler);
 keep new account data in tables of its own, as `email_verifications` does.
-Changing a column's nullability keeps the result type and is safe (step 7).
+Changing a column's nullability keeps the result type and is safe.
 On the Neon `dev` branch the column from the first try of
 `2026_12_13_000013_account_mail` was dropped by hand.
 
@@ -258,7 +258,7 @@ they were checked in Yab.
 
 ## Account security: no TOTP, removing the password, the vault password
 
-Step 9 of [security.md](../security.md); TOTP (step 8) is deferred.
+See "Passwords" in the [security model](../security-model.md); TOTP is deferred.
 
 **Implemented.** Preferences › Account & security › Account. "Remove" the
 login password once a passkey signs in and opens board accounts; the server
@@ -279,7 +279,7 @@ unlock with it, and a passkey-only account setting a vault password.
 
 ## Account security: recovery codes and passkey-only accounts
 
-Step 7 of [security.md](../security.md).
+See "Recovery codes" in the [security model](../security-model.md).
 
 **Implemented.** Migration `2026_12_13_000012_recovery_codes`: `users.email`
 and `users.password` nullable, `recovery_codes`, and recovery wraps in

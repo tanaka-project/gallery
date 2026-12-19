@@ -13,7 +13,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// Vault v2 (docs/security.md, step 6). A random data key (DEK), made in the
+// Vault v2 (docs/security-model.md, "The board vault"). A random data key (DEK), made in the
 // browser, encrypts board secrets. Each way to unlock the vault keeps its own
 // copy of the DEK, encrypted in the browser ("a wrap"): one for the vault
 // password, one for each passkey that can derive keys (PRF). The server keeps

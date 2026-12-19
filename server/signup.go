@@ -16,7 +16,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// Registering with a passkey alone (docs/security.md, step 7). The account
+// Registering with a passkey alone (docs/security-model.md, "Registration"). The account
 // gets a name, no email and no password. The server makes the users row only
 // once the passkey is verified, so an abandoned sign-up leaves nothing. The
 // browser then makes the account's recovery codes, which are its only way

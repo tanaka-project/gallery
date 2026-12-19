@@ -127,7 +127,7 @@ func signOutSession(r *web.Request) *web.Response {
 
 // credentialsChanged signs out every other device and its remember cookie,
 // and keeps this device signed in. Call it whenever a way to sign in is
-// removed or changed (see docs/security.md).
+// removed or changed (see docs/security-model.md).
 func credentialsChanged(r *web.Request, user *User) error {
 	if err := rotateRememberToken(r, user); err != nil {
 		return err

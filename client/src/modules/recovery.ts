@@ -4,7 +4,7 @@ import { withConfirmation } from '@/modules/confirmIdentity'
 import { makeRecoveryCodes, parseCode, readyToWrap, recoveryProof, unlockVaultWithRecovery } from '@/modules/vault'
 import { useAuthStore, type User } from '@/stores/auth'
 
-// Recovery codes (docs/security.md, step 7) get an account back without its
+// Recovery codes (docs/security-model.md, "Recovery codes") get an account back without its
 // passkeys, and each also opens the board vault. They are made here, shown
 // once, and the server keeps only what checks them.
 

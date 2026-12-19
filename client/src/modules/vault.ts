@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { tanakaRequest } from '@/modules/tanakaApi'
 
 // Board credentials are encrypted here before they reach the server, which
-// cannot read them (docs/security.md, "Client: vault v2").
+// cannot read them (docs/security-model.md, "The board vault").
 //
 // A random data key (DEK) seals every secret. Each way to unlock the vault
 // keeps the DEK encrypted under its own key ("a wrap"): the vault password

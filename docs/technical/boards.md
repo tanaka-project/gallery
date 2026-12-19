@@ -42,14 +42,14 @@ deployment host from a browser-side failure.
 
 ## Connected accounts
 
-Follow [Security](../security.md) for all credential handling and test writes.
+Follow [Security model](../security-model.md) for all credential handling and test writes.
 See [account verification](accounts.md) for the vault and passkey checks.
 One connection belongs to a Tanaka user and board key. A Tanaka session
 alone grants no upstream privileges.
 
 Danbooru2 account operations run in the browser because the server can hit
 a Cloudflare challenge. Keep the request constraints in `boardAccounts.ts`
-and the security decision in step 3 together. Restricted keys affect signed
+and the "Board credentials" decision in the security model together. Restricted keys affect signed
 reads too. Preferences copies the permission groups from
 [danbooruPermissions.ts](../../client/src/modules/danbooruPermissions.ts).
 The list includes planned operations and does not imply they all have UI.
@@ -196,7 +196,7 @@ Konachan answers, the problem is gone with the move.
   anonymous reads (allowlist of hosts and paths, a signed request, a short
   cache, no logging of URLs), or a word with the board's administrators with
   the Ray ID and address of a refused request. Accounts through a Worker need a
-  decision in [security.md](../security.md) first, because the keys would pass
+  decision in the [security model](../security-model.md) first, because the keys would pass
   through a Cloudflare account.
 
 ## Favorite imports

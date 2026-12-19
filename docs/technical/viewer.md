@@ -60,7 +60,7 @@ Prefer the quoted comment ID. Older replies may need author and text
 matching. Preserve the quote when a deleted or paginated parent is missing.
 Strip nested quotes when composing a reply. Match ownership by user ID.
 Danbooru2 writes use the connected account. Follow
-[Security](../security.md) for authorization and Testbooru requirements.
+[Security model](../security-model.md) for authorization and Testbooru requirements.
 
 Reserve end padding for the send button even when a later shorthand
 changes field padding. Test a one-line and multiline comment, refused

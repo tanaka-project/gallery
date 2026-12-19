@@ -22,7 +22,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// Passkeys sign in to a Tanaka account (docs/security.md, step 5). The
+// Passkeys sign in to a Tanaka account (docs/security-model.md, "Passkeys"). The
 // relying party is the host the request came to: its name is the RP ID and
 // the page's origin, port included, is the one origin the ceremony accepts.
 // Each ceremony's state waits in the session until it finishes, once.
@@ -491,9 +491,8 @@ func renamePasskey(r *web.Request) *web.Response {
 	return listPasskeys(r)
 }
 
-// removePasskey keeps at least one way to sign in. Every account has a
-// password until passkey-only accounts arrive (step 7), so the check matters
-// from then on.
+// removePasskey keeps at least one way to sign in. A passkey-only
+// account has no password, so its last passkey must stay.
 func removePasskey(r *web.Request) *web.Response {
 	user := auth.User[User](r.Context())
 	id, ok := passkeyID(r)

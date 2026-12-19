@@ -14,12 +14,11 @@ import (
 	"go.laravel.com/web"
 )
 
-// Registration with an email and a password (docs/security.md, step 11,
-// F11). The account is made only when a link sent to the address is opened,
+// Registration with an email and a password (docs/security-model.md, "Registration"). The account is made only when a link sent to the address is opened,
 // so the answer to a registration is the same whether or not the address is
 // taken: a new address gets the link, a taken one a mail saying it already
 // has an account. The address is verified by the time the account exists.
-// A passkey sign-up has no email and goes straight in (step 7).
+// A passkey sign-up has no email and goes straight in (server/signup.go).
 
 func createRegistrations(ctx context.Context) error {
 	for _, statement := range []string{

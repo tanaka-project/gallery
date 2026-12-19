@@ -5,7 +5,7 @@ import { useAuthStore, type AccountSession } from '@/stores/auth'
 import { addPasskeyWrap, canAddWrap, prfInput, requestUnlock, startVault, unlockVaultWithPasskey, vaultState } from '@/modules/vault'
 import { createRecoveryCodes, recoveredAccount } from '@/modules/recovery'
 
-// Passkeys sign in to the Tanaka account (docs/security.md, step 5). The
+// Passkeys sign in to the Tanaka account (docs/security-model.md, "Passkeys"). The
 // server sends the WebAuthn options as JSON and checks every answer; this
 // module only carries them between the server and the browser. The browser
 // APIs used here are the native JSON ones (Safari 18.4, Chrome 133, Firefox

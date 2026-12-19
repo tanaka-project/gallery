@@ -20,7 +20,7 @@ import (
 )
 
 // User is a Tanaka account. An account made with a passkey alone has no
-// email and no password (docs/security.md, step 7).
+// email and no password (docs/security-model.md, "Accounts and sign-in").
 type User struct {
 	ID            int64     `json:"id"`
 	Name          string    `json:"name"`

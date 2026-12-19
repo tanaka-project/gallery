@@ -16,7 +16,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// Recovery codes (docs/security.md, step 7). The browser makes ten codes of
+// Recovery codes (docs/security-model.md, "Recovery codes"). The browser makes ten codes of
 // 128 random bits. From each it derives two keys: one proves the code to the
 // server, the other wraps the vault's DEK. The server keeps the SHA-256 of
 // the first and the wrap, so neither a database copy nor the server itself,

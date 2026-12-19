@@ -111,3 +111,15 @@ See [Technical notes](docs/technical-notes.md) for known issues, decisions, and
 verification status.
 
 See [Deployment](docs/deployment.md) for Coolify and VPS setup.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to report bugs or send changes. Report
+vulnerabilities privately as described in [SECURITY.md](SECURITY.md). The
+[security model](docs/security-model.md) explains how accounts and board
+credentials are protected.
+
+## License
+
+Tanaka is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+If you run a modified version for other people, offer them its source.
