@@ -13,6 +13,7 @@ import { installNoPageZoom } from '@/modules/pageZoom'
 import { installSelectTouch } from '@/modules/selectTouch'
 import { installDevMode } from '@/modules/devMode'
 import { vThumb } from '@/directives/thumb'
+import { vGlideSize } from '@/directives/glideSize'
 import { startOutboxSync } from '@/modules/outbox'
 import { startMediaCache } from '@/modules/mediaCache'
 import { startTagIndex } from '@/modules/favoriteSearch'
@@ -33,6 +34,7 @@ installHistoryTransitions(router)
 installVisitTracking(router)
 app.use(router)
 app.directive('thumb', vThumb)
+app.directive('glide-size', vGlideSize)
 app.mount('#app')
 installPointerAway()
 installSpotlight()

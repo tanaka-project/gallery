@@ -251,6 +251,9 @@ One family, Sora (variable, 400–800). Nine roles:
   fallback). It leaves toward the same point. A sheet from the bottom edge
   slides instead.
 
+- **R** Size changes of containers that grow or shrink in place (tabbed
+  modals, disclosures, expanding panels) glide smoothly over `--dur-glide`
+  with `--ease-out-soft` (`v-glide-size`); reduced motion snaps.
 - **R** Transitions use these tokens, never literal durations or curves.
   Choreographed effects (keyframe animations, staged reveals with delays)
   keep their own timing and are named exceptions below; a delay may be

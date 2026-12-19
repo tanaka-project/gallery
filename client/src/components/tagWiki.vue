@@ -308,7 +308,7 @@ defineExpose({ show, showTitle })
                 </li>
               </ul>
               <p v-else-if="!oldLinks.length" class="artist-note">{{ boardName }} lists no links for this artist.</p>
-              <details v-if="oldLinks.length" class="artist-old">
+              <details v-if="oldLinks.length" v-glide-size class="artist-old">
                 <summary class="trigger trigger-s">Old links ({{ oldLinks.length }})<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
                 <ul class="artist-links">
                   <li v-for="link in oldLinks" :key="link.href">

@@ -910,7 +910,7 @@ html.reduce-motion .tile-action:has(> .favorite-star)::before {
 }
 
 [aria-expanded='true'] > .chevron,
-details[open] > summary > .chevron {
+details[open]:not([data-closing]) > summary > .chevron {
   rotate: 180deg;
 }
 

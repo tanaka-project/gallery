@@ -376,6 +376,7 @@ function backdropClick(event: MouseEvent) {
 <template>
   <dialog
     ref="dialog"
+    v-glide-size
     class="album-dialog popover glass-rim"
     :aria-label="isOwner ? 'Share and settings' : 'Album info'"
     @cancel.prevent="emit('close')"
@@ -745,7 +746,12 @@ function backdropClick(event: MouseEvent) {
   backdrop-filter: var(--popout-filter);
   color: hsl(var(--neutral-light));
   box-shadow: var(--popout-shadow);
-  overflow: auto;
+  overflow: hidden;
+}
+
+.album-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .album-dialog::backdrop {
@@ -756,6 +762,9 @@ function backdropClick(event: MouseEvent) {
   display: grid;
   gap: var(--space-4);
   padding: var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
 }
 
 .dialog-header {

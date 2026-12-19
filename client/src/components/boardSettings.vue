@@ -245,7 +245,7 @@ function importedText(count: number) {
                 {{ board.family === 'moebooru' && moebooruPasswordSignIn(board) && moebooruKind === 'password' ? 'Password' : 'API key' }}
                 <input v-model="secret" type="password" autocomplete="off" required :disabled="busy === board.key">
               </label>
-              <details v-if="board.family === 'danbooru2'" class="key-permissions">
+              <details v-if="board.family === 'danbooru2'" v-glide-size class="key-permissions">
                 <summary class="trigger trigger-s">Permissions for the API key<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
                 <dl>
                   <template v-for="group in danbooruPermissions" :key="group.purpose">

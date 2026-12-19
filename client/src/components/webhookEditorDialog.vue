@@ -392,6 +392,7 @@ function backdropClick(event: MouseEvent) {
 <template>
   <dialog
     ref="dialog"
+    v-glide-size
     class="webhook-dialog popover glass-rim"
     :aria-label="isEditing ? 'Edit webhook' : 'New webhook'"
     @cancel.prevent="emit('close')"
@@ -489,7 +490,7 @@ function backdropClick(event: MouseEvent) {
           </div>
         </fieldset>
 
-        <details class="advanced-options">
+        <details v-glide-size class="advanced-options">
           <summary class="trigger trigger-s">
             <span>Options</span>
             <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
