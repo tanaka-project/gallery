@@ -288,8 +288,8 @@ func TestWebhooksEndToEnd(t *testing.T) {
 	mu.Unlock()
 
 	// 3. Favorite + repeat + undo within delay -> cancels pending row, queues nothing.
-	owner.call(t, server.URL, "PUT", "/tanaka-api/profile/boards/danbooru.donmai.us/favorites/1001", `{"favorite":true}`, http.StatusOK)
-	owner.call(t, server.URL, "PUT", "/tanaka-api/profile/boards/danbooru.donmai.us/favorites/1001", `{"favorite":true}`, http.StatusOK)
+	owner.call(t, server.URL, "PUT", "/tanaka-api/profile/favorites/danbooru.donmai.us/1001", `{"favorite":true}`, http.StatusOK)
+	owner.call(t, server.URL, "PUT", "/tanaka-api/profile/favorites/danbooru.donmai.us/1001", `{"favorite":true}`, http.StatusOK)
 
 	ctx := app.Context(context.Background())
 	pendingCount, err := db.SelectOne[struct{ Count int }](ctx, "select count(*) as count from webhook_deliveries where webhook_id = ? and status = 'pending'", personalID)
@@ -297,7 +297,7 @@ func TestWebhooksEndToEnd(t *testing.T) {
 		t.Fatalf("expected exactly 1 pending delivery after repeated favorite, got %d (%v)", pendingCount.Count, err)
 	}
 
-	owner.call(t, server.URL, "PUT", "/tanaka-api/profile/boards/danbooru.donmai.us/favorites/1001", `{"favorite":false}`, http.StatusOK)
+	owner.call(t, server.URL, "PUT", "/tanaka-api/profile/favorites/danbooru.donmai.us/1001", `{"favorite":false}`, http.StatusOK)
 	pendingCount, err = db.SelectOne[struct{ Count int }](ctx, "select count(*) as count from webhook_deliveries where webhook_id = ? and status = 'pending'", personalID)
 	if err != nil || pendingCount.Count != 0 {
 		t.Fatalf("expected undo within delay to cancel pending row, got %d (%v)", pendingCount.Count, err)
