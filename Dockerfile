@@ -15,7 +15,7 @@ COPY server/*.go ./
 RUN CGO_ENABLED=0 go build -trimpath -o /tanaka .
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=backend /tanaka /app/tanaka
