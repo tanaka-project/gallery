@@ -16,15 +16,15 @@ export function useSettingsPath() {
 }
 
 export const sections = [
+  { hash: '#account', label: 'Account & security', icon: 'preferences-account' },
+  { hash: '#boards', label: 'Board connections', icon: 'preferences-boards' },
+  { hash: '#privacy', label: 'Privacy', icon: 'preferences-privacy' },
+  { hash: '#content', label: 'Content & filters', icon: 'preferences-content' },
   { hash: '#interface', label: 'Interface', icon: 'preferences-interface' },
   { hash: '#controls', label: 'Controls', icon: 'preferences-controls' },
   { hash: '#viewer', label: 'Post viewer', icon: 'preferences-viewer' },
-  { hash: '#content', label: 'Content & filters', icon: 'preferences-content' },
-  { hash: '#boards', label: 'Board connections', icon: 'preferences-boards' },
-  { hash: '#webhooks', label: 'Webhooks', icon: 'preferences-webhooks' },
   { hash: '#offline', label: 'Data & storage', icon: 'preferences-data' },
-  { hash: '#privacy', label: 'Privacy', icon: 'preferences-privacy' },
-  { hash: '#account', label: 'Account & security', icon: 'preferences-account' }
+  { hash: '#webhooks', label: 'Webhooks', icon: 'preferences-webhooks' }
 ]
 
 export function preferenceSection(hash: string) {

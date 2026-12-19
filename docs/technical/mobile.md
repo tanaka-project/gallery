@@ -7,6 +7,8 @@ recognized settings section the mobile pill now uses the viewer back icon and tr
 to open the category list, including on direct links. The list retains
 Search. The section replaces the mobile page title. Browser Back follows
 history across sections. The page and pill share the section registry.
+Without a section hash, compact layouts show the full list and desktop
+opens its first item, Account & security.
 Verified with simulated Chrome touch at 320 and 390 px, including a scrolled
 section, a cross-link, direct viewer settings, and gallery/search return.
 Desktop title checked at 1025 px. Physical iPhone Safari remains untested.
