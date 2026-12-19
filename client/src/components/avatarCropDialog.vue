@@ -77,6 +77,7 @@ const error = ref('')
 // Subtle optical viewfinder parallax & glass lens sheen (purely visual; never moves crop coords).
 const lookX = ref(0)
 const lookY = ref(0)
+const hoveringStage = ref(false)
 const lensSheenStyle = computed(() => {
   const gx = 50 - lookX.value * 28
   const gy = 50 - lookY.value * 28
@@ -87,7 +88,7 @@ const lensSheenStyle = computed(() => {
 const hudParallaxStyle = computed(() => {
   if (reduceMotion()) return {}
   return {
-    transform: `translate3d(${(lookX.value * 3.2).toFixed(2)}px, ${(lookY.value * 3.2).toFixed(2)}px, 0)`
+    transform: `translate3d(${(lookX.value * 3.5).toFixed(2)}px, ${(lookY.value * 3.5).toFixed(2)}px, 0)`
   }
 })
 
@@ -95,6 +96,7 @@ function onStageHover(event: PointerEvent) {
   if (reduceMotion() || event.pointerType === 'touch' || !stage.value) return
   const rect = stage.value.getBoundingClientRect()
   if (!rect.width || !rect.height) return
+  hoveringStage.value = true
   const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1
   const ny = ((event.clientY - rect.top) / rect.height) * 2 - 1
   lookX.value = Math.max(-1, Math.min(1, nx))
@@ -102,6 +104,7 @@ function onStageHover(event: PointerEvent) {
 }
 
 function onStageLeave() {
+  hoveringStage.value = false
   lookX.value = 0
   lookY.value = 0
 }
@@ -742,25 +745,6 @@ onBeforeUnmount(() => {
               <path :d="diamondPath(150, 270, 3.2)" />
               <path :d="diamondPath(30, 150, 3.2)" />
             </g>
-
-            <!-- Floating prism-depth reticle & AF brackets (subtle parallax) -->
-            <g class="vf-parallax-plane" :style="hudParallaxStyle">
-              <g class="vf-reticle">
-                <circle cx="150" cy="150" r="11" />
-                <path class="vf-reticle-gem" :d="diamondPath(150, 150, 2.3)" />
-                <line x1="129" y1="150" x2="139" y2="150" />
-                <line x1="161" y1="150" x2="171" y2="150" />
-                <line x1="150" y1="129" x2="150" y2="139" />
-                <line x1="150" y1="161" x2="150" y2="171" />
-              </g>
-
-              <g class="vf-brackets">
-                <path class="vf-b-tl" d="M30 48 V32 Q30 30 32 30 H48" />
-                <path class="vf-b-tr" d="M252 30 H268 Q270 30 270 32 V48" />
-                <path class="vf-b-bl" d="M30 252 V268 Q30 270 32 270 H48" />
-                <path class="vf-b-br" d="M252 270 H268 Q270 270 270 268 V252" />
-              </g>
-            </g>
           </g>
 
           <!-- Mechanical 6-blade Lick Click shutter iris + flash -->
@@ -769,6 +753,34 @@ onBeforeUnmount(() => {
               <path class="vf-iris-blade" d="M150 150 L280 20 L280 175 Z" />
             </g>
             <circle class="vf-shutter-flash" cx="150" cy="150" r="120" />
+          </g>
+        </svg>
+
+        <!-- Separate GPU-composited SVG layer for reticle & AF brackets so parallax
+             moves at 120fps without re-rasterizing the aperture bloom filter -->
+        <svg
+          class="vf-optics vf-parallax-plane"
+          :class="{ 'is-tracking': hoveringStage }"
+          :style="hudParallaxStyle"
+          viewBox="0 0 300 300"
+          aria-hidden="true"
+        >
+          <g class="vf-lit vf-parallax-glow" :stroke="`url(#${sunsetId})`" :fill="`url(#${sunsetId})`">
+            <g class="vf-reticle">
+              <circle cx="150" cy="150" r="11" />
+              <path class="vf-reticle-gem" :d="diamondPath(150, 150, 2.3)" />
+              <line x1="129" y1="150" x2="139" y2="150" />
+              <line x1="161" y1="150" x2="171" y2="150" />
+              <line x1="150" y1="129" x2="150" y2="139" />
+              <line x1="150" y1="161" x2="150" y2="171" />
+            </g>
+
+            <g class="vf-brackets">
+              <path class="vf-b-tl" d="M30 48 V32 Q30 30 32 30 H48" />
+              <path class="vf-b-tr" d="M252 30 H268 Q270 30 270 32 V48" />
+              <path class="vf-b-bl" d="M30 252 V268 Q30 270 32 270 H48" />
+              <path class="vf-b-br" d="M252 270 H268 Q270 270 270 268 V252" />
+            </g>
           </g>
         </svg>
 
@@ -1069,7 +1081,16 @@ onBeforeUnmount(() => {
 .sun-low { stop-color: hsl(var(--primary-dark)); }
 
 .vf-parallax-plane {
-  transition: transform 140ms var(--ease-out-soft);
+  will-change: transform;
+  transition: transform 240ms var(--ease-out-soft);
+}
+
+.vf-parallax-plane.is-tracking {
+  transition: none;
+}
+
+.vf-parallax-glow {
+  filter: drop-shadow(0 0 3px hsl(var(--primary-dark) / 85%)) drop-shadow(0 0 1px hsl(var(--lux) / 70%));
 }
 
 .vf-guides line {
