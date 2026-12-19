@@ -42,6 +42,7 @@ type album struct {
 	Role         string       `json:"role"`
 	OwnerID      int64        `json:"ownerId"`
 	OwnerName    string       `json:"ownerName"`
+	OwnerAvatar  *string      `json:"ownerAvatar,omitempty"`
 	MemberCount  int          `json:"memberCount"`
 	Ratings      ratingPolicy `json:"ratings,omitempty"`
 	PendingCount int          `json:"pendingCount,omitempty"`
@@ -53,6 +54,7 @@ type albumItem struct {
 	PostID         int64   `json:"postId"`
 	AddedBy        *int64  `json:"addedBy,omitempty"`
 	AddedByName    *string `json:"addedByName,omitempty"`
+	AddedByAvatar  *string `json:"addedByAvatar,omitempty"`
 	Rating         *string `json:"rating,omitempty"`
 	Status         string  `json:"status,omitempty"`
 	RatingVerified bool    `json:"ratingVerified,omitempty"`
@@ -83,8 +85,9 @@ type albumSummary struct {
 
 type albumAccessRow struct {
 	ID           int64
-	OwnerID      int64
-	OwnerName    string
+	OwnerID          int64
+	OwnerName        string
+	OwnerAvatarToken *string
 	Title        string
 	ShareToken   *string
 	RatingsJSON  *string
@@ -124,6 +127,7 @@ func (a albumAccessRow) toAlbum(userID int64) album {
 		Role:         roleName,
 		OwnerID:      a.OwnerID,
 		OwnerName:    a.OwnerName,
+		OwnerAvatar:  avatarURL(a.OwnerAvatarToken),
 		MemberCount:  a.MemberCount,
 		Ratings:      a.policy().normalized(),
 		PendingCount: pendingCount,
@@ -134,6 +138,7 @@ func (a albumAccessRow) toAlbum(userID int64) album {
 type albumMemberRow struct {
 	UserID    int64     `json:"userId"`
 	Name      string    `json:"name"`
+	Avatar    *string   `json:"avatar,omitempty"`
 	JoinedAt  time.Time `json:"joinedAt"`
 	ItemCount int       `json:"itemCount"`
 }
@@ -274,6 +279,7 @@ func listAlbums(r *web.Request) *web.Response {
 			case when a.user_id = ? then 'owner' else 'member' end as role,
 			a.user_id as owner_id,
 			u.name as owner_name,
+			case when ua.token is not null then '/tanaka-api/avatars/' || ua.token end as owner_avatar,
 			a.ratings::text as ratings_json,
 			(select count(*) from album_members m where m.album_id = a.id) as member_count,
 			case when a.user_id = ?
@@ -285,6 +291,7 @@ func listAlbums(r *web.Request) *web.Response {
 			), '[]') as covers_json
 		from albums a
 		join users u on u.id = a.user_id
+		left join user_avatars ua on ua.user_id = a.user_id
 		where a.user_id = ?
 			or exists (select 1 from album_members m where m.album_id = a.id and m.user_id = ?)
 		order by (a.user_id = ?) desc, a.id desc
@@ -416,7 +423,7 @@ func albumAccess(r *web.Request, min albumRole) (albumAccessRow, *User, *web.Res
 		return albumAccessRow{}, nil, albumProblem(sql.ErrNoRows)
 	}
 	row, err := db.SelectOne[albumAccessRow](r.Context(), `
-		select a.id, a.user_id as owner_id, u.name as owner_name, a.title, a.share_token,
+		select a.id, a.user_id as owner_id, u.name as owner_name, ua.token as owner_avatar_token, a.title, a.share_token,
 			a.ratings::text as ratings_json,
 			exists (select 1 from album_members m where m.album_id = a.id and m.user_id = ?) as is_member,
 			(select count(*) from album_members m where m.album_id = a.id) as member_count,
@@ -424,6 +431,7 @@ func albumAccess(r *web.Request, min albumRole) (albumAccessRow, *User, *web.Res
 			exists (select 1 from webhooks w where w.album_id = a.id and w.enabled = true) as has_webhooks
 		from albums a
 		join users u on u.id = a.user_id
+		left join user_avatars ua on ua.user_id = a.user_id
 		where a.id = ?
 	`, user.ID, id)
 	if err != nil {
@@ -441,9 +449,12 @@ func albumAccess(r *web.Request, min albumRole) (albumAccessRow, *User, *web.Res
 
 func allAlbumItems(ctx context.Context, id int64) ([]albumItem, error) {
 	items, err := db.Select[albumItem](ctx, `
-		select i.board, i.post_id, i.added_by, u.name as added_by_name, i.rating, i.status, i.rating_verified
+		select i.board, i.post_id, i.added_by, u.name as added_by_name,
+			case when ua.token is not null then '/tanaka-api/avatars/' || ua.token end as added_by_avatar,
+			i.rating, i.status, i.rating_verified
 		from album_items i
 		left join users u on u.id = i.added_by
+		left join user_avatars ua on ua.user_id = i.added_by
 		where i.album_id = ?
 		order by i.id
 	`, id)
@@ -1068,10 +1079,13 @@ func listAlbumMembers(r *web.Request) *web.Response {
 		return failure
 	}
 	members, err := db.Select[albumMemberRow](r.Context(), `
-		select m.user_id, u.name, m.joined_at,
+		select m.user_id, u.name,
+			case when ua.token is not null then '/tanaka-api/avatars/' || ua.token end as avatar,
+			m.joined_at,
 			(select count(*) from album_items i where i.album_id = m.album_id and i.added_by = m.user_id and i.status = 'visible') as item_count
 		from album_members m
 		join users u on u.id = m.user_id
+		left join user_avatars ua on ua.user_id = m.user_id
 		where m.album_id = ?
 		order by m.joined_at asc, m.user_id asc
 	`, row.ID)
@@ -1081,8 +1095,12 @@ func listAlbumMembers(r *web.Request) *web.Response {
 	if members == nil {
 		members = []albumMemberRow{}
 	}
+	owner := map[string]any{"userId": row.OwnerID, "name": row.OwnerName}
+	if av := avatarURL(row.OwnerAvatarToken); av != nil {
+		owner["avatar"] = *av
+	}
 	return web.JSON(map[string]any{
-		"owner":   map[string]any{"userId": row.OwnerID, "name": row.OwnerName},
+		"owner":   owner,
 		"members": members,
 	}).WithHeader("Cache-Control", "no-store")
 }
@@ -1217,19 +1235,22 @@ func previewAlbumInvite(r *web.Request) *web.Response {
 		return problem(http.StatusNotFound, invalidInviteMessage)
 	}
 	invite, err := db.SelectOne[struct {
-		AlbumID     int64
-		AlbumTitle  string
-		OwnerID     int64
-		OwnerName   string
-		RatingsJSON *string
-		MemberCount int
+		AlbumID          int64
+		AlbumTitle       string
+		OwnerID          int64
+		OwnerName        string
+		OwnerAvatarToken *string
+		RatingsJSON      *string
+		MemberCount      int
 	}](r.Context(), `
 		select a.id as album_id, a.title as album_title, a.user_id as owner_id, u.name as owner_name,
+			ua.token as owner_avatar_token,
 			a.ratings::text as ratings_json,
 			(select count(*) from album_members m where m.album_id = a.id) as member_count
 		from album_invites inv
 		join albums a on a.id = inv.album_id
 		join users u on u.id = a.user_id
+		left join user_avatars ua on ua.user_id = a.user_id
 		where inv.token = ?
 			and inv.revoked_at is null
 			and (inv.expires_at is null or inv.expires_at > now())
@@ -1264,6 +1285,9 @@ func previewAlbumInvite(r *web.Request) *web.Response {
 		"memberCount":   invite.MemberCount,
 		"isOwner":       false,
 		"alreadyMember": false,
+	}
+	if av := avatarURL(invite.OwnerAvatarToken); av != nil {
+		payload["ownerAvatar"] = *av
 	}
 	if norm := policy.normalized(); norm != nil {
 		payload["ratings"] = norm

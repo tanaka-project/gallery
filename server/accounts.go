@@ -31,8 +31,9 @@ type User struct {
 	// EmailVerified is not a column: it comes from email_verifications,
 	// so the users table, which the pooler's cached plans read with
 	// "select *", keeps its shape (docs/technical/accounts.md).
-	EmailVerified bool      `json:"-" db:"-"`
-	UpdatedAt     time.Time `json:"-"`
+	EmailVerified bool            `json:"-" db:"-"`
+	Avatar        *userAvatarMeta `json:"-" db:"-"`
+	UpdatedAt     time.Time       `json:"-"`
 }
 
 func (u User) hasPassword() bool { return u.Password != nil && *u.Password != "" }
@@ -43,9 +44,10 @@ func (u User) MarshalJSON() ([]byte, error) {
 	type plain User
 	return json.Marshal(struct {
 		plain
-		HasPassword   bool `json:"hasPassword"`
-		EmailVerified bool `json:"emailVerified"`
-	}{plain(u), u.hasPassword(), u.EmailVerified})
+		HasPassword   bool            `json:"hasPassword"`
+		EmailVerified bool            `json:"emailVerified"`
+		Avatar        *userAvatarMeta `json:"avatar"`
+	}{plain(u), u.hasPassword(), u.EmailVerified, u.Avatar})
 }
 
 var migrations = []db.Migration{
@@ -92,6 +94,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_18_000022_shared_albums", Run: createSharedAlbums},
 	{Name: "2026_12_18_000023_album_rating_policy", Run: createAlbumRatingPolicy},
 	{Name: "2026_12_19_000024_webhooks", Run: createWebhooks},
+	{Name: "2026_12_19_000025_user_avatars", Run: createUserAvatars},
 }
 
 type accountInput struct {

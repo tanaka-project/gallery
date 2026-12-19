@@ -79,6 +79,7 @@ func newApp(env *config.Env) (*laravel.App, error) {
 				registerFavoriteSearchRoutes(route)
 				registerActivityRoutes(route)
 				registerWebhookRoutes(route)
+				registerAvatarRoutes(route)
 			},
 		},
 	})

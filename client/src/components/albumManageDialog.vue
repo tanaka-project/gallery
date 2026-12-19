@@ -526,9 +526,12 @@ function backdropClick(event: MouseEvent) {
           <p v-if="loadingAccess && !membersData" class="meta">Loading…</p>
           <ul v-else-if="membersData?.members.length" class="list" data-spotlight aria-label="Album members">
             <li v-for="member in membersData.members" :key="member.userId" class="list-row access-row">
-              <div class="row-text">
-                <span class="row-title">{{ member.name }}</span>
-                <span class="row-meta">{{ memberMeta(member) }}</span>
+              <div class="person-cell">
+                <span class="person-avatar"><Avatar :src="member.avatar ?? null" :name="member.name" /></span>
+                <div class="row-text">
+                  <span class="row-title">{{ member.name }}</span>
+                  <span class="row-meta">{{ memberMeta(member) }}</span>
+                </div>
               </div>
               <div v-if="confirmingMember === member.userId" class="row">
                 <button type="button" class="button button-quiet button-s" @click="confirmingMember = null">Cancel</button>
@@ -665,15 +668,21 @@ function backdropClick(event: MouseEvent) {
           <p v-if="loadingAccess && !membersData" class="meta">Loading…</p>
           <ul v-else-if="membersData" class="list" aria-label="Album people">
             <li class="list-row access-row">
-              <div class="row-text">
-                <span class="row-title">{{ membersData.owner.name }}</span>
-                <span class="row-meta">Owner</span>
+              <div class="person-cell">
+                <span class="person-avatar"><Avatar :src="membersData.owner.avatar ?? null" :name="membersData.owner.name" /></span>
+                <div class="row-text">
+                  <span class="row-title">{{ membersData.owner.name }}</span>
+                  <span class="row-meta">Owner</span>
+                </div>
               </div>
             </li>
             <li v-for="member in membersData.members" :key="member.userId" class="list-row access-row">
-              <div class="row-text">
-                <span class="row-title">{{ member.name }}{{ member.userId === auth.user?.id ? ' (you)' : '' }}</span>
-                <span class="row-meta">{{ memberMeta(member) }}</span>
+              <div class="person-cell">
+                <span class="person-avatar"><Avatar :src="member.avatar ?? null" :name="member.name" /></span>
+                <div class="row-text">
+                  <span class="row-title">{{ member.name }}{{ member.userId === auth.user?.id ? ' (you)' : '' }}</span>
+                  <span class="row-meta">{{ memberMeta(member) }}</span>
+                </div>
               </div>
             </li>
           </ul>
@@ -903,4 +912,18 @@ function backdropClick(event: MouseEvent) {
     grid-template-columns: 1fr;
   }
 }
+.person-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+}
+
+.person-avatar {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+}
+
 </style>

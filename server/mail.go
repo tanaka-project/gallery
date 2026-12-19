@@ -121,13 +121,14 @@ func emailVerified(ctx context.Context, user *User) bool {
 	return err == nil && row.Count > 0
 }
 
-// withVerification is a copy of user that says whether its email is verified.
+// withVerification is a copy of user with email verification status and avatar metadata.
 func withVerification(ctx context.Context, user *User) *User {
 	if user == nil {
 		return nil
 	}
 	copy := *user
 	copy.EmailVerified = emailVerified(ctx, user)
+	copy.Avatar = loadUserAvatarMeta(ctx, user.ID)
 	return &copy
 }
 

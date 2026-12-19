@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DeviceSessions from '@/components/deviceSessions.vue'
+import AvatarSettings from '@/components/avatarSettings.vue'
 import PasskeySettings from '@/components/passkeySettings.vue'
 import RecoverySettings from '@/components/recoverySettings.vue'
 import PasswordSettings from '@/components/passwordSettings.vue'
@@ -13,6 +14,7 @@ const auth = useAuthStore()
     <RouterLink v-if="!auth.user" class="button button-m" :to="{ name: 'signin', query: { redirect: $route.fullPath } }">Sign in</RouterLink>
     <template v-else>
       <PreferencePanel title="Account">
+        <AvatarSettings />
         <SettingRow name="username" label="Username" :help="auth.user.name" />
         <PasswordSettings />
       </PreferencePanel>

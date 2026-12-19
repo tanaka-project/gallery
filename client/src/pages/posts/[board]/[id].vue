@@ -56,6 +56,7 @@ import PostInfoOrigin from '@/components/postInfoOrigin.vue'
 import PostInfoStatus from '@/components/postInfoStatus.vue'
 import PostInfoFacts from '@/components/postInfoFacts.vue'
 import PostInfoTags from '@/components/postInfoTags.vue'
+import { ratingCodeFromPost } from '@/modules/albums'
 
 const route = useRoute()
 const router = useRouter()
@@ -116,6 +117,28 @@ const retry = ref(0)
 const mediaFailed = ref(false)
 
 const full = computed(() => post.value?.files.full)
+const avatarCropOpen = ref(false)
+const avatarImageUrl = computed(() => {
+  const current = post.value
+  if (!current || playableFile(current.files)) return ''
+  for (const candidate of [current.files.sample, current.files.full, current.files.preview]) {
+    if (candidate && /\.(jpe?g|png)(?:$|\?)/i.test(candidate)) return candidate
+  }
+  return ''
+})
+const canSetAvatar = computed(() => {
+  const current = post.value
+  if (!auth.user || !current || current.state === 'deleted' || current.state === 'banned' || !avatarImageUrl.value) return false
+  const rating = ratingCodeFromPost(current.rating)
+  return rating === 'g' || rating === 's' || rating === 'gs'
+})
+const avatarInitialCrop = computed(() => {
+  const saved = auth.user?.avatar
+  const current = post.value
+  if (!saved || !current) return null
+  if (saved.board !== boardKey.value || saved.postId !== current.id) return null
+  return { x: saved.cropX, y: saved.cropY, size: saved.cropSize }
+})
 // The glow has two layers. A new glow is painted on the idle one and the two
 // crossfade, so stepping to another post keeps the old glow until the new one
 // is ready instead of going dark in between.
@@ -1502,6 +1525,15 @@ useShortcuts({
       </Transition>
       <AddToAlbum v-if="auth.user && !hasAction('album')" ref="shortcutAlbum" shortcut-only
         :key="`${auth.user.id}:${boardKey}:${post.id}`" :board="boardKey" :post-id="post.id" :rating="post.rating" />
+      <AvatarCropDialog
+        v-if="auth.user && post"
+        :open="avatarCropOpen"
+        :board="boardKey"
+        :post-id="post.id"
+        :image-url="avatarImageUrl"
+        :initial-crop="avatarInitialCrop"
+        @close="avatarCropOpen = false"
+      />
       <section ref="info" class="post-info" aria-label="Post information" tabindex="-1">
         <h1 class="visually-hidden">Post #{{ post.id }}</h1>
         <PostInfoStatus v-if="!infoBlocks.some(block => block.id === 'information')"
@@ -1513,7 +1545,9 @@ useShortcuts({
               :full="full"
               :quality="quality"
               :quality-toggle="qualityToggle"
+              :can-set-avatar="canSetAvatar"
               @toggle-original="toggleOriginal"
+              @set-avatar="avatarCropOpen = true"
             />
             <PostInfoActions
               ref="actionBlocks"

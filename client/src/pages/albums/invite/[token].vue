@@ -85,9 +85,12 @@ async function join() {
       </RouterLink>
     </template>
     <div v-else-if="preview" class="stack">
-      <p class="invite-meta">
-        Invited by <strong>{{ preview.ownerName }}</strong> · {{ summary }}
-      </p>
+      <div class="invite-owner">
+        <span class="invite-avatar"><Avatar :src="preview.ownerAvatar ?? null" :name="preview.ownerName" /></span>
+        <p class="invite-meta">
+          Invited by <strong>{{ preview.ownerName }}</strong> · {{ summary }}
+        </p>
+      </div>
       <p v-if="isPolicyRestricted(preview.ratings)" class="invite-meta">
         {{ policySummary(preview.ratings) }}
       </p>
@@ -134,4 +137,16 @@ async function join() {
   color: hsl(var(--text-muted));
   font-size: var(--type-body);
 }
+.invite-owner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.invite-avatar {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+}
+
 </style>

@@ -87,6 +87,7 @@ export interface AlbumItem {
   postId: number
   addedBy?: number | null
   addedByName?: string | null
+  addedByAvatar?: string | null
   rating?: string | null
   status?: 'visible' | 'pending'
   ratingVerified?: boolean
@@ -101,6 +102,7 @@ export interface Album {
   role: AlbumRole
   ownerId: number
   ownerName: string
+  ownerAvatar?: string | null
   memberCount: number
   ratings?: RatingPolicy
   pendingCount?: number
@@ -124,12 +126,13 @@ export type AlbumDetail = Album & SharedAlbum & {
 export interface AlbumMember {
   userId: number
   name: string
+  avatar?: string | null
   joinedAt: string
   itemCount: number
 }
 
 export interface AlbumMembersResponse {
-  owner: { userId: number; name: string }
+  owner: { userId: number; name: string; avatar?: string | null }
   members: AlbumMember[]
 }
 
@@ -145,6 +148,7 @@ export interface AlbumInvite {
 export interface AlbumInvitePreview {
   albumTitle: string
   ownerName: string
+  ownerAvatar?: string | null
   itemCount: number
   memberCount: number
   ratings?: RatingPolicy

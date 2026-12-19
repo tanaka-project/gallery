@@ -6,6 +6,21 @@ import { offlineStatus } from '@/modules/offlineStatus'
 import { withConfirmation } from '@/modules/confirmIdentity'
 import type { Credentials } from '@/types/common'
 
+export interface UserAvatar {
+  url: string
+  board: string
+  postId: number
+  cropX: number
+  cropY: number
+  cropSize: number
+}
+
+export interface AvatarCrop {
+  x: number
+  y: number
+  size: number
+}
+
 export interface User {
   id: number
   name: string
@@ -14,6 +29,7 @@ export interface User {
   hasPassword: boolean
   /** Whether a link sent to the email was opened; only then can it get the account back. */
   emailVerified: boolean
+  avatar: UserAvatar | null
 }
 
 export interface AccountSession {
@@ -30,12 +46,12 @@ let loadingSession: Promise<void> | undefined
 // when the server answers.
 async function saveIdentity(user: User | null) {
   if (!user) return dbDelete(stores.settings, identityKey).catch(() => {})
-  await dbPut(stores.settings, { key: identityKey, id: user.id, name: user.name }).catch(() => {})
+  await dbPut(stores.settings, { key: identityKey, id: user.id, name: user.name, avatar: user.avatar ?? null }).catch(() => {})
 }
 
 async function loadIdentity(): Promise<User | null> {
-  const row = await dbGet<{ id: number; name: string }>(stores.settings, identityKey).catch(() => undefined)
-  return row ? { id: row.id, name: row.name, email: null, hasPassword: true, emailVerified: false } : null
+  const row = await dbGet<{ id: number; name: string; avatar?: UserAvatar | null }>(stores.settings, identityKey).catch(() => undefined)
+  return row ? { id: row.id, name: row.name, email: null, hasPassword: true, emailVerified: false, avatar: row.avatar ?? null } : null
 }
 
 export const useAuthStore = defineStore('auth', {
@@ -123,6 +139,30 @@ export const useAuthStore = defineStore('auth', {
       const session = await withConfirmation(() =>
         tanakaRequest<AccountSession>(accountPath + '/password', 'DELETE', undefined, this.csrfToken))
       this.$patch({ ...session, loaded: true })
+    },
+    async setAvatar(board: string, postId: number, crop: AvatarCrop) {
+      await this.ensureSession()
+      if (!this.csrfToken) await this.readAccount()
+      const session = await tanakaRequest<AccountSession>(
+        accountPath + '/avatar',
+        'PUT',
+        { board, postId, crop },
+        this.csrfToken
+      )
+      this.$patch({ ...session, loaded: true })
+      await saveIdentity(session.user)
+    },
+    async removeAvatar() {
+      await this.ensureSession()
+      if (!this.csrfToken) await this.readAccount()
+      const session = await tanakaRequest<AccountSession>(
+        accountPath + '/avatar',
+        'DELETE',
+        undefined,
+        this.csrfToken
+      )
+      this.$patch({ ...session, loaded: true })
+      await saveIdentity(session.user)
     },
     async logout() {
       const user = this.user?.id

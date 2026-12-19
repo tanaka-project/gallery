@@ -21,6 +21,8 @@ declare module 'vue' {
     ArtistCommentary: typeof import('./src/components/artistCommentary.vue')['default']
     Auth: typeof import('./src/components/auth.vue')['default']
     Avatar: typeof import('./src/components/avatar.vue')['default']
+    AvatarCropDialog: typeof import('./src/components/avatarCropDialog.vue')['default']
+    AvatarSettings: typeof import('./src/components/avatarSettings.vue')['default']
     BoardSelect: typeof import('./src/components/boardSelect.vue')['default']
     BoardSettings: typeof import('./src/components/boardSettings.vue')['default']
     CommandPalette: typeof import('./src/components/commandPalette.vue')['default']

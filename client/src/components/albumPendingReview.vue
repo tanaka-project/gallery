@@ -245,7 +245,10 @@ function backdropClick(event: MouseEvent) {
         <div class="pending-info">
           <div class="pending-meta-row">
             <span class="pending-meta">
-              {{ mode === 'owner' && item.addedByName ? item.addedByName : `#${item.postId}` }}
+              <span v-if="mode === 'owner' && item.addedByName" class="pending-avatar">
+                <Avatar :src="item.addedByAvatar ?? null" :name="item.addedByName" />
+              </span>
+              <span class="pending-meta-text">{{ mode === 'owner' && item.addedByName ? item.addedByName : `#${item.postId}` }}</span>
             </span>
             <span
               v-if="ratingIconOf(item)"
@@ -305,7 +308,11 @@ function backdropClick(event: MouseEvent) {
             </div>
             <p class="review-meta">
               <strong>{{ albumBoardName(activeItem.board) }} #{{ activeItem.postId }}</strong>
-              <span v-if="mode === 'owner' && activeItem.addedByName"> · by {{ activeItem.addedByName }}</span>
+              <span v-if="mode === 'owner' && activeItem.addedByName" class="review-author">
+                ·
+                <span class="review-avatar"><Avatar :src="activeItem.addedByAvatar ?? null" :name="activeItem.addedByName" /></span>
+                {{ activeItem.addedByName }}
+              </span>
               <span> · {{ ratingText(activeItem) }}</span>
             </p>
           </div>
@@ -474,12 +481,14 @@ function backdropClick(event: MouseEvent) {
 }
 
 .pending-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
   overflow: hidden;
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .pending-rating {
@@ -675,4 +684,29 @@ function backdropClick(event: MouseEvent) {
     display: none;
   }
 }
+.pending-avatar {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+.pending-meta-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-author {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+
+.review-avatar {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
 </style>
