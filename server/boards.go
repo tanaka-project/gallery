@@ -425,6 +425,7 @@ func profileFavorite(r *web.Request, wanted *bool, secret string, tags *postTags
 					var payload webhookEventPayload
 					if tags != nil {
 						payload.Rating = tags.Rating
+						payload.Tags = splitLimitTags(tags.Tags, 12)
 					}
 					if err := enqueuePersonalWebhooks(ctx, user.ID, webhookEnqueueEvent{
 						Event:     "favorite.added",

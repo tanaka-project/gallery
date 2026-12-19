@@ -739,6 +739,7 @@ func updateWebhook(r *web.Request) *web.Response {
 
 	encryptedURL := existing.EncryptedURL
 	urlHint := existing.URLHint
+	urlChanged := false
 	if input.URL != nil && strings.TrimSpace(*input.URL) != "" {
 		targetURL, err := validateWebhookURL(*input.URL)
 		if err != nil {
@@ -749,6 +750,7 @@ func updateWebhook(r *web.Request) *web.Response {
 			return webhookProblem(err)
 		}
 		urlHint = maskWebhookURL(targetURL)
+		urlChanged = true
 	}
 
 	encryptedSecret := existing.EncryptedSecret
@@ -799,6 +801,10 @@ func updateWebhook(r *web.Request) *web.Response {
 	enabled := existing.Enabled
 	failureCount := existing.FailureCount
 	disabledReason := existing.DisabledReason
+	if urlChanged {
+		failureCount = 0
+		disabledReason = nil
+	}
 	if input.Enabled != nil {
 		enabled = *input.Enabled
 		if enabled && !existing.Enabled {

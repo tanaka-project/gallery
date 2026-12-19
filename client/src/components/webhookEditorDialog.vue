@@ -350,6 +350,21 @@ async function sendTest() {
   }
 }
 
+async function reenable() {
+  if (!props.hook || busy.value) return
+  busy.value = 'reenable'
+  error.value = ''
+  try {
+    const updated = await updateWebhook(props.hook.id, { enabled: true }, auth.csrfToken)
+    enabled.value = true
+    emit('saved', updated)
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : 'Could not re-enable webhook.'
+  } finally {
+    busy.value = ''
+  }
+}
+
 async function remove() {
   if (!props.hook || busy.value) return
   busy.value = 'delete'
@@ -438,9 +453,12 @@ function backdropClick(event: MouseEvent) {
 
       <!-- Settings tab -->
       <form v-if="tab === 'settings'" class="section-stack" @submit.prevent="save">
-        <p v-if="hook && !hook.enabled && hook.disabledReason" class="notice notice-error">
-          {{ hook.disabledReason }}
-        </p>
+        <div v-if="hook && !hook.enabled && hook.disabledReason" class="notice notice-error disabled-banner" role="alert">
+          <span>{{ hook.disabledReason }}</span>
+          <button type="button" class="button button-s" :disabled="busy !== ''" @click="reenable">
+            {{ busy === 'reenable' ? 'Enabling…' : 'Re-enable' }}
+          </button>
+        </div>
 
         <p v-if="albumUnrestricted" class="notice">
           This album allows every rating. Set a rating limit in Settings or narrow the ratings below so explicit posts stay out of a public channel.
@@ -604,10 +622,6 @@ function backdropClick(event: MouseEvent) {
                 <label class="chip chip-check">
                   <input v-model="contentAlbumName" type="checkbox">
                   <span>Album name</span>
-                </label>
-                <label class="chip chip-check">
-                  <input v-model="contentNote" type="checkbox">
-                  <span>Note</span>
                 </label>
               </div>
               <p v-if="(isAlbumHook || showsAlbumEvents) && contentAlbumName && contentTanakaLink" class="hint">
@@ -859,6 +873,13 @@ function backdropClick(event: MouseEvent) {
 
 .row.between {
   justify-content: space-between;
+}
+
+.disabled-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .dialog-footer {

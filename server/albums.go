@@ -710,6 +710,10 @@ func addAlbumItem(r *web.Request) *web.Response {
 			}
 			if added && status == "visible" {
 				albumID := row.ID
+				var itemTags []string
+				if input.Tags != nil {
+					itemTags = splitLimitTags(input.Tags.Tags, 12)
+				}
 				ev := webhookEnqueueEvent{
 					Event:     "album.item_added",
 					Origin:    "user",
@@ -722,6 +726,7 @@ func addAlbumItem(r *web.Request) *web.Response {
 						AlbumTitle:     row.Title,
 						Rating:         effectiveRating,
 						RatingVerified: ratingVerified,
+						Tags:           itemTags,
 					},
 				}
 				if err := enqueueAlbumWebhooks(ctx, row.ID, ev); err != nil {
