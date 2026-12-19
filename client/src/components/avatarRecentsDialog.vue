@@ -154,25 +154,36 @@ watch(() => props.open, async (isOpen) => {
 
 <style scoped>
 .recents-picker {
+  box-sizing: border-box;
   width: min(28rem, calc(100vw - 2 * var(--space-4)));
-  max-height: min(36rem, calc(100dvh - 2 * var(--space-4)));
+  max-height: min(36rem, calc(100dvh - 2 * var(--space-5)));
   margin: auto;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-m);
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
   color: hsl(var(--neutral-light));
-  overflow: auto;
+  box-shadow: var(--popout-shadow);
+  overflow: hidden;
+}
+
+.recents-picker[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .recents-picker::backdrop {
-  background: hsl(var(--background) / 72%);
-  backdrop-filter: blur(10px);
+  background: hsl(var(--compl-background) / 62%);
+  backdrop-filter: blur(8px);
 }
 
 .dialog-body {
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
+  overflow-y: auto;
 }
 
 .dialog-header {

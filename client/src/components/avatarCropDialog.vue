@@ -63,7 +63,7 @@ let dialPointerId: number | null = null
 let dialStartX = 0
 let dialStartZoom = 1
 
-const stageSize = ref(300)
+const stageSize = ref(320)
 let resizeObserver: ResizeObserver | undefined
 
 function measureStage() {
@@ -72,7 +72,9 @@ function measureStage() {
   if (rect.width > 0) stageSize.value = rect.width
 }
 
-const circleRatio = 0.82
+// Crop circle covers 80% of the square viewfinder (radius = 120 in a 300×300 viewBox),
+// leaving clean breathing room in the dimmed corners for the rangefinder HUD.
+const circleRatio = 0.8
 const circleDiameter = computed(() => stageSize.value * circleRatio)
 
 const baseScale = computed(() => {
@@ -89,6 +91,7 @@ const cropPixels = computed(() => {
 })
 
 const zoomLabel = computed(() => `${zoom.value.toFixed(1)}×`)
+const focalLabel = computed(() => `${Math.round(35 * zoom.value)}mm`)
 
 const afStatus = computed(() => {
   if (saving.value) return 'SNAP'
@@ -105,12 +108,20 @@ const isDefaultFrame = computed(() =>
 const dialProgress = computed(() => Math.log(zoom.value / minZoom) / Math.log(maxZoom / minZoom))
 const dialTrackOffset = computed(() => -dialProgress.value * 240)
 
+// Optical bevel tick angles around the circular crop ring (every 15°).
+const ringTicks = Array.from({ length: 24 }, (_, i) => ({
+  deg: i * 15,
+  major: i % 6 === 0
+}))
+
+const uid = `vf-${Math.random().toString(36).slice(2, 9)}`
+
 function triggerAfLock() {
   clearTimeout(afTimer)
   afLocked.value = true
   afTimer = setTimeout(() => {
     afLocked.value = false
-  }, 520)
+  }, 540)
 }
 
 function clampCenter() {
@@ -164,7 +175,6 @@ function onImageLoad(event: Event) {
     hasAppliedInitial = true
     applyInitialCrop()
   } else {
-    // Upgrading from sample -> full keeps the exact normalized (cx, cy, zoom).
     clampCenter()
   }
 }
@@ -320,7 +330,6 @@ function onDialDown(event: PointerEvent) {
 function onDialMove(event: PointerEvent) {
   if (dialPointerId !== event.pointerId) return
   const dx = event.clientX - dialStartX
-  // Dragging right zooms in, left zooms out, log-scaled.
   setZoom(dialStartZoom * Math.exp(dx * 0.0085))
 }
 
@@ -526,26 +535,92 @@ onBeforeUnmount(() => {
           <Loader size="1.5rem" />
         </div>
 
-        <!-- Circular aperture mask + focus reticle -->
-        <div class="crop-ring" :style="{ width: `${circleRatio * 100}%`, height: `${circleRatio * 100}%` }" aria-hidden="true">
-          <span class="crop-grid" />
-          <span class="reticle-cross" />
-          <span class="shutter-flash" :class="{ 'is-flashing': shutterFlash }" />
-        </div>
+        <!-- Precision SVG viewfinder: dimmed surround, circular cutout, optical bevel,
+             rule-of-thirds clipped to the active crop circle, split-prism reticle, and AF brackets -->
+        <svg class="vf-optics" viewBox="0 0 300 300" aria-hidden="true">
+          <defs>
+            <mask :id="`${uid}-cutout`">
+              <rect width="300" height="300" fill="white" />
+              <circle cx="150" cy="150" r="120" fill="black" />
+            </mask>
+            <clipPath :id="`${uid}-circle-clip`">
+              <circle cx="150" cy="150" r="120" />
+            </clipPath>
+          </defs>
 
-        <!-- Camera viewfinder brackets + HUD -->
+          <!-- Dimmed area outside the actual circular avatar crop -->
+          <rect
+            class="vf-mask"
+            width="300"
+            height="300"
+            :mask="`url(#${uid}-cutout)`"
+          />
+
+          <!-- Active-area framing guides (clipped cleanly to the crop circle) -->
+          <g class="vf-guides" :clip-path="`url(#${uid}-circle-clip)`">
+            <!-- Rule-of-thirds spanning the full circular aperture -->
+            <line x1="110" y1="30" x2="110" y2="270" />
+            <line x1="190" y1="30" x2="190" y2="270" />
+            <line x1="30" y1="110" x2="270" y2="110" />
+            <line x1="30" y1="190" x2="270" y2="190" />
+          </g>
+
+          <!-- Faint dashed square showing the exact 1:1 crop bounding box while framing -->
+          <rect class="vf-crop-box" x="30" y="30" width="240" height="240" rx="2" />
+
+          <!-- Outer optical degree ticks hugging the circular rim -->
+          <g class="vf-ring-ticks">
+            <line
+              v-for="tick in ringTicks"
+              :key="tick.deg"
+              x1="150"
+              :y1="tick.major ? 22 : 25.5"
+              x2="150"
+              y2="30"
+              :class="{ 'is-major': tick.major }"
+              :transform="`rotate(${tick.deg} 150 150)`"
+            />
+          </g>
+
+          <!-- Main circular crop boundary -->
+          <circle class="vf-aperture-ring" cx="150" cy="150" r="120" />
+
+          <!-- Center split-prism rangefinder reticle -->
+          <g class="vf-reticle">
+            <circle cx="150" cy="150" r="11" />
+            <circle class="vf-reticle-dot" cx="150" cy="150" r="1.5" />
+            <line x1="130" y1="150" x2="139" y2="150" />
+            <line x1="161" y1="150" x2="170" y2="150" />
+            <line x1="150" y1="130" x2="150" y2="139" />
+            <line x1="150" y1="161" x2="150" y2="170" />
+          </g>
+
+          <!-- Viewfinder AF brackets around the active crop box -->
+          <g class="vf-brackets">
+            <path class="vf-b-tl" d="M30 46 V32 Q30 30 32 30 H46" />
+            <path class="vf-b-tr" d="M254 30 H268 Q270 30 270 32 V46" />
+            <path class="vf-b-bl" d="M30 254 V268 Q30 270 32 270 H46" />
+            <path class="vf-b-br" d="M254 270 H268 Q270 270 270 268 V254" />
+          </g>
+
+          <!-- Lick Click shutter flash inside the aperture -->
+          <circle
+            class="vf-shutter-flash"
+            :class="{ 'is-flashing': shutterFlash }"
+            cx="150"
+            cy="150"
+            r="120"
+          />
+        </svg>
+
+        <!-- Rangefinder HUD readouts tucked in the dimmed outer margins -->
         <div class="vf-hud" aria-hidden="true">
-          <span class="vf-corner vf-tl" />
-          <span class="vf-corner vf-tr" />
-          <span class="vf-corner vf-bl" />
-          <span class="vf-corner vf-br" />
-
           <div class="vf-row vf-top">
             <span class="vf-chip">
               <span class="vf-dot" :class="{ 'is-lit': usingFull }" />
               <span>{{ afStatus }}</span>
             </span>
-            <span class="vf-chip vf-num">{{ zoomLabel }}</span>
+            <span class="vf-chip vf-num">{{ focalLabel }} · {{ zoomLabel }}</span>
           </div>
 
           <div class="vf-row vf-bottom">
@@ -641,25 +716,36 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .avatar-crop-dialog {
+  box-sizing: border-box;
   width: min(25rem, calc(100vw - 2 * var(--space-4)));
-  max-height: calc(100dvh - 2 * var(--space-4));
+  max-height: calc(100dvh - 2 * var(--space-5));
   margin: auto;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-m);
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
   color: hsl(var(--neutral-light));
-  overflow: auto;
+  box-shadow: var(--popout-shadow);
+  overflow: hidden;
+}
+
+.avatar-crop-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .avatar-crop-dialog::backdrop {
-  background: hsl(var(--background) / 72%);
-  backdrop-filter: blur(10px);
+  background: hsl(var(--compl-background) / 62%);
+  backdrop-filter: blur(8px);
 }
 
 .dialog-body {
   display: grid;
   gap: var(--space-4);
   padding: var(--space-4);
+  overflow-y: auto;
 }
 
 .dialog-header {
@@ -693,9 +779,9 @@ onBeforeUnmount(() => {
   position: relative;
   width: 100%;
   aspect-ratio: 1;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-s);
   overflow: hidden;
-  background: hsl(var(--background));
+  background: hsl(var(--compl-background));
   touch-action: none;
   user-select: none;
   cursor: grab;
@@ -733,141 +819,154 @@ onBeforeUnmount(() => {
   place-items: center;
 }
 
-.crop-ring {
+/* Precision SVG viewfinder overlay */
+.vf-optics {
   position: absolute;
   inset: 0;
-  margin: auto;
-  border-radius: 50%;
-  overflow: hidden;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-  box-shadow:
-    0 0 0 9999px hsl(var(--background) / 74%),
-    inset 0 0 0 1.5px hsl(var(--neutral-light) / 42%);
-  transition: box-shadow 180ms ease;
 }
 
-.crop-stage.is-dragging .crop-ring {
-  box-shadow:
-    0 0 0 9999px hsl(var(--background) / 60%),
-    inset 0 0 0 1.5px hsl(var(--primary-light) / 88%);
+.vf-mask {
+  fill: hsl(var(--compl-background) / 76%);
+  transition: fill 180ms ease;
 }
 
-.crop-stage.is-locked .crop-ring {
-  box-shadow:
-    0 0 0 9999px hsl(var(--background) / 72%),
-    inset 0 0 0 2px hsl(var(--primary-light)),
-    0 0 1rem hsl(var(--primary-light) / 35%);
+.crop-stage.is-dragging .vf-mask {
+  fill: hsl(var(--compl-background) / 56%);
 }
 
-.crop-grid {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
+.vf-guides line {
+  stroke: hsl(var(--neutral-light) / 36%);
+  stroke-width: 0.9;
   opacity: 0;
   transition: opacity 160ms ease;
-  background-image:
-    linear-gradient(to right, transparent 33.2%, hsl(var(--neutral-light) / 26%) 33.3%, transparent 33.8%, transparent 66.2%, hsl(var(--neutral-light) / 26%) 66.7%, transparent 67.2%),
-    linear-gradient(to bottom, transparent 33.2%, hsl(var(--neutral-light) / 26%) 33.3%, transparent 33.8%, transparent 66.2%, hsl(var(--neutral-light) / 26%) 66.7%, transparent 67.2%);
 }
 
-.crop-stage.is-dragging .crop-grid {
+.crop-stage.is-dragging .vf-guides line {
   opacity: 1;
 }
 
-/* Center rangefinder crosshair */
-.reticle-cross {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 1.5rem;
-  height: 1.5rem;
-  opacity: 0.35;
-  transition: opacity 160ms ease, transform 160ms ease;
-}
-
-.reticle-cross::before,
-.reticle-cross::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  background: hsl(var(--neutral-light));
-}
-
-.reticle-cross::before { width: 100%; height: 1px; }
-.reticle-cross::after { width: 1px; height: 100%; }
-
-.crop-stage.is-dragging .reticle-cross {
-  opacity: 0.85;
-  transform: scale(1.12);
-}
-
-.crop-stage.is-locked .reticle-cross {
-  opacity: 0.95;
-  transform: scale(0.9);
-}
-
-.crop-stage.is-locked .reticle-cross::before,
-.crop-stage.is-locked .reticle-cross::after {
-  background: hsl(var(--primary-light));
-}
-
-/* Lick Click shutter flash */
-.shutter-flash {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: hsl(var(--neutral-light));
+.vf-crop-box {
+  fill: none;
+  stroke: hsl(var(--neutral-light) / 22%);
+  stroke-width: 0.9;
+  stroke-dasharray: 4 4;
   opacity: 0;
-  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+.crop-stage.is-dragging .vf-crop-box {
+  opacity: 1;
+}
+
+.vf-ring-ticks line {
+  stroke: hsl(var(--neutral-light) / 28%);
+  stroke-width: 1;
+  stroke-linecap: round;
+  transition: stroke 160ms ease;
+}
+
+.vf-ring-ticks line.is-major {
+  stroke: hsl(var(--neutral-light) / 58%);
+  stroke-width: 1.4;
+}
+
+.crop-stage.is-locked .vf-ring-ticks line.is-major,
+.crop-stage.is-dragging .vf-ring-ticks line.is-major {
+  stroke: hsl(var(--primary-light));
+}
+
+.vf-aperture-ring {
+  fill: none;
+  stroke: hsl(var(--neutral-light) / 62%);
+  stroke-width: 1.5;
+  transition: stroke 160ms ease, stroke-width 160ms ease;
+}
+
+.crop-stage.is-dragging .vf-aperture-ring {
+  stroke: hsl(var(--primary-light) / 92%);
+}
+
+.crop-stage.is-locked .vf-aperture-ring {
+  stroke: hsl(var(--primary-light));
+  stroke-width: 2.1;
+}
+
+.vf-reticle {
+  transform-origin: 150px 150px;
+  fill: none;
+  stroke: hsl(var(--neutral-light) / 48%);
+  stroke-width: 1.1;
+  transition: stroke 160ms ease, opacity 160ms ease, transform 160ms ease;
+  opacity: 0.55;
+}
+
+.vf-reticle-dot {
+  fill: hsl(var(--neutral-light) / 65%);
+  stroke: none;
+  transition: fill 160ms ease;
+}
+
+.crop-stage.is-dragging .vf-reticle {
+  opacity: 0.95;
+  transform: scale(1.1);
+}
+
+.crop-stage.is-locked .vf-reticle {
+  opacity: 1;
+  stroke: hsl(var(--primary-light));
+  transform: scale(0.92);
+}
+
+.crop-stage.is-locked .vf-reticle-dot {
+  fill: hsl(var(--primary-light));
+}
+
+.vf-brackets path {
+  fill: none;
+  stroke: hsl(var(--neutral-light) / 55%);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  transition: stroke 160ms ease, transform 160ms ease;
+}
+
+.crop-stage.is-dragging .vf-brackets path,
+.crop-stage.is-locked .vf-brackets path {
+  stroke: hsl(var(--primary-light));
+}
+
+.crop-stage.is-locked .vf-b-tl { transform: translate(2.5px, 2.5px); }
+.crop-stage.is-locked .vf-b-tr { transform: translate(-2.5px, 2.5px); }
+.crop-stage.is-locked .vf-b-bl { transform: translate(2.5px, -2.5px); }
+.crop-stage.is-locked .vf-b-br { transform: translate(-2.5px, -2.5px); }
+
+.vf-shutter-flash {
+  fill: hsl(var(--neutral-light));
+  opacity: 0;
   transition: opacity 180ms ease-out;
 }
 
-.shutter-flash.is-flashing {
-  opacity: 0.82;
+.vf-shutter-flash.is-flashing {
+  opacity: 0.85;
   transition: none;
 }
 
-/* Viewfinder corner brackets & HUD readouts */
+/* Rangefinder HUD readouts */
 .vf-hud {
   position: absolute;
-  inset: var(--space-2);
+  inset: var(--space-1) var(--space-2);
   pointer-events: none;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
 
-.vf-corner {
-  position: absolute;
-  width: 0.75rem;
-  height: 0.75rem;
-  border-color: hsl(var(--neutral-light) / 48%);
-  border-style: solid;
-  border-width: 0;
-  transition: border-color 160ms ease, transform 160ms ease;
-}
-
-.vf-tl { top: 0; left: 0; border-top-width: 1.5px; border-left-width: 1.5px; border-top-left-radius: 3px; }
-.vf-tr { top: 0; right: 0; border-top-width: 1.5px; border-right-width: 1.5px; border-top-right-radius: 3px; }
-.vf-bl { bottom: 0; left: 0; border-bottom-width: 1.5px; border-left-width: 1.5px; border-bottom-left-radius: 3px; }
-.vf-br { bottom: 0; right: 0; border-bottom-width: 1.5px; border-right-width: 1.5px; border-bottom-right-radius: 3px; }
-
-.crop-stage.is-dragging .vf-corner,
-.crop-stage.is-locked .vf-corner {
-  border-color: hsl(var(--primary-light));
-}
-
-.crop-stage.is-locked .vf-tl { transform: translate(2px, 2px); }
-.crop-stage.is-locked .vf-tr { transform: translate(-2px, 2px); }
-.crop-stage.is-locked .vf-bl { transform: translate(2px, -2px); }
-.crop-stage.is-locked .vf-br { transform: translate(-2px, -2px); }
-
 .vf-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-1) var(--space-2);
 }
 
 .vf-chip {
@@ -876,8 +975,8 @@ onBeforeUnmount(() => {
   gap: 0.35rem;
   font-size: var(--type-label);
   font-weight: 700;
-  color: hsl(var(--neutral-light) / 78%);
-  text-shadow: 0 1px 4px hsl(var(--background) / 90%);
+  color: hsl(var(--neutral-light) / 84%);
+  text-shadow: 0 1px 4px hsl(var(--compl-background) / 92%);
 }
 
 .vf-num {
@@ -975,7 +1074,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-s);
   background: var(--fill-tonal);
 }
 
@@ -991,7 +1090,7 @@ onBeforeUnmount(() => {
   display: block;
   border-radius: 50%;
   overflow: hidden;
-  background: hsl(var(--background));
+  background: hsl(var(--compl-background));
   flex: none;
 }
 
@@ -1043,15 +1142,19 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .crop-image,
-  .crop-ring,
-  .crop-grid,
-  .reticle-cross,
-  .vf-corner,
-  .shutter-flash {
+  .vf-mask,
+  .vf-guides line,
+  .vf-crop-box,
+  .vf-ring-ticks line,
+  .vf-aperture-ring,
+  .vf-reticle,
+  .vf-reticle-dot,
+  .vf-brackets path,
+  .vf-shutter-flash {
     transition: none;
   }
 
-  .shutter-flash.is-flashing {
+  .vf-shutter-flash.is-flashing {
     opacity: 0;
   }
 }
