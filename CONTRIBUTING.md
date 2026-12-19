@@ -17,19 +17,8 @@ fit.
 
 ## Running Tanaka locally
 
-You need Node.js, the Go version from [server/go.mod](server/go.mod) and a
-Postgres database. A local Postgres 17 works; the README mentions a Neon `dev`
-branch because that is the maintainer's setup.
-
-1. In `server/`, copy `.env.example` to `.env`. Set `DATABASE_URL` and
-   generate an `APP_KEY` as the comment shows. Mail goes to the log when
-   `RESEND_API_KEY` is empty.
-2. From the repository root, run `./dev`. It installs the client
-   dependencies, runs migrations and starts the server on `127.0.0.1:8081`
-   and the client on [127.0.0.1:5180](http://127.0.0.1:5180).
-
-The [README](README.md#local-development) covers the rest, including
-background mode and testing on a phone.
+Follow [Development](README.md#development) in the README. Any disposable
+Postgres database works.
 
 ## Making a change
 

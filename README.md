@@ -1,125 +1,102 @@
 # Tanaka Gallery
 
-Tanaka is an installable gallery for browsing image boards on mobile and desktop.
-A Tanaka account can connect several board accounts in one place. Users can
-search and browse boards, manage favorites in the original board accounts, and
-build Tanaka albums that mix posts from different boards and can be shared with
-other people.
+Tanaka is an installable gallery for image boards such as Danbooru, Safebooru,
+Konachan and yande.re. Browse and search several boards in one place, on your
+phone or desktop, and keep your favorites, history and albums with you.
 
-## Project goals
+**[Open Tanaka](https://TANAKA_URL)**. Browsing needs no account.
 
-- Let guests browse and search within the anonymous access each board allows.
-  Require a Tanaka account for saved history, pinned searches, board
-  connections, and albums.
-- Save search history and viewed posts to the Tanaka account. Let users pin
-  queries for quick reuse.
-- Accept multi-word tag input without making users type underscores. Provide
-  controls for sorting and common search filters, and translate them into
-  the syntax each board supports while keeping its capabilities visible.
-- Keep browsing responsive with Vue, Vite, and client-side navigation. The PWA
-  should open offline after its first successful load and show previously
-  available content where possible.
-- Read public board APIs through client-side zen-bridge adapters organized by
-  board software. Use the Laravel Go backend for Tanaka accounts and private
-  board account operations.
-- Keep each board connection private to its Tanaka account. Encrypt board
-  secrets on the server. An album item identifies a post by its board instance
-  and external post ID. Sharing an album does not share the owner's board
-  credentials or grant access to restricted upstream posts.
-- Store Tanaka accounts, sessions, connections, and albums in
-  Postgres. Use favorites on the board as the source of truth for board favorites.
+## Features
 
-The first account milestone is two Tanaka users with isolated board
-connections. A signed-in session and its board connection should both survive
-a server restart.
+- **Several boards in one app.** Search one board or all of them at once.
+  Add any Danbooru2 or Moebooru instance by its URL.
+- **Search that understands you.** Type tags with spaces instead of
+  underscores. Sorting and filters are translated into each board's syntax.
+- **Your board accounts, connected.** Sign in to a board to see what your
+  account can see, and keep favorites in sync with the board in both
+  directions.
+- **Albums across boards.** Collect posts from any board, share an album by
+  link, or invite others to add to it.
+- **History and pinned searches** follow your Tanaka account to every device.
+- **Works like an app.** Install it to your home screen. It opens offline and
+  shows what it has already loaded. Touch gestures, a full set of
+  [keyboard shortcuts](docs/keyboard-shortcuts.md) and mouse controls.
+- **Webhooks** send your new favorites and album changes to your own
+  services.
 
-## Board instances
+## Privacy
 
-Every board is named by its key, the host such as `danbooru.donmai.us`. Posts
-live at `/posts/{key}/{id}`, so a post link works for anyone. New accounts and
-guests start with Danbooru. In **Preferences**, you can remove any board, add
-one from the suggestions (Safebooru, Konachan, yande.re and, in
-development, Testbooru), or add a Danbooru2 or Moebooru instance by base URL.
-Tanaka can detect the family, or you can select it yourself. Guests keep
-their boards in this browser, and signed-in users keep them in their account.
+Board credentials are encrypted in your browser before they're saved. The
+Tanaka server stores them but can't decrypt them. You can sign in with a
+passkey, and an account doesn't need an email address. The
+[security model](docs/security-model.md) explains the details and the
+trade-offs.
 
-Tanaka reads a board directly when the board allows it. Otherwise it falls
-back to the Tanaka server for signed-in users, so boards without CORS
-headers, such as Konachan and yande.re, work too. Images always load directly
-from the board. Choose **All boards** in Search to query every listed board at
-once.
+Images and most board requests go straight from your browser to the board.
+For boards that block cross-site requests, such as Konachan and yande.re,
+Tanaka relays them through its server for signed-in users.
 
-Signed-in users can connect a board account under **Account** in
-Preferences: a Danbooru2 username and API key, or a Konachan or yande.re
-username and password. The browser encrypts the key, or the board's password
-hash, with a key derived from the Tanaka password before saving it. The
-server cannot decrypt it. **Sync favorites** imports the board's favorites
-and saves new Tanaka favorites to the board too. Danbooru2 requests go from
-the browser, and Moebooru requests go through the server.
+## Self-hosting
 
-## Local development
+Tanaka ships as one Docker image that serves the app and its API. It needs
+Postgres and a reverse proxy that terminates HTTPS.
 
-Run the Laravel Go backend alongside the Vue client. The client proxies
-`/tanaka-api` to the backend on `127.0.0.1:8081`.
+```sh
+docker build -t tanaka .
+docker run -d --name tanaka --restart unless-stopped \
+  --env-file /etc/tanaka.env -p 127.0.0.1:8080:8080 tanaka
+```
 
-1. In `server/`, copy `.env.example` to `.env`. Point `DATABASE_URL` at the
-   Neon `dev` branch, never at `main`, which production uses. Keep the stable
-   `APP_KEY` and `APP_ENV=local`. Use the Go toolchain declared in
-   `server/go.mod`.
-2. From the repository root, run `./dev`. It installs client dependencies on
-   first run, builds the server, and runs pending migrations. It then starts
-   the server on `127.0.0.1:8081` and Vite on
-   [127.0.0.1:5180](http://127.0.0.1:5180), a port of its own so it does not
-   collide with other Vite projects (`DEV_CLIENT_PORT` overrides it).
-   Ctrl+C stops both.
-   - `./dev start` runs both in the background and `./dev stop` ends them.
-     `./dev status` and `./dev logs` show the state and follow `.dev/*.log`.
-   - `./dev --lan` also opens the client to a phone on the same network and
-     prints its address. It adds that address to `TANAKA_HOSTS` for the
-     server.
-3. Create or sign in to a Tanaka account. Board accounts are connected in
-   **Preferences**.
+The environment file sets `DATABASE_URL`, `APP_KEY`, `TANAKA_HOSTS` (your
+public hostname) and `TANAKA_TRUSTED_PROXIES` (your reverse proxy). Keep
+`APP_KEY` safe and never change it: it protects sessions and stored data.
+Migrations run when the container starts. See [Deployment](docs/deployment.md)
+for the details.
 
-Tanaka stores sessions in Postgres. Board secrets arrive already encrypted by
-the browser. Keep the same `APP_KEY` across restarts. Signing out ends the current session. Removing a board or
-disconnecting its account deletes the stored secret.
+## Development
 
-Signed-in users can add posts to an album from either board's post detail.
-Albums are private until the owner creates a read-only link. Anyone with that
-link can open the shared view without an account. Revoking the link stops
-further access. Previews use public board requests in both views.
+You need Node.js 20.19 or 22.12+, Go (the version in
+[server/go.mod](server/go.mod)) and a Postgres database you can throw away.
 
-**Recents** shows the last 50 distinct searches and viewed posts for the current
-account. Use **Pin search** on the results page to keep a query with its board,
-sort order, and dimensions. Opening a pinned search from Recents reruns the query.
-Guest activity stays out of account history.
+1. Copy `server/.env.example` to `server/.env`. Set `DATABASE_URL` and
+   generate an `APP_KEY` as the comment there shows. Without
+   `RESEND_API_KEY`, mail is written to the server log.
+2. Run `./dev` from the repository root. It installs dependencies, runs
+   migrations, and starts the server on `127.0.0.1:8081` and the client on
+   [127.0.0.1:5180](http://127.0.0.1:5180). Ctrl+C stops both.
 
-Offline support is available in the production build. Run `npm run build` and
-`npm run preview` in `client` to try it locally. After the service worker installs,
-Tanaka can reopen offline and reuse available public post metadata and unfiltered
-gallery pages. Account features, tag searches, and media need a network connection
-when the browser has no usable response.
+`./dev start`, `./dev status`, `./dev logs` and `./dev stop` run the same in
+the background. `./dev --lan` serves the client over HTTPS to a phone on the
+same network; `./dev status` prints its address.
 
-Set `TANAKA_TEST_DATABASE_URL` to a migrated test database to include the
-two-account and restart checks in `go test ./...`. These tests use a fixture
-for a Danbooru2 board.
+Before you send a change, run the checks CI runs:
 
-See [Keyboard shortcuts](docs/keyboard-shortcuts.md) for key conventions,
-customization and keyboard navigation.
+```sh
+cd client && npm run typecheck && npm run build
+cd server && go test ./...
+```
 
-See [Technical notes](docs/technical-notes.md) for known issues, decisions, and
-verification status.
+Set `TANAKA_TEST_DATABASE_URL` to a migrated database to include the
+integration tests. To try the production service worker, run
+`npm run build && npm run preview` in `client/`.
 
-See [Deployment](docs/deployment.md) for Coolify and VPS setup.
+### Layout
 
-## Contributing and security
+| Path | What's there |
+| --- | --- |
+| `client/` | The Vue and TypeScript PWA, built with Vite. Board adapters come from [zen-bridge](https://github.com/OviOvocny/zen-bridge). |
+| `server/` | The Go server on [Laravel Go](https://go.laravel.com): accounts, sessions, board connections, albums and the board relay. |
+| `docs/` | The [technical notes](docs/technical-notes.md), [design system](docs/design-system.md), [security model](docs/security-model.md) and [deployment](docs/deployment.md). |
+| `deploy/`, `Dockerfile` | The production image and its start script. |
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to report bugs or send changes. Report
-vulnerabilities privately as described in [SECURITY.md](SECURITY.md). The
-[security model](docs/security-model.md) explains how accounts and board
-credentials are protected.
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md). Please report vulnerabilities privately as
+described in [SECURITY.md](SECURITY.md).
 
 ## License
 
 Tanaka is licensed under the [GNU Affero General Public License v3.0](LICENSE).
-If you run a modified version for other people, offer them its source.
+If you run a modified version for other people, you must offer them its
+source.

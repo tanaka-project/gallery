@@ -6,7 +6,8 @@
   `/tanaka-api` to `127.0.0.1:8081` during local development.
 - `server/` is the Go module. It runs Laravel Go with Postgres for Tanaka
   accounts, sessions, board connections, albums, and activity.
-- [README.md](README.md) contains the project goals and local setup.
+- [README.md](README.md) is the public overview: features, self-hosting and
+  local setup. Keep maintainer-only setup, such as the Neon branches, out of it.
   [docs/technical-notes.md](docs/technical-notes.md) indexes engineering decisions and checks.
 
 ## Working in this repo
