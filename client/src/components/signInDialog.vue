@@ -81,6 +81,5 @@ function close() {
 
 .sign-in-dialog::backdrop {
   background: hsl(var(--compl-background) / 55%);
-  backdrop-filter: blur(6px);
 }
 </style>

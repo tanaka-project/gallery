@@ -106,7 +106,22 @@ function onDeleted(id: number) {
       <p v-if="blocked" class="notice" role="status">{{ blocked }}</p>
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
 
-      <PreferencePanel title="Personal webhooks">
+      <PreferencePanel
+        title="Personal webhooks"
+        :help="loading && !hooks.length ? 'Loading…' : 'Send your favorites or album changes to Discord or a JSON endpoint.'"
+        :empty="!personalHooks.length"
+      >
+        <template #actions>
+          <button
+            type="button"
+            class="button button-primary button-m"
+            :disabled="Boolean(blocked)"
+            @click="openNew"
+          >
+            New webhook
+          </button>
+        </template>
+
         <SettingRow
           v-for="hook in personalHooks"
           :key="hook.id"
@@ -132,21 +147,6 @@ function onDeleted(id: number) {
               Edit
             </button>
           </div>
-        </SettingRow>
-
-        <SettingRow
-          name="webhook-add"
-          :label="personalHooks.length ? 'Another webhook' : 'Personal webhook'"
-          :help="loading && !hooks.length ? 'Loading…' : (personalHooks.length ? undefined : 'Send favorites or album changes to Discord or a JSON endpoint.')"
-        >
-          <button
-            type="button"
-            class="button button-m"
-            :disabled="Boolean(blocked)"
-            @click="openNew"
-          >
-            New webhook
-          </button>
         </SettingRow>
       </PreferencePanel>
 

@@ -7,7 +7,6 @@ html.solid-surfaces {
   --popout-filter: none;
 }
 html.solid-surfaces .glass,
-html.solid-surfaces .vault-unlock::backdrop,
 html.solid-surfaces .back-mode .nav-pill {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

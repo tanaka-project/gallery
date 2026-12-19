@@ -534,8 +534,7 @@ function backdropClick(event: MouseEvent) {
 }
 
 .review-dialog::backdrop {
-  background: hsl(var(--compl-background) / 65%);
-  backdrop-filter: blur(8px);
+  background: hsl(var(--compl-background) / 55%);
 }
 
 .review-body {

@@ -84,7 +84,6 @@ function done() {
 
 .recovery-codes::backdrop {
   background: hsl(var(--compl-background) / 55%);
-  backdrop-filter: blur(6px);
 }
 
 .recovery-codes h2 {

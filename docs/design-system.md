@@ -60,7 +60,7 @@ One family, Sora (variable, 400–800). Nine roles:
 | control-m | 0.8rem / 700 | size-m controls, chips, segmented |
 | control-s | 0.75rem / 700 | size-s and xs controls, tooltips |
 | meta | 0.8rem / 600, muted | secondary text, help, counts |
-| label | 0.7rem / 700, uppercase, 0.06em | small group labels |
+| label | 0.7rem / 700 | small group labels |
 
 - **R** Every text takes a role through its token (`--type-display` to
   `--type-label`, and `--type-field`). Glyph sizes follow the control
@@ -72,8 +72,8 @@ One family, Sora (variable, 400–800). Nine roles:
   tiny numbers inside the gallery appearance pill's shape glyphs.
 - **R** Field text is 1rem, the one deviation from body: an iPhone zooms in
   on a focused field below 16px.
-- **R** No `text-transform` outside the label role. Labels are written in
-  sentence case in the source, not capitalized from values.
+- **R** No `text-transform` anywhere. Labels are written in
+  sentence case in the source, never uppercased.
 
 ### Spacing
 
@@ -236,7 +236,8 @@ One family, Sora (variable, 400–800). Nine roles:
   grows them from 0.5 on the pop spring (about 1.1s to rest, a 7% swell at
   200ms) while they fade in over 400ms (easeOutExpo); `springLeave` shrinks
   them back to 0.5 and fades them over 200ms, easing in. Reduced motion
-  keeps the fade. A popover runs `springEnter` from its `toggle` event,
+  keeps the fade. Modal backdrops dim the page without blur (the glass surface
+  carries the blur) and fade in and out with the modal. A popover runs `springEnter` from its `toggle` event,
   hidden from `beforetoggle` until then, so it is laid out when it grows,
   and leaves through `popoverLeave` from `beforetoggle`: an inert copy in
   the top layer plays the exit. Never draw a popover's exit in CSS

@@ -532,7 +532,7 @@ function backdropClick(event: MouseEvent) {
 
             <div class="field field-s">
               Delay
-              <div class="delay-row">
+              <div class="delay-row field-box">
                 <span class="trigger select select-s">
                   <select v-model="delayPreset" :disabled="busy !== ''">
                     <option v-for="opt in delayPresets" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
@@ -736,7 +736,6 @@ function backdropClick(event: MouseEvent) {
 
 .webhook-dialog::backdrop {
   background: hsl(var(--compl-background) / 55%);
-  backdrop-filter: blur(6px);
 }
 
 .dialog-body {
@@ -778,10 +777,8 @@ function backdropClick(event: MouseEvent) {
   margin: 0;
   padding-inline-start: var(--inset-s);
   color: hsl(var(--text-muted));
-  font-size: var(--type-label);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--type-meta);
+  font-weight: 600;
 }
 
 .chip-row {

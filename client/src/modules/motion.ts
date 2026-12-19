@@ -106,14 +106,23 @@ export function growFrom(el: HTMLElement, trigger?: Element | null) {
 export function springEnter(el: Element, done: () => void) {
   stopMotion(el)
   if (noMotion()) return done()
+  const isDialog = el instanceof HTMLDialogElement
   if (reduceMotion()) {
-    play(el, [el.animate({ opacity: [0, 1] }, { duration: 150, easing: 'linear' })], done)
+    const animations = [el.animate({ opacity: [0, 1] }, { duration: 150, easing: 'linear' })]
+    if (isDialog) {
+      animations.push(el.animate({ opacity: [0, 1] }, { duration: 150, easing: 'linear', pseudoElement: '::backdrop' }))
+    }
+    play(el, animations, done)
     return
   }
-  play(el, [
+  const animations = [
     el.animate({ opacity: [0, 1] }, { duration: 400, easing: easeOutExpo }),
     el.animate({ scale: [0.5, 1] }, popSpring)
-  ], done)
+  ]
+  if (isDialog) {
+    animations.push(el.animate({ opacity: [0, 1] }, { duration: 400, easing: easeOutExpo, pseudoElement: '::backdrop' }))
+  }
+  play(el, animations, done)
 }
 
 export function springLeave(el: Element, done: () => void) {
@@ -123,9 +132,14 @@ export function springLeave(el: Element, done: () => void) {
   const scale = now.scale === 'none' ? 1 : parseFloat(now.scale)
   stopMotion(el)
   if (noMotion()) return done()
+  const duration = reduceMotion() ? 120 : 200
   const keyframes: PropertyIndexedKeyframes = { opacity: [opacity, 0] }
   if (!reduceMotion()) keyframes.scale = [scale, 0.5]
-  play(el, [el.animate(keyframes, { duration: reduceMotion() ? 120 : 200, easing: easeInQuad, fill: 'forwards' })], done)
+  const animations = [el.animate(keyframes, { duration, easing: easeInQuad, fill: 'forwards' })]
+  if (el instanceof HTMLDialogElement) {
+    animations.push(el.animate({ opacity: [opacity, 0] }, { duration, easing: easeInQuad, fill: 'forwards', pseudoElement: '::backdrop' }))
+  }
+  play(el, animations, done)
 }
 
 /**

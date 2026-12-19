@@ -515,8 +515,6 @@ const sections = [
   color: hsl(var(--text-muted));
   font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .bar-hint {

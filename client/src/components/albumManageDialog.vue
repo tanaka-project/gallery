@@ -750,7 +750,6 @@ function backdropClick(event: MouseEvent) {
 
 .album-dialog::backdrop {
   background: hsl(var(--compl-background) / 55%);
-  backdrop-filter: blur(6px);
 }
 
 .dialog-body {
@@ -793,10 +792,8 @@ function backdropClick(event: MouseEvent) {
   margin: 0;
   padding-inline-start: var(--inset-s);
   color: hsl(var(--text-muted));
-  font-size: var(--type-label);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--type-meta);
+  font-weight: 600;
 }
 
 .share-box {
