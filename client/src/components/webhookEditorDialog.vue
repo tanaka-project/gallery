@@ -91,10 +91,15 @@ const delayPresets = [
   { value: 'custom', label: 'Custom…' }
 ] as const
 
-const previewOptions: readonly { value: WebhookPreviewMode; label: string }[] = [
-  { value: 'off', label: 'Off' },
-  { value: 'general', label: 'General only' },
-  { value: 'all', label: 'All allowed' }
+const formatOptions: readonly { value: WebhookFormat; label: string; description: string }[] = [
+  { value: 'discord', label: 'Discord', description: 'Rich embeds with optional previews' },
+  { value: 'json', label: 'JSON', description: 'Signed payload for n8n, Home Assistant or custom endpoints' }
+]
+
+const previewOptions: readonly { value: WebhookPreviewMode; label: string; description: string }[] = [
+  { value: 'off', label: 'Off', description: 'Links only, no images' },
+  { value: 'general', label: 'General only', description: 'Show previews for safe/general posts' },
+  { value: 'all', label: 'All allowed', description: 'Show previews for every rating allowed above' }
 ]
 
 const primaryEvents = computed<readonly { value: WebhookEvent; label: string }[]>(() => {
@@ -441,12 +446,15 @@ function backdropClick(event: MouseEvent) {
           This album allows every rating. Set a rating limit in Settings or narrow the ratings below so explicit posts stay out of a public channel.
         </p>
 
-        <div class="inline-field">
-          <span class="inline-label">Format</span>
-          <div v-thumb class="segmented segmented-s" role="radiogroup" aria-label="Webhook format">
-            <button type="button" role="radio" :aria-checked="format === 'discord'" @click="chooseFormat('discord')">Discord</button>
-            <button type="button" role="radio" :aria-checked="format === 'json'" @click="chooseFormat('json')">JSON</button>
-          </div>
+        <div class="field-group">
+          <span id="webhook-format-label" class="group-label">Format</span>
+          <RadioList
+            :model-value="format"
+            :options="formatOptions"
+            labelledby="webhook-format-label"
+            size="m"
+            @update:model-value="chooseFormat"
+          />
         </div>
 
         <label class="field">
@@ -568,20 +576,14 @@ function backdropClick(event: MouseEvent) {
               </p>
             </div>
 
-            <div class="inline-field">
-              <span class="inline-label">Previews</span>
-              <div v-thumb class="segmented segmented-s" role="radiogroup" aria-label="Preview images">
-                <button
-                  v-for="opt in previewOptions"
-                  :key="opt.value"
-                  type="button"
-                  role="radio"
-                  :aria-checked="previewMode === opt.value"
-                  @click="previewMode = opt.value"
-                >
-                  {{ opt.label }}
-                </button>
-              </div>
+            <div class="field-group">
+              <span id="webhook-previews-label" class="group-label">Previews</span>
+              <RadioList
+                v-model="previewMode"
+                :options="previewOptions"
+                labelledby="webhook-previews-label"
+                size="m"
+              />
             </div>
 
             <fieldset class="field-group">
@@ -772,21 +774,6 @@ function backdropClick(event: MouseEvent) {
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-.inline-field {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-}
-
-.inline-label {
-  padding-inline-start: var(--inset-s);
-  color: hsl(var(--text-muted));
-  font-size: var(--type-meta);
-  font-weight: 600;
 }
 
 .group-label {

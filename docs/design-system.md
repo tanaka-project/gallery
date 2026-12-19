@@ -337,6 +337,16 @@ Which control fits which job. All are **D** unless marked **R**.
   are muted, the chosen one ink, and hovering a row shows where the ball
   would go: a small ghost ball glides out of the chosen one to that row. Built
   on real inputs through the label.
+- **Choosing between StateSwitch, Segmented, RadioList and Select** (**D**).
+  - *StateSwitch* when every state has an obvious icon (2–3 states, e.g.
+    On/Off, Off/Blur/On) and compactness matters.
+  - *Segmented* for 2–4 short one-word labels side by side that never crowd or
+    wrap: full-width for view/tab switchers, compact inline opposite a label
+    for a quick mode choice.
+  - *RadioList* when labels are longer than a word, when options benefit from
+    a short description, or inside a form/dialog where another horizontal pill
+    bar would clash with tabs or crowd narrow widths.
+  - *Select* for longer lists of plain words (boards, albums, delay presets).
 - **Checkbox** (the native input, styled in base.css; `.check` is its label). Round, about 1.35rem, on the track fill, sunk (`--sunk`) with a light
   rim so an empty box reads on a dark page; a faint tick fades in on hover.
   Checked fills
