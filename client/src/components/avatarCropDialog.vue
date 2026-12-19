@@ -74,6 +74,41 @@ const shutterFlash = ref(false)
 const saving = ref(false)
 const error = ref('')
 
+// Subtle optical viewfinder parallax & glass lens sheen (purely visual; never moves crop coords).
+const lookX = ref(0)
+const lookY = ref(0)
+const lensSheenStyle = computed(() => {
+  const gx = 50 - lookX.value * 28
+  const gy = 50 - lookY.value * 28
+  return {
+    background: `radial-gradient(circle at ${gx}% ${gy}%, hsl(var(--lux) / 14%), hsl(var(--primary-light) / 4%) 32%, transparent 62%)`
+  }
+})
+const hudParallaxStyle = computed(() => {
+  if (reduceMotion()) return {}
+  return {
+    transform: `translate3d(${(lookX.value * 3.2).toFixed(2)}px, ${(lookY.value * 3.2).toFixed(2)}px, 0)`
+  }
+})
+
+function onStageHover(event: PointerEvent) {
+  if (reduceMotion() || event.pointerType === 'touch' || !stage.value) return
+  const rect = stage.value.getBoundingClientRect()
+  if (!rect.width || !rect.height) return
+  const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1
+  const ny = ((event.clientY - rect.top) / rect.height) * 2 - 1
+  lookX.value = Math.max(-1, Math.min(1, nx))
+  lookY.value = Math.max(-1, Math.min(1, ny))
+}
+
+function onStageLeave() {
+  lookX.value = 0
+  lookY.value = 0
+}
+
+// Six mechanical iris blades positioned around the circular aperture.
+const irisBlades = [0, 60, 120, 180, 240, 300]
+
 let afTimer: ReturnType<typeof setTimeout> | undefined
 let flashTimer: ReturnType<typeof setTimeout> | undefined
 let fullPreloader: HTMLImageElement | undefined
@@ -209,7 +244,6 @@ const diamondPath = (cx: number, cy: number, r = 3.2) =>
 const id = useId().replace(/[^\w-]/g, '')
 const glowId = `vf-glow-${id}`
 const sunsetId = `vf-sunset-${id}`
-const cutoutId = `vf-cutout-${id}`
 const clipId = `vf-clip-${id}`
 const dialGlowId = `vf-dglow-${id}`
 const dialSunsetId = `vf-dsunset-${id}`
@@ -376,6 +410,7 @@ function onPointerDown(event: PointerEvent) {
 }
 
 function onPointerMove(event: PointerEvent) {
+  onStageHover(event)
   if (!pointers.has(event.pointerId) || !loaded.value) return
   const prev = pointers.get(event.pointerId)!
   const curr = { x: event.clientX, y: event.clientY }
@@ -517,7 +552,7 @@ async function save() {
   shutterFlash.value = true
   flashTimer = setTimeout(() => {
     shutterFlash.value = false
-  }, 190)
+  }, 260)
 
   try {
     await auth.setAvatar(props.board, props.postId, currentCropPayload())
@@ -622,6 +657,7 @@ onBeforeUnmount(() => {
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
         @pointercancel="onPointerUp"
+        @pointerleave="onStageLeave"
         @wheel="onWheel"
         @keydown="onStageKeydown"
       >
@@ -638,6 +674,13 @@ onBeforeUnmount(() => {
         <div v-if="!loaded && !loadError" class="crop-loading">
           <Loader size="1.5rem" />
         </div>
+
+        <!-- Frosted focusing-screen surround: keeps the circular crop 100% sharp while
+             softly blurring and dimming the outer margin -->
+        <div class="vf-frosted-surround" aria-hidden="true" />
+
+        <!-- Subtle optical glass sheen inside the circular lens -->
+        <div class="vf-lens-sheen" :style="lensSheenStyle" aria-hidden="true" />
 
         <!-- Precision luminous SVG viewfinder inspired by ZoomDial's bloom HUD -->
         <svg class="vf-optics" viewBox="0 0 300 300" aria-hidden="true">
@@ -657,22 +700,10 @@ onBeforeUnmount(() => {
               <stop offset="0.48" class="sun-mid" />
               <stop offset="1" class="sun-low" />
             </linearGradient>
-            <mask :id="cutoutId">
-              <rect width="300" height="300" fill="white" />
-              <circle cx="150" cy="150" r="120" fill="black" />
-            </mask>
             <clipPath :id="clipId">
               <circle cx="150" cy="150" r="120" />
             </clipPath>
           </defs>
-
-          <!-- Dimmed area outside the circular crop -->
-          <rect
-            class="vf-mask"
-            width="300"
-            height="300"
-            :mask="`url(#${cutoutId})`"
-          />
 
           <!-- Rule-of-thirds guides clipped cleanly to the active circle -->
           <g class="vf-guides" :clip-path="`url(#${clipId})`">
@@ -701,7 +732,7 @@ onBeforeUnmount(() => {
               />
             </g>
 
-            <!-- Luminous circular crop aperture ring -->
+            <!-- Luminous circular crop aperture ring (fixed to exact crop boundary) -->
             <circle class="vf-aperture-ring" cx="150" cy="150" r="120" />
 
             <!-- Four glowing ZoomDial-style cardinal gems anchored on the rim -->
@@ -712,33 +743,33 @@ onBeforeUnmount(() => {
               <path :d="diamondPath(30, 150, 3.2)" />
             </g>
 
-            <!-- Center split-prism rangefinder reticle -->
-            <g class="vf-reticle">
-              <circle cx="150" cy="150" r="11" />
-              <path class="vf-reticle-gem" :d="diamondPath(150, 150, 2.3)" />
-              <line x1="129" y1="150" x2="139" y2="150" />
-              <line x1="161" y1="150" x2="171" y2="150" />
-              <line x1="150" y1="129" x2="150" y2="139" />
-              <line x1="150" y1="161" x2="150" y2="171" />
-            </g>
+            <!-- Floating prism-depth reticle & AF brackets (subtle parallax) -->
+            <g class="vf-parallax-plane" :style="hudParallaxStyle">
+              <g class="vf-reticle">
+                <circle cx="150" cy="150" r="11" />
+                <path class="vf-reticle-gem" :d="diamondPath(150, 150, 2.3)" />
+                <line x1="129" y1="150" x2="139" y2="150" />
+                <line x1="161" y1="150" x2="171" y2="150" />
+                <line x1="150" y1="129" x2="150" y2="139" />
+                <line x1="150" y1="161" x2="150" y2="171" />
+              </g>
 
-            <!-- Glowing AF corner brackets -->
-            <g class="vf-brackets">
-              <path class="vf-b-tl" d="M30 48 V32 Q30 30 32 30 H48" />
-              <path class="vf-b-tr" d="M252 30 H268 Q270 30 270 32 V48" />
-              <path class="vf-b-bl" d="M30 252 V268 Q30 270 32 270 H48" />
-              <path class="vf-b-br" d="M252 270 H268 Q270 270 270 268 V252" />
+              <g class="vf-brackets">
+                <path class="vf-b-tl" d="M30 48 V32 Q30 30 32 30 H48" />
+                <path class="vf-b-tr" d="M252 30 H268 Q270 30 270 32 V48" />
+                <path class="vf-b-bl" d="M30 252 V268 Q30 270 32 270 H48" />
+                <path class="vf-b-br" d="M252 270 H268 Q270 270 270 268 V252" />
+              </g>
             </g>
           </g>
 
-          <!-- Lick Click shutter flash inside the aperture -->
-          <circle
-            class="vf-shutter-flash"
-            :class="{ 'is-flashing': shutterFlash }"
-            cx="150"
-            cy="150"
-            r="120"
-          />
+          <!-- Mechanical 6-blade Lick Click shutter iris + flash -->
+          <g class="vf-iris" :class="{ 'is-snapping': shutterFlash }" :clip-path="`url(#${clipId})`">
+            <g v-for="deg in irisBlades" :key="deg" :transform="`rotate(${deg} 150 150)`">
+              <path class="vf-iris-blade" d="M150 150 L280 20 L280 175 Z" />
+            </g>
+            <circle class="vf-shutter-flash" cx="150" cy="150" r="120" />
+          </g>
         </svg>
 
         <!-- Lit rangefinder HUD readouts tucked in the dimmed outer margins -->
@@ -997,6 +1028,33 @@ onBeforeUnmount(() => {
   place-items: center;
 }
 
+/* Frosted focusing-screen surround outside the circular crop */
+.vf-frosted-surround {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: hsl(var(--compl-background) / 62%);
+  -webkit-backdrop-filter: blur(3.5px);
+  backdrop-filter: blur(3.5px);
+  -webkit-mask-image: radial-gradient(circle closest-side, transparent 79.8%, black 80.2%);
+  mask-image: radial-gradient(circle closest-side, transparent 79.8%, black 80.2%);
+  transition: background 180ms ease;
+}
+
+.crop-stage.is-dragging .vf-frosted-surround {
+  background: hsl(var(--compl-background) / 42%);
+}
+
+/* Subtle optical glass sheen inside the circular lens */
+.vf-lens-sheen {
+  position: absolute;
+  inset: 10%;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.75;
+}
+
 /* Luminous ZoomDial-inspired viewfinder optics */
 .vf-optics {
   position: absolute;
@@ -1010,13 +1068,8 @@ onBeforeUnmount(() => {
 .sun-mid { stop-color: hsl(var(--primary-light)); }
 .sun-low { stop-color: hsl(var(--primary-dark)); }
 
-.vf-mask {
-  fill: hsl(var(--compl-background) / 76%);
-  transition: fill 180ms ease;
-}
-
-.crop-stage.is-dragging .vf-mask {
-  fill: hsl(var(--compl-background) / 56%);
+.vf-parallax-plane {
+  transition: transform 140ms var(--ease-out-soft);
 }
 
 .vf-guides line {
@@ -1142,15 +1195,56 @@ onBeforeUnmount(() => {
 .crop-stage.is-locked .vf-b-bl { transform: translate(3px, -3px); }
 .crop-stage.is-locked .vf-b-br { transform: translate(-3px, -3px); }
 
+/* Mechanical 6-blade Lick Click shutter iris */
+.vf-iris {
+  pointer-events: none;
+}
+
+.vf-iris-blade {
+  fill: hsl(var(--compl-background) / 96%);
+  stroke: hsl(var(--primary-light) / 75%);
+  stroke-width: 1.1;
+  transform-origin: 215px 100px;
+  transform: translate(110px, -40px) rotate(-32deg);
+  opacity: 0;
+}
+
+.vf-iris.is-snapping .vf-iris-blade {
+  animation: iris-snap 250ms cubic-bezier(0.22, 0.88, 0.32, 1) forwards;
+}
+
 .vf-shutter-flash {
   fill: hsl(var(--lux));
   opacity: 0;
-  transition: opacity 180ms ease-out;
 }
 
-.vf-shutter-flash.is-flashing {
-  opacity: 0.88;
-  transition: none;
+.vf-iris.is-snapping .vf-shutter-flash {
+  animation: shutter-flash 250ms ease-out forwards;
+}
+
+@keyframes iris-snap {
+  0% {
+    transform: translate(110px, -40px) rotate(-32deg);
+    opacity: 0.95;
+  }
+  42% {
+    transform: translate(-8px, 6px) rotate(6deg);
+    opacity: 1;
+  }
+  58% {
+    transform: translate(-8px, 6px) rotate(6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(110px, -40px) rotate(-32deg);
+    opacity: 0;
+  }
+}
+
+@keyframes shutter-flash {
+  0%, 38% { opacity: 0; }
+  48% { opacity: 0.72; }
+  100% { opacity: 0; }
 }
 
 /* Lit rangefinder HUD readouts */
@@ -1384,20 +1478,21 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .crop-image,
-  .vf-mask,
+  .vf-frosted-surround,
+  .vf-parallax-plane,
   .vf-guides line,
   .vf-crop-box,
   .vf-lit,
   .vf-aperture-ring,
   .vf-gems path,
   .vf-reticle,
-  .vf-brackets path,
-  .vf-shutter-flash {
+  .vf-brackets path {
     transition: none;
   }
 
-  .vf-shutter-flash.is-flashing {
-    opacity: 0;
+  .vf-iris.is-snapping .vf-iris-blade,
+  .vf-iris.is-snapping .vf-shutter-flash {
+    animation: none;
   }
 }
 </style>
