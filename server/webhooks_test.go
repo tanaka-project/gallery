@@ -114,10 +114,12 @@ func TestWebhookHMACSignatureAndPayloads(t *testing.T) {
 	now := time.Now().UTC()
 	items := []resolvedDeliveryItem{
 		{
-			Row:        deliveryRow{ID: 1, Event: "favorite.added", Origin: "user", ActorName: "Illya", Board: "danbooru.donmai.us", PostID: 42, CreatedAt: now},
+			Row:        deliveryRow{ID: 1, Event: "album.item_added", Origin: "user", ActorName: "Illya", Board: "danbooru.donmai.us", PostID: 42, CreatedAt: now},
+			Payload:    webhookEventPayload{AlbumTitle: "Yuko Fuyu"},
 			Rating:     "g",
 			SourceURL:  "https://danbooru.donmai.us/posts/42",
 			TanakaURL:  "https://tanaka.example/posts/danbooru.donmai.us/42",
+			AlbumURL:   "https://tanaka.example/albums/shared/tok123",
 			PreviewURL: "https://cdn.example/preview.jpg",
 			Tags:       []string{"sky", "clouds"},
 		},
@@ -131,6 +133,9 @@ func TestWebhookHMACSignatureAndPayloads(t *testing.T) {
 	discordBody, err := buildDiscordPayload(hook, cfg, items)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(string(discordBody), "**[Yuko Fuyu](https://tanaka.example/albums/shared/tok123)**") {
+		t.Fatalf("expected clickable album link in discord embed, got %s", discordBody)
 	}
 	var parsedDiscord struct {
 		Content string `json:"content"`

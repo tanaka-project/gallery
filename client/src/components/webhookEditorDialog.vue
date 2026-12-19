@@ -610,6 +610,9 @@ function backdropClick(event: MouseEvent) {
                   <span>Note</span>
                 </label>
               </div>
+              <p v-if="(isAlbumHook || showsAlbumEvents) && contentAlbumName && contentTanakaLink" class="hint">
+                Album name links to the album's read-only share link when enabled, otherwise to the member album page.
+              </p>
             </fieldset>
 
             <div v-if="showsFavoriteEvents" class="field-group">

@@ -358,9 +358,12 @@ func tanakaPostURL(boardKey string, postID int64) string {
 	return fmt.Sprintf("%s/posts/%s/%d", webhookSiteBase, url.PathEscape(boardKey), postID)
 }
 
-func tanakaAlbumURL(albumID int64) string {
+func tanakaAlbumURL(albumID int64, shareToken *string) string {
 	if webhookSiteBase == "" {
 		return ""
+	}
+	if shareToken != nil && *shareToken != "" {
+		return fmt.Sprintf("%s/albums/shared/%s", webhookSiteBase, url.PathEscape(*shareToken))
 	}
 	return fmt.Sprintf("%s/albums/%d", webhookSiteBase, albumID)
 }
@@ -477,6 +480,7 @@ type resolvedDeliveryItem struct {
 	Rating     string
 	SourceURL  string
 	TanakaURL  string
+	AlbumURL   string
 	PreviewURL string
 	Tags       []string
 }
@@ -488,17 +492,19 @@ func prepareDeliveryBatch(ctx context.Context, hook webhookRow, cfg webhookConfi
 	isAlbumHook := hook.AlbumID != nil
 
 	var (
-		albumOwnerID int64
-		albumTitle   string
-		albumPolicy  ratingPolicy
-		albumExists  bool
+		albumOwnerID    int64
+		albumTitle      string
+		albumShareToken *string
+		albumPolicy     ratingPolicy
+		albumExists     bool
 	)
 	if isAlbumHook {
 		row, err := db.SelectOne[struct {
 			OwnerID     int64   `db:"user_id"`
 			Title       string  `db:"title"`
+			ShareToken  *string `db:"share_token"`
 			RatingsJSON *string `db:"ratings_json"`
-		}](ctx, `select user_id, title, ratings::text as ratings_json from albums where id = ?`, *hook.AlbumID)
+		}](ctx, `select user_id, title, share_token, ratings::text as ratings_json from albums where id = ?`, *hook.AlbumID)
 		if err != nil {
 			// Album disappeared; drop all pending rows.
 			for _, r := range rows {
@@ -508,6 +514,7 @@ func prepareDeliveryBatch(ctx context.Context, hook webhookRow, cfg webhookConfi
 		}
 		albumOwnerID = row.OwnerID
 		albumTitle = row.Title
+		albumShareToken = row.ShareToken
 		albumPolicy = parseRatingPolicy(row.RatingsJSON)
 		albumExists = true
 	}
@@ -620,8 +627,21 @@ func prepareDeliveryBatch(ctx context.Context, hook webhookRow, cfg webhookConfi
 					resolved.Tags = meta.Tags
 				}
 			}
-		} else if row.AlbumID != nil && cfg.Content.TanakaLink {
-			resolved.TanakaURL = tanakaAlbumURL(*row.AlbumID)
+		}
+
+		// Resolve album link when Tanaka links are enabled: uses the public
+		// read-only share link if active, otherwise the member album page.
+		if row.AlbumID != nil && cfg.Content.TanakaLink {
+			token := albumShareToken
+			if !albumExists {
+				if a, err := db.SelectOne[struct{ ShareToken *string }](ctx, "select share_token from albums where id = ?", *row.AlbumID); err == nil {
+					token = a.ShareToken
+				}
+			}
+			resolved.AlbumURL = tanakaAlbumURL(*row.AlbumID, token)
+			if resolved.TanakaURL == "" {
+				resolved.TanakaURL = resolved.AlbumURL
+			}
 		}
 
 		sendable = append(sendable, resolved)
@@ -716,7 +736,11 @@ func buildDiscordPayload(hook webhookRow, cfg webhookConfig, items []resolvedDel
 		}
 		if cfg.Content.AlbumName && item.Payload.AlbumTitle != "" &&
 			(item.Row.Event == "album.item_added" || item.Row.Event == "album.item_removed") {
-			lines = append(lines, "Album: **"+item.Payload.AlbumTitle+"**")
+			if item.AlbumURL != "" {
+				lines = append(lines, fmt.Sprintf("Album: **[%s](%s)**", item.Payload.AlbumTitle, item.AlbumURL))
+			} else {
+				lines = append(lines, "Album: **"+item.Payload.AlbumTitle+"**")
+			}
 		}
 		if cfg.Content.Note && item.Payload.Note != "" {
 			lines = append(lines, item.Payload.Note)
@@ -768,6 +792,7 @@ func buildJSONPayload(hook webhookRow, cfg webhookConfig, items []resolvedDelive
 		PostID     int64    `json:"postId,omitempty"`
 		AlbumID    *int64   `json:"albumId,omitempty"`
 		AlbumTitle string   `json:"albumTitle,omitempty"`
+		AlbumURL   string   `json:"albumUrl,omitempty"`
 		Rating     string   `json:"rating,omitempty"`
 		SourceURL  string   `json:"sourceUrl,omitempty"`
 		TanakaURL  string   `json:"tanakaUrl,omitempty"`
@@ -794,6 +819,9 @@ func buildJSONPayload(hook webhookRow, cfg webhookConfig, items []resolvedDelive
 		}
 		if cfg.Content.AlbumName {
 			entry.AlbumTitle = item.Payload.AlbumTitle
+		}
+		if item.AlbumURL != "" {
+			entry.AlbumURL = item.AlbumURL
 		}
 		if cfg.Content.Tags && len(item.Tags) > 0 {
 			entry.Tags = item.Tags
