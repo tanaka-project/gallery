@@ -109,9 +109,6 @@ function onStageLeave() {
   lookY.value = 0
 }
 
-// Six mechanical iris blades positioned around the circular aperture.
-const irisBlades = [0, 60, 120, 180, 240, 300]
-
 let afTimer: ReturnType<typeof setTimeout> | undefined
 let flashTimer: ReturnType<typeof setTimeout> | undefined
 let fullPreloader: HTMLImageElement | undefined
@@ -703,6 +700,11 @@ onBeforeUnmount(() => {
               <stop offset="0.48" class="sun-mid" />
               <stop offset="1" class="sun-low" />
             </linearGradient>
+            <radialGradient :id="`${id}-flash`" cx="50%" cy="50%" r="55%">
+              <stop offset="0%" stop-color="hsl(var(--lux))" stop-opacity="0.9" />
+              <stop offset="55%" stop-color="hsl(var(--primary-light))" stop-opacity="0.45" />
+              <stop offset="100%" stop-color="hsl(var(--primary-dark))" stop-opacity="0" />
+            </radialGradient>
             <clipPath :id="clipId">
               <circle cx="150" cy="150" r="120" />
             </clipPath>
@@ -747,12 +749,10 @@ onBeforeUnmount(() => {
             </g>
           </g>
 
-          <!-- Mechanical 6-blade Lick Click shutter iris + flash -->
-          <g class="vf-iris" :class="{ 'is-snapping': shutterFlash }" :clip-path="`url(#${clipId})`">
-            <g v-for="deg in irisBlades" :key="deg" :transform="`rotate(${deg} 150 150)`">
-              <path class="vf-iris-blade" d="M150 150 L280 20 L280 175 Z" />
-            </g>
-            <circle class="vf-shutter-flash" cx="150" cy="150" r="120" />
+          <!-- Night-friendly warm camera flash + luminous aperture pulse -->
+          <g class="vf-flash-group" :class="{ 'is-snapping': shutterFlash }">
+            <circle class="vf-shutter-flash" cx="150" cy="150" r="120" :fill="`url(#${id}-flash)`" />
+            <circle class="vf-shutter-ring" cx="150" cy="150" r="120" :filter="`url(#${glowId})`" />
           </g>
         </svg>
 
@@ -1216,56 +1216,48 @@ onBeforeUnmount(() => {
 .crop-stage.is-locked .vf-b-bl { transform: translate(3px, -3px); }
 .crop-stage.is-locked .vf-b-br { transform: translate(-3px, -3px); }
 
-/* Mechanical 6-blade Lick Click shutter iris */
-.vf-iris {
+/* Night-friendly warm camera flash + glowing ring pulse */
+.vf-flash-group {
   pointer-events: none;
 }
 
-.vf-iris-blade {
-  fill: hsl(var(--compl-background) / 96%);
-  stroke: hsl(var(--primary-light) / 75%);
-  stroke-width: 1.1;
-  transform-origin: 215px 100px;
-  transform: translate(110px, -40px) rotate(-32deg);
-  opacity: 0;
-}
-
-.vf-iris.is-snapping .vf-iris-blade {
-  animation: iris-snap 250ms cubic-bezier(0.22, 0.88, 0.32, 1) forwards;
-}
-
 .vf-shutter-flash {
-  fill: hsl(var(--lux));
   opacity: 0;
 }
 
-.vf-iris.is-snapping .vf-shutter-flash {
-  animation: shutter-flash 250ms ease-out forwards;
+.vf-shutter-ring {
+  fill: none;
+  stroke: hsl(var(--lux));
+  stroke-width: 2.4;
+  transform-origin: 150px 150px;
+  opacity: 0;
 }
 
-@keyframes iris-snap {
-  0% {
-    transform: translate(110px, -40px) rotate(-32deg);
-    opacity: 0.95;
-  }
-  42% {
-    transform: translate(-8px, 6px) rotate(6deg);
-    opacity: 1;
-  }
-  58% {
-    transform: translate(-8px, 6px) rotate(6deg);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(110px, -40px) rotate(-32deg);
-    opacity: 0;
-  }
+.vf-flash-group.is-snapping .vf-shutter-flash {
+  animation: shutter-flash 260ms ease-out forwards;
+}
+
+.vf-flash-group.is-snapping .vf-shutter-ring {
+  animation: shutter-ring 260ms var(--ease-out-soft) forwards;
 }
 
 @keyframes shutter-flash {
-  0%, 38% { opacity: 0; }
-  48% { opacity: 0.72; }
+  0% { opacity: 0; }
+  14% { opacity: 0.42; }
   100% { opacity: 0; }
+}
+
+@keyframes shutter-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.985);
+    stroke-width: 3;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+    stroke-width: 0.8;
+  }
 }
 
 /* Lit rangefinder HUD readouts */
@@ -1511,8 +1503,8 @@ onBeforeUnmount(() => {
     transition: none;
   }
 
-  .vf-iris.is-snapping .vf-iris-blade,
-  .vf-iris.is-snapping .vf-shutter-flash {
+  .vf-flash-group.is-snapping .vf-shutter-flash,
+  .vf-flash-group.is-snapping .vf-shutter-ring {
     animation: none;
   }
 }
