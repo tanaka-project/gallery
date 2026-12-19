@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useAuthStore, type AvatarCrop } from '@/stores/auth'
+import { reduceMotion } from '@/modules/interfaceSettings'
 
 const props = defineProps<{
   open: boolean
@@ -40,6 +41,33 @@ const cx = ref(0.5)
 const cy = ref(0.5)
 const zoom = ref(1)
 
+// Glided log2(zoom) for the glowing optical scale & rotating aperture ring (like ZoomDial).
+const shownLog = ref(0)
+let glideFrame = 0
+let glideLast = 0
+
+function stepGlide(time: number) {
+  const target = Math.log2(zoom.value)
+  const dt = glideLast ? time - glideLast : 16
+  glideLast = time
+  shownLog.value += (target - shownLog.value) * (1 - Math.exp(-dt / 65))
+  if (Math.abs(target - shownLog.value) > 0.0015) {
+    glideFrame = requestAnimationFrame(stepGlide)
+  } else {
+    shownLog.value = target
+    glideFrame = 0
+    glideLast = 0
+  }
+}
+
+watch(zoom, (val) => {
+  if (reduceMotion()) {
+    shownLog.value = Math.log2(val)
+    return
+  }
+  if (!glideFrame) glideFrame = requestAnimationFrame(stepGlide)
+})
+
 const interacting = ref(false)
 const afLocked = ref(false)
 const shutterFlash = ref(false)
@@ -72,8 +100,7 @@ function measureStage() {
   if (rect.width > 0) stageSize.value = rect.width
 }
 
-// Crop circle covers 80% of the square viewfinder (radius = 120 in a 300×300 viewBox),
-// leaving clean breathing room in the dimmed corners for the rangefinder HUD.
+// Crop circle covers 80% of the square viewfinder (radius = 120 in a 300×300 viewBox).
 const circleRatio = 0.8
 const circleDiameter = computed(() => stageSize.value * circleRatio)
 
@@ -90,6 +117,18 @@ const cropPixels = computed(() => {
   return Math.max(1, Math.round(Math.min(natW.value, natH.value) / zoom.value))
 })
 
+// Zoom at which the cropped square equals 256×256 native pixels (1:1 avatar output).
+const nativeZoom = computed(() => {
+  if (!natW.value || !natH.value) return undefined
+  const z = Math.min(natW.value, natH.value) / 256
+  return z > 1.05 && z <= maxZoom ? z : undefined
+})
+
+const isNearNative = computed(() => {
+  const n = nativeZoom.value
+  return Boolean(n && Math.abs(Math.log2(zoom.value / n)) < 0.06)
+})
+
 const zoomLabel = computed(() => `${zoom.value.toFixed(1)}×`)
 const focalLabel = computed(() => `${Math.round(35 * zoom.value)}mm`)
 
@@ -104,24 +143,83 @@ const isDefaultFrame = computed(() =>
   zoom.value <= minZoom + 0.005 && Math.abs(cx.value - 0.5) < 0.002 && Math.abs(cy.value - 0.5) < 0.002
 )
 
-// Logarithmic dial offset so zooming feels evenly weighted from 1× to 6×.
-const dialProgress = computed(() => Math.log(zoom.value / minZoom) / Math.log(maxZoom / minZoom))
-const dialTrackOffset = computed(() => -dialProgress.value * 240)
-
-// Optical bevel tick angles around the circular crop ring (every 15°).
-const ringTicks = Array.from({ length: 24 }, (_, i) => ({
-  deg: i * 15,
-  major: i % 6 === 0
+// Rotating aperture bevel ticks: turn smoothly like a manual lens barrel as you zoom.
+const ringTicks = Array.from({ length: 36 }, (_, i) => ({
+  deg: i * 10,
+  major: i % 9 === 0,
+  mid: i % 3 === 0 && i % 9 !== 0
 }))
+const bevelRotation = computed(() => shownLog.value * 32)
 
-const uid = `vf-${Math.random().toString(36).slice(2, 9)}`
+// Glowing ZoomDial-style logarithmic scale below the viewfinder.
+const dialWidth = 240
+const dialCenterX = dialWidth / 2
+const pxPerOctave = 84
+
+interface DialMark {
+  scale: number
+  major: boolean
+  label?: string
+  kind?: 'fit' | 'native'
+}
+
+const dialMarks = computed<DialMark[]>(() => {
+  const list: DialMark[] = []
+  const closeTo = (a: number, b: number) => Math.abs(Math.log2(a / b)) < 0.05
+  const add = (scale: number, major: boolean, label?: string, kind?: 'fit' | 'native') => {
+    if (scale < minZoom - 1e-6 || scale > maxZoom + 1e-6) return
+    if (list.some((m) => closeTo(m.scale, scale))) return
+    const crowded = list.some((m) => m.label && Math.abs(Math.log2(m.scale / scale)) < 0.34)
+    list.push({ scale, major, label: crowded ? undefined : label, kind })
+  }
+  const nat = nativeZoom.value
+  if (nat) add(nat, true, '1:1', 'native')
+  add(1, true, 'Fit', 'fit')
+  for (let k = 1; k <= 12; k++) {
+    const scale = 2 ** (k / 4)
+    if (scale > maxZoom + 1e-6) break
+    const major = k % 2 === 0
+    const label = major ? `${Number(scale.toFixed(1))}×` : undefined
+    add(scale, major, label)
+  }
+  add(6, true, '6×')
+  return list
+})
+
+const dialTicks = computed(() => {
+  return dialMarks.value.flatMap((mark) => {
+    const dx = (Math.log2(mark.scale) - shownLog.value) * pxPerOctave
+    const x = dialCenterX + dx
+    const dist = Math.abs(dx) / (dialWidth * 0.48)
+    const opacity = Math.max(0, 1 - dist ** 3)
+    if (opacity <= 0.01) return []
+    return [{ ...mark, x, opacity }]
+  })
+})
+
+const dialTrackBounds = computed(() => {
+  const x0 = Math.max(8, dialCenterX + (Math.log2(minZoom) - shownLog.value) * pxPerOctave)
+  const x1 = Math.min(dialWidth - 8, dialCenterX + (Math.log2(maxZoom) - shownLog.value) * pxPerOctave)
+  return x1 > x0 ? { x0, x1 } : null
+})
+
+const diamondPath = (cx: number, cy: number, r = 3.2) =>
+  `M ${cx} ${cy - r} L ${cx + r} ${cy} L ${cx} ${cy + r} L ${cx - r} ${cy} Z`
+
+const id = useId().replace(/[^\w-]/g, '')
+const glowId = `vf-glow-${id}`
+const sunsetId = `vf-sunset-${id}`
+const cutoutId = `vf-cutout-${id}`
+const clipId = `vf-clip-${id}`
+const dialGlowId = `vf-dglow-${id}`
+const dialSunsetId = `vf-dsunset-${id}`
 
 function triggerAfLock() {
   clearTimeout(afTimer)
   afLocked.value = true
   afTimer = setTimeout(() => {
     afLocked.value = false
-  }, 540)
+  }, 560)
 }
 
 function clampCenter() {
@@ -148,6 +246,7 @@ function applyInitialCrop() {
     cx.value = 0.5
     cy.value = 0.5
   }
+  shownLog.value = Math.log2(zoom.value)
   clampCenter()
 }
 
@@ -316,7 +415,7 @@ function onWheel(event: WheelEvent) {
   triggerAfLock()
 }
 
-// Knurled lens dial interactions.
+// Glowing optical zoom dial interactions.
 function onDialDown(event: PointerEvent) {
   if (!loaded.value || saving.value) return
   const target = event.currentTarget as HTMLElement
@@ -330,7 +429,8 @@ function onDialDown(event: PointerEvent) {
 function onDialMove(event: PointerEvent) {
   if (dialPointerId !== event.pointerId) return
   const dx = event.clientX - dialStartX
-  setZoom(dialStartZoom * Math.exp(dx * 0.0085))
+  // Dragging left turns larger zoom values under the center chevron (like turning a camera ring).
+  setZoom(dialStartZoom * Math.pow(2, -dx / pxPerOctave))
 }
 
 function onDialUp(event: PointerEvent) {
@@ -467,6 +567,8 @@ watch(() => props.open, async (isOpen) => {
       fullPreloader.onerror = null
       fullPreloader = undefined
     }
+    cancelAnimationFrame(glideFrame)
+    glideFrame = 0
     clearTimeout(afTimer)
     clearTimeout(flashTimer)
     mounted.value = false
@@ -475,6 +577,7 @@ watch(() => props.open, async (isOpen) => {
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
+  cancelAnimationFrame(glideFrame)
   clearTimeout(afTimer)
   clearTimeout(flashTimer)
   if (fullPreloader) {
@@ -508,6 +611,7 @@ onBeforeUnmount(() => {
         :class="{
           'is-dragging': interacting,
           'is-locked': afLocked,
+          'is-native': isNearNative,
           'is-saving': saving,
           'is-loaded': loaded
         }"
@@ -535,72 +639,96 @@ onBeforeUnmount(() => {
           <Loader size="1.5rem" />
         </div>
 
-        <!-- Precision SVG viewfinder: dimmed surround, circular cutout, optical bevel,
-             rule-of-thirds clipped to the active crop circle, split-prism reticle, and AF brackets -->
+        <!-- Precision luminous SVG viewfinder inspired by ZoomDial's bloom HUD -->
         <svg class="vf-optics" viewBox="0 0 300 300" aria-hidden="true">
           <defs>
-            <mask :id="`${uid}-cutout`">
+            <!-- Two-pass bloom identical to ZoomDial: lit HUD strokes -->
+            <filter :id="glowId" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="2.4" result="wide" />
+              <feGaussianBlur in="SourceGraphic" stdDeviation="0.8" result="near" />
+              <feMerge>
+                <feMergeNode in="wide" />
+                <feMergeNode in="near" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <linearGradient :id="sunsetId" gradientUnits="userSpaceOnUse" x1="30" y1="270" x2="270" y2="30">
+              <stop offset="0" class="sun-top" />
+              <stop offset="0.48" class="sun-mid" />
+              <stop offset="1" class="sun-low" />
+            </linearGradient>
+            <mask :id="cutoutId">
               <rect width="300" height="300" fill="white" />
               <circle cx="150" cy="150" r="120" fill="black" />
             </mask>
-            <clipPath :id="`${uid}-circle-clip`">
+            <clipPath :id="clipId">
               <circle cx="150" cy="150" r="120" />
             </clipPath>
           </defs>
 
-          <!-- Dimmed area outside the actual circular avatar crop -->
+          <!-- Dimmed area outside the circular crop -->
           <rect
             class="vf-mask"
             width="300"
             height="300"
-            :mask="`url(#${uid}-cutout)`"
+            :mask="`url(#${cutoutId})`"
           />
 
-          <!-- Active-area framing guides (clipped cleanly to the crop circle) -->
-          <g class="vf-guides" :clip-path="`url(#${uid}-circle-clip)`">
-            <!-- Rule-of-thirds spanning the full circular aperture -->
+          <!-- Rule-of-thirds guides clipped cleanly to the active circle -->
+          <g class="vf-guides" :clip-path="`url(#${clipId})`">
             <line x1="110" y1="30" x2="110" y2="270" />
             <line x1="190" y1="30" x2="190" y2="270" />
             <line x1="30" y1="110" x2="270" y2="110" />
             <line x1="30" y1="190" x2="270" y2="190" />
           </g>
 
-          <!-- Faint dashed square showing the exact 1:1 crop bounding box while framing -->
+          <!-- Faint dashed 1:1 crop box while framing -->
           <rect class="vf-crop-box" x="30" y="30" width="240" height="240" rx="2" />
 
-          <!-- Outer optical degree ticks hugging the circular rim -->
-          <g class="vf-ring-ticks">
-            <line
-              v-for="tick in ringTicks"
-              :key="tick.deg"
-              x1="150"
-              :y1="tick.major ? 22 : 25.5"
-              x2="150"
-              y2="30"
-              :class="{ 'is-major': tick.major }"
-              :transform="`rotate(${tick.deg} 150 150)`"
-            />
-          </g>
+          <!-- Glowing sunset HUD optics layer -->
+          <g class="vf-lit" :filter="`url(#${glowId})`" :stroke="`url(#${sunsetId})`" :fill="`url(#${sunsetId})`">
+            <!-- Rotating optical barrel ticks around the circular aperture -->
+            <g class="vf-ring-ticks" :transform="`rotate(${bevelRotation} 150 150)`">
+              <line
+                v-for="tick in ringTicks"
+                :key="tick.deg"
+                x1="150"
+                :y1="tick.major ? 20.5 : tick.mid ? 24 : 26.5"
+                x2="150"
+                y2="29.5"
+                :class="{ 'is-major': tick.major, 'is-mid': tick.mid }"
+                :transform="`rotate(${tick.deg} 150 150)`"
+              />
+            </g>
 
-          <!-- Main circular crop boundary -->
-          <circle class="vf-aperture-ring" cx="150" cy="150" r="120" />
+            <!-- Luminous circular crop aperture ring -->
+            <circle class="vf-aperture-ring" cx="150" cy="150" r="120" />
 
-          <!-- Center split-prism rangefinder reticle -->
-          <g class="vf-reticle">
-            <circle cx="150" cy="150" r="11" />
-            <circle class="vf-reticle-dot" cx="150" cy="150" r="1.5" />
-            <line x1="130" y1="150" x2="139" y2="150" />
-            <line x1="161" y1="150" x2="170" y2="150" />
-            <line x1="150" y1="130" x2="150" y2="139" />
-            <line x1="150" y1="161" x2="150" y2="170" />
-          </g>
+            <!-- Four glowing ZoomDial-style cardinal gems anchored on the rim -->
+            <g class="vf-gems">
+              <path :d="diamondPath(150, 30, 3.2)" />
+              <path :d="diamondPath(270, 150, 3.2)" />
+              <path :d="diamondPath(150, 270, 3.2)" />
+              <path :d="diamondPath(30, 150, 3.2)" />
+            </g>
 
-          <!-- Viewfinder AF brackets around the active crop box -->
-          <g class="vf-brackets">
-            <path class="vf-b-tl" d="M30 46 V32 Q30 30 32 30 H46" />
-            <path class="vf-b-tr" d="M254 30 H268 Q270 30 270 32 V46" />
-            <path class="vf-b-bl" d="M30 254 V268 Q30 270 32 270 H46" />
-            <path class="vf-b-br" d="M254 270 H268 Q270 270 270 268 V254" />
+            <!-- Center split-prism rangefinder reticle -->
+            <g class="vf-reticle">
+              <circle cx="150" cy="150" r="11" />
+              <path class="vf-reticle-gem" :d="diamondPath(150, 150, 2.3)" />
+              <line x1="129" y1="150" x2="139" y2="150" />
+              <line x1="161" y1="150" x2="171" y2="150" />
+              <line x1="150" y1="129" x2="150" y2="139" />
+              <line x1="150" y1="161" x2="150" y2="171" />
+            </g>
+
+            <!-- Glowing AF corner brackets -->
+            <g class="vf-brackets">
+              <path class="vf-b-tl" d="M30 48 V32 Q30 30 32 30 H48" />
+              <path class="vf-b-tr" d="M252 30 H268 Q270 30 270 32 V48" />
+              <path class="vf-b-bl" d="M30 252 V268 Q30 270 32 270 H48" />
+              <path class="vf-b-br" d="M252 270 H268 Q270 270 270 268 V252" />
+            </g>
           </g>
 
           <!-- Lick Click shutter flash inside the aperture -->
@@ -613,18 +741,20 @@ onBeforeUnmount(() => {
           />
         </svg>
 
-        <!-- Rangefinder HUD readouts tucked in the dimmed outer margins -->
+        <!-- Lit rangefinder HUD readouts tucked in the dimmed outer margins -->
         <div class="vf-hud" aria-hidden="true">
           <div class="vf-row vf-top">
-            <span class="vf-chip">
+            <span class="vf-chip vf-chip-glow">
               <span class="vf-dot" :class="{ 'is-lit': usingFull }" />
               <span>{{ afStatus }}</span>
             </span>
-            <span class="vf-chip vf-num">{{ focalLabel }} · {{ zoomLabel }}</span>
+            <span class="vf-chip vf-chip-glow vf-num">{{ focalLabel }} · {{ zoomLabel }}</span>
           </div>
 
           <div class="vf-row vf-bottom">
-            <span v-if="cropPixels" class="vf-chip vf-num">{{ cropPixels }} × {{ cropPixels }}</span>
+            <span v-if="cropPixels" class="vf-chip vf-num" :class="{ 'is-gold': isNearNative }">
+              {{ cropPixels }} × {{ cropPixels }}
+            </span>
             <span class="vf-chip">{{ usingFull ? 'Full' : 'Sample' }}</span>
           </div>
         </div>
@@ -633,7 +763,7 @@ onBeforeUnmount(() => {
       <p v-if="loadError" class="notice notice-error" role="alert">{{ loadError }}</p>
       <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
 
-      <!-- Tactile optical lens ring -->
+      <!-- Glowing ZoomDial-inspired logarithmic optical scale -->
       <div class="crop-controls">
         <div class="lens-bar">
           <button
@@ -641,7 +771,7 @@ onBeforeUnmount(() => {
             class="button button-quiet button-s zoom-step"
             aria-label="Zoom out"
             :disabled="!loaded || saving || zoom <= minZoom + 0.01"
-            @click="setZoom(zoom / 1.22); triggerAfLock()"
+            @click="setZoom(zoom / 1.25); triggerAfLock()"
           >−</button>
 
           <div
@@ -660,8 +790,56 @@ onBeforeUnmount(() => {
             @wheel="onWheel"
             @keydown="onDialKeydown"
           >
-            <div class="lens-ticks" :style="{ backgroundPosition: `calc(50% + ${dialTrackOffset}px) 50%` }" />
-            <span class="lens-needle" aria-hidden="true" />
+            <svg class="lens-svg" :viewBox="`0 0 ${dialWidth} 44`" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <defs>
+                <filter :id="dialGlowId" x="-20%" y="-40%" width="140%" height="180%">
+                  <feGaussianBlur in="SourceGraphic" stdDeviation="2" result="wide" />
+                  <feGaussianBlur in="SourceGraphic" stdDeviation="0.7" result="near" />
+                  <feMerge>
+                    <feMergeNode in="wide" />
+                    <feMergeNode in="near" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+                <linearGradient :id="dialSunsetId" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="6">
+                  <stop offset="0" class="sun-top" />
+                  <stop offset="0.5" class="sun-mid" />
+                  <stop offset="1" class="sun-low" />
+                </linearGradient>
+              </defs>
+
+              <g :filter="`url(#${dialGlowId})`" :stroke="`url(#${dialSunsetId})`" :fill="`url(#${dialSunsetId})`">
+                <line
+                  v-if="dialTrackBounds"
+                  class="dial-track"
+                  :x1="dialTrackBounds.x0"
+                  y1="19"
+                  :x2="dialTrackBounds.x1"
+                  y2="19"
+                />
+                <g
+                  v-for="tick in dialTicks"
+                  :key="tick.scale"
+                  :opacity="tick.opacity"
+                  :class="tick.kind && `dial-${tick.kind}`"
+                >
+                  <line
+                    class="dial-tick"
+                    :class="{ 'is-major': tick.major }"
+                    :x1="tick.x"
+                    :y1="tick.kind ? 9 : tick.major ? 11.5 : 14.5"
+                    :x2="tick.x"
+                    y2="19"
+                  />
+                  <path v-if="tick.kind === 'native'" class="dial-gem" :d="diamondPath(tick.x, 5.2, 2.6)" />
+                  <text v-if="tick.label" class="dial-label" :x="tick.x" y="30">{{ tick.label }}</text>
+                </g>
+
+                <!-- Fixed glowing chevron pointer at center (from ZoomDial) -->
+                <line class="dial-mark" :x1="dialCenterX" y1="15" :x2="dialCenterX" y2="23" />
+                <path class="dial-chevron" :d="`M ${dialCenterX - 4.5} 40 L ${dialCenterX} 34.5 L ${dialCenterX + 4.5} 40`" />
+              </g>
+            </svg>
           </div>
 
           <button
@@ -669,7 +847,7 @@ onBeforeUnmount(() => {
             class="button button-quiet button-s zoom-step"
             aria-label="Zoom in"
             :disabled="!loaded || saving || zoom >= maxZoom - 0.01"
-            @click="setZoom(zoom * 1.22); triggerAfLock()"
+            @click="setZoom(zoom * 1.25); triggerAfLock()"
           >+</button>
         </div>
 
@@ -819,7 +997,7 @@ onBeforeUnmount(() => {
   place-items: center;
 }
 
-/* Precision SVG viewfinder overlay */
+/* Luminous ZoomDial-inspired viewfinder optics */
 .vf-optics {
   position: absolute;
   inset: 0;
@@ -827,6 +1005,10 @@ onBeforeUnmount(() => {
   height: 100%;
   pointer-events: none;
 }
+
+.sun-top { stop-color: hsl(var(--lux)); }
+.sun-mid { stop-color: hsl(var(--primary-light)); }
+.sun-low { stop-color: hsl(var(--primary-dark)); }
 
 .vf-mask {
   fill: hsl(var(--compl-background) / 76%);
@@ -838,7 +1020,7 @@ onBeforeUnmount(() => {
 }
 
 .vf-guides line {
-  stroke: hsl(var(--neutral-light) / 36%);
+  stroke: hsl(var(--lux) / 38%);
   stroke-width: 0.9;
   opacity: 0;
   transition: opacity 160ms ease;
@@ -850,7 +1032,7 @@ onBeforeUnmount(() => {
 
 .vf-crop-box {
   fill: none;
-  stroke: hsl(var(--neutral-light) / 22%);
+  stroke: hsl(var(--primary-light) / 28%);
   stroke-width: 0.9;
   stroke-dasharray: 4 4;
   opacity: 0;
@@ -861,99 +1043,117 @@ onBeforeUnmount(() => {
   opacity: 1;
 }
 
+.vf-lit {
+  opacity: 0.86;
+  transition: opacity 180ms ease;
+}
+
+.crop-stage.is-dragging .vf-lit,
+.crop-stage.is-locked .vf-lit {
+  opacity: 1;
+}
+
 .vf-ring-ticks line {
-  stroke: hsl(var(--neutral-light) / 28%);
   stroke-width: 1;
   stroke-linecap: round;
-  transition: stroke 160ms ease;
+  opacity: 0.38;
+}
+
+.vf-ring-ticks line.is-mid {
+  stroke-width: 1.25;
+  opacity: 0.65;
 }
 
 .vf-ring-ticks line.is-major {
-  stroke: hsl(var(--neutral-light) / 58%);
-  stroke-width: 1.4;
-}
-
-.crop-stage.is-locked .vf-ring-ticks line.is-major,
-.crop-stage.is-dragging .vf-ring-ticks line.is-major {
-  stroke: hsl(var(--primary-light));
+  stroke-width: 1.7;
+  opacity: 0.95;
 }
 
 .vf-aperture-ring {
   fill: none;
-  stroke: hsl(var(--neutral-light) / 62%);
   stroke-width: 1.5;
-  transition: stroke 160ms ease, stroke-width 160ms ease;
+  opacity: 0.85;
+  transition: stroke-width 160ms ease, opacity 160ms ease;
 }
 
 .crop-stage.is-dragging .vf-aperture-ring {
-  stroke: hsl(var(--primary-light) / 92%);
+  stroke-width: 1.9;
+  opacity: 1;
 }
 
 .crop-stage.is-locked .vf-aperture-ring {
-  stroke: hsl(var(--primary-light));
-  stroke-width: 2.1;
+  stroke-width: 2.3;
+  opacity: 1;
+}
+
+.crop-stage.is-native .vf-aperture-ring {
+  stroke: hsl(48deg 100% 88%);
+}
+
+.vf-gems path {
+  stroke: none;
+  opacity: 0.8;
+  transition: opacity 160ms ease;
+}
+
+.crop-stage.is-locked .vf-gems path,
+.crop-stage.is-native .vf-gems path {
+  fill: hsl(48deg 100% 88%);
+  opacity: 1;
 }
 
 .vf-reticle {
   transform-origin: 150px 150px;
   fill: none;
-  stroke: hsl(var(--neutral-light) / 48%);
-  stroke-width: 1.1;
-  transition: stroke 160ms ease, opacity 160ms ease, transform 160ms ease;
+  stroke-width: 1.2;
   opacity: 0.55;
+  transition: opacity 160ms ease, transform 180ms var(--ease-out-soft);
 }
 
-.vf-reticle-dot {
-  fill: hsl(var(--neutral-light) / 65%);
+.vf-reticle-gem {
   stroke: none;
-  transition: fill 160ms ease;
 }
 
 .crop-stage.is-dragging .vf-reticle {
   opacity: 0.95;
-  transform: scale(1.1);
+  transform: scale(1.12);
 }
 
 .crop-stage.is-locked .vf-reticle {
   opacity: 1;
-  stroke: hsl(var(--primary-light));
-  transform: scale(0.92);
-}
-
-.crop-stage.is-locked .vf-reticle-dot {
-  fill: hsl(var(--primary-light));
+  transform: scale(0.88);
 }
 
 .vf-brackets path {
   fill: none;
-  stroke: hsl(var(--neutral-light) / 55%);
-  stroke-width: 1.6;
+  stroke-width: 1.8;
   stroke-linecap: round;
-  transition: stroke 160ms ease, transform 160ms ease;
+  opacity: 0.85;
+  transition: transform 180ms var(--ease-out-soft), opacity 160ms ease;
 }
 
 .crop-stage.is-dragging .vf-brackets path,
 .crop-stage.is-locked .vf-brackets path {
-  stroke: hsl(var(--primary-light));
+  opacity: 1;
 }
 
-.crop-stage.is-locked .vf-b-tl { transform: translate(2.5px, 2.5px); }
-.crop-stage.is-locked .vf-b-tr { transform: translate(-2.5px, 2.5px); }
-.crop-stage.is-locked .vf-b-bl { transform: translate(2.5px, -2.5px); }
-.crop-stage.is-locked .vf-b-br { transform: translate(-2.5px, -2.5px); }
+.crop-stage.is-locked .vf-b-tl { transform: translate(3px, 3px); }
+.crop-stage.is-locked .vf-b-tr { transform: translate(-3px, 3px); }
+.crop-stage.is-locked .vf-b-bl { transform: translate(3px, -3px); }
+.crop-stage.is-locked .vf-b-br { transform: translate(-3px, -3px); }
 
 .vf-shutter-flash {
-  fill: hsl(var(--neutral-light));
+  fill: hsl(var(--lux));
   opacity: 0;
   transition: opacity 180ms ease-out;
 }
 
 .vf-shutter-flash.is-flashing {
-  opacity: 0.85;
+  opacity: 0.88;
   transition: none;
 }
 
-/* Rangefinder HUD readouts */
+/* Lit rangefinder HUD readouts */
 .vf-hud {
   position: absolute;
   inset: var(--space-1) var(--space-2);
@@ -975,8 +1175,20 @@ onBeforeUnmount(() => {
   gap: 0.35rem;
   font-size: var(--type-label);
   font-weight: 700;
-  color: hsl(var(--neutral-light) / 84%);
+  color: hsl(var(--neutral-light) / 86%);
   text-shadow: 0 1px 4px hsl(var(--compl-background) / 92%);
+}
+
+.vf-chip-glow {
+  color: hsl(var(--lux));
+  text-shadow:
+    0 0 0.55rem hsl(var(--primary-dark) / 85%),
+    0 1px 3px hsl(var(--compl-background) / 92%);
+}
+
+.vf-chip.is-gold {
+  color: hsl(48deg 100% 88%);
+  text-shadow: 0 0 0.55rem hsl(48deg 100% 72% / 75%);
 }
 
 .vf-num {
@@ -992,10 +1204,10 @@ onBeforeUnmount(() => {
 
 .vf-dot.is-lit {
   background: radial-gradient(circle at 50% 35%, hsl(var(--lux)), hsl(var(--primary-dark)));
-  box-shadow: 0 0 0.4rem hsl(var(--primary-dark) / 75%);
+  box-shadow: 0 0 0.5rem hsl(var(--primary-light) / 90%);
 }
 
-/* Optical zoom lens dial */
+/* Glowing ZoomDial-inspired optical zoom bar */
 .crop-controls {
   display: grid;
   gap: var(--space-3);
@@ -1018,7 +1230,7 @@ onBeforeUnmount(() => {
   position: relative;
   flex: 1;
   min-width: 0;
-  height: var(--size-m);
+  height: 2.75rem;
   border-radius: var(--radius-s);
   background: var(--fill-track);
   overflow: hidden;
@@ -1026,7 +1238,6 @@ onBeforeUnmount(() => {
   user-select: none;
   cursor: grab;
   outline: none;
-  mask-image: linear-gradient(to right, transparent, black 14%, black 86%, transparent);
 }
 
 .lens-dial:active {
@@ -1037,35 +1248,66 @@ onBeforeUnmount(() => {
   box-shadow: inset 0 0 0 1.5px hsl(var(--primary-light));
 }
 
-.lens-ticks {
-  position: absolute;
-  inset: 0;
-  background-image:
-    repeating-linear-gradient(
-      to right,
-      hsl(var(--neutral-light) / 55%) 0 1.5px,
-      transparent 1.5px 40px
-    ),
-    repeating-linear-gradient(
-      to right,
-      hsl(var(--neutral-light) / 26%) 0 1px,
-      transparent 1px 8px
-    );
-  background-size: 40px 58%, 8px 34%;
-  background-repeat: repeat-x;
+.lens-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  font-family: inherit;
 }
 
-.lens-needle {
-  position: absolute;
-  top: 0.25rem;
-  bottom: 0.25rem;
-  left: 50%;
-  width: 2px;
-  transform: translateX(-50%);
-  border-radius: 1px;
-  background: hsl(var(--primary-light));
-  box-shadow: 0 0 0.5rem hsl(var(--primary-light) / 70%);
-  pointer-events: none;
+.dial-track {
+  fill: none;
+  stroke-width: 1.2;
+  opacity: 0.55;
+}
+
+.dial-tick {
+  fill: none;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  opacity: 0.88;
+}
+
+.dial-tick.is-major {
+  stroke-width: 1.9;
+  opacity: 1;
+}
+
+.dial-label {
+  stroke: none;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+}
+
+.dial-fit .dial-label {
+  opacity: 0.72;
+}
+
+.dial-native .dial-tick {
+  stroke: hsl(48deg 100% 88%);
+  stroke-width: 2;
+}
+
+.dial-native .dial-label,
+.dial-native .dial-gem {
+  fill: hsl(48deg 100% 88%);
+  stroke: none;
+}
+
+.dial-mark {
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.dial-chevron {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .preview-bar {
@@ -1145,10 +1387,10 @@ onBeforeUnmount(() => {
   .vf-mask,
   .vf-guides line,
   .vf-crop-box,
-  .vf-ring-ticks line,
+  .vf-lit,
   .vf-aperture-ring,
+  .vf-gems path,
   .vf-reticle,
-  .vf-reticle-dot,
   .vf-brackets path,
   .vf-shutter-flash {
     transition: none;
