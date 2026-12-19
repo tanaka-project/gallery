@@ -1417,3 +1417,12 @@ kbd.key-l {
 .skip-link:focus-visible {
   transform: none;
 }
+
+.more-actions-icon {
+  display: inline-block;
+  vertical-align: middle;
+  width: 1.35rem;
+  height: 0.5rem;
+  background: currentColor;
+  mask: url('../assets/gallery/more-actions.svg') center / contain no-repeat;
+}

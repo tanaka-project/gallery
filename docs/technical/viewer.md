@@ -84,7 +84,8 @@ wheel zoom removes normal wheel scrolling over the stage.
 
 Keep the ambient preview probe even with glow disabled. `copyImage` relies
 on it to detect cross-origin image access. Check copying with glow off.
-When actions are hidden, test shortcut targets and the phone's floating
+Check that unchecking an action shows the same overflow icon in the live
+preview and viewer. When actions are hidden, test shortcuts and the phone’s floating
 favorite separately. For the lazy shortcut editor see [Offline](offline.md).
 
 ## Still image fit and notes

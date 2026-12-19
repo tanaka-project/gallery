@@ -169,7 +169,7 @@ function hideBlock() {
           </template>
           <template v-if="panel === 'actions'">
             <ViewerOrder :items="actions" :labels="actionLabels" @change="actions = $event" />
-            <p class="page-subtitle actions-note">Unchecked actions are still available under More actions (⋯).</p>
+            <p class="page-subtitle actions-note">Unchecked actions are available <span class="note-end">under <span class="more-actions-icon" role="img" aria-label="More actions" /></span></p>
           </template>
           <template v-if="panel === 'information'">
             <div class="field field-m">
@@ -302,6 +302,7 @@ h2, h3 { margin: 0; }
 h3 { font-size: var(--type-heading); }
 .stack { gap: var(--space-3); }
 .actions-note { flex: none; }
+.note-end { white-space: nowrap; }
 .field .row { justify-content: space-between; font-variant-numeric: tabular-nums; }
 .switch-row {
   display: flex;

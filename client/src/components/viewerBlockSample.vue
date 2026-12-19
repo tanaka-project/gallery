@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { commentaryOpen, factsMode, originalFirst, relationsMode, tagOrder, tagSearchTools, visibleActions, type InfoBlockId } from '@/modules/postViewer'
+import { commentaryOpen, factsMode, originalFirst, relationsMode, tagOrder, tagSearchTools, hiddenActions, visibleActions, type InfoBlockId } from '@/modules/postViewer'
 import { tagCategories } from '@/modules/tagCategories'
 import type { Post } from '@/modules/safebooru'
 import sample from '@/assets/tanaka.webp'
@@ -37,7 +37,7 @@ const groups = computed(() => tagOrder.value.map((key, index) => ({
       <PostInfoTools :post="post" :image="sample" :full="sample" :video="false"
         :step-action="{ label: 'Show at full size', icon: actualSize, shortcut: 'post-native' }"
         :quality="originalFirst ? { state: 'original', label: 'Original' } : { state: 'sample', label: 'Sample' }" quality-toggle />
-      <PostInfoActions preview :ids="visibleActions" :post-id="post.id" board-key="preview" board-name="" :sync-favorites="false" />
+      <PostInfoActions preview :ids="visibleActions" :overflow-ids="hiddenActions" :post-id="post.id" board-key="preview" board-name="" :sync-favorites="false" />
     </template>
     <PostNavigation v-else-if="id === 'navigation'" :post="post" board-key="preview" :list="list" />
     <template v-else-if="id === 'information'">

@@ -38,7 +38,7 @@ function isAvailable(id: ActionId) {
 }
 
 const primaryIds = computed(() => props.ids.filter(isAvailable))
-const extraIds = computed(() => (props.preview ? [] : (props.overflowIds ?? []).filter(isAvailable)))
+const extraIds = computed(() => (props.overflowIds ?? []).filter(isAvailable))
 const extraSet = computed(() => new Set(extraIds.value))
 const shownIds = computed(() => (expanded.value ? [...primaryIds.value, ...extraIds.value] : primaryIds.value))
 
@@ -107,11 +107,7 @@ defineExpose({
       :data-tip="expanded ? 'Fewer actions' : 'More actions'"
       @click="expanded = !expanded"
     >
-      <svg v-if="!expanded" class="overflow-glyph" viewBox="0 0 24 8" aria-hidden="true">
-        <circle cx="5" cy="4" r="1.75" />
-        <circle cx="12" cy="4" r="1.75" />
-        <circle cx="19" cy="4" r="1.75" />
-      </svg>
+      <span v-if="!expanded" class="more-actions-icon" aria-hidden="true" />
       <svg v-else class="overflow-glyph overflow-chevron" viewBox="0 0 24 12" aria-hidden="true">
         <path d="m7 9 5-5 5 5" />
       </svg>
