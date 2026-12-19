@@ -22,6 +22,16 @@ const startRatings = computed({
 <template>
   <section class="preferences-panel">
     <h2 class="section-title">Content &amp; filters</h2>
+    <PreferencePanel title="Search">
+      <SettingRow name="remember-ratings" label="Remember the last ratings"
+        :help="remember ? 'New searches start with the ratings you searched last.' : undefined">
+        <PreferenceChoice v-model="remember" label="Remember the last ratings" :options="[false, true]" />
+      </SettingRow>
+      <SettingRow v-if="!remember" name="ratings" label="Ratings for new searches"
+        help="Favorites and albums start with every rating.">
+        <RatingStrip v-model="startRatings" kind="include" class="start-ratings" />
+      </SettingRow>
+    </PreferencePanel>
     <PreferencePanel title="Thumbnails">
       <SettingRow name="mouse" label="Reveal blurred images with a mouse"
         :help="controls.mouseReveal === 'Hold' ? 'Hold the left button for ' + holdDelay + ' ms. Release to blur again.' : undefined">
@@ -35,16 +45,6 @@ const startRatings = computed({
         <SettingLink section="controls" panel="touch" :setting="controls.hold === 'preview' ? 'reveal' : 'hold'"
           label="Reveal on touch and hold" :value="controls.hold === 'preview' && controls.reveal ? 'On' : 'Off'" />
       </div>
-    </PreferencePanel>
-    <PreferencePanel title="Search">
-      <SettingRow name="remember-ratings" label="Remember the last ratings"
-        :help="remember ? 'New searches start with the ratings you searched last.' : undefined">
-        <PreferenceChoice v-model="remember" label="Remember the last ratings" :options="[false, true]" />
-      </SettingRow>
-      <SettingRow v-if="!remember" name="ratings" label="Ratings for new searches"
-        help="Favorites and albums start with every rating.">
-        <RatingStrip v-model="startRatings" kind="include" class="start-ratings" />
-      </SettingRow>
     </PreferencePanel>
     <PreferencePanel title="Filtering" planned>
       <SettingRow name="blacklist" label="Tag blacklist" help="Hide or blur posts matching any blocked tag across all boards." />

@@ -87,18 +87,6 @@ const wheel = computed({
       </SettingRow>
     </div>
     <template v-else>
-      <h3>Post viewer</h3>
-      <div class="card">
-        <SettingRow name="swipe" label="Swipe between posts" help="When off, swiping right still goes back.">
-          <PreferenceChoice v-model="swipeNavigation" label="Swipe between posts" :options="toggle" />
-        </SettingRow>
-        <SettingRow name="pull" label="Pull down to close">
-          <PreferenceChoice v-model="controls.pull" label="Pull down to close" :options="toggle" />
-        </SettingRow>
-        <SettingRow name="double-tap" label="Double tap image" :help="controls.doubleTap === 'favorite' ? 'Double-tapping again won’t remove the favorite.' : undefined">
-          <PreferenceChoice v-model="controls.doubleTap" label="Double tap image" :options="[...imageModes, 'favorite'] as const" />
-        </SettingRow>
-      </div>
       <h3>Gallery</h3>
       <div class="card">
         <SettingRow name="hold" label="Long press thumbnail" :help="controls.hold === 'system menu' ? 'Use the browser’s link menu where available.' : undefined">
@@ -117,6 +105,18 @@ const wheel = computed({
         </SettingRow>
         <SettingRow name="reshape" label="Vertical pinch to change shape">
           <PreferenceChoice v-model="controls.reshape" label="Vertical pinch to change shape" :options="toggle" />
+        </SettingRow>
+      </div>
+      <h3>Post viewer</h3>
+      <div class="card">
+        <SettingRow name="swipe" label="Swipe between posts" help="When off, swiping right still goes back.">
+          <PreferenceChoice v-model="swipeNavigation" label="Swipe between posts" :options="toggle" />
+        </SettingRow>
+        <SettingRow name="pull" label="Pull down to close">
+          <PreferenceChoice v-model="controls.pull" label="Pull down to close" :options="toggle" />
+        </SettingRow>
+        <SettingRow name="double-tap" label="Double tap image" :help="controls.doubleTap === 'favorite' ? 'Double-tapping again won’t remove the favorite.' : undefined">
+          <PreferenceChoice v-model="controls.doubleTap" label="Double tap image" :options="[...imageModes, 'favorite'] as const" />
         </SettingRow>
       </div>
     </template>

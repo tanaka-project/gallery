@@ -20,6 +20,23 @@ const effects = [
 <template>
   <section class="interface">
     <h2 class="section-title">Interface</h2>
+    <h3>Gallery</h3>
+    <div class="card">
+      <div class="setting">
+        <div>
+          <strong>Moving thumbnails</strong>
+          <p>Videos play muted.</p>
+        </div>
+        <PreferenceChoice v-model="preferences.gridMotion" label="Moving thumbnails" :options="gridMotions" :labels="gridMotionLabels" />
+      </div>
+      <div v-if="preferences.gridMotion !== 'none'" class="setting">
+        <div>
+          <strong>Play on hover or hold</strong>
+          <p>On touchscreens, hold a thumbnail to play it.</p>
+        </div>
+        <PreferenceChoice v-model="preferences.motionOnRest" label="Play on hover or hold" :options="[false, true]" />
+      </div>
+    </div>
     <h3>Visual effects</h3>
     <div class="card">
       <div class="setting">
@@ -41,23 +58,6 @@ const effects = [
     <div class="card">
       <PreferenceChoice v-model="preferences.motion" label="Motion" :options="motionOptions" />
       <p v-if="motions[preferences.motion]" aria-live="polite">{{ motions[preferences.motion] }}</p>
-    </div>
-    <h3>Gallery</h3>
-    <div class="card">
-      <div class="setting">
-        <div>
-          <strong>Moving thumbnails</strong>
-          <p>Videos play muted.</p>
-        </div>
-        <PreferenceChoice v-model="preferences.gridMotion" label="Moving thumbnails" :options="gridMotions" :labels="gridMotionLabels" />
-      </div>
-      <div v-if="preferences.gridMotion !== 'none'" class="setting">
-        <div>
-          <strong>Play on hover or hold</strong>
-          <p>On touchscreens, hold a thumbnail to play it.</p>
-        </div>
-        <PreferenceChoice v-model="preferences.motionOnRest" label="Play on hover or hold" :options="[false, true]" />
-      </div>
     </div>
     <h3>Accessibility</h3>
     <div class="card setting">
