@@ -1,6 +1,1 @@
-<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="12" cy="6.5" r="2.75" stroke="currentColor" stroke-width="1.5"/>
-  <circle cx="6.5" cy="17" r="2.75" stroke="currentColor" stroke-width="1.5"/>
-  <circle cx="17.5" cy="17" r="2.75" stroke="currentColor" stroke-width="1.5"/>
-  <path d="M10.7 8.9 7.8 14.5M13.3 8.9l2.9 5.6M9.25 17h5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none"><g id="pf-webhooks"><path id="base" stroke="#fff" stroke-linecap="round" stroke-width="1.5" d="M5.5 19c1 1 4.83 3 4.83 0v-3.3c0-.42-.26-.79-.64-.99A5.2 5.2 0 0 1 7 10.15 5.07 5.07 0 0 1 12 5c2.76 0 5 2.3 5 5.15 0 1.98-1.1 3.7-2.7 4.56-.37.2-.63.57-.63.99V19c0 3 3.83 1 4.83 0"/><circle id="center" cx="12" cy="10" r="2" fill="#fff"/><circle id="top" cx="12" cy="2" r="1" fill="#fff"/><circle id="right" cx="22" cy="15.5" r="1" fill="#fff"/><circle id="left" cx="2" cy="15.5" r="1" fill="#fff"/><path id="eye-left" stroke="#fff" stroke-linecap="round" stroke-width="1.5" d="M5.5 14.5S2 12.6 2 10.25 5.5 6 5.5 6"/><path id="eye-right" stroke="#fff" stroke-linecap="round" stroke-width="1.5" d="M18.5 14.5s3.5-1.9 3.5-4.25S18.5 6 18.5 6"/></g></svg>
