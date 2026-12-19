@@ -110,4 +110,4 @@ customization and keyboard navigation.
 See [Technical notes](docs/technical-notes.md) for known issues, decisions, and
 verification status.
 
-See [Deployment](docs/deployment.md) for Render and VPS setup.
+See [Deployment](docs/deployment.md) for Coolify and VPS setup.

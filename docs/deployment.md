@@ -1,35 +1,26 @@
 # Deploying Tanaka
 
-## Render Free
+## Coolify
 
-1. Merge the deployment branch into `neoslop` and wait for CI. GitHub Actions
-   checks pull requests targeting `neoslop` and pushes to `neoslop`. It builds the
-   client, runs a migrated Postgres integration suite, builds the Docker image,
-   and checks HTTP startup, an SPA deep link, the worker and the account API.
-2. Connect the GitHub repository through a Render Blueprint and select
-   `neoslop` as the Blueprint branch. The repository's `render.yaml` selects
-   the Free Docker service in Frankfurt, the `/healthz` probe, and
-   **After CI Checks Pass** for subsequent deploys. Keep the workspace without
-   a payment method for the intended Free-tier behavior.
-3. Enter the Neon `DATABASE_URL` of the `main` branch and the matching stable
-   `APP_KEY` in Render. Local development uses the separate `dev` branch, so
-   do not copy the local `.env`. Leave `APP_ENV` unset so the server runs as
-   production. To keep existing board connections and sessions readable in the
-   database, preserve its key. Existing browser sessions remain scoped to
-   their original hostname. The container applies pending migrations at
-   startup and serves traffic after migration succeeds.
-4. Verify the generated `.onrender.com` URL before attaching a subdomain.
-   Add the domain in Render, set the DNS record it supplies, and add the
-   hostname to the service's `TANAKA_HOSTS` environment variable.
+1. Merge into `neoslop` and wait for CI. GitHub Actions checks pull requests
+   targeting `neoslop` and pushes to `neoslop`. It builds the client, runs a
+   migrated Postgres integration suite, builds the Docker image, and checks
+   HTTP startup, an SPA deep link, the worker and the account API.
+2. After the checks pass on a push to `neoslop`, the `deploy` job calls the
+   Coolify deploy webhook. Set the repository secrets `COOLIFY_WEBHOOK_URL`
+   and `COOLIFY_API_TOKEN`; without them the job skips the trigger.
+3. Coolify builds the root `Dockerfile`. Give the service the Neon
+   `DATABASE_URL` of the `main` branch, the matching stable `APP_KEY`, and
+   `TANAKA_HOSTS`. Local development uses the separate `dev` branch, so do not
+   copy the local `.env`. Leave `APP_ENV` unset so the server runs as
+   production, and preserve `APP_KEY` to keep board connections and sessions
+   readable. The container applies pending migrations at startup and serves
+   traffic after migration succeeds.
 
-The image serves the SPA and `/tanaka-api` on one origin. It uses
-`RENDER_EXTERNAL_HOSTNAME` for Render's initial hostname and accepts custom
-hostnames explicitly through `TANAKA_HOSTS`. The built frontend needs no
-deployment secrets. Hashed assets can be cached, the service worker and
-HTML revalidate, and account responses carry `no-store`.
-
-[Render Blueprint reference](https://render.com/docs/blueprint-spec) ·
-[Render deployment checks](https://render.com/docs/deploys#integrating-with-ci)
+The image serves the SPA and `/tanaka-api` on one origin and accepts hostnames
+explicitly through `TANAKA_HOSTS`. The built frontend needs no deployment
+secrets. Hashed assets can be cached, the service worker and HTML revalidate,
+and account responses carry `no-store`.
 
 ## Docker on a VPS
 

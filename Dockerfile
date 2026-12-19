@@ -4,7 +4,6 @@ COPY client/package.json client/package-lock.json ./
 COPY client/vendor/ ./vendor/
 RUN npm ci
 COPY client/ ./
-ENV VITE_APP_NAME=Tanaka
 RUN npm run build
 
 FROM golang:1.27.1-bookworm AS backend

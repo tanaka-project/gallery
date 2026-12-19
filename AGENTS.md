@@ -12,9 +12,9 @@
 ## Working in this repo
 
 - `neoslop` is the production branch. CI (`.github/workflows/ci.yml`) runs
-  on every push and pull request to it. After CI passes on a push, Render
-  deploys it (`render.yaml`, `autoDeployTrigger: checksPass`), and
-  `deploy/start.sh` runs `migrate --force` against the production database.
+  on every push and pull request to it. After CI passes on a push, its `deploy`
+  job triggers Coolify through a webhook, and `deploy/start.sh` runs
+  `migrate --force` against the production database.
   A push to `neoslop` is therefore a release.
 - Work in the main checkout. Create a local branch from `neoslop` for each
   piece of work and commit there. Before merging, run the CI checks locally:

@@ -42,7 +42,7 @@ export const router = createRouter({
 
 router.afterEach((to) => {
   const routeTitle = to.meta.title
-  const appName = import.meta.env.VITE_APP_NAME
+  const appName = import.meta.env.DEV ? '[DEV] Tanaka' : 'Tanaka'
   document.title = routeTitle ? `${routeTitle} – ${appName}` : appName
 })
 
