@@ -2,7 +2,7 @@
 
 ## Outgoing webhooks (2026-12-19)
 
-Status: implemented on branch `webhooks` (pending live Discord test and final Preferences icon/animation). The aim is to let a user send a message
+Status: implemented and live-verified against Discord on branch `webhooks`. The aim is to let a user send a message
 to Discord, or to an automation tool (n8n, Zapier, Home Assistant), when they
 favorite a post or add it to an album. Tanaka does not grow a workflow engine:
 a webhook is a fixed set of options, and the generic JSON format is the way
@@ -113,7 +113,7 @@ a sample event, using the real format.
 - Limit hooks per account and events per hook per minute, and keep the settings
   endpoints under the existing session and CSRF flow.
 
-**UI.** Webhooks live in their own **Preferences › Webhooks** section (`#webhooks`, with a temporary placeholder icon until the final anime icon and activation animation are added) and in an album's **Share & settings › Webhooks** tab (`albumManageDialog.vue`), sharing `webhookEditorDialog.vue`.
+**UI.** Webhooks live in their own **Preferences › Webhooks** section (`#webhooks`, with the Copland OS Enterprise icon and Wired pulse activation animation) and in an album's **Share & settings › Webhooks** tab (`albumManageDialog.vue`), sharing `webhookEditorDialog.vue` and `webhookRow.vue`.
 Defaults are cautious: previews set to `General only`, delay 10 seconds,
 origin `user` (with an explicit warning on `Include board sync imports`).
 Options other than URL, format and events sit in a collapsed `<details>`
@@ -139,10 +139,6 @@ webhook` in their subtitle and a notice in `Album info` for members.
   sample event, before the user tries it.
 
 **Open.**
-- Replace the temporary placeholder `client/src/icons/preferences/webhooks.svg`
-  with the final anime icon and add its activation animation in
-  `client/src/pages/profile/preferences.vue`.
-- Live Discord channel verification with a real webhook URL.
 - Custom message templates with placeholders. Not now: they need an
   escaping story, and the toggles cover the requests so far.
 - Read-only API tokens or a per-album Atom feed as a polling alternative for
