@@ -91,8 +91,8 @@ async function clearAll() {
       </div>
     </PreferencePanel>
     <PreferencePanel title="Network" planned>
-      <SettingRow name="preload" label="Preload nearby posts" help="Choose how many posts to load ahead in the viewer." />
       <SettingRow name="saver" label="Data saver" help="Prefer smaller images and pause background downloads on mobile data." />
+      <SettingRow name="preload" label="Preload nearby posts" help="Choose how many posts to load ahead in the viewer." />
     </PreferencePanel>
   </section>
 </template>

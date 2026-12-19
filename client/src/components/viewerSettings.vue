@@ -141,6 +141,11 @@ function hideBlock() {
           </template>
           <template v-if="panel === 'stage'">
             <div class="field field-m">
+              Preferred quality
+              <PreferenceChoice v-model="preferredQuality" label="Preferred quality" :options="qualities" />
+              <span>Original files can use more data and take longer to load.</span>
+            </div>
+            <div class="field field-m">
               <div class="row">
                 Ambient glow
                 <span aria-hidden="true">{{ Math.round(intensity) }}%</span>
@@ -151,11 +156,6 @@ function hideBlock() {
             <div class="switch-row">
               <span class="field">Show zoom dial</span>
               <PreferenceChoice v-model="zoomDial" label="Show zoom dial" :options="[false, true]" />
-            </div>
-            <div class="field field-m">
-              Preferred quality
-              <PreferenceChoice v-model="preferredQuality" label="Preferred quality" :options="qualities" />
-              <span>Original files can use more data and take longer to load.</span>
             </div>
             <nav class="related-settings" aria-label="Controls">
               <h3>Controls</h3>
@@ -169,6 +169,7 @@ function hideBlock() {
           </template>
           <template v-if="panel === 'actions'">
             <ViewerOrder :items="actions" :labels="actionLabels" @change="actions = $event" />
+            <p class="page-subtitle actions-note">Unchecked actions are still available under More actions (⋯).</p>
           </template>
           <template v-if="panel === 'information'">
             <div class="field field-m">
@@ -300,6 +301,7 @@ header { margin-bottom: var(--space-4); }
 h2, h3 { margin: 0; }
 h3 { font-size: var(--type-heading); }
 .stack { gap: var(--space-3); }
+.actions-note { flex: none; }
 .field .row { justify-content: space-between; font-variant-numeric: tabular-nums; }
 .switch-row {
   display: flex;

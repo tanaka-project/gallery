@@ -61,6 +61,9 @@ const wheel = computed({
       <SettingRow name="hover" label="Hover delay" :help="'Wait ' + hoverDelay + ' ms before showing details or revealing thumbnails on hover.'">
         <PreferenceChoice v-model="controls.hover" label="Hover delay" :options="durations" />
       </SettingRow>
+      <SettingRow name="trackpad" label="Trackpad pinch in gallery" help="Hold Shift to change the shape of thumbnails.">
+        <PreferenceChoice v-model="controls.trackpad" label="Trackpad pinch in gallery" :options="toggle" />
+      </SettingRow>
       <SettingRow name="click" label="Click image" help="Zoom cycles through original size, magnification and fit. Full size toggles between original size and fit.">
         <PreferenceChoice v-model="controls.click" label="Click image" :options="imageModes" />
       </SettingRow>
@@ -81,9 +84,6 @@ const wheel = computed({
           />
           <span aria-hidden="true">{{ controls.sensitivity }}%</span>
         </div>
-      </SettingRow>
-      <SettingRow name="trackpad" label="Trackpad pinch in gallery" help="Hold Shift to change the shape of thumbnails.">
-        <PreferenceChoice v-model="controls.trackpad" label="Trackpad pinch in gallery" :options="toggle" />
       </SettingRow>
     </div>
     <template v-else>
