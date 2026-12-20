@@ -869,7 +869,17 @@ const addGroups = computed(() => {
 const scopeRatings = computed(() => inSaved.value ? allRatings : defaultRatings.value)
 /** Filters that narrow the results beyond the scope's defaults, for the phone's tab. */
 const filterCount = computed(() => criteria.value.filter(isSet).length + (order.value && !inSaved.value ? 1 : 0) +
+  (inFavorites.value && favoriteSort.value !== 'newest' ? 1 : 0) +
   (sameRatings(ratings.value, scopeRatings.value) ? 0 : 1))
+const hasActiveFilters = computed(() => criteria.value.length > 0 || (Boolean(order.value) && !inSaved.value) ||
+  (inFavorites.value && favoriteSort.value !== 'newest') || !sameRatings(ratings.value, scopeRatings.value))
+
+function resetFilters() {
+  criteria.value = []
+  order.value = ''
+  favoriteSort.value = 'newest'
+  ratings.value = [...scopeRatings.value]
+}
 
 function focusCriterion(criterionId: string) {
   void nextTick(() => {
@@ -1224,10 +1234,16 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
       </label>
 
       <ul v-if="criteria.length" ref="criteriaList" class="sp-criteria" aria-label="Criteria">
-        <li v-for="criterion in criteria" :key="criterion.id" class="sp-criterion" :class="{ 'is-unset': !isSet(criterion) }" :data-criterion="criterion.id">
+        <li
+          v-for="criterion in criteria"
+          :key="criterion.id"
+          class="sp-criterion"
+          :class="{ 'is-unset': !isSet(criterion), 'is-min': criterionDef(criterion.id).editor === 'min' }"
+          :data-criterion="criterion.id"
+        >
           <span class="sp-criterion-label">{{ criterionDef(criterion.id).label }}</span>
-          <span v-if="criterionDef(criterion.id).editor === 'min'" class="sp-min">
-            <span aria-hidden="true">≥</span>
+          <label v-if="criterionDef(criterion.id).editor === 'min'" class="sp-min">
+            <span class="sp-min-op" aria-hidden="true">≥</span>
             <input
               type="number"
               inputmode="numeric"
@@ -1239,8 +1255,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               @change="runLive"
               @keydown.enter.prevent="run()"
             >
-            <span v-if="criterionDef(criterion.id).unit" aria-hidden="true">{{ criterionDef(criterion.id).unit }}</span>
-          </span>
+            <span v-if="criterionDef(criterion.id).unit" class="sp-min-unit" aria-hidden="true">{{ criterionDef(criterion.id).unit }}</span>
+          </label>
           <!-- Any of several: chips that check on and off. -->
           <span v-else-if="criterionDef(criterion.id).multiple" class="sp-choices" role="group" :aria-label="criterionDef(criterion.id).label">
             <label v-for="choice in choicesOf(criterionDef(criterion.id))" :key="choice.value" class="chip chip-check">
@@ -1277,8 +1293,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </li>
       </ul>
 
-      <div v-if="addGroups.length" class="sp-add">
-        <PopMenu label="Add criterion" :sheet="mobile" hang>
+      <div v-if="addGroups.length || hasActiveFilters" class="sp-add">
+        <PopMenu v-if="addGroups.length" label="Add criterion" :sheet="mobile" hang>
           <template #trigger="{ id: menuId, open }">
             <button
               type="button"
@@ -1301,6 +1317,12 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             >{{ def.label }}</button>
           </template>
         </PopMenu>
+        <button
+          v-if="hasActiveFilters"
+          type="button"
+          class="button button-quiet button-s sp-reset-filters"
+          @click="resetFilters"
+        >Reset filters</button>
       </div>
     </div>
 
@@ -1838,46 +1860,88 @@ html.reduce-motion .tag-input.is-stale {
 }
 .sp-criterion {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: var(--space-2);
-  row-gap: var(--space-1);
+  row-gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-s);
+  background: var(--fill-track);
   font-size: var(--type-control-m);
   font-weight: 700;
 }
-.sp-criterion-label { grid-column: 1; }
+.sp-criterion-label {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .sp-criterion-remove { grid-column: 3; grid-row: 1; }
 .sp-criterion-remove img { width: 1.1em; height: 1.1em; }
 .sp-criterion.is-unset .sp-criterion-label { color: hsl(var(--text-muted)); }
-.sp-min { grid-column: 2; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); color: hsl(var(--text-muted)); font-weight: 600; }
-.sp-min input {
-  width: 5.5rem;
+.sp-min {
+  grid-column: 2;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 7.5rem;
   min-height: var(--size-s);
   box-sizing: border-box;
-  padding: 0 0.7rem;
-  border: 0;
+  padding-inline: 0.65rem;
   border-radius: 999px;
-  background: var(--fill-track);
+  background: hsl(var(--surface));
+  color: hsl(var(--text-muted));
+  font-weight: 600;
+  cursor: text;
+}
+.sp-min:focus-within {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 2px;
+}
+.sp-min-op,
+.sp-min-unit {
+  flex: none;
+  font-size: var(--type-meta);
+}
+.sp-min input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: var(--size-s);
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: hsl(var(--neutral-light));
   font: inherit;
   font-size: var(--type-field);
+  font-variant-numeric: tabular-nums;
   text-align: end;
   -moz-appearance: textfield;
 }
 .sp-min input::-webkit-inner-spin-button,
 .sp-min input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.sp-min input:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
+.sp-min input:focus { outline: none; }
 .sp-choices { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* As the list's counts: muted, after the board's name. */
 .sp-choice-count { margin-inline-start: var(--space-1); color: hsl(var(--text-muted)); font-variant-numeric: tabular-nums; }
 .sp-segments { grid-column: 1 / -1; grid-row: 2; }
 .sp-filters > :not(.sp-criteria) { flex: none; }
 
-.sp-criterion-label { grid-row: 1; }
 .sp-segments > :not(.seg-thumb) { flex: 1; }
 
-.sp-add { display: flex; }
+.sp-add {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
 .sp-add-button { gap: var(--space-2); color: hsl(var(--link)); }
+.sp-reset-filters { margin-inline-start: auto; color: hsl(var(--text-muted)); }
+.sp-reset-filters:is(:hover, :focus-visible) { color: hsl(var(--neutral-light)); }
 .sp-meta .sp-name { display: flex; align-items: center; gap: var(--space-2); color: hsl(var(--link)); }
 
 .sp-tab-count {
