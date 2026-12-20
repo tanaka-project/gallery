@@ -335,6 +335,9 @@ PostgreSQL database. Check account isolation, remembered sessions, credential
 exclusion and a stale account ID. On mobile, verify the JSON download and
 Cancel before testing permanent deletion on a disposable account.
 
-Set VITE_FEEDBACK_URL at client build time to a public HTTPS form or mailto
-link. About hides the feedback section when unset. Verify access as a guest
-before releasing the beta.
+About links to GitHub Issues by default. A build-time VITE_FEEDBACK_URL
+overrides only the public feedback link. Security reports always go to
+GitHub private vulnerability reporting. Before publishing this build,
+check that the repository and linked files on neoslop are public and
+that Issues and private vulnerability reporting are enabled. Verify the
+private report form as a signed-in non-maintainer without submitting it.
