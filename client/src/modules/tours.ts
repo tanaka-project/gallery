@@ -280,7 +280,7 @@ export async function startTour(id: TourId, router: Router) {
   stepIndex.value = initial
 }
 
-export function nextStep() {
+export function nextStep(router?: Router) {
   const tour = activeTour.value
   if (!tour) return
   stepCompleted.value = false
@@ -288,6 +288,7 @@ export function nextStep() {
     stepIndex.value += 1
   } else {
     endTour()
+    if (router) void router.push({ name: 'help', hash: '#start' })
   }
 }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useGalleryLayout } from '@/modules/galleryLayout'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { activeTour, currentStep, endTour, nextStep, prevStep, stepCompleted, stepIndex, type TourContext } from '@/modules/tours'
@@ -11,17 +11,20 @@ import { isMobileKey } from '@/types/symbols'
 // around the current target element without dimming or blocking clicks, and
 // auto-advances when the user performs the step's action.
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const isMobile = inject(isMobileKey)
 const { columns, square } = useGalleryLayout()
 
 const domTick = ref(0)
 const targetInteracted = ref(false)
+const stepReady = ref(false)
 const initialSnapshot = ref<Record<string, unknown>>({})
 const ringRect = ref<{ top: number; left: number; width: number; height: number } | null>(null)
 
 let observer: MutationObserver | undefined
 let advanceTimer: ReturnType<typeof setTimeout> | undefined
+let setupTimer: ReturnType<typeof setTimeout> | undefined
 let rafId: number | undefined
 
 const ctx = computed<TourContext>(() => {
@@ -126,6 +129,9 @@ function stopWatchers() {
   rafId = undefined
   clearTimeout(advanceTimer)
   advanceTimer = undefined
+  clearTimeout(setupTimer)
+  setupTimer = undefined
+  stepReady.value = false
   window.removeEventListener('scroll', scheduleMeasure, true)
   window.removeEventListener('resize', scheduleMeasure)
   document.removeEventListener('focusin', bumpDom, true)
@@ -140,32 +146,39 @@ watch(activeTour, (tour) => {
 }, { immediate: true })
 
 // Capture a fresh baseline snapshot whenever the tour or step changes.
+// Keep stepReady false until the snapshot is recorded so predicates never
+// fire against an empty or previous step's snapshot.
 watch(() => [activeTour.value?.id, stepIndex.value] as const, async ([id]) => {
   clearTimeout(advanceTimer)
   advanceTimer = undefined
+  clearTimeout(setupTimer)
+  setupTimer = undefined
+  stepReady.value = false
   stepCompleted.value = false
   targetInteracted.value = false
+  initialSnapshot.value = {}
   if (!id) return
   await nextTick()
-  // Give route transitions a moment to mount the target page.
-  setTimeout(() => {
-    if (!currentStep.value) return
+  setupTimer = setTimeout(() => {
+    setupTimer = undefined
+    if (!currentStep.value || !activeTour.value) return
     initialSnapshot.value = currentStep.value.snapshot?.(ctx.value) ?? {}
+    stepReady.value = true
     scrollTargetIntoView()
     measureRing()
-  }, 120)
+  }, 140)
 }, { immediate: true })
 
 // Reactive completion check: when the user performs the step's action,
 // show a brief confirmation and advance smoothly.
 watch(ctx, (value) => {
   const step = currentStep.value
-  if (!activeTour.value || !step?.completeWhen || stepCompleted.value) return
+  if (!stepReady.value || !activeTour.value || !step?.completeWhen || stepCompleted.value) return
   if (step.completeWhen(value)) {
     stepCompleted.value = true
     clearTimeout(advanceTimer)
     advanceTimer = setTimeout(() => {
-      nextStep()
+      nextStep(router)
     }, reduceMotion() ? 220 : 520)
   }
 })
@@ -237,7 +250,7 @@ onBeforeUnmount(stopWatchers)
             <button
               type="button"
               class="button button-primary button-s"
-              @click="nextStep"
+              @click="nextStep(router)"
             >
               {{ isLast ? 'Done' : 'Next' }}
             </button>
@@ -253,14 +266,32 @@ onBeforeUnmount(stopWatchers)
   position: fixed;
   z-index: var(--z-popout);
   pointer-events: none;
+  box-sizing: border-box;
   border-radius: var(--radius-m);
-  outline: 2px solid hsl(var(--primary-light));
-  box-shadow: 0 0 0 4px hsl(var(--primary-dark) / 22%);
+  border: 2px solid hsl(var(--aer));
+  box-shadow: 0 0 0 4px hsl(var(--aqua) / 22%), 0 0 18px hsl(var(--aer) / 28%);
   transition:
     top var(--dur-glide) var(--ease-out-soft),
     left var(--dur-glide) var(--ease-out-soft),
     width var(--dur-glide) var(--ease-out-soft),
     height var(--dur-glide) var(--ease-out-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .tour-ring {
+    animation: tour-pulse 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes tour-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.022);
+    opacity: 1;
+  }
 }
 
 .tour-card {
