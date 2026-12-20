@@ -1,10 +1,24 @@
-# Tanaka Gallery
+<p align="center">
+  <img src="docs/repo-images/BloomerLogo.svg" alt="Tanaka Gallery" width="640">
+</p>
 
-Tanaka is an installable gallery for image boards such as Danbooru, Safebooru,
-Konachan and yande.re. Browse and search several boards in one place, on your
-phone or desktop, and keep your favorites, history and albums with you.
+<p align="center">
+  Tanaka is an installable gallery for image boards such as Danbooru, Safebooru,
+  Konachan and yande.re. Browse and search several boards in one place, on your
+  phone or desktop, and keep your favorites, history and albums with you.
+</p>
 
-**[Open Tanaka](https://TANAKA_URL)**. Browsing needs no account.
+<p align="center">
+  <strong><a href="https://TANAKA_URL">Open Tanaka</a></strong> · Browsing needs no account.
+</p>
+
+![Gallery grid browsing public-domain ukiyo-e prints](docs/repo-images/gallery.avif)
+
+| Post viewer | History timeline | Mobile |
+| :---: | :---: | :---: |
+| ![Post viewer](docs/repo-images/viewer.avif) | ![History timeline](docs/repo-images/timeline.avif) | ![Mobile view](docs/repo-images/mobile.avif) |
+
+<sub>Screenshots show public-domain (CC0) woodblock prints from The Metropolitan Museum of Art via the [demo board](tools/demo-board/CREDITS.md).</sub>
 
 ## Features
 
