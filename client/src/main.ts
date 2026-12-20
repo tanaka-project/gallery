@@ -2,6 +2,7 @@ import { installVisitTracking } from '@/modules/activity'
 import { trackVisits } from '@/modules/favoriteMotion/reunion'
 import { applyInterfaceSettings } from '@/modules/interfaceSettings'
 import { createApp } from 'vue'
+import * as Sentry from '@sentry/vue'
 import { createPinia } from 'pinia'
 import { watchBoardProfile } from '@/modules/boards'
 import { router } from '@/router'
@@ -26,6 +27,15 @@ import '@/styles/main.css'
 applyInterfaceSettings()
 trackVisits()
 const app = createApp(App)
+const sentryDsn = import.meta.env.VITE_SENTRY_DSN
+if (sentryDsn) {
+  Sentry.init({
+    app,
+    dsn: sentryDsn,
+    environment: import.meta.env.MODE,
+    tracesSampleRate: 0,
+  })
+}
 const pinia = createPinia()
 
 app.use(pinia)

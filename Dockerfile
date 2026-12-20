@@ -4,6 +4,8 @@ COPY client/package.json client/package-lock.json ./
 COPY client/vendor/ ./vendor/
 RUN npm ci
 COPY client/ ./
+ARG VITE_SENTRY_DSN=""
+ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
 RUN npm run build
 
 FROM golang:1.27.1-bookworm AS backend

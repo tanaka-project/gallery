@@ -182,9 +182,13 @@ func main() {
 		}
 		assets = http.Dir(dir)
 	}
+	if initErrorTracking(env) {
+		defer flushErrorTracking()
+	}
 	configureWebhookSiteBase(env)
 	server := &http.Server{
-		Addr: addr, Handler: siteHandler(app, trustedHosts(env), assets, cardSite{context: app.Context, base: webhookSiteBase}),
+		Addr:    addr,
+		Handler: captureServerErrors(siteHandler(app, trustedHosts(env), assets, cardSite{context: app.Context, base: webhookSiteBase})),
 		ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second,
 	}
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
