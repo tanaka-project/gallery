@@ -16,6 +16,10 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
 <template>
   <article class="page">
     <header class="page-header">
+      <div class="about-brand">
+        <img class="about-logo" src="@/assets/logo.svg" alt="">
+        <BetaBadge />
+      </div>
       <h1 class="page-title grad-type">Tanaka is Tanaka!</h1>
       <p class="page-subtitle">Tanaka knows this because it says so on her shirt.</p>
     </header>
@@ -91,6 +95,18 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
 </template>
 
 <style scoped>
+.about-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-end: var(--space-2);
+}
+
+.about-logo {
+  width: 3rem;
+  height: 3rem;
+}
+
 article>p {
   line-height: 1.6;
 }

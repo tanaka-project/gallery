@@ -44,7 +44,7 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
     <SyncSummary v-if="authStore.isLoggedIn || attention" class="home-sync" />
     <div class="home-links">
       <RouterLink v-if="!authStore.isLoggedIn" class="button button-quiet" to="/help" @click="uiState.close"><Icon name="page-help" /> Help</RouterLink>
-      <RouterLink class="button button-quiet" to="/about" @click="uiState.close"><Icon name="page-about" /> About Tanaka</RouterLink>
+      <RouterLink class="button button-quiet" to="/about" aria-label="About Tanaka (beta)" @click="uiState.close">About <span class="about-mark" aria-hidden="true"><LogoMini /><BetaBadge /></span></RouterLink>
       <RouterLink v-if="devMode" class="button button-quiet" to="/kitchen" @click="uiState.close">Kitchen</RouterLink>
     </div>
   </div>
