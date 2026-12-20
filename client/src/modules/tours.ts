@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw, Router } from 'vue-router'
+import { clearLastPress } from '@/modules/motion'
 import { settingsLink } from '@/modules/settingsNavigation'
 
 export type TourId = 'search' | 'gallery' | 'post' | 'vault'
@@ -40,6 +41,8 @@ export interface TourDef {
   summary: string
   needsAccount: boolean
   startRoute: RouteLocationRaw
+  /** Route names where this tour makes sense; navigating elsewhere ends it. */
+  allowedRoutes: string[]
   /** Optional starting step index given the current route (e.g. already on a post). */
   initialStep?: (route: RouteLocationNormalizedLoaded) => number
   steps: TourStep[]
@@ -73,6 +76,7 @@ export const tours: TourDef[] = [
     summary: 'Add tags with spaces, exclude one, combine with criteria and sorting, then pin the search.',
     needsAccount: false,
     startRoute: { name: 'posts' },
+    allowedRoutes: ['posts'],
     steps: [
       {
         id: 'search-open',
@@ -149,6 +153,7 @@ export const tours: TourDef[] = [
     summary: 'Resize and reshape thumbnails, switch boards, and favorite or peek right from the grid.',
     needsAccount: false,
     startRoute: { name: 'posts' },
+    allowedRoutes: ['posts'],
     steps: [
       {
         id: 'gallery-appearance',
@@ -159,15 +164,8 @@ export const tours: TourDef[] = [
         completeWhen: () => exists('.options-popout'),
         emulateOnNext: () => {
           if (!exists('.options-popout')) {
-            const trigger = document.querySelector<HTMLElement>('.options-pill, .options-corner')
-            if (!trigger) return
-            const rect = trigger.getBoundingClientRect()
-            trigger.dispatchEvent(new PointerEvent('pointerdown', {
-              bubbles: true,
-              clientX: rect.left + rect.width / 2,
-              clientY: rect.top + rect.height / 2
-            }))
-            trigger.click()
+            clearLastPress()
+            document.querySelector<HTMLElement>('.options-pill, .options-corner')?.click()
           }
         }
       },
@@ -213,6 +211,7 @@ export const tours: TourDef[] = [
     summary: 'Zoom or toggle original files, open a tag’s wiki card, check notes, and file posts into albums.',
     needsAccount: false,
     startRoute: { name: 'posts' },
+    allowedRoutes: ['posts', 'post'],
     initialStep: (route) => (route.name === 'post' ? 1 : 0),
     steps: [
       {
@@ -263,6 +262,7 @@ export const tours: TourDef[] = [
     summary: 'See where to add a custom board and how Tanaka’s encrypted vault protects board keys.',
     needsAccount: true,
     startRoute: settingsLink('boards'),
+    allowedRoutes: ['profile/preference'],
     steps: [
       {
         id: 'vault-add-board',

@@ -38,6 +38,7 @@ let observer: MutationObserver | undefined
 let advanceTimer: ReturnType<typeof setTimeout> | undefined
 let setupTimer: ReturnType<typeof setTimeout> | undefined
 let rafId: number | undefined
+let animToken = 0
 
 const ctx = computed<TourContext>(() => {
   // Touch domTick so DOM changes (popouts, dialogs, focus) re-evaluate predicates.
@@ -101,6 +102,16 @@ function measureRing() {
     ringRect.value = null
     return
   }
+  const running = hasRunningAnimation(el)
+  if (running.length) {
+    // Wait for entrance spring animations to settle before locking the ring's
+    // final box so it never freezes on a spring overshoot.
+    const token = ++animToken
+    void Promise.allSettled(running.map((anim) => anim.finished)).then(() => {
+      if (token === animToken && activeTour.value) scheduleMeasure()
+    })
+    return
+  }
   const rect = el.getBoundingClientRect()
   const pad = 6
   ringRect.value = {
@@ -108,12 +119,6 @@ function measureRing() {
     left: Math.max(4, rect.left - pad),
     width: Math.min(window.innerWidth - 8, rect.width + pad * 2),
     height: Math.min(window.innerHeight - 8, rect.height + pad * 2)
-  }
-  // If the target (e.g. a springEnter popout) is still animating, keep tracking
-  // until its animation settles so the ring never freezes on a spring overshoot.
-  const running = hasRunningAnimation(el)
-  if (running.length) {
-    scheduleMeasure()
   }
 }
 
@@ -155,12 +160,17 @@ function onKeyDown(event: KeyboardEvent) {
   }
 }
 
+function onPopState() {
+  if (activeTour.value) endTour()
+}
+
 function startWatchers() {
   if (observer) return
   observer = new MutationObserver(bumpDom)
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-pressed', 'aria-expanded', 'class'] })
   window.addEventListener('scroll', scheduleMeasure, { passive: true, capture: true })
   window.addEventListener('resize', scheduleMeasure, { passive: true })
+  window.addEventListener('popstate', onPopState)
   document.addEventListener('focusin', bumpDom, true)
   document.addEventListener('click', onPointerClick, true)
   window.addEventListener('keydown', onKeyDown)
@@ -171,6 +181,7 @@ function stopWatchers() {
   observer = undefined
   if (rafId) cancelAnimationFrame(rafId)
   rafId = undefined
+  animToken += 1
   clearTimeout(advanceTimer)
   advanceTimer = undefined
   clearTimeout(setupTimer)
@@ -178,6 +189,7 @@ function stopWatchers() {
   stepReady.value = false
   window.removeEventListener('scroll', scheduleMeasure, true)
   window.removeEventListener('resize', scheduleMeasure)
+  window.removeEventListener('popstate', onPopState)
   document.removeEventListener('focusin', bumpDom, true)
   document.removeEventListener('click', onPointerClick, true)
   window.removeEventListener('keydown', onKeyDown)
@@ -196,11 +208,20 @@ watch(activeTour, async (tour) => {
   }
 }, { immediate: true })
 
-watch(ringRect, async (rect) => {
+// End the tour if the user navigates away to an unrelated page.
+watch(() => route.name, (name) => {
+  const tour = activeTour.value
+  if (!tour || !stepReady.value) return
+  if (typeof name === 'string' && !tour.allowedRoutes.includes(name)) {
+    endTour()
+  }
+})
+
+// Only toggle the ring popover on visibility transitions (not every rect move).
+watch(() => Boolean(ringRect.value && activeTour.value), async (visible) => {
   await nextTick()
-  syncPopover(ringEl.value, Boolean(rect && activeTour.value))
-  // Keep the tour card above the ring in the top layer.
-  if (rect && activeTour.value && cardEl.value?.matches(':popover-open')) {
+  syncPopover(ringEl.value, visible)
+  if (visible && cardEl.value?.matches(':popover-open')) {
     syncPopover(cardEl.value, false)
     syncPopover(cardEl.value, true)
   }

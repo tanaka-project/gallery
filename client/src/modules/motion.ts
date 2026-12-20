@@ -83,6 +83,10 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', () => { lastPress = undefined }, { capture: true, passive: true })
 }
 
+export function clearLastPress() {
+  lastPress = undefined
+}
+
 /**
  * Sets a popout's transform origin to the point that opened it: where the
  * pointer just pressed its trigger, or the middle of the trigger when it
