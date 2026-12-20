@@ -245,7 +245,7 @@ export const tours: TourDef[] = [
         body: () => 'Tap the small ? or i button next to any tag to open its wiki entry or artist links without leaving the post.',
         hint: () => 'Open any tag’s wiki or artist card',
         target: () => '.tag-wiki-open',
-        completeWhen: () => exists('.tag-wiki')
+        completeWhen: () => exists('.tag-wiki[open]')
       },
       {
         id: 'post-actions',

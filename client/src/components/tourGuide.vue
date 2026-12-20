@@ -19,6 +19,7 @@ const { columns, square } = useGalleryLayout()
 const domTick = ref(0)
 const targetInteracted = ref(false)
 const stepReady = ref(false)
+const ringGliding = ref(false)
 const initialSnapshot = ref<Record<string, unknown>>({})
 const ringRect = ref<{ top: number; left: number; width: number; height: number } | null>(null)
 const ringEl = ref<HTMLElement>()
@@ -37,6 +38,7 @@ function syncPopover(el: HTMLElement | undefined, open: boolean) {
 let observer: MutationObserver | undefined
 let advanceTimer: ReturnType<typeof setTimeout> | undefined
 let setupTimer: ReturnType<typeof setTimeout> | undefined
+let glideTimer: ReturnType<typeof setTimeout> | undefined
 let rafId: number | undefined
 
 const ctx = computed<TourContext>(() => {
@@ -115,12 +117,16 @@ function measureRing() {
     return
   }
   const rect = restingRect(el)
+  if (rect.top + rect.height < 0 || rect.top > window.innerHeight) {
+    ringRect.value = null
+    return
+  }
   const pad = 6
   ringRect.value = {
-    top: Math.max(4, rect.top - pad),
-    left: Math.max(4, rect.left - pad),
-    width: Math.min(window.innerWidth - 8, rect.width + pad * 2),
-    height: Math.min(window.innerHeight - 8, rect.height + pad * 2)
+    top: rect.top - pad,
+    left: rect.left - pad,
+    width: rect.width + pad * 2,
+    height: rect.height + pad * 2
   }
 }
 
@@ -132,13 +138,21 @@ function scheduleMeasure() {
   })
 }
 
+function onScroll() {
+  ringGliding.value = false
+  measureRing()
+}
+
 function scrollTargetIntoView() {
   const el = findTarget()
   if (!el || isPinnedToViewport(el)) return
-  const rect = el.getBoundingClientRect()
-  const outOfView = rect.top < 12 || rect.bottom > window.innerHeight - 12
+  const rect = restingRect(el)
+  const topMargin = isMobile?.value ? 24 : 108
+  const bottomMargin = isMobile?.value ? 120 : 48
+  const outOfView = rect.top < topMargin || rect.top + rect.height > window.innerHeight - bottomMargin
   if (outOfView) {
-    el.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'instant' : 'smooth' })
+    const targetTop = Math.max(0, window.scrollY + rect.top - topMargin - 16)
+    window.scrollTo({ top: targetTop, behavior: reduceMotion() ? 'instant' : 'smooth' })
   }
 }
 
@@ -170,7 +184,8 @@ function startWatchers() {
   if (observer) return
   observer = new MutationObserver(bumpDom)
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-pressed', 'aria-expanded', 'class'] })
-  window.addEventListener('scroll', scheduleMeasure, { passive: true, capture: true })
+  window.addEventListener('scroll', onScroll, { passive: true, capture: true })
+  document.addEventListener('scroll', onScroll, { passive: true, capture: true })
   window.addEventListener('resize', scheduleMeasure, { passive: true })
   window.addEventListener('popstate', onPopState)
   document.addEventListener('focusin', bumpDom, true)
@@ -187,8 +202,12 @@ function stopWatchers() {
   advanceTimer = undefined
   clearTimeout(setupTimer)
   setupTimer = undefined
+  clearTimeout(glideTimer)
+  glideTimer = undefined
+  ringGliding.value = false
   stepReady.value = false
-  window.removeEventListener('scroll', scheduleMeasure, true)
+  window.removeEventListener('scroll', onScroll, true)
+  document.removeEventListener('scroll', onScroll, true)
   window.removeEventListener('resize', scheduleMeasure)
   window.removeEventListener('popstate', onPopState)
   document.removeEventListener('focusin', bumpDom, true)
@@ -248,6 +267,11 @@ watch(() => [activeTour.value?.id, stepIndex.value] as const, async ([id]) => {
     initialSnapshot.value = currentStep.value.snapshot?.(ctx.value) ?? {}
     stepReady.value = true
     scrollTargetIntoView()
+    if (!reduceMotion()) {
+      ringGliding.value = true
+      clearTimeout(glideTimer)
+      glideTimer = setTimeout(() => { ringGliding.value = false }, 320)
+    }
     measureRing()
   }, 140)
 }, { immediate: true })
@@ -275,6 +299,7 @@ onBeforeUnmount(stopWatchers)
       ref="ringEl"
       popover="manual"
       class="tour-ring"
+      :class="{ 'is-gliding': ringGliding }"
       aria-hidden="true"
       :style="ringRect ? {
         top: `${ringRect.top}px`,
@@ -360,6 +385,9 @@ onBeforeUnmount(stopWatchers)
   border-radius: var(--radius-m);
   border: 2px solid hsl(var(--aer));
   box-shadow: 0 0 0 4px hsl(var(--aqua) / 22%), 0 0 18px hsl(var(--aer) / 28%);
+}
+
+.tour-ring.is-gliding {
   transition:
     top var(--dur-glide) var(--ease-out-soft),
     left var(--dur-glide) var(--ease-out-soft),
