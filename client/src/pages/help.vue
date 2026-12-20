@@ -101,7 +101,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
                 <h4>{{ tour.title }}</h4>
                 <p>{{ tour.summary }}</p>
                 <div class="tour-foot">
-                  <button type="button" class="button button-primary button-m" @click="startTour(tour.id, router)">
+                  <button type="button" class="button button-tour button-m" @click="startTour(tour.id, router)">
                     Start tour
                   </button>
                 </div>
@@ -620,7 +620,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
 }
 
 .tour-icon {
-  color: hsl(var(--primary-light));
+  color: hsl(var(--aer));
 }
 
 .tour-icon :deep(svg) {
@@ -649,6 +649,17 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
 
 .tour-foot {
   margin-top: var(--space-2);
+}
+
+.button-tour {
+  --fill: linear-gradient(to bottom, hsl(var(--aer)), hsl(var(--aqua)));
+  --ink: hsl(var(--compl-background));
+  background: var(--fill);
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 hsl(0deg 0% 100% / 38%),
+    inset 0 -1px 0 hsl(173deg 45% 24% / 30%),
+    0 0.4rem 1rem -0.35rem hsl(var(--aqua) / 65%);
 }
 
 .quick-row {

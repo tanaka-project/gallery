@@ -281,8 +281,8 @@ onBeforeUnmount(stopWatchers)
             </button>
             <button
               type="button"
-              class="button button-primary button-s"
-              @click="nextStep(router)"
+              class="button button-tour button-s"
+              @click="nextStep(router, ctx)"
             >
               {{ isLast ? 'Done' : 'Next' }}
             </button>
@@ -341,6 +341,13 @@ onBeforeUnmount(stopWatchers)
   margin: 0;
   border: 0;
   color: hsl(var(--neutral-light));
+  background:
+    radial-gradient(125% 85% at 50% 115%, hsl(var(--aqua) / 24%), transparent 68%),
+    var(--fill-glass);
+  box-shadow:
+    inset 0 1px 0 hsl(var(--aer) / 24%),
+    inset 0 0 0 1px hsl(var(--aer) / 14%),
+    var(--shadow-float);
   right: var(--space-4);
   bottom: calc(var(--space-4) + var(--safe-bottom));
   width: min(22.5rem, calc(100vw - 2 * var(--space-4)));
@@ -365,7 +372,7 @@ onBeforeUnmount(stopWatchers)
 .tour-kicker {
   font-size: var(--type-label);
   font-weight: 700;
-  color: hsl(var(--primary-light));
+  color: hsl(var(--aer));
 }
 
 .tour-title {
@@ -385,11 +392,22 @@ onBeforeUnmount(stopWatchers)
   margin: 0;
   font-size: var(--type-meta);
   font-weight: 600;
-  color: hsl(var(--link));
+  color: hsl(var(--aer));
 }
 
 .tour-hint.is-done {
-  color: hsl(var(--aqua));
+  color: hsl(var(--neutral-light));
+}
+
+.button-tour {
+  --fill: linear-gradient(to bottom, hsl(var(--aer)), hsl(var(--aqua)));
+  --ink: hsl(var(--compl-background));
+  background: var(--fill);
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 hsl(0deg 0% 100% / 38%),
+    inset 0 -1px 0 hsl(173deg 45% 24% / 30%),
+    0 0.4rem 1rem -0.35rem hsl(var(--aqua) / 65%);
 }
 
 .tour-actions {

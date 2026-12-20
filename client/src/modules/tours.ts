@@ -29,6 +29,8 @@ export interface TourStep {
   snapshot?: (ctx: TourContext) => Record<string, unknown>
   /** Reactive check: returning true marks the step complete and auto-advances. */
   completeWhen?: (ctx: TourContext) => boolean
+  /** Optional safe UI action to emulate when the user clicks Next instead of doing it manually. */
+  emulateOnNext?: (ctx: TourContext) => void
 }
 
 export interface TourDef {
@@ -82,7 +84,16 @@ export const tours: TourDef[] = [
         target: (ctx) => ctx.mobile ? '.tanaka-mode-toggles' : `${liveSearch} .tag-input`,
         completeWhen: (ctx) => ctx.mobile
           ? exists(`${liveSearch}.sp-mobile`)
-          : isFocused(`${liveSearch} .field-inner`)
+          : isFocused(`${liveSearch} .field-inner`),
+        emulateOnNext: (ctx) => {
+          if (ctx.mobile) {
+            if (!exists(`${liveSearch}.sp-mobile`)) {
+              document.querySelector<HTMLElement>('.tanaka-mode-toggles button[aria-label="Search"]')?.click()
+            }
+          } else {
+            document.querySelector<HTMLElement>(`${liveSearch} .field-inner`)?.focus()
+          }
+        }
       },
       {
         id: 'search-tag',
@@ -145,7 +156,12 @@ export const tours: TourDef[] = [
         body: () => 'This glass pill controls thumbnail size, Original vs. Square tiles, and blurred ratings right on the grid.',
         hint: () => 'Click the appearance pill',
         target: () => '.options-pill, .options-corner',
-        completeWhen: () => exists('.options-popout')
+        completeWhen: () => exists('.options-popout'),
+        emulateOnNext: () => {
+          if (!exists('.options-popout')) {
+            document.querySelector<HTMLElement>('.options-pill, .options-corner')?.click()
+          }
+        }
       },
       {
         id: 'gallery-resize',
@@ -192,7 +208,12 @@ export const tours: TourDef[] = [
         body: () => 'Click or tap any thumbnail in the gallery to open the post viewer.',
         hint: () => 'Open a post from the grid',
         target: () => '.post-container',
-        completeWhen: (ctx) => ctx.route.name === 'post'
+        completeWhen: (ctx) => ctx.route.name === 'post',
+        emulateOnNext: (ctx) => {
+          if (ctx.route.name !== 'post') {
+            document.querySelector<HTMLElement>('.post-container')?.click()
+          }
+        }
       },
       {
         id: 'post-stage',
@@ -236,7 +257,11 @@ export const tours: TourDef[] = [
         body: () => 'Click Add board to pick a preset or paste any Danbooru2 or Moebooru address. Tanaka detects its software automatically.',
         hint: () => 'Try clicking Add board, or press Next',
         target: () => '#boards .page-title-row .button-primary',
-        completeWhen: () => exists('#boards dialog[open]')
+        completeWhen: () => exists('#boards dialog[open]'),
+        emulateOnNext: () => {
+          const dialog = document.querySelector<HTMLDialogElement>('#boards dialog[open]')
+          dialog?.close()
+        }
       },
       {
         id: 'vault-connect',
@@ -280,9 +305,12 @@ export async function startTour(id: TourId, router: Router) {
   stepIndex.value = initial
 }
 
-export function nextStep(router?: Router) {
+export function nextStep(router?: Router, ctx?: TourContext) {
   const tour = activeTour.value
   if (!tour) return
+  if (ctx) {
+    tour.steps[stepIndex.value]?.emulateOnNext?.(ctx)
+  }
   stepCompleted.value = false
   if (stepIndex.value + 1 < tour.steps.length) {
     stepIndex.value += 1
