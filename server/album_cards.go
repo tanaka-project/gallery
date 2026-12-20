@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"errors"
+	"fmt"
 	"image"
 	"image/draw"
 	"image/jpeg"
@@ -169,36 +170,45 @@ func prepareAlbumCard(r *web.Request) *web.Response {
 	card := image.NewRGBA(image.Rect(0, 0, 1200, 630))
 	draw.Draw(card, card.Bounds(), image.NewUniform(avatarBackfillColor), image.Point{}, draw.Src)
 	for n, item := range in.Items {
+		pictureProblem := func(status int, message string) *web.Response {
+			return web.JSON(map[string]any{
+				"pictureNumber": n + 1,
+				"message":       fmt.Sprintf("Picture %d (%s #%d). %s", n+1, item.Board, item.PostID, message),
+			}).WithStatus(status)
+		}
 		source, err := db.SelectOne[struct {
 			ID     int64
 			Rating *string
 		}](ctx, `select id,rating from album_items where album_id=? and board=? and post_id=? and status='visible'`, target.ID, item.Board, item.PostID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return pictureProblem(404, "This post is no longer available in the album.")
+		}
 		if err != nil {
 			return albumProblem(err)
 		}
 		if !itemAllowedByPolicy(target.policy(), source.Rating) || target.policy().ruleFor("g") == "block" {
-			return problem(422, "Choose a visible General post.")
+			return pictureProblem(422, "Choose a visible General post.")
 		}
 		for _, id := range ids[:n] {
 			if *id == source.ID {
-				return problem(422, "Choose different pictures.")
+				return pictureProblem(422, "Choose different pictures.")
 			}
 		}
 		ids[n] = &source.ID
 		board, err := resolveBoardForServer(ctx, target.OwnerID, item.Board)
 		if err != nil || board.Family != "danbooru2" {
-			return problem(422, "This board cannot verify a General rating.")
+			return pictureProblem(422, "This board cannot verify a General rating.")
 		}
 		post, err := fetchAvatarSourcePost(ctx, board, item.PostID, false)
 		if err != nil || post.rating != "g" || post.imageURL == "" {
-			return problem(422, "Tanaka couldn’t verify a public General image. Try another picture.")
+			return pictureProblem(422, "Tanaka couldn’t verify a public General image. Try another picture.")
 		}
 		raw, err := fetchAvatarImageBytes(ctx, post.imageURL, board.Base)
 		if err != nil {
-			return problem(502, "Could not download that picture from the board.")
+			return pictureProblem(502, "Could not download that picture from the board.")
 		}
 		if err = paintCardPanel(ctx, card, raw, n, len(in.Items)); err != nil {
-			return problem(422, "Choose a smaller JPEG or PNG picture.")
+			return pictureProblem(422, "Choose a smaller JPEG or PNG picture.")
 		}
 	}
 	var buf bytes.Buffer

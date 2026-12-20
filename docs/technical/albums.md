@@ -20,7 +20,9 @@ and policy. Removing an item cascades to its cards. Expired drafts and
 obsolete cards are pruned hourly. No board calls happen on crawler reads.
 
 Check both link types with TestLinkCard and the two collage layouts with
-TestCardLayout. On narrow screens verify Copy, Preview, editing a draft,
+TestCardLayout. A rejected picture names its one-based selection number,
+board and post ID. Check that the matching thumbnail is marked until the
+selection changes. On narrow screens verify Copy, Preview, editing a draft,
 publishing, restoring the default and opening a second invitation. Use
 synthetic pictures and verify stale image URLs stop working after reset.
 

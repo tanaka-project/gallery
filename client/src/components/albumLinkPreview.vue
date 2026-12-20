@@ -18,6 +18,7 @@ const selected = ref<AlbumItem[]>([])
 const panel = ref<HTMLElement>()
 const busy = ref('')
 const error = ref('')
+const failedPicture = ref<number>()
 const loaded = ref(false)
 const offset = ref(0)
 const candidates = computed(() => props.album.items.filter(item =>
@@ -28,13 +29,18 @@ async function run(message: string, work: () => Promise<void>) {
   if (busy.value) return
   busy.value = message
   error.value = ''
+  failedPicture.value = undefined
   try {
     await work()
   } catch (reason) {
+    if (reason instanceof Error && 'pictureNumber' in reason && typeof reason.pictureNumber === 'number') {
+      failedPicture.value = reason.pictureNumber
+    }
     error.value = reason instanceof Error ? reason.message : 'Could not load the preview.'
   } finally {
     busy.value = ''
     await nextTick()
+    panel.value?.querySelector('[aria-invalid=true]')?.scrollIntoView({ block: 'nearest' })
     panel.value?.scrollIntoView({ block: 'nearest' })
   }
 }
@@ -66,11 +72,14 @@ function index(item: AlbumItem) {
   return selected.value.findIndex(other => albumItemKey(other) === albumItemKey(item))
 }
 function toggle(item: AlbumItem) {
+  failedPicture.value = undefined
+  error.value = ''
   const at = index(item)
   if (at >= 0) selected.value.splice(at, 1)
   else if (selected.value.length < 3) selected.value.push(item)
 }
 function choose() {
+  failedPicture.value = undefined
   draft.value = undefined
   picking.value = true
   if (!offset.value) void more()
@@ -99,6 +108,7 @@ function save(next?: Card) {
       <div v-if="choices.length" class="choices">
         <button v-for="{ item, url } in choices" :key="albumItemKey(item)" type="button"
           :aria-label="item.board + ' #' + item.postId" :aria-pressed="index(item) >= 0"
+          :aria-invalid="failedPicture === index(item) + 1 || undefined"
           :disabled="!!busy || (selected.length === 3 && index(item) < 0)" @click="toggle(item)">
           <img :src="url" alt="" referrerpolicy="no-referrer">
           <b v-if="index(item) >= 0">{{ index(item) + 1 }}</b>
@@ -146,6 +156,9 @@ img { display: block; width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; 
 .choices button { position: relative; border: 0; border-radius: var(--radius-s); padding: 0; background: none; cursor: pointer; }
 .choices img { aspect-ratio: 1; border-radius: inherit; }
 .choices button[aria-pressed=true] { outline: 2px solid hsl(var(--primary-light)); }
+.choices button[aria-invalid=true] { outline: 3px dashed hsl(var(--danger)); }
+.choices button[aria-invalid=true] b { color: hsl(var(--danger)); }
+.notice-error { overflow-wrap: anywhere; }
 .choices button:disabled { opacity: 0.55; }
 .choices b { position: absolute; right: var(--space-1); bottom: var(--space-1); display: grid; place-items: center; width: var(--size-s); aspect-ratio: 1; border-radius: 50%; background: hsl(var(--surface)); color: hsl(var(--neutral-light)); }
 </style>

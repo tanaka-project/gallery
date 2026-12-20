@@ -122,8 +122,16 @@ func TestLinkCard(t *testing.T) {
 		input := fmt.Sprintf(`{"token":"%s","items":[{"board":"danbooru.donmai.us","postId":101}]}`, token)
 		stranger.call(t, server.URL, "POST", endpoint, input, 404)
 		rating = "s"
-		call("POST", input, 422)
+		failure := call("POST", input, 422)
+		if failure["pictureNumber"] != float64(1) || !strings.Contains(failure["message"].(string), "danbooru.donmai.us #101") {
+			t.Fatal(failure)
+		}
 		rating = "g"
+		missing := strings.Replace(input, `}]}`, `},{"board":"danbooru.donmai.us","postId":102}]}`, 1)
+		failure = call("POST", missing, 404)
+		if failure["pictureNumber"] != float64(2) || !strings.Contains(failure["message"].(string), "#102") {
+			t.Fatal(failure)
+		}
 		draft := call("POST", input, 200)
 		url := "/og/" + draft["key"].(string) + ".jpg"
 		read(url, 404)
