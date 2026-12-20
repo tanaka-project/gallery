@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { mediaReferrer } from '@/modules/preferences'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useUiStore } from '@/stores/ui'
+import { Mode, useUiStore } from '@/stores/ui'
 import { loadActivity, searchKey, searchLabel, searchLink, setPinned, type SavedSearch } from '@/modules/activity'
 import { announce, ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { boardLabel, postBoard, postLink, resolveBoard } from '@/modules/boards'
@@ -10,6 +11,7 @@ import { blurred, thumbnail, thumbnailFallback } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
 import { vPostPeek } from '@/modules/postPeekLink'
 import { parseTagQuery, searchFilters } from '@/modules/searchQuery'
+import ContextMenu from '@/components/contextMenu.vue'
 
 interface Pin {
   search: SavedSearch
@@ -18,10 +20,35 @@ interface Pin {
 }
 
 const previewCount = 12
+const router = useRouter()
 const auth = useAuthStore()
 const uiState = useUiStore()
 const pins = ref<Pin[]>([])
 const status = ref<'loading' | 'ready' | 'failed'>('loading')
+
+const pinMenu = ref<InstanceType<typeof ContextMenu>>()
+const menuPin = ref<Pin>()
+const menuPinHref = computed(() => (menuPin.value ? router.resolve(searchLink(menuPin.value.search)).href : ''))
+
+function openPinMenu(event: MouseEvent, pin: Pin) {
+  if (!pinMenu.value?.open(event)) return
+  menuPin.value = pin
+}
+
+function editPinnedSearch(pin: Pin) {
+  uiState.searchDraft = pin.search
+  uiState.mode = Mode.Search
+}
+
+async function copyPinLink() {
+  if (!menuPinHref.value) return
+  try {
+    await navigator.clipboard.writeText(new URL(menuPinHref.value, location.origin).href)
+    announce('Link copied')
+  } catch {
+    announce('Could not copy to clipboard.')
+  }
+}
 
 async function loadPreviews(pin: Pin) {
   const board = resolveBoard(pin.search.board)
@@ -91,7 +118,7 @@ async function unpin(pin: Pin, position: number) {
   <p v-else-if="!pins.length" class="pins-note">Pin a search and Tanaka will keep it here!</p>
   <ul v-else ref="pinList" class="pin-list">
     <li v-for="pin in pins" :key="searchKey(pin.search)" class="pin-card">
-      <RouterLink class="nav-link pin-header" :to="searchLink(pin.search)" :aria-keyshortcuts="ariaKeys('pins-unpin')" @click="uiState.close">
+      <RouterLink class="nav-link pin-header" :to="searchLink(pin.search)" :aria-keyshortcuts="ariaKeys('pins-unpin')" @click="uiState.close" @contextmenu="openPinMenu($event, pin)">
         <span class="pin-title">{{ searchLabel(pin.search) }}</span>
         <span class="pin-board">{{ pin.search.board === 'all' ? 'All boards' : boardLabel(pin.search.board) }}</span>
       </RouterLink>
@@ -114,6 +141,40 @@ async function unpin(pin: Pin, position: number) {
       <span v-else class="pin-loading" role="status" aria-label="Loading previews"><Loader /></span>
     </li>
   </ul>
+
+  <ContextMenu ref="pinMenu" :label="menuPin ? searchLabel(menuPin.search) : 'Pinned search actions'">
+    <template v-if="menuPin">
+      <p class="pop-menu-label list-meta" aria-hidden="true">{{ searchLabel(menuPin.search) }}</p>
+      <a
+        :href="menuPinHref"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="list-row pop-menu-item"
+        role="menuitem"
+      >
+        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 4h6v6M10 14 20 4M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+        </svg>
+        Open in new tab
+      </a>
+      <button type="button" class="list-row pop-menu-item" role="menuitem" @click="editPinnedSearch(menuPin)">
+        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4" /></svg>
+        Edit search
+      </button>
+      <button type="button" class="list-row pop-menu-item" role="menuitem" @click="copyPinLink">
+        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11 7.2M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.7-1.7" />
+        </svg>
+        Copy link
+      </button>
+      <button type="button" class="list-row pop-menu-item danger" role="menuitem" @click="unpin(menuPin, pins.indexOf(menuPin))">
+        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" />
+        </svg>
+        Unpin from Home
+      </button>
+    </template>
+  </ContextMenu>
 </template>
 
 <style scoped>

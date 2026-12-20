@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, useId, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, ref, useId, watch } from 'vue'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { useWindowSize } from '@vueuse/core'
 import { galleryLink, poolLink } from '@/modules/boards'
 import { tileLift } from '@/modules/galleryLayout'
@@ -9,9 +9,11 @@ import { activityPostLink, boardLabel, type Visit } from '@/modules/activity'
 import { albumItemKey } from '@/modules/albums'
 import { activePostTransition, galleryHandoff, gallerySequence, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { shownBlurredRatings } from '@/modules/preferences'
+import { announce } from '@/modules/shortcuts'
 import type { Post as Picture } from '@/modules/safebooru'
 import { historyView, narrowTimeline, timelineHeight, timelineLayout, timelineSquare } from '@/modules/timeline'
 import { Fidelity } from '@/types/common'
+import ContextMenu from '@/components/contextMenu.vue'
 
 const props = defineProps<{
   visits: Visit[]
@@ -21,7 +23,7 @@ const props = defineProps<{
   busy: boolean
   now: Date
 }>()
-defineEmits<{
+const emit = defineEmits<{
   select: [visit: string]
   pin: [search: NonNullable<Visit['search']>]
   removeVisit: [visit: string]
@@ -91,6 +93,31 @@ async function openPost(event: MouseEvent, index: number, position: number) {
   await nextTick()
   void transitionPost(() => router.push(location)).catch(() => {})
 }
+
+const visitMenu = ref<InstanceType<typeof ContextMenu>>()
+const menuVisit = ref<{ key: string; title: string; link?: RouteLocationRaw }>()
+const menuVisitHref = computed(() => (menuVisit.value?.link ? router.resolve(menuVisit.value.link).href : ''))
+
+function openVisitMenu(event: MouseEvent, index: number) {
+  if (props.editing) return
+  if (!visitMenu.value?.open(event)) return
+  const item = items.value[index]
+  menuVisit.value = {
+    key: item.key,
+    title: props.visits[index].source === 'recents' ? 'Recents' : item.title,
+    link: item.link
+  }
+}
+
+async function copyVisitLink() {
+  if (!menuVisitHref.value) return
+  try {
+    await navigator.clipboard.writeText(new URL(menuVisitHref.value, location.origin).href)
+    announce('Link copied')
+  } catch {
+    announce('Could not copy to clipboard.')
+  }
+}
 </script>
 
 <template>
@@ -113,7 +140,7 @@ async function openPost(event: MouseEvent, index: number, position: number) {
         </RecentSearch>
       </ul>
       <div v-else class="visit-head">
-        <div class="list-row visit-row">
+        <div class="list-row visit-row" @contextmenu="openVisitMenu($event, index)">
           <label v-if="editing" class="list-main" :for="checkId(index)">
             <span class="list-meta"><time :datetime="visits[index].at">{{ items[index].time }}</time> {{ items[index].board }}</span>
             <span class="list-title">{{ visits[index].source === 'recents' ? 'Recents' : items[index].title }}</span>
@@ -147,6 +174,47 @@ async function openPost(event: MouseEvent, index: number, position: number) {
       </template>
     </template>
   </TimelineList>
+
+  <ContextMenu ref="visitMenu" :label="menuVisit ? menuVisit.title : 'Visit actions'">
+    <template v-if="menuVisit">
+      <p class="pop-menu-label list-meta" aria-hidden="true">{{ menuVisit.title }}</p>
+      <a
+        v-if="menuVisitHref"
+        :href="menuVisitHref"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="list-row pop-menu-item"
+        role="menuitem"
+      >
+        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 4h6v6M10 14 20 4M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+        </svg>
+        Open in new tab
+      </a>
+      <button
+        v-if="menuVisitHref"
+        type="button"
+        class="list-row pop-menu-item"
+        role="menuitem"
+        @click="copyVisitLink"
+      >
+        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11 7.2M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.7-1.7" />
+        </svg>
+        Copy link
+      </button>
+      <button
+        type="button"
+        class="list-row pop-menu-item danger"
+        role="menuitem"
+        :disabled="busy"
+        @click="emit('removeVisit', menuVisit.key)"
+      >
+        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7" /></svg>
+        Remove visit
+      </button>
+    </template>
+  </ContextMenu>
 </template>
 
 <style scoped>

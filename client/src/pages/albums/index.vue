@@ -16,6 +16,8 @@ import { offlineStatus } from '@/modules/offlineStatus'
 import { readAlbums } from '@/modules/accountMirror'
 import { enqueueAlbumCreate, flushOutbox, resolvedAlbumId } from '@/modules/outbox'
 import { albumItemKey, fetchPosts, type Album } from '@/modules/albums'
+import { announce } from '@/modules/shortcuts'
+import ContextMenu from '@/components/contextMenu.vue'
 import type { Post } from '@/modules/safebooru'
 
 const router = useRouter()
@@ -68,6 +70,24 @@ function covers(album: Album) {
   return (album.covers ?? []).flatMap(item => posts.value[albumItemKey(item)] ?? [])
 }
 
+const albumMenu = ref<InstanceType<typeof ContextMenu>>()
+const menuAlbum = ref<Album>()
+const menuAlbumHref = computed(() => (menuAlbum.value ? router.resolve({ name: 'album', params: { id: menuAlbum.value.id } }).href : ''))
+
+function openAlbumMenu(event: MouseEvent, album: Album) {
+  if (!albumMenu.value?.open(event)) return
+  menuAlbum.value = album
+}
+
+async function copyUrl(path: string, message: string) {
+  try {
+    await navigator.clipboard.writeText(new URL(path, location.origin).href)
+    announce(message)
+  } catch {
+    announce('Could not copy to clipboard.')
+  }
+}
+
 function metaOf(album: Album) {
   if (album.role === 'member') return album.ownerName ? `by ${album.ownerName}` : 'Shared'
   const parts: string[] = []
@@ -104,7 +124,7 @@ function metaOf(album: Album) {
         <h2 v-if="sharedAlbums.length" class="section-heading">Your albums</h2>
         <ul class="album-cards">
           <li v-for="album in ownAlbums" :key="album.id">
-            <RouterLink class="album-card" :to="{ name: 'album', params: { id: album.id } }">
+            <RouterLink class="album-card" :to="{ name: 'album', params: { id: album.id } }" @contextmenu="openAlbumMenu($event, album)">
               <PrintStack album :pool-key="'album:' + album.id" :posts="covers(album)" />
               <span class="album-name">{{ album.title }}</span>
               <span v-if="metaOf(album)" class="album-meta">{{ metaOf(album) }}</span>
@@ -116,7 +136,7 @@ function metaOf(album: Album) {
         <h2 class="section-heading">Shared with you</h2>
         <ul class="album-cards">
           <li v-for="album in sharedAlbums" :key="album.id">
-            <RouterLink class="album-card" :to="{ name: 'album', params: { id: album.id } }">
+            <RouterLink class="album-card" :to="{ name: 'album', params: { id: album.id } }" @contextmenu="openAlbumMenu($event, album)">
               <PrintStack album :pool-key="'album:' + album.id" :posts="covers(album)" />
               <span class="album-name">{{ album.title }}</span>
               <span v-if="metaOf(album)" class="album-meta">{{ metaOf(album) }}</span>
@@ -125,6 +145,50 @@ function metaOf(album: Album) {
         </ul>
       </section>
     </div>
+
+    <ContextMenu ref="albumMenu" :label="menuAlbum ? menuAlbum.title : 'Album actions'">
+      <template v-if="menuAlbum">
+        <p class="pop-menu-label list-meta" aria-hidden="true">{{ menuAlbum.title }}</p>
+        <a
+          :href="menuAlbumHref"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="list-row pop-menu-item"
+          role="menuitem"
+        >
+          <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 4h6v6M10 14 20 4M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+          </svg>
+          Open in new tab
+        </a>
+        <button
+          type="button"
+          class="list-row pop-menu-item"
+          role="menuitem"
+          @click="copyUrl(menuAlbumHref, 'Link copied')"
+        >
+          <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11 7.2M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.7-1.7" />
+          </svg>
+          Copy link
+        </button>
+        <button
+          v-if="menuAlbum.shareToken"
+          type="button"
+          class="list-row pop-menu-item"
+          role="menuitem"
+          @click="copyUrl(`/a/${menuAlbum.shareToken}`, 'Share link copied')"
+        >
+          <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="18" cy="5" r="3" />
+            <circle cx="6" cy="12" r="3" />
+            <circle cx="18" cy="19" r="3" />
+            <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+          </svg>
+          Copy share link
+        </button>
+      </template>
+    </ContextMenu>
   </section>
 </template>
 

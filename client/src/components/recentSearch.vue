@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import moreIcon from '@/assets/search/more.svg'
 import { boardLabel, searchFiltersLabel, searchLabel, searchLink, searchParts, type Activity } from '@/modules/activity'
 import { displayTag, parseTagQuery, ratingOptions, searchFilters, tagName } from '@/modules/searchQuery'
 import { tagCategoryKey } from '@/modules/tagCategories'
+import { announce } from '@/modules/shortcuts'
 import { isMobileKey } from '@/types/symbols'
 import { Mode, useUiStore } from '@/stores/ui'
+import ContextMenu from '@/components/contextMenu.vue'
 
 const props = defineProps<{
   /** A visit's head in the timeline: the time leads, the visit's own
@@ -20,9 +23,26 @@ const props = defineProps<{
   busy: boolean
 }>()
 const emit = defineEmits<{ select: []; remove: []; pin: [] }>()
+const router = useRouter()
 const ui = useUiStore()
 const mobile = inject(isMobileKey, computed(() => false))
 const trigger = ref<HTMLButtonElement>()
+const ctxMenu = ref<InstanceType<typeof ContextMenu>>()
+const searchHref = computed(() => router.resolve(searchLink(props.search)).href)
+
+function openContextMenu(event: MouseEvent) {
+  if (props.editing) return
+  ctxMenu.value?.open(event)
+}
+
+async function copySearchLink() {
+  try {
+    await navigator.clipboard.writeText(new URL(searchHref.value, location.origin).href)
+    announce('Link copied')
+  } catch {
+    announce('Could not copy to clipboard.')
+  }
+}
 const parts = computed(() => searchParts(props.search))
 const tags = computed(() => parts.value.tags)
 const ratings = computed(() => {
@@ -61,7 +81,7 @@ function swipe(event: TouchEvent) {
 </script>
 
 <template>
-  <li class="list-row" :class="{ inline: timeline }" @touchstart.passive="start = $event.touches.length === 1 ? $event.touches[0] : undefined" @touchend="swipe">
+  <li class="list-row" :class="{ inline: timeline }" @touchstart.passive="start = $event.touches.length === 1 ? $event.touches[0] : undefined" @touchend="swipe" @contextmenu="openContextMenu">
     <component :is="editing ? 'label' : 'RouterLink'" class="list-main" :class="{ check: editing && !timeline }"
       :for="editing && timeline ? checkId : undefined"
       :to="editing ? undefined : searchLink(search)" :aria-label="editing ? undefined : description">
@@ -117,6 +137,36 @@ function swipe(event: TouchEvent) {
       <time v-if="search.seenAt" :datetime="search.seenAt" :data-tip="timestamp.toLocaleString()" :aria-label="timestamp.toLocaleString()">{{ age }}</time>
       <svg v-if="search.pinnedAt" viewBox="0 0 24 24" aria-label="Pinned" class="pinned"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" /></svg>
     </div>
+
+    <ContextMenu ref="ctxMenu" :label="searchLabel(search) || 'Search actions'">
+      <p class="pop-menu-label list-meta" aria-hidden="true">{{ searchLabel(search) || 'All posts' }}</p>
+      <a :href="searchHref" target="_blank" rel="noopener noreferrer" class="list-row pop-menu-item" role="menuitem">
+        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 4h6v6M10 14 20 4M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+        </svg>
+        Open in new tab
+      </a>
+      <button type="button" class="list-row pop-menu-item" role="menuitem" :disabled="busy" @click="emit('pin')">
+        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true" :class="{ pinned: search.pinnedAt }">
+          <path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" />
+        </svg>
+        {{ pinLabel }}
+      </button>
+      <button type="button" class="list-row pop-menu-item" role="menuitem" @click="edit">
+        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4" /></svg>
+        Edit search
+      </button>
+      <button type="button" class="list-row pop-menu-item" role="menuitem" @click="copySearchLink">
+        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11 7.2M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.7-1.7" />
+        </svg>
+        Copy link
+      </button>
+      <button type="button" class="list-row pop-menu-item danger" role="menuitem" :disabled="busy" @click="emit('remove')">
+        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7" /></svg>
+        {{ timeline ? 'Remove visit' : 'Remove from history' }}
+      </button>
+    </ContextMenu>
   </li>
 </template>
 
