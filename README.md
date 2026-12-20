@@ -114,6 +114,22 @@ integration tests. To try the production service worker, run
 | `docs/`                 | The [technical notes](docs/technical-notes.md), [design system](docs/design-system.md), [security model](docs/security-model.md) and [deployment](docs/deployment.md). |
 | `deploy/`, `Dockerfile` | The production image and its start script.                                                                                                                             |
 
+## About the slop
+
+Tanaka started as a hand-written hobby project before coding agents were a
+thing, then spent a long time buried in the snow — hungry, but thankfully
+indestructible. Digging her back out and actually finishing the app only
+happened with heavy help from coding agents; without them, there simply
+wouldn't have been the time.
+
+That doesn't make Tanaka a soulless one-shot. The design, feature set,
+hand-crafted icons, references and easter eggs took real human care and
+iteration. Still, agent-written code comes with its own quirks and blind
+spots. The default branch is called `neoslop` for a reason. Tanaka
+doesn't hide how she's made: the project is open source so anyone can
+read the code, check the [security model](docs/security-model.md), or
+help make it better.
+
 ## Contributing
 
 Found a bug or have an idea? Tell Tanaka! Issues and pull requests are

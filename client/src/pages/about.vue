@@ -76,6 +76,16 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
       in Account &amp; security. Deletion can’t recall messages already sent, clear every device’s cache or revoke keys
       at a board.
     </p>
+
+    <h2 class="section-title">About the slop</h2>
+    <p>
+      Tanaka began as a hobby project before AI took over her world, then spent a long time buried in the snow — hungry,
+      but thankfully indestructible. Reviving and finishing her only happened with heavy help from
+      coding agents. The design, features, hand-crafted icons and easter eggs are still human work,
+      not a one-shot prompt, but agent-written code has its own quirks and blind spots.
+      Tanaka doesn’t hide that. The <a :href="repository">source is open</a> so anyone can read it,
+      audit it, or help make it better.
+    </p>
   </article>
 </template>
 
