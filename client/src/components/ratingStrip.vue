@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
-import { defaultRatingPolicy, policySummary, type RatingPolicy, type RatingRule } from '@/modules/albums'
+import { defaultRatingPolicy, type RatingPolicy, type RatingRule } from '@/modules/albums'
 
 // Ratings as four icon toggles and one caption under them, in the search,
 // gallery appearance, and album rating policy. The caption names the rating
@@ -83,18 +83,27 @@ function press(rating: SearchRating) {
 const caption = computed(() => {
   if (pointed.value) {
     const rating = pointed.value
-    if (locked(rating)) return { name: nameOf(rating), state: 'One rating stays in the search' }
+    if (locked(rating)) return { name: nameOf(rating), state: 'only' }
     return { name: nameOf(rating), state: stateOf(rating) }
   }
   if (props.note) return { name: '', state: props.note }
   if (props.kind === 'policy') {
-    return { name: '', state: policySummary(policy.value) }
+    const blocked = ratingOptions.length - openPolicyCount.value
+    const approval = ratingOptions.filter(option => ruleOf(option.value) === 'approve').length
+    const summary = [approval && `${approval} for approval`, blocked && `${blocked} blocked`].filter(Boolean)
+    return { name: '', state: summary.join(' · ') || 'Every rating allowed' }
   }
   if (props.kind === 'include') {
-    const out = ratingOptions.map(option => option.value).filter(value => !marked(value))
-    return { name: '', state: out.length ? `Excluding ${list(out)}` : 'Every rating' }
+    const ratings = ratingOptions.map(option => option.value)
+    const included = ratings.filter(marked)
+    if (included.length === 1) return { name: '', state: `${list(included)} only` }
+    if (included.length === 2) return { name: '', state: list(included) }
+    const excluded = ratings.filter(value => !marked(value))
+    return { name: '', state: excluded.length ? `Except ${list(excluded)}` : 'Every rating' }
   }
-  return { name: '', state: model.value.length ? `Blurring ${list(ratingOptions.map(o => o.value).filter(marked))}` : 'Nothing blurred' }
+  const blurred = ratingOptions.map(option => option.value).filter(marked)
+  if (blurred.length > 1) return { name: '', state: `${blurred.length} ratings blurred` }
+  return { name: '', state: blurred.length ? `Blurring ${list(blurred)}` : 'Nothing blurred' }
 })
 const captionKey = computed(() => `${caption.value.name}|${caption.value.state}`)
 </script>
@@ -232,7 +241,9 @@ const captionKey = computed(() => `${caption.value.name}|${caption.value.state}`
 
 .strip-caption {
   display: grid;
-  min-height: 1.2em;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: 1.4;
+  height: 1.4em;
   margin: 0;
   padding-inline: var(--inset-m);
   overflow: clip;
@@ -245,8 +256,13 @@ const captionKey = computed(() => `${caption.value.name}|${caption.value.state}`
 .strip-line {
   grid-area: 1 / 1;
   display: flex;
-  flex-wrap: wrap;
+  white-space: nowrap;
   column-gap: 0.35rem;
+}
+
+.strip-line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .strip-line:is([class*='-enter-active'], [class*='-leave-active']) {

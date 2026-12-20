@@ -2,7 +2,7 @@
 
 ## Settings samples
 
-Viewer settings and Kitchen use the local twilight.svg landscape. Keep
+Viewer settings and Kitchen use the local twilight.svg winter cityscape. Keep
 the sample square and self-contained so ambient color sampling works
 offline without any board requests.
 

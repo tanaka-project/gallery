@@ -68,7 +68,7 @@ const filters = computed(() => search.value.filters)
 const activitySearch = computed(() => savedSearch(route.query))
 const auth = useAuthStore()
 const dismissedIntro = useLocalStorage('tanaka-gallery-intro-dismissed', false)
-const showIntro = computed(() => !dismissedIntro.value && auth.loaded && !auth.user &&
+const showIntro = computed(() => !dismissedIntro.value && !uiState.isOpen && auth.loaded && !auth.user &&
   board.value?.key === 'danbooru.donmai.us' && !Object.keys(route.query).length &&
   filters.value.ratings?.join() === 'safe')
 const requestedPage = computed(() => {
@@ -395,12 +395,6 @@ onDeactivated(sealSearch)
       <SearchPanel column />
     </aside>
     <div class="gallery-results">
-      <aside v-if="showIntro" class="notice guest-intro" aria-label="Browsing as a guest">
-        <span>Browse Danbooru without an account. Only posts marked General are shown.
-          <RouterLink :to="settingsLink('content')">Rating settings</RouterLink>
-        </span>
-        <button type="button" class="button button-m button-quiet" @click="dismissedIntro = true">Got it</button>
-      </aside>
       <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
         Not searched: {{ everywhereFailures.join(', ') }}
       </p>
@@ -483,6 +477,13 @@ onDeactivated(sealSearch)
         </svg>
       </div>
     </div>
+    <aside v-if="showIntro" class="guest-intro popover glass-rim" aria-label="Browsing as a guest">
+      <div>
+        <strong>Danbooru as a guest</strong>
+        <span>General only · <RouterLink :to="settingsLink('content')">Rating settings</RouterLink></span>
+      </div>
+      <button type="button" class="button button-m button-quiet" @click="dismissedIntro = true">Got it</button>
+    </aside>
   </section>
 </template>
 
@@ -502,15 +503,27 @@ onDeactivated(sealSearch)
   pointer-events: none;
 }
 .guest-intro {
+  position: fixed;
+  z-index: var(--z-toast);
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--safe-bottom, 0px) + 1.5rem);
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  justify-content: space-between;
-  margin: var(--space-3);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-2));
+  padding: var(--space-2);
+  padding-inline-start: calc(var(--space-2) + var(--inset-m));
+  border-radius: calc(var(--size-m) / 2 + var(--space-2));
   font-size: var(--type-meta);
 }
+.guest-intro > div { display: grid; gap: var(--space-1); line-height: 1.3; }
 .guest-intro button { flex-shrink: 0; }
 .guest-intro a { white-space: nowrap; }
+@media (max-width: 1024px) {
+  .guest-intro { bottom: calc(var(--safe-bottom, 0px) + 7rem); gap: var(--space-1); }
+}
 .gallery-feedback {
   display: grid;
   justify-items: center;
