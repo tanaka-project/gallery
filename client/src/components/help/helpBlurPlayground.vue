@@ -38,16 +38,16 @@ const sampleIsBlurred = computed(() => demoBlurred.value.includes('questionable'
 const revealed = computed(() => revealBlurred.value || localReveal.value)
 
 const statusText = computed(() => {
-  if (!sampleIsBlurred.value) return 'Questionable is shown. Toggle it in the strip below to blur this tile.'
+  if (!sampleIsBlurred.value) return 'Questionable is shown. Toggle it below to blur this tile.'
   if (revealBlurred.value) return 'Unblurred globally. Press the reveal key again to re-blur.'
   if (localReveal.value) return 'Revealed for now. Tap the tile again to blur.'
   if (controls.value.mouseReveal === 'Hover') {
-    return `Sample rated Questionable. Rest your pointer on the tile (${hoverDelay.value} ms) or press the reveal key.`
+    return `Rated Questionable. Hover for ${hoverDelay.value} ms or press the reveal key.`
   }
   if (controls.value.mouseReveal === 'Hold') {
-    return `Sample rated Questionable. Hold the mouse button on the tile (${holdDelay.value} ms) or press the reveal key.`
+    return `Rated Questionable. Hold for ${holdDelay.value} ms or press the reveal key.`
   }
-  return 'Sample rated Questionable. Mouse reveal is off in Controls, so use the reveal key or toggle the strip.'
+  return 'Rated Questionable. Mouse reveal is off; use the reveal key or strip.'
 })
 
 function onTileClick(event: MouseEvent) {
@@ -121,6 +121,7 @@ function onTileClick(event: MouseEvent) {
   font-size: var(--type-meta);
   color: hsl(var(--text-muted));
   line-height: 1.5;
+  min-height: 3em;
 }
 
 .blur-strip {
