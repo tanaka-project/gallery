@@ -37,8 +37,8 @@ function startle() {
   message.value = ''
   timer = window.setTimeout(() => {
     stage.value = 5
-    timer = window.setTimeout(finishRescue, 260)
-  }, 420)
+    timer = window.setTimeout(finishRescue, 580)
+  }, 100)
 }
 
 function finishRescue() {
@@ -60,12 +60,11 @@ onUnmounted(() => clearTimeout(timer))
         <g class="girl" stroke-linejoin="round" stroke-linecap="round">
           <g fill="#ffe1ce" stroke="#985c5b" stroke-width="1.5">
             <g class="arm">
-              <path d="M71 111L52 45L40 34Q37 29 44 31L51 34L43 23Q43 18 48 22L57 31L59 21Q63 16 64 25L63 43L87 98Z"/>
-              <path fill="#f9f6f2" stroke="#414466" d="M83 92L64 102L73 125L94 111Z"/>
-              <path stroke="#364978" stroke-width="5" d="M66 104L81 96"/>
+              <path d="M72 115Q63 83 52 45L40 34Q37 29 44 31L51 34L43 23Q43 18 48 22L57 31L59 21Q63 16 64 25L63 43Q72 74 87 108Z"/>
             </g>
             <path d="M132 123L146 144Q157 154 164 141L159 115Q166 101 155 100Q143 96 142 110L147 119L148 126L141 115Z"/>
-            <path fill="#faf8f6" stroke="#74728a" d="M99 88L78 100L83 130L75 156Q107 171 138 152L131 129L147 121L136 102L117 93Z"/>
+            <path fill="#faf8f6" stroke="#74728a" d="M99 88L81 90L62 99L69 119L81 115L83 130L75 156Q107 171 138 152L131 129L147 121L136 102L117 93Z"/>
+            <path stroke="#364978" stroke-width="5" d="M64 100L82 92"/>
             <path fill="#d8d6df" stroke="none" d="M85 130L108 148L82 140L105 157L80 154ZM129 121L120 146L131 135Z"/>
             <path stroke="#364978" stroke-width="5" d="M133 127L146 120"/>
             <path stroke="#364978" stroke-width="4" d="M96 91Q98 116 120 95"/>
@@ -98,8 +97,8 @@ onUnmounted(() => clearTimeout(timer))
           </g>
         </g>
       </svg>
-      <path fill="#c6d3e8" d="M0 320Q34 313 53 298Q65 288 84 291Q94 294 104 292Q120 288 132 293Q147 284 167 299L184 310Q153 306 134 310Q108 307 93 311Q61 305 0 320Z"/>
-      <g v-if="stage === 3" class="spray" fill="#e1e9fa">
+      <path class="bank" fill="#c6d3e8" d="M0 320Q34 313 53 298Q65 288 84 291Q94 294 104 292Q120 288 132 293Q147 284 167 299L184 310Q153 306 134 310Q108 307 93 311Q61 305 0 320Z"/>
+      <g v-if="stage === 3 || stage === 5" class="spray" fill="#e1e9fa">
         <circle cx="47" cy="249" r="6"/><circle cx="22" cy="267" r="4"/>
         <circle cx="174" cy="257" r="7"/><circle cx="188" cy="231" r="3"/>
       </g>
@@ -188,7 +187,7 @@ span:not(:empty) {
 
 [data-stage="3"] span {
   bottom: 34%;
-  right: 90%;
+  right: 97%;
 }
 
 .spray {
@@ -201,16 +200,27 @@ span:not(:empty) {
     [data-stage="1"] .head { animation: wiggle .55s ease-out; }
     [data-stage="2"] .girl { transition-timing-function: ease-out; }
     [data-stage="3"] .girl { transition: transform .52s cubic-bezier(.2,.75,.3,1); }
-    [data-stage="5"] .girl { transition: transform .24s cubic-bezier(.65,-.12,.95,.45); }
+    [data-stage="5"] .girl { transition: transform .22s cubic-bezier(.42,.12,.87,.38); }
     [data-stage="5"] .arm { transition: transform .2s ease-in; }
+    [data-stage="5"] .bank { animation: settle .42s .13s ease-out; }
+    [data-stage="5"] .spray { animation: burst .38s .16s ease-out; }
     [data-stage="3"] .spray { animation: burst .65s ease-out; }
     [data-stage="3"] .arm { animation: wave .45s .5s ease-in-out 3; }
   }
 }
 
 .head { transform-origin: 108px 88px; }
-.arm { transform-origin: 80px 110px; }
+.arm { transform-origin: 77px 104px; }
 .spray { transform-origin: 108px 292px; }
+
+.bank { transform-origin: 108px 320px; }
+
+@keyframes settle {
+  22% { transform: scale(1.05, 1.48); }
+  52% { transform: scale(.99, .9); }
+  76% { transform: scale(1.01, 1.12); }
+  to { transform: scale(1); }
+}
 
 @keyframes wiggle {
   25%, 75% { transform: rotate(6deg); }
@@ -218,7 +228,7 @@ span:not(:empty) {
 }
 
 @keyframes wave {
-  50% { transform: rotate(-12deg); }
+  50% { transform: rotate(-9deg); }
 }
 
 @keyframes burst {
