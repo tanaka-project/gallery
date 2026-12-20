@@ -14,7 +14,7 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
 </script>
 
 <template>
-  <div>
+  <div class="about-shell">
     <article class="page">
       <header class="page-header">
         <div class="about-brand">
@@ -98,6 +98,22 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
 </template>
 
 <style scoped>
+.about-shell {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: calc(100svh - var(--header-bottom) - var(--safe-bottom));
+}
+
+.about-shell > .page {
+  align-self: start;
+}
+
+@media (max-width: 1024px) {
+  .about-shell {
+    min-height: calc(100svh - var(--safe-top) - var(--safe-bottom));
+  }
+}
+
 .about-brand {
   display: flex;
   align-items: center;

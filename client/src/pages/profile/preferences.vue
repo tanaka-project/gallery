@@ -261,8 +261,10 @@ function animatePreference(event: MouseEvent) {
   }
 }
 
-watch(selected, () => {
-  if (compact.value) window.scrollTo({ top: 0, behavior: 'instant' })
+watch(() => [selected.value?.hash, current.value.hash], () => {
+  if (window.scrollY > 0) {
+    window.scrollTo({ top: 0, behavior: reduceMotion() ? 'instant' : 'smooth' })
+  }
 })
 </script>
 

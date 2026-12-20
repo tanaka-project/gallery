@@ -62,19 +62,19 @@ defineProps<{ kind: 'anatomy' | 'tag-tools' }>()
     <figcaption class="tools-legend">
       <div class="tool-desc">
         <TagGlyph name="add" />
-        <span><strong>Add</strong> — append this tag to your current search.</span>
+        <span><strong>Add:</strong> append this tag to your current search.</span>
       </div>
       <div class="tool-desc">
         <TagGlyph name="exclude" />
-        <span><strong>Exclude</strong> — add it as a minus tag so matching posts stay out.</span>
+        <span><strong>Exclude:</strong> add it as a minus tag so matching posts stay out.</span>
       </div>
       <div class="tool-desc">
         <TagGlyph name="wiki" />
-        <span><strong>Wiki / info</strong> — peek at the tag’s wiki card without leaving the post.</span>
+        <span><strong>Wiki / info:</strong> peek at the tag’s wiki card without leaving the post.</span>
       </div>
       <div class="tool-desc">
         <TagGlyph name="search" />
-        <span><strong>Search</strong> — start a fresh search for just this tag.</span>
+        <span><strong>Search:</strong> start a fresh search for just this tag.</span>
       </div>
     </figcaption>
   </figure>

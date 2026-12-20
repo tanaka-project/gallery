@@ -9,6 +9,7 @@ meta:
 import { computed, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute } from 'vue-router'
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { settingsLink } from '@/modules/settingsNavigation'
 import { revealBlurred } from '@/modules/preferences'
 import { runShortcut } from '@/modules/shortcuts'
@@ -40,7 +41,7 @@ const tours = [
     icon: 'mode-search',
     title: 'Search without underscores',
     steps: 4,
-    summary: 'Add tags with spaces, exclude one, combine criteria and sorting, then pin the search.',
+    summary: 'Add tags with spaces, exclude one, combine with criteria and sorting, then pin the search.',
     needsAccount: false
   },
   {
@@ -54,7 +55,7 @@ const tours = [
   {
     id: 'post',
     icon: 'preferences-viewer',
-    title: 'Reading a post',
+    title: 'Viewing a post',
     steps: 4,
     summary: 'Zoom or toggle original files, open a tag’s wiki card, check notes, and file posts into albums.',
     needsAccount: false
@@ -81,13 +82,15 @@ watch(compact, (isCompact) => {
   controlTab.value = isCompact ? 'touch' : 'desktop'
 })
 
-watch(selected, () => {
-  if (compact.value) window.scrollTo({ top: 0, behavior: 'instant' })
+watch(() => [selected.value?.hash, current.value.hash], () => {
+  if (window.scrollY > 0) {
+    window.scrollTo({ top: 0, behavior: reduceMotion() ? 'instant' : 'smooth' })
+  }
 })
 </script>
 
 <template>
-  <div>
+  <div class="help-shell">
     <article class="page page-wide help-page">
       <header class="page-header">
         <BackButton v-if="compact && selected" :to="{ name: 'help', hash: '' }" label="Help" />
@@ -97,22 +100,10 @@ watch(selected, () => {
         </p>
       </header>
 
-      <nav
-        v-if="!compact || !selected"
-        v-thumb:sun-start="'[aria-current]'"
-        class="help-nav"
-        aria-label="Help sections"
-        data-spotlight
-      >
-        <RouterLink
-          v-for="item in sections"
-          :key="item.hash"
-          class="nav-link"
-          active-class=""
-          exact-active-class=""
-          :to="{ name: 'help', hash: item.hash }"
-          :aria-current="!compact && current === item ? 'location' : undefined"
-        >
+      <nav v-if="!compact || !selected" v-thumb:sun-start="'[aria-current]'" class="help-nav" aria-label="Help sections"
+        data-spotlight>
+        <RouterLink v-for="item in sections" :key="item.hash" class="nav-link" active-class="" exact-active-class=""
+          :to="{ name: 'help', hash: item.hash }" :aria-current="!compact && current === item ? 'location' : undefined">
           <Icon :name="item.icon" thickness="1.6" />
           {{ item.label }}
         </RouterLink>
@@ -126,8 +117,9 @@ watch(selected, () => {
           <div class="help-block">
             <h3>Take a quick tour</h3>
             <p>
-              Prefer clicking around to reading? Pick a short walkthrough below. Guided tours are always opt-in,
-              react as you use the real interface, and stop the instant you press <HelpKey id="close" /> or Close.
+              Prefer clicking around to reading? Pick a short walkthrough below. Guided tours
+              react as you use the real interface, and you can back out with
+              <HelpKey id="close" /> or Close.
             </p>
             <div class="tour-grid">
               <article v-for="tour in tours" :key="tour.id" class="tour-card card">
@@ -169,10 +161,11 @@ watch(selected, () => {
                 <HelpKey id="sheet" />
               </button>
 
-              <button type="button" class="list-row quick-row" :aria-pressed="revealBlurred" @click="revealBlurred = !revealBlurred">
+              <button type="button" class="list-row quick-row" :aria-pressed="revealBlurred"
+                @click="revealBlurred = !revealBlurred">
                 <span class="quick-text">
                   <strong>Quick unblur</strong>
-                  <span>Peek at blurred ratings, then press it again when someone walks behind you.</span>
+                  <span>Peek at blurred ratings, then press it again when someone teleports behind you.</span>
                 </span>
                 <HelpKey id="reveal" />
               </button>
@@ -182,7 +175,9 @@ watch(selected, () => {
           <div v-else class="help-block">
             <h3>Three gestures worth remembering</h3>
             <div class="card help-list">
-              <p><strong>Pinch the grid</strong> to resize thumbnails — or pinch <strong>vertically</strong> to toggle square tiles.</p>
+              <p><strong>Pinch the grid</strong> to resize thumbnails, or pinch <strong>vertically</strong> to toggle
+                square
+                tiles.</p>
               <p><strong>Long press a thumbnail</strong> to peek, reveal a blurred post, or open its menu.</p>
               <p><strong>Pull down on a post</strong> to close it and land right back in the gallery.</p>
             </div>
@@ -199,8 +194,11 @@ watch(selected, () => {
           <div class="help-block">
             <h3>Type like a human</h3>
             <p>
-              Type tags with spaces — like <code>blue hair</code> instead of <code>blue_hair</code>.
-              Tanaka puts the underscores back for you. Add a minus sign (<code>-animated</code>) or hit the exclude button
+              Type tags with spaces, like <code>blue hair</code> instead of <code>blue_hair</code>.
+              Add each tag with
+              <kbd key="Enter">Enter</kbd>.
+              Tanaka puts the underscores back for you. Add a minus sign (<code>-animated</code>) or hit the exclude
+              button
               to keep matching posts out.
             </p>
             <HelpSearchVisual kind="anatomy" />
@@ -215,7 +213,7 @@ watch(selected, () => {
             <div class="notice">
               <p>
                 <strong>Missing a filter?</strong> Moebooru boards (such as Konachan and yande.re) don’t support
-                file type, post age, or sorting by favorites — so Tanaka hides those there and in <em>All boards</em>
+                file type, post age, or sorting by favorites, so Tanaka hides those there and in <em>All boards</em>
                 instead of pretending they work.
               </p>
             </div>
@@ -224,9 +222,13 @@ watch(selected, () => {
           <div class="help-block">
             <h3>All boards vs. your own library</h3>
             <p>
-              Switch the board picker to <strong>All boards</strong> to search every enabled board at once.
-              When you’re inside <strong>Favorites</strong> or an <strong>Album</strong>, the search bar searches your saved posts
-              instead — including filtering by which board they came from.
+              Switch the board picker to <strong>All boards</strong> to search every enabled board at once. Tanaka will
+              even
+              tidy up dupes for you.
+              When you’re inside <strong>Favorites</strong> or an <strong>Album</strong>, the search bar searches your
+              saved
+              posts
+              instead, including filtering by which board they came from.
             </p>
           </div>
 
@@ -234,15 +236,21 @@ watch(selected, () => {
             <h3>Pins, tag tools &amp; jumping back to newest</h3>
             <div class="card help-list">
               <p>
-                <strong>Pin a search:</strong> Found a tag combo you check every week? Pin it with <HelpKey id="grid-pin" />
-                and it appears on Home and in your quick keys (<HelpKey id="grid-pin-run" /> in the grid, or <HelpKey id="go-pin" /> from anywhere).
+                <strong>Pin a search:</strong> Found a tag combo you check every week? Pin it with
+                <HelpKey id="grid-pin" />
+                and it appears on Home and in your quick keys (
+                <HelpKey id="grid-pin-run" /> in the grid, or
+                <HelpKey id="go-pin" /> from anywhere).
               </p>
               <p>
-                <strong>Wiki &amp; artist pages:</strong> Tap a tag’s wiki or info button to see what it means without leaving the post.
-                Artist tags open a dedicated artist page.
+                <strong>Wiki &amp; artist pages:</strong> Tap a tag’s wiki or info button to see what it means without
+                leaving
+                the post.
+                Artist tags open a card with their links and wiki entry.
               </p>
               <p>
-                <strong>Back to newest:</strong> Already scrolled deep into Posts? Click <strong>Posts</strong> in the navigation again
+                <strong>Back to newest:</strong> Already scrolled deep into Posts? Click <strong>Posts</strong> in the
+                navigation again
                 to drop your saved page position and jump straight back to the newest results.
               </p>
             </div>
@@ -254,26 +262,11 @@ watch(selected, () => {
         <section v-else-if="current.hash === '#controls'" class="help-section" aria-labelledby="help-controls-title">
           <h2 id="help-controls-title" class="section-title">Controls &amp; gestures</h2>
 
-          <div
-            v-thumb="'[aria-selected=true]'"
-            class="segmented"
-            role="tablist"
-            aria-label="Control type"
-          >
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="controlTab === 'touch'"
-              @click="controlTab = 'touch'"
-            >
+          <div v-thumb="'[aria-selected=true]'" class="segmented" role="tablist" aria-label="Control type">
+            <button type="button" role="tab" :aria-selected="controlTab === 'touch'" @click="controlTab = 'touch'">
               Touch
             </button>
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="controlTab === 'desktop'"
-              @click="controlTab = 'desktop'"
-            >
+            <button type="button" role="tab" :aria-selected="controlTab === 'desktop'" @click="controlTab = 'desktop'">
               Mouse &amp; keyboard
             </button>
           </div>
@@ -295,12 +288,14 @@ watch(selected, () => {
                   Hold <code>Shift</code> while pinching to switch between original aspect ratios and square tiles.
                 </p>
                 <p>
-                  <strong>Hover peek:</strong> Rest your pointer on a thumbnail to preview details and tags —
-                  or to peek through a blurred rating. Adjust the delay (or turn it off) in Controls.
+                  <strong>Hover peek:</strong> Rest your pointer on a thumbnail to preview details and tags,
+                  or to peek through a blurred rating. Adjust the delay (or turn it off) in
+                  <RouterLink :to="settingsLink('controls', 'mouse')">Controls</RouterLink>.
                 </p>
                 <p>
                   <strong>Click &amp; wheel on a post:</strong> Clicking cycles zoom levels. The mouse wheel zooms
-                  when the info column sits beside the image and scrolls when it’s below; holding <code>Ctrl</code> / <code>⌘</code> + wheel always zooms.
+                  when the info column sits beside the image and scrolls when it’s below; holding <code>Ctrl</code> /
+                  <code>⌘</code> + wheel always zooms.
                 </p>
               </div>
               <HelpGesturesVisual kind="viewer" />
@@ -310,24 +305,43 @@ watch(selected, () => {
               <h3>Keyboard power moves</h3>
               <div class="card shortcut-list">
                 <div class="shortcut-row">
-                  <span class="shortcut-keys"><HelpKey id="grid-favorite" /> / <HelpKey id="grid-unfavorite" /></span>
-                  <span><strong>Favorite from the grid</strong> — point at a thumbnail (or focus it with arrow keys) and favorite without opening it.</span>
+                  <span class="shortcut-keys">
+                    <HelpKey id="grid-favorite" /> /
+                    <HelpKey id="grid-unfavorite" />
+                  </span>
+                  <span><strong>Favorite from the grid:</strong> point at a thumbnail (or focus it with arrow keys) and
+                    favorite without opening it.</span>
                 </div>
                 <div class="shortcut-row">
-                  <span class="shortcut-keys"><HelpKey id="go-gallery" /> <HelpKey id="go-albums" /> <HelpKey id="go-recents" /></span>
-                  <span><strong>Go to anywhere</strong> — press the go-to sequence to jump between Gallery, Pools, Recents, Favorites, Albums and Preferences.</span>
+                  <span class="shortcut-keys">
+                    <HelpKey id="go-gallery" />
+                  </span>
+                  <span><strong>Go to anywhere:</strong> press the go-to sequence to jump between Gallery, Pools,
+                    Recents, Favorites, Albums and Preferences.</span>
                 </div>
                 <div class="shortcut-row">
-                  <span class="shortcut-keys"><HelpKey id="post-album-index" /> / <HelpKey id="post-album" /></span>
-                  <span><strong>One-key album filing</strong> — inside a post, press a number to add it straight to one of your first nine albums, or open the picker.</span>
+                  <span class="shortcut-keys">
+                    <HelpKey id="post-album-index" /> /
+                    <HelpKey id="post-album" />
+                  </span>
+                  <span><strong>One-key album filing:</strong> inside a post, press a number to add it straight to one
+                    of your first nine albums, or open the picker.</span>
                 </div>
                 <div class="shortcut-row">
-                  <span class="shortcut-keys"><HelpKey id="post-notes" /> / <HelpKey id="post-find-notes" /></span>
-                  <span><strong>Notes &amp; translations</strong> — show notes, open the first note, or hide them; search inside note text with the second shortcut.</span>
+                  <span class="shortcut-keys">
+                    <HelpKey id="post-notes" /> /
+                    <HelpKey id="post-find-notes" />
+                  </span>
+                  <span><strong>Notes &amp; translations:</strong> show notes, open the first note, or hide them;
+                    search inside note text with the second shortcut.</span>
                 </div>
                 <div class="shortcut-row">
-                  <span class="shortcut-keys"><HelpKey id="post-original" /> / <HelpKey id="post-copy" /></span>
-                  <span><strong>Original file &amp; copy</strong> — switch between sample and full original, or copy the image directly to your clipboard.</span>
+                  <span class="shortcut-keys">
+                    <HelpKey id="post-original" /> /
+                    <HelpKey id="post-copy" />
+                  </span>
+                  <span><strong>Original file &amp; copy:</strong> switch between sample and full original, or copy the
+                    image directly to your clipboard.</span>
                 </div>
               </div>
               <p class="help-link-row">
@@ -345,7 +359,7 @@ watch(selected, () => {
           <div class="help-block">
             <h3>Guest browsing vs. signed-in boards</h3>
             <p>
-              You don’t need a Tanaka account to browse public boards like Danbooru or Safebooru — your browser talks
+              You don’t need a Tanaka account to browse public boards like Danbooru or Safebooru; your browser talks
               to them directly.
             </p>
             <div class="notice">
@@ -375,7 +389,7 @@ watch(selected, () => {
             <h3>How the Treasure Box (Vault) works</h3>
             <p>
               Your browser encrypts your board credentials before sending them to Tanaka. The server only stores the
-              locked box — not even Tanaka can read what’s inside.
+              locked box. Not even Tanaka can read what’s inside.
             </p>
             <HelpVaultVisual />
             <div class="notice notice-error">
@@ -387,7 +401,7 @@ watch(selected, () => {
               </p>
             </div>
             <p>
-              <strong>Passkeys &amp; minimal accounts:</strong> You can sign in with a passkey alone — no password or
+              <strong>Passkeys &amp; minimal accounts:</strong> You can sign in with a passkey alone, with no password or
               email address needed. Add an email only if you want sign-in alerts and email recovery.
             </p>
           </div>
@@ -406,7 +420,7 @@ watch(selected, () => {
                   <h4>Pools</h4>
                 </div>
                 <p>
-                  Series maintained on a single board — comics, artbooks, and numbered sets. Read them in order right
+                  Series maintained on a single board (comics, artbooks, and numbered sets). Read them in order right
                   inside Tanaka.
                 </p>
               </article>
@@ -428,7 +442,7 @@ watch(selected, () => {
             <h3>Sharing &amp; collaborative albums</h3>
             <div class="card help-list">
               <p>
-                <strong>Public links:</strong> Share any album by link. Anyone with the link can browse its posts —
+                <strong>Public links:</strong> Share any album by link. Anyone with the link can browse its posts,
                 even without a Tanaka account.
               </p>
               <p>
@@ -445,8 +459,10 @@ watch(selected, () => {
           <div class="help-block">
             <h3>Recents (History timeline)</h3>
             <p>
-              Recents remembers posts you viewed along with the search or album you came from, synced across your devices.
-              Open the appearance menu in Recents to switch between <strong>Side by side</strong> and <strong>Full width</strong>
+              Recents remembers posts you viewed along with the search or album you came from, synced across your
+              devices.
+              Open the appearance menu in Recents to switch between <strong>Side by side</strong> and <strong>Full
+                width</strong>
               timeline layouts or adjust row height.
             </p>
             <p class="help-link-row">
@@ -466,7 +482,8 @@ watch(selected, () => {
             <p>
               Pick which ratings stay blurred in the grid from the gallery appearance menu or
               <RouterLink :to="settingsLink('content')">Content &amp; filters</RouterLink>.
-              Press <HelpKey id="reveal" /> to reveal everything for a moment, or hover / long-press a single post to peek.
+              Press
+              <HelpKey id="reveal" /> to reveal everything for a moment, or hover / long-press a single post to peek.
               Tanaka will not look either.
             </p>
             <HelpBlurPlayground />
@@ -510,7 +527,7 @@ watch(selected, () => {
           <p class="help-signoff">
             Still stuck, or found a weird quirk? Tell Tanaka on the
             <RouterLink :to="{ name: 'about' }">About</RouterLink> page.
-            (And yes — some buttons and favorites do extra things if you’re lucky, or if you remember a very famous code.)
+            (And yes, some buttons and favorites do extra things if you’re lucky in gacha games.)
           </p>
         </section>
       </div>
@@ -520,11 +537,18 @@ watch(selected, () => {
 </template>
 
 <style scoped>
+.help-shell {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: calc(100svh - var(--header-bottom) - var(--safe-bottom));
+}
+
 .help-page {
   display: grid;
   grid-template-columns: 15rem minmax(0, 1fr);
   column-gap: var(--space-6);
   align-items: start;
+  align-content: start;
 }
 
 .page-header {
@@ -558,6 +582,15 @@ watch(selected, () => {
   max-width: 48rem;
 }
 
+.help-content .notice {
+  text-align: start;
+  line-height: 1.55;
+}
+
+.help-content .notice p {
+  margin: 0;
+}
+
 .help-section {
   display: grid;
   gap: var(--space-5);
@@ -574,7 +607,7 @@ watch(selected, () => {
   font-weight: 700;
 }
 
-.help-block > p {
+.help-block>p {
   margin: 0;
   line-height: 1.6;
 }
@@ -748,7 +781,7 @@ watch(selected, () => {
 }
 
 @media (width > 1024px) {
-  .help-section > .section-title {
+  .help-section>.section-title {
     position: absolute;
     clip-path: inset(50%);
     margin: 0;
@@ -756,16 +789,23 @@ watch(selected, () => {
 }
 
 @media (max-width: 1024px) {
-  .help-section > .section-title {
+  .help-shell {
+    min-height: calc(100svh - var(--safe-top) - var(--safe-bottom));
+  }
+
+  .help-section>.section-title {
     display: none;
   }
+
   .help-page {
     grid-template-columns: minmax(0, 1fr);
   }
+
   .help-nav {
     position: relative;
     top: 0;
   }
+
   .nav-link {
     min-height: 3.25rem;
     font-size: var(--type-heading);

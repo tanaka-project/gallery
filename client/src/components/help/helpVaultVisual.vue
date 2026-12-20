@@ -20,7 +20,7 @@
           <Icon name="preferences-data" thickness="1.6" />
         </div>
         <strong>2. Tanaka’s server</strong>
-        <span>Stores only the locked treasure box — not even Tanaka can read it.</span>
+        <span>Stores only the locked treasure box. Not even Tanaka can read it.</span>
       </div>
 
       <span class="vault-arrow" aria-hidden="true">→</span>

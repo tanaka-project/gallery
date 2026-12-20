@@ -16,7 +16,7 @@ const touchGestures = [
   {
     id: 'long-press',
     title: 'Long press a thumbnail',
-    body: 'Peek at details, reveal a blurred post, or open its menu — pick which one in Controls.'
+    body: 'Peek at details, reveal a blurred post, or open its menu. Pick which one in Controls.'
   },
   {
     id: 'pull-down',

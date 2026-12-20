@@ -10,8 +10,8 @@ const localPeek = ref(false)
 
 const unblurred = computed(() => revealBlurred.value || hovering.value || localPeek.value)
 const statusText = computed(() => {
-  if (revealBlurred.value) return 'Unblurred globally — press the reveal key again to re-blur.'
-  if (localPeek.value) return 'Peeking — tap again to blur.'
+  if (revealBlurred.value) return 'Unblurred globally. Press the reveal key again to re-blur.'
+  if (localPeek.value) return 'Peeking. Tap again to blur.'
   if (hovering.value) return 'Peeking on hover.'
   return 'Blurred. Hover, tap, or press the reveal key to peek.'
 })
