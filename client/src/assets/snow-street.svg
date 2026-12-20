@@ -1,5 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 560" width="1440" height="560">
   <defs>
+    <linearGradient id="wire-fade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="48">
+      <stop stop-color="#1b263b" stop-opacity="0"/>
+      <stop offset="1" stop-color="#1b263b"/>
+    </linearGradient>
     <radialGradient id="mist">
       <stop stop-color="#b9c9e6" stop-opacity=".68"/>
       <stop offset="1" stop-color="#8195be" stop-opacity="0"/>
@@ -66,7 +70,7 @@
     <path fill="#c0cee4" d="M-309 94L-38 13l-203 81zm619 0L42 15l201 79z"/>
   </g>
 
-  <g fill="none" stroke="#1b263b" stroke-width="1.6">
+  <g fill="none" stroke="url(#wire-fade)" stroke-width="1.6">
     <path d="M85-8Q382 132 543 49Q601 149 640 145Q667 189 685 191L706 214"/>
     <path d="M190-8Q422 122 560 49Q610 143 647 145Q675 190 688 191L707 214"/>
     <path d="M352-6Q495 98 598 49Q627 147 664 145Q682 189 696 191L710 214"/>
