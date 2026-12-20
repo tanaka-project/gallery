@@ -3,9 +3,10 @@
 </p>
 
 <p align="center">
-  Tanaka is an installable gallery for image boards such as Danbooru, Safebooru,
-  Konachan and yande.re. Browse and search several boards in one place, on your
-  phone or desktop, and keep your favorites, history and albums with you.
+  <em>Tanaka is Tanaka’s gallery!</em> An installable app for image boards such as
+  Danbooru, Safebooru, Konachan and yande.re. Browse and search several boards
+  in one place, on your phone or desktop, and keep your favorites, history and
+  albums with you.
 </p>
 
 <p align="center">
@@ -23,29 +24,38 @@
 
 ## Features
 
-- **Several boards in one app.** Search one board or all of them at once.
-  Add any Danbooru2 or Moebooru instance by its URL.
-- **Search that understands you.** Type tags with spaces instead of
-  underscores. Sorting and filters are translated into each board's syntax.
-- **Use your board accounts.** Sign in to a board to see what your
-  account can see, and keep favorites in sync with the board in both
-  directions.
+- **Several boards, one app.** Search one board or all of them at once. Add
+  any Danbooru2 or Moebooru instance by its URL.
+- **Endless doomscrolling.** Scroll straight through posts without flipping
+  between pages, with original aspect ratios or square tiles sized to your liking.
+  Tanaka remebers your place in the list.
+- **Search without the underscores.** Type tags with spaces like a normal
+  human. Sorting and filters are translated into each board's syntax.
+- **Use your board accounts.** Connect a board to see what your account can
+  see, and keep favorites in sync in both directions.
 - **Albums across boards.** Collect posts from any board, share an album by
   link, or invite others to add to it.
-- **History and pinned searches** follow your Tanaka account to every device.
-- **Works like an app.** Install Tanaka to your home screen. It opens offline and
-  shows what it has already loaded. Touch gestures, a fully customizable set of
-  [keyboard shortcuts](docs/keyboard-shortcuts.md) and mouse controls.
-- **Webhooks** send your new favorites and album changes to Discord or your own
-  services.
+- **Pools, wiki cards and post notes.** Read series in order, peek at tag wiki
+  entries, check artist commentary, read translations and comments right
+  beside the post.
+- **Peek without losing your place.** Hover previews let you inspect posts
+  before opening them, and the **History timeline** keeps your viewed posts
+  and pinned searches on every device.
+- **Blur what you don't want on screen.** Hide specific ratings in the grid
+  until you're ready to unblur them. (Tanaka will not peek.)
+- **Works like an app.** Install Tanaka to your home screen. It opens offline
+  and shows what it has already loaded. Touch gestures, mouse controls and a
+  fully customizable set of [keyboard shortcuts](docs/keyboard-shortcuts.md).
+- **Webhooks and portability.** Send new favorites and album changes to
+  Discord or your own services, and export your account data as JSON anytime.
 
 ## Privacy
 
 Board credentials are encrypted in your browser before they're saved. The
-Tanaka server stores them but can't decrypt them. You can sign in with a
-passkey, and an account doesn't need an email address or even a password. The
-[security model](docs/security-model.md) explains the details and the
-trade-offs.
+server stores them, but can't decrypt them — not even Tanaka! You can sign in
+with a passkey, and an account doesn't need an email address or even a
+password. The [security model](docs/security-model.md) explains the details and
+the trade-offs.
 
 Images and most board requests go straight from your browser to the board.
 For boards that block cross-site requests, such as Konachan and yande.re,
@@ -106,9 +116,10 @@ integration tests. To try the production service worker, run
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. Start with
-[CONTRIBUTING.md](CONTRIBUTING.md). Please report vulnerabilities privately as
-described in [SECURITY.md](SECURITY.md).
+Found a bug or have an idea? Tell Tanaka! Issues and pull requests are
+welcome — start with [CONTRIBUTING.md](CONTRIBUTING.md). Please report
+vulnerabilities privately as described in [SECURITY.md](SECURITY.md). (No
+public issues for those — that makes Tanaka do the serious face.)
 
 ## License
 
