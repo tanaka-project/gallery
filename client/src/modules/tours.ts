@@ -165,7 +165,9 @@ export const tours: TourDef[] = [
         emulateOnNext: () => {
           if (!exists('.options-popout')) {
             clearLastPress()
-            document.querySelector<HTMLElement>('.options-pill, .options-corner')?.click()
+            const trigger = document.querySelector<HTMLElement>('.options-pill, .options-corner')
+            trigger?.focus({ preventScroll: true })
+            trigger?.click()
           }
         }
       },

@@ -38,7 +38,6 @@ let observer: MutationObserver | undefined
 let advanceTimer: ReturnType<typeof setTimeout> | undefined
 let setupTimer: ReturnType<typeof setTimeout> | undefined
 let rafId: number | undefined
-let animToken = 0
 
 const ctx = computed<TourContext>(() => {
   // Touch domTick so DOM changes (popouts, dialogs, focus) re-evaluate predicates.
@@ -84,16 +83,29 @@ function isPinnedToViewport(el: HTMLElement): boolean {
   return false
 }
 
-function hasRunningAnimation(el: HTMLElement): Animation[] {
-  const running: Animation[] = []
-  let node: HTMLElement | null = el
-  for (let depth = 0; node && depth < 3; depth += 1) {
-    for (const anim of node.getAnimations()) {
-      if (anim.playState === 'running') running.push(anim)
+/**
+ * Returns the element's resting viewport rect even while it is mid-spring
+ * (transform: scale(...)), so the highlight ring lands on its final box
+ * immediately without waiting or catching the spring overshoot.
+ */
+function restingRect(el: HTMLElement) {
+  const rect = el.getBoundingClientRect()
+  const w = el.offsetWidth
+  const h = el.offsetHeight
+  if (w > 0 && h > 0 && (Math.abs(rect.width - w) > 1 || Math.abs(rect.height - h) > 1)) {
+    const sx = rect.width / w
+    const sy = rect.height / h
+    const [oxRaw = '0', oyRaw = '0'] = getComputedStyle(el).transformOrigin.split(' ')
+    const ox = parseFloat(oxRaw) || 0
+    const oy = parseFloat(oyRaw) || 0
+    return {
+      top: rect.top - oy * (1 - sy),
+      left: rect.left - ox * (1 - sx),
+      width: w,
+      height: h
     }
-    node = node.parentElement
   }
-  return running
+  return { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
 }
 
 function measureRing() {
@@ -102,17 +114,7 @@ function measureRing() {
     ringRect.value = null
     return
   }
-  const running = hasRunningAnimation(el)
-  if (running.length) {
-    // Wait for entrance spring animations to settle before locking the ring's
-    // final box so it never freezes on a spring overshoot.
-    const token = ++animToken
-    void Promise.allSettled(running.map((anim) => anim.finished)).then(() => {
-      if (token === animToken && activeTour.value) scheduleMeasure()
-    })
-    return
-  }
-  const rect = el.getBoundingClientRect()
+  const rect = restingRect(el)
   const pad = 6
   ringRect.value = {
     top: Math.max(4, rect.top - pad),
@@ -181,7 +183,6 @@ function stopWatchers() {
   observer = undefined
   if (rafId) cancelAnimationFrame(rafId)
   rafId = undefined
-  animToken += 1
   clearTimeout(advanceTimer)
   advanceTimer = undefined
   clearTimeout(setupTimer)
