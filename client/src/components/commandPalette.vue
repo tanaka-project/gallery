@@ -11,6 +11,7 @@ import { canonicalTag, displayTag, parseTagQuery } from '@/modules/searchQuery'
 import { focusResults } from '@/modules/galleryNavigation'
 import { devMode, devPages, setDevMode } from '@/modules/devMode'
 import { shortcut, activeIds, catalog, keyCaps, runShortcut, suspended, type ShortcutGroup } from '@/modules/shortcuts'
+import { startTour, tours } from '@/modules/tours'
 
 // The command palette (ctrl/⌘+K) and, in its reference view, the shortcut
 // sheet (?). Both list rows with the keys that do the same, so using either
@@ -149,6 +150,16 @@ const paletteRows = computed<Row[]>(() => {
   rows.push({ id: 'boards-settings', group: 'Settings and help', label: 'Boards and accounts', detail: 'Preferences', aliases: 'settings', run: act(() => router.push({ name: 'profile/preference', hash: '#boards' })) })
   rows.push({ id: 'about', group: 'Settings and help', label: 'About Tanaka', run: act(() => router.push({ name: 'about' })) })
   rows.push({ id: 'help', group: 'Settings and help', label: 'Help', run: act(() => router.push({ name: 'help' })) })
+  for (const tour of tours) {
+    rows.push({
+      id: `tour-${tour.id}`,
+      group: 'Settings and help',
+      label: `Tour: ${tour.title}`,
+      detail: `${tour.steps.length} steps`,
+      aliases: 'guide walkthrough help',
+      run: act(() => startTour(tour.id, router))
+    })
+  }
   if (devMode.value) {
     rows.push({ id: 'dev-kitchen', group: 'Developer', label: 'Kitchen', detail: 'All developer pages', aliases: 'dev debug', run: act(() => router.push('/kitchen')) })
     for (const page of devPages(router)) {

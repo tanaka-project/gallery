@@ -124,6 +124,7 @@ declare module 'vue' {
     TheHeader: typeof import('./src/components/theHeader.vue')['default']
     TheMobileInterface: typeof import('./src/components/theMobileInterface.vue')['default']
     TimelineList: typeof import('./src/components/timelineList.vue')['default']
+    TourGuide: typeof import('./src/components/tourGuide.vue')['default']
     UiPanelHome: typeof import('./src/components/panels/uiPanelHome.vue')['default']
     UiPanelSearch: typeof import('./src/components/panels/uiPanelSearch.vue')['default']
     UntaggedNotice: typeof import('./src/components/untaggedNotice.vue')['default']

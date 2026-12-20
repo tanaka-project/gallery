@@ -66,6 +66,7 @@ function skipToContent() {
   <VaultUnlock v-if="auth.user" />
   <LoosePostPeek />
   <ShortcutLayer />
+  <TourGuide />
   <AppTooltip />
   <div
     class="status-bar-shade"

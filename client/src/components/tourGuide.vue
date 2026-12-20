@@ -1,0 +1,333 @@
+<script setup lang="ts">
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useGalleryLayout } from '@/modules/galleryLayout'
+import { reduceMotion } from '@/modules/interfaceSettings'
+import { activeTour, currentStep, endTour, nextStep, prevStep, stepCompleted, stepIndex, type TourContext } from '@/modules/tours'
+import { useAuthStore } from '@/stores/auth'
+import { isMobileKey } from '@/types/symbols'
+
+// Non-blocking floating guide for opt-in interactive tours. Draws a soft ring
+// around the current target element without dimming or blocking clicks, and
+// auto-advances when the user performs the step's action.
+const route = useRoute()
+const auth = useAuthStore()
+const isMobile = inject(isMobileKey)
+const { columns, square } = useGalleryLayout()
+
+const domTick = ref(0)
+const targetInteracted = ref(false)
+const initialSnapshot = ref<Record<string, unknown>>({})
+const ringRect = ref<{ top: number; left: number; width: number; height: number } | null>(null)
+
+let observer: MutationObserver | undefined
+let advanceTimer: ReturnType<typeof setTimeout> | undefined
+let rafId: number | undefined
+
+const ctx = computed<TourContext>(() => {
+  // Touch domTick so DOM changes (popouts, dialogs, focus) re-evaluate predicates.
+  void domTick.value
+  return {
+    route,
+    mobile: Boolean(isMobile?.value),
+    signedIn: auth.isLoggedIn,
+    columns: columns.value,
+    square: square.value,
+    targetInteracted: targetInteracted.value,
+    initial: initialSnapshot.value
+  }
+})
+
+const title = computed(() => currentStep.value?.title ?? '')
+const body = computed(() => currentStep.value?.body(ctx.value) ?? '')
+const hint = computed(() => currentStep.value?.hint?.(ctx.value))
+const isLast = computed(() => Boolean(activeTour.value && stepIndex.value >= activeTour.value.steps.length - 1))
+
+function findTarget(): HTMLElement | null {
+  const selector = currentStep.value?.target?.(ctx.value)
+  if (!selector) return null
+  const nodes = document.querySelectorAll<HTMLElement>(selector)
+  for (const el of nodes) {
+    const rect = el.getBoundingClientRect()
+    if (rect.width > 0 && rect.height > 0) return el
+  }
+  return null
+}
+
+function measureRing() {
+  const el = findTarget()
+  if (!el) {
+    ringRect.value = null
+    return
+  }
+  const rect = el.getBoundingClientRect()
+  const pad = 6
+  ringRect.value = {
+    top: Math.max(4, rect.top - pad),
+    left: Math.max(4, rect.left - pad),
+    width: Math.min(window.innerWidth - 8, rect.width + pad * 2),
+    height: Math.min(window.innerHeight - 8, rect.height + pad * 2)
+  }
+}
+
+function scheduleMeasure() {
+  if (rafId) cancelAnimationFrame(rafId)
+  rafId = requestAnimationFrame(() => {
+    rafId = undefined
+    measureRing()
+  })
+}
+
+function scrollTargetIntoView() {
+  const el = findTarget()
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  const outOfView = rect.top < 72 || rect.bottom > window.innerHeight - 160
+  if (outOfView) {
+    el.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'instant' : 'smooth' })
+  }
+}
+
+function bumpDom() {
+  domTick.value += 1
+  scheduleMeasure()
+}
+
+function onPointerClick(event: MouseEvent) {
+  const el = findTarget()
+  if (el && event.target instanceof Node && el.contains(event.target)) {
+    targetInteracted.value = true
+  }
+  bumpDom()
+}
+
+function onKeyDown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && !event.defaultPrevented && activeTour.value) {
+    event.preventDefault()
+    endTour()
+  }
+}
+
+function startWatchers() {
+  if (observer) return
+  observer = new MutationObserver(bumpDom)
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-pressed', 'aria-expanded', 'class'] })
+  window.addEventListener('scroll', scheduleMeasure, { passive: true, capture: true })
+  window.addEventListener('resize', scheduleMeasure, { passive: true })
+  document.addEventListener('focusin', bumpDom, true)
+  document.addEventListener('click', onPointerClick, true)
+  window.addEventListener('keydown', onKeyDown)
+}
+
+function stopWatchers() {
+  observer?.disconnect()
+  observer = undefined
+  if (rafId) cancelAnimationFrame(rafId)
+  rafId = undefined
+  clearTimeout(advanceTimer)
+  advanceTimer = undefined
+  window.removeEventListener('scroll', scheduleMeasure, true)
+  window.removeEventListener('resize', scheduleMeasure)
+  document.removeEventListener('focusin', bumpDom, true)
+  document.removeEventListener('click', onPointerClick, true)
+  window.removeEventListener('keydown', onKeyDown)
+  ringRect.value = null
+}
+
+watch(activeTour, (tour) => {
+  if (tour) startWatchers()
+  else stopWatchers()
+}, { immediate: true })
+
+// Capture a fresh baseline snapshot whenever the tour or step changes.
+watch(() => [activeTour.value?.id, stepIndex.value] as const, async ([id]) => {
+  clearTimeout(advanceTimer)
+  advanceTimer = undefined
+  stepCompleted.value = false
+  targetInteracted.value = false
+  if (!id) return
+  await nextTick()
+  // Give route transitions a moment to mount the target page.
+  setTimeout(() => {
+    if (!currentStep.value) return
+    initialSnapshot.value = currentStep.value.snapshot?.(ctx.value) ?? {}
+    scrollTargetIntoView()
+    measureRing()
+  }, 120)
+}, { immediate: true })
+
+// Reactive completion check: when the user performs the step's action,
+// show a brief confirmation and advance smoothly.
+watch(ctx, (value) => {
+  const step = currentStep.value
+  if (!activeTour.value || !step?.completeWhen || stepCompleted.value) return
+  if (step.completeWhen(value)) {
+    stepCompleted.value = true
+    clearTimeout(advanceTimer)
+    advanceTimer = setTimeout(() => {
+      nextStep()
+    }, reduceMotion() ? 220 : 520)
+  }
+})
+
+onBeforeUnmount(stopWatchers)
+</script>
+
+<template>
+  <Teleport to="body">
+    <template v-if="activeTour && currentStep">
+      <div
+        v-if="ringRect"
+        class="tour-ring"
+        aria-hidden="true"
+        :style="{
+          top: `${ringRect.top}px`,
+          left: `${ringRect.left}px`,
+          width: `${ringRect.width}px`,
+          height: `${ringRect.height}px`
+        }"
+      />
+
+      <aside
+        class="tour-card popover glass-rim"
+        :class="{ 'is-mobile': isMobile, 'is-complete': stepCompleted }"
+        role="region"
+        aria-live="polite"
+        :aria-label="`Guided tour: ${activeTour.title}`"
+      >
+        <div class="tour-bar">
+          <span class="tour-kicker">
+            {{ activeTour.title }} · {{ stepIndex + 1 }} / {{ activeTour.steps.length }}
+          </span>
+          <button
+            type="button"
+            class="button button-quiet button-icon button-xs"
+            aria-label="Close tour"
+            @click="endTour"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+
+        <h2 class="tour-title">{{ title }}</h2>
+        <p class="tour-body">{{ body }}</p>
+
+        <p v-if="stepCompleted" class="tour-hint is-done">Nice! Moving on…</p>
+        <p v-else-if="hint" class="tour-hint">{{ hint }}</p>
+
+        <div class="tour-actions">
+          <button
+            type="button"
+            class="button button-quiet button-s"
+            :disabled="stepIndex === 0"
+            @click="prevStep"
+          >
+            Back
+          </button>
+          <div class="tour-actions-end">
+            <button
+              type="button"
+              class="button button-quiet button-s"
+              @click="endTour"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              class="button button-primary button-s"
+              @click="nextStep"
+            >
+              {{ isLast ? 'Done' : 'Next' }}
+            </button>
+          </div>
+        </div>
+      </aside>
+    </template>
+  </Teleport>
+</template>
+
+<style scoped>
+.tour-ring {
+  position: fixed;
+  z-index: var(--z-popout);
+  pointer-events: none;
+  border-radius: var(--radius-m);
+  outline: 2px solid hsl(var(--primary-light));
+  box-shadow: 0 0 0 4px hsl(var(--primary-dark) / 22%);
+  transition:
+    top var(--dur-glide) var(--ease-out-soft),
+    left var(--dur-glide) var(--ease-out-soft),
+    width var(--dur-glide) var(--ease-out-soft),
+    height var(--dur-glide) var(--ease-out-soft);
+}
+
+.tour-card {
+  position: fixed;
+  z-index: var(--z-toast);
+  right: var(--space-4);
+  bottom: calc(var(--space-4) + var(--safe-bottom));
+  width: min(22.5rem, calc(100vw - 2 * var(--space-4)));
+  display: grid;
+  gap: var(--space-2);
+}
+
+.tour-card.is-mobile {
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: calc(5.5rem + var(--safe-bottom));
+  width: auto;
+}
+
+.tour-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tour-kicker {
+  font-size: var(--type-label);
+  font-weight: 700;
+  color: hsl(var(--primary-light));
+}
+
+.tour-title {
+  margin: 0;
+  font-size: var(--type-heading);
+  font-weight: 700;
+}
+
+.tour-body {
+  margin: 0;
+  font-size: var(--type-body);
+  color: hsl(var(--text-muted));
+  line-height: 1.5;
+}
+
+.tour-hint {
+  margin: 0;
+  font-size: var(--type-meta);
+  font-weight: 600;
+  color: hsl(var(--link));
+}
+
+.tour-hint.is-done {
+  color: hsl(var(--aqua));
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.tour-actions-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+</style>

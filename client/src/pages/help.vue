@@ -8,11 +8,12 @@ meta:
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { settingsLink } from '@/modules/settingsNavigation'
 import { revealBlurred } from '@/modules/preferences'
 import { runShortcut } from '@/modules/shortcuts'
+import { startTour, tours } from '@/modules/tours'
 import { useAuthStore } from '@/stores/auth'
 import HelpKey from '@/components/help/helpKey.vue'
 import HelpSearchVisual from '@/components/help/helpSearchVisual.vue'
@@ -35,42 +36,8 @@ const sections: HelpSection[] = [
   { hash: '#app', label: 'Offline & more', icon: 'preferences-data' }
 ]
 
-const tours = [
-  {
-    id: 'search',
-    icon: 'mode-search',
-    title: 'Search without underscores',
-    steps: 4,
-    summary: 'Add tags with spaces, exclude one, combine with criteria and sorting, then pin the search.',
-    needsAccount: false
-  },
-  {
-    id: 'gallery',
-    icon: 'page-posts',
-    title: 'Gallery & quick actions',
-    steps: 4,
-    summary: 'Resize and reshape thumbnails, switch boards, and favorite or peek right from the grid.',
-    needsAccount: false
-  },
-  {
-    id: 'post',
-    icon: 'preferences-viewer',
-    title: 'Viewing a post',
-    steps: 4,
-    summary: 'Zoom or toggle original files, open a tag’s wiki card, check notes, and file posts into albums.',
-    needsAccount: false
-  },
-  {
-    id: 'vault',
-    icon: 'preferences-boards',
-    title: 'Boards & the Treasure Box',
-    steps: 3,
-    summary: 'See where to add a custom board and how Tanaka’s encrypted vault protects board keys.',
-    needsAccount: true
-  }
-] as const
-
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const compact = useMediaQuery('(max-width: 1024px)')
 
@@ -128,14 +95,14 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
                     <Icon :name="tour.icon" thickness="1.6" />
                   </span>
                   <span class="tour-meta">
-                    {{ tour.steps }} steps<template v-if="tour.needsAccount && !auth.user"> · Account</template>
+                    {{ tour.steps.length }} steps<template v-if="tour.needsAccount && !auth.user"> · Account</template>
                   </span>
                 </div>
                 <h4>{{ tour.title }}</h4>
                 <p>{{ tour.summary }}</p>
                 <div class="tour-foot">
-                  <button type="button" class="button button-m" disabled>
-                    Interactive tour coming next
+                  <button type="button" class="button button-primary button-m" @click="startTour(tour.id, router)">
+                    Start tour
                   </button>
                 </div>
               </article>
