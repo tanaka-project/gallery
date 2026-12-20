@@ -22,15 +22,11 @@ body {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   cursor: default;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
-/* Prose, copyable code and error details opt back into selection. */
+/* Editable fields, code, prose and errors keep the text cursor. */
 :where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, [contenteditable]:not([contenteditable='false']), code, pre, .dtext, .notice-error) {
   cursor: text;
-  -webkit-user-select: text;
-  user-select: text;
 }
 
 /* The sky: a fixed layer under everything, with grain against banding.
@@ -265,6 +261,8 @@ input.field-inner {
   gap: var(--space-3);
   min-height: 2.75rem;
   font-size: var(--type-body);
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 :where(input[type='range']) {

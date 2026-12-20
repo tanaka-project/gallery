@@ -396,8 +396,6 @@ defineExpose({ show, showTitle })
   font-weight: 800;
   line-height: 1.2;
   overflow-wrap: anywhere;
-  -webkit-user-select: text;
-  user-select: text;
 }
 .wiki-scroll {
   min-height: 0;
@@ -411,8 +409,6 @@ defineExpose({ show, showTitle })
   margin: 0 0 0.75rem;
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
-  -webkit-user-select: text;
-  user-select: text;
 }
 .artist { display: grid; gap: var(--space-3); margin-block-end: 1rem; }
 .artist-note, .artist-group { margin: 0; color: hsl(var(--text-muted)); font-size: var(--type-meta); }

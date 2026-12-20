@@ -450,7 +450,7 @@ html:not(.reduce-motion) .note-bounds.cue:not(.embedded) .region {
   pointer-events: none;
 }
 /* Mirror Danbooru’s note stylesheet instead of Tanaka’s global type. */
-.note-content { position: relative; cursor: text; -webkit-user-select: text; user-select: text; }
+.note-content { position: relative; cursor: text; }
 .note-content :deep(*) {
   font-family: inherit;
   box-sizing: border-box;

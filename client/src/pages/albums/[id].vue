@@ -541,7 +541,6 @@ useAppearanceControl(() => Boolean(album.value))
 
 <style scoped>
 .album-results > .page-header { margin-block-end: var(--space-3); }
-.album-results .page-title { -webkit-user-select: text; user-select: text; }
 .album-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
 .album-meta-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .album-meta-main > .page-subtitle { margin: 0; }

@@ -33,8 +33,8 @@ const createdLabel = computed(() => props.createdAt ? new Date(props.createdAt).
   text-decoration: none;
 }
 .origin-board .icon { align-self: center; width: 1.55rem; height: 1.55rem; flex: none; }
-.origin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-user-select: text; user-select: text; }
-.origin-id { flex: none; color: hsl(var(--text-muted) / 70%); font-size: var(--type-meta); font-weight: 700; -webkit-user-select: text; user-select: text; }
+.origin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.origin-id { flex: none; color: hsl(var(--text-muted) / 70%); font-size: var(--type-meta); font-weight: 700; }
 .origin-board:is(:hover, :focus-visible) .origin-name { text-decoration: underline; }
 .origin-age { flex: none; color: hsl(var(--neutral-light)); font-size: var(--type-meta); font-weight: 600; }
 </style>
