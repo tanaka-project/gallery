@@ -16,10 +16,11 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
 <template>
   <article class="page">
     <header class="page-header">
-      <div class="about-title-row">
-        <h1 class="page-title grad-type">Tanaka is Tanaka!</h1>
+      <div class="about-brand">
+        <img class="about-logo" src="@/assets/logo.svg" alt="">
         <BetaBadge />
       </div>
+      <h1 class="page-title grad-type">Tanaka is Tanaka!</h1>
       <p class="page-subtitle">Tanaka knows this because it says so on her shirt.</p>
     </header>
     <p>Browse imageboards, save favorites and bring pictures from different boards together in one album. The pictures
@@ -94,11 +95,16 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
 </template>
 
 <style scoped>
-.about-title-row {
+.about-brand {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  margin-block-end: var(--space-2);
+}
+
+.about-logo {
+  width: 3rem;
+  height: 3rem;
 }
 
 article>p {
