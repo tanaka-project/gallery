@@ -39,20 +39,30 @@ function place() {
   const box = tip.value
   if (!el || !box || !el.getClientRects().length) return hide()
   if (!box.matches(':popover-open')) return
-  // Measure against the full viewport width, never constrained by a previous left offset.
+  // Measure against the full viewport, never constrained by a previous offset or scale.
   box.style.left = '0px'
   box.style.top = '0px'
+  box.style.bottom = 'auto'
+  const vw = document.documentElement.clientWidth || innerWidth
+  const vh = document.documentElement.clientHeight || innerHeight
   const rect = el.getBoundingClientRect()
-  const { width, height } = box.getBoundingClientRect()
+  const width = box.offsetWidth
+  const height = box.offsetHeight
   const above = rect.top >= height + 12
   const x = rect.left + (rect.width - width) / 2
   const y = above ? rect.top - height - 8 : rect.bottom + 8
-  const left = Math.round(Math.max(4, Math.min(x, innerWidth - width - 4)))
-  const top = Math.round(Math.max(4, Math.min(y, innerHeight - height - 4)))
+  const left = Math.round(Math.max(4, Math.min(x, vw - width - 4)))
+  const top = Math.round(Math.max(4, Math.min(y, vh - height - 4)))
   const originX = Math.round(Math.max(0, Math.min(width, rect.left + rect.width / 2 - left)))
   const originY = above ? height : 0
   box.style.left = `${left}px`
-  box.style.top = `${top}px`
+  if (above) {
+    box.style.top = 'auto'
+    box.style.bottom = `${Math.round(vh - (top + height))}px`
+  } else {
+    box.style.bottom = 'auto'
+    box.style.top = `${top}px`
+  }
   box.style.transformOrigin = `${originX}px ${originY}px`
   box.style.setProperty('--tip-dy', above ? '4px' : '-4px')
 }
