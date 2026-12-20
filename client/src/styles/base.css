@@ -284,6 +284,8 @@ input.field-inner {
   font-size: var(--type-meta);
   font-weight: 600;
   text-align: start;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .field > textarea {
@@ -1165,6 +1167,8 @@ summary::-webkit-details-marker {
   margin: 0;
   font-size: var(--type-display);
   font-weight: 800;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .page-subtitle {
@@ -1178,6 +1182,8 @@ summary::-webkit-details-marker {
   margin: 2.25rem 0 0.85rem;
   font-size: var(--type-title);
   font-weight: 800;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .card {
@@ -1306,6 +1312,8 @@ a.list-main {
   color: hsl(var(--text-muted));
   font-size: var(--type-body);
   text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .loading-state .loader {
@@ -1329,6 +1337,8 @@ a.list-main {
   padding: var(--space-7) var(--space-4);
   color: hsl(var(--text-muted));
   text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .empty-state .icon {
@@ -1388,6 +1398,8 @@ html.reduce-motion .seg-thumb { transition: opacity var(--dur-snap) !important; 
   color: hsl(var(--text-muted));
   font-size: var(--type-label);
   font-weight: 700;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* Key labels in the shortcut hint, the palette and the sheet */
@@ -1405,6 +1417,8 @@ kbd {
   border-radius: var(--radius-xs);
   background: hsl(var(--neutral-light) / 0.14);
   box-shadow: inset 0 -1px hsl(var(--neutral-light) / 0.18);
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* A key inside a button is a label in the button's line: it fits inside the

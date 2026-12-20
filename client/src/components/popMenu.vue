@@ -215,6 +215,8 @@ defineExpose({ close })
 .pop-menu-label {
   margin: 0;
   padding: var(--space-2) var(--inset-m) 0;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .pop-menu-item {
   display: flex;

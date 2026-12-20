@@ -1792,6 +1792,7 @@ html.reduce-motion .dial-readout-enter-from, html.reduce-motion .dial-readout-le
   transition: opacity 200ms var(--ease-out-soft);
 }
 .info-block { min-width: 0; }
+.info-block > h2 { -webkit-user-select: none; user-select: none; }
 .post-info h2 {
   width: fit-content;
   margin-block: 0 0.9rem;

@@ -46,6 +46,8 @@
   margin: 0 0 0.25rem;
   font-size: var(--type-title);
   font-weight: 800;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 :is(.tag-search, .pool-search) .search-group {
@@ -61,6 +63,8 @@
   color: hsl(var(--text-muted));
   font-size: var(--type-label);
   font-weight: 700;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 :is(.tag-search, .pool-search) .group-title img {

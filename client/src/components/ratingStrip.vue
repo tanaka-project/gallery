@@ -250,6 +250,8 @@ const captionKey = computed(() => `${caption.value.name}|${caption.value.state}`
   overflow-clip-margin: 0.2em;
   color: hsl(var(--neutral-light) / 70%);
   font-size: var(--type-meta);
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* Both lines share one cell while they pass, so nothing jumps. */

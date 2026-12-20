@@ -123,7 +123,7 @@ const earlier = computed(() => total.value - shown.value.reduce((sum, thread) =>
 
 <style scoped>
 .comments { margin-block-start: 0.6rem; padding-block-start: 0.6rem; border-block-start: 1px solid hsl(var(--text-muted) / 15%); }
-.comments-title { margin: 0 0 0.4rem; color: hsl(var(--text-muted)); font-size: var(--type-body); font-weight: 600; }
+.comments-title { margin: 0 0 0.4rem; color: hsl(var(--text-muted)); font-size: var(--type-body); font-weight: 600; -webkit-user-select: none; user-select: none; }
 .comments-threads, .comments-replies { margin: 0; padding: 0; list-style: none; }
 .comments-thread + .comments-thread { margin-block-start: 0.6rem; padding-block-start: 0.6rem; border-block-start: 1px solid hsl(var(--text-muted) / 10%); }
 .comments-replies {

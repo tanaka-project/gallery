@@ -79,6 +79,8 @@ defineEmits<{ 'toggle-original': [] }>()
 .quality-label {
   font-size: var(--type-meta);
   font-weight: 700;
+  -webkit-user-select: none;
+  user-select: none;
 }
 /* The mark and the loader share one fixed box, so switching between them
    never moves the row or the column under it. */

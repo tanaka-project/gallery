@@ -144,8 +144,8 @@ One family, Sora (variable, 400–800). Nine roles:
   never show the text cursor. Links (`a[href]`) keep `cursor: pointer`, and
   editable fields, code, `.dtext`, notes and error notices keep `cursor: text`.
   Text stays selectable by default so drag-selection and native link drag keep
-  working; only interactive controls (the control core, `summary`, `.check`)
-  set `user-select: none`.
+  working; interactive controls (the control core, `summary`, `.check`,
+  `.field`), images, and static UI headings/labels set `user-select: none`.
 
 ### Sizes
 
