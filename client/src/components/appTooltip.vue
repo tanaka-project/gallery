@@ -28,7 +28,7 @@ function hide() {
   anchor.value = undefined
   const box = tip.value
   if (box?.matches?.(':popover-open')) {
-    popoverLeave(box, reduceMotion() ? { opacity: 0 } : { opacity: 0, scale: 0.97 })
+    popoverLeave(box, reduceMotion() ? { opacity: 0 } : { opacity: 0, scale: 0.985 })
     lastHiddenAt = performance.now()
   }
   box?.hidePopover?.()
@@ -46,8 +46,11 @@ function place() {
   const y = above ? rect.top - height - 8 : rect.bottom + 8
   const left = Math.round(Math.max(4, Math.min(x, innerWidth - width - 4)))
   const top = Math.round(Math.max(4, Math.min(y, innerHeight - height - 4)))
+  const originX = Math.round(Math.max(0, Math.min(width, rect.left + rect.width / 2 - left)))
+  const originY = above ? height : 0
   box.style.transform = `translate(${left}px, ${top}px)`
-  box.style.setProperty('--tip-dy', above ? '4px' : '-4px')
+  box.style.transformOrigin = `${originX}px ${originY}px`
+  box.style.setProperty('--tip-dy', above ? '1.5px' : '-1.5px')
 }
 
 useResizeObserver(anchor, place)
@@ -168,8 +171,8 @@ onBeforeUnmount(hide)
   text-align: center;
   pointer-events: none;
   opacity: 0;
-  translate: 0 var(--tip-dy, 4px);
-  scale: 0.97;
+  translate: 0 var(--tip-dy, 1.5px);
+  scale: 0.985;
   transition:
     opacity var(--dur-snap) var(--ease-out-soft),
     translate var(--dur-snap) var(--ease-out-soft),
@@ -190,8 +193,8 @@ onBeforeUnmount(hide)
 @starting-style {
   .app-tooltip:popover-open {
     opacity: 0;
-    translate: 0 var(--tip-dy, 4px);
-    scale: 0.97;
+    translate: 0 var(--tip-dy, 1.5px);
+    scale: 0.985;
   }
 }
 
