@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -238,7 +239,7 @@ func seedDefaultBoards(ctx context.Context, userID int64) error {
 func registerProfileBoardRoutes(route *routing.Router) {
 	profile := route.Prefix("/tanaka-api/profile").JSON()
 	profile.Get("/boards", listProfileBoards)
-	profile.Post("/boards", saveProfileBoard)
+	profile.Middleware(middleware.ThrottlePerMinute(20).WithBucket("board-save")).Post("/boards", saveProfileBoard)
 	profile.Delete("/boards/{board}", removeProfileBoard)
 	profile.Middleware(middleware.ThrottlePerMinute(20).WithBucket("board-detect")).Post("/boards/detect", detectProfileBoard)
 	profile.Middleware(middleware.ThrottlePerMinute(240).WithBucket("board-proxy")).Get("/boards/{board}/api/{path...}", proxyProfileBoard)
@@ -302,6 +303,8 @@ func ownedBoard(ctx context.Context, userID int64, key string) (profileBoard, er
 	return db.SelectOne[profileBoard](ctx, "select key, base, family from profile_boards where user_id = ? and key = ?", userID, key)
 }
 
+const maxUserBoards = 50
+
 func saveProfileBoard(r *web.Request) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
@@ -313,12 +316,38 @@ func saveProfileBoard(r *web.Request) *web.Response {
 		(input.Family != "danbooru2" && input.Family != "moebooru") {
 		return problem(http.StatusBadRequest, "Choose an HTTP(S) board URL and supported board type.")
 	}
-	row, err := db.SelectOne[profileBoard](r.Context(), `
-		insert into profile_boards (id, user_id, key, base, family) values (?, ?, ?, ?, ?)
-		on conflict (user_id, key) do update set base = excluded.base
-		where profile_boards.family = excluded.family
-		returning key, base, family
-	`, "board-"+rand.Text(), user.ID, boardKey(input.Base), input.Base, input.Family)
+	key := boardKey(input.Base)
+	errTooManyBoards := errors.New("too many boards")
+	var row profileBoard
+	err := db.Transaction(r.Context(), func(ctx context.Context) error {
+		counts, err := db.SelectOne[struct {
+			Total    int `db:"total"`
+			Existing int `db:"existing"`
+		}](ctx, `
+			select count(*) as total, count(*) filter (where key = ?) as existing
+			from profile_boards where user_id = ?
+		`, key, user.ID)
+		if err != nil {
+			return err
+		}
+		if counts.Existing == 0 && counts.Total >= maxUserBoards {
+			return errTooManyBoards
+		}
+		saved, err := db.SelectOne[profileBoard](ctx, `
+			insert into profile_boards (id, user_id, key, base, family) values (?, ?, ?, ?, ?)
+			on conflict (user_id, key) do update set base = excluded.base
+			where profile_boards.family = excluded.family
+			returning key, base, family
+		`, "board-"+rand.Text(), user.ID, key, input.Base, input.Family)
+		if err != nil {
+			return err
+		}
+		row = saved
+		return nil
+	})
+	if errors.Is(err, errTooManyBoards) {
+		return permanentProblem(http.StatusUnprocessableEntity, fmt.Sprintf("You can have up to %d boards.", maxUserBoards))
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return problem(http.StatusConflict, "This board is already saved with a different board type.")
 	}

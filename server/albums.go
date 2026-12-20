@@ -23,6 +23,7 @@ import (
 )
 
 const (
+	maxUserAlbums   = 100
 	maxAlbumMembers = 50
 	maxAlbumItems   = 5000
 	maxAlbumInvites = 20
@@ -226,7 +227,7 @@ func createSharedAlbums(ctx context.Context) error {
 func registerAlbumRoutes(route *routing.Router) {
 	albums := route.Prefix("/tanaka-api/albums").JSON()
 	albums.Get("", listAlbums)
-	albums.Post("", createAlbum)
+	albums.Middleware(middleware.ThrottlePerMinute(15).WithBucket("album-create")).Post("", createAlbum)
 	albums.Get("/shared/{token}", showSharedAlbum)
 
 	albums.Get("/{album}", showAlbum)
@@ -378,7 +379,15 @@ func createAlbum(r *web.Request) *web.Response {
 		Title      string
 		ShareToken *string
 	}
+	var errTooManyAlbums = errors.New("too many albums")
 	err := db.Transaction(r.Context(), func(ctx context.Context) error {
+		count, err := db.SelectOne[struct{ Count int }](ctx, "select count(*) as count from albums where user_id = ?", user.ID)
+		if err != nil {
+			return err
+		}
+		if count.Count >= maxUserAlbums {
+			return errTooManyAlbums
+		}
 		row, err := db.SelectOne[struct {
 			ID         int64
 			Title      string
@@ -400,6 +409,9 @@ func createAlbum(r *web.Request) *web.Response {
 			Payload:   webhookEventPayload{AlbumTitle: created.Title},
 		})
 	})
+	if errors.Is(err, errTooManyAlbums) {
+		return permanentProblem(http.StatusUnprocessableEntity, fmt.Sprintf("You can have up to %d albums.", maxUserAlbums))
+	}
 	if err != nil {
 		return albumProblem(err)
 	}
