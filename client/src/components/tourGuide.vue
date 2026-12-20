@@ -21,6 +21,18 @@ const targetInteracted = ref(false)
 const stepReady = ref(false)
 const initialSnapshot = ref<Record<string, unknown>>({})
 const ringRect = ref<{ top: number; left: number; width: number; height: number } | null>(null)
+const ringEl = ref<HTMLElement>()
+const cardEl = ref<HTMLElement>()
+
+function syncPopover(el: HTMLElement | undefined, open: boolean) {
+  if (!el || typeof el.showPopover !== 'function') return
+  try {
+    if (open && !el.matches(':popover-open')) el.showPopover()
+    else if (!open && el.matches(':popover-open')) el.hidePopover()
+  } catch {
+    // Ignore when the element is disconnected during teardown.
+  }
+}
 
 let observer: MutationObserver | undefined
 let advanceTimer: ReturnType<typeof setTimeout> | undefined
@@ -140,10 +152,27 @@ function stopWatchers() {
   ringRect.value = null
 }
 
-watch(activeTour, (tour) => {
-  if (tour) startWatchers()
-  else stopWatchers()
+watch(activeTour, async (tour) => {
+  if (tour) {
+    startWatchers()
+    await nextTick()
+    syncPopover(cardEl.value, true)
+  } else {
+    syncPopover(ringEl.value, false)
+    syncPopover(cardEl.value, false)
+    stopWatchers()
+  }
 }, { immediate: true })
+
+watch(ringRect, async (rect) => {
+  await nextTick()
+  syncPopover(ringEl.value, Boolean(rect && activeTour.value))
+  // Keep the tour card above the ring in the top layer.
+  if (rect && activeTour.value && cardEl.value?.matches(':popover-open')) {
+    syncPopover(cardEl.value, false)
+    syncPopover(cardEl.value, true)
+  }
+})
 
 // Capture a fresh baseline snapshot whenever the tour or step changes.
 // Keep stepReady false until the snapshot is recorded so predicates never
@@ -188,26 +217,29 @@ onBeforeUnmount(stopWatchers)
 
 <template>
   <Teleport to="body">
-    <template v-if="activeTour && currentStep">
-      <div
-        v-if="ringRect"
-        class="tour-ring"
-        aria-hidden="true"
-        :style="{
-          top: `${ringRect.top}px`,
-          left: `${ringRect.left}px`,
-          width: `${ringRect.width}px`,
-          height: `${ringRect.height}px`
-        }"
-      />
+    <div
+      ref="ringEl"
+      popover="manual"
+      class="tour-ring"
+      aria-hidden="true"
+      :style="ringRect ? {
+        top: `${ringRect.top}px`,
+        left: `${ringRect.left}px`,
+        width: `${ringRect.width}px`,
+        height: `${ringRect.height}px`
+      } : undefined"
+    />
 
-      <aside
-        class="tour-card popover glass-rim"
-        :class="{ 'is-mobile': isMobile, 'is-complete': stepCompleted }"
-        role="region"
-        aria-live="polite"
-        :aria-label="`Guided tour: ${activeTour.title}`"
-      >
+    <aside
+      ref="cardEl"
+      popover="manual"
+      class="tour-card popover glass-rim"
+      :class="{ 'is-mobile': isMobile, 'is-complete': stepCompleted }"
+      role="region"
+      aria-live="polite"
+      :aria-label="activeTour ? `Guided tour: ${activeTour.title}` : 'Guided tour'"
+    >
+      <template v-if="activeTour && currentStep">
         <div class="tour-bar">
           <span class="tour-kicker">
             {{ activeTour.title }} · {{ stepIndex + 1 }} / {{ activeTour.steps.length }}
@@ -256,15 +288,19 @@ onBeforeUnmount(stopWatchers)
             </button>
           </div>
         </div>
-      </aside>
-    </template>
+      </template>
+    </aside>
   </Teleport>
 </template>
 
 <style scoped>
 .tour-ring {
   position: fixed;
-  z-index: var(--z-popout);
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
   pointer-events: none;
   box-sizing: border-box;
   border-radius: var(--radius-m);
@@ -275,6 +311,11 @@ onBeforeUnmount(stopWatchers)
     left var(--dur-glide) var(--ease-out-soft),
     width var(--dur-glide) var(--ease-out-soft),
     height var(--dur-glide) var(--ease-out-soft);
+}
+
+.tour-ring:not(:popover-open),
+.tour-card:not(:popover-open) {
+  display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -296,7 +337,10 @@ onBeforeUnmount(stopWatchers)
 
 .tour-card {
   position: fixed;
-  z-index: var(--z-toast);
+  inset: auto;
+  margin: 0;
+  border: 0;
+  color: hsl(var(--neutral-light));
   right: var(--space-4);
   bottom: calc(var(--space-4) + var(--safe-bottom));
   width: min(22.5rem, calc(100vw - 2 * var(--space-4)));
