@@ -28,11 +28,11 @@ interface HelpSection {
 
 const sections: HelpSection[] = [
   { hash: '#start', label: 'Overview & tours', icon: 'page-help' },
-  { hash: '#search', label: 'Search & discovery', icon: 'mode-search' },
-  { hash: '#controls', label: 'Controls & gestures', icon: 'preferences-controls' },
+  { hash: '#search', label: 'Search & tags', icon: 'mode-search' },
+  { hash: '#controls', label: 'Controls', icon: 'preferences-controls' },
   { hash: '#boards', label: 'Boards & Vault', icon: 'preferences-boards' },
-  { hash: '#library', label: 'Albums, pools & history', icon: 'page-albums' },
-  { hash: '#app', label: 'App, offline & more', icon: 'preferences-data' }
+  { hash: '#library', label: 'Albums & history', icon: 'page-albums' },
+  { hash: '#app', label: 'Offline & more', icon: 'preferences-data' }
 ]
 
 const tours = [
@@ -189,7 +189,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
 
         <!-- 2. Search & discovery -->
         <section v-else-if="current.hash === '#search'" class="help-section" aria-labelledby="help-search-title">
-          <h2 id="help-search-title" class="section-title">Search &amp; discovery</h2>
+          <h2 id="help-search-title" class="section-title">Search &amp; tags</h2>
 
           <div class="help-block">
             <h3>Type like a human</h3>
@@ -260,7 +260,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
 
         <!-- 3. Controls & gestures -->
         <section v-else-if="current.hash === '#controls'" class="help-section" aria-labelledby="help-controls-title">
-          <h2 id="help-controls-title" class="section-title">Controls &amp; gestures</h2>
+          <h2 id="help-controls-title" class="section-title">Controls</h2>
 
           <div v-thumb="'[aria-selected=true]'" class="segmented" role="tablist" aria-label="Control type">
             <button type="button" role="tab" :aria-selected="controlTab === 'touch'" @click="controlTab = 'touch'">
@@ -409,7 +409,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
 
         <!-- 5. Albums, pools & history -->
         <section v-else-if="current.hash === '#library'" class="help-section" aria-labelledby="help-library-title">
-          <h2 id="help-library-title" class="section-title">Albums, pools &amp; history</h2>
+          <h2 id="help-library-title" class="section-title">Albums &amp; history</h2>
 
           <div class="help-block">
             <h3>Pools vs. Albums</h3>
@@ -475,7 +475,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
 
         <!-- 6. App, offline & more -->
         <section v-else class="help-section" aria-labelledby="help-app-title">
-          <h2 id="help-app-title" class="section-title">App, offline &amp; more</h2>
+          <h2 id="help-app-title" class="section-title">Offline &amp; more</h2>
 
           <div class="help-block">
             <h3>Blurring ratings in public</h3>
@@ -545,7 +545,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
 
 .help-page {
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-columns: 16rem minmax(0, 1fr);
   column-gap: var(--space-6);
   align-items: start;
   align-content: start;

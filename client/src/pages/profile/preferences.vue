@@ -371,7 +371,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
 <style scoped>
 .preferences {
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-columns: 16rem minmax(0, 1fr);
   column-gap: var(--space-6);
   align-items: start;
 }
