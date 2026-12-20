@@ -24,6 +24,11 @@ body {
   cursor: default;
 }
 
+img {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* Editable fields, code, prose and errors keep the text cursor. */
 :where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, [contenteditable]:not([contenteditable='false']), code, pre, .dtext, .notice-error) {
   cursor: text;
