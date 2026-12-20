@@ -49,6 +49,7 @@ declare module 'vue' {
     HelpBlurPlayground: typeof import('./src/components/help/helpBlurPlayground.vue')['default']
     HelpGesturesVisual: typeof import('./src/components/help/helpGesturesVisual.vue')['default']
     HelpKey: typeof import('./src/components/help/helpKey.vue')['default']
+    HelpPreview: typeof import('./src/components/help/helpPreview.vue')['default']
     HelpSearchVisual: typeof import('./src/components/help/helpSearchVisual.vue')['default']
     HelpVaultVisual: typeof import('./src/components/help/helpVaultVisual.vue')['default']
     HistoryMeter: typeof import('./src/components/historyMeter.vue')['default']

@@ -1,199 +1,105 @@
 <script setup lang="ts">
+import HelpPreview from '@/components/help/helpPreview.vue'
+import SearchPanel, { type SearchPanelPreview } from '@/components/searchPanel.vue'
+import PostInfoTags from '@/components/postInfoTags.vue'
 import TagGlyph from '@/components/tagGlyph.vue'
 
-// Visual diagrams for the Search & discovery section:
-// 1. Search anatomy (how human-typed tags, exclusions, criteria and sort fit together)
-// 2. Tag row tools (what each small icon beside a tag does)
+// Live previews of the real SearchPanel and PostInfoTags components fed with
+// example data inside HelpPreview so Help always matches the real UI.
 defineProps<{ kind: 'anatomy' | 'tag-tools' }>()
+
+const searchPreview: SearchPanelPreview = {
+  scopeLabel: 'Danbooru',
+  scopeKind: 'danbooru2',
+  input: 'blue hair',
+  terms: ['scenery', '-animated'],
+  criteria: [{ id: 'width', value: ['1920'] }],
+  order: 'score',
+  ratings: ['safe', 'sensitive'],
+  hideRegion: true
+}
+
+const exampleTagGroups = [
+  { key: 'artist', label: 'Artist', tags: ['hiroyama_hiroshi'] },
+  { key: 'general', label: 'General', tags: ['blue_hair', 'snow'] }
+]
 </script>
 
 <template>
-  <figure v-if="kind === 'anatomy'" class="help-visual card" aria-label="Example search split into tags, exclusions, criteria and sort">
-    <div class="anatomy-bar" aria-hidden="true">
-      <div class="anatomy-pill">
-        <span class="anatomy-token token-tag">blue hair</span>
-        <span class="anatomy-token token-exclude">−animated</span>
-        <span class="anatomy-token token-criterion">Width ≥ 1920 px</span>
-        <span class="anatomy-token token-sort">Order: Score</span>
-      </div>
+  <HelpPreview
+    v-if="kind === 'anatomy'"
+    label="Example search panel with tags, exclusion, rating filter, sorting and criteria"
+    max-height="25rem"
+    fade
+  >
+    <div class="search-slice">
+      <SearchPanel :preview="searchPreview" />
     </div>
-    <figcaption class="anatomy-legend">
-      <div class="legend-item">
-        <span class="legend-dot dot-tag" aria-hidden="true" />
-        <div>
-          <strong>Tag with spaces</strong>
-          <span>Sent to the board as <code>blue_hair</code>.</span>
-        </div>
+    <template #caption>
+      <div class="preview-legend">
+        <span><strong>Tags &amp; exclusions:</strong> spaces become underscores automatically, and excluded tags stay visibly marked.</span>
+        <span><strong>Filters &amp; criteria:</strong> ratings, sort order, and criteria live separately from tags and translate per board.</span>
       </div>
-      <div class="legend-item">
-        <span class="legend-dot dot-exclude" aria-hidden="true" />
-        <div>
-          <strong>Excluded tag</strong>
-          <span>Prefix with <code>-</code> or tap exclude.</span>
-        </div>
-      </div>
-      <div class="legend-item">
-        <span class="legend-dot dot-criterion" aria-hidden="true" />
-        <div>
-          <strong>Criteria</strong>
-          <span>Size, score, file type and age live in their own panel.</span>
-        </div>
-      </div>
-      <div class="legend-item">
-        <span class="legend-dot dot-sort" aria-hidden="true" />
-        <div>
-          <strong>Sorting</strong>
-          <span>Translated to each board’s syntax automatically.</span>
-        </div>
-      </div>
-    </figcaption>
-  </figure>
+    </template>
+  </HelpPreview>
 
-  <figure v-else class="help-visual card" aria-label="Tag row actions">
-    <div class="tag-sample" aria-hidden="true">
-      <span class="tag-sample-name">blue hair</span>
-      <span class="tag-sample-tools">
-        <span class="tag-tool-badge"><TagGlyph name="add" /></span>
-        <span class="tag-tool-badge"><TagGlyph name="exclude" /></span>
-        <span class="tag-tool-badge"><TagGlyph name="wiki" /></span>
-        <span class="tag-tool-badge"><TagGlyph name="search" /></span>
-      </span>
+  <HelpPreview
+    v-else
+    label="Example post tags with artist info, wiki, add and exclude tools"
+  >
+    <div class="tags-slice">
+      <PostInfoTags :groups="exampleTagGroups" board-key="danbooru" />
     </div>
-    <figcaption class="tools-legend">
-      <div class="tool-desc">
-        <TagGlyph name="add" />
-        <span><strong>Add:</strong> append this tag to your current search.</span>
+    <template #caption>
+      <div class="tools-legend">
+        <div class="tool-desc">
+          <TagGlyph name="info" />
+          <span><strong>Artist info:</strong> opens the artist’s card with their links and wiki entry.</span>
+        </div>
+        <div class="tool-desc">
+          <TagGlyph name="wiki" />
+          <span><strong>Wiki:</strong> peeks at the tag’s meaning without leaving the post.</span>
+        </div>
+        <div class="tool-desc">
+          <TagGlyph name="add" />
+          <span><strong>Add:</strong> appends the tag to your current search.</span>
+        </div>
+        <div class="tool-desc">
+          <TagGlyph name="exclude" />
+          <span><strong>Exclude:</strong> adds it as a minus tag so matching posts stay out.</span>
+        </div>
       </div>
-      <div class="tool-desc">
-        <TagGlyph name="exclude" />
-        <span><strong>Exclude:</strong> add it as a minus tag so matching posts stay out.</span>
-      </div>
-      <div class="tool-desc">
-        <TagGlyph name="wiki" />
-        <span><strong>Wiki / info:</strong> peek at the tag’s wiki card without leaving the post.</span>
-      </div>
-      <div class="tool-desc">
-        <TagGlyph name="search" />
-        <span><strong>Search:</strong> start a fresh search for just this tag.</span>
-      </div>
-    </figcaption>
-  </figure>
+    </template>
+  </HelpPreview>
 </template>
 
 <style scoped>
-.help-visual {
-  margin: 0;
+.search-slice {
+  max-width: 24rem;
+  margin-inline: auto;
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+  background: hsl(var(--surface));
+}
+
+.tags-slice {
+  max-width: 24rem;
+  margin-inline: auto;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-m);
+  background: hsl(var(--surface));
   display: grid;
-  gap: var(--space-4);
-}
-
-.anatomy-bar {
-  padding: var(--space-3);
-  border-radius: calc(var(--radius-m) - var(--space-2));
-  background: var(--fill-track);
-  box-shadow: var(--sunk);
-}
-
-.anatomy-pill {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.anatomy-token {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--size-s);
-  padding: 0 var(--inset-s);
-  border-radius: 999px;
-  font-size: var(--type-control-m);
-  font-weight: 700;
-  background: var(--fill-tonal);
-  color: hsl(var(--neutral-light));
-}
-
-.token-tag {
-  color: hsl(var(--aer));
-}
-
-.token-exclude {
-  color: hsl(var(--danger));
-}
-
-.token-criterion {
-  color: hsl(var(--lux));
-}
-
-.token-sort {
-  color: hsl(var(--link));
-}
-
-.anatomy-legend {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: var(--space-3);
 }
 
-.legend-item {
-  display: flex;
-  align-items: flex-start;
+.preview-legend {
+  display: grid;
   gap: var(--space-2);
-  font-size: var(--type-meta);
-  color: hsl(var(--text-muted));
 }
 
-.legend-item strong {
-  display: block;
+.preview-legend strong {
   color: hsl(var(--neutral-light));
   font-weight: 700;
-}
-
-.legend-dot {
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 999px;
-  margin-top: 0.35rem;
-  flex: none;
-}
-
-.dot-tag { background: hsl(var(--aer)); }
-.dot-exclude { background: hsl(var(--danger)); }
-.dot-criterion { background: hsl(var(--lux)); }
-.dot-sort { background: hsl(var(--link)); }
-
-.tag-sample {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-radius: calc(var(--radius-m) - var(--space-2));
-  background: var(--fill-track);
-  box-shadow: var(--sunk);
-}
-
-.tag-sample-name {
-  font-size: var(--type-control-l);
-  font-weight: 700;
-  color: hsl(var(--link));
-}
-
-.tag-sample-tools {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.tag-tool-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-s);
-  height: var(--size-s);
-  border-radius: 999px;
-  background: var(--fill-tonal);
-  color: hsl(var(--neutral-light));
-  font-size: var(--type-control-m);
 }
 
 .tools-legend {
@@ -205,8 +111,6 @@ defineProps<{ kind: 'anatomy' | 'tag-tools' }>()
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--type-meta);
-  color: hsl(var(--text-muted));
 }
 
 .tool-desc strong {

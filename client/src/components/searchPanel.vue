@@ -36,7 +36,19 @@ import TagWiki from '@/components/tagWiki.vue'
 // field moves into the pill at `inputTarget`); otherwise a box of its own,
 // as in the header's search popout.
 
-const props = defineProps<{ column?: boolean; mobile?: boolean; inputTarget?: string }>()
+export interface SearchPanelPreview {
+  scopeLabel?: string
+  scopeKind?: ScopeKind
+  input?: string
+  terms?: string[]
+  criteria?: Criterion[]
+  order?: string
+  ratings?: SearchRating[]
+  /** Hide the middle suggestions/results region for compact previews. */
+  hideRegion?: boolean
+}
+
+const props = defineProps<{ column?: boolean; mobile?: boolean; inputTarget?: string; preview?: SearchPanelPreview }>()
 const emit = defineEmits<{ search: [] }>()
 
 const route = useRoute()
@@ -76,11 +88,21 @@ const scopes = computed<Scope[]>(() => {
   }
   return list
 })
-const scope = computed<Scope>(() => scopes.value.find((item) => item.id === scopeId.value) ?? {
-  id: scopeId.value,
-  label: scopeId.value === everywhereId ? 'All boards' : scopeId.value === favoritesScope ? 'Favorites' : albumOfScope(scopeId.value) ? 'Album' : resolveBoard(scopeId.value)?.label ?? 'Search',
-  kind: kindOf(scopeId.value),
-  group: 'board'
+const scope = computed<Scope>(() => {
+  if (props.preview) {
+    return {
+      id: scopeId.value || 'preview',
+      label: props.preview.scopeLabel ?? 'Danbooru',
+      kind: props.preview.scopeKind ?? 'danbooru2',
+      group: 'board'
+    }
+  }
+  return scopes.value.find((item) => item.id === scopeId.value) ?? {
+    id: scopeId.value,
+    label: scopeId.value === everywhereId ? 'All boards' : scopeId.value === favoritesScope ? 'Favorites' : albumOfScope(scopeId.value) ? 'Album' : resolveBoard(scopeId.value)?.label ?? 'Search',
+    kind: kindOf(scopeId.value),
+    group: 'board'
+  }
 })
 const inFavorites = computed(() => scope.value.kind === 'favorites')
 /** Favorites or an album: posts Tanaka keeps, searched by Tanaka itself. */
@@ -223,6 +245,7 @@ let suggestTimer: ReturnType<typeof setTimeout> | undefined
 let suggestAbort: AbortController | undefined
 
 watch([typedName, scopeId], ([name]) => {
+  if (props.preview) return
   clearTimeout(suggestTimer)
   suggestAbort?.abort()
   suggestions.value = []
@@ -292,6 +315,7 @@ const resultGroups = computed(() => (['character', 'copyright', 'artist', 'gener
 
 let countsFor = ''
 watch(() => [countBoard.value?.key, resultGroups.value.flatMap((group) => group.tags.map((tag) => tag.name))] as const, async ([key, names]) => {
+  if (props.preview) return
   const board = countBoard.value
   if (!board?.tagCounts || !key) return
   const missing = names.filter((name) => !boardCounts.value.has(name))
@@ -676,10 +700,12 @@ const live = computed(() => route.name === 'posts' || route.name === 'favorites'
 let held = false
 function holdChange() { held = true }
 function runLive() {
+  if (props.preview) return
   if (live.value && stale.value) run(false, true)
 }
 
 function submit() {
+  if (props.preview) return
   const chosen = options.value[active.value]
   if (mode.value === 'history' && chosen) return useHistory(chosen as SavedSearch)
   if (mode.value === 'history' && input.value.trim()) historyOpen.value = false
@@ -796,7 +822,7 @@ function termKeydown(event: KeyboardEvent, term: string) {
 
 useShortcuts({
   'search-exclude': {
-    when: () => document.activeElement?.parentElement === termList.value && document.activeElement?.classList.contains('sp-term') === true,
+    when: () => !props.preview && document.activeElement?.parentElement === termList.value && document.activeElement?.classList.contains('sp-term') === true,
     run: () => {
       const term = terms.value[termFocus.value]
       if (!term) return
@@ -931,7 +957,21 @@ const foot = ref<HTMLElement>()
 
 // The panel follows the search the page shows. Elsewhere (a post, Recents)
 // it keeps what it had.
-watch(() => [route.name, route.query.board, route.query.tags, route.query.rating, route.query.sort] as const, () => {
+watch(() => [route.name, route.query.board, route.query.tags, route.query.rating, route.query.sort, props.preview] as const, () => {
+  if (props.preview) {
+    const draft: Draft = {
+      scope: 'preview',
+      terms: props.preview.terms ?? [],
+      criteria: props.preview.criteria ?? [],
+      order: props.preview.order ?? '',
+      favoriteSort: 'newest',
+      ratings: props.preview.ratings ?? [...allRatings]
+    }
+    populate(draft)
+    input.value = props.preview.input ?? ''
+    appliedKey.value = draftKey(draft)
+    return
+  }
   const draft = routeDraft()
   // Elsewhere what the panel holds when it opens counts as sent, so a
   // change pulses until the search runs.
@@ -950,7 +990,7 @@ watch(() => draftKey(current.value), () => {
 
 // Recents' "Edit search" fills the panel the header or the sheet shows.
 watch(() => uiState.searchDraft, (draft) => {
-  if (!draft || props.column) return
+  if (props.preview || !draft || props.column) return
   uiState.searchDraft = null
   populate(boardDraft({ ...draft }))
   void nextTick(() => field.value?.focus())
@@ -962,7 +1002,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 <template>
   <form
     class="sp tag-search"
-    :class="{ 'sp-column': column, 'sp-mobile': mobile, 'sp-box': !column && !mobile, 'sp-history': mode === 'history', [`sp-tab-${tab}`]: mobile }"
+    :class="{ 'sp-column': column, 'sp-mobile': mobile, 'sp-box': !column && !mobile && !preview, 'sp-preview': Boolean(preview), 'sp-history': mode === 'history', [`sp-tab-${tab}`]: mobile }"
     role="search"
     @submit.prevent="submit"
   >
@@ -1009,7 +1049,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             class="tag-input on-light"
             :class="{ 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip, 'tag-input-dock': inputTarget }"
             data-near
-            style="view-transition-name: sp-field"
+            :style="preview ? undefined : 'view-transition-name: sp-field'"
           >
             <button
               class="button button-quiet button-icon exclude-toggle"
@@ -1134,7 +1174,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </button>
       </div>
 
-      <section v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="heading" style="view-transition-name: sp-list">
+      <section v-if="!preview?.hideRegion" v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="heading" :style="preview ? undefined : 'view-transition-name: sp-list'">
         <div ref="list" class="sp-scroll" :class="{ 'sp-scroll-below': fieldBelow }">
           <p v-if="entries.length" class="sp-heading tag-category-title" aria-hidden="true">{{ heading }}</p>
           <ul :id="`${id}-list`" class="sp-rows" role="listbox" :aria-label="heading">
@@ -1391,6 +1431,12 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   box-sizing: border-box;
   /* The popout's own padding surrounds it. */
   height: min(42rem, calc(100dvh - var(--header-bottom) - 4.5rem));
+  text-align: start;
+}
+
+.sp-preview {
+  box-sizing: border-box;
+  height: auto;
   text-align: start;
 }
 

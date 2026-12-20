@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { revealBlurred } from '@/modules/preferences'
+import type { SearchRating } from '@/modules/searchQuery'
 import HelpKey from '@/components/help/helpKey.vue'
+import RatingStrip from '@/components/ratingStrip.vue'
 
-// Interactive mini playground so users can test how rating blur + temporary
-// peek (hover / press / B) behave without jumping into a live grid.
+// Interactive playground using the real RatingStrip (bound to local demo state
+// so experimenting here never alters the user's actual preferences).
+const demoBlurred = ref<SearchRating[]>(['questionable', 'explicit'])
 const hovering = ref(false)
 const localPeek = ref(false)
 
-const unblurred = computed(() => revealBlurred.value || hovering.value || localPeek.value)
+const sampleIsBlurred = computed(() => demoBlurred.value.includes('questionable'))
+const unblurred = computed(() => !sampleIsBlurred.value || revealBlurred.value || hovering.value || localPeek.value)
 const statusText = computed(() => {
+  if (!sampleIsBlurred.value) return 'Questionable is shown. Toggle it in the strip below to blur this sample.'
   if (revealBlurred.value) return 'Unblurred globally. Press the reveal key again to re-blur.'
   if (localPeek.value) return 'Peeking. Tap again to blur.'
   if (hovering.value) return 'Peeking on hover.'
-  return 'Blurred. Hover, tap, or press the reveal key to peek.'
+  return 'Sample rated Questionable. Hover, tap, or press the reveal key to peek.'
 })
 </script>
 
@@ -31,14 +36,24 @@ const statusText = computed(() => {
         <img src="@/assets/logo.svg" alt="" class="blur-logo">
         <span class="blur-label">Tanaka is not peeking!</span>
       </div>
-      <span v-if="!unblurred" class="blur-badge" aria-hidden="true">Blurred preview</span>
+      <span v-if="!unblurred" class="blur-badge" aria-hidden="true">Questionable · blurred</span>
     </button>
+
     <div class="blur-copy">
       <p class="blur-status">{{ statusText }}</p>
+      <div class="blur-strip">
+        <RatingStrip
+          v-model="demoBlurred"
+          kind="blur"
+          :revealed="revealBlurred"
+          :note="revealBlurred && demoBlurred.length ? 'Showing everything for now' : undefined"
+        />
+      </div>
       <div class="blur-actions">
         <button
           type="button"
           class="button button-m"
+          :disabled="!demoBlurred.length"
           :aria-pressed="revealBlurred"
           @click="revealBlurred = !revealBlurred"
         >
@@ -53,7 +68,7 @@ const statusText = computed(() => {
 <style scoped>
 .blur-playground {
   display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr);
+  grid-template-columns: 11.5rem minmax(0, 1fr);
   align-items: center;
   gap: var(--space-4);
 }
@@ -119,6 +134,10 @@ const statusText = computed(() => {
   margin: 0;
   font-size: var(--type-meta);
   color: hsl(var(--text-muted));
+}
+
+.blur-strip {
+  max-width: 18rem;
 }
 
 .blur-actions {
