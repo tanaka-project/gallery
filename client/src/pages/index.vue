@@ -479,8 +479,8 @@ onDeactivated(sealSearch)
     </div>
     <aside v-if="showIntro" class="guest-intro popover glass-rim" aria-label="Browsing as a guest">
       <div>
-        <strong>Danbooru as a guest</strong>
-        <span>General only · <RouterLink :to="settingsLink('content')">Rating settings</RouterLink></span>
+        <strong>General by default</strong>
+        <span><RouterLink :to="settingsLink('content')">Change ratings</RouterLink> anytime.</span>
       </div>
       <button type="button" class="button button-m button-quiet" @click="dismissedIntro = true">Got it</button>
     </aside>
