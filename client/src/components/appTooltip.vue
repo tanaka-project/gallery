@@ -3,6 +3,8 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } fr
 import { useEventListener, useMutationObserver, useResizeObserver } from '@vueuse/core'
 import { activeIds, keyCaps, shortcut } from '@/modules/shortcuts'
 import { controls } from '@/modules/controls'
+import { reduceMotion } from '@/modules/interfaceSettings'
+import { popoverLeave } from '@/modules/motion'
 
 // One top-layer popover, including for controls inside dialogs and scrolling panels.
 const id = useId()
@@ -13,6 +15,7 @@ const action = ref('')
 const keys = computed(() => controls.value.hints && (action.value === 'close' || activeIds.value.has(action.value))
   ? shortcut(action.value).keys : [])
 let timer: ReturnType<typeof setTimeout>
+let lastHiddenAt = -Infinity
 
 function hide() {
   clearTimeout(timer)
@@ -23,7 +26,12 @@ function hide() {
     else el.removeAttribute('aria-describedby')
   }
   anchor.value = undefined
-  tip.value?.hidePopover?.()
+  const box = tip.value
+  if (box?.matches?.(':popover-open')) {
+    popoverLeave(box, reduceMotion() ? { opacity: 0 } : { opacity: 0, scale: 0.97 })
+    lastHiddenAt = performance.now()
+  }
+  box?.hidePopover?.()
 }
 
 function place() {
@@ -33,11 +41,13 @@ function place() {
   if (!box.matches(':popover-open')) return
   const rect = el.getBoundingClientRect()
   const { width, height } = box.getBoundingClientRect()
+  const above = rect.top >= height + 12
   const x = rect.left + (rect.width - width) / 2
-  const y = rect.top >= height + 12 ? rect.top - height - 8 : rect.bottom + 8
+  const y = above ? rect.top - height - 8 : rect.bottom + 8
   const left = Math.round(Math.max(4, Math.min(x, innerWidth - width - 4)))
   const top = Math.round(Math.max(4, Math.min(y, innerHeight - height - 4)))
   box.style.transform = `translate(${left}px, ${top}px)`
+  box.style.setProperty('--tip-dy', above ? '4px' : '-4px')
 }
 
 useResizeObserver(anchor, place)
@@ -85,7 +95,9 @@ useEventListener(window, 'pointerover', event => {
   const el = target(event.target)
   if (event.pointerType !== 'mouse' || !el || el === target(event.relatedTarget)) return
   hide()
-  timer = setTimeout(() => show(el), 350)
+  const delay = performance.now() - lastHiddenAt < 400 ? 0 : 350
+  if (delay === 0) show(el)
+  else timer = setTimeout(() => show(el), delay)
 }, true)
 useEventListener(window, 'pointerout', event => {
   if (event.pointerType === 'mouse' && target(event.target) !== target(event.relatedTarget)) hide()
@@ -121,7 +133,7 @@ onBeforeUnmount(hide)
 </script>
 
 <template>
-  <div :id="id" ref="tip" popover="manual" role="tooltip" class="app-tooltip">
+  <div :id="id" ref="tip" popover="manual" role="tooltip" class="app-tooltip glass-rim">
     <span v-if="label">{{ label }}</span>
     <span v-for="(key, index) in keys" :key="key" class="binding">
       <span v-if="index" class="or">or</span>
@@ -152,10 +164,16 @@ onBeforeUnmount(hide)
   max-width: min(28rem, calc(100vw - 8px));
   box-sizing: border-box;
   overflow-wrap: anywhere;
+  text-wrap: balance;
   text-align: center;
   pointer-events: none;
   opacity: 0;
-  transition: opacity var(--dur-snap) var(--ease-out-soft), display var(--dur-snap) allow-discrete, overlay var(--dur-snap) allow-discrete;
+  translate: 0 var(--tip-dy, 4px);
+  scale: 0.97;
+  transition:
+    opacity var(--dur-snap) var(--ease-out-soft),
+    translate var(--dur-snap) var(--ease-out-soft),
+    scale var(--dur-snap) var(--ease-out-soft);
 }
 
 .app-tooltip:popover-open {
@@ -165,11 +183,33 @@ onBeforeUnmount(hide)
   flex-wrap: wrap;
   gap: var(--space-2);
   opacity: 1;
+  translate: 0 0;
+  scale: 1;
 }
 
 @starting-style {
   .app-tooltip:popover-open {
     opacity: 0;
+    translate: 0 var(--tip-dy, 4px);
+    scale: 0.97;
+  }
+}
+
+:global(html.reduce-motion) .app-tooltip {
+  translate: 0 0;
+  scale: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-tooltip {
+    translate: 0 0;
+    scale: 1;
+  }
+  @starting-style {
+    .app-tooltip:popover-open {
+      translate: 0 0;
+      scale: 1;
+    }
   }
 }
 
@@ -177,6 +217,7 @@ onBeforeUnmount(hide)
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  white-space: nowrap;
 }
 .or { opacity: 0.7; margin-right: 0.2rem; }
 </style>
