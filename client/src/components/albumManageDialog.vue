@@ -437,8 +437,11 @@ function backdropClick(event: MouseEvent) {
                 {{ copiedKey === 'share' ? 'Copied' : 'Copy link' }}
               </button>
               <a class="button button-m" :href="shareLink">Open</a>
-              <button type="button" class="button button-m button-quiet" :aria-expanded="preview === album.shareToken"
-                :disabled="!!blocked || !!busy" @click="togglePreview(album.shareToken!)">Preview</button>
+              <button type="button" class="trigger" :aria-expanded="preview === album.shareToken"
+                :disabled="!!blocked || !!busy" @click="togglePreview(album.shareToken!)">
+                Preview
+                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </button>
               <button
                 type="button"
                 class="button button-quiet button-m button-danger"
@@ -505,7 +508,7 @@ function backdropClick(event: MouseEvent) {
           <ul v-else-if="invites.length" class="list" data-spotlight aria-label="Active invites">
             <li v-for="invite in invites" :key="invite.id" class="list-row access-row invite-row">
               <div class="row-text">
-                <button type="button" class="button button-quiet button-s invite-preview"
+                <button type="button" class="trigger trigger-s invite-preview"
                   :aria-expanded="preview === invite.token" :disabled="!!blocked || !!busy"
                   @click="togglePreview(invite.token)">
                   Preview
@@ -822,7 +825,8 @@ function backdropClick(event: MouseEvent) {
   gap: var(--space-2);
 }
 
-@container (max-width: 19.5rem) {
+@container (max-width: 22rem) {
+  .share-actions .trigger { justify-content: center; }
   .row.share-actions { display: grid; grid-template-columns: 1fr 1fr; }
 }
 
@@ -859,7 +863,7 @@ function backdropClick(event: MouseEvent) {
 }
 
 .invite-row { flex-wrap: wrap; row-gap: var(--space-1); padding-block: var(--space-2); }
-.invite-preview { justify-self: start; margin-inline-start: calc(-1 * var(--inset-s)); }
+.invite-preview { justify-self: start; margin-bottom: var(--space-1); }
 .invite-row > .row { gap: var(--space-1); }
 .invite-row > .link-preview { flex: 1 0 100%; }
 
