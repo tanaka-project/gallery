@@ -19,22 +19,33 @@ function bury() {
 }
 
 function rescue() {
-  if (stage.value === 3) return
+  if (stage.value >= 3) return
   clearTimeout(timer)
   stage.value++
   if (stage.value === 3) {
     message.value = lines[rescues % lines.length]!
     rescues++
-    timer = window.setTimeout(() => {
-      bury()
-      if (rescues % 5 === 0) {
-        message.value = 'DO NOT DISTURB'
-        timer = window.setTimeout(bury, 4000)
-      }
-    }, 3500)
+    timer = window.setTimeout(startle, 3500)
   } else {
     message.value = stage.value === 1 ? '…?' : 'Mmph!'
     timer = window.setTimeout(bury, 8000)
+  }
+}
+
+function startle() {
+  stage.value = 4
+  message.value = ''
+  timer = window.setTimeout(() => {
+    stage.value = 5
+    timer = window.setTimeout(finishRescue, 260)
+  }, 420)
+}
+
+function finishRescue() {
+  bury()
+  if (rescues % 5 === 0) {
+    message.value = 'DO NOT DISTURB'
+    timer = window.setTimeout(bury, 4000)
   }
 }
 
@@ -48,17 +59,6 @@ onUnmounted(() => clearTimeout(timer))
       <svg width="216" height="298" overflow="hidden">
         <g class="girl" stroke-linejoin="round" stroke-linecap="round">
           <g fill="#ffe1ce" stroke="#985c5b" stroke-width="1.5">
-            <!-- Straight supporting leg and kicked-up heel -->
-            <path d="M83 171L104 177L99 254H86Z"/>
-            <path d="M112 175L136 165L129 203L170 185L177 201L130 226Q117 231 115 214Z"/>
-            <g fill="#faf7f4">
-              <path d="M85 210H102L99 255H86Z"/>
-              <path d="M139 199L170 184L178 201L146 218Z"/>
-            </g>
-            <path stroke="#b65564" stroke-width="3" d="M87 215H100M144 199L150 213"/>
-            <path fill="#f3eded" d="M86 250L99 253L101 268H69Q67 257 86 250ZM167 186L178 173Q193 172 184 209L174 207Z"/>
-            <path fill="none" stroke="#9e4251" stroke-width="4" d="M71 267H100M81 255L89 262M183 207L187 183M172 193L181 188"/>
-            <path fill="#344677" stroke="#273354" d="M79 151L133 146L138 172Q119 171 110 188L101 189Q93 179 78 177Z"/>
             <g class="arm">
               <path d="M71 111L52 45L40 34Q37 29 44 31L51 34L43 23Q43 18 48 22L57 31L59 21Q63 16 64 25L63 43L87 98Z"/>
               <path fill="#f9f6f2" stroke="#414466" d="M83 92L64 102L73 125L94 111Z"/>
@@ -88,6 +88,11 @@ onUnmounted(() => clearTimeout(timer))
               <path stroke="white" stroke-width="3" d="M93 75H94M119 75H120"/>
               <path fill="#dc7476" stroke="#763740" d="M101 87H115Q109 104 101 87Z"/>
             </g>
+            <g v-else-if="stage >= 4" fill="white" stroke="#492c37" stroke-width="2.5">
+              <circle cx="95" cy="79" r="6"/>
+              <circle cx="121" cy="79" r="6"/>
+              <path d="M104 90H112"/>
+            </g>
             <path v-else fill="#ac554b" stroke="#613239" stroke-width="2.6" d="M87 75H101Q96 88 90 75M115 75H129Q122 88 117 75"/>
             <path v-if="stage < 2" fill="#e1e9fa" d="M99 37Q111 29 123 37L117 37Q113 40 109 37Z"/>
           </g>
@@ -99,7 +104,7 @@ onUnmounted(() => clearTimeout(timer))
         <circle cx="174" cy="257" r="7"/><circle cx="188" cy="231" r="3"/>
       </g>
     </svg>
-    <button type="button" aria-label="Dig Tanaka out of the snow" :aria-disabled="stage === 3" @click="rescue" />
+    <button type="button" aria-label="Dig Tanaka out of the snow" :aria-disabled="stage >= 3" @click="rescue" />
     <span role="status">{{ message }}</span>
   </div>
 </template>
@@ -111,11 +116,6 @@ onUnmounted(() => clearTimeout(timer))
   left: calc(50% + min(34vw, 34%));
   transform: translateX(-50%);
   top: 0;
-  opacity: .48;
-}
-
-.rescue:not([data-stage="0"]), .rescue:has(:focus-visible) {
-  opacity: 1;
 }
 
 .rescue > svg {
@@ -135,12 +135,19 @@ onUnmounted(() => clearTimeout(timer))
   transform: translateY(208px);
 }
 
-[data-stage="3"] .girl {
-  transform: translateY(24px);
+[data-stage="3"] .girl,
+[data-stage="4"] .girl {
+  transform: translateY(155px);
 }
 
-[data-stage="3"] .arm {
+[data-stage="3"] .arm,
+[data-stage="4"] .arm,
+[data-stage="5"] .arm {
   visibility: visible;
+}
+
+[data-stage="5"] .arm {
+  transform: rotate(-95deg);
 }
 
 button {
@@ -180,8 +187,8 @@ span:not(:empty) {
 }
 
 [data-stage="3"] span {
-  bottom: 60%;
-  right: 79%;
+  bottom: 34%;
+  right: 90%;
 }
 
 .spray {
@@ -193,7 +200,9 @@ span:not(:empty) {
     .girl { transition: transform .42s ease-in; }
     [data-stage="1"] .head { animation: wiggle .55s ease-out; }
     [data-stage="2"] .girl { transition-timing-function: ease-out; }
-    [data-stage="3"] .girl { transition: transform .64s cubic-bezier(.15,.83,.3,1.32); }
+    [data-stage="3"] .girl { transition: transform .52s cubic-bezier(.2,.75,.3,1); }
+    [data-stage="5"] .girl { transition: transform .24s cubic-bezier(.65,-.12,.95,.45); }
+    [data-stage="5"] .arm { transition: transform .2s ease-in; }
     [data-stage="3"] .spray { animation: burst .65s ease-out; }
     [data-stage="3"] .arm { animation: wave .45s .5s ease-in-out 3; }
   }
