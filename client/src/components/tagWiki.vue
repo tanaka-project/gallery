@@ -396,7 +396,6 @@ defineExpose({ show, showTitle })
   font-weight: 800;
   line-height: 1.2;
   overflow-wrap: anywhere;
-  cursor: text;
   -webkit-user-select: text;
   user-select: text;
 }
@@ -412,7 +411,6 @@ defineExpose({ show, showTitle })
   margin: 0 0 0.75rem;
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
-  cursor: text;
   -webkit-user-select: text;
   user-select: text;
 }

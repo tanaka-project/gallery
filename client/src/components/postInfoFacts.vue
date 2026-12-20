@@ -178,7 +178,7 @@ html.reduce-motion .facts-detail, html.reduce-motion .facts-card, html.reduce-mo
 }
 .facts-source:is(:hover, :focus-visible) .facts-source-text { text-decoration: underline; }
 /* Right-to-left puts the ellipsis at the start; bdi keeps the domain itself in order. */
-.facts-source-text { min-width: 0; overflow: hidden; direction: rtl; text-overflow: ellipsis; white-space: nowrap; }
+.facts-source-text { min-width: 0; overflow: hidden; direction: rtl; text-overflow: ellipsis; white-space: nowrap; -webkit-user-select: text; user-select: text; }
 .facts-row dd.fact-source { min-width: 0; }
 .facts-detail.is-flat, .facts-detail.is-flat .facts-card { transition: none; }
 .facts-detail.is-flat .facts-card { padding-block-start: 0.5rem; }

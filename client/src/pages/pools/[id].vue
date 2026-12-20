@@ -167,7 +167,7 @@ useAppearanceControl(() => Boolean(pool.value))
 </template>
 
 <style scoped>
-.page-title-row h1 { overflow-wrap: anywhere; min-width: 0; }
+.page-title-row h1 { overflow-wrap: anywhere; min-width: 0; -webkit-user-select: text; user-select: text; }
 .pool-summary {
   display: grid;
   grid-template-columns: clamp(10rem, 22vw, 16rem) minmax(0, 1fr);

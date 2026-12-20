@@ -142,9 +142,11 @@ One family, Sora (variable, 400–800). Nine roles:
   already says it is off.
 - **R** `body` defaults to `user-select: none` and `cursor: default` so UI
   controls, labels, summaries and chrome never show the text cursor. Links
-  (`a[href]`) keep `cursor: pointer`, and editable fields, code, `.dtext`,
-  notes, wiki titles/aliases, comment authors and error notices opt back into
-  `user-select: text` and `cursor: text`.
+  (`a[href]`) keep `cursor: pointer`, editable fields, code, `.dtext`, notes
+  and error notices opt back into `user-select: text` and `cursor: text`, and
+  copyable names (tags, board/post IDs, source domains, album/pool titles,
+  wiki titles/aliases, comment authors) allow `user-select: text` without
+  changing the cursor.
 
 ### Sizes
 

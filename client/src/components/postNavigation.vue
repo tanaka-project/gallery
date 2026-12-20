@@ -132,6 +132,8 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
   font-weight: 700;
   color: hsl(var(--neutral-light));
   text-decoration: none;
+  -webkit-user-select: text;
+  user-select: text;
 }
 a.nav-title:hover { text-decoration: underline; }
 .nav-position { margin: 0; font-size: var(--type-meta); color: hsl(var(--neutral-light) / 65%); font-variant-numeric: tabular-nums; }

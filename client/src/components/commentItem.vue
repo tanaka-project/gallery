@@ -131,7 +131,7 @@ const score = computed(() => comment.value.score ?? 0)
 <style scoped>
 .comment { font-size: var(--type-body); line-height: 1.55; overflow-wrap: anywhere; }
 .comment-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-2); margin-block-end: 0.1rem; }
-.comment-author { font-weight: 700; color: #fff; cursor: text; -webkit-user-select: text; user-select: text; }
+.comment-author { font-weight: 700; color: #fff; -webkit-user-select: text; user-select: text; }
 /* Danbooru's level colours, in the app's tag colours. */
 .comment-author.level-gold { color: var(--tag-meta); }
 .comment-author.level-platinum { color: hsl(var(--text-muted)); }
