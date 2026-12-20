@@ -247,9 +247,14 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	if !bytes.Equal(before, after) {
 		t.Fatalf("undo changed history: %s vs %s", before, after)
 	}
-	// Clear includes history older than the 100 displayed posts.
+	// Clear includes history older than the 100 displayed posts; alternating
+	// sources also creates distinct visits for timeline pagination below.
 	for i := 1; i <= 100; i++ {
-		call(first, "POST", activityPath, fmt.Sprintf(`{"kind":"post","board":"testbooru.donmai.us","postId":%d}`, i), http.StatusOK)
+		source := "direct"
+		if i%2 == 0 {
+			source = "favorites"
+		}
+		call(first, "POST", activityPath, fmt.Sprintf(`{"kind":"post","board":"testbooru.donmai.us","postId":%d,"source":%q}`, i, source), http.StatusOK)
 	}
 	cleared := call(first, "POST", remove, `{"clear":"post"}`, http.StatusOK)
 	if cleared["count"] != float64(102) {
