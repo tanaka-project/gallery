@@ -178,7 +178,7 @@ function chooseScope(item: Scope) {
   if (item.id === scopeId.value) return
   const before = scope.value
   void morph(() => {
-    // Favorites show every rating by default, boards General and Sensitive;
+    // Favorites show every rating by default, boards use the device default;
     // a choice of the user's own stays.
     if (isSavedKind(item.kind) && !isSavedKind(before.kind) && sameRatings(ratings.value, defaultRatings.value)) ratings.value = [...allRatings]
     if (!isSavedKind(item.kind) && isSavedKind(before.kind) && sameRatings(ratings.value, allRatings)) ratings.value = [...defaultRatings.value]

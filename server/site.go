@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -71,7 +73,8 @@ func siteHandler(api http.Handler, hosts []string, assets http.FileSystem) http.
 				return
 			}
 		}
-		if path.Ext(name) != "" || !strings.Contains(r.Header.Get("Accept"), "text/html") {
+		title, description := albumPreview(name)
+		if path.Ext(name) != "" || (title == "" && !strings.Contains(r.Header.Get("Accept"), "text/html")) {
 			http.NotFound(w, r)
 			return
 		}
@@ -82,6 +85,46 @@ func siteHandler(api http.Handler, hosts []string, assets http.FileSystem) http.
 		}
 		defer index.Close()
 		w.Header().Set("Cache-Control", "no-cache")
+		if title != "" {
+			// Crawlers may send */*. Never fetch the album or echo the URL into metadata.
+			w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+			w.Header().Set("Referrer-Policy", "strict-origin")
+			html, err := io.ReadAll(index)
+			if err != nil {
+				http.Error(w, "Could not load Tanaka.", 500)
+				return
+			}
+			html = replaceMeta(html, `property="og:title"`, title)
+			html = replaceMeta(html, `property="og:description"`, description)
+			html = replaceMeta(html, `name="description"`, description)
+			http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(html))
+			return
+		}
 		http.ServeContent(w, r, "index.html", time.Time{}, index)
 	})
+}
+
+// Only fixed copy is allowed here, even for nonexistent or revoked links.
+func albumPreview(name string) (string, string) {
+	switch path.Dir(name) {
+	case "/albums/shared":
+		return "Shared album on Tanaka", "Open Tanaka to browse the pictures in this album."
+	case "/albums/invite":
+		return "Album invitation on Tanaka", "Review the invitation and decide whether to join this album."
+	}
+	return "", ""
+}
+
+func replaceMeta(html []byte, attribute, value string) []byte {
+	prefix := []byte("<meta " + attribute + ` content="`)
+	start := bytes.Index(html, prefix)
+	if start < 0 {
+		return html
+	}
+	start += len(prefix)
+	end := bytes.IndexByte(html[start:], '"')
+	if end < 0 {
+		return html
+	}
+	return append(append(html[:start:start], value...), html[start+end:]...)
 }

@@ -1,5 +1,19 @@
 # Gallery
 
+## First visit
+
+With empty storage, a guest opens Danbooru with rating:g. The gallery
+checks returned ratings before adding single-board Danbooru results to
+the grid. Explicit rating metatags take precedence. Board ratings are
+labels provided by the source. Moebooru combines General and Sensitive.
+Existing preferences, explicit links, albums and direct post links do not
+inherit a new restriction. The guest notice on the plain General-only
+Danbooru home page links to Content & filters and remembers dismissal.
+
+Check with a clean profile and mixed g/s/q/e fixtures, dismiss the notice,
+reload, and compare with a saved General + Sensitive preference. Check
+the narrow layout and return from Preferences with the mobile pill.
+
 ## Masonry, pagination, and preserving position
 
 The virtualized masonry layout saves the visible post ID and

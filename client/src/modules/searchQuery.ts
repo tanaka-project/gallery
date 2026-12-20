@@ -21,8 +21,8 @@ export const ratingOptions = [
 
 export type SearchRating = typeof ratingOptions[number]['value']
 
-/** General and Sensitive, as Safebooru shows: the ratings until the user picks others. */
-export const boardRatings: SearchRating[] = ['safe', 'sensitive']
+/** New devices start with General. Existing saved choices take precedence. */
+export const boardRatings: SearchRating[] = ['safe']
 
 /**
  * The user's ratings for a board search whose URL names none (Content &

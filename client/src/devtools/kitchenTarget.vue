@@ -340,7 +340,7 @@ const sort = ref<'newest' | 'oldest' | 'score'>('newest')
   width: 4.5rem;
   height: 4.5rem;
   border-radius: var(--radius-s);
-  background: center / cover url('@/assets/tanaka.webp');
+  background: center / cover url('@/assets/twilight.svg');
 }
 
 .t-picture-plain {

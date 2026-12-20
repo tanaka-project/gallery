@@ -225,8 +225,8 @@ deep Moebooru pagination.
 
 A board search whose URL names no `rating` searches the user's default
 ratings (`defaultRatings` in `client/src/modules/searchQuery.ts`). Content &
-filters sets them on this device: General and Sensitive at first, as Safebooru
-shows, any fixed choice, or with Remember on the ratings of the last board
+filters sets them on this device: General alone on a fresh device, any saved
+choice, or with Remember on the ratings of the last board
 search. The default is left out of the URL, so the gallery link, a tag's link
 and Home keep the user's ratings, and a shared link shows its reader theirs.
 Every other choice is written out, all four included. Pins and recent searches
@@ -284,7 +284,7 @@ of scope until a separate, verified alias list exists. Ratings are stored as
 the board gave them: `g`, `s`, `q`, `e`, and `gs` for a Moebooru `s`, which
 matches both General and Sensitive, as in board search. An absent `rating`
 on Favorites allows every rating, unlike board search. Leaving a board scope
-for Favorites turns the board default (General and Sensitive) into all, and
+for Favorites turns the device’s board default into all, and
 back. Danbooru meta tags are stored apart. They match searches but stay out
 of the common tags. A post's tags count as an artist, character or copyright
 when any matching post's board said so. Moebooru posts read through Tanaka

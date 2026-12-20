@@ -13,7 +13,7 @@ meta:
 <script setup lang="ts">
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, inject, nextTick, onDeactivated, ref, shallowRef, watch } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
 import { accountHint, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
@@ -24,6 +24,8 @@ import { galleryResults, rememberPostCategories } from '@/modules/galleryResults
 import { usePinnedSearch } from '@/modules/pinnedSearch'
 import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition, useAppearanceControl } from '@/modules/galleryLayout'
 import { boardSearch, rememberRatings, searchOrder } from '@/modules/searchQuery'
+import { useAuthStore } from '@/stores/auth'
+import { settingsLink } from '@/modules/settingsNavigation'
 import { useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
 
@@ -64,6 +66,11 @@ watch(() => route.name === 'posts' && search.value.filters.ratings, (ratings) =>
 const tags = computed(() => search.value.terms)
 const filters = computed(() => search.value.filters)
 const activitySearch = computed(() => savedSearch(route.query))
+const auth = useAuthStore()
+const dismissedIntro = useLocalStorage('tanaka-gallery-intro-dismissed', false)
+const showIntro = computed(() => !dismissedIntro.value && auth.loaded && !auth.user &&
+  board.value?.key === 'danbooru.donmai.us' && !Object.keys(route.query).length &&
+  filters.value.ratings?.join() === 'safe')
 const requestedPage = computed(() => {
   const value = Number(route.query.page)
   return Number.isSafeInteger(value) && value > 0 ? value : 1
@@ -200,8 +207,12 @@ async function load(direction: Direction, attempt = 0, background = false) {
       if (ticket !== generation) return
     }
 
+    const checkRatings = selected.family === 'danbooru2' && !selected.aggregate &&
+      !query.some(term => /^-?rating:/i.test(term)) ? options.ratings : undefined
     const collect = (posts: typeof results, at: number) => posts.flatMap((post) => {
       const key = postKey(post)
+      // A board may ignore the rating term. Keep mismatches out of the grid and viewer.
+      if (checkRatings && !checkRatings.includes(post.rating)) return []
       if (seen.has(key)) return []
       seen.add(key)
       return [{ post, page: at }]
@@ -384,6 +395,12 @@ onDeactivated(sealSearch)
       <SearchPanel column />
     </aside>
     <div class="gallery-results">
+      <aside v-if="showIntro" class="notice guest-intro" aria-label="Browsing as a guest">
+        <span>Browse Danbooru without an account. Only posts marked General are shown.
+          <RouterLink :to="settingsLink('content')">Rating settings</RouterLink>
+        </span>
+        <button type="button" class="button button-m button-quiet" @click="dismissedIntro = true">Got it</button>
+      </aside>
       <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
         Not searched: {{ everywhereFailures.join(', ') }}
       </p>
@@ -484,6 +501,16 @@ onDeactivated(sealSearch)
   overflow: hidden;
   pointer-events: none;
 }
+.guest-intro {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  justify-content: space-between;
+  margin: var(--space-3);
+  font-size: var(--type-meta);
+}
+.guest-intro button { flex-shrink: 0; }
+.guest-intro a { white-space: nowrap; }
 .gallery-feedback {
   display: grid;
   justify-items: center;

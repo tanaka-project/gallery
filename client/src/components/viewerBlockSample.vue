@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { commentaryOpen, factsMode, originalFirst, relationsMode, tagOrder, tagSearchTools, hiddenActions, visibleActions, type InfoBlockId } from '@/modules/postViewer'
 import { tagCategories } from '@/modules/tagCategories'
 import type { Post } from '@/modules/safebooru'
-import sample from '@/assets/tanaka.webp'
+import sample from '@/assets/twilight.svg'
 import actualSize from '@/assets/gallery/actual-size.svg'
 
 defineProps<{ id: InfoBlockId }>()

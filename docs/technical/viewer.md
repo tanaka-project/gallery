@@ -1,5 +1,11 @@
 # Viewer
 
+## Settings samples
+
+Viewer settings and Kitchen use the local twilight.svg landscape. Keep
+the sample square and self-contained so ambient color sampling works
+offline without any board requests.
+
 ## Post previews
 
 Grid tiles and post links in wiki pages, comments, related posts and pins

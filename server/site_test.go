@@ -46,3 +46,23 @@ func TestSiteHandler(t *testing.T) {
 		}
 	}
 }
+
+func TestAlbumPreview(t *testing.T) {
+	html := `<meta name="description" content="Home"><meta property="og:title" content="Home"><meta property="og:description" content="Home"><meta property="og:image" content="https://tanaka.example/card.png">`
+	files := http.FS(fstest.MapFS{"index.html": {Data: []byte(html)}})
+	handler := siteHandler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("preview called the API") }), []string{"tanaka.example"}, files)
+	for route, title := range map[string]string{"shared": "Shared album on Tanaka", "invite": "Album invitation on Tanaka"} {
+		var previous string
+		for _, token := range []string{"secret-one", "secret-two"} {
+			req := httptest.NewRequest("GET", "https://tanaka.example/albums/"+route+"/"+token+"?name=private", nil)
+			req.Header.Set("Accept", "*/*")
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			body := rec.Body.String()
+			if rec.Code != 200 || !strings.Contains(body, title) || strings.Contains(body, "Home") || !strings.Contains(body, "https://tanaka.example/card.png") || strings.Contains(body, token) || strings.Contains(body, "private") || (previous != "" && previous != body) || rec.Header().Get("Referrer-Policy") != "strict-origin" {
+				t.Fatalf("unexpected preview %d %s", rec.Code, body)
+			}
+			previous = body
+		}
+	}
+}

@@ -223,7 +223,7 @@ watch(kitchen.forced, applyForced)
 }
 
 .spec-stage[data-stage='photo'] {
-  background: center / cover url('@/assets/tanaka.webp'), hsl(var(--compl));
+  background: center / cover url('@/assets/twilight.svg'), hsl(var(--compl));
 }
 
 .spec-stage[data-stage='gradient'] {
