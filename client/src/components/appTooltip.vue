@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 import { useEventListener, useMutationObserver, useResizeObserver } from '@vueuse/core'
 import { activeIds, keyCaps, shortcut } from '@/modules/shortcuts'
 import { controls } from '@/modules/controls'
@@ -30,12 +30,14 @@ function place() {
   const el = anchor.value
   const box = tip.value
   if (!el || !box || !el.getClientRects().length) return hide()
+  if (!box.matches(':popover-open')) return
   const rect = el.getBoundingClientRect()
   const { width, height } = box.getBoundingClientRect()
   const x = rect.left + (rect.width - width) / 2
   const y = rect.top >= height + 12 ? rect.top - height - 8 : rect.bottom + 8
-  box.style.left = Math.max(4, Math.min(x, innerWidth - width - 4)) + 'px'
-  box.style.top = Math.max(4, Math.min(y, innerHeight - height - 4)) + 'px'
+  const left = Math.round(Math.max(4, Math.min(x, innerWidth - width - 4)))
+  const top = Math.round(Math.max(4, Math.min(y, innerHeight - height - 4)))
+  box.style.transform = `translate(${left}px, ${top}px)`
 }
 
 useResizeObserver(anchor, place)
@@ -58,7 +60,7 @@ watch(hasContent, visible => {
   if (!visible && anchor.value) hide()
 })
 
-function show(el: HTMLElement, transient = false) {
+async function show(el: HTMLElement, transient = false) {
   hide()
   if (!el.isConnected || !el.dataset.tip || !tip.value?.showPopover) return
   anchor.value = el
@@ -67,6 +69,8 @@ function show(el: HTMLElement, transient = false) {
     anchor.value = undefined
     return
   }
+  await nextTick()
+  if (anchor.value !== el || !el.isConnected || !hasContent.value || !tip.value?.showPopover) return
   el.setAttribute('aria-describedby', [el.getAttribute('aria-describedby'), id].filter(Boolean).join(' '))
   tip.value.showPopover()
   place()
@@ -132,7 +136,7 @@ onBeforeUnmount(hide)
 <style scoped>
 .app-tooltip {
   position: fixed;
-  inset: auto;
+  inset: 0 auto auto 0;
   margin: 0;
   padding: 0.3rem 0.65rem;
   border: 0;
