@@ -1,43 +1,75 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { controls, holdDelay, hoverDelay } from '@/modules/controls'
 import { revealBlurred } from '@/modules/preferences'
+import type { Post as PostData } from '@/modules/safebooru'
 import type { SearchRating } from '@/modules/searchQuery'
+import twilightUrl from '@/assets/twilight.svg'
 import HelpKey from '@/components/help/helpKey.vue'
+import Post from '@/components/post.vue'
 import RatingStrip from '@/components/ratingStrip.vue'
 
-// Interactive playground using the real RatingStrip (bound to local demo state
-// so experimenting here never alters the user's actual preferences).
+// Interactive playground using a real Post tile and RatingStrip (bound to local
+// demo state so experimenting here never alters the user's actual preferences).
 const demoBlurred = ref<SearchRating[]>(['questionable', 'explicit'])
-const hovering = ref(false)
-const localPeek = ref(false)
+const localReveal = ref(false)
+
+const samplePost: PostData = {
+  id: 420727,
+  md5: 'tanaka-help-sample',
+  rating: 'questionable',
+  votes: { up: 0, down: 0, score: 42 },
+  files: { preview: twilightUrl, sample: twilightUrl, full: twilightUrl },
+  dimensions: { width: 1200, height: 1200, previewWidth: 400, previewHeight: 400 },
+  tagCount: { all: 4, character: 1, general: 3 },
+  tags: {
+    all: ['tanaka', 'twilight', 'river', 'scenery'],
+    character: ['tanaka'],
+    general: ['twilight', 'river', 'scenery']
+  }
+}
+
+const censor = computed(() => ({
+  ratings: demoBlurred.value,
+  spoilers: true
+}))
 
 const sampleIsBlurred = computed(() => demoBlurred.value.includes('questionable'))
-const unblurred = computed(() => !sampleIsBlurred.value || revealBlurred.value || hovering.value || localPeek.value)
+const revealed = computed(() => revealBlurred.value || localReveal.value)
+
 const statusText = computed(() => {
-  if (!sampleIsBlurred.value) return 'Questionable is shown. Toggle it in the strip below to blur this sample.'
+  if (!sampleIsBlurred.value) return 'Questionable is shown. Toggle it in the strip below to blur this tile.'
   if (revealBlurred.value) return 'Unblurred globally. Press the reveal key again to re-blur.'
-  if (localPeek.value) return 'Peeking. Tap again to blur.'
-  if (hovering.value) return 'Peeking on hover.'
-  return 'Sample rated Questionable. Hover, tap, or press the reveal key to peek.'
+  if (localReveal.value) return 'Revealed for now. Tap the tile again to blur.'
+  if (controls.value.mouseReveal === 'Hover') {
+    return `Sample rated Questionable. Rest your pointer on the tile (${hoverDelay.value} ms) or press the reveal key.`
+  }
+  if (controls.value.mouseReveal === 'Hold') {
+    return `Sample rated Questionable. Hold the mouse button on the tile (${holdDelay.value} ms) or press the reveal key.`
+  }
+  return 'Sample rated Questionable. Mouse reveal is off in Controls, so use the reveal key or toggle the strip.'
 })
+
+function onTileClick(event: MouseEvent) {
+  event.preventDefault()
+  if (sampleIsBlurred.value && !revealBlurred.value) {
+    localReveal.value = !localReveal.value
+  }
+}
 </script>
 
 <template>
   <div class="blur-playground card">
-    <button
-      type="button"
-      class="blur-sample"
-      :aria-pressed="localPeek"
-      @mouseenter="hovering = true"
-      @mouseleave="hovering = false"
-      @click="localPeek = !localPeek"
-    >
-      <div class="blur-artwork" :class="{ revealed: unblurred }" aria-hidden="true">
-        <img src="@/assets/logo.svg" alt="" class="blur-logo">
-        <span class="blur-label">Tanaka is not peeking!</span>
-      </div>
-      <span v-if="!unblurred" class="blur-badge" aria-hidden="true">Questionable · blurred</span>
-    </button>
+    <div class="blur-tile">
+      <Post
+        :data="samplePost"
+        :censor="censor"
+        :revealed="revealed"
+        :to="{ name: 'help', hash: '#app' }"
+        :navigate="onTileClick"
+        label="Sample Questionable post tile"
+      />
+    </div>
 
     <div class="blur-copy">
       <p class="blur-status">{{ statusText }}</p>
@@ -73,56 +105,10 @@ const statusText = computed(() => {
   gap: var(--space-4);
 }
 
-.blur-sample {
-  position: relative;
+.blur-tile {
   width: 100%;
-  aspect-ratio: 4 / 3;
   border-radius: var(--radius-s);
-  background: var(--fill-track);
-  box-shadow: var(--sunk);
   overflow: hidden;
-  border: 0;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  color: hsl(var(--neutral-light));
-}
-
-.blur-artwork {
-  display: grid;
-  place-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  filter: blur(14px);
-  transform: scale(1.06);
-  transition: filter var(--dur-glide) var(--ease-out-soft), transform var(--dur-glide) var(--ease-out-soft);
-}
-
-.blur-artwork.revealed {
-  filter: blur(0);
-  transform: scale(1);
-}
-
-.blur-logo {
-  width: 3rem;
-  height: 3rem;
-}
-
-.blur-label {
-  font-size: var(--type-control-s);
-  font-weight: 700;
-  color: hsl(var(--primary-light));
-}
-
-.blur-badge {
-  position: absolute;
-  padding: var(--space-1) var(--space-2);
-  border-radius: 999px;
-  background: var(--fill-glass);
-  box-shadow: var(--glass-edge);
-  font-size: var(--type-label);
-  font-weight: 700;
-  color: hsl(var(--neutral-light));
 }
 
 .blur-copy {
@@ -134,6 +120,7 @@ const statusText = computed(() => {
   margin: 0;
   font-size: var(--type-meta);
   color: hsl(var(--text-muted));
+  line-height: 1.5;
 }
 
 .blur-strip {
@@ -150,8 +137,8 @@ const statusText = computed(() => {
   .blur-playground {
     grid-template-columns: minmax(0, 1fr);
   }
-  .blur-sample {
-    max-width: 14rem;
+  .blur-tile {
+    max-width: 12rem;
   }
 }
 </style>
