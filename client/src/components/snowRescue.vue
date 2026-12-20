@@ -60,12 +60,12 @@ onUnmounted(() => clearTimeout(timer))
         <g class="girl" stroke-linejoin="round" stroke-linecap="round">
           <g fill="#ffe1ce" stroke="#985c5b" stroke-width="1.5">
             <g class="arm">
-              <path d="M72 115Q63 83 52 45L40 34Q37 29 44 31L51 34L43 23Q43 18 48 22L57 31L59 21Q63 16 64 25L63 43Q72 74 87 108Z"/>
+              <path d="M72 101Q63 83 52 45L40 34Q37 29 44 31L51 34L43 23Q43 18 48 22L57 31L59 21Q63 16 64 25L63 43Q72 74 85 96Z"/>
             </g>
             <path d="M132 123L146 144Q157 154 164 141L159 115Q166 101 155 100Q143 96 142 110L147 119L148 126L141 115Z"/>
-            <path fill="#faf8f6" stroke="#74728a" d="M99 88L81 90L62 99L69 119L81 115L83 130L75 156Q107 171 138 152L131 129L147 121L136 102L117 93Z"/>
-            <path stroke="#364978" stroke-width="5" d="M64 100L82 92"/>
-            <path fill="#d8d6df" stroke="none" d="M85 130L108 148L82 140L105 157L80 154ZM129 121L120 146L131 135Z"/>
+            <path fill="#faf8f6" stroke="#74728a" d="M99 88L82 81Q70 81 59 89Q63 102 73 109Q79 113 81 121L83 130L75 156Q107 171 138 152L131 129L147 121L136 102L117 93Z"/>
+            <path stroke="#364978" stroke-width="5" d="M62 90Q70 84 81 83"/>
+            <path fill="#d8d6df" stroke="none" d="M68 102Q77 109 88 104L79 112L81 119ZM85 130L108 148L82 140L105 157L80 154ZM129 121L120 146L131 135Z"/>
             <path stroke="#364978" stroke-width="5" d="M133 127L146 120"/>
             <path stroke="#364978" stroke-width="4" d="M96 91Q98 116 120 95"/>
             <path fill="white" stroke="#bbb7be" d="M90 112H125V133H90Z"/>
@@ -210,7 +210,7 @@ span:not(:empty) {
 }
 
 .head { transform-origin: 108px 88px; }
-.arm { transform-origin: 77px 104px; }
+.arm { transform-origin: 71px 89px; }
 .spray { transform-origin: 108px 292px; }
 
 .bank { transform-origin: 108px 320px; }
