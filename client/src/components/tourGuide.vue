@@ -62,11 +62,37 @@ function findTarget(): HTMLElement | null {
   const selector = currentStep.value?.target?.(ctx.value)
   if (!selector) return null
   const nodes = document.querySelectorAll<HTMLElement>(selector)
+  let fallback: HTMLElement | null = null
   for (const el of nodes) {
     const rect = el.getBoundingClientRect()
-    if (rect.width > 0 && rect.height > 0) return el
+    if (rect.width <= 0 || rect.height <= 0) continue
+    if (!fallback) fallback = el
+    // Prefer an element already cleanly inside the viewport (e.g. a visible post tile).
+    if (rect.top >= 64 && rect.bottom <= window.innerHeight - 24) return el
   }
-  return null
+  return fallback
+}
+
+function isPinnedToViewport(el: HTMLElement): boolean {
+  let node: HTMLElement | null = el
+  while (node && node !== document.body) {
+    const pos = getComputedStyle(node).position
+    if (pos === 'fixed' || pos === 'sticky') return true
+    node = node.parentElement
+  }
+  return false
+}
+
+function hasRunningAnimation(el: HTMLElement): Animation[] {
+  const running: Animation[] = []
+  let node: HTMLElement | null = el
+  for (let depth = 0; node && depth < 3; depth += 1) {
+    for (const anim of node.getAnimations()) {
+      if (anim.playState === 'running') running.push(anim)
+    }
+    node = node.parentElement
+  }
+  return running
 }
 
 function measureRing() {
@@ -83,6 +109,12 @@ function measureRing() {
     width: Math.min(window.innerWidth - 8, rect.width + pad * 2),
     height: Math.min(window.innerHeight - 8, rect.height + pad * 2)
   }
+  // If the target (e.g. a springEnter popout) is still animating, keep tracking
+  // until its animation settles so the ring never freezes on a spring overshoot.
+  const running = hasRunningAnimation(el)
+  if (running.length) {
+    scheduleMeasure()
+  }
 }
 
 function scheduleMeasure() {
@@ -95,11 +127,11 @@ function scheduleMeasure() {
 
 function scrollTargetIntoView() {
   const el = findTarget()
-  if (!el) return
+  if (!el || isPinnedToViewport(el)) return
   const rect = el.getBoundingClientRect()
-  const outOfView = rect.top < 72 || rect.bottom > window.innerHeight - 160
+  const outOfView = rect.top < 12 || rect.bottom > window.innerHeight - 12
   if (outOfView) {
-    el.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'instant' : 'smooth' })
+    el.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'instant' : 'smooth' })
   }
 }
 

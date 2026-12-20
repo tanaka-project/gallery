@@ -159,7 +159,15 @@ export const tours: TourDef[] = [
         completeWhen: () => exists('.options-popout'),
         emulateOnNext: () => {
           if (!exists('.options-popout')) {
-            document.querySelector<HTMLElement>('.options-pill, .options-corner')?.click()
+            const trigger = document.querySelector<HTMLElement>('.options-pill, .options-corner')
+            if (!trigger) return
+            const rect = trigger.getBoundingClientRect()
+            trigger.dispatchEvent(new PointerEvent('pointerdown', {
+              bubbles: true,
+              clientX: rect.left + rect.width / 2,
+              clientY: rect.top + rect.height / 2
+            }))
+            trigger.click()
           }
         }
       },
@@ -172,7 +180,12 @@ export const tours: TourDef[] = [
         hint: () => 'Change thumbnail size or shape',
         target: () => '.options-popout',
         snapshot: (ctx) => ({ columns: ctx.columns, square: ctx.square }),
-        completeWhen: (ctx) => ctx.columns !== ctx.initial.columns || ctx.square !== ctx.initial.square
+        completeWhen: (ctx) => ctx.columns !== ctx.initial.columns || ctx.square !== ctx.initial.square,
+        emulateOnNext: () => {
+          if (exists('.options-popout')) {
+            document.querySelector<HTMLElement>('.options-pill, .options-corner')?.click()
+          }
+        }
       },
       {
         id: 'gallery-board',
