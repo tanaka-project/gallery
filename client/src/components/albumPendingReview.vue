@@ -448,7 +448,7 @@ function backdropClick(event: MouseEvent) {
   overflow: hidden;
   background: hsl(var(--compl-background) / 45%);
   color: hsl(var(--text-muted));
-  cursor: pointer;
+  cursor: default;
 }
 
 .pending-preview img {

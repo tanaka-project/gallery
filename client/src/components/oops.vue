@@ -127,6 +127,7 @@ onBeforeUnmount(() => observer?.disconnect())
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-m);
+  cursor: default;
   user-select: none;
 }
 .oops-scene img {

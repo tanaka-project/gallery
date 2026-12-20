@@ -34,6 +34,7 @@ watchPostEffect(() => {
 }
 .setting-row:focus { border-radius: var(--radius-s); outline: 2px solid hsl(var(--primary-light)); outline-offset: -2px; }
 .setting-row > div:first-child { flex: 1 1 15rem; }
+.setting-row > div:first-child strong { cursor: default; -webkit-user-select: none; user-select: none; }
 .page-subtitle { margin-top: 0.3rem; font-size: var(--type-meta); }
 @media (max-width: 600px) {
   .setting-row > div:first-child { flex-basis: 100%; }

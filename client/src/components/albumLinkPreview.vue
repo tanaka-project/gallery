@@ -153,7 +153,7 @@ strong { font-size: var(--type-body); color: hsl(var(--neutral-light)); }
 img { display: block; width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: var(--space-2); max-height: 32svh; overflow-y: auto; padding: var(--space-1); }
-.choices button { position: relative; border: 0; border-radius: var(--radius-s); padding: 0; background: none; cursor: pointer; }
+.choices button { position: relative; border: 0; border-radius: var(--radius-s); padding: 0; background: none; cursor: default; }
 .choices img { aspect-ratio: 1; border-radius: inherit; }
 .choices button[aria-pressed=true] { outline: 2px solid hsl(var(--primary-light)); }
 .choices button[aria-invalid=true] { outline: 3px dashed hsl(var(--danger)); }

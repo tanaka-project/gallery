@@ -140,6 +140,11 @@ One family, Sora (variable, 400–800). Nine roles:
   dial cursors, `col-resize` on the column handle, `grab` and `grabbing` on
   the slider. A disabled control keeps the arrow, not `not-allowed`; its look
   already says it is off.
+- **R** Controls, labels, summaries, and non-interactive UI chrome (page and
+  section titles, group labels, keycaps, loading and empty states, menu
+  headings) set `user-select: none` and `cursor: default` so they never show
+  the text cursor. Text fields, user and board content, copyable data, and
+  error notices stay selectable.
 
 ### Sizes
 

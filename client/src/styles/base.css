@@ -58,6 +58,7 @@ a {
 /* Inline links underline on hover, the same everywhere */
 a:where(:not([class])) {
   text-decoration: none;
+  cursor: pointer;
 }
 
 a:where(:not([class])):hover {
@@ -93,6 +94,8 @@ button:disabled {
   color: hsl(var(--neutral-light));
   font: inherit;
   font-size: var(--type-field);
+  -webkit-user-select: text;
+  user-select: text;
   transition: background-color var(--dur-snap);
 }
 
@@ -249,6 +252,9 @@ input.field-inner {
   gap: var(--space-3);
   min-height: 2.75rem;
   font-size: var(--type-body);
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 :where(input[type='range']) {
@@ -265,6 +271,9 @@ input.field-inner {
   font-size: var(--type-meta);
   font-weight: 600;
   text-align: start;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .field > textarea {
@@ -331,6 +340,9 @@ input.field-inner {
   --sunset: linear-gradient(to bottom, var(--g-top), var(--g-bot));
   position: relative;
   isolation: isolate;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
   background: var(--_glow), var(--_fill);
   box-shadow:
     inset 0 1px 0 var(--_hi),
@@ -629,6 +641,7 @@ input.field-inner {
   border: 0;
   color: inherit;
   text-decoration: none;
+  cursor: pointer;
 }
 
 :where(.nav-link):is([aria-current]:not([aria-current='false']), .router-link-active) {
@@ -938,6 +951,9 @@ details[open]:not([data-closing]) > summary > .chevron {
 /* A summary is a trigger: no native marker, the chevron instead. */
 summary {
   list-style: none;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 summary::-webkit-details-marker {
@@ -1139,6 +1155,9 @@ summary::-webkit-details-marker {
   margin: 0;
   font-size: var(--type-display);
   font-weight: 800;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .page-subtitle {
@@ -1152,6 +1171,9 @@ summary::-webkit-details-marker {
   margin: 2.25rem 0 0.85rem;
   font-size: var(--type-title);
   font-weight: 800;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .card {
@@ -1218,11 +1240,14 @@ summary::-webkit-details-marker {
   text-decoration: none;
 }
 
+a.list-main {
+  cursor: pointer;
+}
+
 /* The row's link takes focus, but the row draws it: inset, in the row's
    own concentric shape. */
 .list-main.check {
   display: flex;
-  cursor: pointer;
 }
 
 .list-main:focus-visible {
@@ -1277,6 +1302,9 @@ summary::-webkit-details-marker {
   color: hsl(var(--text-muted));
   font-size: var(--type-body);
   text-align: center;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .loading-state .loader {
@@ -1300,6 +1328,9 @@ summary::-webkit-details-marker {
   padding: var(--space-7) var(--space-4);
   color: hsl(var(--text-muted));
   text-align: center;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .empty-state .icon {
@@ -1359,6 +1390,9 @@ html.reduce-motion .seg-thumb { transition: opacity var(--dur-snap) !important; 
   color: hsl(var(--text-muted));
   font-size: var(--type-label);
   font-weight: 700;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* Key labels in the shortcut hint, the palette and the sheet */
@@ -1376,6 +1410,9 @@ kbd {
   border-radius: var(--radius-xs);
   background: hsl(var(--neutral-light) / 0.14);
   box-shadow: inset 0 -1px hsl(var(--neutral-light) / 0.18);
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* A key inside a button is a label in the button's line: it fits inside the
