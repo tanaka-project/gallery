@@ -14,7 +14,7 @@ interface Controls {
   trackpad: boolean
   pull: boolean
   doubleTap: ImageAction | 'favorite'
-  hold: 'nothing' | 'preview' | 'system menu'
+  hold: 'nothing' | 'preview' | 'context menu' | 'system menu'
   holdTime: Duration
   mouseReveal: 'Off' | 'Hold' | 'Hover'
   tagBackdrop: boolean

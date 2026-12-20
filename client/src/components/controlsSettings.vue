@@ -90,16 +90,14 @@ const wheel = computed({
       <h3>Gallery</h3>
       <div class="card">
         <SettingRow name="hold" label="Long press thumbnail" :help="controls.hold === 'system menu' ? 'Use the browser’s link menu where available.' : undefined">
-          <PreferenceChoice v-model="controls.hold" label="Long press thumbnail" :options="['nothing', 'preview', 'system menu'] as const" />
+          <PreferenceChoice v-model="controls.hold" label="Long press thumbnail" :options="['nothing', 'preview', 'context menu', 'system menu'] as const" />
         </SettingRow>
-        <template v-if="controls.hold === 'preview'">
-          <SettingRow name="duration" label="Long press duration">
-            <PreferenceChoice v-model="controls.holdTime" label="Long press duration" :options="durations" :labels="holdLabels" />
-          </SettingRow>
-          <SettingRow name="reveal" label="Reveal blurred thumbnails on hold">
-            <PreferenceChoice v-model="controls.reveal" label="Reveal blurred thumbnails on hold" :options="toggle" />
-          </SettingRow>
-        </template>
+        <SettingRow v-if="controls.hold === 'preview' || controls.hold === 'context menu'" name="duration" label="Long press duration">
+          <PreferenceChoice v-model="controls.holdTime" label="Long press duration" :options="durations" :labels="holdLabels" />
+        </SettingRow>
+        <SettingRow v-if="controls.hold === 'preview'" name="reveal" label="Reveal blurred thumbnails on hold">
+          <PreferenceChoice v-model="controls.reveal" label="Reveal blurred thumbnails on hold" :options="toggle" />
+        </SettingRow>
         <SettingRow name="resize" label="Pinch to resize grid">
           <PreferenceChoice v-model="controls.resize" label="Pinch to resize grid" :options="toggle" />
         </SettingRow>

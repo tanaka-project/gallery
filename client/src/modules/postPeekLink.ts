@@ -1,5 +1,6 @@
 import { shallowRef, type Directive } from 'vue'
 import { ensureBoard } from '@/modules/boards'
+import { controls, holdDelay } from '@/modules/controls'
 import type { usePostPeek } from '@/modules/postPeek'
 import type { Post } from '@/modules/safebooru'
 
@@ -40,8 +41,7 @@ export interface PostPeekLink {
   labelBoard?: boolean
 }
 
-// The same hold as a grid tile: 420 ms of a still finger, 10 px of slop.
-const holdDelay = 420
+// The same hold slop as a grid tile: 10 px of finger movement cancels the hold.
 const holdSlop = 10
 const swallowFor = 600
 
@@ -49,6 +49,7 @@ interface LinkState {
   value: PostPeekLink
   hold: number
   holding: boolean
+  heldMode?: 'preview' | 'context menu'
   start?: { x: number; y: number }
   swallowUntil: number
   off: () => void
@@ -58,7 +59,7 @@ const states = new WeakMap<HTMLElement, LinkState>()
 
 function request(element: HTMLElement, state: LinkState, source: 'pointer' | 'focus' | 'touch') {
   const { board, id, post, labelBoard } = state.value
-  return { key: `${board}/${id}`, post, board: labelBoard ? board : undefined, element, source, load: () => loadPost(board, id) }
+  return { key: `${board}/${id}`, post, boardKey: board, board: labelBoard ? board : undefined, element, source, load: () => loadPost(board, id) }
 }
 
 export const vPostPeek: Directive<HTMLElement, PostPeekLink> = {
@@ -70,9 +71,11 @@ export const vPostPeek: Directive<HTMLElement, PostPeekLink> = {
       clearTimeout(state.hold)
       state.start = undefined
       if (!state.holding) return
+      const mode = state.heldMode
       state.holding = false
+      state.heldMode = undefined
       state.swallowUntil = performance.now() + swallowFor
-      loosePeek.value?.dismiss()
+      if (mode !== 'context menu') loosePeek.value?.dismiss()
     }
     const listeners: [string, EventListener, AddEventListenerOptions?][] = [
       ['pointerenter', ((event: PointerEvent) => {
@@ -88,12 +91,20 @@ export const vPostPeek: Directive<HTMLElement, PostPeekLink> = {
       ['focusout', () => loosePeek.value?.release(key(), 'focus')],
       ['pointerdown', ((event: PointerEvent) => {
         if (event.pointerType !== 'touch' || !event.isPrimary) return
+        const mode = controls.value.hold
+        if (mode !== 'preview' && mode !== 'context menu') return
         state.start = { x: event.clientX, y: event.clientY }
         clearTimeout(state.hold)
         state.hold = window.setTimeout(() => {
           state.holding = true
-          loosePeek.value?.show(request(element, state, 'touch'))
-        }, holdDelay)
+          state.heldMode = mode
+          navigator.vibrate?.(8)
+          if (mode === 'context menu') {
+            loosePeek.value?.openMenu(request(element, state, 'touch'), { x: state.start?.x ?? event.clientX, y: state.start?.y ?? event.clientY, touch: true })
+          } else {
+            loosePeek.value?.show(request(element, state, 'touch'))
+          }
+        }, holdDelay.value)
       }) as EventListener, { passive: true }],
       ['pointermove', ((event: PointerEvent) => {
         if (!state.start || state.holding) return
@@ -101,8 +112,15 @@ export const vPostPeek: Directive<HTMLElement, PostPeekLink> = {
       }) as EventListener, { passive: true }],
       ['pointerup', endHold],
       ['pointercancel', endHold],
-      // The hold replaces the system's link menu and preview; a mouse keeps its menu.
-      ['contextmenu', (event) => { if (state.start || state.holding) event.preventDefault() }],
+      ['contextmenu', ((event: MouseEvent) => {
+        if (state.start || state.holding) {
+          event.preventDefault()
+          return
+        }
+        if (event.shiftKey) return
+        event.preventDefault()
+        loosePeek.value?.openMenu(request(element, state, 'pointer'), { x: event.clientX, y: event.clientY })
+      }) as EventListener],
       // Lifting the finger after a hold does not open the post.
       ['click', (event) => {
         if (performance.now() >= state.swallowUntil) return

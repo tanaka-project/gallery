@@ -7,9 +7,17 @@ import type { Post } from '@/modules/safebooru'
 /** Whether resting on a grid post shows its details, like Danbooru's post tooltips. */
 export const postPeekEnabled = useLocalStorage('tanaka-post-peek', true)
 
+export interface PeekMenuAnchor {
+  x: number
+  y: number
+  touch?: boolean
+}
+
 export interface PeekTarget {
   key: string
   post: Post
+  /** The board key for actions (e.g. 'danbooru'). */
+  boardKey: string
   /** The board named on the card, for grids that mix boards. */
   board?: string
   /** The tile's link; the card sits beside its picture. */
@@ -17,7 +25,12 @@ export interface PeekTarget {
   /** What brought the card: the pointer resting on the tile, keyboard focus,
    *  or a long press on a touch screen. */
   source: 'pointer' | 'focus' | 'touch'
+  /** When set, the peek card is pinned interactively and shows the post context menu. */
+  menu?: PeekMenuAnchor
 }
+
+/** At most one post context menu is open across grids and loose links. */
+let activeMenuDismiss: (() => void) | undefined
 
 /** A card to open, perhaps for a post known only by its number: a link in
  *  text. `load` reads it, and the card opens once it is here. */
@@ -69,6 +82,7 @@ export function usePostPeek() {
 
   function want(next: PeekRequest) {
     if (next.source === 'pointer') hovered = next
+    if (target.value?.menu) return
     if (!postPeekEnabled.value || (next.source === 'pointer' && quiet)) return
     clearTimeout(closeTimer)
     clearTimeout(openTimer)
@@ -87,6 +101,7 @@ export function usePostPeek() {
   /** The pointer or focus left a tile. */
   function release(key: string, source: PeekTarget['source']) {
     if (source === 'pointer' && hovered?.key === key) hovered = undefined
+    if (target.value?.menu) return
     if (pending && (pending.key !== key || pending.source !== source)) return
     clearTimeout(openTimer)
     pending = undefined
@@ -100,18 +115,38 @@ export function usePostPeek() {
     clearTimeout(loadTimer)
     clearTimeout(openTimer)
     clearTimeout(closeTimer)
+    if (activeMenuDismiss === dismiss) activeMenuDismiss = undefined
     if (target.value) warmUntil = performance.now() + warmFor
     target.value = undefined
   }
 
   /** Opens at once, for a long press: the hold was the wait. */
   function show(next: PeekRequest) {
+    if (target.value?.menu) return
     // Touch previews have their own switch, independent of Details on hover.
     if (!postPeekEnabled.value && next.source !== 'touch') return
     clearTimeout(openTimer)
     clearTimeout(closeTimer)
     pending = next
     open(next)
+  }
+
+  /** Pins the peek card interactively at the pointer/touch point and opens the post context menu. */
+  function openMenu(next: PeekRequest, at: PeekMenuAnchor) {
+    if (activeMenuDismiss && activeMenuDismiss !== dismiss) activeMenuDismiss()
+    activeMenuDismiss = dismiss
+    clearTimeout(loadTimer)
+    clearTimeout(openTimer)
+    clearTimeout(closeTimer)
+    const current = target.value
+    if (current?.key === next.key && current.element.isConnected) {
+      pending = undefined
+      target.value = { ...current, element: next.element, boardKey: next.boardKey, board: next.board, source: next.source, menu: at }
+      return
+    }
+    const requestWithMenu: PeekRequest = { ...next, menu: at }
+    pending = requestWithMenu
+    open(requestWithMenu)
   }
 
   /** Closes at once and starts cold: after a click, Escape or a scroll. */
@@ -121,17 +156,44 @@ export function usePostPeek() {
   }
 
   // A pointer press opens the post or starts a gesture; either way the card
-  // goes. A long press opens its card after the finger went down.
-  useEventListener(window, 'pointerdown', dismiss, { passive: true, capture: true })
+  // goes. When the context menu is open, presses inside the card or menu stay.
+  // A right-click (or Ctrl+click on macOS) is about to fire contextmenu, so
+  // keep an already-open hover card alive to glide smoothly to the cursor.
+  useEventListener(window, 'pointerdown', (event: PointerEvent) => {
+    if (!target.value) return
+    if (target.value.menu) {
+      const node = event.target as Element | null
+      if (node?.closest('.post-peek, .post-context-menu, .post-context-scrim')) return
+      dismiss()
+      return
+    }
+    if (event.button === 2 || (event.button === 0 && event.ctrlKey)) return
+    dismiss()
+  }, { passive: true, capture: true })
   useEventListener(window, 'keydown', (event: KeyboardEvent) => {
-    if (target.value && (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ')) dismiss()
+    const current = target.value
+    if (!current) return
+    if (current.menu) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      const active = document.activeElement
+      const returnFocus = active instanceof Element && Boolean(active.closest('.post-peek, .post-context-menu'))
+      const anchor = current.element
+      dismiss()
+      if (returnFocus && anchor.isConnected) anchor.focus({ preventScroll: true })
+      return
+    }
+    if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') dismiss()
   }, { capture: true })
   // A scroll moves the tiles under a still pointer: its card goes and the
   // next waits for the pointer to move. A focused tile's card stays and
   // follows the tile, since arrows scroll the grid to keep it in view.
   useEventListener(window, 'scroll', () => {
     quiet = true
-    if ((pending ?? target.value)?.source !== 'focus') dismiss()
+    const active = pending ?? target.value
+    if (active?.source === 'focus' || active?.menu?.touch) return
+    dismiss()
   }, { passive: true })
   useEventListener(window, 'pointermove', (event: PointerEvent) => {
     if (!quiet || event.pointerType === 'touch' || (!event.movementX && !event.movementY)) return
@@ -143,7 +205,7 @@ export function usePostPeek() {
   watch(pointerAway, (away) => {
     if (!away) return
     hovered = undefined
-    dismiss()
+    if (!target.value?.menu) dismiss()
   })
 
   // An element taken out of the page sends no pointerleave or blur, so an open
@@ -165,11 +227,12 @@ export function usePostPeek() {
   })
 
   onUnmounted(() => {
+    if (activeMenuDismiss === dismiss) activeMenuDismiss = undefined
     cancelAnimationFrame(watching)
     clearTimeout(loadTimer)
     clearTimeout(openTimer)
     clearTimeout(closeTimer)
   })
 
-  return { target, want, show, release, dismiss }
+  return { target, want, show, openMenu, release, dismiss }
 }

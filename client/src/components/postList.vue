@@ -988,7 +988,8 @@ const hoverable = window.matchMedia('(hover: hover)')
 function peekTarget(element: HTMLElement, tile: Tile, source: PeekTarget['source']) {
   // The card names the board only where it differs from the grid's own.
   const board = entryBoard(tile)
-  return { key: tileKey(tile), post: tile.post, board: board !== props.board ? board : undefined, element, source }
+  const boardKey = board ?? props.board ?? ''
+  return { key: tileKey(tile), post: tile.post, boardKey, board: board !== props.board ? board : undefined, element, source }
 }
 function pointerPeek(event: PointerEvent, tile: Tile) {
   if (event.pointerType === 'touch' || !hoverable.matches || zoom.value || glide.value) return
@@ -1012,6 +1013,7 @@ const holdSlop = 10
 const pressed = ref<string>()
 let hold: { x: number; y: number; timer: number } | undefined
 let holding = false
+let heldMode: 'preview' | 'context menu' | 'motion' | undefined
 let swallowClicksUntil = 0
 
 function tileFrom(element: Element | null | undefined) {
@@ -1048,10 +1050,18 @@ function startHold(event: TouchEvent) {
       hold = undefined
       holding = true
       if (controls.value.hold === 'preview') {
+        heldMode = 'preview'
         pressTile(found)
         navigator.vibrate?.(8)
-      } else if (preferences.value.motionOnRest) pressed.value = tileKey(found.tile)
-    }, controls.value.hold === 'preview' ? holdDelay.value : 420)
+      } else if (controls.value.hold === 'context menu') {
+        heldMode = 'context menu'
+        navigator.vibrate?.(8)
+        peek.openMenu(peekTarget(found.link, found.tile, 'touch'), { x, y, touch: true })
+      } else if (preferences.value.motionOnRest) {
+        heldMode = 'motion'
+        pressed.value = tileKey(found.tile)
+      }
+    }, controls.value.hold === 'preview' || controls.value.hold === 'context menu' ? holdDelay.value : 420)
   }
 }
 
@@ -1060,6 +1070,7 @@ function moveHold(event: TouchEvent) {
   if (!finger) return
   if (hold && (event.touches.length > 1 || Math.hypot(finger.clientX - hold.x, finger.clientY - hold.y) > holdSlop)) cancelHold()
   if (!holding) return
+  if (heldMode === 'context menu') return
   if (event.touches.length > 1) return endHold()
   if (event.cancelable) event.preventDefault()
   const found = tileFrom(document.elementFromPoint(finger.clientX, finger.clientY))
@@ -1070,9 +1081,11 @@ function moveHold(event: TouchEvent) {
 function endHold() {
   cancelHold()
   if (!holding) return
+  const mode = heldMode
   holding = false
+  heldMode = undefined
   pressed.value = undefined
-  peek.dismiss()
+  if (mode !== 'context menu') peek.dismiss()
   // The lifted finger may still send a click to the tile under it.
   swallowClicksUntil = performance.now() + 600
 }
@@ -1083,9 +1096,21 @@ function guardClick(event: MouseEvent) {
   event.stopPropagation()
 }
 // Android opens a link menu on a long press, and touch browsers may lift the
-// link for drag and drop; the hold takes their place. A mouse keeps both.
+// link for drag and drop; the hold takes their place. Desktop right-click opens
+// the post context menu unless Shift is held for the browser's own menu.
 function guardHold(event: Event) {
   if (hold || holding) event.preventDefault()
+}
+function openTileMenu(event: MouseEvent) {
+  if (hold || holding) {
+    event.preventDefault()
+    return
+  }
+  if (event.shiftKey || props.selecting) return
+  const found = tileFrom(event.target as Element)
+  if (!found) return
+  event.preventDefault()
+  peek.openMenu(peekTarget(found.link, found.tile, 'pointer'), { x: event.clientX, y: event.clientY })
 }
 onUnmounted(cancelHold)
 
@@ -1114,7 +1139,7 @@ function describe(tile: Tile) {
     @touchend.passive="endPinch"
     @touchcancel.passive="endPinch"
     @click.capture="guardClick"
-    @contextmenu="guardHold"
+    @contextmenu="openTileMenu"
     @dragstart="guardHold"
     @focusout="focused = undefined"
     @pointermove.passive="pointerMoved"
@@ -1167,7 +1192,11 @@ function describe(tile: Tile) {
         <slot name="overlay" :entry="tile" />
       </div>
     </div>
-    <PostPeek :target="peek.target.value" />
+    <PostPeek
+      :target="peek.target.value"
+      @dismiss="peek.dismiss()"
+      @favorite="({ key, wanted }) => bursts.set(key, { id: ++burstId, wanted })"
+    />
   </div>
 </template>
 

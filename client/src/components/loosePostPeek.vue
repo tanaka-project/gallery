@@ -17,5 +17,5 @@ watch(() => route.fullPath, () => peek.dismiss())
 </script>
 
 <template>
-  <PostPeek :target="peek.target.value" />
+  <PostPeek :target="peek.target.value" @dismiss="peek.dismiss()" />
 </template>
