@@ -165,7 +165,7 @@ export function popoverLeave(el: HTMLElement, to?: Keyframe) {
   ghost.inert = true
   Object.assign(ghost.style, {
     inset: 'auto', margin: '0', boxSizing: 'border-box', top: `${box.top}px`, left: `${box.left}px`,
-    width: `${box.width}px`, height: `${box.height}px`, positionArea: 'none', transform: 'none', transition: 'none'
+    width: `${box.width}px`, height: `${box.height}px`, positionArea: 'none', transition: 'none'
   })
   const scrolled = el.scrollTop
   el.after(ghost)

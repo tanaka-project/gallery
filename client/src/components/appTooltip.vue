@@ -28,7 +28,7 @@ function hide() {
   anchor.value = undefined
   const box = tip.value
   if (box?.matches?.(':popover-open')) {
-    popoverLeave(box, reduceMotion() ? { opacity: 0 } : { opacity: 0, scale: 0.985 })
+    popoverLeave(box, reduceMotion() ? { opacity: 0 } : { opacity: 0, scale: 0.97 })
     lastHiddenAt = performance.now()
   }
   box?.hidePopover?.()
@@ -39,6 +39,9 @@ function place() {
   const box = tip.value
   if (!el || !box || !el.getClientRects().length) return hide()
   if (!box.matches(':popover-open')) return
+  // Measure against the full viewport width, never constrained by a previous left offset.
+  box.style.left = '0px'
+  box.style.top = '0px'
   const rect = el.getBoundingClientRect()
   const { width, height } = box.getBoundingClientRect()
   const above = rect.top >= height + 12
@@ -48,9 +51,10 @@ function place() {
   const top = Math.round(Math.max(4, Math.min(y, innerHeight - height - 4)))
   const originX = Math.round(Math.max(0, Math.min(width, rect.left + rect.width / 2 - left)))
   const originY = above ? height : 0
-  box.style.transform = `translate(${left}px, ${top}px)`
+  box.style.left = `${left}px`
+  box.style.top = `${top}px`
   box.style.transformOrigin = `${originX}px ${originY}px`
-  box.style.setProperty('--tip-dy', above ? '1.5px' : '-1.5px')
+  box.style.setProperty('--tip-dy', above ? '4px' : '-4px')
 }
 
 useResizeObserver(anchor, place)
@@ -171,8 +175,8 @@ onBeforeUnmount(hide)
   text-align: center;
   pointer-events: none;
   opacity: 0;
-  translate: 0 var(--tip-dy, 1.5px);
-  scale: 0.985;
+  translate: 0 var(--tip-dy, 4px);
+  scale: 0.97;
   transition:
     opacity var(--dur-snap) var(--ease-out-soft),
     translate var(--dur-snap) var(--ease-out-soft),
@@ -193,8 +197,8 @@ onBeforeUnmount(hide)
 @starting-style {
   .app-tooltip:popover-open {
     opacity: 0;
-    translate: 0 var(--tip-dy, 1.5px);
-    scale: 0.985;
+    translate: 0 var(--tip-dy, 4px);
+    scale: 0.97;
   }
 }
 
