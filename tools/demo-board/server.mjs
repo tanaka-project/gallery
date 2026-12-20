@@ -47,7 +47,17 @@ function matcher(term) {
       test = post => wanted.includes(post.rating)
       break
     }
-    case 'width': case 'height': case 'score': case 'favcount': case 'id': {
+    case 'id': {
+      if (value.includes(',')) {
+        const ids = new Set(value.split(',').map(Number).filter(Number.isFinite))
+        test = post => ids.has(post.id)
+        break
+      }
+      const [, op, num] = value.match(/^(>=|<=|>|<)?(\d+)$/) ?? []
+      test = num ? post => compare(op, post.id, num) : () => true
+      break
+    }
+    case 'width': case 'height': case 'score': case 'favcount': {
       const field = { favcount: 'fav_count', width: 'image_width', height: 'image_height' }[name] ?? name
       const [, op, num] = value.match(/^(>=|<=|>|<)?(\d+)$/) ?? []
       test = num ? post => compare(op, post[field], num) : () => true
