@@ -2,3 +2,6 @@ server/server
 
 # ./dev state and logs
 .dev/
+
+# Downloaded demo board images and generated catalog
+tools/demo-board/.cache/

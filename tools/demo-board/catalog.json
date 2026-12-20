@@ -1,0 +1,1574 @@
+{
+  "attribution": "All images are public-domain (CC0) works from The Metropolitan Museum of Art Open Access collection.",
+  "pools": [
+    {
+      "id": 1,
+      "name": "Thirty-six Views of Mount Fuji",
+      "category": "series",
+      "description": "Selections from Hokusai’s woodblock print series featuring Mount Fuji."
+    },
+    {
+      "id": 2,
+      "name": "Eight Views of Ōmi",
+      "category": "series",
+      "description": "Atmospheric views around Lake Biwa by Utagawa Hiroshige."
+    },
+    {
+      "id": 3,
+      "name": "Vertical Prints & Highlights",
+      "category": "collection",
+      "description": "Tall prints, pillar prints, and portraits showcasing vertical masonry framing."
+    }
+  ],
+  "posts": [
+    {
+      "id": 1,
+      "met_id": 36461,
+      "title": "Sudden Shower over Shin-Ōhashi Bridge",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "1857",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Purchase, Joseph Pulitzer Bequest, 1918",
+      "source": "https://www.metmuseum.org/art/collection/search/36461",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP121525.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "rain",
+        "bridge",
+        "river",
+        "umbrella",
+        "boat",
+        "people",
+        "dark",
+        "scenery"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [
+        "one_hundred_famous_views_of_edo"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 91,
+      "fav_count": 79,
+      "pool_ids": []
+    },
+    {
+      "id": 2,
+      "met_id": 36484,
+      "title": "Rōben Waterfall at Ōyama in Sagami Province (Sōshū Ōyama Rōben no taki), from the series A Tour of Waterfalls in Various Provinces (Shokoku taki meguri)",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "ca. 1827",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36484",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP141246.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "waterfall",
+        "water",
+        "people",
+        "mountain",
+        "tree",
+        "blue",
+        "nature",
+        "scenery"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "a_tour_of_the_waterfalls_of_the_provinces"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 79,
+      "fav_count": 62,
+      "pool_ids": []
+    },
+    {
+      "id": 3,
+      "met_id": 36489,
+      "title": "Kintai Bridge in Suō Province (Suō no kuni Kintaibashi), from the series Remarkable Views of Bridges in Various Provinces (Shokoku meikyō kiran)",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "1827–30",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36489",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP141228.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "bridge",
+        "river",
+        "mountain",
+        "village",
+        "tree",
+        "scenery",
+        "traditional_architecture"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "remarkable_views_of_bridges"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 74,
+      "fav_count": 53,
+      "pool_ids": []
+    },
+    {
+      "id": 4,
+      "met_id": 36490,
+      "title": "Red Fuji",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "ca. 1830–32",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36490",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP141062.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "mount_fuji",
+        "mountain",
+        "red",
+        "sky",
+        "cloud",
+        "scenery",
+        "minimalism",
+        "sunlight"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 92,
+      "fav_count": 76,
+      "pool_ids": [
+        1
+      ]
+    },
+    {
+      "id": 5,
+      "met_id": 36491,
+      "title": "The Great Wave off Kanagawa",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "ca. 1830–32",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36491",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP141063.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "wave",
+        "ocean",
+        "boat",
+        "mount_fuji",
+        "mountain",
+        "snow",
+        "water",
+        "scenery",
+        "wide_shot"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 98,
+      "fav_count": 84,
+      "pool_ids": [
+        1
+      ]
+    },
+    {
+      "id": 6,
+      "met_id": 36492,
+      "title": "Storm below Mount Fuji",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "ca. 1830–32",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36492",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP140976.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "mount_fuji",
+        "mountain",
+        "lightning",
+        "storm",
+        "cloud",
+        "dark",
+        "scenery",
+        "red"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 89,
+      "fav_count": 71,
+      "pool_ids": [
+        1
+      ]
+    },
+    {
+      "id": 7,
+      "met_id": 36493,
+      "title": "Ejiri in Suruga Province (Sunshū Ejiri), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "ca. 1830–32",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36493",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP140977.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "mount_fuji",
+        "wind",
+        "paper",
+        "people",
+        "road",
+        "tree",
+        "scenery",
+        "hat"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 84,
+      "fav_count": 67,
+      "pool_ids": [
+        1
+      ]
+    },
+    {
+      "id": 8,
+      "met_id": 36495,
+      "title": "Reflection in Lake at Misaka in Kai Province (Kōshū Misaka suimen), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "ca. 1830–32",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36495",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP140993.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "mount_fuji",
+        "lake",
+        "reflection",
+        "water",
+        "mountain",
+        "scenery",
+        "nature"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 77,
+      "fav_count": 58,
+      "pool_ids": [
+        1
+      ]
+    },
+    {
+      "id": 9,
+      "met_id": 36497,
+      "title": "Tama River in Musashi Province (Bushū Tamagawa), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "ca. 1830–32",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36497",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP140980.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "mount_fuji",
+        "river",
+        "boat",
+        "water",
+        "scenery",
+        "blue",
+        "nature"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 72,
+      "fav_count": 49,
+      "pool_ids": [
+        1
+      ]
+    },
+    {
+      "id": 10,
+      "met_id": 36498,
+      "title": "The Lake at Hakone in Sagami Province (Sōshū Hakone kosui), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "ca. 1830–32",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36498",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP140992.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "mount_fuji",
+        "lake",
+        "mountain",
+        "green",
+        "tree",
+        "scenery",
+        "nature"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 75,
+      "fav_count": 54,
+      "pool_ids": [
+        1
+      ]
+    },
+    {
+      "id": 11,
+      "met_id": 36500,
+      "title": "Fujimigahara in Owari Province (Bishū Fujimigahara), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "ca. 1830–32",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36500",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP140982.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "mount_fuji",
+        "barrel",
+        "worker",
+        "circle",
+        "framing",
+        "scenery",
+        "blue"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 86,
+      "fav_count": 69,
+      "pool_ids": [
+        1
+      ]
+    },
+    {
+      "id": 12,
+      "met_id": 36501,
+      "title": "“Umezawa Manor in Sagami Province,” from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei, Sōshū Umezawa zai)",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "ca. 1830–32",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36501",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP140983.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "mount_fuji",
+        "crane",
+        "bird",
+        "water",
+        "scenery",
+        "nature",
+        "morning"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 81,
+      "fav_count": 64,
+      "pool_ids": [
+        1
+      ]
+    },
+    {
+      "id": 13,
+      "met_id": 36508,
+      "title": "Ushibori in Hitachi Province (Jōshū Ushibori), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "ca. 1830–32",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36508",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP140994.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "mount_fuji",
+        "boat",
+        "river",
+        "water",
+        "people",
+        "scenery",
+        "blue"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 76,
+      "fav_count": 56,
+      "pool_ids": [
+        1
+      ]
+    },
+    {
+      "id": 14,
+      "met_id": 36509,
+      "title": "Cushion Pine at Aoyama (Aoyama enza no matsu), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "ca. 1830–32",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36509",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP140995.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "mount_fuji",
+        "pine_tree",
+        "tree",
+        "people",
+        "hill",
+        "scenery",
+        "green"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 73,
+      "fav_count": 51,
+      "pool_ids": [
+        1
+      ]
+    },
+    {
+      "id": 15,
+      "met_id": 36510,
+      "title": "Evening Cherries on Gotem Yama",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "1830",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36510",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP123237.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "cherry_blossoms",
+        "sakura",
+        "pink",
+        "flower",
+        "evening",
+        "people",
+        "scenery",
+        "spring"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 82,
+      "fav_count": 66,
+      "pool_ids": []
+    },
+    {
+      "id": 16,
+      "met_id": 36515,
+      "title": "Cherry Blossoms at Arashiyama, from the series Famous Places of Kyōto",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "ca. 1834",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36515",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP120462.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "cherry_blossoms",
+        "sakura",
+        "river",
+        "boat",
+        "mountain",
+        "scenery",
+        "spring"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 78,
+      "fav_count": 59,
+      "pool_ids": []
+    },
+    {
+      "id": 17,
+      "met_id": 36521,
+      "title": "Sudden Shower at Shōno, from the series Fifty-three Stations of the Tōkaidō",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "1834–35",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36521",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP122216.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "rain",
+        "wind",
+        "umbrella",
+        "people",
+        "bamboo",
+        "straw_hat",
+        "scenery",
+        "monochrome"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [
+        "fifty-three_stations_of_the_tokaido"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 88,
+      "fav_count": 73,
+      "pool_ids": []
+    },
+    {
+      "id": 18,
+      "met_id": 36525,
+      "title": "Tsukudajima Kaihin Rōgetsu",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "ca. 1836",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36525",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP123239.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "moon",
+        "full_moon",
+        "night",
+        "boat",
+        "tall",
+        "vertical",
+        "pillar_print",
+        "water"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 83,
+      "fav_count": 65,
+      "pool_ids": [
+        3
+      ]
+    },
+    {
+      "id": 19,
+      "met_id": 36526,
+      "title": "Shin Yoshiwara Emonzaka Aki no Tsuki",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "ca. 1836",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36526",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP123240.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "moon",
+        "full_moon",
+        "night",
+        "lantern",
+        "tall",
+        "vertical",
+        "pillar_print",
+        "autumn"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 80,
+      "fav_count": 61,
+      "pool_ids": [
+        3
+      ]
+    },
+    {
+      "id": 20,
+      "met_id": 36527,
+      "title": "The Autumn Moon at Ishiyama on Lake Biwa",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "ca. 1835",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36527",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP121541.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "moon",
+        "full_moon",
+        "lake",
+        "mountain",
+        "night",
+        "temple",
+        "scenery",
+        "blue"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [
+        "eight_views_of_omi"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 85,
+      "fav_count": 68,
+      "pool_ids": [
+        2
+      ]
+    },
+    {
+      "id": 21,
+      "met_id": 36531,
+      "title": "Night Rain at Karasaki, from the series Eight Views of Ōmi (Ōmi hakkei no uchi)",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "ca. 1835",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36531",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP122118.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "rain",
+        "night",
+        "pine_tree",
+        "tree",
+        "lake",
+        "dark",
+        "scenery",
+        "moody"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [
+        "eight_views_of_omi"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 87,
+      "fav_count": 72,
+      "pool_ids": [
+        2
+      ]
+    },
+    {
+      "id": 22,
+      "met_id": 36532,
+      "title": "Vesper Bell at Mii Temple, Lake Biwa",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "ca. 1835",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36532",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP122119.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "sunset",
+        "evening",
+        "temple",
+        "mountain",
+        "village",
+        "scenery",
+        "orange"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [
+        "eight_views_of_omi"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 76,
+      "fav_count": 55,
+      "pool_ids": [
+        2
+      ]
+    },
+    {
+      "id": 23,
+      "met_id": 36533,
+      "title": "Evening Snow on Hira, Lake Biwa",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "ca. 1835",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36533",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP122120.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "snow",
+        "winter",
+        "mountain",
+        "lake",
+        "white",
+        "scenery",
+        "cold"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [
+        "eight_views_of_omi"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 84,
+      "fav_count": 66,
+      "pool_ids": [
+        2
+      ]
+    },
+    {
+      "id": 24,
+      "met_id": 36535,
+      "title": "Ochanomizu",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "dated 11th month, Ox year, 1853",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36535",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP123730.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "snow",
+        "winter",
+        "bridge",
+        "river",
+        "people",
+        "umbrella",
+        "scenery"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 79,
+      "fav_count": 60,
+      "pool_ids": []
+    },
+    {
+      "id": 25,
+      "met_id": 36536,
+      "title": "Toto, Ryogoku, from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "4th month, Horse year 1858",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36536",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP120489.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "willow",
+        "bridge",
+        "river",
+        "boat",
+        "blue",
+        "vertical",
+        "scenery"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 74,
+      "fav_count": 52,
+      "pool_ids": []
+    },
+    {
+      "id": 26,
+      "met_id": 36537,
+      "title": "View of Mount Fuji from Koshigaya, Province of Musashi (Musashi, Koshigaya Zai), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "4th month, Horse year 1858",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36537",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP120490.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "mount_fuji",
+        "cherry_blossoms",
+        "sakura",
+        "tree",
+        "pink",
+        "blue",
+        "vertical",
+        "spring"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 81,
+      "fav_count": 63,
+      "pool_ids": []
+    },
+    {
+      "id": 27,
+      "met_id": 36538,
+      "title": "View of Mount Fuji from Seven-ri Beach, Province of Sagami (Sōshū: Shichi-ri ga hama), from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "dated 4th month, Horse year 1858",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36538",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP120491.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "mount_fuji",
+        "beach",
+        "ocean",
+        "water",
+        "blue",
+        "vertical",
+        "scenery"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [
+        "thirty-six_views_of_mount_fuji"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 77,
+      "fav_count": 57,
+      "pool_ids": []
+    },
+    {
+      "id": 28,
+      "met_id": 36539,
+      "title": "Asakusa Rice Fields and Torinomachi Festival",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "1857 (Ansei 4), 11th month",
+      "medium": "Woodblock print (nishiki-e); ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36539",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP121510.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "cat",
+        "white_cat",
+        "window",
+        "mount_fuji",
+        "back_view",
+        "animal",
+        "rice_field",
+        "vertical"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [
+        "one_hundred_famous_views_of_edo"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 96,
+      "fav_count": 91,
+      "pool_ids": [
+        3
+      ]
+    },
+    {
+      "id": 29,
+      "met_id": 36540,
+      "title": "Inside the Akiba Shrine at Ukeji",
+      "artist_display": "Utagawa Hiroshige",
+      "artist_tag": "utagawa_hiroshige",
+      "date": "8th month, Snake year 1857",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36540",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP121511.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "autumn",
+        "maple_leaf",
+        "red",
+        "river",
+        "shrine",
+        "tree",
+        "vertical",
+        "scenery"
+      ],
+      "tags_artist": [
+        "utagawa_hiroshige"
+      ],
+      "tags_copyright": [
+        "one_hundred_famous_views_of_edo"
+      ],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 85,
+      "fav_count": 70,
+      "pool_ids": [
+        3
+      ]
+    },
+    {
+      "id": 30,
+      "met_id": 36688,
+      "title": "Album of Ninety-eight Prints from the series Ogura Imitations of One Hundred Poems by One Hundred Poets (Ogura nazorae hyakunin isshu)",
+      "artist_display": "Utagawa Kuniyoshi",
+      "artist_tag": "utagawa_kuniyoshi",
+      "date": "19th century",
+      "medium": "Album of 98 woodblock prints; ink and color on paper",
+      "credit_line": "Gift of the Estate of Samuel Isham, 1914",
+      "source": "https://www.metmuseum.org/art/collection/search/36688",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/JP211_01.JPG",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "samurai",
+        "armor",
+        "portrait",
+        "warrior",
+        "sword",
+        "vertical",
+        "traditional_clothes"
+      ],
+      "tags_artist": [
+        "utagawa_kuniyoshi"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 78,
+      "fav_count": 58,
+      "pool_ids": []
+    },
+    {
+      "id": 31,
+      "met_id": 36695,
+      "title": "Asakusa Imado",
+      "artist_display": "Utagawa Kuniyoshi",
+      "artist_tag": "utagawa_kuniyoshi",
+      "date": "ca. 1840",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Rogers Fund, 1917",
+      "source": "https://www.metmuseum.org/art/collection/search/36695",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP124464.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "fire",
+        "night",
+        "winter",
+        "smoke",
+        "tree",
+        "river",
+        "scenery"
+      ],
+      "tags_artist": [
+        "utagawa_kuniyoshi"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 71,
+      "fav_count": 48,
+      "pool_ids": []
+    },
+    {
+      "id": 32,
+      "met_id": 37107,
+      "title": "Cranes on Branch of Snow-covered Pine",
+      "artist_display": "Katsushika Hokusai",
+      "artist_tag": "katsushika_hokusai",
+      "date": "late 1820s",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "The Francis Lathrop Collection, Purchase, Frederick C. Hewitt Fund, 1911",
+      "source": "https://www.metmuseum.org/art/collection/search/37107",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP146847.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "crane",
+        "bird",
+        "snow",
+        "pine_tree",
+        "winter",
+        "vertical",
+        "animal"
+      ],
+      "tags_artist": [
+        "katsushika_hokusai"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 80,
+      "fav_count": 62,
+      "pool_ids": [
+        3
+      ]
+    },
+    {
+      "id": 33,
+      "met_id": 44999,
+      "title": "Portrait of Yato Fumoshichi Norikane",
+      "artist_display": "Utagawa Kuniyoshi",
+      "artist_tag": "utagawa_kuniyoshi",
+      "date": "1852–53",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Fletcher Fund, 1929",
+      "source": "https://www.metmuseum.org/art/collection/search/44999",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP124492.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "samurai",
+        "portrait",
+        "lantern",
+        "red",
+        "black",
+        "vertical",
+        "dramatic"
+      ],
+      "tags_artist": [
+        "utagawa_kuniyoshi"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 83,
+      "fav_count": 67,
+      "pool_ids": [
+        3
+      ]
+    },
+    {
+      "id": 34,
+      "met_id": 45281,
+      "title": "Palace of the Dragon King",
+      "artist_display": "Utagawa Kuniyoshi",
+      "artist_tag": "utagawa_kuniyoshi",
+      "date": "1853",
+      "medium": "Triptych of woodblock prints; ink and color on paper",
+      "credit_line": "Fletcher Fund, 1929",
+      "source": "https://www.metmuseum.org/art/collection/search/45281",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP146820.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "dragon",
+        "ocean",
+        "wave",
+        "water",
+        "mythology",
+        "triptych",
+        "wide_shot",
+        "fantasy"
+      ],
+      "tags_artist": [
+        "utagawa_kuniyoshi"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 93,
+      "fav_count": 82,
+      "pool_ids": []
+    },
+    {
+      "id": 35,
+      "met_id": 45282,
+      "title": "The Okazaki Cat Demon",
+      "artist_display": "Utagawa Kuniyoshi",
+      "artist_tag": "utagawa_kuniyoshi",
+      "date": "ca. 1850",
+      "medium": "Diptych of woodblock prints; ink and color on paper",
+      "credit_line": "Fletcher Fund, 1929",
+      "source": "https://www.metmuseum.org/art/collection/search/45282",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP146821.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "cat",
+        "yokai",
+        "ghost",
+        "kimono",
+        "traditional_clothes",
+        "fantasy",
+        "dark"
+      ],
+      "tags_artist": [
+        "utagawa_kuniyoshi"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 86,
+      "fav_count": 71,
+      "pool_ids": []
+    },
+    {
+      "id": 36,
+      "met_id": 45286,
+      "title": "Concise Illustrated Biography of Monk Nichiren: Prayer for Rain Answered at Ryōzengasaki in Kamakura",
+      "artist_display": "Utagawa Kuniyoshi",
+      "artist_tag": "utagawa_kuniyoshi",
+      "date": "1835–36",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939",
+      "source": "https://www.metmuseum.org/art/collection/search/45286",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP124476.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "umbrella",
+        "red",
+        "wave",
+        "ocean",
+        "monk",
+        "boat",
+        "dramatic",
+        "scenery"
+      ],
+      "tags_artist": [
+        "utagawa_kuniyoshi"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 88,
+      "fav_count": 74,
+      "pool_ids": []
+    },
+    {
+      "id": 37,
+      "met_id": 45287,
+      "title": "Concise Illustrated Biography of Monk Nichiren: Calming the Stormy Sea at Tsunoda in Exile to Sado Island",
+      "artist_display": "Utagawa Kuniyoshi",
+      "artist_tag": "utagawa_kuniyoshi",
+      "date": "1835–36",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939",
+      "source": "https://www.metmuseum.org/art/collection/search/45287",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP124477.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "wave",
+        "ocean",
+        "boat",
+        "storm",
+        "dramatic",
+        "blue",
+        "orange",
+        "scenery"
+      ],
+      "tags_artist": [
+        "utagawa_kuniyoshi"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 90,
+      "fav_count": 77,
+      "pool_ids": []
+    },
+    {
+      "id": 38,
+      "met_id": 51084,
+      "title": "Ochanomizu in the Rain",
+      "artist_display": "Utagawa Kuniyoshi",
+      "artist_tag": "utagawa_kuniyoshi",
+      "date": "mid-19th century",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "The Howard Mansfield Collection, Purchase, Rogers Fund, 1936",
+      "source": "https://www.metmuseum.org/art/collection/search/51084",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP124469.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "rain",
+        "river",
+        "dark",
+        "night",
+        "minimalism",
+        "moody",
+        "scenery"
+      ],
+      "tags_artist": [
+        "utagawa_kuniyoshi"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 79,
+      "fav_count": 61,
+      "pool_ids": []
+    },
+    {
+      "id": 39,
+      "met_id": 51085,
+      "title": "Onmayagashi in Edo",
+      "artist_display": "Utagawa Kuniyoshi",
+      "artist_tag": "utagawa_kuniyoshi",
+      "date": "1830–44",
+      "medium": "Woodblock print; ink and color on paper",
+      "credit_line": "H. O. Havemeyer Collection, Bequest of Mrs. H. O. Havemeyer, 1929",
+      "source": "https://www.metmuseum.org/art/collection/search/51085",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP124497.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "rain",
+        "umbrella",
+        "people",
+        "river",
+        "water",
+        "grey",
+        "scenery"
+      ],
+      "tags_artist": [
+        "utagawa_kuniyoshi"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 75,
+      "fav_count": 54,
+      "pool_ids": []
+    },
+    {
+      "id": 40,
+      "met_id": 54225,
+      "title": "Theatrical Scene",
+      "artist_display": "Utagawa Kuniyoshi",
+      "artist_tag": "utagawa_kuniyoshi",
+      "date": "1797–1861",
+      "medium": "Woodblock print (surimono); ink and color on paper",
+      "credit_line": "Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939",
+      "source": "https://www.metmuseum.org/art/collection/search/54225",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP144007.jpg",
+      "tags_general": [
+        "ukiyo-e",
+        "woodblock_print",
+        "traditional_media",
+        "shamisen",
+        "music",
+        "instrument",
+        "kimono",
+        "hat",
+        "portrait",
+        "vertical"
+      ],
+      "tags_artist": [
+        "utagawa_kuniyoshi"
+      ],
+      "tags_copyright": [],
+      "tags_meta": [
+        "public_domain",
+        "cc0"
+      ],
+      "rating": "g",
+      "score": 74,
+      "fav_count": 52,
+      "pool_ids": []
+    }
+  ]
+}
