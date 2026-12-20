@@ -3,10 +3,10 @@
 ## Database boundaries
 
 `server/` owns the Go backend and its ignored environment file. Keep the
-existing application key. Local development uses the Neon dev branch.
-It was cloned from production and is unsuitable for destructive test runs.
-Use a migrated test database for `TANAKA_TEST_DATABASE_URL`. Without it,
-a passing local Go suite skips database-backed integration coverage.
+existing application key. Point local development at a separate dev database,
+never production. Use a migrated, disposable database for
+`TANAKA_TEST_DATABASE_URL`. Without it, a passing local Go suite skips
+database-backed integration coverage.
 
 ## Deployment
 

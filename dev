@@ -12,8 +12,8 @@
 # same network. It serves the client over HTTPS with a self-signed
 # certificate, because Safari offers WebCrypto (the key vault) only in a
 # secure context; accept the certificate warning once on the phone.
-# Pending migrations run first, so server/.env must point at the Neon dev
-# branch, never at main.
+# Pending migrations run first, so server/.env must point at a dev database,
+# never production.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
