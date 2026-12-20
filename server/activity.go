@@ -206,9 +206,10 @@ func timeline(r *web.Request) *web.Response {
 }
 
 type activityInput struct {
-	SourceID   int64  `json:"sourceId"`
-	PoolTitle  string `json:"poolTitle"`
-	ShareToken string `json:"shareToken"`
+	SourceID   int64         `json:"sourceId"`
+	PoolTitle  string        `json:"poolTitle"`
+	ShareToken string        `json:"shareToken"`
+	Search     *activityItem `json:"search,omitempty"`
 	activityItem
 	Pinned  *bool  `json:"pinned"`
 	Replace int64  `json:"replace"`
@@ -313,6 +314,35 @@ func recordActivity(r *web.Request) *web.Response {
 			}
 		}
 		if saved.ID == 0 {
+			// Reuse the user's most recent visit if it is the exact same search
+			// within the consolidation window (e.g. reload or same query in another tab).
+			latest, e := db.Select[struct {
+				ID      int64
+				Kind    string
+				Payload string
+				Visit   string
+				SeenAt  time.Time
+			}](r.Context(), `
+ select id,kind,payload,visit,seen_at from gallery_activity
+ where user_id=? and visit is not null
+ order by seen_at desc, id desc limit 1`, user.ID)
+			if e != nil {
+				return activityProblem()
+			}
+			if len(latest) > 0 && time.Since(latest[0].SeenAt) <= visitConsolidationWindow {
+				rows, e := db.Select[savedEntry](r.Context(), `
+ update gallery_activity set seen_at=now()
+ where user_id=? and visit=? and kind='search' and payload=?
+ returning id,visit`, user.ID, latest[0].Visit, string(payload))
+				if e != nil {
+					return activityProblem()
+				}
+				if len(rows) > 0 {
+					saved = rows[0]
+				}
+			}
+		}
+		if saved.ID == 0 {
 			saved, err = db.SelectOne[savedEntry](r.Context(), `
  insert into gallery_activity(user_id,kind,payload,seen_at,visit,source) values (?,'search',?,now(),?,'posts') returning id,visit`, user.ID, string(payload), randomToken())
 		}
@@ -344,6 +374,23 @@ func recordActivity(r *web.Request) *web.Response {
 					hash = linkHash(input.ShareToken)
 				}
 			}
+		}
+		if input.Visit == "" && input.Search != nil && activityBoardName(input.Search.Board) {
+			if searchItem, ok := checkActivity(*input.Search); ok && searchItem.Kind == "search" {
+				searchPayload, _ := json.Marshal(searchItem)
+				reused, e := reusableSearchVisit(r.Context(), user.ID, string(searchPayload))
+				if e != nil {
+					return activityProblem()
+				}
+				input.Visit = reused
+			}
+		}
+		if input.Visit == "" {
+			reused, e := reusablePostVisit(r.Context(), user.ID, input.Source, input.Board, sourceID, hash)
+			if e != nil {
+				return activityProblem()
+			}
+			input.Visit = reused
 		}
 		// Accept only a visit issued to this account. A removed visit cannot
 		// resurrect its search or inherit another account's context.
@@ -396,6 +443,74 @@ func pinSearch(r *web.Request) *web.Response {
 
 func activityProblem() *web.Response {
 	return problem(http.StatusInternalServerError, "Could not load or update your activity.")
+}
+
+const visitConsolidationWindow = 30 * time.Minute
+
+// reusableSearchVisit finds the most recent visit for the exact same search
+// query within the consolidation window, so posts opened in new tabs from a
+// search gallery attach to that search's visit.
+func reusableSearchVisit(ctx context.Context, userID int64, payload string) (string, error) {
+	rows, err := db.Select[struct{ Visit string }](ctx, `
+ select visit from gallery_activity
+ where user_id=? and kind='search' and payload=? and visit is not null
+ and seen_at >= now() - interval '30 minutes'
+ order by seen_at desc, id desc limit 1`, userID, payload)
+	if err != nil || len(rows) == 0 {
+		return "", err
+	}
+	return rows[0].Visit, nil
+}
+
+// reusablePostVisit returns the user's most recent visit token if it is within
+// the consolidation window, has no search attached, and matches the incoming
+// context (so new-tab direct opens and brief returns reuse the same visit).
+func reusablePostVisit(ctx context.Context, userID int64, source, board string, sourceID, shareHash any) (string, error) {
+	rows, err := db.Select[struct {
+		Visit      string
+		Source     string
+		SourceID   *int64
+		ShareHash  *string
+		Payload    string
+		SeenAt     time.Time
+		HasSearch  bool
+	}](ctx, `
+ select a.visit, a.source, a.source_id, a.share_hash, a.payload, a.seen_at,
+ exists(select 1 from gallery_activity s where s.user_id=a.user_id and s.visit=a.visit and s.kind='search') as has_search
+ from gallery_activity a
+ where a.user_id=? and a.visit is not null
+ order by a.seen_at desc, a.id desc limit 1`, userID)
+	if err != nil || len(rows) == 0 {
+		return "", err
+	}
+	latest := rows[0]
+	if latest.HasSearch || latest.Source != source || time.Since(latest.SeenAt) > visitConsolidationWindow {
+		return "", nil
+	}
+	switch source {
+	case "album", "pool":
+		wantID, ok := sourceID.(int64)
+		if !ok || latest.SourceID == nil || *latest.SourceID != wantID {
+			return "", nil
+		}
+		if source == "pool" {
+			var item activityItem
+			if json.Unmarshal([]byte(latest.Payload), &item) != nil || item.Board != board {
+				return "", nil
+			}
+		}
+	case "shared-album":
+		wantHash, ok := shareHash.(string)
+		if !ok || latest.ShareHash == nil || *latest.ShareHash != wantHash {
+			return "", nil
+		}
+	case "posts":
+		var item activityItem
+		if json.Unmarshal([]byte(latest.Payload), &item) != nil || item.Board != board {
+			return "", nil
+		}
+	}
+	return latest.Visit, nil
 }
 
 // Keep one short-lived undo per account in this process. No history payloads

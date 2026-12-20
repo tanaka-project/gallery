@@ -11,12 +11,12 @@ import { activePostTransition, galleryHandoff, gallerySequence, plainClick, tran
 import { shownBlurredRatings } from '@/modules/preferences'
 import { announce } from '@/modules/shortcuts'
 import type { Post as Picture } from '@/modules/safebooru'
-import { historyView, narrowTimeline, timelineHeight, timelineLayout, timelineSquare } from '@/modules/timeline'
+import { historyView, narrowTimeline, timelineHeight, timelineLayout, timelineSquare, type ConsolidatedVisit } from '@/modules/timeline'
 import { Fidelity } from '@/types/common'
 import ContextMenu from '@/components/contextMenu.vue'
 
 const props = defineProps<{
-  visits: Visit[]
+  visits: ConsolidatedVisit[]
   posts: Record<string, Picture>
   editing: boolean
   selected: Set<string>
@@ -57,11 +57,15 @@ const items = computed(() => {
   yesterday.setDate(today.getDate() - 1)
   return props.visits.map(v => {
     const at = new Date(v.at)
+    const since = new Date(v.since)
+    const startTime = clock.format(since)
+    const endTime = clock.format(at)
+    const time = startTime === endTime ? endTime : `${startTime}–${endTime}`
     const tiles = v.posts.map(item => ({
       item, post: props.posts[albumItemKey(item)], key: 'visit-post-' + item.id, location: activityPostLink(item)
     }))
     return {
-      key: v.visit, tiles, time: clock.format(at),
+      key: v.visit, tiles, time,
       link: destination(v),
       day: at >= today ? 'Today' : at >= yesterday ? 'Yesterday' : at.toLocaleDateString(undefined, { dateStyle: 'medium' }),
       title: v.title ?? sources[v.source] ?? 'Viewed posts',

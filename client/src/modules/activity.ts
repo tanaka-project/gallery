@@ -131,6 +131,7 @@ interface Session {
   grid?: string
   source: string
   visit?: string
+  search?: SavedSearch
   searchId?: number
   tuned?: number
 }
@@ -141,8 +142,137 @@ function begin(source: string) {
   current = { source }
 }
 
+function searchFromQuery(query: Record<string, unknown>): SavedSearch | undefined {
+  const search = savedSearch(query)
+  if (!search) return undefined
+  const kind = search.board === everywhereId ? 'all' : resolveBoard(search.board)?.family ?? 'danbooru2'
+  const { tags, criteria } = splitTerms(boardSearch({ ...search }).terms, kind)
+  return tags.length || criteria.length ? search : undefined
+}
+
+const handoffKey = 'tanaka-visit-handoff'
+const handoffTTL = 15_000
+
+interface VisitHandoff {
+  key: string
+  source: string
+  sourceId?: number
+  poolTitle?: string
+  shareToken?: string
+  visit?: string
+  search?: SavedSearch
+  at: number
+}
+
+function readRouteContext(router: Router) {
+  const cur = router.currentRoute.value
+  const name = String(cur.name)
+  const source = ['posts', 'favorites', 'album', 'shared-album', 'pool', 'recents'].includes(name) ? name : current.source
+  const sourceId = name === 'album' || name === 'pool' ? Number(cur.params.id) || undefined : current.sourceId
+  const poolTitle = name === 'pool' ? (current.poolTitle ?? (gallerySequence.value?.returnTo === cur.fullPath ? gallerySequence.value.pool?.title : undefined)) : undefined
+  const shareToken = name === 'shared-album' ? String(cur.params.token) : undefined
+  const search = name === 'posts' ? searchFromQuery(cur.query) : current.search
+  return { source, sourceId, poolTitle, shareToken, visit: current.visit, search }
+}
+
+let activeRouter: Router | undefined
+
+/** Records the current page's visit context so a post opened in a new tab inherits it. */
+export function rememberNewTabVisit(board: string, postId: number) {
+  if (!activeRouter || !board || !postId) return
+  try {
+    const payload: VisitHandoff = {
+      key: `${board}/${postId}`,
+      ...readRouteContext(activeRouter),
+      at: Date.now()
+    }
+    localStorage.setItem(handoffKey, JSON.stringify(payload))
+  } catch {
+    // Ignore storage quota or private browsing errors.
+  }
+}
+
+function consumeHandoff(board: unknown, id: unknown): VisitHandoff | undefined {
+  if (typeof board !== 'string' || (typeof id !== 'string' && typeof id !== 'number')) return undefined
+  try {
+    const raw = localStorage.getItem(handoffKey)
+    if (!raw) return undefined
+    const parsed = JSON.parse(raw) as VisitHandoff
+    if (!parsed || parsed.key !== `${board}/${id}` || Date.now() - parsed.at > handoffTTL) return undefined
+    return parsed
+  } catch {
+    return undefined
+  }
+}
+
+function applyNewTabContext(router: Router, to: { params: Record<string, unknown>; query: Record<string, unknown> }) {
+  // 1. Exact handoff from the originating tab (works across middle-click,
+  //    Cmd/Ctrl-click, context menu, and strict-origin referrer policy).
+  const handoff = consumeHandoff(to.params.board, to.params.id)
+  if (handoff) {
+    current = {
+      source: handoff.source,
+      sourceId: handoff.sourceId,
+      poolTitle: handoff.poolTitle,
+      shareToken: handoff.shareToken,
+      visit: handoff.visit,
+      search: handoff.search
+    }
+    return
+  }
+  // 2. A post link from a search gallery carries the search query in its URL.
+  const querySearch = searchFromQuery(to.query)
+  if (querySearch) {
+    current = { source: 'posts', search: querySearch }
+    return
+  }
+  if (typeof to.query.board === 'string') {
+    current = { source: 'posts' }
+    return
+  }
+  // 3. Fallback: same-origin referrer when available.
+  if (!document.referrer) return
+  try {
+    const ref = new URL(document.referrer)
+    if (ref.origin !== location.origin) return
+    const resolved = router.resolve(ref.pathname + ref.search + ref.hash)
+    const name = String(resolved.name)
+    if (name === 'album' || name === 'pool') {
+      const id = Number(resolved.params.id)
+      current = { source: name, sourceId: Number.isFinite(id) ? id : undefined }
+    } else if (name === 'shared-album') {
+      current = { source: 'shared-album', shareToken: String(resolved.params.token) }
+    } else if (name === 'favorites' || name === 'recents' || name === 'posts') {
+      current = { source: name, search: name === 'posts' ? searchFromQuery(resolved.query) : undefined }
+    }
+  } catch {
+    // Ignore malformed referrer URLs.
+  }
+}
+
 export function installVisitTracking(router: Router) {
+  activeRouter = router
   const auth = useAuthStore()
+  const captureLink = (event: MouseEvent) => {
+    const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href]')
+    if (!link) return
+    try {
+      const url = new URL(link.href, location.origin)
+      if (url.origin !== location.origin) return
+      const dest = router.resolve(url.pathname + url.search)
+      if (dest.name !== 'post') return
+      const id = Number(dest.params.id)
+      if (typeof dest.params.board === 'string' && Number.isFinite(id)) {
+        rememberNewTabVisit(dest.params.board, id)
+      }
+    } catch {
+      // Ignore invalid URLs.
+    }
+  }
+  window.addEventListener('pointerdown', (event) => {
+    if (event.button === 1 || event.metaKey || event.ctrlKey || event.shiftKey) captureLink(event)
+  }, { passive: true, capture: true })
+  window.addEventListener('contextmenu', captureLink, { passive: true, capture: true })
   // Results can arrive before the first account response. Keep their queued
   // search attached to this visit, but never carry it across a later login.
   watch([() => auth.user?.id, () => auth.loaded], ([id], [previous, loaded]) => {
@@ -155,7 +285,9 @@ export function installVisitTracking(router: Router) {
     // different gallery starts its own context.
     if (from.name === 'post' && current.grid === to.fullPath) return
     if (to.name === 'post') {
-      if (from.name !== 'post') {
+      if (from.matched.length === 0) {
+        applyNewTabContext(router, to)
+      } else if (from.name !== 'post') {
         current.grid = from.fullPath
         if (from.name === 'album' || from.name === 'pool') current.sourceId = Number(from.params.id)
         if (from.name === 'pool' && gallerySequence.value?.returnTo === from.fullPath) {
@@ -193,7 +325,8 @@ export function recordActivity(activity: SavedSearch | ViewedPost) {
     const context = activity.kind === 'search' ? { replace: session.searchId } :
       {
         visit: session.visit, source: session.source, sourceId: session.sourceId,
-        poolTitle: session.poolTitle, shareToken: session.visit ? undefined : session.shareToken
+        poolTitle: session.poolTitle, shareToken: session.visit ? undefined : session.shareToken,
+        search: session.visit ? undefined : session.search
       }
     const saved = await tanakaRequest<{ id: number; visit: string }>('/activity', 'POST', { ...activity, ...context }, auth.csrfToken)
     session.visit = saved.visit

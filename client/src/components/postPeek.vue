@@ -2,7 +2,7 @@
 import { reduceMotion, noMotion } from '@/modules/interfaceSettings'
 import { ageOf } from '@/modules/age'
 import { computed, nextTick, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
 import type { PeekTarget } from '@/modules/postPeek'
 import { boardLabel, galleryLink, postLink, resolveBoard } from '@/modules/boards'
@@ -18,6 +18,7 @@ import { enqueueFavorite } from '@/modules/outbox'
 import { syncsFavorites } from '@/modules/boardAccounts'
 import { postTags } from '@/modules/favoriteSearch'
 import { announce } from '@/modules/shortcuts'
+import { rememberNewTabVisit } from '@/modules/activity'
 import scoreIcon from '@/assets/gallery/score.svg'
 import sourceIcon from '@/assets/gallery/source.svg'
 
@@ -30,6 +31,7 @@ import sourceIcon from '@/assets/gallery/source.svg'
 const props = defineProps<{ target?: PeekTarget }>()
 const emit = defineEmits<{ dismiss: []; favorite: [payload: { key: string; wanted: boolean }] }>()
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const compactViewport = useMediaQuery('(max-width: 600px)')
@@ -69,7 +71,11 @@ function dismiss() {
 const post = computed(() => shown.value?.post)
 const boardKey = computed(() => shown.value?.boardKey ?? shown.value?.board ?? '')
 
-const postRoute = computed(() => (post.value && boardKey.value ? postLink(boardKey.value, post.value.id) : undefined))
+const postRoute = computed(() => {
+  if (!post.value || !boardKey.value) return undefined
+  const base = postLink(boardKey.value, post.value.id)
+  return route.name === 'posts' ? { ...base, query: route.query } : base
+})
 const postHref = computed(() => (postRoute.value ? router.resolve(postRoute.value).href : ''))
 const boardPostUrl = computed(() => {
   if (!post.value || !boardKey.value) return ''
@@ -602,10 +608,10 @@ useEventListener(window, 'resize', follow, { passive: true })
           v-if="postHref"
           :href="postHref"
           target="_blank"
-          rel="noopener noreferrer"
+          rel="noopener"
           class="list-row pop-menu-item"
           role="menuitem"
-          @click="dismiss"
+          @click="rememberNewTabVisit(boardKey, post.id); dismiss()"
         >
           <svg class="menu-glyph" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M14 4h6v6M10 14 20 4M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />

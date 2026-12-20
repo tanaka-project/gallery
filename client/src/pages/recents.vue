@@ -16,7 +16,7 @@ import { onBeforeRouteLeave } from 'vue-router'
 import { divergence } from '@/modules/divergence'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
-import { historyView as section, historyViews } from '@/modules/timeline'
+import { consolidateVisits, historyView as section, historyViews } from '@/modules/timeline'
 import { boardLabel, loadActivity, loadTimeline, searchLabel, setPinned, type Activity, type Visit } from '@/modules/activity'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumItemKey, fetchPosts } from '@/modules/albums'
@@ -48,6 +48,11 @@ const desktopView = computed({
   set: (value: string) => { section.value = value === 'Timeline' ? 'Timeline' : 'Posts' }
 })
 const visits = ref<Visit[]>([])
+const consolidatedVisits = computed(() => consolidateVisits(visits.value))
+function expandVisits(keys: string[]) {
+  const byKey = new Map(consolidatedVisits.value.map(v => [v.visit, v.visitIds]))
+  return [...new Set(keys.flatMap(key => byKey.get(key) ?? [key]))]
+}
 const more = ref(false)
 const paging = ref(false)
 let timelineRequest = 0
@@ -143,9 +148,9 @@ const visible = computed(() => [
 ])
 const timelineShown = computed(() => section.value === 'Timeline')
 const selectedCount = computed(() => timelineShown.value ? selectedVisits.value.size : selected.value.size)
-const selectable = computed(() => timelineShown.value ? visits.value.length : visible.value.length)
+const selectable = computed(() => timelineShown.value ? consolidatedVisits.value.length : visible.value.length)
 const all = computed(() => timelineShown.value
-  ? visits.value.length > 0 && visits.value.every(v => selectedVisits.value.has(v.visit))
+  ? consolidatedVisits.value.length > 0 && consolidatedVisits.value.every(v => selectedVisits.value.has(v.visit))
   : visible.value.length > 0 && visible.value.every(item => selected.value.has(item.id)))
 function toggleVisit(visit: string) {
   if (!selectedVisits.value.delete(visit)) selectedVisits.value.add(visit)
@@ -153,7 +158,7 @@ function toggleVisit(visit: string) {
 function toggleAll() {
   const remove = all.value
   if (timelineShown.value) {
-    for (const { visit } of visits.value) {
+    for (const { visit } of consolidatedVisits.value) {
       if (remove) selectedVisits.value.delete(visit)
       else selectedVisits.value.add(visit)
     }
@@ -201,8 +206,8 @@ function backdropClick(event: MouseEvent) {
 const plural = (count: number, one: string, many = one + 's') => `${count} ${count === 1 ? one : many}`
 function removalParts(action: Removal) {
   if ('visits' in action) {
-    const chosen = visits.value.filter(v => action.visits.includes(v.visit))
-    return { visits: action.visits.length, searches: chosen.filter(v => v.search).length, posts: chosen.reduce((n, v) => n + v.posts.length, 0) }
+    const chosen = consolidatedVisits.value.filter(v => v.visitIds.some(id => action.visits.includes(id)))
+    return { visits: chosen.length || action.visits.length, searches: chosen.filter(v => v.search).length, posts: chosen.reduce((n, v) => n + v.posts.length, 0) }
   }
   if ('ids' in action) {
     const searches = activity.value?.searches.filter(item => action.ids.includes(item.id)) ?? []
@@ -371,7 +376,7 @@ async function change(action: Removal | { token: string } | { pin: Activity['sea
 }
 function removeSelected(event: MouseEvent) {
   if (timelineShown.value) {
-    if (selectedVisits.value.size) confirmRemoval({ visits: [...selectedVisits.value] }, event.currentTarget)
+    if (selectedVisits.value.size) confirmRemoval({ visits: expandVisits([...selectedVisits.value]) }, event.currentTarget)
     return
   }
   const ids = [...selected.value]
@@ -447,8 +452,8 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
     <p v-else-if="!activity" class="loading-state loading-state-initial" role="status"><Loader /> Loading your activity…</p>
     <div v-if="activity" class="recents">
       <section v-if="section === 'Timeline'">
-        <RecentTimeline :visits :posts :now :editing :busy :selected="selectedVisits" @select="toggleVisit"
-          @pin="pin => change({ pin })" @remove-visit="visit => confirmRemoval({ visits: [visit] })" />
+        <RecentTimeline :visits="consolidatedVisits" :posts :now :editing :busy :selected="selectedVisits" @select="toggleVisit"
+          @pin="pin => change({ pin })" @remove-visit="visit => confirmRemoval({ visits: expandVisits([visit]) })" />
         <p v-if="paging" class="loading-state" role="status"><Loader /> Loading visits…</p>
         <div v-else-if="more" class="loading-state"><button class="button" @click="refreshVisits(true)">Load earlier visits</button></div>
         <p v-else-if="!visits.length && !error" class="notice">New visits will appear here.</p>
