@@ -1,7 +1,7 @@
 <template>
-  <div class="snow-street" aria-hidden="true">
+  <div class="snow-street">
     <div class="scene">
-      <img class="drift" src="@/assets/snow-drift.svg" alt="" draggable="false">
+      <SnowRescue />
     </div>
     <div class="snow" />
   </div>
@@ -12,7 +12,6 @@
   position: relative;
   overflow: hidden;
   pointer-events: none;
-  opacity: .48;
   margin-bottom: calc(-1 * var(--safe-bottom));
 }
 
@@ -24,6 +23,13 @@
   left: 50%;
   transform: translateX(-50%);
   aspect-ratio: 1440 / 320;
+}
+
+.scene::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: .48;
   background: url('@/assets/snow-street.svg') center top / 100% auto no-repeat;
 }
 
@@ -33,17 +39,8 @@
   }
 }
 
-/* The drift ends at y=320 in the illustration, even when the sides crop. */
-.drift {
-  position: absolute;
-  width: 15%;
-  left: calc(50% + min(34vw, 34%));
-  transform: translateX(-50%);
-  top: 0;
-  margin-top: calc(100% * 265 / 1440);
-}
-
 .snow {
+  opacity: .48;
   position: absolute;
   inset: 0;
   mask-image: linear-gradient(transparent, black 36%, black 82%, transparent);

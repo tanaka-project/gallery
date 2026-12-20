@@ -108,6 +108,7 @@ declare module 'vue' {
     ShortcutEditor: typeof import('./src/components/shortcutEditor.vue')['default']
     ShortcutLayer: typeof import('./src/components/shortcutLayer.vue')['default']
     SignInDialog: typeof import('./src/components/signInDialog.vue')['default']
+    SnowRescue: typeof import('./src/components/snowRescue.vue')['default']
     SnowStreetFooter: typeof import('./src/components/snowStreetFooter.vue')['default']
     StageVideo: typeof import('./src/components/stageVideo.vue')['default']
     StateSwitch: typeof import('./src/components/stateSwitch.vue')['default']
