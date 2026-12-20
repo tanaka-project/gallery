@@ -55,7 +55,7 @@ onUnmounted(() => clearTimeout(timer))
 <template>
   <div class="rescue" :data-stage="stage">
     <svg viewBox="0 0 216 320" aria-hidden="true">
-      <path fill="#8697b4" d="M0 320Q36 314 58 299T119 289Q141 281 172 305L216 320Z"/>
+      <path fill="var(--rescue-drift, #8697b4)" d="M0 320Q36 314 58 299T119 289Q141 281 172 305L216 320Z"/>
       <svg width="216" height="298" overflow="hidden">
         <g class="girl" stroke-linejoin="round" stroke-linecap="round">
           <g fill="#ffe1ce" stroke="#985c5b" stroke-width="1.5">
@@ -74,9 +74,9 @@ onUnmounted(() => clearTimeout(timer))
           <g class="head">
             <path fill="#d95266" stroke="#973a52" d="M73 68L72 98L80 92L84 104L88 96L94 103L102 94L133 104L134 95L144 101L142 71Z"/>
             <path fill="#ffe7d8" stroke="#ac6462" d="M77 62Q75 94 108 100Q140 96 139 60L106 39Z"/>
-            <path fill="#ff8488" stroke="#bf465c" stroke-width="1.4" d="M70 95L73 70L64 72L74 57L68 58C84 49 85 34 108 34Q135 34 144 62L153 70L143 68L147 94L140 87L135 103L133 68L128 74L124 60L123 73L108 62L112 73L97 60L89 72L90 61L82 74L83 101L76 87Z"/>
-            <path fill="#ffb5a7" d="M78 56Q105 28 139 56L123 52L125 57L108 51L109 55L95 51L95 55Z"/>
-            <path fill="none" stroke="#cf495d" stroke-width="1.6" d="M87 62Q87 55 95 45M103 42L100 56M117 41L125 55"/>
+            <path fill="var(--rescue-hair, #ff8488)" stroke="var(--rescue-outline, #bf465c)" stroke-width="1.4" d="M70 95L73 70L64 72L74 57L68 58C84 49 85 34 108 34Q135 34 144 62L153 70L143 68L147 94L140 87L135 103L133 68L128 74L124 60L123 73L108 62L112 73L97 60L89 72L90 61L82 74L83 101L76 87Z"/>
+            <path fill="var(--rescue-shine, #ffb5a7)" d="M78 56Q105 28 139 56L123 52L125 57L108 51L109 55L95 51L95 55Z"/>
+            <path fill="none" stroke="var(--rescue-strand, #cf495d)" stroke-width="1.6" d="M87 62Q87 55 95 45M103 42L100 56M117 41L125 55"/>
             <path stroke="#ffac9f" stroke-width="3" d="M87 85L92 86M124 86L129 85"/>
             <g v-if="stage === 3">
               <g fill="#ae552c" stroke="#552e36" stroke-width="2">
@@ -93,11 +93,11 @@ onUnmounted(() => clearTimeout(timer))
               <path d="M104 90H112"/>
             </g>
             <path v-else fill="#ac554b" stroke="#613239" stroke-width="2.6" d="M87 75H101Q96 88 90 75M115 75H129Q122 88 117 75"/>
-            <path v-if="stage < 2" fill="#e1e9fa" d="M99 37Q111 29 123 37L117 37Q113 40 109 37Z"/>
+            <path v-if="stage < 2" fill="var(--rescue-frost, #e1e9fa)" d="M99 37Q111 29 123 37L117 37Q113 40 109 37Z"/>
           </g>
         </g>
       </svg>
-      <path class="bank" fill="#c6d3e8" d="M0 320Q34 313 53 298Q65 288 84 291Q94 294 104 292Q120 288 132 293Q147 284 167 299L184 310Q153 306 134 310Q108 307 93 311Q61 305 0 320Z"/>
+      <path class="bank" fill="var(--rescue-powder, #c6d3e8)" d="M0 320Q34 313 53 298Q65 288 84 291Q94 294 104 292Q120 288 132 293Q147 284 167 299L184 310Q153 306 134 310Q108 307 93 311Q61 305 0 320Z"/>
       <g v-if="stage === 3 || stage === 5" class="spray" fill="#e1e9fa">
         <circle cx="47" cy="249" r="6"/><circle cx="22" cy="267" r="4"/>
         <circle cx="174" cy="257" r="7"/><circle cx="188" cy="231" r="3"/>
@@ -115,6 +115,17 @@ onUnmounted(() => clearTimeout(timer))
   left: calc(50% + min(34vw, 34%));
   transform: translateX(-50%);
   top: 0;
+}
+
+/* Match the street’s dusk palette with solid colours so the road stays hidden. */
+[data-stage="0"] {
+  --rescue-drift: #4c576b;
+  --rescue-powder: #6a7384;
+  --rescue-frost: #777e8c;
+  --rescue-hair: #864551;
+  --rescue-shine: #865b5f;
+  --rescue-strand: #6c2d3f;
+  --rescue-outline: #673040;
 }
 
 .rescue > svg {
