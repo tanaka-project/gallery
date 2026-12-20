@@ -281,9 +281,11 @@ export const tours: TourDef[] = [
       {
         id: 'vault-connect',
         title: 'Connect a board account',
-        body: () => 'Open any board here to enter your username and API key (or password on Moebooru) for two-way favorite sync.',
-        hint: () => 'Open a board row, or click Next',
-        target: () => '#boards .board-list',
+        body: (ctx) => ctx.signedIn
+          ? 'Click Account beside a board to enter your username and API key (or password on Moebooru) for two-way favorite sync.'
+          : 'Sign in to Tanaka to connect your board accounts here for two-way favorite sync.',
+        hint: (ctx) => ctx.signedIn ? 'Click Account on any board, or press Next' : undefined,
+        target: (ctx) => ctx.signedIn ? '#boards .board-list button[aria-controls^="account-"]' : '#boards .board-list',
         completeWhen: () => exists('#boards .account-panel')
       },
       {
