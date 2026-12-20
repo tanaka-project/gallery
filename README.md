@@ -9,16 +9,17 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://TANAKA_URL">Open Tanaka</a></strong> · Browsing needs no account.
+  <strong><a href="https://tanaka.ovi.moe">Open Tanaka</a></strong> · No account needed*
 </p>
 
 ![Gallery grid browsing public-domain ukiyo-e prints](docs/repo-images/gallery.avif)
 
-| Post viewer | History timeline | Mobile |
-| :---: | :---: | :---: |
+|          Post viewer and wiki card           |                  History timeline                   |                    Mobile                    |
+| :------------------------------------------: | :-------------------------------------------------: | :------------------------------------------: |
 | ![Post viewer](docs/repo-images/viewer.avif) | ![History timeline](docs/repo-images/timeline.avif) | ![Mobile view](docs/repo-images/mobile.avif) |
 
-<sub>Screenshots show public-domain (CC0) woodblock prints from The Metropolitan Museum of Art via the [demo board](tools/demo-board/CREDITS.md).</sub>
+<sub>Screenshots show public-domain (CC0) woodblock prints from The Metropolitan Museum of Art via the [demo board](tools/demo-board/CREDITS.md).</sub><br>
+<sub>\* Boards that block cross-site browser requests (such as Konachan and yande.re) need an account so Tanaka can relay them through its server.</sub>
 
 ## Features
 
@@ -26,23 +27,23 @@
   Add any Danbooru2 or Moebooru instance by its URL.
 - **Search that understands you.** Type tags with spaces instead of
   underscores. Sorting and filters are translated into each board's syntax.
-- **Your board accounts, connected.** Sign in to a board to see what your
+- **Use your board accounts.** Sign in to a board to see what your
   account can see, and keep favorites in sync with the board in both
   directions.
 - **Albums across boards.** Collect posts from any board, share an album by
   link, or invite others to add to it.
 - **History and pinned searches** follow your Tanaka account to every device.
-- **Works like an app.** Install it to your home screen. It opens offline and
-  shows what it has already loaded. Touch gestures, a full set of
+- **Works like an app.** Install Tanaka to your home screen. It opens offline and
+  shows what it has already loaded. Touch gestures, a fully customizable set of
   [keyboard shortcuts](docs/keyboard-shortcuts.md) and mouse controls.
-- **Webhooks** send your new favorites and album changes to your own
+- **Webhooks** send your new favorites and album changes to Discord or your own
   services.
 
 ## Privacy
 
 Board credentials are encrypted in your browser before they're saved. The
 Tanaka server stores them but can't decrypt them. You can sign in with a
-passkey, and an account doesn't need an email address. The
+passkey, and an account doesn't need an email address or even a password. The
 [security model](docs/security-model.md) explains the details and the
 trade-offs.
 
@@ -96,12 +97,12 @@ integration tests. To try the production service worker, run
 
 ### Layout
 
-| Path | What's there |
-| --- | --- |
-| `client/` | The Vue and TypeScript PWA, built with Vite. Board adapters come from [zen-bridge](https://github.com/OviOvocny/zen-bridge). |
-| `server/` | The Go server on [Laravel Go](https://go.laravel.com): accounts, sessions, board connections, albums and the board relay. |
-| `docs/` | The [technical notes](docs/technical-notes.md), [design system](docs/design-system.md), [security model](docs/security-model.md) and [deployment](docs/deployment.md). |
-| `deploy/`, `Dockerfile` | The production image and its start script. |
+| Path                    | What's there                                                                                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client/`               | The Vue and TypeScript PWA, built with Vite. Board adapters come from [zen-bridge](https://github.com/OviOvocny/zen-bridge).                                           |
+| `server/`               | The Go server on [Laravel Go](https://go.laravel.com): accounts, sessions, board connections, albums and the board relay.                                              |
+| `docs/`                 | The [technical notes](docs/technical-notes.md), [design system](docs/design-system.md), [security model](docs/security-model.md) and [deployment](docs/deployment.md). |
+| `deploy/`, `Dockerfile` | The production image and its start script.                                                                                                                             |
 
 ## Contributing
 
