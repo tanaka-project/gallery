@@ -14,7 +14,7 @@
   background: var(--primary-gradient);
   color: #fff;
   font-size: var(--type-label);
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1;
   letter-spacing: 0.04em;
   white-space: nowrap;
