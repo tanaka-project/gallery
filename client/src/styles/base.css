@@ -787,6 +787,25 @@ input.field-inner {
   flex: none;
 }
 
+.about-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 1.25em;
+  flex: none;
+}
+
+.button .about-mark > .logo-mini,
+.about-mark > .logo-mini {
+  width: auto;
+  height: 100%;
+}
+
+.about-mark > .beta-badge {
+  height: 100%;
+  padding-block: 0;
+}
+
 /* Stage tools share one outer size and an equal inset around size-s controls. */
 .stage-pill {
   --stage-inset: calc((var(--size-m) - var(--size-s)) / 2);

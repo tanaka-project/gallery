@@ -16,7 +16,10 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
 <template>
   <article class="page">
     <header class="page-header">
-      <h1 class="page-title grad-type">Tanaka is Tanaka!</h1>
+      <div class="about-title-row">
+        <h1 class="page-title grad-type">Tanaka is Tanaka!</h1>
+        <BetaBadge />
+      </div>
       <p class="page-subtitle">Tanaka knows this because it says so on her shirt.</p>
     </header>
     <p>Browse imageboards, save favorites and bring pictures from different boards together in one album. The pictures
@@ -91,6 +94,13 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
 </template>
 
 <style scoped>
+.about-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 article>p {
   line-height: 1.6;
 }

@@ -154,7 +154,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <div class="account-actions">
           <RouterLink class="button button-m button-quiet" to="/help"><Icon name="page-help" /> Help</RouterLink>
           <RouterLink v-if="devMode" class="button button-m button-quiet" to="/kitchen">Kitchen</RouterLink>
-          <RouterLink class="button button-m button-quiet" to="/about">About Tanaka <Icon name="page-about" /></RouterLink>
+          <RouterLink class="button button-m button-quiet" to="/about" aria-label="About Tanaka (beta)">About <span class="about-mark" aria-hidden="true"><LogoMini /><BetaBadge /></span></RouterLink>
         </div>
       </section>
     </Modal>

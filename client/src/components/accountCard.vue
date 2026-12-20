@@ -8,6 +8,7 @@ defineProps<{ title: string }>()
     <section class="account-card card stack" aria-labelledby="account-card-title">
       <header class="account-header">
         <img class="account-mark" src="@/assets/logo.svg" alt="">
+        <BetaBadge />
         <h1 id="account-card-title" class="account-title grad-type">{{ title }}</h1>
       </header>
       <slot />
