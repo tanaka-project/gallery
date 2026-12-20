@@ -12,7 +12,6 @@
   padding: 0.32em 0.55em;
   border-radius: 999px;
   background: var(--primary-gradient);
-  box-shadow: var(--lit);
   color: #fff;
   font-size: var(--type-label);
   font-weight: 700;

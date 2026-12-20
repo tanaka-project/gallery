@@ -790,8 +790,9 @@ input.field-inner {
 .about-mark {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  height: 1.25em;
+  gap: var(--space-2);
+  /* Matches the painted diameter (~87.5%) of the 1.25em nav/help icons. */
+  height: 1.1em;
   flex: none;
 }
 
@@ -804,6 +805,7 @@ input.field-inner {
 .about-mark > .beta-badge {
   height: 100%;
   padding-block: 0;
+  font-size: 0.6rem;
 }
 
 /* Stage tools share one outer size and an equal inset around size-s controls. */
