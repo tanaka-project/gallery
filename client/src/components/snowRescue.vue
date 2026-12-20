@@ -60,7 +60,14 @@ onUnmounted(() => clearTimeout(timer))
         <g class="girl" stroke-linejoin="round" stroke-linecap="round">
           <g fill="#ffe1ce" stroke="#985c5b" stroke-width="1.5">
             <g class="arm">
-              <path d="M72 101Q63 83 52 45L40 34Q37 29 44 31L51 34L43 23Q43 18 48 22L57 31L59 21Q63 16 64 25L63 43Q72 74 85 96Z"/>
+              <path stroke-width="1.1" d="M72 101Q63 83 52 45
+                C50 42 46 41 43 36L37 29Q36 26 39 27L46 33
+                L39 21Q39 18 42 20L50 30
+                L45 16Q46 13 48 15L54 28
+                L53 16Q54 13 56 16L60 32
+                Q61 34 63 30C67 24 70 27 68 30
+                Q65 34 64 39L63 43Q72 74 85 96Z"/>
+              <path fill="#edb39c" stroke="none" d="M62 33Q57 37 61 42Q54 37 62 33Z"/>
             </g>
             <path d="M132 123L146 144Q157 154 164 141L159 115Q166 101 155 100Q143 96 142 110L147 119L148 126L141 115Z"/>
             <path fill="#faf8f6" stroke="#74728a" d="M99 88L82 81Q70 81 59 89Q63 102 73 109Q79 113 81 121L83 130L75 156Q107 171 138 152L131 129L147 121L136 102L117 93Z"/>
