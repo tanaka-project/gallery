@@ -1126,27 +1126,6 @@ summary::-webkit-details-marker {
   font-size: var(--type-body);
 }
 
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: fit-content;
-  color: hsl(var(--text-muted));
-  font-size: var(--type-control-l);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.back-link:hover {
-  color: hsl(var(--neutral-light));
-}
-
-.back-link::before {
-  content: '‹';
-  font-size: 1.3em;
-  line-height: 1;
-}
-
 .section-title {
   width: fit-content;
   margin: 2.25rem 0 0.85rem;

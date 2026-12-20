@@ -13,7 +13,6 @@ import { fetchPosts } from '@/modules/albums'
 import { useGalleryLayout, type GalleryEntry, useAppearanceControl } from '@/modules/galleryLayout'
 import { coverIds, poolMeta, poolTitle } from '@/modules/pools'
 import type { PoolSummary, Post } from '@/modules/safebooru'
-import backIcon from '@/assets/gallery/back.svg'
 import { openWikiKey } from '@/types/symbols'
 import type TagWiki from '@/components/tagWiki.vue'
 import type PostList from '@/components/postList.vue'
@@ -124,13 +123,6 @@ function retryLoad() {
   }
 }
 
-function returnToPools(event: MouseEvent) {
-  if (window.history.state?.back === back.value && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-    event.preventDefault()
-    router.back()
-  }
-}
-
 // The header (or the phone's corner) shows the grid's appearance control.
 useAppearanceControl(() => Boolean(pool.value))
 </script>
@@ -138,12 +130,9 @@ useAppearanceControl(() => Boolean(pool.value))
 <template>
   <section class="page page-wide">
     <header class="page-header">
+      <BackButton :to="back" label="Pools" />
       <div class="page-title-row">
-        <div class="pool-heading">
-          <RouterLink class="button button-quiet button-icon button-m" :to="back" aria-label="Back to pools"
-            data-tip="Back to pools" @click.capture="returnToPools"><img :src="backIcon" alt=""></RouterLink>
-          <h1 class="page-title grad-type">{{ title || 'Pool' }}</h1>
-        </div>
+        <h1 class="page-title grad-type">{{ title || 'Pool' }}</h1>
       </div>
       <div v-if="pool && board" class="pool-summary">
         <PrintStack :pool-key="board.key + ':' + pool.id" :series="pool.category === 'series'" :posts="covers" />
@@ -178,9 +167,7 @@ useAppearanceControl(() => Boolean(pool.value))
 </template>
 
 <style scoped>
-.pool-heading { display: flex; align-items: center; gap: var(--space-1); }
-.pool-heading .button { flex: none; }
-.pool-heading h1 { overflow-wrap: anywhere; min-width: 0; }
+.page-title-row h1 { overflow-wrap: anywhere; min-width: 0; }
 .pool-summary {
   display: grid;
   grid-template-columns: clamp(10rem, 22vw, 16rem) minmax(0, 1fr);

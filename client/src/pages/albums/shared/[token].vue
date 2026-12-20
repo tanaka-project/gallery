@@ -9,6 +9,7 @@ meta:
 import { useAppearanceControl } from '@/modules/galleryLayout'
 import { onActivated, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { rememberAlbumBoards } from '@/modules/boards'
 import { albumsApi, type SharedAlbum } from '@/modules/albums'
@@ -16,6 +17,7 @@ import { albumsApi, type SharedAlbum } from '@/modules/albums'
 defineOptions({ name: 'SharedAlbumGallery' })
 
 const route = useRoute()
+const auth = useAuthStore()
 const album = ref<SharedAlbum>()
 const error = ref('')
 
@@ -66,6 +68,7 @@ useAppearanceControl(() => Boolean(album.value))
     <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <template v-else-if="album">
       <header class="page-header">
+        <BackButton v-if="auth.user" :to="{ name: 'albums' }" label="Albums" />
         <div class="page-title-row">
           <h1 class="page-title grad-type">{{ album.title }}</h1>
         </div>

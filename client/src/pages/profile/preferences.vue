@@ -269,6 +269,7 @@ watch(selected, () => {
 <template>
   <article class="page page-wide preferences">
     <header class="page-header">
+      <BackButton v-if="compact && selected" :to="{ name: 'profile/preference', hash: '' }" label="Preferences" />
       <h1 class="page-title grad-type">{{ compact && selected ? selected.label : 'Preferences' }}</h1>
     </header>
     <nav v-if="!compact || !selected" v-thumb:sun-start="'[aria-current]'" aria-label="Preferences" data-spotlight>

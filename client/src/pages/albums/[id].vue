@@ -389,7 +389,7 @@ useAppearanceControl(() => Boolean(album.value))
     </aside>
     <div :class="{ 'gallery-results': !mobile, 'album-results': !mobile }">
     <header class="page-header">
-      <RouterLink class="back-link" :to="{ name: 'albums' }">Albums</RouterLink>
+      <BackButton :to="{ name: 'albums' }" label="Albums" />
       <div v-if="album" class="page-title-row" :class="{ 'visually-hidden': !mobile }">
         <h1 class="page-title grad-type">{{ album.title }}</h1>
       </div>
