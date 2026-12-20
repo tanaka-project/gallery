@@ -214,6 +214,13 @@ span:not(:empty) {
 
 @media (prefers-reduced-motion: no-preference) {
   html:not(.reduce-motion) {
+    .rescue path {
+      transition: fill var(--dur-glide) ease, stroke var(--dur-glide) ease;
+    }
+    [data-stage="0"] path { transition-duration: var(--dur-spring); }
+    [data-stage="1"] .bank { animation: rustle .55s ease-out; }
+    [data-stage="2"] .bank { animation: lift .46s ease-out; }
+    [data-stage="3"] .bank { animation: part .58s ease-out; }
     .girl { transition: transform .42s ease-in; }
     [data-stage="1"] .head { animation: wiggle .55s ease-out; }
     [data-stage="2"] .girl { transition-timing-function: ease-out; }
@@ -232,6 +239,23 @@ span:not(:empty) {
 .spray { transform-origin: 108px 292px; }
 
 .bank { transform-origin: 108px 320px; }
+
+@keyframes rustle {
+  25% { transform: translateX(3px) scaleY(.93); }
+  50% { transform: translateX(-3px) scaleY(1.09); }
+  75% { transform: translateX(2px); }
+}
+
+@keyframes lift {
+  32% { transform: scale(.99, 1.2); }
+  72% { transform: scale(1.02, .94); }
+}
+
+@keyframes part {
+  20% { transform: scale(1.03, 1.23); }
+  52% { transform: scale(1.09, .91); }
+  78% { transform: scale(1.02, 1.06); }
+}
 
 @keyframes settle {
   22% { transform: scale(1.05, 1.48); }
