@@ -21,6 +21,16 @@ html.pointer-away body {
 body {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Prose, copyable code and error details opt back into selection. */
+:where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, [contenteditable]:not([contenteditable='false']), code, pre, .dtext, .notice-error) {
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* The sky: a fixed layer under everything, with grain against banding.
@@ -55,10 +65,13 @@ a {
   text-underline-offset: 0.2em;
 }
 
+a:where([href]) {
+  cursor: pointer;
+}
+
 /* Inline links underline on hover, the same everywhere */
 a:where(:not([class])) {
   text-decoration: none;
-  cursor: pointer;
 }
 
 a:where(:not([class])):hover {
@@ -252,9 +265,6 @@ input.field-inner {
   gap: var(--space-3);
   min-height: 2.75rem;
   font-size: var(--type-body);
-  cursor: default;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 :where(input[type='range']) {
@@ -271,9 +281,6 @@ input.field-inner {
   font-size: var(--type-meta);
   font-weight: 600;
   text-align: start;
-  cursor: default;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 .field > textarea {
@@ -1155,9 +1162,6 @@ summary::-webkit-details-marker {
   margin: 0;
   font-size: var(--type-display);
   font-weight: 800;
-  cursor: default;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 .page-subtitle {
@@ -1171,9 +1175,6 @@ summary::-webkit-details-marker {
   margin: 2.25rem 0 0.85rem;
   font-size: var(--type-title);
   font-weight: 800;
-  cursor: default;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 .card {
@@ -1302,9 +1303,6 @@ a.list-main {
   color: hsl(var(--text-muted));
   font-size: var(--type-body);
   text-align: center;
-  cursor: default;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 .loading-state .loader {
@@ -1328,9 +1326,6 @@ a.list-main {
   padding: var(--space-7) var(--space-4);
   color: hsl(var(--text-muted));
   text-align: center;
-  cursor: default;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 .empty-state .icon {
@@ -1390,9 +1385,6 @@ html.reduce-motion .seg-thumb { transition: opacity var(--dur-snap) !important; 
   color: hsl(var(--text-muted));
   font-size: var(--type-label);
   font-weight: 700;
-  cursor: default;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 /* Key labels in the shortcut hint, the palette and the sheet */
@@ -1410,9 +1402,6 @@ kbd {
   border-radius: var(--radius-xs);
   background: hsl(var(--neutral-light) / 0.14);
   box-shadow: inset 0 -1px hsl(var(--neutral-light) / 0.18);
-  cursor: default;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 /* A key inside a button is a label in the button's line: it fits inside the

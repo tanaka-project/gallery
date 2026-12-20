@@ -135,9 +135,6 @@ onBeforeUnmount(() => observer?.disconnect())
   padding: var(--ball-inset) 0.75rem var(--ball-inset) calc(var(--ball-inset) + var(--ball) + var(--space-3));
   border-radius: calc(var(--ball) / 2 + var(--ball-inset));
   color: hsl(var(--text-muted));
-  cursor: default;
-  -webkit-user-select: none;
-  user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition: color var(--dur-snap) var(--ease-out-soft);
 }

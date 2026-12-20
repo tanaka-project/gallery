@@ -131,7 +131,7 @@ const score = computed(() => comment.value.score ?? 0)
 <style scoped>
 .comment { font-size: var(--type-body); line-height: 1.55; overflow-wrap: anywhere; }
 .comment-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-2); margin-block-end: 0.1rem; }
-.comment-author { font-weight: 700; color: #fff; }
+.comment-author { font-weight: 700; color: #fff; cursor: text; -webkit-user-select: text; user-select: text; }
 /* Danbooru's level colours, in the app's tag colours. */
 .comment-author.level-gold { color: var(--tag-meta); }
 .comment-author.level-platinum { color: hsl(var(--text-muted)); }
@@ -205,7 +205,7 @@ html.reduce-motion .comment-body.is-fadable { transition: none; }
 /* The first action lines up with the comment's text. */
 .comment-actions > :first-child { margin-inline-start: calc(-1 * var(--_pad-x, 0px)); }
 .comment-confirm { color: hsl(var(--danger)); font-size: var(--type-control-s); font-weight: 700; }
-.comment-error { margin: 0.2rem 0 0; color: hsl(var(--danger)); font-size: var(--type-meta); }
+.comment-error { margin: 0.2rem 0 0; color: hsl(var(--danger)); font-size: var(--type-meta); cursor: text; -webkit-user-select: text; user-select: text; }
 /* A comment just sent glows once, so the eye finds where it landed. */
 .comment.is-fresh { border-radius: var(--radius-s); animation: comment-fresh 1.6s var(--ease-out-soft); }
 @keyframes comment-fresh {
