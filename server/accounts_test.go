@@ -159,6 +159,57 @@ func TestLoginFailuresAreLimitedPerAccount(t *testing.T) {
 	login(forgetful, "198.51.100.3", right, http.StatusOK)
 }
 
+func TestUpdateAccountNameRequiresLogin(t *testing.T) {
+	app, err := newApp(config.NewEnv(map[string]string{"APP_KEY": crypt.GenerateKey(crypt.AES256GCM)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(appHandler(app))
+	defer func() { server.Close(); app.Close() }()
+
+	guest := newBrowserClient(t)
+	guest.call(t, server.URL, "GET", accountPrefix, "", http.StatusOK)
+	guest.call(t, server.URL, "PUT", accountPrefix+"/name", `{"name":"Illya"}`, http.StatusUnauthorized)
+}
+
+func TestUpdateAccountName(t *testing.T) {
+	databaseURL := os.Getenv("TANAKA_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("set TANAKA_TEST_DATABASE_URL to run the Postgres account integration test")
+	}
+	app, err := newApp(config.NewEnv(map[string]string{
+		"APP_KEY": crypt.GenerateKey(crypt.AES256GCM), "DATABASE_URL": databaseURL, "MAIL_MAILER": "memory",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(appHandler(app))
+	defer func() { server.Close(); app.Close() }()
+	email := strings.ToLower(rand.Text()) + "@example.invalid"
+	password := rand.Text()
+	defer cleanUpAccounts(app, email)
+
+	owner := newBrowserClient(t)
+	owner.call(t, server.URL, "GET", accountPrefix, "", http.StatusOK)
+	body, _ := json.Marshal(accountInput{Name: "Old Name", Email: email, Password: password})
+	registerThroughMail(t, owner, server.URL, string(body))
+
+	owner.call(t, server.URL, "PUT", accountPrefix+"/name", `{"name":"   "}`, http.StatusBadRequest)
+	owner.call(t, server.URL, "PUT", accountPrefix+"/name", `{"name":"`+strings.Repeat("a", 101)+`"}`, http.StatusBadRequest)
+
+	got := owner.call(t, server.URL, "PUT", accountPrefix+"/name", `{"name":"  Tanaka  "}`, http.StatusOK)
+	user, _ := got["user"].(map[string]any)
+	if user["name"] != "Tanaka" {
+		t.Fatalf("got name %v, want %q", user["name"], "Tanaka")
+	}
+
+	got = owner.call(t, server.URL, "GET", accountPrefix, "", http.StatusOK)
+	user, _ = got["user"].(map[string]any)
+	if user["name"] != "Tanaka" {
+		t.Fatalf("after reload: got name %v, want %q", user["name"], "Tanaka")
+	}
+}
+
 func cleanUpAccounts(app *laravel.App, emails ...string) {
 	ctx := app.Context(context.Background())
 	for _, email := range emails {

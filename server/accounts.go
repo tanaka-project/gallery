@@ -118,6 +118,30 @@ func currentAccount(r *web.Request) *web.Response {
 	return accountWith(r, auth.User[User](r.Context()))
 }
 
+func updateAccountName(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
+	var input struct {
+		Name string `json:"name"`
+	}
+	if err := r.JSONInto(&input); err != nil || !validName(input.Name) {
+		return problem(http.StatusBadRequest, "Enter a name of up to 100 characters.")
+	}
+	name := strings.TrimSpace(input.Name)
+	if name == user.Name {
+		return accountWith(r, user)
+	}
+	if _, err := db.Exec(r.Context(), "update users set name = ?, updated_at = now() where id = ?", name, user.ID); err != nil {
+		return problem(http.StatusInternalServerError, "Could not update your name.")
+	}
+	updated := *user
+	updated.Name = name
+	return accountWith(r, &updated)
+}
+
 // Failed sign-ins are limited per account, on top of the route's limit per
 // address. The first limit stops one address guessing one account's password
 // and is cleared by a successful sign-in. The second stops many addresses

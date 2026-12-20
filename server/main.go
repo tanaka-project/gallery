@@ -63,6 +63,7 @@ func newApp(env *config.Env) (*laravel.App, error) {
 			Web: func(route *routing.Router, _ *config.Config) {
 				accounts := route.Prefix(accountPrefix).JSON()
 				accounts.Get("", currentAccount)
+				accounts.Middleware(middleware.ThrottlePerMinute(20).WithBucket("account-name")).Put("/name", updateAccountName)
 				accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("signup")).Post("/register", registerAccount)
 				accounts.Middleware(middleware.ThrottlePerMinute(10).WithBucket("login")).Post("/login", loginAccount)
 				accounts.Post("/logout", logoutAccount)

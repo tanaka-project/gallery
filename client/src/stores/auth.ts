@@ -140,6 +140,18 @@ export const useAuthStore = defineStore('auth', {
         tanakaRequest<AccountSession>(accountPath + '/password', 'DELETE', undefined, this.csrfToken))
       this.$patch({ ...session, loaded: true })
     },
+    async updateName(name: string) {
+      await this.ensureSession()
+      if (!this.csrfToken) await this.readAccount()
+      const session = await tanakaRequest<AccountSession>(
+        accountPath + '/name',
+        'PUT',
+        { name },
+        this.csrfToken
+      )
+      this.$patch({ ...session, loaded: true })
+      await saveIdentity(session.user)
+    },
     async setAvatar(board: string, postId: number, crop: AvatarCrop) {
       await this.ensureSession()
       if (!this.csrfToken) await this.readAccount()

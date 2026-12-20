@@ -1,17 +1,64 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useAuthStore, type AvatarCrop } from '@/stores/auth'
 import { albumBoardName, albumItemKey, fetchPosts } from '@/modules/albums'
+import { announce } from '@/modules/shortcuts'
+import PopMenu from '@/components/popMenu.vue'
 import type { AvatarCandidate } from '@/components/avatarRecentsDialog.vue'
 
 const auth = useAuthStore()
 const avatar = computed(() => auth.user?.avatar ?? null)
+const mobile = useMediaQuery('(max-width: 600px)')
 
 const recentsOpen = ref(false)
 const cropOpen = ref(false)
 const cropTarget = ref<{ board: string; postId: number; imageUrl: string; fullUrl: string; initialCrop: AvatarCrop | null } | null>(null)
-const busy = ref<'adjust' | 'remove' | ''>('')
+const busy = ref<'adjust' | 'remove' | 'name' | ''>('')
 const error = ref('')
+
+const editingName = ref(false)
+const nameDraft = ref('')
+const nameField = ref<HTMLInputElement>()
+
+async function editName() {
+  editingName.value = true
+  nameDraft.value = auth.user?.name ?? ''
+  error.value = ''
+  await nextTick()
+  nameField.value?.select()
+}
+
+function cancelEditName() {
+  editingName.value = false
+  error.value = ''
+}
+
+async function saveName() {
+  if (busy.value) return
+  const trimmed = nameDraft.value.trim()
+  if (!trimmed) {
+    error.value = 'Enter a display name.'
+    nameField.value?.focus()
+    return
+  }
+  if (trimmed === auth.user?.name) {
+    editingName.value = false
+    error.value = ''
+    return
+  }
+  busy.value = 'name'
+  error.value = ''
+  try {
+    await auth.updateName(trimmed)
+    editingName.value = false
+    announce('Display name updated')
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : 'Could not update your display name.'
+  } finally {
+    busy.value = ''
+  }
+}
 
 const staticImageRe = /\.(jpe?g|png)(?:$|\?)/i
 
@@ -85,71 +132,72 @@ async function removeAvatar() {
         <div class="identity-avatar">
           <Avatar />
         </div>
-        <div class="identity-text">
+        <form v-if="editingName" class="identity-name-form" @submit.prevent="saveName">
+          <input ref="nameField" v-model="nameDraft" type="text" aria-label="Display name" autocomplete="name" required
+            maxlength="100" :disabled="busy !== ''" @keydown.esc.prevent="cancelEditName">
+          <div class="identity-name-actions">
+            <button type="button" class="button button-m button-quiet" :disabled="busy !== ''"
+              @click="cancelEditName">Cancel</button>
+            <button type="submit" class="button button-m" :disabled="busy !== ''">{{ busy === 'name' ? 'Saving…' :
+              'Save' }}</button>
+          </div>
+        </form>
+        <div v-else class="identity-text">
           <p class="identity-name">{{ auth.user?.name }}</p>
           <p v-if="avatar" class="identity-meta">
             Avatar from
-            <RouterLink
-              class="source-link"
-              :to="{ name: 'post', params: { board: avatar.board, id: String(avatar.postId) } }"
-            >
+            <RouterLink class="source-link"
+              :to="{ name: 'post', params: { board: avatar.board, id: String(avatar.postId) } }">
               {{ sourceLabel }}
             </RouterLink>
           </p>
           <p v-else class="identity-meta">
-            Pick a General or Sensitive post from recents or a post’s actions.
+            You can pick any General or Sensitive post as your avatar.
           </p>
         </div>
       </div>
 
-      <div class="identity-actions">
-        <button
-          type="button"
-          class="button button-m"
-          :disabled="busy !== ''"
-          @click="recentsOpen = true"
-        >
-          {{ avatar ? 'Change avatar' : 'Choose from recents' }}
+      <div v-if="!editingName" class="identity-actions">
+        <button type="button" class="button button-m button-quiet" :disabled="busy !== ''" @click="editName">
+          Rename
         </button>
-        <button
-          v-if="avatar"
-          type="button"
-          class="button button-quiet button-m"
-          :disabled="busy !== ''"
-          @click="openAdjustCrop"
-        >
-          {{ busy === 'adjust' ? 'Loading…' : 'Adjust crop' }}
-        </button>
-        <button
-          v-if="avatar"
-          type="button"
-          class="button button-quiet button-m button-danger"
-          :disabled="busy !== ''"
-          @click="removeAvatar"
-        >
-          {{ busy === 'remove' ? 'Removing…' : 'Remove' }}
+        <PopMenu v-if="avatar" label="Avatar" :sheet="mobile" align="end">
+          <template #trigger="{ id, open }">
+            <button type="button" class="button button-m" aria-haspopup="menu" :aria-expanded="open" :popovertarget="id"
+              :disabled="busy !== ''">
+              {{ busy === 'adjust' ? 'Loading…' : busy === 'remove' ? 'Removing…' : 'Avatar' }}
+              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+          </template>
+          <p v-if="mobile" class="pop-menu-label list-meta" aria-hidden="true">Avatar</p>
+          <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" :disabled="busy !== ''"
+            @click="recentsOpen = true">
+            Choose from recents
+          </button>
+          <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" :disabled="busy !== ''"
+            @click="openAdjustCrop">
+            Adjust crop
+          </button>
+          <button type="button" class="list-row pop-menu-item danger" role="menuitem" tabindex="-1"
+            :disabled="busy !== ''" @click="removeAvatar">
+            Remove avatar
+          </button>
+        </PopMenu>
+        <button v-else type="button" class="button button-m" :disabled="busy !== ''" @click="recentsOpen = true">
+          Add avatar
         </button>
       </div>
     </div>
 
     <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
 
-    <AvatarRecentsDialog
-      :open="recentsOpen"
-      @close="recentsOpen = false"
-      @pick="onPickRecent"
-    />
+    <AvatarRecentsDialog :open="recentsOpen" @close="recentsOpen = false" @pick="onPickRecent" />
 
-    <AvatarCropDialog
-      v-if="cropTarget"
-      :open="cropOpen"
-      :board="cropTarget.board"
-      :post-id="cropTarget.postId"
-      :image-url="cropTarget.imageUrl"
-      :full-url="cropTarget.fullUrl"
-      :initial-crop="cropTarget.initialCrop"
-      @close="cropOpen = false"
-    />
+    <AvatarCropDialog v-if="cropTarget" :open="cropOpen" :board="cropTarget.board" :post-id="cropTarget.postId"
+      :image-url="cropTarget.imageUrl" :full-url="cropTarget.fullUrl" :initial-crop="cropTarget.initialCrop"
+      @close="cropOpen = false" />
   </div>
 </template>
 
@@ -185,6 +233,27 @@ async function removeAvatar() {
 
 .identity-text {
   min-width: 0;
+  flex: 1;
+}
+
+.identity-name-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.identity-name-form input {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.identity-name-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .identity-name {
