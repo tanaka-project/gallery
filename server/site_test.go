@@ -17,7 +17,7 @@ func TestSiteHandler(t *testing.T) {
 	api := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
 	})
-	handler := siteHandler(api, []string{"tanaka.example"}, assets)
+	handler := siteHandler(api, []string{"tanaka.example"}, assets, cardSite{})
 	for _, tc := range []struct {
 		method, url, origin, cache string
 		status                     int
@@ -50,7 +50,7 @@ func TestSiteHandler(t *testing.T) {
 func TestAlbumPreview(t *testing.T) {
 	html := `<meta name="description" content="Home"><meta property="og:title" content="Home"><meta property="og:description" content="Home"><meta property="og:image" content="https://tanaka.example/card.png">`
 	files := http.FS(fstest.MapFS{"index.html": {Data: []byte(html)}})
-	handler := siteHandler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("preview called the API") }), []string{"tanaka.example"}, files)
+	handler := siteHandler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("preview called the API") }), []string{"tanaka.example"}, files, cardSite{})
 	for route, title := range map[string]string{"shared": "Shared album on Tanaka", "invite": "Album invitation on Tanaka"} {
 		var previous string
 		for _, token := range []string{"secret-one", "secret-two"} {

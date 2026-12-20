@@ -68,6 +68,7 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
     <p>
       <strong>Sharing.</strong> Album members can see your name, avatar and contributions.
       Anyone with a public album link can see its contents.
+      Tanaka stores link previews you create. If you publish one, chat apps can keep a copy of the title and pictures after you revoke the link.
       Webhooks can send activity to destinations configured by you or an album owner.
     </p>
     <p>

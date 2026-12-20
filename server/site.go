@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"go.laravel.com/config"
+	"go.laravel.com/db"
 )
 
 func trustedHosts(env *config.Env) []string {
@@ -31,7 +34,12 @@ const contentSecurityPolicy = "default-src 'self'; script-src 'self'; " +
 	"img-src 'self' data: blob: https: http:; media-src 'self' blob: https: http:; connect-src 'self' https: http:; " +
 	"worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
-func siteHandler(api http.Handler, hosts []string, assets http.FileSystem) http.Handler {
+type cardSite struct {
+	context func(context.Context) context.Context
+	base    string
+}
+
+func siteHandler(api http.Handler, hosts []string, assets http.FileSystem, cards cardSite) http.Handler {
 	api = http.NewCrossOriginProtection().Handler(api)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -57,6 +65,10 @@ func siteHandler(api http.Handler, hosts []string, assets http.FileSystem) http.
 		}
 
 		name := path.Clean("/" + r.URL.Path)
+		if strings.HasPrefix(name, "/og/") {
+			cards.serve(w, r, name)
+			return
+		}
 		if name == "/" {
 			name = "/index.html"
 		}
@@ -94,6 +106,17 @@ func siteHandler(api http.Handler, hosts []string, assets http.FileSystem) http.
 				http.Error(w, "Could not load Tanaka.", 500)
 				return
 			}
+			token := path.Base(name)
+			if len(token) == 26 && cards.context != nil && cards.base != "" {
+				ctx, cancel := context.WithTimeout(cards.context(r.Context()), 2*time.Second)
+				defer cancel()
+				card, err := db.SelectOne[struct{ Title, ImageToken string }](ctx, "select c.title,c.image_token"+visibleCards+" and c.published and c.link_token=? and c.invitation=?", token, path.Dir(name) == "/albums/invite")
+				if err == nil {
+					title = card.Title
+					html = replaceMeta(html, `property="og:image"`, cards.base+"/og/"+card.ImageToken+".jpg")
+					html = replaceMeta(html, `property="og:image:alt"`, "Album preview on Tanaka")
+				}
+			}
 			html = replaceMeta(html, `property="og:title"`, title)
 			html = replaceMeta(html, `property="og:description"`, description)
 			html = replaceMeta(html, `name="description"`, description)
@@ -104,7 +127,7 @@ func siteHandler(api http.Handler, hosts []string, assets http.FileSystem) http.
 	})
 }
 
-// Only fixed copy is allowed here, even for nonexistent or revoked links.
+// Generic fallback is identical for private, missing and revoked links.
 func albumPreview(name string) (string, string) {
 	switch path.Dir(name) {
 	case "/albums/shared":
@@ -115,16 +138,32 @@ func albumPreview(name string) (string, string) {
 	return "", ""
 }
 
-func replaceMeta(html []byte, attribute, value string) []byte {
+func replaceMeta(data []byte, attribute, value string) []byte {
 	prefix := []byte("<meta " + attribute + ` content="`)
-	start := bytes.Index(html, prefix)
+	start := bytes.Index(data, prefix)
 	if start < 0 {
-		return html
+		return data
 	}
 	start += len(prefix)
-	end := bytes.IndexByte(html[start:], '"')
+	end := bytes.IndexByte(data[start:], '"')
 	if end < 0 {
-		return html
+		return data
 	}
-	return append(append(html[:start:start], value...), html[start+end:]...)
+	return append(append(data[:start:start], html.EscapeString(value)...), data[start+end:]...)
+}
+
+func (cards cardSite) serve(w http.ResponseWriter, r *http.Request, name string) {
+	token := strings.TrimSuffix(path.Base(name), ".jpg")
+	if cards.context == nil || len(token) != 26 || name != "/og/"+token+".jpg" {
+		http.NotFound(w, r)
+		return
+	}
+	row, err := db.SelectOne[struct{ Data []byte }](cards.context(r.Context()), "select c.data"+visibleCards+" and c.published and c.image_token=?", token)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("X-Robots-Tag", "noindex")
+	http.ServeContent(w, r, "preview.jpg", time.Time{}, bytes.NewReader(row.Data))
 }

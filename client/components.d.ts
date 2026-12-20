@@ -15,6 +15,7 @@ declare module 'vue' {
     AccountSettings: typeof import('./src/components/accountSettings.vue')['default']
     AddToAlbum: typeof import('./src/components/addToAlbum.vue')['default']
     AlbumItems: typeof import('./src/components/albumItems.vue')['default']
+    AlbumLinkPreview: typeof import('./src/components/albumLinkPreview.vue')['default']
     AlbumManageDialog: typeof import('./src/components/albumManageDialog.vue')['default']
     AlbumPendingReview: typeof import('./src/components/albumPendingReview.vue')['default']
     AppTooltip: typeof import('./src/components/appTooltip.vue')['default']

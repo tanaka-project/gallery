@@ -434,7 +434,7 @@ func fetchAvatarImageBytes(ctx context.Context, imageURL, referer string) ([]byt
 	return data, nil
 }
 
-func cropAndEncodeAvatar(raw []byte, crop avatarCropInput) ([]byte, error) {
+func decodeBoardImage(raw []byte) (image.Image, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil {
 		return nil, err
@@ -447,6 +447,11 @@ func cropAndEncodeAvatar(raw []byte, crop avatarCropInput) ([]byte, error) {
 	}
 
 	src, _, err := image.Decode(bytes.NewReader(raw))
+	return src, err
+}
+
+func cropAndEncodeAvatar(raw []byte, crop avatarCropInput) ([]byte, error) {
+	src, err := decodeBoardImage(raw)
 	if err != nil {
 		return nil, err
 	}
@@ -485,9 +490,13 @@ func cropAndEncodeAvatar(raw []byte, crop avatarCropInput) ([]byte, error) {
 // into a dstSize×dstSize RGBA image composited over avatarBackfillColor.
 // Uses area averaging when downscaling and bilinear interpolation when upscaling.
 func resizeCropSquare(src image.Image, srcX, srcY, srcSide float64, dstSize int) *image.RGBA {
-	bounds := src.Bounds()
 	dst := image.NewRGBA(image.Rect(0, 0, dstSize, dstSize))
-	scale := srcSide / float64(dstSize)
+	resizeBoardCrop(dst, src, srcX, srcY, srcSide/float64(dstSize))
+	return dst
+}
+
+func resizeBoardCrop(dst *image.RGBA, src image.Image, srcX, srcY, scale float64) {
+	bounds := src.Bounds()
 
 	bgR := float64(avatarBackfillColor.R)
 	bgG := float64(avatarBackfillColor.G)
@@ -508,8 +517,8 @@ func resizeCropSquare(src image.Image, srcX, srcY, srcSide float64, dstSize int)
 		return float64(cr) / 257.0, float64(cg) / 257.0, float64(cb) / 257.0, float64(ca) / 65535.0
 	}
 
-	for dy := 0; dy < dstSize; dy++ {
-		for dx := 0; dx < dstSize; dx++ {
+	for dy := 0; dy < dst.Rect.Dy(); dy++ {
+		for dx := 0; dx < dst.Rect.Dx(); dx++ {
 			var r, g, b, a float64
 			if scale >= 1.0 {
 				// Box / area average over the source footprint of this destination pixel.
@@ -575,10 +584,9 @@ func resizeCropSquare(src image.Image, srcX, srcY, srcSide float64, dstSize int)
 			outR := clampByte(r + bgR*invA)
 			outG := clampByte(g + bgG*invA)
 			outB := clampByte(b + bgB*invA)
-			dst.SetRGBA(dx, dy, color.RGBA{R: outR, G: outG, B: outB, A: 255})
+			dst.SetRGBA(dst.Rect.Min.X+dx, dst.Rect.Min.Y+dy, color.RGBA{R: outR, G: outG, B: outB, A: 255})
 		}
 	}
-	return dst
 }
 
 func clampByte(v float64) uint8 {

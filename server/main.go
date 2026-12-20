@@ -139,7 +139,7 @@ func trustedProxies(env *config.Env) []string {
 }
 
 func appHandler(app *laravel.App) http.Handler {
-	return siteHandler(app, trustedHosts(config.NewEnv(nil)), nil)
+	return siteHandler(app, trustedHosts(config.NewEnv(nil)), nil, cardSite{})
 }
 
 func loginRequired() *web.Response {
@@ -182,14 +182,15 @@ func main() {
 		}
 		assets = http.Dir(dir)
 	}
+	configureWebhookSiteBase(env)
 	server := &http.Server{
-		Addr: addr, Handler: siteHandler(app, trustedHosts(env), assets),
+		Addr: addr, Handler: siteHandler(app, trustedHosts(env), assets, cardSite{context: app.Context, base: webhookSiteBase}),
 		ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second,
 	}
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	configureWebhookSiteBase(env)
 	go runWebhookWorker(app.Context(stop))
+	go pruneAlbumCards(app.Context(stop))
 	if env.String("TANAKA_PROBE", "") == "1" {
 		go runBoardProbe(stop, env)
 	}

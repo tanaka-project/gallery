@@ -1,5 +1,29 @@
 # Albums
 
+## Link previews
+
+Share & settings keeps Copy independent of Preview. The owner can publish
+a separate snapshot for the read-only link and for each invitation. The
+first picture fills the left panel of a collage. Choosing a new selection
+or changing the album title never silently replaces a published snapshot.
+Use default removes it. Messaging clients may retain their own copies.
+
+Migration 26 stores one draft and one published JPEG per link. The server
+accepts one to three distinct visible items, verifies General on the public
+board and uses the same bounded JPEG/PNG decoder and cropper as avatars.
+Moebooru's combined rating cannot establish General. Verification happens
+when making the snapshot. Later changes on the external board do not
+refresh it. Drafts are owner-only and may be published for 15 minutes.
+The public /og/ path uses an independent random image identifier. Every
+HTML and JPEG read checks the current link, invite quota/expiry, visibility
+and policy. Removing an item cascades to its cards. Expired drafts and
+obsolete cards are pruned hourly. No board calls happen on crawler reads.
+
+Check both link types with TestLinkCard and the two collage layouts with
+TestCardLayout. On narrow screens verify Copy, Preview, editing a draft,
+publishing, restoring the default and opening a second invitation. Use
+synthetic pictures and verify stale image URLs stop working after reset.
+
 ## Shared albums: members, rating policy, approval (2026-12-18)
 
 Status: Stage 1 and Stage 2 implemented on `shared-albums` (roles, invites,

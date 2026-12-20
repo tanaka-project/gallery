@@ -24,6 +24,7 @@ import {
   updateWebhook,
   type WebhookItem
 } from '@/modules/webhooks'
+import AlbumLinkPreview from '@/components/albumLinkPreview.vue'
 import WebhookEditorDialog from '@/components/webhookEditorDialog.vue'
 import WebhookRow from '@/components/webhookRow.vue'
 
@@ -73,6 +74,10 @@ const shareOptions = [
 const busy = ref('')
 const error = ref('')
 const copiedKey = ref('')
+const preview = ref<string>()
+function togglePreview(token: string) {
+  preview.value = preview.value === token ? undefined : token
+}
 
 // Sharing state
 const membersData = ref<AlbumMembersResponse>()
@@ -109,6 +114,7 @@ watch(() => props.open, async (isOpen) => {
   confirmingDelete.value = false
   confirmingLeave.value = false
   showInviteForm.value = false
+  preview.value = undefined
   title.value = props.album.title
   if (!isOpen) {
     const element = dialog.value
@@ -422,7 +428,7 @@ function backdropClick(event: MouseEvent) {
               aria-label="Shared album link"
               @focus="($event.target as HTMLInputElement).select()"
             >
-            <div class="row">
+            <div class="row share-actions">
               <button
                 type="button"
                 class="button button-primary button-m"
@@ -431,6 +437,8 @@ function backdropClick(event: MouseEvent) {
                 {{ copiedKey === 'share' ? 'Copied' : 'Copy link' }}
               </button>
               <a class="button button-m" :href="shareLink">Open</a>
+              <button type="button" class="button button-m button-quiet" :aria-expanded="preview === album.shareToken"
+                :disabled="!!blocked || !!busy" @click="togglePreview(album.shareToken!)">Preview</button>
               <button
                 type="button"
                 class="button button-quiet button-m button-danger"
@@ -440,6 +448,7 @@ function backdropClick(event: MouseEvent) {
                 Reset
               </button>
             </div>
+            <AlbumLinkPreview v-if="preview && preview === album.shareToken" :key="preview" :album="album" :token="preview" />
           </div>
         </section>
 
@@ -494,9 +503,14 @@ function backdropClick(event: MouseEvent) {
 
           <p v-if="loadingAccess && !invites.length" class="meta">Loading…</p>
           <ul v-else-if="invites.length" class="list" data-spotlight aria-label="Active invites">
-            <li v-for="invite in invites" :key="invite.id" class="list-row access-row">
+            <li v-for="invite in invites" :key="invite.id" class="list-row access-row invite-row">
               <div class="row-text">
-                <span class="row-title">Invite link</span>
+                <button type="button" class="button button-quiet button-s invite-preview"
+                  :aria-expanded="preview === invite.token" :disabled="!!blocked || !!busy"
+                  @click="togglePreview(invite.token)">
+                  Preview
+                  <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
                 <span class="row-meta">{{ inviteMeta(invite) }}</span>
               </div>
               <div class="row">
@@ -516,6 +530,7 @@ function backdropClick(event: MouseEvent) {
                   Revoke
                 </button>
               </div>
+              <AlbumLinkPreview v-if="preview === invite.token" :key="invite.token" :album="album" :token="invite.token" :invite="invite.id" />
             </li>
           </ul>
           <p v-else-if="!showInviteForm" class="meta">No active invites.</p>
@@ -753,6 +768,7 @@ function backdropClick(event: MouseEvent) {
 
 .dialog-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   padding: var(--space-5);
   overflow-y: auto;
@@ -772,6 +788,8 @@ function backdropClick(event: MouseEvent) {
   font-size: var(--type-title);
   font-weight: 800;
 }
+
+.section-stack, .group { grid-template-columns: minmax(0, 1fr); }
 
 .section-stack {
   display: grid;
@@ -799,8 +817,13 @@ function backdropClick(event: MouseEvent) {
 }
 
 .share-box {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-2);
+}
+
+@container (max-width: 19.5rem) {
+  .row.share-actions { display: grid; grid-template-columns: 1fr 1fr; }
 }
 
 .share-link {
@@ -834,6 +857,11 @@ function backdropClick(event: MouseEvent) {
   gap: var(--space-3);
   padding-inline: var(--space-3);
 }
+
+.invite-row { flex-wrap: wrap; row-gap: var(--space-1); padding-block: var(--space-2); }
+.invite-preview { justify-self: start; margin-inline-start: calc(-1 * var(--inset-s)); }
+.invite-row > .row { gap: var(--space-1); }
+.invite-row > .link-preview { flex: 1 0 100%; }
 
 .row-text {
   display: grid;
@@ -901,6 +929,10 @@ function backdropClick(event: MouseEvent) {
   pointer-events: none;
 }
 
+@media (max-width: 370px) {
+  .dialog-body > .segmented button { padding-inline: var(--space-1); }
+  .dialog-title { font-size: var(--type-heading); }
+}
 @media (max-width: 600px) {
   .album-dialog {
     width: calc(100vw - 1rem);

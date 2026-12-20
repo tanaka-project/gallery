@@ -4,13 +4,16 @@
 
 The built index contains the public 1200 × 630 Tanaka card. Its absolute
 image URL points to tanaka.ovi.moe. The Go shell serves shared album and
-invitation routes even to crawlers requesting */*. Only the route kind
-selects the copy. Never put tokens, invite status, titles, member names,
-post images or a token-bearing og:url in the page metadata. The messaging
-service still receives the link itself. Preview requests must never join
-an album. TestAlbumPreview checks the token-independent HTML and headers.
-Check both routes against the built site, since Vite serves the generic
-card for all routes.
+invitation routes even to crawlers requesting */*. The generic card is the
+default, including on invalid links or a failed lookup. Only an explicit
+[owner publication](albums.md#link-previews) replaces its escaped OG title,
+image URL and alt text. Configure TANAKA_PUBLIC_URL to the site's HTTPS
+origin for absolute image links (same fallback as webhook links). Never
+interpolate request hosts, link tokens, invite status or member names.
+The messaging service still receives the link itself. Preview requests must
+never join an album. TestAlbumPreview checks the fallback and TestLinkCard
+checks opt-in publication. Check against the built site since Vite serves
+the generic index for all routes.
 
 ## Database boundaries
 

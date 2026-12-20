@@ -84,17 +84,17 @@ type albumSummary struct {
 }
 
 type albumAccessRow struct {
-	ID           int64
+	ID               int64
 	OwnerID          int64
 	OwnerName        string
 	OwnerAvatarToken *string
-	Title        string
-	ShareToken   *string
-	RatingsJSON  *string
-	IsMember     bool
-	MemberCount  int
-	PendingCount int
-	HasWebhooks  bool
+	Title            string
+	ShareToken       *string
+	RatingsJSON      *string
+	IsMember         bool
+	MemberCount      int
+	PendingCount     int
+	HasWebhooks      bool
 }
 
 func (a albumAccessRow) role(userID int64) albumRole {
@@ -242,6 +242,10 @@ func registerAlbumRoutes(route *routing.Router) {
 	// Member, invite and approval management sit under /access/ so 4-segment GET
 	// routes do not conflict with GET /tanaka-api/albums/shared/{token}.
 	albums.Get("/{album}/access/members", listAlbumMembers)
+	albums.Middleware(middleware.ThrottlePerMinute(10).WithBucket("album-card")).Post("/{album}/access/card", prepareAlbumCard)
+	albums.Get("/{album}/access/card", currentAlbumCard)
+	albums.Put("/{album}/access/card", publishAlbumCard)
+	albums.Delete("/{album}/access/card", clearAlbumCard)
 	albums.Delete("/{album}/access/members/me", leaveAlbum)
 	albums.Delete("/{album}/access/members/{user}", removeAlbumMember)
 
