@@ -3,10 +3,10 @@ import { onUnmounted, ref } from 'vue'
 
 const lines = [
   'Tanaka is Tanaka!',
+  'Is it breakfast time?',
+  'Tanaka smells curry!',
+  'Oh. That was a dream.',
   'Five more minutes…',
-  'Tanaka was hibernating.',
-  'Please bring food next time.',
-  'Tanaka is indestructible!',
 ]
 const stage = ref(0)
 const message = ref('')
