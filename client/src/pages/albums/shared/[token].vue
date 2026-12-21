@@ -74,7 +74,7 @@ useAppearanceControl(() => Boolean(album.value))
         </div>
         <p class="page-subtitle">Shared album · {{ album.items.length }} {{ album.items.length === 1 ? 'post' : 'posts' }}</p>
       </header>
-      <AlbumItems :items="album.items" />
+      <AlbumItems :items="album.items" :share-token="token" />
     </template>
     <p v-else class="loading-state loading-state-initial" role="status"><Loader /> Loading album…</p>
   </article>

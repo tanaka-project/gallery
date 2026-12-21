@@ -229,6 +229,7 @@ func registerAlbumRoutes(route *routing.Router) {
 	albums.Get("", listAlbums)
 	albums.Middleware(middleware.ThrottlePerMinute(15).WithBucket("album-create")).Post("", createAlbum)
 	albums.Get("/shared/{token}", showSharedAlbum)
+	albums.Middleware(middleware.ThrottlePerMinute(120).WithBucket("shared-album-relay")).Get("/shared/{token}/relay/{board}/{path...}", relaySharedAlbumBoard)
 
 	albums.Get("/{album}", showAlbum)
 	albums.Patch("/{album}", updateAlbum)

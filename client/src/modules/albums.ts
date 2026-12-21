@@ -1,5 +1,5 @@
-import { BoardHttpError, BoardNotFoundError } from 'zen-bridge'
-import { boardLabel, ensureBoard, postLink, type BoardFamily } from '@/modules/boards'
+import { BoardNotFoundError } from 'zen-bridge'
+import { boardLabel, ensureBoard, needsSignInToRead, postLink, type BoardFamily } from '@/modules/boards'
 import { thumbnail } from '@/modules/preferences'
 import type { Lane } from '@/modules/boardGate'
 import { storedPosts, storePosts } from '@/modules/postCache'
@@ -203,11 +203,13 @@ function deferred<T>() {
  * device; the rest are requested in batches (Danbooru) or one by one, through the
  * board gate in the given lane. Background callers pass 'background'.
  */
-export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground') {
+export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground', shareToken?: string) {
   const unique = new Map(items.map((item) => [albumItemKey(item), item] as const))
   const posts: Record<string, Post> = {}
   const gone: string[] = []
   let failed = false
+  let signInRequired = false
+  const failedBoards = new Set<string>()
 
   const stored = await storedPosts([...unique.values()])
   const waits: Promise<void>[] = []
@@ -220,7 +222,11 @@ export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground') 
       waits.push(inflight.get(key)!.then((post) => {
         if (post) posts[key] = post
         else gone.push(key)
-      }, () => { failed = true }))
+      }, (reason) => {
+        failed = true
+        failedBoards.add(item.board)
+        if (needsSignInToRead(reason)) signInRequired = true
+      }))
     } else {
       toFetch.push(item)
     }
@@ -232,11 +238,14 @@ export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground') 
     ids.add(postId)
     byBoard.set(board, ids)
   }
-  const resolved = await Promise.all(Array.from(byBoard.keys(), (key) => ensureBoard(key)))
+  const resolved = await Promise.all(Array.from(byBoard.keys(), (key) => ensureBoard(key, shareToken)))
   const fetched: { board: string; postId: number; post: Post }[] = []
   const requests = Array.from(byBoard, ([key, postIds], at) => {
     const board = resolved[at]
-    if (!board || board.aggregate) return [Promise.reject(new Error('Unknown board.'))]
+    if (!board || board.aggregate) {
+      failedBoards.add(key)
+      return [Promise.reject(new Error('Unknown board.'))]
+    }
     const ids = [...postIds]
     // Danbooru answers an id list of up to 200 (checked live), Moebooru
     // (Konachan, yande.re) one of 100. The 100 here keeps the query well
@@ -269,10 +278,12 @@ export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground') 
         for (const postId of batch) if (!seen.has(postId)) settle(postId, null)
         return { found: matched.map((post) => [keyOf(post.id), post] as const), gone: batch.filter((postId) => !seen.has(postId)).map(keyOf) }
       } catch (error) {
-        if (error instanceof BoardNotFoundError || (error instanceof BoardHttpError && error.status === 404)) {
+        if (error instanceof BoardNotFoundError) {
           for (const postId of batch) settle(postId, null)
           return { found: [], gone: batch.map(keyOf) }
         }
+        failedBoards.add(key)
+        if (needsSignInToRead(error)) signInRequired = true
         for (const postId of batch) {
           inflight.delete(keyOf(postId))
           waiters.get(postId)!.reject(error)
@@ -294,7 +305,9 @@ export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground') 
     posts,
     /** Keys of posts the board answered for but no longer has. */
     gone,
-    failed: failed || results.some((result) => result.status === 'rejected')
+    failed: failed || results.some((result) => result.status === 'rejected'),
+    signInRequired,
+    failedBoards: [...failedBoards]
   }
 }
 
