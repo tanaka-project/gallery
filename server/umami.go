@@ -67,7 +67,7 @@ func serveUmamiProxy(w http.ResponseWriter, r *http.Request) bool {
 		w.WriteHeader(http.StatusBadGateway)
 		return true
 	}
-	for _, header := range []string{"Content-Type", "User-Agent", "Accept-Language", "CF-Connecting-IP", "X-Forwarded-For"} {
+	for _, header := range []string{"Content-Type", "User-Agent", "Accept-Language", "X-Forwarded-For"} {
 		if value := r.Header.Get(header); value != "" {
 			req.Header.Set(header, value)
 		}
