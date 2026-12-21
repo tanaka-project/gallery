@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useAuthStore, type AvatarCrop } from '@/stores/auth'
+import { devMode } from '@/modules/devMode'
+import { inspection, type Preview, type Mode } from '@/modules/nakata'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { reduceMotion } from '@/modules/interfaceSettings'
 
@@ -549,9 +551,8 @@ function onStageKeydown(event: KeyboardEvent) {
   }
 }
 
-const nakata = import.meta.env.DEV
-type Eye = [number, number]
-type Preview = { eyes?: [Eye, Eye]; reason?: string; ms: number; processMs: number }
+const nakata = import.meta.env.DEV && import.meta.env.VITE_NAKATA === '1'
+const maskMode = ref<Mode>('Perspective')
 const mask = ref<Preview>()
 const testing = ref(false)
 let revision = 0
@@ -562,15 +563,6 @@ function clearMask() {
 }
 watch([cx, cy, zoom, () => props.open, () => props.board, () => props.postId], clearMask, { flush: 'sync' })
 onBeforeUnmount(clearMask)
-
-const placement = computed(() => {
-  if (!mask.value?.eyes) return 'rotate(-9deg)'
-  const [[x, y], [u, v]] = mask.value.eyes
-  // The cutouts are centred at (7.5, 12.25) and (16.5, 12.25) in the 24-unit SVG.
-  const a = 24 * (u - x) / 9
-  const b = 24 * (v - y) / 9
-  return `translate(${(u+x-1)*50}%, ${(v+y-1)*50}%) matrix(${a},${b},${-b},${a},0,0) translateY(-1.041667%)`
-})
 
 async function tryMask() {
   if (mask.value) return clearMask()
@@ -856,8 +848,8 @@ onBeforeUnmount(() => {
           </g>
         </svg>
 
-        <div v-if="mask" class="mask-window" aria-hidden="true">
-          <Icon :name="mask.eyes ? 'mode-nakata' : 'mode-disguise'" class="mask-art" />
+        <div v-if="mask" class="mask-window" :class="{ square: maskMode === 'Points' }" aria-hidden="true">
+          <NakataView :result="mask" :mode="maskMode" />
         </div>
 
         <!-- Lit rangefinder HUD readouts tucked in the dimmed outer margins -->
@@ -884,7 +876,8 @@ onBeforeUnmount(() => {
 
       <!-- Glowing ZoomDial-inspired logarithmic optical scale -->
       <div class="crop-controls">
-        <div class="lens-bar">
+        <PreferenceChoice v-if="mask" v-model="maskMode" label="Mask preview" :labels="{ Perspective: 'Depth' }" :options="['Image', 'Points', 'Flat', 'Perspective']" />
+        <div v-else class="lens-bar">
           <button
             type="button"
             class="button button-quiet button-s zoom-step"
@@ -974,11 +967,11 @@ onBeforeUnmount(() => {
           <div class="preview-samples" aria-hidden="true">
             <span class="preview-dot preview-dot-l">
               <img v-if="loaded" :src="activeSrc" alt="" :style="previewStyle(44)">
-              <Icon v-if="mask" :name="mask.eyes ? 'mode-nakata' : 'mode-disguise'" class="mask-art" />
+              <NakataView v-if="mask" :result="mask" :mode="maskMode" />
             </span>
             <span class="preview-dot preview-dot-m">
               <img v-if="loaded" :src="activeSrc" alt="" :style="previewStyle(28)">
-              <Icon v-if="mask" :name="mask.eyes ? 'mode-nakata' : 'mode-disguise'" class="mask-art" />
+              <NakataView v-if="mask" :result="mask" :mode="maskMode" />
             </span>
             <span class="preview-name">{{ auth.username }}</span>
           </div>
@@ -1002,7 +995,8 @@ onBeforeUnmount(() => {
         </button>
         <div v-if="mask" class="mask-stats" role="status">
           <strong>{{ mask.reason ? 'Default · ' + mask.reason : 'Fitted' }}</strong>
-          <span>{{ mask.ms }} ms inference · {{ mask.processMs }} ms process</span>
+          <span>{{ mask.ms }} ms inference</span>
+          <RouterLink v-if="devMode" to="/kitchen/nakata" @click="inspection = mask; emit('close')">Inspect in Kitchen</RouterLink>
         </div>
         <button v-else
           type="button"
@@ -1652,14 +1646,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   pointer-events: none;
 }
-.mask-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  transform: v-bind(placement);
-}
+.mask-window.square { border-radius: 0; }
 .shutter-button {
   width: 100%;
   justify-content: center;

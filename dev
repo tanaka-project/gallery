@@ -19,6 +19,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 state="$root/.dev"
 server_port=8081
+nakata="$root/../nakata"
 # 5180 rather than Vite's 5173, which other projects on this Mac often hold.
 client_port="${DEV_CLIENT_PORT:-5180}"
 mkdir -p "$state"
@@ -65,7 +66,7 @@ lan_certificate() {
 
 preflight() {
   [[ -f "$root/server/.env" ]] || fail "Create server/.env from server/.env.example first."
-  if alive server || alive client; then fail "Already running. Use ./dev stop or ./dev restart."; fi
+  if alive server || alive client || alive nakata; then fail "Already running. Use ./dev stop or ./dev restart."; fi
   for port in "$server_port" "$client_port"; do
     if listening "$port"; then
       fail "Port $port is taken by $(lsof -nP -iTCP:"$port" -sTCP:LISTEN | awk 'NR==2 {print $1" (pid "$2")"}')."
@@ -84,16 +85,31 @@ launch() {
   : >"$state/server.log"
   : >"$state/client.log"
   set -m
+  local ready=false
+  if [[ -x "$nakata/.venv/bin/python" && -f "$nakata/service.py" ]] && ! listening 8097; then
+    (
+      cd "$nakata"
+      exec .venv/bin/python -B service.py
+    ) </dev/null >"$state/nakata.log" 2>&1 &
+    echo $! >"$state/nakata.pid"
+    for _ in $(seq 100); do
+      alive nakata || break
+      if curl -fs -o /dev/null http://127.0.0.1:8097/health && alive nakata; then ready=true; break; fi
+      sleep 0.1
+    done
+    if ! $ready; then say "Nakata unavailable. See .dev/nakata.log."; fi
+  fi
   (
     cd "$root/server"
     unset PORT
-    export TANAKA_NAKATA_PREVIEW=1
+    if $ready; then export TANAKA_NAKATA_PREVIEW=1; fi
     if $lan; then export TANAKA_HOSTS="${TANAKA_HOSTS:+$TANAKA_HOSTS,}$lan_ip"; fi
     exec "$state/tanaka"
   ) </dev/null >"$state/server.log" 2>&1 &
   echo $! >"$state/server.pid"
   (
     cd "$root/client"
+    if $ready; then export VITE_NAKATA=1; fi
     if $lan; then lan_certificate; fi
     exec ./node_modules/.bin/vite --host "$client_host" --port "$client_port" --strictPort
   ) </dev/null >"$state/client.log" 2>&1 &
@@ -103,17 +119,17 @@ launch() {
 
 stop_all() {
   local name pid
-  for name in client server; do
+  for name in client server nakata; do
     if alive "$name"; then
       pid="$(cat "$state/$name.pid")"
       kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
     fi
   done
   for _ in $(seq 50); do
-    alive server || alive client || break
+    alive server || alive client || alive nakata || break
     sleep 0.1
   done
-  for name in client server; do
+  for name in client server nakata; do
     if alive "$name"; then kill -KILL -- "-$(cat "$state/$name.pid")" 2>/dev/null || true; fi
     rm -f "$state/$name.pid"
   done
@@ -168,10 +184,10 @@ case "$command" in
     say "Running in the background. ./dev stop ends it, ./dev logs follows the logs."
     ;;
   stop)
-    if alive server || alive client; then stop_all; say "Stopped."; else rm -f "$state"/*.pid; say "Nothing was running."; fi
+    if alive server || alive client || alive nakata; then stop_all; say "Stopped."; else rm -f "$state"/*.pid; say "Nothing was running."; fi
     ;;
   status)
-    for name in server client; do
+    for name in server client nakata; do
       if alive "$name"; then say "$name running (pid $(cat "$state/$name.pid"))"; else say "$name stopped"; fi
     done
     ;;

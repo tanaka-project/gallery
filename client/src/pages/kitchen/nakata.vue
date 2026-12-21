@@ -1,0 +1,115 @@
+<route>
+name: kitchennakata
+meta:
+  title: Nakata Vision
+  requiresAuth: false
+</route>
+
+<script setup lang="ts">
+import { computed, onUnmounted, ref } from 'vue'
+import { inspection, perspective, type Eyes, type Point } from '@/modules/nakata'
+
+const adjusted = ref<Eyes>()
+const selected = ref(0)
+const skew = computed(() => inspection.value ? perspective(inspection.value) : 0)
+const guides = ref(false)
+const panes = ['Points', 'Flat', 'Perspective'] as const
+const anchors = computed(() => adjusted.value ?? inspection.value?.eyes)
+const change = computed(() => {
+  const original = inspection.value?.eyes
+  if (!original || !adjusted.value) return ''
+  return adjusted.value.map(([x,y],i) =>
+    (36 * Math.hypot(x-original[i][0],y-original[i][1])).toFixed(2) + ' px').join(' / ')
+})
+function clear() {
+  inspection.value = undefined
+  adjusted.value = undefined
+}
+function move(index: number, x: number, y: number) {
+  const points: Eyes = anchors.value ? [...anchors.value] : [[.32,.45],[.68,.45]]
+  const clamp = (v: number) => Math.min(1, Math.max(0, v))
+  points[index] = [clamp(x),clamp(y)]
+  if (points[1][0] - points[0][0] > .04) adjusted.value = points
+}
+function drag(event: PointerEvent) {
+  if (!event.isPrimary) return
+  const el = event.currentTarget as HTMLElement
+  const rect = el.getBoundingClientRect()
+  const x = (event.clientX - rect.left) / rect.width
+  const y = (event.clientY - rect.top) / rect.height
+  if (event.type === 'pointerdown') {
+    el.setPointerCapture(event.pointerId)
+    const distance = ([u,v]: Point) => Math.hypot(x-u,y-v)
+    selected.value = anchors.value ? Number(distance(anchors.value[1]) < distance(anchors.value[0])) : Number(x > .5)
+  }
+  if (el.hasPointerCapture(event.pointerId)) move(selected.value,x,y)
+}
+function nudge(event: KeyboardEvent, i: number, [x,y]: Point) {
+  const delta: Record<string, Point> = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] }
+  const step = delta[event.key]
+  if (!step) return
+  event.preventDefault()
+  event.stopPropagation()
+  move(i, x + step[0]/256, y + step[1]/256)
+}
+onUnmounted(clear)
+</script>
+
+<template>
+  <article class="page lab">
+    <h1 class="page-title grad-type">Nakata Vision</h1>
+    <p v-if="!inspection">In the local avatar editor, choose Try mask, then Inspect in Kitchen.</p>
+    <template v-else>
+      <p class="page-subtitle">{{ inspection.model }} · {{ inspection.ms }} ms · {{ inspection.reason || 'Fitted' }}</p>
+      <div class="row options">
+        <button class="button button-m" :aria-pressed="guides" @click="guides = !guides">Overlay points</button>
+        <button class="button button-m button-quiet" :disabled="!adjusted" @click="adjusted = undefined">Reset eyes</button>
+        <button v-if="!anchors" class="button button-m" @click="adjusted = [[.32,.45],[.68,.45]]">Place eyes</button>
+        <button class="button button-m button-quiet" @click="clear">Clear crop</button>
+      </div>
+      <section class="panes">
+        <figure v-for="mode in panes" :key="mode">
+          <figcaption class="row">
+            <strong>{{ mode }}</strong>
+            <span v-if="mode !== 'Points'" class="mini"><NakataView :result="inspection" :mode="mode" :adjusted="adjusted" /></span>
+          </figcaption>
+          <div class="frame" :class="{ round: mode !== 'Points' }">
+            <NakataView :result="inspection" :mode="mode" :adjusted="adjusted" :guides="guides" />
+            <div v-if="mode === 'Points'" class="editor" @pointerdown="drag" @pointermove="drag">
+              <button v-for="([x,y], i) in anchors" :key="i" type="button" class="handle" :aria-label="i ? 'Right eye' : 'Left eye'"
+                :style="{ left: x*100+'%', top: y*100+'%' }" @keydown="nudge($event, i, [x,y])" />
+            </div>
+          </div>
+        </figure>
+      </section>
+      <p>Drag the eye rings or use arrow keys to compare both masks. Changes stay here until you leave.</p>
+      <p v-if="change">Correction at 36 px · {{ change }}</p>
+      <p class="page-subtitle">Coral centres · Mint eyelids · Amber points below 0.5 · Amber face box · Dashed model crop</p>
+      <p v-if="!skew" class="page-subtitle">No reliable width difference. Both previews use the same transform.</p>
+      <p v-else class="page-subtitle">Perspective factor {{ skew.toFixed(3) }}</p>
+      <details v-if="inspection.points">
+        <summary>Landmark coordinates and heatmap peaks</summary>
+        <table>
+          <thead><tr><th>Point</th><th>X / 256</th><th>Y / 256</th><th>Peak</th></tr></thead>
+          <tbody><tr v-for="([x,y], i) in inspection.points" :key="i"><td>{{ i }}</td><td>{{ (256*x).toFixed(1) }}</td><td>{{ (256*y).toFixed(1) }}</td><td>{{ inspection.peaks?.[i] }}</td></tr></tbody>
+        </table>
+      </details>
+    </template>
+  </article>
+</template>
+
+<style scoped>
+.lab { display: grid; gap: var(--space-3); }
+.options { flex-wrap: wrap; gap: var(--space-1); }
+.panes { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: var(--space-4); }
+figure { margin: 0; min-width: 0; }
+figcaption { height: var(--size-l); justify-content: space-between; }
+.frame, .mini { display: block; position: relative; aspect-ratio: 1; }
+.round, .mini { border-radius: 50%; overflow: hidden; }
+.mini { width: var(--size-m); }
+.editor { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+.handle { position: absolute; width: var(--size-l); height: var(--size-l); translate: -50% -50%; border: none; background: none; cursor: grab; }
+.handle::after { content: ''; position: absolute; inset: 25%; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 1px black; }
+table { font-variant-numeric: tabular-nums; text-align: right; }
+th,td { padding: var(--space-1) var(--space-2); }
+</style>

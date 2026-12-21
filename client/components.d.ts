@@ -62,6 +62,7 @@ declare module 'vue' {
     LogoMini: typeof import('./src/components/logoMini.vue')['default']
     LoosePostPeek: typeof import('./src/components/loosePostPeek.vue')['default']
     Modal: typeof import('./src/components/modal.vue')['default']
+    NakataView: typeof import('./src/components/nakataView.vue')['default']
     Navigation: typeof import('./src/components/navigation.vue')['default']
     OfflineNotice: typeof import('./src/components/offlineNotice.vue')['default']
     OfflineSettings: typeof import('./src/components/offlineSettings.vue')['default']

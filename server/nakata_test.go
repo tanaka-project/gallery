@@ -23,12 +23,12 @@ func TestNakataPreview(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Log(name, result.MS, result.ProcessMS, result.Reason)
+		t.Log(name, result.MS, result.Reason)
 		if name == "Pair000" {
 			if result.Eyes != nil || result.Reason == "" {
 				t.Fatal("expected fallback")
 			}
-		} else if result.Eyes == nil || result.Eyes[0][0] >= result.Eyes[1][0] {
+		} else if len(result.Points) != 28 || len(result.Peaks) != 28 || result.Eyes == nil || result.Eyes[0][0] >= result.Eyes[1][0] {
 			t.Fatal("expected ordered eyes")
 		}
 	}

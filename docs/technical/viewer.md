@@ -301,7 +301,25 @@ rested, and it stopped on leaving. Touch hold not yet checked on a phone.
 
 ## Local Nakata experiment
 
-In the dev avatar cropper, Try mask calls the separate account preview
-endpoint. See [Nakata](../../experiments/nakata/README.md) for setup.
-Check that moving or zooming discards old and in-flight results, that the
-large and small circles agree, and that only Snap & save can change an avatar.
+[Setup](../../experiments/nakata/README.md#local-avatar-preview). The dev
+launcher enables Try mask only when its local Nakata worker is ready. The
+session and CSRF protected preview sends only the 256px JPEG to Nakata.
+The browser shows that same JPEG, including when the board uses a different
+sample. Only Snap & save can change the account avatar.
+
+Check Image, Points, Flat and Depth on one crop without another request.
+The model produces 28 points, including six landmarks per eye. Coral centres
+are their means. Flat maps two anchors to the centres. Depth uses the ratio
+of eyelid spans projected along the eye axis to estimate perspective, with a
+bounded distortion and a flat fallback for weak points. This is a visual
+heuristic, not measured 3D pose. If the detector rejects the crop, show the
+default mask and keep any diagnostic points.
+
+In dev mode, Inspect in Kitchen passes the crop in memory to /kitchen/nakata.
+Compare both versions with the same eye corrections, drag the rings or nudge
+by one source pixel with arrow keys. The 36px delta is relative to the model.
+Clear crop or leave the page to discard the inspection. No training or dataset
+writes. Check zoom and pan invalidate old and pending results. Verify the
+large and small circles agree. The Chromium fixture used an intercepted
+account response with real service output. Go integration used local images.
+Physical phones and real signed-in board fetches remain unverified.
