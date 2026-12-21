@@ -649,12 +649,14 @@ function moveSwipe(event: TouchEvent) {
   }
   const dx = finger.clientX - swipe.x
   const dy = finger.clientY - swipe.y
-  // Decided after a few pixels; until then a pull keeps the page from
-  // starting a scroll or its overscroll bounce.
+  // Decided after a few pixels; only block native scrolling while undecided
+  // when moving clearly downward, or iOS Safari cancels horizontal track
+  // swipes on the first touchmove (especially in sticky landscape layout).
   if (!swipe.mode && Math.hypot(dx, dy) >= 6) {
     swipe.mode = swipe.canPull && dy > 0 && dy >= Math.abs(dx) ? 'pull' : 'other'
   }
-  if (swipe.mode === 'other' || !swipe.canPull || (!swipe.mode && dy < 0)) return
+  if (swipe.mode === 'other' || !swipe.canPull) return
+  if (!swipe.mode && !(dy > 0 && dy > Math.abs(dx))) return
   if (event.cancelable) event.preventDefault()
   if (!swipe.mode) return
   const elapsed = event.timeStamp - swipe.last.time
@@ -775,9 +777,14 @@ const hasTrack = computed(() =>
 // While zoomed, pulling down, or without a list, lock horizontal scrolling on
 // the track without collapsing slides so the active media stays mounted.
 const trackLocked = computed(() => !hasTrack.value || zoomed.value || Boolean(pull.value))
-const ghostsReady = computed(() =>
-  !zoomed.value && !reduceMotion() && Boolean(video.value || mediaFailed.value || !displayedLoading.value)
-)
+// Defer neighbouring ghosts only until the first image on the page finishes
+// loading; keep them mounted across swipe commits so Safari's scroll-snap
+// track is not churned mid-deceleration.
+const trackPrimed = ref(false)
+watch(() => Boolean(video.value || mediaFailed.value || !displayedLoading.value), (ready) => {
+  if (ready) trackPrimed.value = true
+}, { immediate: true })
+const ghostsReady = computed(() => !zoomed.value && !reduceMotion() && trackPrimed.value)
 const viewIndex = ref(0)
 
 interface Ghost {
@@ -814,7 +821,7 @@ const trackSlots = computed<TrackSlot[]>(() => {
   })
 })
 
-const trackStride = () => (track.value?.clientWidth ?? 0) + slideGap
+const trackStride = () => (track.value?.getBoundingClientRect().width ?? 0) + slideGap
 function slideOffset(index: number) {
   const el = track.value
   if (!el) return 0
@@ -1690,7 +1697,7 @@ useShortcuts({
   position: relative;
   display: grid;
   place-items: center;
-  scroll-snap-align: center;
+  scroll-snap-align: start;
 }
 .stage-slide > img, .stage-slide > .stage-video {
   grid-area: 1 / 1;
