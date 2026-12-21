@@ -176,11 +176,16 @@ scroll-snap track (`.stage-track` with `scroll-snap-type: x mandatory`,
 drags use OS-native tracking, inertia and continuous multi-post flicks without
 resetting `scrollLeft`. Omit `scroll-snap-stop: always`, which makes Safari's
 backward trackpad snap sticky. Keep `.post-stage` non-sticky (`position: relative`,
-`overflow: clip; isolation: isolate` with `border-radius: inherit` on `.stage-track`)
+`overflow: clip; isolation: isolate; clip-path: inset(0 round var(--radius-s))`
+with `border-radius: inherit` on `.stage-track`)
 inside a viewport-height grid on wide screens where `.post-info` scrolls its own
 column: nesting a scroll-snap `overflow-x` track inside a `position: sticky` +
-`overflow: hidden` ancestor breaks WebKit's touch/trackpad snapping and rounded
-corner clipping. Pull-to-dismiss must never call `preventDefault()`
+`overflow: hidden` ancestor breaks WebKit's touch snapping, and `clip-path`
+prevents composited scroll layers from bleeding past rounded corners in Safari.
+On Safari, horizontal trackpad `wheel` gestures drive `.stage-track` directly
+through `glideTrack` with momentum-tail absorption so forward and backward
+trackpad swipes are symmetric and never trigger WebKit's sticky backward snap,
+while touch keeps native `scroll-snap-type: x mandatory`. Pull-to-dismiss must never call `preventDefault()`
 on undecided horizontal `touchmove` events, or iOS Safari cancels native
 `.stage-track` swipes. Keep ghosts mounted once the initial image loads so commits do
 not churn `.stage-track` during Safari's deceleration. Keyboard and button steps

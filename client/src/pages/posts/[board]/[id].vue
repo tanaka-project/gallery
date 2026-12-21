@@ -999,16 +999,102 @@ function onTrackScroll() {
 
 useEventListener(track, 'scroll', onTrackScroll, { passive: true })
 if (supportsScrollEnd) useEventListener(track, 'scrollend', settleTrack)
-// A user trackpad or pointer gesture interrupts any scripted keyboard step.
-useEventListener(track, 'wheel', (event: WheelEvent) => {
-  if (Math.abs(event.deltaX) > 0) {
-    stopGlide()
-    pendingTarget = undefined
+const isSafari = typeof navigator !== 'undefined' && /^((?!chrome|chromium|crios|android|edg).)*safari/i.test(navigator.userAgent)
+let wheelAccum = 0
+let wheelLocked = false
+let wheelPeak = 0
+let wheelLastAbs = 0
+let wheelTimer: ReturnType<typeof setTimeout> | undefined
+const wheelThreshold = 60
+
+function resetWheelGesture(snapBack = false) {
+  clearTimeout(wheelTimer)
+  wheelTimer = undefined
+  const hadOffset = Math.abs(wheelAccum) > 1
+  wheelAccum = 0
+  wheelLocked = false
+  wheelPeak = 0
+  wheelLastAbs = 0
+  if (snapBack && hadOffset && !glideFrame && hasTrack.value && activeIndex.value >= 0) {
+    glideTrack(activeIndex.value)
+  } else if (!glideFrame) {
+    track.value?.classList.remove('is-gliding')
   }
-}, { passive: true })
+}
+
+// On Safari, WebKit's scroll-snap-type: x mandatory fights trackpad momentum
+// (resisting backward swipes and overshooting forward). Drive horizontal
+// trackpad swipes directly via wheel -> glideTrack while leaving touch native.
+useEventListener(track, 'wheel', (event: WheelEvent) => {
+  if (!hasTrack.value || zoomed.value || event.ctrlKey || event.metaKey) return
+  if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
+  if (!isSafari) {
+    if (Math.abs(event.deltaX) > 0) {
+      stopGlide()
+      pendingTarget = undefined
+    }
+    return
+  }
+  event.preventDefault()
+  const el = track.value
+  if (!el || activeIndex.value < 0) return
+  const dx = event.deltaX
+  const abs = Math.abs(dx)
+
+  clearTimeout(wheelTimer)
+  if (wheelLocked) {
+    // Detect a fresh flick starting after momentum has already decayed.
+    const restarted = wheelPeak > 8 && abs > wheelLastAbs + 6 && abs >= 10
+    wheelLastAbs = abs
+    wheelPeak = Math.max(wheelPeak, abs)
+    if (!restarted) {
+      wheelTimer = setTimeout(() => resetWheelGesture(false), 150)
+      return
+    }
+    wheelLocked = false
+    wheelAccum = 0
+    wheelPeak = abs
+  } else {
+    wheelLastAbs = abs
+    wheelPeak = Math.max(wheelPeak, abs)
+  }
+
+  const base = pendingTarget ?? activeIndex.value
+  const count = listItems.value.length
+  const nextAccum = wheelAccum + dx
+  const dir = Math.sign(nextAccum)
+  const atEdge = (dir < 0 && base <= 0) || (dir > 0 && base >= count - 1)
+
+  wheelAccum = atEdge ? Math.max(-40, Math.min(40, wheelAccum + dx * 0.25)) : nextAccum
+  if (!glideFrame) {
+    el.classList.add('is-gliding')
+    const baseOffset = slideOffset(base)
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth)
+    el.scrollLeft = Math.max(0, Math.min(maxScroll, baseOffset + wheelAccum))
+    lastScrollLeft = el.scrollLeft
+    stage.value?.classList.toggle('is-sliding', Math.abs(wheelAccum) > 2)
+    updateInfoFade(el.scrollLeft)
+  }
+
+  if (!atEdge && Math.abs(wheelAccum) >= wheelThreshold) {
+    const target = Math.max(0, Math.min(count - 1, base + dir))
+    wheelLocked = true
+    wheelAccum = 0
+    wheelPeak = abs
+    if (target >= count - 3 && gallerySequence.value?.hasMore()) {
+      void gallerySequence.value.more()
+    }
+    glideTrack(target)
+    wheelTimer = setTimeout(() => resetWheelGesture(false), 150)
+    return
+  }
+
+  wheelTimer = setTimeout(() => resetWheelGesture(true), 120)
+}, { passive: false })
 useEventListener(track, 'pointerdown', () => {
   stopGlide()
   pendingTarget = undefined
+  resetWheelGesture(false)
 }, { passive: true })
 
 // Keep the active slide aligned on mount, external route jumps, or toggling
@@ -1054,6 +1140,7 @@ onBeforeUnmount(() => {
   stopGlide()
   cancelAnimationFrame(scrollFrame)
   clearTimeout(scrollFallbackTimer)
+  clearTimeout(wheelTimer)
 })
 
 // With the viewer set to the original first, a post stepped to shows its
@@ -1845,6 +1932,7 @@ a { color: inherit; }
     height: 100%;
     min-height: 0;
     border-radius: var(--radius-s);
+    clip-path: inset(0 round var(--radius-s));
     overflow: clip;
     isolation: isolate;
   }
@@ -1877,6 +1965,7 @@ a { color: inherit; }
     padding-block-start: var(--header-bottom);
     min-height: 100svh;
     border-radius: 0;
+    clip-path: none;
   }
   .layout-below .post-stage { --media-max-height: calc(100svh - var(--header-bottom)); }
   .layout-below .post-info {
