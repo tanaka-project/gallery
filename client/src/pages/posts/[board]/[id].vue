@@ -914,7 +914,7 @@ function stopGlide() {
   track.value?.classList.remove('is-gliding')
 }
 
-function glideTrack(targetIndex: number) {
+function glideTrack(targetIndex: number, duration = 260) {
   const el = track.value
   if (!el) return
   stopGlide()
@@ -932,7 +932,6 @@ function glideTrack(targetIndex: number) {
     void commitIndex(targetIndex)
     return
   }
-  const duration = 260
   const start = performance.now()
   const ease = (t: number) => 1 - (1 - t) ** 3
   const step = (now: number) => {
@@ -1002,10 +1001,9 @@ if (supportsScrollEnd) useEventListener(track, 'scrollend', settleTrack)
 const isSafari = typeof navigator !== 'undefined' && /^((?!chrome|chromium|crios|android|edg).)*safari/i.test(navigator.userAgent)
 let wheelAccum = 0
 let wheelLocked = false
-let wheelPeak = 0
-let wheelLastAbs = 0
+let wheelLockedAt = 0
+let wheelMinAbs = Infinity
 let wheelTimer: ReturnType<typeof setTimeout> | undefined
-const wheelThreshold = 60
 
 function resetWheelGesture(snapBack = false) {
   clearTimeout(wheelTimer)
@@ -1013,10 +1011,10 @@ function resetWheelGesture(snapBack = false) {
   const hadOffset = Math.abs(wheelAccum) > 1
   wheelAccum = 0
   wheelLocked = false
-  wheelPeak = 0
-  wheelLastAbs = 0
+  wheelLockedAt = 0
+  wheelMinAbs = Infinity
   if (snapBack && hadOffset && !glideFrame && hasTrack.value && activeIndex.value >= 0) {
-    glideTrack(activeIndex.value)
+    glideTrack(activeIndex.value, 300)
   } else if (!glideFrame) {
     track.value?.classList.remove('is-gliding')
   }
@@ -1043,20 +1041,18 @@ useEventListener(track, 'wheel', (event: WheelEvent) => {
 
   clearTimeout(wheelTimer)
   if (wheelLocked) {
-    // Detect a fresh flick starting after momentum has already decayed.
-    const restarted = wheelPeak > 8 && abs > wheelLastAbs + 6 && abs >= 10
-    wheelLastAbs = abs
-    wheelPeak = Math.max(wheelPeak, abs)
+    // Only unlock for a fresh gesture once the glide has settled and momentum
+    // has truly decayed to a valley before rising again.
+    wheelMinAbs = Math.min(wheelMinAbs, abs)
+    const cooled = !glideFrame && performance.now() - wheelLockedAt > 260
+    const restarted = cooled && wheelMinAbs <= 4 && abs >= 14
     if (!restarted) {
-      wheelTimer = setTimeout(() => resetWheelGesture(false), 150)
+      wheelTimer = setTimeout(() => resetWheelGesture(false), 180)
       return
     }
     wheelLocked = false
     wheelAccum = 0
-    wheelPeak = abs
-  } else {
-    wheelLastAbs = abs
-    wheelPeak = Math.max(wheelPeak, abs)
+    wheelMinAbs = Infinity
   }
 
   const base = pendingTarget ?? activeIndex.value
@@ -1064,8 +1060,9 @@ useEventListener(track, 'wheel', (event: WheelEvent) => {
   const nextAccum = wheelAccum + dx
   const dir = Math.sign(nextAccum)
   const atEdge = (dir < 0 && base <= 0) || (dir > 0 && base >= count - 1)
+  const threshold = Math.min(180, Math.max(120, el.clientWidth * 0.16))
 
-  wheelAccum = atEdge ? Math.max(-40, Math.min(40, wheelAccum + dx * 0.25)) : nextAccum
+  wheelAccum = atEdge ? Math.max(-48, Math.min(48, wheelAccum + dx * 0.25)) : nextAccum
   if (!glideFrame) {
     el.classList.add('is-gliding')
     const baseOffset = slideOffset(base)
@@ -1076,20 +1073,21 @@ useEventListener(track, 'wheel', (event: WheelEvent) => {
     updateInfoFade(el.scrollLeft)
   }
 
-  if (!atEdge && Math.abs(wheelAccum) >= wheelThreshold) {
+  if (!atEdge && Math.abs(wheelAccum) >= threshold) {
     const target = Math.max(0, Math.min(count - 1, base + dir))
     wheelLocked = true
+    wheelLockedAt = performance.now()
+    wheelMinAbs = Infinity
     wheelAccum = 0
-    wheelPeak = abs
     if (target >= count - 3 && gallerySequence.value?.hasMore()) {
       void gallerySequence.value.more()
     }
-    glideTrack(target)
-    wheelTimer = setTimeout(() => resetWheelGesture(false), 150)
+    glideTrack(target, 320)
+    wheelTimer = setTimeout(() => resetWheelGesture(false), 180)
     return
   }
 
-  wheelTimer = setTimeout(() => resetWheelGesture(true), 120)
+  wheelTimer = setTimeout(() => resetWheelGesture(true), 140)
 }, { passive: false })
 useEventListener(track, 'pointerdown', () => {
   stopGlide()
