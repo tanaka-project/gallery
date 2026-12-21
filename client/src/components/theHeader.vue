@@ -8,6 +8,8 @@ import { useSignOut } from '@/modules/signOut'
 import { plainClick, returnToGallery } from '@/modules/galleryNavigation'
 import { appearanceWanted } from '@/modules/galleryLayout'
 import { devMode } from '@/modules/devMode'
+import { attention, offlineStatus, syncState } from '@/modules/offlineStatus'
+import { syncHeadline } from '@/modules/syncText'
 import backIcon from '@/assets/gallery/back.svg'
 
 const authStore = useAuthStore()
@@ -37,7 +39,12 @@ function toggleUi(mode: Mode) {
 const searchVisible = computed(() => hasSidebar.value ? uiState.mode !== Mode.Home : uiState.mode === Mode.Search)
 
 const onPost = computed(() => route.name === 'post')
+const showOptions = computed(() => appearanceWanted.value && !onPost.value)
 const galleryLink = computed(() => ({ name: 'posts', query: route.query }))
+const accountTip = computed(() => {
+  const base = authStore.isLoggedIn ? 'Account' : 'Sign in, preferences and help'
+  return attention.value ? `${base} · ${syncHeadline(syncState.value)}` : base
+})
 
 function backToGallery(event: MouseEvent) {
   if (!plainClick(event)) return
@@ -100,26 +107,26 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
     </div>
     <Navigation />
     <div class="auth">
-      <GalleryOptions v-if="appearanceWanted && !onPost" />
-      <SyncStatus class="header-sync" :expanded="uiState.mode == Mode.Account" @open="toggleUi(Mode.Account)" />
+      <GalleryOptions v-if="showOptions" />
       <button
-        v-if="authStore.isLoggedIn"
         type="button"
         class="trigger trigger-large glass account-chip"
-        data-tip="Account" data-shortcut="go-account"
+        :class="{ 'has-sync': attention, 'with-options': showOptions }"
+        :aria-label="accountTip"
+        :data-tip="accountTip"
+        data-shortcut="go-account"
         :aria-expanded="uiState.mode == Mode.Account"
         @click="toggleUi(Mode.Account)"
       >
-        <span class="account-avatar"><Avatar /></span>
-        {{ authStore.username }}
+        <span class="account-avatar" aria-hidden="true">
+          <Avatar v-if="authStore.isLoggedIn" />
+          <span v-else class="account-key"><Icon name="preferences-account" size="1.45rem" /></span>
+        </span>
+        <span class="account-label">{{ authStore.isLoggedIn ? authStore.username : 'Account' }}</span>
+        <span class="account-sync" :class="{ 'is-active': attention }" :data-sync="syncState" aria-hidden="true">
+          <span class="account-sync-inner"><SyncGlyph :state="syncState" :busy="offlineStatus.syncing" /></span>
+        </span>
       </button>
-      <button v-if="!authStore.isLoggedIn" class="button glass button-icon account-chip"
-        aria-label="Guest profile and preferences" :aria-expanded="uiState.mode === Mode.Account" @click="toggleUi(Mode.Account)">
-        <Icon name="page-preferences" size="1.4rem" />
-      </button>
-      <RouterLink v-if="!authStore.isLoggedIn" class="button button-primary" data-tip="Sign in" data-shortcut="go-account" :to="{ name: 'signin' }">
-        Sign in
-      </RouterLink>
     </div>
 
     <Modal :active="uiState.mode == Mode.Home" :dock="[0, 0]">
@@ -172,7 +179,8 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   display: grid;
   align-items: center;
   justify-content: space-between;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: var(--space-3);
   box-sizing: border-box;
   padding: calc(0.75rem + var(--safe-top)) 1.25rem 0.75rem;
   background: linear-gradient(to bottom, hsl(var(--compl-background)), transparent);
@@ -264,24 +272,101 @@ html.reduce-motion .header-back-leave-to {
 }
 
 .auth {
+  width: 100%;
+  min-width: 0;
   height: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  /* Neighbours keep a gap from the scale (the guest's glass button beside
-     Sign in) */
   gap: var(--space-2);
+  container-type: inline-size;
+  container-name: header-auth;
 }
 
-/* The 36px avatar sits 4px inside the 44px chip on every side */
+/* The 36px avatar/key slot sits 4px inside the 44px chip on every side. */
 .trigger.account-chip {
-  gap: var(--space-2);
-  padding: 0.25rem 1rem 0.25rem 0.25rem;
+  gap: 0;
+  padding: 0.25rem 0.9rem 0.25rem 0.25rem;
+  min-width: 0;
+}
+
+.trigger.account-chip.has-sync {
+  padding-inline-end: 0.7rem;
 }
 
 .account-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
   width: 2.25rem;
   height: 2.25rem;
+}
+
+.account-key {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: hsl(var(--neutral-light));
+}
+
+.account-label {
+  margin-inline-start: var(--space-2);
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Sync indicator grows inside the pill only while something needs attention. */
+.account-sync {
+  display: grid;
+  grid-template-columns: 0fr;
+  color: var(--sync-tone);
+  opacity: 0;
+  transition: grid-template-columns var(--dur-glide) var(--ease-out-soft), opacity var(--dur-snap) var(--ease-out-soft);
+}
+
+.account-sync.is-active {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+
+.account-sync-inner {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline-start: 0;
+  transform: scale(0.6);
+  transition: padding-inline-start var(--dur-glide) var(--ease-out-soft), transform var(--dur-glide) var(--ease-out-soft);
+}
+
+.account-sync.is-active .account-sync-inner {
+  padding-inline-start: var(--space-2);
+  transform: none;
+}
+
+.account-sync-inner :deep(.sync-glyph) {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+html.reduce-motion .account-sync,
+html.reduce-motion .account-sync-inner {
+  transition: none;
+}
+
+@container header-auth (max-width: 24rem) {
+  .trigger.account-chip.with-options .account-label { display: none; }
+  .trigger.account-chip.with-options { padding-inline-end: 0.25rem; }
+  .trigger.account-chip.with-options.has-sync { padding-inline-end: 0.7rem; }
+}
+
+@container header-auth (max-width: 14rem) {
+  .account-label { display: none; }
+  .trigger.account-chip { padding-inline-end: 0.25rem; }
+  .trigger.account-chip.has-sync { padding-inline-end: 0.7rem; }
 }
 
 .popout-title {
