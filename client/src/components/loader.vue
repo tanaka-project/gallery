@@ -95,11 +95,15 @@ function fail() {
     return
   }
 
+  // Chromium 159 can crash when animating SVG fill over a currentColor
+  // mix. Resolve the common resting colour before starting the blink.
+  const restingFill = getComputedStyle(segments[0]).fill
   const styles = getComputedStyle(document.documentElement)
   const colours = FAIL_PALETTE.map((token) => `hsl(${styles.getPropertyValue(token).trim()})`)
   segments.forEach((el, i) => {
     const p = FAIL_REST[i]
     if (!p) return
+    el.style.fill = restingFill
     animations.push(el.animate([
       { transform: at(0, 0, 0), easing: 'cubic-bezier(0.55, 0, 1, 0.45)' },
       { transform: at(p.x, p.y, p.r), offset: 0.62, easing: 'cubic-bezier(0, 0.55, 0.45, 1)' },

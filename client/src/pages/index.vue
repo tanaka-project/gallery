@@ -16,7 +16,7 @@ import { computed, inject, nextTick, onDeactivated, ref, shallowRef, watch } fro
 import { useEventListener, useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
-import { accountHint, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
+import { accountHint, boardRetryDelays, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
 import { requestUnlock } from '@/modules/vault'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordSearch, returningToResults, savedSearch, sealSearch } from '@/modules/activity'
@@ -36,7 +36,6 @@ const router = useRouter()
 const uiState = useUiStore()
 const mobile = inject(isMobileKey)
 const pageSize = 30
-const retryDelays = [1000, 3000, 6000]
 const entries = shallowRef<GalleryEntry[]>([])
 const loading = ref<'initial' | 'more' | 'retrying' | false>(false)
 const ended = ref(false)
@@ -265,7 +264,7 @@ async function load(direction: Direction, attempt = 0, background = false) {
     }
   } catch (reason) {
     if (ticket !== generation) return
-    const delay = retryDelays[attempt]
+    const delay = boardRetryDelays[attempt]
     if (delay !== undefined && reason instanceof BoardNetworkError && route.name === 'posts') {
       loading.value = 'retrying'
       retryTimer = setTimeout(() => {

@@ -2,10 +2,7 @@ import { ref } from 'vue'
 import type { Board } from '@/modules/boards'
 import type { PostComment, PostComments } from '@/modules/safebooru'
 
-// A post's comments are read once per post and kept for the session, like the
-// artist's commentary. The post page starts the read together with the post,
-// so the count in the facts pill is usually known when the pill is drawn and
-// the pill does not change width afterwards.
+// The viewer starts this session-cached read once it has a post to show.
 
 const requests = new Map<string, Promise<PostComments | undefined>>()
 const settled = new Map<string, PostComments | undefined>()

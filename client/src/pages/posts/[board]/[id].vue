@@ -16,7 +16,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import PostRelations from '@/components/postRelations.vue'
-import { ensureBoard, needsSignInToRead, postLink, resolveBoard } from '@/modules/boards'
+import { boardRetryDelays, ensureBoard, needsSignInToRead, postLink, resolveBoard } from '@/modules/boards'
 import ArtistCommentary from '@/components/artistCommentary.vue'
 import { loadCommentary } from '@/modules/artistCommentary'
 import { loadComments } from '@/modules/postComments'
@@ -464,7 +464,11 @@ const transitionName = computed(() => post.value && activePostTransition.value =
 
 watch([() => route.params.id, board, retry], async ([param, selected], _, onCleanup) => {
   let current = true
-  onCleanup(() => { current = false })
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+  onCleanup(() => {
+    current = false
+    clearTimeout(retryTimer)
+  })
   const handoff = galleryHandoff.value
   post.value = handoff?.post.id === Number(param) && handoff?.board === boardKey.value ? handoff?.post : undefined
   zoom.reset()
@@ -501,17 +505,27 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
   }
 
   loading.value = !post.value
-  // Asked for now, beside the post, so the commentary is ready when the Information section is drawn.
-  void loadCommentary(selected, id)
-  void loadComments(selected, id)
-  try {
-    const result = await selected.post(id)
-    if (current) {
+  const hasPreview = Boolean(post.value)
+  const loadDetails = () => {
+    void loadCommentary(selected, id)
+    void loadComments(selected, id)
+  }
+  if (hasPreview) loadDetails()
+
+  const loadPost = async (attempt: number) => {
+    try {
+      const result = await selected.post(id)
+      if (!current) return
       post.value = result
+      if (!hasPreview) loadDetails()
       void recordActivity({ kind: 'post', board: selected.key, postId: id })
-    }
-  } catch (reason) {
-    if (current && !post.value) {
+    } catch (reason) {
+      if (!current || hasPreview) return
+      const delay = boardRetryDelays[attempt]
+      if (delay !== undefined && reason instanceof BoardNetworkError) {
+        retryTimer = setTimeout(() => void loadPost(attempt + 1), delay)
+        return
+      }
       const status = reason instanceof BoardHttpError ? reason.status : undefined
       errorNetwork.value = reason instanceof BoardNetworkError
       error.value = status === 404
@@ -520,9 +534,9 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
           ? `${boardName.value} does not allow reading from this site. Sign in to read it through Tanaka.`
           : `Could not load this post from ${boardName.value}.`
     }
-  } finally {
-    if (current) loading.value = false
+    loading.value = false
   }
+  await loadPost(0)
 }, { immediate: true })
 
 // Tags grouped by category; tags the board did not categorise count as general.
