@@ -28,7 +28,7 @@ import sourceIcon from '@/assets/gallery/source.svg'
 // pointer and the next tile. On right-click (or long press in context menu
 // mode) the card glides its corner to the cursor, becomes interactive (tags,
 // creator, source), and opens the post context menu directly below it.
-const props = defineProps<{ target?: PeekTarget }>()
+const props = defineProps<{ target?: PeekTarget; removeFromAlbum?: () => void }>()
 const emit = defineEmits<{ dismiss: []; favorite: [payload: { key: string; wanted: boolean }] }>()
 
 const route = useRoute()
@@ -168,6 +168,11 @@ async function toggleFavorite() {
     busyFavorite.value = false
     dismiss()
   }
+}
+
+function removePost() {
+  props.removeFromAlbum?.()
+  dismiss()
 }
 
 async function openAddToAlbum() {
@@ -645,6 +650,19 @@ useEventListener(window, 'resize', follow, { passive: true })
           Add to album…
         </button>
         <button
+          v-if="auth.user && removeFromAlbum"
+          type="button"
+          class="list-row pop-menu-item danger"
+          role="menuitem"
+          @click="removePost"
+        >
+          <svg class="menu-glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2.5" />
+            <path d="M9 12h6" />
+          </svg>
+          Remove from album
+        </button>
+        <button
           v-if="postHref"
           type="button"
           class="list-row pop-menu-item"
@@ -922,6 +940,7 @@ useEventListener(window, 'resize', follow, { passive: true })
   min-height: var(--size-l);
 }
 
+.pop-menu-item.danger { color: hsl(var(--danger)); }
 .menu-glyph {
   width: 1.15em;
   height: 1.15em;

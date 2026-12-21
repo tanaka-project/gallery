@@ -15,7 +15,7 @@ const props = defineProps<{
   empty?: string
   canSelect?: (item: AlbumItem) => boolean
 }>()
-const emit = defineEmits<{ toggle: [key: string] }>()
+const emit = defineEmits<{ toggle: [key: string]; remove: [key: string] }>()
 const route = useRoute()
 const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPath } }))
 const { size, square, gap } = useGalleryLayout()
@@ -113,6 +113,10 @@ function keyOf(entry: GalleryEntry) {
 }
 
 const itemByKey = computed(() => new Map(props.items.map((item) => [albumItemKey(item), item] as const)))
+function albumRemoval(key: string) {
+  return selectable(key) ? () => emit('remove', key) : undefined
+}
+
 function selectable(key: string) {
   if (!props.canSelect) return true
   const item = itemByKey.value.get(key)
@@ -156,6 +160,7 @@ defineExpose({ choosable })
       label="Album posts"
       :complete="settled && limit >= items.length"
       :selecting="editing"
+      :remove-from-album="canSelect && !busy && !editing ? albumRemoval : undefined"
       @more="more"
     >
       <template v-if="editing" #overlay="{ entry }">
