@@ -200,7 +200,7 @@ const zoomTarget = shallowRef<HTMLElement>()
 watchEffect(() => { zoomTarget.value = mediaImage.value ?? stageVideo.value?.video })
 const zoom = usePinchZoom(stage, zoomTarget, () => post.value?.dimensions.width, () => {
   if (wheelZoom.value !== 'auto') return wheelZoom.value
-  return infoSide.value === 'below' ? 'off' : 'auto'
+  return infoSide.value === 'below' ? 'off' : mobile?.value ? 'auto' : 'on'
 })
 const zoomed = zoom.zoomed
 const uiState = useUiStore()
@@ -626,7 +626,7 @@ function startSwipe(event: TouchEvent) {
     if (!leaving) pull.value = undefined
     return
   }
-  const sticky = Boolean(stage.value && getComputedStyle(stage.value).position === 'sticky')
+  const sideBySide = Boolean(!mobile?.value && infoSide.value !== 'below')
   const target = event.target instanceof Element ? event.target : undefined
   swipe = {
     x: finger.clientX,
@@ -634,7 +634,7 @@ function startSwipe(event: TouchEvent) {
     onControl: Boolean(target?.closest('button, a, input, select, textarea, [role=slider]')),
     canPull: Boolean(controls.value.pull && !video.value && (mediaImage.value || mediaMessage.value) &&
       !trackDisplaced() &&
-      !target?.closest('button, a, [role=slider], .stage-video') && (sticky || window.scrollY <= 1)),
+      !target?.closest('button, a, [role=slider], .stage-video') && (sideBySide || window.scrollY <= 1)),
     last: { y: finger.clientY, time: event.timeStamp },
     speed: 0
   }
@@ -1097,6 +1097,7 @@ async function commitIndex(targetIndex: number) {
   }
   await router.replace(target.location)
   await nextTick()
+  if (!mobile?.value && infoSide.value !== 'below') info.value?.scrollTo({ top: 0 })
   revealInfo()
   void releaseOriginal(token)
 }
@@ -1682,6 +1683,7 @@ useShortcuts({
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   min-width: 0;
+  border-radius: inherit;
 }
 .stage-track::-webkit-scrollbar { display: none; }
 .stage-track.is-locked {
@@ -1714,7 +1716,7 @@ useShortcuts({
   width: min(100%, calc(var(--media-max-height) * var(--video-ratio)));
   height: auto;
 }
-.post-stage { overflow: hidden; }
+.post-stage { overflow: clip; isolation: isolate; }
 .stage-slide > img {
   touch-action: pan-x pan-y;
   transform-origin: 0 0;
@@ -1819,11 +1821,14 @@ a { color: inherit; }
 @media (min-width: 1025px) {
   .post-detail {
     position: relative;
+    box-sizing: border-box;
+    height: calc(100svh - var(--header-bottom));
     padding-block-end: 1rem;
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--info-width);
     gap: var(--space-4);
     padding-inline: 1rem;
+    overflow: clip;
   }
   .post-detail.layout-left { grid-template-columns: var(--info-width) minmax(0, 1fr); }
   /* Placed by hand, so the grip can share their row without moving them. */
@@ -1831,18 +1836,34 @@ a { color: inherit; }
   .post-info { grid-column: 2; grid-row: 1; }
   .layout-left .post-stage { grid-column: 2; }
   .layout-left .post-info { grid-column: 1; }
+  /* Avoid position: sticky on the stage: in WebKit, nesting a scroll-snap
+     overflow-x track inside a sticky ancestor breaks touch/trackpad snapping
+     and lets the track bleed past rounded corners. The viewport-height grid
+     keeps the stage fixed while .post-info scrolls its own column. */
   .post-stage {
-    align-self: start;
-    position: sticky;
-    top: var(--header-bottom);
-    min-height: calc(100svh - var(--header-bottom) - 1rem);
+    position: relative;
+    height: 100%;
+    min-height: 0;
     border-radius: var(--radius-s);
-    overflow: hidden;
+    overflow: clip;
+    isolation: isolate;
   }
   .post-stage { --media-max-height: calc(100svh - var(--header-bottom) - 1rem); }
-  .post-info { scroll-margin-top: calc(var(--header-bottom) + 1rem); }
+  .post-info {
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-margin-top: 1rem;
+  }
   /* The information under the stage, which fills the window's width. */
-  .post-detail.layout-below { display: block; padding-inline: 0; }
+  .post-detail.layout-below {
+    display: block;
+    height: auto;
+    padding-inline: 0;
+    overflow: visible;
+  }
   .layout-below .post-stage, .layout-below .post-info { grid-column: auto; grid-row: auto; }
   /* Pulled up under the header (cancelling the page's padding for it), so the
      black and the glow run to the top edge; the picture keeps to the part
@@ -1851,6 +1872,7 @@ a { color: inherit; }
     box-sizing: border-box;
     position: relative;
     top: 0;
+    height: auto;
     margin-block-start: calc(-1 * (var(--header-height) + var(--safe-top)));
     padding-block-start: var(--header-bottom);
     min-height: 100svh;
@@ -1860,6 +1882,8 @@ a { color: inherit; }
   .layout-below .post-info {
     box-sizing: border-box;
     width: min(100%, 44rem);
+    height: auto;
+    overflow: visible;
     margin-inline: auto;
     padding-block-start: 1.5rem;
   }
