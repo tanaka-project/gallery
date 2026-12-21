@@ -1,3 +1,5 @@
+import { captureMessage } from '@sentry/vue'
+import { passkeyResponse } from '@/modules/passkeyResponse'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { withConfirmation } from '@/modules/confirmIdentity'
 import { deviceLabel } from '@/modules/devices'
@@ -41,8 +43,6 @@ interface PasskeyApi {
   signalAllAcceptedCredentials?(options: { rpId: string; userId: string; allAcceptedCredentialIds: string[] }): Promise<void>
 }
 
-type JSONCredential = { id: string } & Record<string, unknown>
-
 const passkeysPath = '/account/passkeys'
 
 function api(): PasskeyApi | undefined {
@@ -61,18 +61,13 @@ function askForPrf<T extends { extensions?: AuthenticationExtensionsClientInputs
 }
 
 function read(credential: Credential | null) {
-  const passkey = credential as unknown as {
-    toJSON(): JSONCredential
-    getClientExtensionResults(): { prf?: { results?: { first?: BufferSource } } }
+  if (!credential) throw new Error('The browser returned no passkey.')
+  try {
+    return passkeyResponse(credential as PublicKeyCredential)
+  } catch {
+    captureMessage('Could not read WebAuthn response', 'error')
+    throw new Error('Could not read your passkey. Try another browser or passkey provider.')
   }
-  const output = passkey.getClientExtensionResults().prf?.results?.first
-  const json = passkey.toJSON()
-  const results = json.clientExtensionResults as { prf?: { enabled?: boolean } } | undefined
-  if (results?.prf) {
-    if (results.prf.enabled === undefined) delete results.prf
-    else results.prf = { enabled: results.prf.enabled }
-  }
-  return { json, output }
 }
 
 let capabilities: Promise<Record<string, boolean | undefined>> | undefined

@@ -140,6 +140,13 @@ Preferences › Account & security. A new passkey is named after the browser
 and system and can be renamed. After a passkey sign-in, board accounts stay
 locked until the password unlocks them; a PRF wrapper now opens them too.
 
+**Provider compatibility.** Run `node --test tests/passkeyResponse.test.mjs`
+in `client/` to simulate a credential whose native `toJSON` rejects its
+receiver. Only the PRF availability flag may leave the browser at registration.
+Retest with the original Zen profile and provider on the same host, including
+autofill. The form handles exceptions, so response conversion failures report
+a fixed message to Bugsink without attaching the credential or original error.
+
 **Verified.** `go test ./...` on the Neon `dev` branch runs every ceremony
 against `descope/virtualwebauthn`: registration (64-byte handle, PRF and
 synced flags kept), a replayed registration refused, sign-in on a new
