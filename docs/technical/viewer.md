@@ -323,3 +323,11 @@ writes. Check zoom and pan invalidate old and pending results. Verify the
 large and small circles agree. The Chromium fixture used an intercepted
 account response with real service output. Go integration used local images.
 Physical phones and real signed-in board fetches remain unverified.
+
+Nakata bounded-v2 checks eye spacing and circular clearance independently
+of head roll. Recheck a face tilted beyond 45°, a dominant face with a
+second at the edge, and an ambiguous pair. Points shows a solid amber box
+for the selected face, white dots for other candidates and a dashed mint
+square for the landmark input. Selection uses projected box prominence,
+not a visibility or occlusion label. Compare the outer rim and transparent
+eye openings at 28 and 36 px against dark hair and bright skin.

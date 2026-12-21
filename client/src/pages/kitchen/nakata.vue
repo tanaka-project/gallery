@@ -29,7 +29,7 @@ function move(index: number, x: number, y: number) {
   const points: Eyes = anchors.value ? [...anchors.value] : [[.32,.45],[.68,.45]]
   const clamp = (v: number) => Math.min(1, Math.max(0, v))
   points[index] = [clamp(x),clamp(y)]
-  if (points[1][0] - points[0][0] > .04) adjusted.value = points
+  if (Math.hypot(points[1][0]-points[0][0], points[1][1]-points[0][1]) > .04) adjusted.value = points
 }
 function drag(event: PointerEvent) {
   if (!event.isPrimary) return
@@ -84,7 +84,7 @@ onUnmounted(clear)
       </section>
       <p>Drag the eye rings or use arrow keys to compare both masks. Changes stay here until you leave.</p>
       <p v-if="change">Correction at 36 px · {{ change }}</p>
-      <p class="page-subtitle">Coral centres · Mint eyelids · Amber points below 0.5 · Amber face box · Dashed model crop</p>
+      <p class="page-subtitle">Coral centres · Mint eyelids · Amber points below 0.5 · Amber selected face · Dotted candidates · Dashed mint crop</p>
       <p v-if="!skew" class="page-subtitle">No reliable width difference. Both previews use the same transform.</p>
       <p v-else class="page-subtitle">Perspective factor {{ skew.toFixed(3) }}</p>
       <details v-if="inspection.points">
