@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useAuthStore, type AvatarCrop } from '@/stores/auth'
+import { tanakaRequest } from '@/modules/tanakaApi'
 import { reduceMotion } from '@/modules/interfaceSettings'
 
 const props = defineProps<{
@@ -548,6 +549,49 @@ function onStageKeydown(event: KeyboardEvent) {
   }
 }
 
+const nakata = import.meta.env.DEV
+type Eye = [number, number]
+type Preview = { eyes?: [Eye, Eye]; reason?: string; ms: number; processMs: number }
+const mask = ref<Preview>()
+const testing = ref(false)
+let revision = 0
+
+function clearMask() {
+  revision++
+  mask.value = undefined
+}
+watch([cx, cy, zoom, () => props.open, () => props.board, () => props.postId], clearMask, { flush: 'sync' })
+onBeforeUnmount(clearMask)
+
+const placement = computed(() => {
+  if (!mask.value?.eyes) return 'rotate(-9deg)'
+  const [[x, y], [u, v]] = mask.value.eyes
+  // The cutouts are centred at (7.5, 12.25) and (16.5, 12.25) in the 24-unit SVG.
+  const a = 24 * (u - x) / 9
+  const b = 24 * (v - y) / 9
+  return `translate(${(u+x-1)*50}%, ${(v+y-1)*50}%) matrix(${a},${b},${-b},${a},0,0) translateY(-1.041667%)`
+})
+
+async function tryMask() {
+  if (mask.value) return clearMask()
+  if (!loaded.value || testing.value || saving.value) return
+  const ticket = revision
+  const body = { board: props.board, postId: props.postId, crop: currentCropPayload() }
+  testing.value = true
+  error.value = ''
+  try {
+    await auth.ensureSession()
+    if (!auth.csrfToken) await auth.readAccount()
+    if (ticket !== revision) return
+    const result = await tanakaRequest<Preview>('/account/avatar/preview', 'POST', body, auth.csrfToken)
+    if (ticket === revision) mask.value = result
+  } catch (reason) {
+    if (ticket === revision) error.value = (reason as Error).message || 'Mask preview failed.'
+  } finally {
+    testing.value = false
+  }
+}
+
 async function save() {
   if (!loaded.value || saving.value) return
   saving.value = true
@@ -794,7 +838,7 @@ onBeforeUnmount(() => {
           aria-hidden="true"
         >
           <g class="vf-lit vf-parallax-glow" :stroke="`url(#${sunsetId})`" :fill="`url(#${sunsetId})`">
-            <g class="vf-reticle">
+            <g v-if="!mask" class="vf-reticle">
               <circle cx="150" cy="150" r="11" />
               <path class="vf-reticle-gem" :d="diamondPath(150, 150, 2.3)" />
               <line x1="129" y1="150" x2="139" y2="150" />
@@ -811,6 +855,10 @@ onBeforeUnmount(() => {
             </g>
           </g>
         </svg>
+
+        <div v-if="mask" class="mask-window" aria-hidden="true">
+          <Icon :name="mask.eyes ? 'mode-nakata' : 'mode-disguise'" class="mask-art" />
+        </div>
 
         <!-- Lit rangefinder HUD readouts tucked in the dimmed outer margins -->
         <div class="vf-hud" aria-hidden="true">
@@ -926,9 +974,11 @@ onBeforeUnmount(() => {
           <div class="preview-samples" aria-hidden="true">
             <span class="preview-dot preview-dot-l">
               <img v-if="loaded" :src="activeSrc" alt="" :style="previewStyle(44)">
+              <Icon v-if="mask" :name="mask.eyes ? 'mode-nakata' : 'mode-disguise'" class="mask-art" />
             </span>
             <span class="preview-dot preview-dot-m">
               <img v-if="loaded" :src="activeSrc" alt="" :style="previewStyle(28)">
+              <Icon v-if="mask" :name="mask.eyes ? 'mode-nakata' : 'mode-disguise'" class="mask-art" />
             </span>
             <span class="preview-name">{{ auth.username }}</span>
           </div>
@@ -943,11 +993,21 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <footer class="dialog-actions">
-        <button
+      <footer class="dialog-actions" :class="{ experimental: nakata }">
+        <button v-if="nakata" type="button" class="button button-quiet button-m"
+          :disabled="!loaded || saving || testing" @click="tryMask">
+          <Loader v-if="testing" size="1rem" />
+          <Icon v-else name="mode-mask" />
+          {{ testing ? 'Fitting…' : mask ? 'Hide mask' : 'Try mask' }}
+        </button>
+        <div v-if="mask" class="mask-stats" role="status">
+          <strong>{{ mask.reason ? 'Default · ' + mask.reason : 'Fitted' }}</strong>
+          <span>{{ mask.ms }} ms inference · {{ mask.processMs }} ms process</span>
+        </div>
+        <button v-else
           type="button"
           class="button button-primary button-l shutter-button"
-          :disabled="!loaded || saving"
+          :disabled="!loaded || saving || testing"
           @click="save"
         >
           <Loader v-if="saving" size="1rem" />
@@ -1575,6 +1635,31 @@ onBeforeUnmount(() => {
   display: grid;
 }
 
+.dialog-actions.experimental {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mask-stats {
+  display: grid;
+  font-size: var(--type-meta);
+  color: hsl(var(--text-muted));
+}
+.mask-window {
+  position: absolute;
+  inset: 10%;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mask-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transform: v-bind(placement);
+}
 .shutter-button {
   width: 100%;
   justify-content: center;

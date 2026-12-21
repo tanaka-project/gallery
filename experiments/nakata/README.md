@@ -58,3 +58,22 @@ Labels are approximate and the pipeline was tuned on this sample.
 Prefer bounded detection in an optional worker if this progresses. First test
 independent real crops including profiles, bangs, glasses, logos and close-ups,
 and measure cold CLI startup vs a resident worker on the deployment CPU.
+
+## Local avatar preview
+
+After setup, start the app with `./dev start` at the repository root.
+Only the dev launcher enables the preview route. Sign in, open Frame avatar
+and select Try mask. Move the crop or use Hide mask to reset. Snap & save
+is a separate account write and never stores the overlay.
+
+The authenticated POST reuses the normal board fetch, rating checks and
+256px JPEG crop. Only that JPEG goes over stdin to a single-use Python
+process. No images or points are persisted by the preview. Inference time
+excludes model loading. Process time includes startup and inference but
+excludes network, board lookup and Go cropping. Neither is a Xeon estimate.
+
+After building the gallery, run the opt-in integration check from server/:
+
+```sh
+TANAKA_NAKATA_PREVIEW=1 go test -count=1 -v -run '^TestNakataPreview$'
+```

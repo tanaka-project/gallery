@@ -55,7 +55,7 @@ lan_certificate() {
   local cert="$state/lan-cert.pem" key="$state/lan-key.pem"
   if [[ ! -f "$cert" || ! -f "$key" ]] || ! openssl x509 -in "$cert" -noout -checkip "$lan_ip" 2>/dev/null | grep -q 'does match' ||
     ! openssl x509 -in "$cert" -noout -checkend 86400 >/dev/null 2>&1; then
-    say "Making a self-signed certificate for $lan_ip…"
+    say "Making a self-signed certificate for ${lan_ip}…"
     openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=Tanaka dev" \
       -addext "subjectAltName=IP:$lan_ip,IP:127.0.0.1,DNS:localhost" \
       -keyout "$key" -out "$cert" >/dev/null 2>&1 || fail "openssl could not make the LAN certificate."
@@ -87,6 +87,7 @@ launch() {
   (
     cd "$root/server"
     unset PORT
+    export TANAKA_NAKATA_PREVIEW=1
     if $lan; then export TANAKA_HOSTS="${TANAKA_HOSTS:+$TANAKA_HOSTS,}$lan_ip"; fi
     exec "$state/tanaka"
   ) </dev/null >"$state/server.log" 2>&1 &

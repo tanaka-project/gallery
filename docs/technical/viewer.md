@@ -298,3 +298,10 @@ GIF) and puts the GIF or a muted looping `<video>` above it, faded in on
 in desktop Yab with All: the one video in view played muted, three GIFs ran,
 nothing moved off screen; with motion on hover nothing moved until a pointer
 rested, and it stopped on leaving. Touch hold not yet checked on a phone.
+
+## Local Nakata experiment
+
+In the dev avatar cropper, Try mask calls the separate account preview
+endpoint. See [Nakata](../../experiments/nakata/README.md) for setup.
+Check that moving or zooming discards old and in-flight results, that the
+large and small circles agree, and that only Snap & save can change an avatar.
