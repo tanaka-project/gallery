@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, shallowRef, watch, type CSSProperties } from 'vue'
 import { useEventListener, useResizeObserver, useTimeoutFn } from '@vueuse/core'
 import type { Note } from 'zen-bridge'
-import type { Board } from '@/modules/boards'
+import { needsSignInToRead, type Board } from '@/modules/boards'
 import type { NotePost } from '@/modules/safebooru'
 import { ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { notesVisible as open } from '@/modules/postViewer'
@@ -83,8 +83,8 @@ async function loadNotes() {
     loadNoteFonts(notes.value.flatMap(n => n.fonts))
     if (firstPending && notes.value.length) choose(0, 1)
     if (available.value && shown.value) emit('reveal')
-  } catch {
-    failed.value = true
+  } catch (reason) {
+    if (props.post.hasNotes === true && !needsSignInToRead(reason)) failed.value = true
   } finally {
     firstPending = false
     loading.value = false
@@ -379,7 +379,7 @@ function region(n: Region, index: number) {
       </button>
     </div>
   </FloatingCard>
-  <div v-if="failed && post.hasNotes !== false && (shown || visible)" class="status glass glass-rim" role="status">
+  <div v-if="failed && post.hasNotes === true && (shown || visible)" class="status glass glass-rim" role="status">
     <button type="button" class="button button-quiet" @click="loadNotes">Couldn’t load notes. Retry</button>
   </div>
 </template>
