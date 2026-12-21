@@ -327,10 +327,12 @@ func handleAlbumItemRemoved(ctx context.Context, user *User, albumID int64, albu
 // --- Public post metadata fetcher (preview URL, source URL, rating, tags) ---
 
 type publicPostMeta struct {
-	SourceURL  string
-	PreviewURL string
-	Rating     string
-	Tags       []string
+	Artist, FileURL, PosterURL string
+	Unavailable                bool
+	SourceURL                  string
+	PreviewURL                 string
+	Rating                     string
+	Tags                       []string
 }
 
 type cachedPostMeta struct {
@@ -368,6 +370,18 @@ func tanakaAlbumURL(albumID int64, shareToken *string) string {
 	return fmt.Sprintf("%s/albums/%d", webhookSiteBase, albumID)
 }
 
+func postMetaBoard(ctx context.Context, userID int64, key string) (profileBoard, error) {
+	for _, b := range catalogBoards {
+		if boardKey(b.Base) == key {
+			return profileBoard{Key: key, Base: b.Base, Family: b.Family}, nil
+		}
+	}
+	if userID == 0 {
+		return profileBoard{}, errors.New("unknown public board")
+	}
+	return resolveBoardForServer(ctx, userID, key)
+}
+
 // fetchPublicPostMeta reads public post details (source URL, preview URL,
 // rating, and top tags) from the board's public API with a short in-memory
 // cache. It never sends board credentials.
@@ -380,7 +394,7 @@ func fetchPublicPostMeta(ctx context.Context, userID int64, boardKey string, pos
 	}
 	postMetaCacheMu.Unlock()
 
-	board, err := resolveBoardForServer(ctx, userID, boardKey)
+	board, err := postMetaBoard(ctx, userID, boardKey)
 	if err != nil {
 		return publicPostMeta{}
 	}
@@ -404,11 +418,17 @@ func fetchPublicPostMeta(ctx context.Context, userID int64, boardKey string, pos
 			LargeFileURL    string `json:"large_file_url"`
 			TagString       string `json:"tag_string"`
 			TagStringArtist string `json:"tag_string_artist"`
+			FileURL         string `json:"file_url"`
+			Deleted         bool   `json:"is_deleted"`
+			Banned          bool   `json:"is_banned"`
 		}
 		if err := json.Unmarshal(body, &post); err == nil && post.ID == postID {
 			meta.Rating = normalizeBoardRating("danbooru2", post.Rating)
 			meta.PreviewURL = firstHTTPSURL(post.LargeFileURL, post.PreviewFileURL)
 			meta.Tags = splitLimitTags(post.TagString, 12)
+			meta.Artist = post.TagStringArtist
+			meta.FileURL, meta.PosterURL = post.FileURL, post.PreviewFileURL
+			meta.Unavailable = post.Deleted || post.Banned
 		}
 	case "moebooru":
 		query := url.Values{"tags": {fmt.Sprintf("id:%d", postID)}, "limit": {"1"}}
@@ -420,6 +440,8 @@ func fetchPublicPostMeta(ctx context.Context, userID int64, boardKey string, pos
 			ID         int64  `json:"id"`
 			Rating     string `json:"rating"`
 			SampleURL  string `json:"sample_url"`
+			FileURL    string `json:"file_url"`
+			Status     string `json:"status"`
 			PreviewURL string `json:"preview_url"`
 			Tags       string `json:"tags"`
 		}
@@ -427,6 +449,8 @@ func fetchPublicPostMeta(ctx context.Context, userID int64, boardKey string, pos
 			meta.Rating = normalizeBoardRating("moebooru", posts[0].Rating)
 			meta.PreviewURL = firstHTTPSURL(posts[0].SampleURL, posts[0].PreviewURL)
 			meta.Tags = splitLimitTags(posts[0].Tags, 12)
+			meta.FileURL, meta.PosterURL = posts[0].FileURL, posts[0].PreviewURL
+			meta.Unavailable = posts[0].Status != "" && posts[0].Status != "active"
 		}
 	}
 
@@ -695,7 +719,8 @@ func buildDiscordPayload(hook webhookRow, cfg webhookConfig, items []resolvedDel
 		URL string `json:"url"`
 	}
 	type discordFooter struct {
-		Text string `json:"text"`
+		IconURL string `json:"icon_url,omitempty"`
+		Text    string `json:"text"`
 	}
 	type discordEmbed struct {
 		Title       string         `json:"title,omitempty"`
@@ -765,7 +790,12 @@ func buildDiscordPayload(hook webhookRow, cfg webhookConfig, items []resolvedDel
 		if item.Rating != "" {
 			footerParts = append(footerParts, "rating: "+item.Rating)
 		}
-		if len(footerParts) > 0 {
+		if webhookSiteBase != "" {
+			if len(footerParts) == 0 {
+				footerParts = append(footerParts, "Tanaka")
+			}
+			embed.Footer = &discordFooter{IconURL: webhookSiteBase + "/icon-192.png", Text: strings.Join(footerParts, " · ")}
+		} else if len(footerParts) > 0 {
 			embed.Footer = &discordFooter{Text: strings.Join(footerParts, " · ")}
 		}
 		embeds = append(embeds, embed)
@@ -774,6 +804,9 @@ func buildDiscordPayload(hook webhookRow, cfg webhookConfig, items []resolvedDel
 	payload := map[string]any{
 		"username": "Tanaka",
 		"embeds":   embeds,
+	}
+	if webhookSiteBase != "" {
+		payload["avatar_url"] = webhookSiteBase + "/icon-512.png"
 	}
 	if len(items) > 1 {
 		payload["content"] = fmt.Sprintf("%d updates from %s", len(items), hook.Name)

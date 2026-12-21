@@ -89,7 +89,8 @@ func siteHandler(api http.Handler, hosts []string, assets http.FileSystem, cards
 			}
 		}
 		title, description := albumPreview(name)
-		if path.Ext(name) != "" || (title == "" && !strings.Contains(r.Header.Get("Accept"), "text/html")) {
+		board, id := postLink(name)
+		if path.Ext(name) != "" || (title == "" && id == 0 && !strings.Contains(r.Header.Get("Accept"), "text/html")) {
 			http.NotFound(w, r)
 			return
 		}
@@ -100,6 +101,22 @@ func siteHandler(api http.Handler, hosts []string, assets http.FileSystem, cards
 		}
 		defer index.Close()
 		w.Header().Set("Cache-Control", "no-cache")
+		publicPost := id > 0 && isCatalogBoard(board)
+		if publicPost {
+			w.Header().Add("Vary", "Sec-Fetch-Mode")
+		}
+		if publicPost && r.Header.Get("Sec-Fetch-Mode") != "navigate" {
+			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+			defer cancel()
+			meta := fetchPublicPostMeta(ctx, 0, board, id)
+			data, err := io.ReadAll(index)
+			if err != nil {
+				http.Error(w, "Could not load Tanaka.", 500)
+				return
+			}
+			http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(postCard(data, board, id, meta)))
+			return
+		}
 		if title != "" {
 			// Crawlers may send */*. Never fetch the album or echo the URL into metadata.
 			w.Header().Set("X-Robots-Tag", "noindex, nofollow")

@@ -375,3 +375,13 @@ reduced motion, picker and touch navigation at 320 and 390 px.
 Chromium fixtures covered desktop and simulated 320 and 390 px touch,
 paging, return paths, folds, blur and reduced motion. Live boards,
 signed-in albums, Safari, physical touch and performance remain open.
+
+## Post link previews
+
+For /posts/{board}/{id}, link readers get public catalog metadata with a
+two-second budget and the webhook metadata cache. Browser navigations with
+Sec-Fetch-Mode navigate skip this lookup. Only General, Sensitive and
+Moebooru Safe get media. Missing, removed, unknown, Q and E posts keep
+the generic card. Clients fetch the HTTPS media from the board directly.
+GIFs use the original file. MP4 and WebM include a still and OG video tags.
+Playback, hotlink access and favicon display depend on the receiving app.

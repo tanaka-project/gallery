@@ -257,6 +257,11 @@ func paceBoard(ctx context.Context, board string) error {
 	now := time.Now()
 	waitUntil := boardLastCall[board].Add(ratingBoardGap)
 	if waitUntil.After(now) {
+		// Don't reserve slots for requests that cannot outlive the queue.
+		if deadline, ok := ctx.Deadline(); ok && !deadline.After(waitUntil) {
+			boardPaceMu.Unlock()
+			return context.DeadlineExceeded
+		}
 		boardLastCall[board] = waitUntil
 		boardPaceMu.Unlock()
 		timer := time.NewTimer(time.Until(waitUntil))

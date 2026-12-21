@@ -143,3 +143,9 @@ webhook` in their subtitle and a notice in `Album info` for members.
   escaping story, and the toggles cover the requests so far.
 - Read-only API tokens or a per-album Atom feed as a polling alternative for
   tools that cannot receive webhooks.
+
+## Discord branding
+
+With a public site base, Discord messages use icon-512.png for the avatar
+and icon-192.png for each footer. The test message uses the same icons.
+Webhook preview settings apply independently of ordinary post link previews.
