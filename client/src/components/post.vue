@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dataSaver } from '@/modules/browsing'
 import { controls, holdDelay, hoverDelay } from '@/modules/controls'
 import { useElementVisibility } from '@vueuse/core'
 import { preferences } from '@/modules/interfaceSettings'
@@ -73,6 +74,7 @@ const preferred = computed(() => {
   // is the GIF: past the preview, such a tile shows the larger still the board
   // renders for it, and its motion plays above that still.
   const files = props.data.files
+  if (dataSaver.value && files.preview) return files.preview
   const url = props.fidelity !== Fidelity.Preview && motionKind.value ? videoStill(props.data) : files[props.fidelity]
   return url && !isVideoFile(url) ? url : undefined
 })
@@ -89,7 +91,7 @@ const motionFailed = ref(false)
 const motionReady = ref(false)
 const moving = computed(() => {
   const setting = preferences.value.gridMotion
-  if (!motionKind.value || motionFailed.value || props.fidelity === Fidelity.Preview || setting === 'none') return false
+  if (dataSaver.value || !motionKind.value || motionFailed.value || props.fidelity === Fidelity.Preview || setting === 'none') return false
   if (setting === 'gifs' && motionKind.value !== 'gif') return false
   if (!inView.value || (isCensored.value && !revealHover.value)) return false
   return !preferences.value.motionOnRest || pointerRests.value || Boolean(props.held)

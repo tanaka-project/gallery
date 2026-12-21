@@ -7,6 +7,7 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { dataSaver, nearby } from '@/modules/browsing'
 import { controls } from '@/modules/controls'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
@@ -414,7 +415,7 @@ const originalBroken = ref('')
 // original is asked for once the slide has settled (see releaseOriginal).
 const deferOriginal = ref(false)
 let deferToken = 0
-const originalAtOnce = computed(() => originalFirst.value && !deferOriginal.value && !video.value && Boolean(full.value) && full.value !== image.value && full.value !== originalBroken.value ? full.value : undefined)
+const originalAtOnce = computed(() => originalFirst.value && !dataSaver.value && !deferOriginal.value && !video.value && Boolean(full.value) && full.value !== image.value && full.value !== originalBroken.value ? full.value : undefined)
 // An original that cannot be drawn gives way to the sample instead of a failed stage.
 function imageError() {
   if (originalAtOnce.value && displayed.value === originalAtOnce.value) originalBroken.value = originalAtOnce.value
@@ -770,14 +771,14 @@ const canStep = (step: 1 | -1) => {
 
 // --- Carousel (native scroll-snap track) ------------------------------------
 // Every loaded post in the opening gallery sequence gets a lightweight snap
-// slot in `.stage-track`, while only the active post and a ±2 ghost window
+// slot in `.stage-track`, while only the active post and a configurable ghost window
 // around the current scroll position render media. Because scrollLeft never
 // teleports back to a centre slot, rapid consecutive trackpad or touch swipes
 // chain seamlessly across posts, and route/detail updates commit once settled.
 const stageWidth = ref(0)
 useResizeObserver(stage, () => { stageWidth.value = stage.value?.clientWidth ?? 0 })
 const slideGap = 16
-const ghostWindow = 2
+const ghostWindow = computed(() => dataSaver.value ? 0 : Number(nearby.value))
 const listItems = computed(() => {
   const sequence = gallerySequence.value
   const handoff = galleryHandoff.value
@@ -827,10 +828,11 @@ const trackSlots = computed<TrackSlot[]>(() => {
   const items = listItems.value
   const active = activeIndex.value
   const center = viewIndex.value
+  const radius = ghostWindow.value
   const showGhosts = ghostsReady.value
   return items.map((item, index) => {
     if (index === active) return { key: item.key, index, active: true }
-    const near = showGhosts && (Math.abs(index - center) <= ghostWindow || Math.abs(index - active) <= 1)
+    const near = showGhosts && (Math.abs(index - center) <= radius || (radius > 0 && Math.abs(index - active) <= 1))
     return { key: item.key, index, active: false, ghost: near ? ghostOf(item) : undefined }
   })
 })
@@ -1161,7 +1163,7 @@ async function releaseOriginal(token: number) {
   await nextTick()
   const source = full.value
   const wasPost = post.value?.id
-  if (source && !video.value && source !== image.value) {
+  if (deferOriginal.value && !dataSaver.value && source && !video.value && source !== image.value) {
     originalLoading.value = true
     try {
       const loader = new Image()
@@ -1185,7 +1187,7 @@ async function commitIndex(targetIndex: number) {
   if (target.post.id === Number(route.params.id) && target.board === boardKey.value) return
   lastCommittedIndex = targetIndex
   const token = ++deferToken
-  deferOriginal.value = originalFirst.value
+  deferOriginal.value = originalFirst.value && !dataSaver.value
   galleryHandoff.value = {
     ...handoff,
     post: target.post,

@@ -1,3 +1,4 @@
+import { privateSession } from '@/modules/browsing'
 import { gallerySequence } from '@/modules/galleryNavigation'
 import type { Router } from 'vue-router'
 import { ref, watch } from 'vue'
@@ -179,7 +180,7 @@ let activeRouter: Router | undefined
 
 /** Records the current page's visit context so a post opened in a new tab inherits it. */
 export function rememberNewTabVisit(board: string, postId: number) {
-  if (!activeRouter || !board || !postId) return
+  if (privateSession.value || !activeRouter || !board || !postId) return
   try {
     const payload: VisitHandoff = {
       key: `${board}/${postId}`,
@@ -278,6 +279,7 @@ export function installVisitTracking(router: Router) {
   watch([() => auth.user?.id, () => auth.loaded], ([id], [previous, loaded]) => {
     if (id !== previous && (loaded || previous !== undefined)) begin(current.source)
   })
+  watch(privateSession, () => begin('direct'), { flush: 'sync' })
   watch(() => historySettings.value.search, () => begin(current.source))
   router.afterEach((to, from, failure) => {
     if (failure) return
@@ -315,13 +317,13 @@ export function sealSearch() {
 // Order writes within this tab, including a fast first click before the
 // server has returned the search ID. Never reuse IDs across accounts.
 export function recordActivity(activity: SavedSearch | ViewedPost) {
-  if (!historySettings.value[activity.kind]) return
+  if (privateSession.value || !historySettings.value[activity.kind]) return
   const auth = useAuthStore()
   const owner = auth.user?.id
   const session = current
   const pending = queue = queue.then(async () => {
     await auth.ensureSession()
-    if (!historySettings.value[activity.kind] || !auth.user || (owner !== undefined && owner !== auth.user.id)) return
+    if (privateSession.value || !historySettings.value[activity.kind] || !auth.user || (owner !== undefined && owner !== auth.user.id)) return
     const context = activity.kind === 'search' ? { replace: session.searchId } :
       {
         visit: session.visit, source: session.source, sourceId: session.sourceId,
@@ -342,7 +344,7 @@ export function recordActivity(activity: SavedSearch | ViewedPost) {
 export function recordSearch(search: SavedSearch) {
   const kind = search.board === everywhereId ? 'all' : resolveBoard(search.board)?.family ?? 'danbooru2'
   const { tags, criteria } = splitTerms(boardSearch({ ...search }).terms, kind)
-  if (!historySettings.value.search || (!tags.length && !criteria.length)) return begin('posts')
+  if (privateSession.value || !historySettings.value.search || (!tags.length && !criteria.length)) return begin('posts')
   const now = Date.now()
   if (!current.tuned || now - current.tuned >= 120000) begin('posts')
   current.tuned = now

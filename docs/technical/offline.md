@@ -62,6 +62,15 @@ Keep the shortcut editor out of the initial shell. It is cached on demand.
 path and query. Verify a simple numbered page offline. Tagged searches,
 cursor pages and signed responses must not enter that public cache.
 
+Private session uses sessionStorage for the current tab. Pause Recents writes,
+new-tab context handoffs and favorite downloads. The worker asks the initiating
+client before storing images or public post results, including on cache hits
+that would update LRU metadata. Missing clients and timeouts skip writes.
+Check simultaneous private and ordinary tabs after reload with distinct uncached
+URLs. Existing cache reads, browser history and explicit account actions remain
+available. Data saver pauses favorite copies across tabs on all networks.
+Both switches must be off to resume copies.
+
 The worker caches images from its media host list. Evict unpinned
 entries by least recent use. Opaque responses hide their real size, so
 the budget counts each as 1 MB. Keep the worker's IndexedDB schema in

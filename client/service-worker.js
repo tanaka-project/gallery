@@ -72,7 +72,7 @@ self.addEventListener('fetch', (event) => {
   } else if (url.host === 'fonts.googleapis.com') {
     event.respondWith(font(request, false))
   } else if (isPublicPostRequest(request, url)) {
-    event.respondWith(publicPosts(request))
+    event.respondWith(publicPosts(request, canStore(event)))
   }
 })
 
@@ -106,7 +106,29 @@ function isPublicPostRequest(request, url) {
   )
 }
 
-async function publicPosts(request) {
+// Ask the initiating tab on every request. Unknown clients may read cached
+// responses but never add entries or update the eviction order.
+async function canStore(event) {
+  try {
+    const client = event.clientId && await self.clients.get(event.clientId)
+    if (!client) return false
+    const { port1, port2 } = new MessageChannel()
+    return await new Promise((resolve) => {
+      const finish = (allowed) => {
+        clearTimeout(timer)
+        port1.close()
+        resolve(allowed)
+      }
+      const timer = setTimeout(() => finish(false), 1500)
+      port1.onmessage = ({ data }) => finish(data === true)
+      client.postMessage('tanaka-can-store', [port2])
+    })
+  } catch {
+    return false
+  }
+}
+
+async function publicPosts(request, allowed) {
   let response
   try {
     response = await fetch(request)
@@ -114,7 +136,7 @@ async function publicPosts(request) {
     const cache = await caches.open(publicPostsCache)
     return await cache.match(request) ?? Response.error()
   }
-  if (response.ok && response.headers.get('Content-Type')?.includes('application/json') &&
+  if (response.ok && await allowed && response.headers.get('Content-Type')?.includes('application/json') &&
       !/private|no-store/i.test(response.headers.get('Cache-Control') ?? '')) {
     try {
       const cache = await caches.open(publicPostsCache)
@@ -152,13 +174,15 @@ function mediaTier(url) {
 }
 
 async function image(event, request) {
+  const allowed = canStore(event)
   const cache = await caches.open(mediaCache)
   const cached = await cache.match(request.url)
   if (cached) {
-    event.waitUntil(touch(request.url))
+    event.waitUntil(allowed.then((ok) => ok && touch(request.url)))
     return cached
   }
   const response = await fetch(request)
+  if (!await allowed) return response
   const settings = await readMedia()
   if (settings.mode !== 'off' && (response.ok || response.type === 'opaque')) {
     event.waitUntil(store(cache, request.url, mediaTier(new URL(request.url)), response.clone()))

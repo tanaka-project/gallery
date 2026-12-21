@@ -1,3 +1,4 @@
+import { copiesPaused } from '@/modules/browsing'
 import { watch } from 'vue'
 import type { Post } from 'zen-bridge'
 import { dbAll, dbDelete, dbGet, dbPut, dbWrite, stores } from '@/modules/offlineDb'
@@ -155,7 +156,7 @@ export function scheduleCopies(delay = copyStartDelay) {
 }
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
-const copyAllowed = () => offlineStatus.online && document.visibilityState === 'visible'
+const copyAllowed = () => !copiesPaused.value && offlineStatus.online && document.visibilityState === 'visible'
 
 /**
  * Brings the favorites copy up to date. Favorites are read in batches (one
@@ -230,6 +231,7 @@ async function copyFavorites(keys: string[], originals: boolean): Promise<'done'
   const reachable = items.filter((item) => connected.get(item.board))
   if (!reachable.length) return 'done'
 
+  if (!copyAllowed()) return 'stopped'
   let result: Awaited<ReturnType<typeof fetchPosts>>
   try {
     result = await fetchPosts(reachable.map(({ board, postId }) => ({ board, postId })), 'background')
@@ -267,6 +269,7 @@ export async function startMediaCache() {
   const saved = await dbGet(stores.settings, settingsKey).catch(() => undefined)
   if (!saved) await dbPut(stores.settings, { key: settingsKey, ...defaultSettings }).catch(() => {})
   void refreshMediaUsage()
+  watch(copiesPaused, (paused) => { if (!paused) scheduleCopies() })
   watch(() => [mirror.favorites.size, mirror.user, offlineStatus.online], () => scheduleCopies(), { deep: false })
   window.addEventListener('online', () => scheduleCopies())
   document.addEventListener('visibilitychange', () => {

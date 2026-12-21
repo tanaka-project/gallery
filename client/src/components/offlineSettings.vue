@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dataSaver, nearby, copiesPaused } from '@/modules/browsing'
 import { onMounted, ref } from 'vue'
 import { budgetOptions, clearMediaCache, readMediaSettings, refreshMediaUsage, writeMediaSettings, type MediaMode } from '@/modules/mediaCache'
 import { offlineStatus } from '@/modules/offlineStatus'
@@ -63,13 +64,21 @@ async function clearAll() {
 <template>
   <section id="offline" aria-labelledby="offline-title">
     <h2 id="offline-title" class="section-title">Data &amp; storage</h2>
+    <PreferencePanel title="Network">
+      <SettingRow name="saver" label="Data saver" help="On all networks, use still previews in the grid, open samples first and pause preloading and favorite downloads.">
+        <PreferenceChoice v-model="dataSaver" label="Data saver" :options="[false, true]" />
+      </SettingRow>
+      <SettingRow name="preload" label="Preload nearby posts" :help="dataSaver ? 'Paused by Data saver.' : 'Posts on each side in the swipe viewer.'">
+        <PreferenceChoice v-model="nearby" label="Preload nearby posts" :options="['0', '1', '2', '3']" :labels="{ '0': 'Off' }" />
+      </SettingRow>
+    </PreferencePanel>
     <PreferencePanel title="Offline media" :inert="!ready">
       <div class="inset">
         <RadioList :model-value="mode" :options="modes.map(({ value, label, detail }) => ({ value, label, description: detail }))"
           labelledby="offline-title" @update:model-value="chooseMode" />
       </div>
       <SettingRow v-if="mode === 'favorites'" name="originals" label="Download full-size favorites"
-        :help="offlineStatus.online ? 'Copied ' + offlineStatus.prefetch.done + ' of ' + offlineStatus.prefetch.total : 'Paused while offline'">
+        :help="copiesPaused ? 'Favorite downloads paused' : offlineStatus.online ? 'Copied ' + offlineStatus.prefetch.done + ' of ' + offlineStatus.prefetch.total : 'Paused while offline'">
         <PreferenceChoice :model-value="originals" label="Download full-size favorites" :options="[false, true]" @update:model-value="chooseOriginals" />
       </SettingRow>
     </PreferencePanel>

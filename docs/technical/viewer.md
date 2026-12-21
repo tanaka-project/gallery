@@ -198,9 +198,11 @@ on undecided horizontal `touchmove` events, or iOS Safari cancels native
 `.stage-track` swipes. Keep ghosts mounted once the initial image loads so commits do
 not churn `.stage-track` during Safari's deceleration. Keyboard and button steps
 animate `scrollLeft` over 260 ms with snapping temporarily disabled so they stay
-crisp instead of using Safari's slow smooth scroll. Only the active post and a ±2 ghost window
+crisp instead of using Safari's slow smooth scroll. Only the active post and a configurable ghost window (0–3 posts per side, default 2)
 around the current scroll position render media, waiting for the current image
-before competing for bandwidth. Omit adjacent ghosts and lock the track while
+before competing for bandwidth. At zero, load a slide only once it becomes
+the closest one during a swipe. Data saver temporarily forces zero, uses still
+grid previews and opens samples first. Explicit original requests still work. Omit adjacent ghosts and lock the track while
 zoomed, pulling down, or with reduced motion. Commit the route and detail fetch
 as soon as the slide visually lands (within 16 px at low speed) or on
 `scrollend` (with a debounced `scroll` fallback where unsupported), and
