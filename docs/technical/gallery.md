@@ -139,6 +139,11 @@ of fixed size, so loading, failure, "Try again" and a changing message never
 move the mark. The loading message is hidden visually but keeps its line and
 stays available to screen readers.
 
+Resolve the darkened SVG fill to a concrete colour before animating it.
+In headless Chromium 159, aborting the guest Danbooru post request with
+motion enabled crashed the renderer during the blink with the unresolved
+`currentColor` mix. Check that the error remains interactive after 2 seconds.
+
 The rest pose was compared with `failer.svg` in headless Chrome.
 Check the animation and layout on a physical phone.
 **Open:** the blink still uses the fixed palette even when the loader is tinted,
