@@ -5,6 +5,7 @@ import { gated, type Lane } from '@/modules/boardGate'
 import { postPoolIds } from '@/modules/postPools'
 import { DanbooruBoard, MoebooruBoard, type Post, type PostComments, type PostCursor, type PoolInfo, type PoolFilters } from '@/modules/safebooru'
 import { tanakaRequest } from '@/modules/tanakaApi'
+import { offlineStatus } from '@/modules/offlineStatus'
 import { useAuthStore } from '@/stores/auth'
 import { loadVault, lockVault, openSecret, requestUnlock, vaultState } from '@/modules/vault'
 import { ratingTerms, searchOrder, type SearchFilters } from '@/modules/searchQuery'
@@ -550,6 +551,9 @@ export function watchBoardProfile() {
       void loadBoardProfile()
     }
   }, { immediate: true, flush: 'sync' })
+  watch(() => offlineStatus.online, (online) => {
+    if (online && requestedUser !== undefined && !accountList.value) void loadBoardProfile()
+  })
 }
 
 export function loadBoardProfile() {

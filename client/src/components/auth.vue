@@ -197,7 +197,7 @@ onBeforeUnmount(() => {
     <form class="auth-card stack" :class="{ card: !embedded }" @submit.prevent="submit">
       <header class="auth-header">
         <img v-if="!embedded" class="auth-mark" src="@/assets/logo.svg" alt="">
-        <BetaBadge v-if="!embedded" />
+        <BetaBadge />
         <h1 class="auth-title grad-type">{{ register ? 'Create account' : 'Sign in' }}</h1>
       </header>
 

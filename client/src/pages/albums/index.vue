@@ -13,7 +13,7 @@ meta:
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { offlineStatus } from '@/modules/offlineStatus'
-import { readAlbums } from '@/modules/accountMirror'
+import { mirror, readAlbums } from '@/modules/accountMirror'
 import { enqueueAlbumCreate, flushOutbox, resolvedAlbumId } from '@/modules/outbox'
 import { albumItemKey, fetchPosts, type Album } from '@/modules/albums'
 import { announce } from '@/modules/shortcuts'
@@ -32,14 +32,20 @@ const ownAlbums = computed(() => albums.value.filter((album) => album.role !== '
 const sharedAlbums = computed(() => albums.value.filter((album) => album.role === 'member'))
 
 async function load() {
-  loading.value = true
+  const hadCached = mirror.albums.length > 0 || mirror.at !== undefined
+  if (hadCached && !albums.value.length) {
+    albums.value = mirror.albums
+    const cachedItems = albums.value.flatMap((album) => album.covers ?? [])
+    if (cachedItems.length) void fetchPosts(cachedItems).then((result) => { posts.value = result.posts }).catch(() => {})
+  }
+  loading.value = !albums.value.length
   error.value = ''
   try {
     albums.value = await readAlbums()
     const items = albums.value.flatMap((album) => album.covers ?? [])
     void fetchPosts(items).then((result) => { posts.value = result.posts }).catch(() => {})
   } catch (reason) {
-    error.value = (reason as Error).message
+    if (!albums.value.length) error.value = (reason as Error).message
   } finally {
     loading.value = false
   }
@@ -112,8 +118,11 @@ function metaOf(album: Album) {
 
     <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <p v-if="loading" class="loading-state loading-state-initial" role="status"><Loader /> Loading albums…</p>
-    <OfflineNotice v-else-if="!albums.length && !error && !offlineStatus.online">
+    <OfflineNotice v-else-if="!albums.length && !error && (!offlineStatus.online || !offlineStatus.apiReachable)" :state="offlineStatus.online ? 'unreachable' : 'offline'">
       Your albums will appear when you’re back online. You can still create one now.
+      <template v-if="offlineStatus.online" #actions>
+        <button type="button" class="button button-m" @click="load">Try again</button>
+      </template>
     </OfflineNotice>
     <div v-else-if="!albums.length && !error" class="empty-state">
       <Icon name="page-albums" thickness="1.5" />

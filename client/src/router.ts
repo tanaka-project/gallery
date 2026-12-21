@@ -1,6 +1,6 @@
-import { loadBoardProfile } from '@/modules/boards'
 import { useAuthStore } from '@/stores/auth'
 import { openSignIn, signInRedirect } from '@/modules/signInPrompt'
+import { offlineStatus } from '@/modules/offlineStatus'
 import { createRouter, createWebHistory, type RouteLocation } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 import { boardSearch, hasLegacyFilters } from '@/modules/searchQuery'
@@ -90,5 +90,23 @@ router.beforeEach(async (to, from) => {
     openSignIn(to.fullPath)
     return false
   }
-  await loadBoardProfile()
+})
+
+// If a background session revalidation discovers the cached session expired
+// while on an account-only page, prompt to sign in again.
+let watchingExpired = false
+router.afterEach(() => {
+  if (watchingExpired) return
+  watchingExpired = true
+  const authStore = useAuthStore()
+  watch(
+    () => [authStore.isLoggedIn, offlineStatus.sessionCached] as const,
+    ([loggedIn, cached], [wasLoggedIn, wasCached]) => {
+      if (!wasLoggedIn || !wasCached || loggedIn || cached) return
+      const current = router.currentRoute.value
+      if (current.matched.some((record) => record.meta.requiresAuth)) {
+        void router.replace({ name: 'signin', query: { redirect: current.fullPath } })
+      }
+    }
+  )
 })

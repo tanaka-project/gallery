@@ -1,4 +1,4 @@
-import { markApi } from '@/modules/offlineStatus'
+import { markApi, offlineStatus } from '@/modules/offlineStatus'
 
 /** Network-level failures throw a TypeError; HTTP answers are never treated as offline. */
 export function isNetworkFailure(reason: unknown) {
@@ -11,6 +11,9 @@ export async function tanakaRequest<T>(
   body?: object,
   csrfToken?: string
 ): Promise<T> {
+  if (!offlineStatus.online) {
+    throw new TypeError('Offline')
+  }
   const headers = new Headers({ Accept: 'application/json' })
   if (body) headers.set('Content-Type', 'application/json')
   if (csrfToken) headers.set('X-CSRF-TOKEN', csrfToken)

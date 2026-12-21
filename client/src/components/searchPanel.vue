@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { boardLabel, loadActivity, savedSearch, searchKey, searchLink, searchParts, type SavedSearch } from '@/modules/activity'
 import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
@@ -839,12 +840,53 @@ watch(input, () => { active.value = input.value.trim() || historyOpen.value ? 0 
 function settle() {
   void nextTick(() => {
     const element = list.value
-    if (element) element.scrollTop = fieldBelow.value ? element.scrollHeight : 0
+    if (element) {
+      element.scrollTop = fieldBelow.value ? element.scrollHeight : 0
+      syncScrollFade(element)
+    }
   })
 }
 watch([terms, scopeId, () => mode.value, () => galleryResults.value, tab], settle)
 // The first open shows the list before the searches arrive, and typing narrows it.
 watch(() => shownHistory.value.length, () => { if (mode.value === 'history') settle() })
+
+// Drive edge fades from scrollTop rather than CSS scroll-driven animations:
+// iOS WebKit mis-evaluates scroll(self block) with length animation-range at
+// scrollTop 0, leaving the top fade covering the first heading.
+function syncScrollFade(el: HTMLElement | undefined) {
+  if (!el) return
+  const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const size = parseFloat(getComputedStyle(el).getPropertyValue('--fade-size')) * rootSize || 0
+  const max = el.scrollHeight - el.clientHeight
+  if (max <= 1 || size <= 0) {
+    el.style.setProperty('--fade-start', '0px')
+    el.style.setProperty('--fade-end', '0px')
+    return
+  }
+  const top = Math.max(0, Math.min(max, el.scrollTop))
+  const start = top <= 1 ? 0 : Math.min(size, top)
+  const remaining = max - top
+  const end = remaining <= 1 ? 0 : Math.min(size, remaining)
+  el.style.setProperty('--fade-start', `${start}px`)
+  el.style.setProperty('--fade-end', `${end}px`)
+}
+
+function bindScrollFade(target: typeof list) {
+  let frame = 0
+  const schedule = () => {
+    if (frame) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      syncScrollFade(target.value)
+    })
+  }
+  useEventListener(target, 'scroll', schedule, { passive: true })
+  useResizeObserver(target, schedule)
+  watch(target, () => void nextTick(() => syncScrollFade(target.value)), { immediate: true })
+  onBeforeUnmount(() => { if (frame) cancelAnimationFrame(frame) })
+}
+
+bindScrollFade(list)
 
 /**
  * Scrolls a list just enough to show an item clear of its fades. Only that
@@ -869,6 +911,9 @@ watch(active, async (index) => {
 // Rows the user added, each a small form for one metatag. Only the ones in
 // use show; the rest wait in the Add criterion menu.
 const criteriaList = ref<HTMLElement>()
+bindScrollFade(criteriaList)
+watch([entries, () => tab.value], () => void nextTick(() => syncScrollFade(list.value)), { flush: 'post' })
+watch([criteria, () => tab.value], () => void nextTick(() => syncScrollFade(criteriaList.value)), { deep: true, flush: 'post' })
 const available = computed(() => criteriaFor(scope.value.kind))
 // Favorites and albums offer the boards their posts come from, with how
 // many each has; before the first answer, and on a board's own search,
@@ -1732,8 +1777,6 @@ html.reduce-motion .tag-input.is-stale {
   flex-direction: column;
   gap: var(--space-2);
 }
-@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
 .sp-scroll {
   --fade-size: 3rem;
   /* No height of its own beyond room for a few rows, so the region never
@@ -1753,12 +1796,7 @@ html.reduce-motion .tag-input.is-stale {
     linear-gradient(black, black) no-clip subtract,
     linear-gradient(to bottom, black, transparent) 0 0 / 100% var(--fade-start) no-repeat no-clip,
     linear-gradient(to bottom, transparent, black) 0 100% / 100% var(--fade-end) no-repeat no-clip;
-  animation: sp-fade-start linear both, sp-fade-end linear both;
-  animation-timeline: scroll(self block);
-  animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
 }
-@keyframes sp-fade-start { to { --fade-start: var(--fade-size); } }
-@keyframes sp-fade-end { from { --fade-end: var(--fade-size); } }
 
 /* Where the field is below, a short list sits against it, not at the top.
    The auto margin keeps the top of an overflowing list reachable. */
@@ -1900,9 +1938,6 @@ html.reduce-motion .tag-input.is-stale {
     linear-gradient(black, black) no-clip subtract,
     linear-gradient(to bottom, black, transparent) 0 0 / 100% var(--fade-start) no-repeat no-clip,
     linear-gradient(to bottom, transparent, black) 0 100% / 100% var(--fade-end) no-repeat no-clip;
-  animation: sp-fade-start linear both, sp-fade-end linear both;
-  animation-timeline: scroll(self block);
-  animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
 }
 .sp-criterion {
   display: grid;
@@ -2006,6 +2041,9 @@ html.reduce-motion .tag-input.is-stale {
 </style>
 
 <style>
+@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
 /* The panel's view transitions: the field glides and a chosen tag flies
    into the terms, on the glide token. Scoped to the panel's runs. */
 html.sp-vt::view-transition-group(*) {

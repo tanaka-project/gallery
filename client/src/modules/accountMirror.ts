@@ -195,6 +195,14 @@ export function setAlbumList(albums: Album[]) {
   void persist()
 }
 
+/** Returns the cached album detail from the local mirror if available, without waiting on the network. */
+export function cachedAlbumDetail(id: number): AlbumDetail | undefined {
+  const album = mirror.albums.find((row) => row.id === id)
+  if (!album) return undefined
+  rememberAlbumBoards(album.boards)
+  return { ...album, shareToken: album.shareToken ?? null, items: mirror.items[String(id)] ?? [] }
+}
+
 /**
  * An album's detail: from the server when it is reachable and nothing is
  * waiting to be sent, otherwise from the mirror. Local albums always come from
@@ -210,10 +218,9 @@ export async function albumDetail(id: number): Promise<AlbumDetail> {
       if (!isNetworkFailure(reason)) throw reason
     }
   }
-  const album = mirror.albums.find((row) => row.id === id)
-  if (!album) throw new Error(offlineStatus.online ? 'Could not find this album.' : 'This album is not saved on this device.')
-  rememberAlbumBoards(album.boards)
-  return { ...album, shareToken: album.shareToken ?? null, items: mirror.items[String(id)] ?? [] }
+  const cached = cachedAlbumDetail(id)
+  if (!cached) throw new Error(offlineStatus.online ? 'Could not find this album.' : 'This album is not saved on this device.')
+  return cached
 }
 
 /** The album list: from the server when reachable and nothing is waiting, else from the mirror. */

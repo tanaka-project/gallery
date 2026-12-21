@@ -19,6 +19,7 @@ import { poolLink } from '@/modules/boards'
 import { coverIds, poolMeta, poolTitle, usePoolQuery } from '@/modules/pools'
 import { poolsPerPage, type PoolSummary, type Post } from '@/modules/safebooru'
 import { announce } from '@/modules/shortcuts'
+import { offlineStatus } from '@/modules/offlineStatus'
 import ContextMenu from '@/components/contextMenu.vue'
 
 defineOptions({ name: 'PoolIndex' })
@@ -109,6 +110,10 @@ useIntersectionObserver(more, ([entry]) => {
   if (entry?.isIntersecting && !failed.value) void load()
 }, { rootMargin: '300px' })
 
+watch(() => offlineStatus.online, (online) => {
+  if (online && active.value && failed.value) void load()
+})
+
 const poolMenu = ref<InstanceType<typeof ContextMenu>>()
 const menuPool = ref<{ boardKey: string; pool: PoolSummary }>()
 const menuPoolHref = computed(() => (menuPool.value ? router.resolve(poolLink(menuPool.value.boardKey, menuPool.value.pool.id)).href : ''))
@@ -153,6 +158,9 @@ function copyPoolLink() {
           </li>
         </ul>
         <p v-if="loading" role="status" class="loading-state"><Loader /> Loading pools…</p>
+        <OfflineNotice v-else-if="failed && !pools.length && !offlineStatus.online">
+          Pools will appear when you’re back online.
+        </OfflineNotice>
         <p v-else-if="failed" class="notice notice-error" role="alert">
           Couldn’t load pools from {{ board.label }}.
           <button class="button button-m" @click="load">Retry</button>

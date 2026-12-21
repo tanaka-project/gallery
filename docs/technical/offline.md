@@ -27,7 +27,13 @@ favorites and albums, settings, and media metadata.
 - **Synced board favorites** replay through `writeFavorite` and wait while the
   vault is locked; the status panel offers the unlock.
 - **Identity** (id and name only) is kept in settings, so a signed-in user opens
-  offline as signed in. The session and CSRF token are never stored.
+  offline as signed in. `ensureSession` hydrates this identity from IndexedDB
+  before hitting the network so route guards never wait on a slow or offline
+  round-trip, then revalidates the live session in the background. `router.beforeEach`
+  no longer awaits `loadBoardProfile()`. Albums, album detail, and unfiltered
+  favorites render from the local mirror immediately while refreshing in the
+  background; Recents and Pools show a calm offline notice when unreachable.
+  The session and CSRF token are never stored.
 
 Not covered yet: renaming and sharing albums, search pins and activity (still
 server round trips); tag searches and cursor pages (still not cached).

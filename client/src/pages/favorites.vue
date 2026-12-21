@@ -61,6 +61,11 @@ async function load() {
     await fromDevice(current)
     return
   }
+  // Show the local mirror immediately while the server search is in flight.
+  if (!items.value && !filtered.value && (mirror.favoritesComplete || mirror.favorites.size > 0)) {
+    itemsKey.value = searchKey.value
+    items.value = favoritesList()
+  }
   try {
     const result = await searchFavorites(search.value)
     if (current !== generation) return

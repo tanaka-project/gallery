@@ -13,7 +13,7 @@ import { openAlbum, savedResults } from '@/modules/galleryResults'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
-import { albumDetail, isLocalAlbum, removeAlbumLocal, updateAlbumLocal } from '@/modules/accountMirror'
+import { albumDetail, cachedAlbumDetail, isLocalAlbum, removeAlbumLocal, updateAlbumLocal } from '@/modules/accountMirror'
 import { useAlbumEvents } from '@/modules/albumEvents'
 import { offlineStatus } from '@/modules/offlineStatus'
 import { enqueueAlbumItem } from '@/modules/outbox'
@@ -104,22 +104,32 @@ async function reloadAlbum() {
 watch(path, async (_address, _, onCleanup) => {
   let current = true
   onCleanup(() => { current = false })
-  album.value = undefined
+  const id = Number(albumId.value)
+  const cached = cachedAlbumDetail(id)
+  album.value = cached
   error.value = ''
   managing.value = false
   reviewing.value = false
   showMyPending.value = false
   showHidden.value = false
-  loading.value = true
+  loading.value = !cached
   try {
-    const result = await albumDetail(Number(albumId.value))
+    const result = await albumDetail(id)
     if (current) album.value = result
   } catch (reason) {
-    if (current) error.value = (reason as Error).message
+    if (current && !album.value) error.value = (reason as Error).message
   } finally {
     if (current) loading.value = false
   }
 }, { immediate: true })
+
+// Back online, an album that could not load offline tries again automatically.
+watch(() => offlineStatus.online, (online) => {
+  if (online && !album.value && !loading.value) {
+    error.value = ''
+    void reloadAlbum()
+  }
+})
 
 // Fetch post previews whenever the approval or my-pending list is expanded.
 watch([reviewing, showMyPending, pendingItems, myPending], async ([rev, mine, pItems, mItems]) => {
@@ -455,7 +465,12 @@ useAppearanceControl(() => Boolean(album.value))
       </div>
     </header>
     <p v-if="loading" class="loading-state loading-state-initial" role="status"><Loader /> Loading album…</p>
-    <OfflineNotice v-if="error && !album && !offlineStatus.online">{{ error }}</OfflineNotice>
+    <OfflineNotice v-if="error && !album && (!offlineStatus.online || !offlineStatus.apiReachable)" :state="offlineStatus.online ? 'unreachable' : 'offline'">
+      {{ error }}
+      <template v-if="offlineStatus.online" #actions>
+        <button type="button" class="button button-m" @click="reloadAlbum">Try again</button>
+      </template>
+    </OfflineNotice>
     <p v-else-if="error" class="notice notice-error" role="alert">{{ error }}</p>
     <template v-if="album">
       <!-- Owner approval queue (expanded from header pill) -->

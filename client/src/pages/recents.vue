@@ -18,7 +18,8 @@ import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { consolidateVisits, historyView as section, historyViews } from '@/modules/timeline'
 import { boardLabel, loadActivity, loadTimeline, searchLabel, setPinned, type Activity, type Visit } from '@/modules/activity'
-import { tanakaRequest } from '@/modules/tanakaApi'
+import { isNetworkFailure, tanakaRequest } from '@/modules/tanakaApi'
+import { offlineStatus } from '@/modules/offlineStatus'
 import { albumItemKey, fetchPosts } from '@/modules/albums'
 import { useGalleryLayout, type GalleryEntry, useAppearanceControl } from '@/modules/galleryLayout'
 import { activePostTransition } from '@/modules/galleryNavigation'
@@ -33,6 +34,7 @@ const activity = ref<Activity>()
 const posts = ref<Record<string, Post>>({})
 const postsLoading = ref(false)
 const error = ref('')
+const offlineFailed = ref(false)
 const notice = ref('')
 const restored = ref(false)
 const busy = ref(false)
@@ -305,7 +307,12 @@ function loadPreviews(result: Activity, request: number, initial: boolean) {
 async function refresh(shift?: Change) {
   const request = ++generation
   error.value = ''
+  offlineFailed.value = false
   postsLoading.value = false
+  if (!offlineStatus.online) {
+    offlineFailed.value = !activity.value
+    return
+  }
   if (!shift) ui.recentsReading = null
   try {
     const result = await loadActivity()
@@ -316,12 +323,20 @@ async function refresh(shift?: Change) {
     publish(result, shift)
     if (section.value === 'Timeline') void refreshVisits()
     if (showPosts.value) loadPreviews(result, request, initial)
-  } catch {
+  } catch (reason) {
     if (request !== generation) return
     if (activity.value) ui.recentsReading = divergence(activity.value)
+    if (isNetworkFailure(reason) || !offlineStatus.online) {
+      offlineFailed.value = !activity.value
+      return
+    }
     error.value = 'Could not refresh your history.'
   }
 }
+
+watch(() => offlineStatus.online, (online) => {
+  if (online && active && !activity.value) void refresh()
+})
 
 async function change(action: Removal | { token: string } | { pin: Activity['searches'][number] }) {
   if (!activity.value || busy.value || !auth.user) return
@@ -446,7 +461,13 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
       <button v-if="activity && (editing || (section === 'Timeline' ? visits.length : visible.length))" class="button"
         :class="compact ? 'button-s' : 'button-m'" :aria-pressed="editing" :disabled="busy" @click="editing ? finish() : editing = true">{{ editing ? 'Done' : 'Edit' }}</button>
     </header>
-    <p v-if="error" class="notice notice-error" role="alert">
+    <OfflineNotice v-if="!activity && (!offlineStatus.online || offlineFailed)" :state="offlineStatus.online ? 'unreachable' : 'offline'">
+      Your recent history will appear when you’re back online.
+      <template v-if="offlineStatus.online" #actions>
+        <button type="button" class="button button-m" @click="refresh()">Try again</button>
+      </template>
+    </OfflineNotice>
+    <p v-else-if="error" class="notice notice-error" role="alert">
       {{ error }} <button class="button button-m" @click="refresh()">Try again</button>
     </p>
     <p v-else-if="!activity" class="loading-state loading-state-initial" role="status"><Loader /> Loading your activity…</p>

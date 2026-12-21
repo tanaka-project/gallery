@@ -76,17 +76,38 @@ export const useAuthStore = defineStore('auth', {
         offlineStatus.sessionCached = false
         await saveIdentity(session.user)
       } catch (reason) {
-        // Offline at startup: show the account that was signed in here.
+        // Offline or unreachable: keep or restore the account signed in here.
         // The session is read again before any write is sent.
-        const cached = isNetworkFailure(reason) && !this.loaded ? await loadIdentity() : null
-        if (!cached) throw reason
-        this.$patch({ user: cached, csrfToken: '', loaded: true })
-        offlineStatus.sessionCached = true
+        if (isNetworkFailure(reason)) {
+          if (this.user && offlineStatus.sessionCached) return
+          const cached = !this.loaded ? await loadIdentity() : null
+          if (cached) {
+            this.$patch({ user: cached, csrfToken: '', loaded: true })
+            offlineStatus.sessionCached = true
+            return
+          }
+        }
+        throw reason
       }
     },
     ensureSession() {
       if (this.loaded) return Promise.resolve()
-      loadingSession ??= this.readAccount().catch(() => {}).finally(() => {
+      loadingSession ??= (async () => {
+        // Hydrate the cached identity from IndexedDB immediately so navigation
+        // never waits on a network round-trip, then revalidate in the background.
+        const cached = await loadIdentity()
+        if (cached) {
+          this.$patch({ user: cached, csrfToken: '', loaded: true })
+          offlineStatus.sessionCached = true
+          if (offlineStatus.online) void this.readAccount().catch(() => {})
+          return
+        }
+        if (!offlineStatus.online) {
+          this.loaded = true
+          return
+        }
+        await this.readAccount().catch(() => {})
+      })().finally(() => {
         loadingSession = undefined
       })
       return loadingSession
