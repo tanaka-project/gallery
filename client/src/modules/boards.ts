@@ -119,11 +119,12 @@ let pendingProfile: Promise<void> | undefined
 // plain HTTP boards on an HTTPS site, fall back to a relay through the
 // owner's Tanaka session; the choice is remembered for the browser session.
 // Media always loads straight from the board.
-function proxyBase(definition: BoardDefinition, listed: boolean) {
+function proxyBase(definition: BoardDefinition, listed: boolean, shareToken?: string) {
   const key = encodeURIComponent(definition.key)
-  return listed
-    ? `${location.origin}/tanaka-api/profile/boards/${key}/api`
-    : `${location.origin}/tanaka-api/profile/relay/${definition.family}/${key}`
+  if (listed) return `${location.origin}/tanaka-api/profile/boards/${key}/api`
+  if (useAuthStore().user) return `${location.origin}/tanaka-api/profile/relay/${definition.family}/${key}`
+  if (shareToken) return `${location.origin}/tanaka-api/albums/shared/${encodeURIComponent(shareToken)}/relay/${key}`
+  return `${location.origin}/tanaka-api/profile/relay/${definition.family}/${key}`
 }
 
 const routeKey = 'tanaka-board-relay:'
@@ -183,14 +184,15 @@ export function accountHint(reason: unknown): AccountHint | undefined {
 }
 
 // listed: the board is in the signed-in user's server list. Other boards relay
-// through the linked-board route, which also needs a Tanaka session.
-function connectBoard(definition: BoardDefinition, listed: boolean) {
+// through the linked-board route (signed in) or a shared album's scoped relay
+// (guest viewing a shared album).
+function connectBoard(definition: BoardDefinition, listed: boolean, shareToken?: string) {
   const { key, base, family } = definition
   const danbooru = family === 'danbooru2'
   const adapterFor = (url: string) => danbooru ? new DanbooruBoard(url) : new MoebooruBoard(url)
   const direct = adapterFor(base)
-  const relayBase = proxyBase(definition, listed)
-  const relay = listed || useAuthStore().user ? adapterFor(relayBase) : undefined
+  const relayBase = proxyBase(definition, listed, shareToken)
+  const relay = listed || useAuthStore().user || shareToken ? adapterFor(relayBase) : undefined
   const fromRelay = mediaFixer(relayBase, base)
 
   // Direct reads use the account when the vault is unlocked, which lifts the
@@ -501,8 +503,25 @@ export function rememberAlbumBoards(map?: Record<string, { base: string; family:
   if (next) visiting.value = next
 }
 
+function resolveSharedAlbumBoard(key: string, shareToken: string): Board | undefined {
+  if (!validBoardKey(key)) return
+  if (useAuthStore().user) {
+    const found = resolveBoard(key)
+    return found && !found.aggregate ? found : undefined
+  }
+  const definition = savedBoards.value.find((board) => board.key === key)
+    ?? boardCatalog.find((board) => board.key === key)
+    ?? visiting.value.get(key)
+  return definition && connectBoard(definition, false, shareToken)
+}
+
 /** Resolves a board, waiting for the account list and detecting unknown boards. */
-export function ensureBoard(key: string): Promise<AnyBoard | undefined> {
+export function ensureBoard(key: string, shareToken?: string): Promise<AnyBoard | undefined> {
+  if (shareToken && !useAuthStore().user) {
+    const shared = resolveSharedAlbumBoard(key, shareToken)
+    if (shared) return Promise.resolve(shared)
+    return ensureBoard(key).then((found) => found && !found.aggregate ? resolveSharedAlbumBoard(key, shareToken) ?? found : found)
+  }
   const found = resolveBoard(key)
   if (found || !validBoardKey(key)) return Promise.resolve(found)
   let pending = detecting.get(key)

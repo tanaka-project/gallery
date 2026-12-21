@@ -8,6 +8,7 @@ import type { Post } from '@/modules/safebooru'
 
 const props = defineProps<{
   items: AlbumItem[]
+  shareToken?: string
   editing?: boolean
   selected?: Set<string>
   busy?: boolean
@@ -16,6 +17,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ toggle: [key: string] }>()
 const route = useRoute()
+const signIn = computed(() => ({ name: 'signin', query: { redirect: route.fullPath } }))
 const { size, square, gap } = useGalleryLayout()
 const batch = 60
 
@@ -24,6 +26,8 @@ const batch = 60
 // null as well, but retrying cannot bring it back, so it is also in `gone`.
 const posts = shallowRef<Record<string, Post | null>>({})
 const gone = shallowRef(new Set<string>())
+const signInRequired = ref(false)
+const failedBoards = ref<string[]>([])
 const limit = ref(batch)
 const loading = ref(false)
 const generation = ref(0)
@@ -34,6 +38,14 @@ const entries = computed<GalleryEntry[]>(() => shown.value.flatMap((item) => {
   return post ? [{ post, page: 1, board: item.board }] : []
 }))
 const unavailable = computed(() => shown.value.filter((item) => posts.value[albumItemKey(item)] === null && !gone.value.has(albumItemKey(item))))
+const failedBoardSuffix = computed(() => {
+  const names = [...new Set(unavailable.value.map((item) => item.board))]
+    .filter((key) => !failedBoards.value.length || failedBoards.value.includes(key))
+    .map(albumBoardName)
+  if (names.length === 1) return ` from ${names[0]}`
+  if (names.length === 2) return ` from ${names[0]} and ${names[1]}`
+  return ''
+})
 const removed = computed(() => shown.value.filter((item) => gone.value.has(albumItemKey(item))))
 const settled = computed(() => shown.value.every((item) => posts.value[albumItemKey(item)] !== undefined))
 
@@ -56,12 +68,19 @@ watch([shown, generation], async ([visible], _, onCleanup) => {
   }
   loading.value = true
   const before = entries.value.length
-  const result = await fetchPosts(missing).catch(() => ({ posts: {} as Record<string, Post>, gone: [] as string[] }))
+  const result = await fetchPosts(missing, 'foreground', props.shareToken).catch(() => ({
+    posts: {} as Record<string, Post>,
+    gone: [] as string[],
+    signInRequired: false,
+    failedBoards: [] as string[]
+  }))
   if (!current) return
   const next = { ...posts.value }
   for (const item of missing) next[albumItemKey(item)] = result.posts[albumItemKey(item)] ?? null
   posts.value = next
   gone.value = new Set([...gone.value, ...result.gone])
+  if (result.signInRequired) signInRequired.value = true
+  if (result.failedBoards.length) failedBoards.value = [...new Set([...failedBoards.value, ...result.failedBoards])]
   loading.value = false
   // A batch that added nothing to the grid would not move it, so read on.
   if (entries.value.length === before) more()
@@ -84,6 +103,8 @@ function retry() {
   const next = { ...posts.value }
   for (const item of unavailable.value) delete next[albumItemKey(item)]
   posts.value = next
+  signInRequired.value = false
+  failedBoards.value = []
   generation.value++
 }
 
@@ -114,8 +135,14 @@ defineExpose({ choosable })
       <slot name="empty" />
     </div>
     <p v-if="unavailable.length && !loading" class="notice" role="status">
-      {{ unavailable.length === 1 ? 'One post' : `${unavailable.length} posts` }} could not be loaded.
-      <button type="button" class="button button-m" @click="retry">Try again</button>
+      <template v-if="signInRequired">
+        {{ unavailable.length === 1 ? 'One post' : `${unavailable.length} posts` }}{{ failedBoardSuffix }} can only be read after signing in.
+        <RouterLink :to="signIn" class="button button-m">Sign in</RouterLink>
+      </template>
+      <template v-else>
+        {{ unavailable.length === 1 ? 'One post' : `${unavailable.length} posts` }}{{ failedBoardSuffix }} could not be loaded.
+        <button type="button" class="button button-m" @click="retry">Try again</button>
+      </template>
     </p>
     <p v-if="removed.length && !loading && !editing" class="notice" role="status">
       {{ removed.length === 1 ? 'One post is' : `${removed.length} posts are` }} no longer available on {{ removed.length === 1 ? 'its board' : 'their boards' }}.

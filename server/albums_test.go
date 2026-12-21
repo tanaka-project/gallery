@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -306,6 +308,21 @@ func TestSharedAlbumsRatingPolicyVerificationAndApproval(t *testing.T) {
 		t.Fatalf("shared link should see 1 visible item, got %d", len(items))
 	}
 
+	// Anonymous shared-album relay reads the visible post and refuses pending, missing, or arbitrary queries.
+	relayPrefix := server.URL + "/tanaka-api/albums/shared/" + shareToken + "/relay/"
+	if status := strangerStatus(t, relayPrefix+url.PathEscape(danKey)+"/posts/1.json"); status != http.StatusOK {
+		t.Fatalf("expected 200 for visible Danbooru post via shared relay, got %d", status)
+	}
+	if status := strangerStatus(t, relayPrefix+url.PathEscape(danKey)+"/posts/2.json"); status != http.StatusNotFound {
+		t.Fatalf("expected 404 for post outside album, got %d", status)
+	}
+	if status := strangerStatus(t, relayPrefix+url.PathEscape(danKey)+"/posts.json?tags=sky"); status != http.StatusNotFound {
+		t.Fatalf("expected 404 for arbitrary tag search on shared relay, got %d", status)
+	}
+	if status := strangerStatus(t, relayPrefix+url.PathEscape(moeKey)+"/post.json?tags=id:10"); status != http.StatusNotFound {
+		t.Fatalf("expected 404 for pending Moebooru post on shared relay, got %d", status)
+	}
+
 	// Owner sees 2 pending items; approves gs post and rejects blocked post.
 	ownerView := owner.call(t, server.URL, "GET", albumPath, "", http.StatusOK)
 	if pending := ownerView["pendingItems"].([]any); len(pending) != 2 {
@@ -316,10 +333,13 @@ func TestSharedAlbumsRatingPolicyVerificationAndApproval(t *testing.T) {
 	owner.call(t, server.URL, "POST", albumPath+"/access/pending/reject",
 		fmt.Sprintf(`{"items":[{"board":%q,"postId":99}]}`, blkKey), http.StatusOK)
 
-	// Shared link now sees 2 visible items.
+	// Shared link now sees 2 visible items, and the Moebooru post is readable through the shared relay.
 	pubAfter := strangerGet(t, server.URL+"/tanaka-api/albums/shared/"+shareToken)
 	if items := pubAfter["items"].([]any); len(items) != 2 {
 		t.Fatalf("shared link should see 2 visible items after approval, got %d", len(items))
+	}
+	if status := strangerStatus(t, relayPrefix+url.PathEscape(moeKey)+"/post.json?tags=id:10"); status != http.StatusOK {
+		t.Fatalf("expected 200 for approved Moebooru post via shared relay, got %d", status)
 	}
 
 	// Tightening policy to block sensitive hides the gs item from shared link and moves it to owner's hiddenItems.
@@ -329,10 +349,91 @@ func TestSharedAlbumsRatingPolicyVerificationAndApproval(t *testing.T) {
 	if items := pubTight["items"].([]any); len(items) != 1 {
 		t.Fatalf("shared link should hide gs item when sensitive is blocked, got %d", len(items))
 	}
+	if status := strangerStatus(t, relayPrefix+url.PathEscape(moeKey)+"/post.json?tags=id:10"); status != http.StatusNotFound {
+		t.Fatalf("expected 404 for policy-blocked post on shared relay, got %d", status)
+	}
 	ownerTight := owner.call(t, server.URL, "GET", albumPath, "", http.StatusOK)
 	if hidden := ownerTight["hiddenItems"].([]any); len(hidden) != 1 {
 		t.Fatalf("owner should see 1 hidden item, got %+v", ownerTight["hiddenItems"])
 	}
+}
+
+func strangerStatus(t *testing.T, target string) int {
+	t.Helper()
+	res, err := http.Get(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	return res.StatusCode
+}
+
+func TestParseSharedAlbumBoardRequest(t *testing.T) {
+	t.Run("danbooru single post", func(t *testing.T) {
+		ids, path, q, ok := parseSharedAlbumBoardRequest("danbooru2", "/posts/42.json", url.Values{"ignored": {"1"}})
+		if !ok || !slices.Equal(ids, []int64{42}) || path != "/posts/42.json" || q != nil {
+			t.Fatalf("got ids=%v path=%q q=%v ok=%v", ids, path, q, ok)
+		}
+	})
+
+	t.Run("danbooru batch with status:any", func(t *testing.T) {
+		ids, path, q, ok := parseSharedAlbumBoardRequest("danbooru2", "/posts.json", url.Values{
+			"tags":  {"id:10,20,10 status:any"},
+			"limit": {"999"},
+			"login": {"evil"},
+		})
+		if !ok || !slices.Equal(ids, []int64{10, 20}) || path != "/posts.json" {
+			t.Fatalf("got ids=%v path=%q ok=%v", ids, path, ok)
+		}
+		if q.Get("tags") != "id:10,20 status:any" || q.Get("limit") != "2" || q.Get("login") != "" {
+			t.Fatalf("unexpected reconstructed query: %v", q)
+		}
+	})
+
+	t.Run("moebooru batch reconstructs v2 params", func(t *testing.T) {
+		ids, path, q, ok := parseSharedAlbumBoardRequest("moebooru", "/post.json", url.Values{
+			"tags": {"id:5,6"},
+		})
+		if !ok || !slices.Equal(ids, []int64{5, 6}) || path != "/post.json" {
+			t.Fatalf("got ids=%v path=%q ok=%v", ids, path, ok)
+		}
+		if q.Get("api_version") != "2" || q.Get("include_pools") != "1" || q.Get("include_tags") != "1" || q.Get("tags") != "id:5,6" || q.Get("limit") != "2" {
+			t.Fatalf("unexpected moebooru query: %v", q)
+		}
+	})
+
+	t.Run("rejects arbitrary searches and unsupported paths", func(t *testing.T) {
+		bad := []struct {
+			family string
+			path   string
+			query  url.Values
+		}{
+			{"danbooru2", "/posts.json", url.Values{"tags": {"sky"}}},
+			{"danbooru2", "/posts.json", url.Values{"tags": {"id:1 sky"}}},
+			{"danbooru2", "/posts.json", url.Values{"tags": {"id:0"}}},
+			{"danbooru2", "/posts.json", url.Values{"tags": {"id:1,abc"}}},
+			{"danbooru2", "/comments.json", url.Values{"tags": {"id:1"}}},
+			{"moebooru", "/post.json", url.Values{"tags": {"id:1 status:any"}}},
+			{"moebooru", "/post.json", url.Values{"tags": {"rating:s"}}},
+			{"moebooru", "/pool.json", url.Values{"tags": {"id:1"}}},
+			{"unknown", "/posts/1.json", nil},
+		}
+		for _, tc := range bad {
+			if _, _, _, ok := parseSharedAlbumBoardRequest(tc.family, tc.path, tc.query); ok {
+				t.Fatalf("expected rejection for %+v", tc)
+			}
+		}
+	})
+
+	t.Run("rejects more than 100 ids", func(t *testing.T) {
+		parts := make([]string, 101)
+		for i := range parts {
+			parts[i] = fmt.Sprintf("%d", i+1)
+		}
+		if _, _, _, ok := parseSharedAlbumBoardRequest("danbooru2", "/posts.json", url.Values{"tags": {"id:" + strings.Join(parts, ",")}}); ok {
+			t.Fatal("expected rejection for 101 ids")
+		}
+	})
 }
 
 func strangerGet(t *testing.T, url string) map[string]any {

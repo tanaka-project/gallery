@@ -13,11 +13,14 @@ import (
 	"net/netip"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 )
 
@@ -231,6 +234,220 @@ func relayLinkedBoard(r *web.Request) *web.Response {
 		return problem(http.StatusNotFound, "Board not found.")
 	}
 	return relayBoard(r, profileBoard{Key: key, Base: "https://" + strings.ReplaceAll(key, "~", "/"), Family: family})
+}
+
+const (
+	sharedRelayMaxIDs    = 100
+	sharedRelayCacheTTL  = 5 * time.Minute
+	sharedRelayCacheSize = 100
+)
+
+type cachedRelayResponse struct {
+	body  json.RawMessage
+	until time.Time
+}
+
+var (
+	sharedRelayCacheMu sync.Mutex
+	sharedRelayCache   = map[string]cachedRelayResponse{}
+)
+
+func getCachedRelay(key string) (json.RawMessage, bool) {
+	sharedRelayCacheMu.Lock()
+	defer sharedRelayCacheMu.Unlock()
+	entry, ok := sharedRelayCache[key]
+	if !ok || time.Now().After(entry.until) {
+		return nil, false
+	}
+	return entry.body, true
+}
+
+func putCachedRelay(key string, body json.RawMessage) {
+	sharedRelayCacheMu.Lock()
+	defer sharedRelayCacheMu.Unlock()
+	now := time.Now()
+	if len(sharedRelayCache) >= sharedRelayCacheSize {
+		for k, v := range sharedRelayCache {
+			if now.After(v.until) {
+				delete(sharedRelayCache, k)
+			}
+		}
+		if len(sharedRelayCache) >= sharedRelayCacheSize {
+			clear(sharedRelayCache)
+		}
+	}
+	sharedRelayCache[key] = cachedRelayResponse{body: body, until: now.Add(sharedRelayCacheTTL)}
+}
+
+func parsePostIDList(raw string) ([]int64, bool) {
+	if raw == "" {
+		return nil, false
+	}
+	parts := strings.Split(raw, ",")
+	if len(parts) == 0 || len(parts) > sharedRelayMaxIDs {
+		return nil, false
+	}
+	ids := make([]int64, 0, len(parts))
+	seen := make(map[int64]bool, len(parts))
+	for _, part := range parts {
+		if part == "" {
+			return nil, false
+		}
+		id, err := strconv.ParseInt(part, 10, 64)
+		if err != nil || id < 1 || id > 9007199254740991 {
+			return nil, false
+		}
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	return ids, len(ids) > 0
+}
+
+func joinPostIDs(ids []int64) string {
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = strconv.FormatInt(id, 10)
+	}
+	return strings.Join(parts, ",")
+}
+
+func pgInt64Array(values []int64) string {
+	return "{" + joinPostIDs(values) + "}"
+}
+
+// parseSharedAlbumBoardRequest restricts anonymous shared-album relay calls to
+// post-by-ID reads and reconstructs a clean upstream query from the validated
+// IDs so the endpoint cannot be used as an open board proxy.
+func parseSharedAlbumBoardRequest(family, path string, query url.Values) ([]int64, string, url.Values, bool) {
+	switch family {
+	case "danbooru2":
+		if danbooruPostPath.MatchString(path) {
+			rawID := strings.TrimSuffix(strings.TrimPrefix(path, "/posts/"), ".json")
+			id, err := strconv.ParseInt(rawID, 10, 64)
+			if err != nil || id < 1 || id > 9007199254740991 {
+				return nil, "", nil, false
+			}
+			return []int64{id}, path, nil, true
+		}
+		if path != "/posts.json" {
+			return nil, "", nil, false
+		}
+		var ids []int64
+		statusAny := false
+		for _, term := range strings.Fields(query.Get("tags")) {
+			switch {
+			case strings.HasPrefix(term, "id:") && ids == nil:
+				parsed, ok := parsePostIDList(strings.TrimPrefix(term, "id:"))
+				if !ok {
+					return nil, "", nil, false
+				}
+				ids = parsed
+			case term == "status:any" && !statusAny:
+				statusAny = true
+			default:
+				return nil, "", nil, false
+			}
+		}
+		if len(ids) == 0 {
+			return nil, "", nil, false
+		}
+		tags := "id:" + joinPostIDs(ids)
+		if statusAny {
+			tags += " status:any"
+		}
+		upstream := url.Values{
+			"tags":  {tags},
+			"limit": {strconv.Itoa(len(ids))},
+		}
+		return ids, "/posts.json", upstream, true
+
+	case "moebooru":
+		if path != "/post.json" {
+			return nil, "", nil, false
+		}
+		terms := strings.Fields(query.Get("tags"))
+		if len(terms) != 1 || !strings.HasPrefix(terms[0], "id:") {
+			return nil, "", nil, false
+		}
+		ids, ok := parsePostIDList(strings.TrimPrefix(terms[0], "id:"))
+		if !ok {
+			return nil, "", nil, false
+		}
+		upstream := url.Values{
+			"api_version":   {"2"},
+			"include_pools": {"1"},
+			"include_tags":  {"1"},
+			"tags":          {"id:" + joinPostIDs(ids)},
+			"limit":         {strconv.Itoa(len(ids))},
+		}
+		return ids, "/post.json", upstream, true
+	}
+	return nil, "", nil, false
+}
+
+// relaySharedAlbumBoard lets an anonymous reader of a shared album read post
+// metadata from boards that omit CORS headers or use plain HTTP, strictly
+// limited to visible, policy-allowed posts in that album.
+func relaySharedAlbumBoard(r *web.Request) *web.Response {
+	token := r.PathValue("token")
+	key := r.PathValue("board")
+	if len(token) != 26 || !validBoardKey(key) || len(r.URL.RawQuery) > 2048 {
+		return problem(http.StatusNotFound, "This board request is not supported.")
+	}
+	album, err := db.SelectOne[struct {
+		ID          int64
+		UserID      int64
+		RatingsJSON *string
+	}](r.Context(), "select id, user_id, ratings::text as ratings_json from albums where share_token = ?", token)
+	if err != nil {
+		return albumProblem(err)
+	}
+	board, err := resolveBoardForServer(r.Context(), album.UserID, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return problem(http.StatusNotFound, "Board not found.")
+	}
+	if err != nil {
+		return profileBoardProblem()
+	}
+	path := "/" + strings.TrimPrefix(r.PathValue("path"), "/")
+	ids, upstreamPath, upstreamQuery, ok := parseSharedAlbumBoardRequest(board.Family, path, r.URL.Query())
+	if !ok {
+		return problem(http.StatusNotFound, "This board request is not supported.")
+	}
+	rows, err := db.Select[struct {
+		PostID int64
+		Rating *string
+	}](r.Context(), `
+		select post_id, rating from album_items
+		where album_id = ? and board = ? and status = 'visible' and post_id = any(?::bigint[])
+	`, album.ID, board.Key, pgInt64Array(ids))
+	if err != nil {
+		return albumProblem(err)
+	}
+	policy := parseRatingPolicy(album.RatingsJSON)
+	allowed := make(map[int64]bool, len(rows))
+	for _, row := range rows {
+		if itemAllowedByPolicy(policy, row.Rating) {
+			allowed[row.PostID] = true
+		}
+	}
+	for _, id := range ids {
+		if !allowed[id] {
+			return problem(http.StatusNotFound, "This board request is not supported.")
+		}
+	}
+	cacheKey := board.Key + "|" + upstreamPath + "?" + upstreamQuery.Encode()
+	if cached, ok := getCachedRelay(cacheKey); ok {
+		return web.JSON(cached).WithHeader("Cache-Control", "private, max-age=60")
+	}
+	body, err := fetchBoardJSON(r.Context(), board.Base, upstreamPath, upstreamQuery)
+	if err != nil {
+		return boardProxyProblem(err)
+	}
+	putCachedRelay(cacheKey, body)
+	return web.JSON(body).WithHeader("Cache-Control", "private, max-age=60")
 }
 
 func relayBoard(r *web.Request, board profileBoard) *web.Response {
