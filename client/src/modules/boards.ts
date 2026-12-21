@@ -127,6 +127,8 @@ function proxyBase(definition: BoardDefinition, listed: boolean, shareToken?: st
   return `${location.origin}/tanaka-api/profile/relay/${definition.family}/${key}`
 }
 
+export const boardRetryDelays = [1000, 3000, 6000] as const
+
 const routeKey = 'tanaka-board-relay:'
 function relayed(key: string) {
   try {

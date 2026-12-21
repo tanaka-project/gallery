@@ -6,6 +6,14 @@ Viewer settings and Kitchen use the local twilight.svg winter cityscape. Keep
 the sample square and self-contained so ambient color sampling works
 offline without any board requests.
 
+## Opening a post
+
+Without a gallery handoff, fetch the post before comments and commentary.
+Retry transport errors after 1, 3 and 6 seconds as in the gallery. Verify
+that leaving during a delay cancels the retry and a readable 404 fails
+immediately. A gallery handoff already supplies a visible post, so start
+details immediately and keep the preview if the refresh fails.
+
 ## Post previews
 
 Grid tiles and post links in wiki pages, comments, related posts and pins

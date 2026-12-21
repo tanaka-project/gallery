@@ -1,10 +1,7 @@
 import type { Board } from '@/modules/boards'
 import type { ArtistCommentary } from '@/modules/safebooru'
 
-// The artist's commentary is read once per post and kept for the session. The
-// post page asks for it as soon as it starts loading the post, so it is
-// usually here before the Information section is drawn, and the section does
-// not have to push the column down after the post is already on screen.
+// The viewer starts this session-cached read once it has a post to show.
 
 const requests = new Map<string, Promise<ArtistCommentary | undefined>>()
 const settled = new Map<string, ArtistCommentary | undefined>()
