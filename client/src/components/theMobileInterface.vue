@@ -332,17 +332,21 @@ onBeforeUnmount(() => {
     <!-- nav-pill -->
     <div ref="dock" class="nav-dock">
       <div v-show="!isOpen" class="dock-status">
-        <RouterLink v-if="dataSaver" class="saver" :to="settingsLink('offline', 'network', 'saver')" aria-label="Data saver is on" data-tip="Data saver is on">
-          <Icon name="mode-saver" size="1.6rem" />
-        </RouterLink>
+        <Transition name="sync-indicator">
+          <RouterLink v-if="dataSaver" class="saver" :to="settingsLink('offline', 'network', 'saver')" aria-label="Data saver is on" data-tip="Data saver is on">
+            <Icon name="mode-saver" size="1.6rem" />
+          </RouterLink>
+        </Transition>
         <SyncStatus @open="openSyncSummary" />
       </div>
       <PillContainer class="nav-pill" :active="dockMode">
         <PillItem :mode="Mode.Closed" class="pill-modes">
           <div class="tanaka-mode-toggles on-gradient">
             <button type="button" class="button button-quiet button-icon" :aria-label="privateSession ? 'Home menu · Private session' : 'Home menu'" :aria-expanded="uiState.mode === Mode.Home" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
-              <span v-if="privateSession" class="masked-home" aria-hidden="true"><Avatar masked /></span>
-              <Icon v-else name="mode-home" />
+              <Transition name="disguise">
+                <span v-if="privateSession" class="masked-home" aria-hidden="true"><Avatar masked /></span>
+                <Icon v-else name="mode-home" />
+              </Transition>
             </button>
             <button
               ref="searchTrigger"
@@ -513,6 +517,7 @@ onBeforeUnmount(() => {
   filter: drop-shadow(0 1px var(--space-1) hsl(var(--compl-background)));
 }
 
+.masked-home, .tanaka-mode-toggles button > svg { grid-area: 1 / 1; }
 .masked-home {
   width: var(--size-m);
   height: var(--size-m);

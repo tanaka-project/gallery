@@ -128,13 +128,17 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         @click="toggleUi(Mode.Account)"
       >
         <span class="account-avatar" aria-hidden="true">
-          <Avatar v-if="authStore.isLoggedIn || privateSession" :masked="privateSession" />
-          <svg v-else ref="keyIcon" class="account-key" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <Transition name="disguise">
+            <Avatar v-if="authStore.isLoggedIn || privateSession" :masked="privateSession" />
+          </Transition>
+          <svg v-if="!authStore.isLoggedIn && !privateSession" ref="keyIcon" class="account-key" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <g :ref="mountKey" class="flying-key" />
           </svg>
         </span>
-        <span class="account-label">{{ authStore.isLoggedIn ? authStore.username : 'Account' }}</span>
-        <Icon v-if="dataSaver" class="saver" name="mode-saver" size="1.35rem" />
+        <span class="account-label" :class="{ muted: privateSession }">{{ authStore.isLoggedIn ? authStore.username : 'Account' }}</span>
+        <span class="account-sync saver" :class="{ 'is-active': dataSaver }" aria-hidden="true">
+          <span class="account-sync-inner"><Icon name="mode-saver" /></span>
+        </span>
         <span class="account-sync" :class="{ 'is-active': visibleAttention }" :data-sync="visibleSyncState" aria-hidden="true">
           <span class="account-sync-inner"><SyncGlyph :state="visibleSyncState" :busy="offlineStatus.syncing" /></span>
         </span>
@@ -315,6 +319,8 @@ html.reduce-motion .header-back-leave-to {
   height: 2.25rem;
 }
 
+.account-avatar > * { grid-area: 1 / 1; }
+
 .account-key {
   display: block;
   width: 1.45rem;
@@ -331,12 +337,9 @@ html.reduce-motion .header-back-leave-to {
   white-space: nowrap;
 }
 
-/* Sync indicator grows inside the pill only while something needs attention. */
-.saver {
-  flex: none;
-  margin-inline-start: var(--space-2);
-  color: hsl(var(--aer));
-}
+.account-label.muted { color: hsl(var(--text-muted)); }
+
+.saver { --sync-tone: hsl(var(--aer)); }
 
 .account-sync {
   display: grid;
@@ -366,7 +369,7 @@ html.reduce-motion .header-back-leave-to {
   transform: none;
 }
 
-.account-sync-inner :deep(.sync-glyph) {
+.account-sync-inner > svg {
   width: 1.35rem;
   height: 1.35rem;
 }

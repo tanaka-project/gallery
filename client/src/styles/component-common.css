@@ -34,3 +34,43 @@
   height: 1.25rem;
   filter: drop-shadow(0 0 0.5em hsl(var(--accent)));
 }
+
+/* Shared by both dock indicators. */
+.sync-indicator-enter-active,
+.sync-indicator-leave-active {
+  transition: opacity var(--dur-snap) var(--ease-out-soft), scale var(--dur-glide) var(--ease-out-soft);
+}
+
+.sync-indicator-enter-from,
+.sync-indicator-leave-to {
+  opacity: 0;
+  scale: 0.6;
+}
+
+html.reduce-motion .sync-indicator-enter-active,
+html.reduce-motion .sync-indicator-leave-active {
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
+}
+
+html.reduce-motion .sync-indicator-enter-from,
+html.reduce-motion .sync-indicator-leave-to {
+  scale: 1;
+}
+
+.disguise-enter-active,
+.disguise-leave-active {
+  transition: opacity var(--dur-snap) var(--ease-out-soft),
+    translate var(--dur-glide) var(--ease-out-soft), scale var(--dur-glide) var(--ease-out-soft);
+}
+
+.disguise-enter-from,
+.disguise-leave-to {
+  opacity: 0;
+  translate: 0 -25%;
+  scale: 0.75;
+}
+
+html.reduce-motion :is(.disguise-enter-from, .disguise-leave-to) {
+  translate: none;
+  scale: 1;
+}

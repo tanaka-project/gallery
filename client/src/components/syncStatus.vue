@@ -66,25 +66,4 @@ const label = computed(() => `Connection and sync: ${syncHeadline(visibleSyncSta
 .sync-indicator:active :deep(.sync-glyph) {
   scale: 0.92;
 }
-
-.sync-indicator-enter-active,
-.sync-indicator-leave-active {
-  transition: opacity var(--dur-snap) var(--ease-out-soft), scale var(--dur-glide) var(--ease-out-soft);
-}
-
-.sync-indicator-enter-from,
-.sync-indicator-leave-to {
-  opacity: 0;
-  scale: 0.6;
-}
-
-html.reduce-motion .sync-indicator-enter-active,
-html.reduce-motion .sync-indicator-leave-active {
-  transition: opacity var(--dur-snap) var(--ease-out-soft);
-}
-
-html.reduce-motion .sync-indicator-enter-from,
-html.reduce-motion .sync-indicator-leave-to {
-  scale: 1;
-}
 </style>

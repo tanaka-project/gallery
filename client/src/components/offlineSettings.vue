@@ -65,7 +65,7 @@ async function clearAll() {
   <section id="offline" aria-labelledby="offline-title">
     <h2 id="offline-title" class="section-title">Data &amp; storage</h2>
     <PreferencePanel title="Network">
-      <SettingRow name="saver" label="Data saver" help="On all networks, use still previews in the grid, open samples first and pause preloading and favorite downloads.">
+      <SettingRow name="saver" icon="mode-saver" label="Data saver" help="On all networks, use still previews in the grid, open samples first and pause preloading and favorite downloads.">
         <PreferenceChoice v-model="dataSaver" label="Data saver" :options="[false, true]" />
       </SettingRow>
       <SettingRow name="preload" label="Preload nearby posts" :help="dataSaver ? 'Paused by Data saver.' : 'Posts on each side in the swipe viewer.'">

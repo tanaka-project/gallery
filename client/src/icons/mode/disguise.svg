@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="M1 6Q7 6 12 10Q17 6 23 6C21 17 17 21 12 16C7 21 3 17 1 6Z" fill="hsl(var(--surface-sunken))" stroke="hsl(var(--neutral-light))" stroke-width="1.1" stroke-linejoin="round"/>
+  <path d="M5 10Q8 10 10.5 14Q6.5 15 5 10M19 10Q16 10 13.5 14Q17.5 15 19 10" fill="hsl(var(--neutral-light))"/>
+  <path d="M17 1Q17.5 4.5 21 5Q17.5 5.5 17 9Q16.5 5.5 13 5Q16.5 4.5 17 1" fill="hsl(var(--lux))"/>
+</svg>

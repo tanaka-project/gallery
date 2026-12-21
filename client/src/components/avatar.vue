@@ -198,7 +198,9 @@ const uid = `av-${Math.random().toString(36).slice(2, 9)}`
       src="@/assets/logo_mono.svg"
       alt="Generic Avatar"
     >
-    <Icon v-if="masked" name="mode-mask" class="disguise" />
+    <Transition name="disguise">
+      <Icon v-if="masked" name="mode-disguise" class="disguise" />
+    </Transition>
   </div>
 </template>
 
