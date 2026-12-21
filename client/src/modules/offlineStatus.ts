@@ -1,4 +1,4 @@
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 
 // The connection and sync state. The header icon shows only while `attention`
 // is true, so a healthy app shows nothing there; the account popout always
@@ -61,6 +61,29 @@ export const syncIssues = computed(() => {
 export const syncState = computed<SyncState>(() => syncIssues.value[0] ?? 'ok')
 
 export const attention = computed(() => syncIssues.value.length > 0)
+
+// Short-lived saves and session checks (pending, connecting) finish in ~100–250 ms
+// online; delay surfacing them in ambient chrome by 600 ms so routine writes
+// never flash or resize the account pill unless they actually stall.
+const transientDelay = 600
+const transientStates = new Set<SyncState>(['pending', 'connecting'])
+export const visibleSyncState = ref<SyncState>(syncState.value)
+let transientTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(syncState, (next) => {
+  clearTimeout(transientTimer)
+  transientTimer = undefined
+  if (next === 'ok' || !transientStates.has(next) || visibleSyncState.value !== 'ok') {
+    visibleSyncState.value = next
+    return
+  }
+  transientTimer = setTimeout(() => {
+    transientTimer = undefined
+    if (syncState.value === next) visibleSyncState.value = next
+  }, transientDelay)
+})
+
+export const visibleAttention = computed(() => visibleSyncState.value !== 'ok')
 
 export function markApi(reachable: boolean) {
   offlineStatus.apiReachable = reachable

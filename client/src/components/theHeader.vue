@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore, Mode } from '@/stores/ui'
@@ -8,7 +8,9 @@ import { useSignOut } from '@/modules/signOut'
 import { plainClick, returnToGallery } from '@/modules/galleryNavigation'
 import { appearanceWanted } from '@/modules/galleryLayout'
 import { devMode } from '@/modules/devMode'
-import { attention, offlineStatus, syncState } from '@/modules/offlineStatus'
+import { reduceMotion } from '@/modules/interfaceSettings'
+import { animateKey, mountKey } from '@/modules/flyKey'
+import { offlineStatus, visibleAttention, visibleSyncState } from '@/modules/offlineStatus'
 import { syncHeadline } from '@/modules/syncText'
 import backIcon from '@/assets/gallery/back.svg'
 
@@ -20,6 +22,8 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
 const hasSidebar = computed(() => route.name === 'posts' || route.name === 'favorites' || route.name === 'album' || route.name === 'pools')
 
+const keyIcon = ref<SVGSVGElement>()
+
 function toggleUi(mode: Mode) {
   if (mode === Mode.Search && hasSidebar.value) {
     uiState.close()
@@ -28,6 +32,9 @@ function toggleUi(mode: Mode) {
   }
   if (mode != uiState.mode) {
     uiState.mode = mode
+    if (mode === Mode.Account && !authStore.isLoggedIn && !reduceMotion() && keyIcon.value) {
+      animateKey(keyIcon.value)
+    }
   } else {
     uiState.close()
   }
@@ -43,7 +50,7 @@ const showOptions = computed(() => appearanceWanted.value && !onPost.value)
 const galleryLink = computed(() => ({ name: 'posts', query: route.query }))
 const accountTip = computed(() => {
   const base = authStore.isLoggedIn ? 'Account' : 'Sign in, preferences and help'
-  return attention.value ? `${base} · ${syncHeadline(syncState.value)}` : base
+  return visibleAttention.value ? `${base} · ${syncHeadline(visibleSyncState.value)}` : base
 })
 
 function backToGallery(event: MouseEvent) {
@@ -111,7 +118,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
       <button
         type="button"
         class="trigger trigger-large glass account-chip"
-        :class="{ 'has-sync': attention, 'with-options': showOptions }"
+        :class="{ 'has-sync': visibleAttention, 'with-options': showOptions }"
         :aria-label="accountTip"
         :data-tip="accountTip"
         data-shortcut="go-account"
@@ -120,11 +127,13 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
       >
         <span class="account-avatar" aria-hidden="true">
           <Avatar v-if="authStore.isLoggedIn" />
-          <span v-else class="account-key"><Icon name="preferences-account" size="1.45rem" /></span>
+          <svg v-else ref="keyIcon" class="account-key" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <g :ref="mountKey" class="flying-key" />
+          </svg>
         </span>
         <span class="account-label">{{ authStore.isLoggedIn ? authStore.username : 'Account' }}</span>
-        <span class="account-sync" :class="{ 'is-active': attention }" :data-sync="syncState" aria-hidden="true">
-          <span class="account-sync-inner"><SyncGlyph :state="syncState" :busy="offlineStatus.syncing" /></span>
+        <span class="account-sync" :class="{ 'is-active': visibleAttention }" :data-sync="visibleSyncState" aria-hidden="true">
+          <span class="account-sync-inner"><SyncGlyph :state="visibleSyncState" :busy="offlineStatus.syncing" /></span>
         </span>
       </button>
     </div>
@@ -303,10 +312,10 @@ html.reduce-motion .header-back-leave-to {
 }
 
 .account-key {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
+  display: block;
+  width: 1.45rem;
+  height: 1.45rem;
+  overflow: visible;
   color: hsl(var(--neutral-light));
 }
 

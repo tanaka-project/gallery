@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { attention, offlineStatus, syncState } from '@/modules/offlineStatus'
+import { offlineStatus, visibleAttention, visibleSyncState } from '@/modules/offlineStatus'
 import { syncHeadline } from '@/modules/syncText'
 
 // The connection and sync indicator: a bare icon beside the account, shown
@@ -12,24 +12,24 @@ defineOptions({ inheritAttrs: false })
 defineProps<{ expanded?: boolean }>()
 defineEmits<{ open: [] }>()
 
-const label = computed(() => `Connection and sync: ${syncHeadline(syncState.value)}`)
+const label = computed(() => `Connection and sync: ${syncHeadline(visibleSyncState.value)}`)
 </script>
 
 <template>
   <Transition name="sync-indicator">
     <button
-      v-if="attention"
+      v-if="visibleAttention"
       v-bind="$attrs"
       type="button"
       class="sync-indicator"
-      :data-sync="syncState"
+      :data-sync="visibleSyncState"
       :aria-expanded="expanded"
       aria-haspopup="dialog"
       :aria-label="label"
       :data-tip="label"
       @click="$emit('open')"
     >
-      <SyncGlyph :state="syncState" :busy="offlineStatus.syncing" />
+      <SyncGlyph :state="visibleSyncState" :busy="offlineStatus.syncing" />
     </button>
   </Transition>
 </template>
