@@ -4,7 +4,7 @@ export type Point = [number, number]
 export type Eyes = [Point, Point]
 export type Mode = 'Image' | 'Points' | 'Flat' | 'Perspective'
 export interface Preview {
-  image: string
+  image?: string
   model: string
   faces: [number, number, number, number, number][]
   crop?: [number, number, number, number]
@@ -15,7 +15,7 @@ export interface Preview {
   ms: number
 }
 
-// Explicit handoff to Kitchen in the same tab, never written to storage.
+// Explicit handoff to Kitchen in the same tab, persist only by explicit annotation.
 export const inspection = shallowRef<Preview>()
 
 // In the local eye frame the cutout centres are at x = ±1. The projective

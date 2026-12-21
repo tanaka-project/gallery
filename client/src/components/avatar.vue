@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { avatarFit } from '@/modules/avatarFit'
+import type { Preview } from '@/modules/nakata'
 import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{
@@ -15,6 +17,15 @@ const broken = ref(false)
 
 const explicit = computed(() => props.src !== undefined || props.name !== undefined)
 const imageSrc = computed(() => (explicit.value ? (props.src ?? null) : (authStore.user?.avatar?.url ?? null)))
+const fitted = ref<Preview>()
+watch([imageSrc, () => props.masked, () => authStore.csrfToken, broken], async ([url, masked, csrf], _, cleanup) => {
+  fitted.value = undefined
+  if (!masked || explicit.value || !url || !csrf || broken.value) return
+  let current = true
+  cleanup(() => { current = false })
+  const result = await avatarFit(url, csrf)
+  if (current) fitted.value = result
+}, { immediate: true })
 const displayName = computed(() => (explicit.value ? (props.name ?? '') : authStore.username))
 const hasIdentity = computed(() => (explicit.value ? Boolean(props.src || props.name) : authStore.isLoggedIn))
 
@@ -199,7 +210,10 @@ const uid = `av-${Math.random().toString(36).slice(2, 9)}`
       alt="Generic Avatar"
     >
     <Transition name="disguise">
-      <Icon v-if="masked" name="mode-disguise" class="disguise" />
+      <span v-if="masked" class="disguise" aria-hidden="true">
+        <NakataView v-if="fitted" :result="fitted" mode="Perspective" />
+        <Icon v-else name="mode-disguise" class="fallback" />
+      </span>
     </Transition>
   </div>
 </template>
@@ -208,6 +222,11 @@ const uid = `av-${Math.random().toString(36).slice(2, 9)}`
 .disguise {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fallback {
+  display: block;
   width: 100%;
   height: 100%;
   transform: rotate(-9deg);

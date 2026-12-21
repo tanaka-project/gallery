@@ -15,7 +15,7 @@ const paths = computed(() => {
 
 <template>
   <span ref="frame" class="nakata-view">
-    <img :src="result.image" alt="" draggable="false">
+    <img v-if="result.image" :src="result.image" alt="" draggable="false">
     <svg v-if="paths" viewBox="0 0 24 24" stroke-linejoin="round" aria-hidden="true">
       <path :d="paths.outline" fill="none" stroke="#151726" stroke-opacity=".72" :stroke-width="paths.stroke * 1.65" />
       <path :d="paths.fill" fill="#141626" fill-rule="evenodd" />

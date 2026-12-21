@@ -90,10 +90,10 @@ func createUserAvatars(ctx context.Context) error {
 	return err
 }
 
-func registerAvatarRoutes(route *routing.Router) {
+func registerAvatarRoutes(route *routing.Router, vision *nakata) {
 	accounts := route.Prefix(accountPrefix).JSON()
 	accounts.Middleware(middleware.ThrottlePerMinute(15).WithBucket("avatar-set")).Put("/avatar", setAccountAvatar)
-	registerNakataPreview(accounts)
+	vision.register(accounts)
 	accounts.Delete("/avatar", deleteAccountAvatar)
 	route.Get("/tanaka-api/avatars/{token}", serveAvatar)
 }
@@ -179,10 +179,10 @@ func deleteAccountAvatar(r *web.Request) *web.Response {
 }
 
 func setAccountAvatar(r *web.Request) *web.Response {
-	return processAvatar(r, false)
+	return processAvatar(r, nil)
 }
 
-func processAvatar(r *web.Request, preview bool) *web.Response {
+func processAvatar(r *web.Request, preview *nakata) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
 		return loginRequired()
@@ -234,8 +234,8 @@ func processAvatar(r *web.Request, preview bool) *web.Response {
 		return problem(http.StatusUnprocessableEntity, "Could not process that image. Pick a static JPEG or PNG post.")
 	}
 
-	if preview {
-		return nakataPreview(r, cropped)
+	if preview != nil {
+		return preview.preview(r, cropped)
 	}
 
 	token, err := newAvatarToken()

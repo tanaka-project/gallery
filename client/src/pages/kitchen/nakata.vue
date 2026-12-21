@@ -6,8 +6,57 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { useAuthStore } from '@/stores/auth'
+import { tanakaRequest } from '@/modules/tanakaApi'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { inspection, perspective, type Eyes, type Point } from '@/modules/nakata'
+
+const auth = useAuthStore()
+const local = import.meta.env.DEV && import.meta.env.VITE_NAKATA === '1'
+interface Status {
+  version: string
+  services: { vision?: { model: string; device: string; loaded: boolean; requests: number; last_ms?: number } }
+}
+const status = ref<Status>()
+const connection = ref('')
+const vision = computed(() => status.value?.services.vision)
+const saving = ref(false)
+const feedback = ref('')
+const saved = ref(false)
+
+async function refresh() {
+  if (!local) return
+  try {
+    status.value = await tanakaRequest<Status>('/account/nakata/status')
+    connection.value = ''
+  } catch (e) {
+    status.value = undefined
+    connection.value = (e as Error).message
+  }
+}
+onMounted(refresh)
+
+async function annotate(reject: boolean) {
+  const sample = inspection.value
+  if (!sample?.image || saving.value || saved.value) return
+  const eyes = reject ? null : adjusted.value ?? sample.eyes
+  if (!reject && !eyes) return
+  saving.value = true
+  feedback.value = ''
+  try {
+    await tanakaRequest('/account/nakata/annotations', 'POST',
+      { image: sample.image, model: sample.model, eyes }, auth.csrfToken)
+    if (inspection.value === sample) {
+      saved.value = true
+      feedback.value = 'Saved locally.'
+      void refresh()
+    }
+  } catch (e) {
+    feedback.value = (e as Error).message
+  } finally {
+    saving.value = false
+  }
+}
 
 const adjusted = ref<Eyes>()
 const selected = ref(0)
@@ -52,13 +101,20 @@ function nudge(event: KeyboardEvent, i: number, [x,y]: Point) {
   event.stopPropagation()
   move(i, x + step[0]/256, y + step[1]/256)
 }
+watch(() => auth.user?.id, clear)
 onUnmounted(clear)
 </script>
 
 <template>
   <article class="page lab">
     <h1 class="page-title grad-type">Nakata Vision</h1>
-    <p v-if="!inspection">In the local avatar editor, choose Try mask, then Inspect in Kitchen.</p>
+    <div v-if="local" class="row options">
+      <span v-if="vision" class="page-subtitle">Nakata {{ status?.version }} · {{ vision.device.toUpperCase() }} · {{ vision.loaded ? 'Loaded' : 'On demand' }} · {{ vision.requests }} requests<span v-if="vision.last_ms != null"> · Last {{ vision.last_ms }} ms</span></span>
+      <span v-else>{{ connection || 'Checking Vision…' }}</span>
+      <button class="button button-quiet button-s" @click="refresh">Refresh</button>
+    </div>
+    <p v-if="!local">Nakata Lab runs in local development.</p>
+    <p v-else-if="!inspection">In the local avatar editor, choose Try mask, then Inspect in Kitchen.</p>
     <template v-else>
       <p class="page-subtitle">{{ inspection.model }} · {{ inspection.ms }} ms · {{ inspection.reason || 'Fitted' }}</p>
       <div class="row options">
@@ -82,11 +138,19 @@ onUnmounted(clear)
           </div>
         </figure>
       </section>
-      <p>Drag the eye rings or use arrow keys to compare both masks. Changes stay here until you leave.</p>
+      <p>Drag the eye rings or use arrow keys to compare both masks. Unsaved changes disappear when you leave.</p>
       <p v-if="change">Correction at 36 px · {{ change }}</p>
       <p class="page-subtitle">Coral centres · Mint eyelids · Amber points below 0.5 · Amber selected face · Dotted candidates · Dashed mint crop</p>
       <p v-if="!skew" class="page-subtitle">No reliable width difference. Both previews use the same transform.</p>
       <p v-else class="page-subtitle">Perspective factor {{ skew.toFixed(3) }}</p>
+      <section class="labels">
+        <p class="page-subtitle">Saving keeps this crop, the prediction and your label in Nakata’s local dataset. Your avatar stays unchanged.</p>
+        <div class="row options">
+          <button class="button button-m button-primary" :disabled="saving || saved || !anchors" @click="annotate(false)">{{ adjusted ? 'Save correction' : 'Accept eyes' }}</button>
+          <button class="button button-m" :disabled="saving || saved" @click="annotate(true)">Save as unsuitable</button>
+          <span role="status">{{ feedback }}</span>
+        </div>
+      </section>
       <details v-if="inspection.points">
         <summary>Landmark coordinates and heatmap peaks</summary>
         <table>
@@ -100,6 +164,7 @@ onUnmounted(clear)
 
 <style scoped>
 .lab { display: grid; gap: var(--space-3); }
+.labels { display: grid; gap: var(--space-2); }
 .options { flex-wrap: wrap; gap: var(--space-1); }
 .panes { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: var(--space-4); }
 figure { margin: 0; min-width: 0; }

@@ -85,16 +85,18 @@ launch() {
   : >"$state/server.log"
   : >"$state/client.log"
   set -m
-  local ready=false
-  if [[ -x "$nakata/.venv/bin/python" && -f "$nakata/service.py" ]] && ! listening 8097; then
+  local ready=false token=""
+  if [[ -x "$nakata/.venv/bin/nakata" ]] && ! listening 8097; then
+    token="$(openssl rand -hex 32)"
     (
       cd "$nakata"
-      exec .venv/bin/python -B service.py
+      export NAKATA_TOKEN="$token" NAKATA_DEV=true
+      exec .venv/bin/nakata serve
     ) </dev/null >"$state/nakata.log" 2>&1 &
     echo $! >"$state/nakata.pid"
     for _ in $(seq 100); do
       alive nakata || break
-      if curl -fs -o /dev/null http://127.0.0.1:8097/health && alive nakata; then ready=true; break; fi
+      if curl -fs -o /dev/null http://127.0.0.1:8097/ready && alive nakata; then ready=true; break; fi
       sleep 0.1
     done
     if ! $ready; then say "Nakata unavailable. See .dev/nakata.log."; fi
@@ -102,7 +104,7 @@ launch() {
   (
     cd "$root/server"
     unset PORT
-    if $ready; then export TANAKA_NAKATA_PREVIEW=1; fi
+    if $ready; then export TANAKA_NAKATA_PREVIEW=1 NAKATA_URL=http://127.0.0.1:8097 NAKATA_TOKEN="$token"; fi
     if $lan; then export TANAKA_HOSTS="${TANAKA_HOSTS:+$TANAKA_HOSTS,}$lan_ip"; fi
     exec "$state/tanaka"
   ) </dev/null >"$state/server.log" 2>&1 &

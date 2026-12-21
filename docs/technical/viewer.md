@@ -318,8 +318,10 @@ default mask and keep any diagnostic points.
 In dev mode, Inspect in Kitchen passes the crop in memory to /kitchen/nakata.
 Compare both versions with the same eye corrections, drag the rings or nudge
 by one source pixel with arrow keys. The 36px delta is relative to the model.
-Clear crop or leave the page to discard the inspection. No training or dataset
-writes. Check zoom and pan invalidate old and pending results. Verify the
+Clear crop or leave the page to discard the inspection. Accept eyes,
+Save correction and Save as unsuitable explicitly write a local annotation
+containing the crop, prediction and label. No automatic dataset writes
+or training. Status shows the current worker and inference timing. Check zoom and pan invalidate old and pending results. Verify the
 large and small circles agree. The Chromium fixture used an intercepted
 account response with real service output. Go integration used local images.
 Physical phones and real signed-in board fetches remain unverified.
@@ -337,3 +339,14 @@ A CSS perspective transform on the finished icon thins the far edge and
 can leave jagged thumbnail outlines. Compare identical anchors at zero and
 both extremes of skew with a one CSS pixel minimum light rim. Checked in
 Chromium and Playwright WebKit at 28, 36, 44 and 160 px.
+
+
+When a signed-in user first displays their masked avatar, Tanaka requests
+a fit for the current avatar URL. Go checks the signed-in owner and token
+before sending the saved JPEG to the configured private Nakata service.
+No board credentials, account identifiers or original URLs are forwarded.
+The client shares one in-flight request and successful result per avatar
+in tab memory. Guests, offline devices, unavailable services, unsupported
+crops and failed requests retain the fixed mask. The overlay never changes
+the stored profile image. Test avatar changes, offline fallback, switching
+accounts, and Private session on/off in both mobile and desktop chrome.

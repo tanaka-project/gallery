@@ -579,7 +579,7 @@ onBeforeUnmount(() => {
   height: 2.75rem;
 }
 /* Override the Home button glyph size for both the monogram and mask. */
-.masked-home :deep(.avatar-frame > svg) {
+.masked-home :deep(.avatar-frame svg) {
   width: 100%;
   height: 100%;
   filter: none;
