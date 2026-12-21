@@ -363,6 +363,7 @@ onBeforeUnmount(() => clearTimeout(dialTimer))
 // The cursor and the resolution button's icon show the next step. Boards that
 // report no size get a plain 2.5× toggle.
 const originalRequested = ref(false)
+const nativeRequested = ref(false)
 const layoutTick = ref(0)
 useEventListener(window, 'resize', () => { layoutTick.value++ }, { passive: true })
 type Step = 'native' | 'magnify' | 'fit'
@@ -374,7 +375,7 @@ const nextStep = computed<Step>(() => {
   const native = zoom.nativeScale()
   if (!native) return zoomed.value ? 'fit' : 'magnify'
   const target = Math.max(1, native)
-  if (current < target - 0.01 || !originalRequested.value) return 'native'
+  if (current < target - 0.01 || (!dataSaver.value && !nativeRequested.value && !originalRequested.value)) return 'native'
   if (target < magnifyScale && current < magnifyScale - 0.01) return 'magnify'
   return 'fit'
 })
@@ -382,7 +383,7 @@ function step(point?: { x: number; y: number }) {
   const next = nextStep.value
   if (next === 'fit') return zoom.reset(true)
   if (next === 'magnify') return zoom.zoomTo(zoom.nativeScale() ? magnifyScale : 2.5, point)
-  originalRequested.value = true
+  nativeRequested.value = true
   const native = zoom.nativeScale() ?? 1
   if (native > 1.01) zoom.zoomTo(native, point)
 }
@@ -390,7 +391,9 @@ function step(point?: { x: number; y: number }) {
 // Zooming in, or asking for full size, swaps the sample for the original once
 // it has decoded.
 const originalLoading = ref(false)
-watch([() => zoomed.value || originalRequested.value, full, preferSample], async ([wanted, original]) => {
+const wantsOriginal = computed(() => originalRequested.value ||
+  (!dataSaver.value && (zoomed.value || nativeRequested.value)))
+watch([wantsOriginal, full, preferSample], async ([wanted, original]) => {
   if (!wanted || !original || video.value || preferSample.value || sharp.value === original || original === image.value || originalLoading.value) return
   const loader = new Image()
   loader.referrerPolicy = mediaReferrer(original)
@@ -475,6 +478,7 @@ watch([() => route.params.id, board, retry], async ([param, selected], _, onClea
   zoom.reset()
   sharp.value = undefined
   originalLoading.value = false
+  nativeRequested.value = false
   originalRequested.value = false
   preferSample.value = false
   dialVisible.value = false
@@ -1295,8 +1299,8 @@ async function removeFromAlbum() {
 function toggleNative() {
   if (!video.value && !image.value) return
   if (zoomed.value) return zoom.reset(true)
-  originalRequested.value = true
-  preferSample.value = false
+  nativeRequested.value = true
+  if (!dataSaver.value) preferSample.value = false
   const native = zoom.nativeScale()
   if (native && native > 1.01) zoom.zoomTo(native)
   else announce(video.value ? 'The video is shown at full size' : 'The image is shown at full size')
@@ -1307,6 +1311,7 @@ function toggleOriginal() {
   if (!files || video.value) return
   if (!files.full || files.full === image.value) return announce('This post has no separate original file')
   if (displayed.value === files.full) {
+    originalRequested.value = false
     preferSample.value = true
     announce('Showing the sample')
   } else {
