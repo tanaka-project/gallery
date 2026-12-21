@@ -2,7 +2,7 @@ FROM node:24-bookworm-slim AS frontend
 WORKDIR /src
 COPY client/package.json client/package-lock.json ./
 COPY client/vendor/ ./vendor/
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 COPY client/ ./
 ARG VITE_SENTRY_DSN=""
 ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
@@ -11,9 +11,12 @@ RUN npm run build
 FROM golang:1.27.1-bookworm AS backend
 WORKDIR /src
 COPY server/go.mod server/go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download
 COPY server/*.go ./
-RUN CGO_ENABLED=0 go build -trimpath -o /tanaka .
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -o /tanaka .
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
