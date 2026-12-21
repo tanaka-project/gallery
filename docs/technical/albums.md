@@ -155,9 +155,15 @@ server's `boards` registry (falling back to the owner's `profile_boards`),
 checks that every requested post is a `visible`, policy-allowed item in that
 album, and caches responses briefly in memory (5 min, bounded). Requests that
 still fail in `AlbumItems` name the failing board and offer **Sign in** instead
-of **Try again** whenever `needsSignInToRead` applies. Boards that refuse the
-server's egress address still fail until hosting or a Worker fetch point
-resolves it.
+of **Try again** whenever `needsSignInToRead` applies. Speculative note lookups
+in `PostNotes` stay quiet when `hasNotes` is unknown or `needsSignInToRead`
+applies. Boards that refuse the server's egress address still fail until
+hosting or a Worker fetch point resolves it.
+
+**Potential follow-up.** Extending the shared-album relay to allow `/notes.json`
+and `/note.json` (and optionally post comments/commentary) scoped to visible
+items of that album so guests opening a post from a shared album on a
+relay-only board can also read its notes without signing in.
 
 **Check before shipping.**
 - A member can add and remove their own item, and cannot remove another's
