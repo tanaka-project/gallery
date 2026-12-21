@@ -1,22 +1,28 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
-import { placement, perspective, type Eyes, type Mode, type Preview } from '@/modules/nakata'
+import { maskPaths, perspective, type Eyes, type Mode, type Preview } from '@/modules/nakata'
 
 const props = defineProps<{ result: Preview; mode: Mode; adjusted?: Eyes; guides?: boolean }>()
 const frame = ref<HTMLElement>()
 const { width } = useElementSize(frame)
 const eyes = computed(() => props.adjusted ?? (props.result.reason ? undefined : props.result.eyes))
-const transform = computed(() => {
-  if (!eyes.value || !width.value) return 'rotate(-9deg)'
-  return placement(eyes.value, props.mode === 'Perspective' ? perspective(props.result) : 0, width.value)
+const paths = computed(() => {
+  if (!eyes.value || !width.value || (props.mode !== 'Flat' && props.mode !== 'Perspective')) return
+  return maskPaths(eyes.value, props.mode === 'Perspective' ? perspective(props.result) : 0, width.value)
 })
 </script>
 
 <template>
   <span ref="frame" class="nakata-view">
     <img :src="result.image" alt="" draggable="false">
-    <Icon v-if="mode === 'Flat' || mode === 'Perspective'" :name="eyes ? 'mode-nakata' : 'mode-disguise'" :style="{ transform }" />
+    <svg v-if="paths" viewBox="0 0 24 24" stroke-linejoin="round" aria-hidden="true">
+      <path :d="paths.outline" fill="none" stroke="#151726" stroke-opacity=".72" :stroke-width="paths.stroke * 1.65" />
+      <path :d="paths.fill" fill="#141626" fill-rule="evenodd" />
+      <path :d="paths.outline" fill="none" stroke="#fff9f2" :stroke-width="paths.stroke" />
+      <path :d="paths.star" fill="#ffb571" stroke="#141626" :stroke-width="paths.stroke * .46" />
+    </svg>
+    <Icon v-else-if="!eyes && (mode === 'Flat' || mode === 'Perspective')" name="mode-disguise" style="transform: rotate(-9deg)" />
     <svg v-if="mode === 'Points' || guides" viewBox="0 0 256 256" aria-hidden="true">
       <g fill="none" stroke-width="1.25">
         <rect v-for="([x,y,u,v], i) in result.faces" :key="i" :x="256*x" :y="256*y" :width="256*(u-x)" :height="256*(v-y)" :stroke="i === 0 && result.crop ? 'hsl(var(--lux))' : 'white'" :stroke-dasharray="i === 0 && result.crop ? undefined : '2 3'" />

@@ -331,3 +331,9 @@ for the selected face, white dots for other candidates and a dashed mint
 square for the landmark input. Selection uses projected box prominence,
 not a visibility or occlusion label. Compare the outer rim and transparent
 eye openings at 28 and 36 px against dark hair and bright skin.
+
+Project the fitted mask contours into the avatar SVG before applying strokes.
+A CSS perspective transform on the finished icon thins the far edge and
+can leave jagged thumbnail outlines. Compare identical anchors at zero and
+both extremes of skew with a one CSS pixel minimum light rim. Checked in
+Chromium and Playwright WebKit at 28, 36, 44 and 160 px.

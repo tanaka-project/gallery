@@ -1,23 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { perspective, placement } from '../src/modules/nakata.ts'
+import { perspective, projection, maskPaths } from '../src/modules/nakata.ts'
 
 const eyes = [[.24,.49],[.64,.33]]
 
 test('both cutout centres stay on the eyes for all supported perspective strengths', () => {
-  for (const width of [28, 36, 256, 331.5]) {
-    for (const skew of [-.12, 0, .12]) {
-      const css = placement(eyes,skew,width)
-      const [tx,ty] = css.match(/translate\(([^%]+)%, ([^%]+)%/).slice(1).map(Number)
-      const m = css.match(/matrix3d\(([^)]+)\)/)[1].split(',').map(Number)
-      const offset = Number(css.match(/translateY\(([^%]+)%/)[1])
-      eyes.forEach(([x,y],i) => {
-        const u = (i ? 4.5 : -4.5)*width/24
-        const v = (.25/24 + offset/100)*width
-        const w = 1 + m[3]*u
-        assert.ok(Math.abs(.5 + tx/100 + (m[0]*u+m[4]*v+m[12])/w/width - x) < 1e-6)
-        assert.ok(Math.abs(.5 + ty/100 + (m[1]*u+m[5]*v+m[13])/w/width - y) < 1e-6)
-      })
+  for (const skew of [-.12, 0, .12]) {
+    const project = projection(eyes, skew)
+    for (const i of [0,1]) {
+      const [x,y] = project([i ? 16.5 : 7.5, 12.25])
+      assert.ok(Math.hypot(x/24-eyes[i][0], y/24-eyes[i][1]) < 1e-6)
+    }
+  }
+})
+
+test('perspective changes the outline but preserves rim weight at each size', () => {
+  for (const width of [28, 36, 44, 256, 331.5]) {
+    const flat = maskPaths(eyes, 0, width)
+    for (const skew of [-.12, .12]) {
+      const depth = maskPaths(eyes, skew, width)
+      assert.notEqual(depth.outline, flat.outline)
+      assert.equal(depth.stroke, flat.stroke)
+      assert.ok(depth.stroke * width / 24 >= 1)
     }
   }
 })
