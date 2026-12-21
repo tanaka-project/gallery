@@ -22,6 +22,7 @@ import { usePostPeek, type PeekTarget } from '@/modules/postPeek'
 const props = withDefaults(defineProps<{
   edgeToEdge?: boolean
   selecting?: boolean
+  removeFromAlbum?: (key: string) => (() => void) | undefined
   pool?: { id: number; title: string }
   entries: GalleryEntry[]; gap: number; board?: string; restore?: GalleryPosition; label?: string
   /** Whether the entries begin at the start of the results, with nothing earlier to load. */
@@ -1194,6 +1195,7 @@ function describe(tile: Tile) {
     </div>
     <PostPeek
       :target="peek.target.value"
+      :remove-from-album="peek.target.value?.menu && removeFromAlbum?.(peek.target.value.key)"
       @dismiss="peek.dismiss()"
       @favorite="({ key, wanted }) => bursts.set(key, { id: ++burstId, wanted })"
     />

@@ -166,6 +166,9 @@ items of that album so guests opening a post from a shared album on a
 relay-only board can also read its notes without signing in.
 
 **Check before shipping.**
+- In the album grid and filtered results, the post menu offers Remove from
+  album for editable items only. It removes just that board/post pair.
+  Keep Add to album available and omit removal on public share links.
 - A member can add and remove their own item, and cannot remove another's
   item, change settings, delete the album or invite; the owner can. A
   non-member signed-in user gets the same answer as a stranger.

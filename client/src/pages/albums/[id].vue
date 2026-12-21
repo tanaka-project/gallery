@@ -296,10 +296,10 @@ function toggleAll() {
 }
 function removeSelected() {
   if (selected.value.size > 1) confirmation.value?.showModal()
-  else void remove()
+  else void remove(selected.value)
 }
-function remove() {
-  const keys = new Set(selected.value)
+function remove(selection: Iterable<string>) {
+  const keys = new Set(selection)
   return change(async (active) => {
     const allKnown = [...active.items, ...(active.hiddenItems ?? [])]
     for (const item of allKnown.filter((row) => keys.has(albumItemKey(row)) && canSelectItem(row))) {
@@ -364,7 +364,9 @@ async function runSearch() {
     const result = await searchAlbum(id, search.value)
     if (current !== searchGeneration) return
     onDevice.value = false
-    found.value = result.items
+    // Search returns board/post pairs without the contributor needed for removal.
+    const byKey = new Map(active.items.map(item => [albumItemKey(item), item]))
+    found.value = result.items.map(item => byKey.get(albumItemKey(item)) ?? item)
     foundKey.value = searchKey.value
     savedResults.value = { scope: albumScope(id), key: searchKey.value, facets: result.facets, boards: result.boards }
     untagged.value = result.waiting
@@ -509,6 +511,7 @@ useAppearanceControl(() => Boolean(album.value))
         :can-select="canSelectItem"
         :empty="filtered ? 'Tanaka couldn’t find anything.' : 'Tanaka brought the album. You bring the pictures!'"
         @toggle="toggle"
+        @remove="remove([$event])"
       >
         <template v-if="filtered && search.tags.length > 1" #empty><p>Maybe one fewer tag?</p></template>
       </AlbumItems>
@@ -524,6 +527,7 @@ useAppearanceControl(() => Boolean(album.value))
           :selected
           :can-select="canSelectItem"
           @toggle="toggle"
+          @remove="remove([$event])"
         />
       </section>
     </template>
@@ -548,7 +552,7 @@ useAppearanceControl(() => Boolean(album.value))
       <p>They stay on their boards and in your favorites.</p>
       <div class="actions">
         <button class="button button-m" autofocus @click="confirmation?.close()">Cancel</button>
-        <button class="button button-danger button-m" :disabled="pending" @click="remove">Remove</button>
+        <button class="button button-danger button-m" :disabled="pending" @click="remove(selected)">Remove</button>
       </div>
     </dialog>
   </article>
