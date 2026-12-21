@@ -33,7 +33,7 @@ function toggleUi(mode: Mode) {
   if (mode != uiState.mode) {
     uiState.mode = mode
     if (mode === Mode.Account && !authStore.isLoggedIn && !reduceMotion() && keyIcon.value) {
-      animateKey(keyIcon.value)
+      animateKey(keyIcon.value, { float: false })
     }
   } else {
     uiState.close()

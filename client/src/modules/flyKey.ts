@@ -7,17 +7,19 @@ export function mountKey(el: unknown) {
   key?.querySelectorAll('path').forEach(path => el.append(path.cloneNode()))
 }
 
-export function animateKey(icon: SVGSVGElement) {
+export function animateKey(icon: SVGSVGElement, { float = true } = {}) {
   const flying = icon.querySelector('.flying-key')
   if (!flying) return
   const duration = 1800
   const lift = (y: number, offset: number) => ({
     transform: `translateY(${y}px)`, offset, easing: 'ease-in-out'
   })
-  const clock = flying.animate([
-    lift(0, 0), lift(-1, .14), lift(-3.6, .32), lift(-2.6, .46),
-    lift(-4.3, .64), lift(0, 1)
-  ], duration)
+  const clock = flying.animate(
+    float
+      ? [lift(0, 0), lift(-1, .14), lift(-3.6, .32), lift(-2.6, .46), lift(-4.3, .64), lift(0, 1)]
+      : [{ transform: 'none' }, { transform: 'none' }],
+    duration
+  )
   // Both outlines and translucent fills use absolute coordinate pairs in
   // the wings. Leave the centre untouched and bend more towards the tips.
   icon.querySelectorAll('.flying-key > path:not([stroke]):not(.key-light)').forEach(path => {

@@ -65,7 +65,7 @@ export const attention = computed(() => syncIssues.value.length > 0)
 // Short-lived saves and session checks (pending, connecting) finish in ~100–250 ms
 // online; delay surfacing them in ambient chrome by 600 ms so routine writes
 // never flash or resize the account pill unless they actually stall.
-const transientDelay = 600
+const transientDelay = 800
 const transientStates = new Set<SyncState>(['pending', 'connecting'])
 export const visibleSyncState = ref<SyncState>(syncState.value)
 let transientTimer: ReturnType<typeof setTimeout> | undefined
