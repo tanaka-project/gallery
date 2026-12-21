@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import Vue from '@vitejs/plugin-vue'
 import VueRouter from 'vue-router/vite'
 import Components from 'unplugin-vue-components/vite'
+import { sentryVitePlugin } from '@sentry/vite-plugin'
 import { defineConfig, type Plugin } from 'vite'
 
 const src = fileURLToPath(new URL('./src', import.meta.url))
@@ -42,7 +43,11 @@ function iconSprite(): Plugin {
 }
 
 export default defineConfig(() => {
+  const bugsinkToken = process.env.BUGSINK_AUTH_TOKEN
   return {
+    build: {
+      sourcemap: bugsinkToken ? true : undefined
+    },
     server: {
       // ./dev --lan sets these so a phone gets a secure context (WebCrypto).
       https: process.env.TANAKA_DEV_CERT && process.env.TANAKA_DEV_KEY
@@ -85,7 +90,7 @@ export default defineConfig(() => {
           handler(_, bundle) {
             const worker = readFileSync(new URL('./service-worker.js', import.meta.url), 'utf8')
             const files = ['/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png',
-              ...Object.keys(bundle).filter((file) => file.startsWith('assets/')).sort().map((file) => '/' + file)]
+              ...Object.keys(bundle).filter((file) => file.startsWith('assets/') && !file.endsWith('.map')).sort().map((file) => '/' + file)]
             const html = bundle['index.html']
             const version = createHash('sha256')
               .update(JSON.stringify(files))
@@ -99,7 +104,20 @@ export default defineConfig(() => {
             })
           }
         }
-      }
+      },
+      ...(bugsinkToken
+        ? [
+            sentryVitePlugin({
+              org: 'bugsinkhasnoorgs',
+              project: 'tanaka-client',
+              url: 'https://tanaka-bugs.ovi.moe',
+              authToken: bugsinkToken,
+              sourcemaps: {
+                filesToDeleteAfterUpload: ['./dist/**/*.map'],
+              },
+            }),
+          ]
+        : [])
     ]
   }
 })

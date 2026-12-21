@@ -5,6 +5,7 @@ COPY client/vendor/ ./vendor/
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY client/ ./
 ARG VITE_SENTRY_DSN=""
+ARG BUGSINK_AUTH_TOKEN=""
 ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
 RUN npm run build
 
