@@ -53,6 +53,9 @@ func siteHandler(api http.Handler, hosts []string, assets http.FileSystem, cards
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		if serveUmamiProxy(w, r) {
+			return
+		}
 		if assets == nil || r.URL.Path == "/tanaka-api" || strings.HasPrefix(r.URL.Path, "/tanaka-api/") {
 			api.ServeHTTP(w, r)
 			return

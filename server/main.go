@@ -187,6 +187,7 @@ func main() {
 		defer flushErrorTracking()
 	}
 	configureWebhookSiteBase(env)
+	configureUmamiProxy(env)
 	server := &http.Server{
 		Addr:    addr,
 		Handler: captureServerErrors(siteHandler(app, trustedHosts(env), assets, cardSite{context: app.Context, base: webhookSiteBase})),
