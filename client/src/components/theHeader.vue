@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dataSaver, privateSession } from '@/modules/browsing'
 import { computed, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
@@ -50,7 +51,8 @@ const showOptions = computed(() => appearanceWanted.value && !onPost.value)
 const galleryLink = computed(() => ({ name: 'posts', query: route.query }))
 const accountTip = computed(() => {
   const base = authStore.isLoggedIn ? 'Account' : 'Sign in, preferences and help'
-  return visibleAttention.value ? `${base} · ${syncHeadline(visibleSyncState.value)}` : base
+  return [base, privateSession.value && 'Private session', dataSaver.value && 'Data saver',
+    visibleAttention.value && syncHeadline(visibleSyncState.value)].filter(Boolean).join(' · ')
 })
 
 function backToGallery(event: MouseEvent) {
@@ -118,7 +120,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
       <button
         type="button"
         class="trigger trigger-large glass account-chip"
-        :class="{ 'has-sync': visibleAttention, 'with-options': showOptions }"
+        :class="{ 'has-sync': visibleAttention || dataSaver, 'with-options': showOptions }"
         :aria-label="accountTip"
         :data-tip="accountTip"
         data-shortcut="go-account"
@@ -126,12 +128,13 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         @click="toggleUi(Mode.Account)"
       >
         <span class="account-avatar" aria-hidden="true">
-          <Avatar v-if="authStore.isLoggedIn" />
+          <Avatar v-if="authStore.isLoggedIn || privateSession" :masked="privateSession" />
           <svg v-else ref="keyIcon" class="account-key" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <g :ref="mountKey" class="flying-key" />
           </svg>
         </span>
         <span class="account-label">{{ authStore.isLoggedIn ? authStore.username : 'Account' }}</span>
+        <Icon v-if="dataSaver" class="saver" name="mode-saver" size="1.35rem" />
         <span class="account-sync" :class="{ 'is-active': visibleAttention }" :data-sync="visibleSyncState" aria-hidden="true">
           <span class="account-sync-inner"><SyncGlyph :state="visibleSyncState" :busy="offlineStatus.syncing" /></span>
         </span>
@@ -154,12 +157,13 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
     <Modal :active="uiState.mode == Mode.Account" :dock="[100, 0]" width="21rem">
       <section class="account-popout" aria-label="Profile">
         <div v-if="authStore.isLoggedIn" class="account-identity">
-          <div class="account-popout-avatar"><Avatar /></div>
+          <div class="account-popout-avatar"><Avatar :masked="privateSession" /></div>
           <div>
             <h2 class="account-name grad-type">{{ authStore.username }}</h2>
             <p v-if="authStore.user?.email" class="page-subtitle">{{ authStore.user.email }}</p>
           </div>
         </div>
+        <BrowsingStatus />
         <SyncSummary />
         <ProfilePreferences />
         <button v-if="authStore.isLoggedIn" type="button" class="button button-quiet" :disabled="signingOut" @click="signOut">
@@ -328,6 +332,12 @@ html.reduce-motion .header-back-leave-to {
 }
 
 /* Sync indicator grows inside the pill only while something needs attention. */
+.saver {
+  flex: none;
+  margin-inline-start: var(--space-2);
+  color: hsl(var(--aer));
+}
+
 .account-sync {
   display: grid;
   grid-template-columns: 0fr;

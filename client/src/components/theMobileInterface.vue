@@ -5,7 +5,8 @@ import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { useUiStore, Mode } from '@/stores/ui'
 import { useRoute, useRouter } from 'vue-router'
-import { preferenceSection } from '@/modules/settingsNavigation'
+import { dataSaver, privateSession } from '@/modules/browsing'
+import { preferenceSection, settingsLink } from '@/modules/settingsNavigation'
 import { returnToGallery } from '@/modules/galleryNavigation'
 import backIcon from '@/assets/gallery/back.svg'
 
@@ -330,12 +331,18 @@ onBeforeUnmount(() => {
     <div id="mobile-sheet-topbar" class="sheet-topbar" />
     <!-- nav-pill -->
     <div ref="dock" class="nav-dock">
-      <SyncStatus v-show="!isOpen" class="mobile-sync" @open="openSyncSummary" />
+      <div v-show="!isOpen" class="dock-status">
+        <RouterLink v-if="dataSaver" class="saver" :to="settingsLink('offline', 'network', 'saver')" aria-label="Data saver is on" data-tip="Data saver is on">
+          <Icon name="mode-saver" size="1.6rem" />
+        </RouterLink>
+        <SyncStatus @open="openSyncSummary" />
+      </div>
       <PillContainer class="nav-pill" :active="dockMode">
         <PillItem :mode="Mode.Closed" class="pill-modes">
           <div class="tanaka-mode-toggles on-gradient">
-            <button type="button" class="button button-quiet button-icon" aria-label="Home menu" :aria-expanded="uiState.mode === Mode.Home" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
-              <Icon name="mode-home" />
+            <button type="button" class="button button-quiet button-icon" :aria-label="privateSession ? 'Home menu · Private session' : 'Home menu'" :aria-expanded="uiState.mode === Mode.Home" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
+              <span v-if="privateSession" class="masked-home" aria-hidden="true"><Avatar masked /></span>
+              <Icon v-else name="mode-home" />
             </button>
             <button
               ref="searchTrigger"
@@ -357,7 +364,7 @@ onBeforeUnmount(() => {
           <div id="mobile-search-pill" />
         </PillItem>
         <PillItem :mode="Mode.Home" class="pill-avatar">
-          <Avatar />
+          <Avatar :masked="privateSession" />
         </PillItem>
       </PillContainer>
     </div>
@@ -485,15 +492,32 @@ onBeforeUnmount(() => {
   transition: transform var(--dur-glide) var(--ease-out-soft);
 }
 
-/* The connection icon floats centred above the dock. The sheet it opens
-   explains it, so it steps aside while a sheet is open. */
-.nav-dock :deep(.mobile-sync) {
+/* Keep both indicators centred above the closed dock. */
+.dock-status {
+  display: flex;
+  width: max-content;
   position: absolute;
   inset-inline: 0;
   margin-inline: auto;
   bottom: calc(100% + 0.25rem);
   z-index: 2;
   pointer-events: auto;
+}
+
+.saver {
+  display: grid;
+  place-items: center;
+  width: var(--size-l);
+  height: var(--size-l);
+  color: hsl(var(--aer));
+  filter: drop-shadow(0 1px var(--space-1) hsl(var(--compl-background)));
+}
+
+.masked-home {
+  width: var(--size-m);
+  height: var(--size-m);
+  display: grid;
+  place-items: center;
 }
 
 .nav-pill {
@@ -549,7 +573,12 @@ onBeforeUnmount(() => {
   width: 2.75rem;
   height: 2.75rem;
 }
-.tanaka-mode-toggles button :deep(svg) { height: 1.25rem; }
+/* Override the Home button glyph size for both the monogram and mask. */
+.masked-home :deep(.avatar-frame > svg) {
+  width: 100%;
+  height: 100%;
+  filter: none;
+}
 
 .mode-icon-enter-active, .mode-icon-leave-active {
   transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft);

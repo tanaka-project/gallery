@@ -2,6 +2,13 @@
 
 ## Mobile pill and the scrolling sheet
 
+Data saver shares the closed dock’s status row with sync. Its leaf links to
+the setting. Private session replaces Home’s glyph with the masked avatar
+and keeps the mask on the parked avatar. Check both flags together with
+sync attention at narrow widths, then open Search and return to the grid.
+Keep the disguise local to navigation, including the desktop account chip.
+
+
 **Preferences (2026-12-13).** The top back link was easy to miss. In a
 recognized settings section the mobile pill now uses the viewer back icon and translucent pill (solid with transparency off)
 to open the category list, including on direct links. The list retains

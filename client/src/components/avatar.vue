@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{
   /** Explicit image URL for another user; omit to show the signed-in user. */
+  masked?: boolean
   src?: string | null
   /** Explicit display name for another user; omit to use the signed-in user. */
   name?: string | null
@@ -197,11 +198,22 @@ const uid = `av-${Math.random().toString(36).slice(2, 9)}`
       src="@/assets/logo_mono.svg"
       alt="Generic Avatar"
     >
+    <Icon v-if="masked" name="mode-mask" class="disguise" />
   </div>
 </template>
 
 <style scoped>
+.disguise {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-9deg);
+  pointer-events: none;
+}
+
 .avatar-frame {
+  position: relative;
   display: inline-flex;
   height: 100%;
   aspect-ratio: 1;

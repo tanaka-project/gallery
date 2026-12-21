@@ -29,6 +29,7 @@ declare module 'vue' {
     BetaBadge: typeof import('./src/components/betaBadge.vue')['default']
     BoardSelect: typeof import('./src/components/boardSelect.vue')['default']
     BoardSettings: typeof import('./src/components/boardSettings.vue')['default']
+    BrowsingStatus: typeof import('./src/components/browsingStatus.vue')['default']
     CommandPalette: typeof import('./src/components/commandPalette.vue')['default']
     CommentComposer: typeof import('./src/components/commentComposer.vue')['default']
     CommentItem: typeof import('./src/components/commentItem.vue')['default']
