@@ -1,4 +1,4 @@
-import { BoardHttpError, BoardNotFoundError } from 'zen-bridge'
+import { BoardNotFoundError } from 'zen-bridge'
 import { boardLabel, ensureBoard, needsSignInToRead, postLink, type BoardFamily } from '@/modules/boards'
 import { thumbnail } from '@/modules/preferences'
 import type { Lane } from '@/modules/boardGate'
@@ -278,7 +278,7 @@ export async function fetchPosts(items: AlbumItem[], lane: Lane = 'foreground', 
         for (const postId of batch) if (!seen.has(postId)) settle(postId, null)
         return { found: matched.map((post) => [keyOf(post.id), post] as const), gone: batch.filter((postId) => !seen.has(postId)).map(keyOf) }
       } catch (error) {
-        if (error instanceof BoardNotFoundError || (error instanceof BoardHttpError && error.status === 404)) {
+        if (error instanceof BoardNotFoundError) {
           for (const postId of batch) settle(postId, null)
           return { found: [], gone: batch.map(keyOf) }
         }
