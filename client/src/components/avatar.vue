@@ -211,7 +211,7 @@ const uid = `av-${Math.random().toString(36).slice(2, 9)}`
     >
     <Transition name="disguise">
       <span v-if="masked" class="disguise" aria-hidden="true">
-        <NakataView v-if="fitted" :result="fitted" mode="Perspective" />
+        <NakataView v-if="fitted" :result="fitted" mode="Tailored" />
         <Icon v-else name="mode-disguise" class="fallback" />
       </span>
     </Transition>

@@ -307,7 +307,7 @@ session and CSRF protected preview sends only the 256px JPEG to Nakata.
 The browser shows that same JPEG, including when the board uses a different
 sample. Only Snap & save can change the account avatar.
 
-Check Image, Points, Flat and Depth on one crop without another request.
+Check Image, Points, Phantom and Tailored on one crop without another request.
 The model produces 28 points, including six landmarks per eye. Coral centres
 are their means. Flat maps two anchors to the centres. Depth uses the ratio
 of eyelid spans projected along the eye axis to estimate perspective, with a
@@ -316,7 +316,12 @@ heuristic, not measured 3D pose. If the detector rejects the crop, show the
 default mask and keep any diagnostic points.
 
 In dev mode, Inspect in Kitchen passes the crop in memory to /kitchen/nakata.
-Compare both versions with the same eye corrections, drag the rings or nudge
+Compare Tailored with Phantom, Flat or Depth. Phantom uses Depth projection
+with taller, less tilted openings. Tailored is the default for fitted avatars.
+It maps each lid back into mask coordinates and independently expands the
+opening up, down, inward and outward within limits. Check a wink and weak
+landmarks retain the minimum opening (80% of Phantom height) on that side at 36px.
+Apply the same eye corrections to both masks, drag the rings or nudge
 by one source pixel with arrow keys. The 36px delta is relative to the model.
 Clear crop or leave the page to discard the inspection. Accept eyes,
 Save correction and Save as unsuitable explicitly write a local annotation

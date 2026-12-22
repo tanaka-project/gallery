@@ -62,7 +62,8 @@ const adjusted = ref<Eyes>()
 const selected = ref(0)
 const skew = computed(() => inspection.value ? perspective(inspection.value) : 0)
 const guides = ref(false)
-const panes = ['Points', 'Flat', 'Perspective'] as const
+const compare = ref<'Perspective' | 'Flat' | 'Phantom'>('Phantom')
+const panes = computed(() => ['Points', compare.value, 'Tailored'] as const)
 const anchors = computed(() => adjusted.value ?? inspection.value?.eyes)
 const change = computed(() => {
   const original = inspection.value?.eyes
@@ -123,10 +124,11 @@ onUnmounted(clear)
         <button v-if="!anchors" class="button button-m" @click="adjusted = [[.32,.45],[.68,.45]]">Place eyes</button>
         <button class="button button-m button-quiet" @click="clear">Clear crop</button>
       </div>
+      <PreferenceChoice v-model="compare" label="Compare with Tailored" :labels="{ Perspective: 'Depth' }" :options="['Flat', 'Perspective', 'Phantom']" />
       <section class="panes">
         <figure v-for="mode in panes" :key="mode">
           <figcaption class="row">
-            <strong>{{ mode }}</strong>
+            <strong>{{ mode === 'Perspective' ? 'Depth' : mode }}</strong>
             <span v-if="mode !== 'Points'" class="mini"><NakataView :result="inspection" :mode="mode" :adjusted="adjusted" /></span>
           </figcaption>
           <div class="frame" :class="{ round: mode !== 'Points' }">

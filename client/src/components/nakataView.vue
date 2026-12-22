@@ -7,9 +7,10 @@ const props = defineProps<{ result: Preview; mode: Mode; adjusted?: Eyes; guides
 const frame = ref<HTMLElement>()
 const { width } = useElementSize(frame)
 const eyes = computed(() => props.adjusted ?? (props.result.reason ? undefined : props.result.eyes))
+const showMask = computed(() => props.mode !== 'Points' && props.mode !== 'Image')
 const paths = computed(() => {
-  if (!eyes.value || !width.value || (props.mode !== 'Flat' && props.mode !== 'Perspective')) return
-  return maskPaths(eyes.value, props.mode === 'Perspective' ? perspective(props.result) : 0, width.value)
+  if (!eyes.value || !width.value || !showMask.value) return
+  return maskPaths(eyes.value, props.mode === 'Flat' ? 0 : perspective(props.result), width.value, props.mode, props.result)
 })
 </script>
 
@@ -22,7 +23,7 @@ const paths = computed(() => {
       <path :d="paths.outline" fill="none" stroke="#fff9f2" :stroke-width="paths.stroke" />
       <path :d="paths.star" fill="#ffb571" stroke="#141626" :stroke-width="paths.stroke * .46" />
     </svg>
-    <Icon v-else-if="!eyes && (mode === 'Flat' || mode === 'Perspective')" name="mode-disguise" style="transform: rotate(-9deg)" />
+    <Icon v-else-if="!eyes && showMask" name="mode-disguise" style="transform: rotate(-9deg)" />
     <svg v-if="mode === 'Points' || guides" viewBox="0 0 256 256" aria-hidden="true">
       <g fill="none" stroke-width="1.25">
         <rect v-for="([x,y,u,v], i) in result.faces" :key="i" :x="256*x" :y="256*y" :width="256*(u-x)" :height="256*(v-y)" :stroke="i === 0 && result.crop ? 'hsl(var(--lux))' : 'white'" :stroke-dasharray="i === 0 && result.crop ? undefined : '2 3'" />

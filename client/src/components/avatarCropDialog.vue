@@ -552,7 +552,7 @@ function onStageKeydown(event: KeyboardEvent) {
 }
 
 const nakata = import.meta.env.DEV && import.meta.env.VITE_NAKATA === '1'
-const maskMode = ref<Mode>('Perspective')
+const maskMode = ref<Mode>('Tailored')
 const mask = ref<Preview>()
 const testing = ref(false)
 let revision = 0
@@ -876,7 +876,7 @@ onBeforeUnmount(() => {
 
       <!-- Glowing ZoomDial-inspired logarithmic optical scale -->
       <div class="crop-controls">
-        <PreferenceChoice v-if="mask" v-model="maskMode" label="Mask preview" :labels="{ Perspective: 'Depth' }" :options="['Image', 'Points', 'Flat', 'Perspective']" />
+        <PreferenceChoice v-if="mask" v-model="maskMode" label="Mask preview" :options="['Image', 'Points', 'Phantom', 'Tailored']" />
         <div v-else class="lens-bar">
           <button
             type="button"
