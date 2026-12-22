@@ -360,7 +360,10 @@ a fit for the current avatar URL. Go checks the signed-in owner and token
 before sending the saved JPEG to the configured private Nakata service.
 No board credentials, account identifiers or original URLs are forwarded.
 The client shares one in-flight request and successful result per avatar
-in tab memory. Guests, offline devices, unavailable services, unsupported
+in tab memory. Wait for the fit before starting the entrance animation.
+A failure or four-second timeout selects the fixed mask for that entrance.
+Check a delayed response never swaps an already visible mask and toggling
+off while waiting prevents a late entrance. Guests, offline devices, unavailable services, unsupported
 crops and failed requests retain the fixed mask. The overlay never changes
 the stored profile image. Test avatar changes, offline fallback, switching
 accounts, and Private session on/off in both mobile and desktop chrome.
