@@ -307,7 +307,7 @@ session and CSRF protected preview sends only the 256px JPEG to Nakata.
 The browser shows that same JPEG, including when the board uses a different
 sample. Only Snap & save can change the account avatar.
 
-Check Image, Points, Phantom and Tailored on one crop without another request.
+Check Image, Points, Tailored and Pose on one crop without another request.
 The model produces 28 points, including six landmarks per eye. Coral centres
 are their means. Flat maps two anchors to the centres. Depth uses the ratio
 of eyelid spans projected along the eye axis to estimate perspective, with a
@@ -316,7 +316,16 @@ heuristic, not measured 3D pose. If the detector rejects the crop, show the
 default mask and keep any diagnostic points.
 
 In dev mode, Inspect in Kitchen passes the crop in memory to /kitchen/nakata.
-Compare Tailored with Phantom, Flat or Depth. Phantom uses Depth projection
+Compare Pose with Tailored, Phantom, Flat or Depth. Pose is a preview-only
+variant of Tailored. In the eye frame, blend jaw asymmetry, nose offset,
+brow widths and open-eye widths for yaw. For pitch, combine jaw height
+with nose, mouth and brow heights relative to the chin. Neutral ratios
+approximate local anime sample medians. These are projection coefficients,
+not angles. Require two usable signals per axis, cap yaw at ±0.12 and pitch
+at ±0.09, and undo both before fitting lids. Check tilted winks, forward
+faces and opposing turns at 36px. A wink should drop the eye-width cue.
+
+ Phantom uses Depth projection
 with taller, less tilted openings. Tailored is the default for fitted avatars.
 It maps each lid back into mask coordinates and independently expands the
 opening up, down, inward and outward within limits. Check a wink and weak

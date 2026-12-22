@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { perspective, projection, maskPaths, phantomContours } from '../src/modules/nakata.ts'
+import { headPose, perspective, projection, maskPaths, phantomContours } from '../src/modules/nakata.ts'
 
 const eyes = [[.24,.49],[.64,.33]]
 
@@ -59,5 +59,53 @@ test('Tailored keeps a tilted wink at minimum size and expands only the open eye
     })
     peaks[18] = .2
     assert.deepEqual(phantomContours({ eyes, points, peaks },k),base)
+  }
+})
+
+test('Pose isolates a tilted wink, respects roll and drops unsupported axes', () => {
+  const points = Array(28).fill([.5,.5])
+  const peaks = Array(28).fill(1)
+  const result = { eyes: [[0,0],[1,0]], points, peaks }
+  points[0] = [-.8,-.2]
+  points[4] = [1.4,-.2]
+  points[2] = [.5,1]
+  points[23] = [.7,.45]
+  points.fill([.5,-.54],5,11)
+  points.fill([.5,.66],24,28)
+  for (let i=0;i<6;i++) {
+    points[11+i] = [i*.15-.375,i*.08]
+    points[17+i] = [1+(i%3-1)*.15,i<3 ? -.2 : .2]
+  }
+  const pose = headPose(result)
+  assert.ok(pose.yaw > 0 && pose.pitch > 0)
+  peaks[11] = 0
+  assert.deepEqual(headPose(result),pose)
+  const rotate = ([x,y]) => [-y,x]
+  assert.deepEqual(headPose({eyes:result.eyes.map(rotate),points:points.map(rotate),peaks}),pose)
+  peaks.fill(0)
+  peaks[23] = 1
+  assert.deepEqual(headPose(result),{ yaw:0, pitch:0 })
+})
+
+test('combined projection preserves both anchors and recovers the same lid geometry', () => {
+  function contours(k,pitch) {
+    const project = projection(eyes,k,pitch)
+    const points = Array(28).fill([0,0])
+    for (const i of [0,1]) {
+      const centre = i ? 16.5 : 7.5
+      const [x,y] = project([centre,12.25])
+      assert.ok(Math.hypot(x/24-eyes[i][0],y/24-eyes[i][1]) < 1e-8)
+      for (let j=0;j<6;j++) {
+        points[11+6*i+j] = project([centre+(j%3-1)*2.7,12.25+(j<3 ? -2 : 2)]).map(n=>n/24)
+      }
+    }
+    return phantomContours({eyes,points,peaks:Array(28).fill(1)},k,pitch)
+  }
+  const base = contours(0,0)
+  for (const k of [-.12,.12]) for (const pitch of [-.09,.09]) {
+    const shape = contours(k,pitch)
+    for (const key of ['rim','left','right']) {
+      shape[key].flat().forEach((n,i) => assert.ok(Math.abs(n-base[key].flat()[i]) < 1e-7))
+    }
   }
 })

@@ -9,7 +9,7 @@ meta:
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { inspection, perspective, type Eyes, type Point } from '@/modules/nakata'
+import { inspection, headPose, perspective, type Eyes, type Point } from '@/modules/nakata'
 
 const auth = useAuthStore()
 const local = import.meta.env.DEV && import.meta.env.VITE_NAKATA === '1'
@@ -60,10 +60,11 @@ async function annotate(reject: boolean) {
 
 const adjusted = ref<Eyes>()
 const selected = ref(0)
+const pose = computed(() => inspection.value && headPose(inspection.value))
 const skew = computed(() => inspection.value ? perspective(inspection.value) : 0)
 const guides = ref(false)
-const compare = ref<'Perspective' | 'Flat' | 'Phantom'>('Phantom')
-const panes = computed(() => ['Points', compare.value, 'Tailored'] as const)
+const compare = ref<'Perspective' | 'Flat' | 'Phantom' | 'Tailored'>('Tailored')
+const panes = computed(() => ['Points', compare.value, 'Pose'] as const)
 const anchors = computed(() => adjusted.value ?? inspection.value?.eyes)
 const change = computed(() => {
   const original = inspection.value?.eyes
@@ -124,7 +125,7 @@ onUnmounted(clear)
         <button v-if="!anchors" class="button button-m" @click="adjusted = [[.32,.45],[.68,.45]]">Place eyes</button>
         <button class="button button-m button-quiet" @click="clear">Clear crop</button>
       </div>
-      <PreferenceChoice v-model="compare" label="Compare with Tailored" :labels="{ Perspective: 'Depth' }" :options="['Flat', 'Perspective', 'Phantom']" />
+      <PreferenceChoice v-model="compare" label="Compare with Pose" :labels="{ Perspective: 'Depth' }" :options="['Flat', 'Perspective', 'Phantom', 'Tailored']" />
       <section class="panes">
         <figure v-for="mode in panes" :key="mode">
           <figcaption class="row">
@@ -143,8 +144,8 @@ onUnmounted(clear)
       <p>Drag the eye rings or use arrow keys to compare both masks. Unsaved changes disappear when you leave.</p>
       <p v-if="change">Correction at 36 px · {{ change }}</p>
       <p class="page-subtitle">Coral centres · Mint eyelids · Amber points below 0.5 · Amber selected face · Dotted candidates · Dashed mint crop</p>
-      <p v-if="!skew" class="page-subtitle">No reliable width difference. Both previews use the same transform.</p>
-      <p v-else class="page-subtitle">Perspective factor {{ skew.toFixed(3) }}</p>
+      <p v-if="pose" class="page-subtitle">Pose · yaw {{ pose.yaw.toFixed(3) }} · pitch {{ pose.pitch.toFixed(3) }}</p>
+      <p v-if="compare !== 'Flat'" class="page-subtitle">{{ compare }} · yaw {{ skew.toFixed(3) }}</p>
       <section class="labels">
         <p class="page-subtitle">Saving keeps this crop, the prediction and your label in Nakata’s local dataset. Your avatar stays unchanged.</p>
         <div class="row options">

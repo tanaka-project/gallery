@@ -2,7 +2,7 @@ import { shallowRef } from 'vue'
 
 export type Point = [number, number]
 export type Eyes = [Point, Point]
-export type Mode = 'Image' | 'Points' | 'Flat' | 'Perspective' | 'Phantom' | 'Tailored'
+export type Mode = 'Image' | 'Points' | 'Flat' | 'Perspective' | 'Phantom' | 'Tailored' | 'Pose'
 export interface Preview {
   image?: string
   model: string
@@ -37,15 +37,82 @@ export function perspective(result: Preview) {
   return Math.max(-.12, Math.min(.12, .8 * (ratio - 1) / (ratio + 1)))
 }
 
+// Measure across the lid so a tilted wink stays at baseline.
+function lidSize(lids: Point[]) {
+  const xs = lids.map(([x]) => x)
+  const left = lids[xs.indexOf(Math.min(...xs))]
+  const right = lids[xs.indexOf(Math.max(...xs))]
+  const width = right[0]-left[0]
+  const slope = width > 0 ? (right[1]-left[1])/width : 0
+  const heights = lids.map(([x,y]) => y-slope*(x-left[0]))
+  return { width, height: Math.max(...heights)-Math.min(...heights) }
+}
+
+// Dimensionless perspective coefficients in a roll-corrected eye frame.
+// Limit each cue before blending so a stylised nose cannot dominate.
+export function headPose({ points, peaks, eyes, reason }: Preview) {
+  const flat = { yaw: 0, pitch: 0 }
+  if (!eyes || reason || !points || !peaks || points.length < 28 || peaks.length < 28) return flat
+  const [[x,y],[u,v]] = eyes
+  const dx = u-x, dy = v-y
+  const d = dx*dx+dy*dy
+  if (d < 1e-8) return flat
+  const p = points.map(([a,b]) => ({
+    x: ((a-x)*dx+(b-y)*dy)/d-.5,
+    y: ((b-y)*dx-(a-x)*dy)/d
+  }))
+  const reliable = (...ids: number[]) => ids.every(i => peaks[i] >= .35)
+  const clamp = (n: number) => Math.max(-1,Math.min(1,n))
+  const yaw: number[] = [], pitch: number[] = []
+  if (reliable(0,4)) {
+    yaw.push(clamp(-(p[0].x+p[4].x)*2))
+    pitch.push(clamp((-(p[0].y+p[4].y)/2-.025)*6))
+  }
+  if (reliable(1,3)) yaw.push(clamp(-(p[1].x+p[3].x)*2))
+  if (reliable(23)) yaw.push(clamp(p[23].x*5))
+  if (reliable(2) && p[2].y > .45) {
+    const chin = p[2]
+    // Relative heights reduce sensitivity to different face proportions.
+    if (reliable(23)) pitch.push(clamp((p[23].y/chin.y-.31)*7))
+    if (reliable(24,25,26,27)) {
+      const mouth = p.slice(24,28).reduce((s,q) => s+q.y/4,0)
+      pitch.push(clamp((mouth/chin.y-.66)*7))
+    }
+    if (reliable(5,6,7,8,9,10)) {
+      const brow = p.slice(5,11).reduce((s,q) => s-q.y/6,0)
+      pitch.push(clamp((brow/chin.y-.54)*3))
+    }
+  }
+  const browWidth = (i: number) => {
+    const xs = p.slice(i,i+3).map(q => q.x)
+    return Math.max(...xs)-Math.min(...xs)
+  }
+  if (reliable(5,6,7,8,9,10)) yaw.push(clamp((browWidth(5)-browWidth(8))*5))
+  const openWidth = (i: number) => {
+    const { width, height } = lidSize(p.slice(i,i+6).map(q => [q.x,q.y]))
+    return width > .15 && height > .14 && height > .35*width &&
+      reliable(i,i+1,i+2,i+3,i+4,i+5) ? width : 0
+  }
+  const leftWidth = openWidth(11), rightWidth = openWidth(17)
+  if (leftWidth && rightWidth) yaw.push(clamp((leftWidth-rightWidth)*5))
+  // Require corroboration and fade small disagreements around neutral.
+  function blend(cues: number[], limit: number) {
+    if (cues.length < 2) return 0
+    const mean = cues.reduce((s,n) => s+n,0)/cues.length
+    return limit*Math.sign(mean)*Math.max(0,Math.abs(mean)-.1)/.9
+  }
+  return { yaw: blend(yaw,.12), pitch: blend(pitch,.09) }
+}
+
 // Project the silhouette before stroking it. CSS perspective would also
 // foreshorten the rim and rasterize the entire icon at thumbnail resolution.
-export function projection([[x,y],[u,v]]: Eyes, k: number) {
+export function projection([[x,y],[u,v]]: Eyes, k: number, pitch = 0) {
   const dx = (u-x)*12
   const dy = (v-y)*12
   return ([px,py]: Point): Point => {
     const t = (px-12)/4.5
     const h = (py-12.25)/4.5
-    const w = 1 + k*t
+    const w = 1 + k*t + pitch*h
     return [
       (x+u)*12 + ((t+k)*dx - h*dy)/w,
       (y+v)*12 + ((t+k)*dy + h*dx)/w
@@ -92,7 +159,7 @@ const windowShape = contour([3.95,10.6],
 // Undo the perspective and roll before measuring the lids. Otherwise the
 // nearer eye would be enlarged twice. Measure against the model's centres
 // so dragging a correction moves the mask without changing its shape.
-function localPoint([x,y]: Point, [[a,b],[c,d]]: Eyes, k: number): Point {
+function localPoint([x,y]: Point, [[a,b],[c,d]]: Eyes, k: number, pitch = 0): Point {
   const dx = (c-a)/2
   const dy = (d-b)/2
   const length2 = dx*dx + dy*dy
@@ -100,29 +167,29 @@ function localPoint([x,y]: Point, [[a,b],[c,d]]: Eyes, k: number): Point {
   const v = y-(b+d)/2
   const t = (u*dx+v*dy)/length2
   const h = (v*dx-u*dy)/length2
-  return [12+4.5*(t-k)/(1-k*t), 12.25+4.5*h*(1-k*k)/(1-k*t)]
+  const depth = 1-k*t-pitch*h
+  if (depth < .25) return [NaN,NaN]
+  return [12+4.5*(t-k+k*pitch*h)/depth, 12.25+4.5*h*(1-k*k)/depth]
 }
 
 // Tailored starts 20% shorter. Larger eyes recover the full Phantom
 // opening before the surrounding rim needs to grow.
 const minimum = windowShape.map(([x,y]): Point => [x,12.25+(y-12.25)*.8])
 
-function fitWing(result: Preview | undefined, index: number, k: number) {
+function fitWing(result: Preview | undefined, index: number, k: number, pitch: number) {
   const first = 11 + 6*index
   const { points, peaks, eyes } = result ?? {}
   if (!eyes || !points || !peaks || points.length < first+6 || peaks.length < first+6 || result?.reason ||
       Math.min(...peaks.slice(first,first+6)) < .35) return { wing, hole: minimum }
   const lids = points.slice(first,first+6).map(point => {
-    const local = localPoint(point,eyes,k)
+    const local = localPoint(point,eyes,k,pitch)
     return index ? mirror(local) : local
   })
+  if (lids.some(([x,y]) => !Number.isFinite(x+y))) return { wing, hole: minimum }
   const xs = lids.map(([x]) => x)
   const ys = lids.map(([,y]) => y)
-  // Measure thickness across the lid so a tilted wink stays at baseline.
-  const span = Math.max(...xs)-Math.min(...xs)
-  const slope = span > 0 ? (ys[xs.indexOf(Math.max(...xs))]-ys[xs.indexOf(Math.min(...xs))])/span : 0
-  const heights = lids.map(([x,y]) => y-slope*(x-7.5))
-  if (span < 1 || Math.max(...heights)-Math.min(...heights) < 1.15) return { wing, hole: minimum }
+  const { width, height } = lidSize(lids)
+  if (width < 1 || height < 1.15) return { wing, hole: minimum }
   const extra = (value: number, limit: number) => Math.min(limit, Math.max(0,value))
   const top = extra(12.25-Math.min(...ys)-1.15, 1.7)-.5
   const bottom = extra(Math.max(...ys)-12.25-1.1, 1.65)-.5
@@ -140,10 +207,10 @@ function fitWing(result: Preview | undefined, index: number, k: number) {
   return { wing: edge, hole }
 }
 
-export function phantomContours(result?: Preview, k = 0) {
+export function phantomContours(result?: Preview, k = 0, pitch = 0) {
   if (!result) return { rim: [...wing, ...wing.map(mirror).reverse()], left: windowShape, right: windowShape.map(mirror) }
-  const l = fitWing(result,0,k)
-  const r = fitWing(result,1,k)
+  const l = fitWing(result,0,k,pitch)
+  const r = fitWing(result,1,k,pitch)
   return {
     rim: [...l.wing, ...r.wing.map(mirror).reverse()],
     left: l.hole, right: r.hole.map(mirror)
@@ -151,9 +218,10 @@ export function phantomContours(result?: Preview, k = 0) {
 }
 
 export function maskPaths(eyes: Eyes, k: number, width: number, mode: Mode = 'Flat', result?: Preview) {
-  const shape = mode === 'Tailored' ? phantomContours(result,k)
+  const pose = mode === 'Pose' && result ? headPose(result) : { yaw: k, pitch: 0 }
+  const shape = mode === 'Tailored' || mode === 'Pose' ? phantomContours(result,pose.yaw,pose.pitch)
     : mode === 'Phantom' ? phantomContours() : { rim, left, right }
-  const project = projection(eyes,k)
+  const project = projection(eyes,pose.yaw,pose.pitch)
   const path = (points: Point[]) => 'M' + points.map(p => project(p).map(n => n.toFixed(3)).join(',')).join('L') + 'Z'
   const outline = path(shape.rim)
   const scale = Math.hypot(eyes[1][0]-eyes[0][0], eyes[1][1]-eyes[0][1])*24/9
