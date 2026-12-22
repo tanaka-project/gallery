@@ -354,7 +354,10 @@ function cancel(event: Event) {
             <span v-if="row.keys?.length" class="palette-keys">
               <template v-for="(key, keyIndex) in row.keys" :key="key">
                 <span v-if="keyIndex" class="palette-or">or</span>
-                <kbd v-for="cap in keyCaps(key)" :key="cap">{{ cap }}</kbd>
+                <template v-for="(stroke, step) in key.split(' ')" :key="step">
+                  <span v-if="step" class="palette-then" aria-hidden="true">›</span>
+                  <kbd v-for="(cap, capIndex) in keyCaps(stroke)" :key="`${capIndex}-${cap}`">{{ cap }}</kbd>
+                </template>
               </template>
             </span>
           </div>
@@ -445,10 +448,13 @@ function cancel(event: Event) {
   margin-inline-start: auto;
   flex: none;
 }
-.palette-or {
-  margin-inline: 0.2rem;
+.palette-or,
+.palette-then {
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
+}
+.palette-or {
+  margin-inline: 0.2rem;
 }
 .palette-empty {
   margin: 1rem;
