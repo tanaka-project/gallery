@@ -165,6 +165,14 @@ func main() {
 		log.Fatal(err)
 	}
 	defer app.Close()
+	if len(os.Args) > 1 && os.Args[1] == "nakata:backfill-avatars" {
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer cancel()
+		if err := newNakata(env).runBackfill(app.Context(ctx), os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) > 1 {
 		if err := app.Run(context.Background()); err != nil {
 			log.Fatal(err)
@@ -189,8 +197,8 @@ func main() {
 	configureWebhookSiteBase(env)
 	configureUmamiProxy(env)
 	server := &http.Server{
-		Addr:    addr,
-		Handler: captureServerErrors(siteHandler(app, trustedHosts(env), assets, cardSite{context: app.Context, base: webhookSiteBase})),
+		Addr:              addr,
+		Handler:           captureServerErrors(siteHandler(app, trustedHosts(env), assets, cardSite{context: app.Context, base: webhookSiteBase})),
 		ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second,
 	}
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

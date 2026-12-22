@@ -3,15 +3,19 @@ import { shallowRef } from 'vue'
 export type Point = [number, number]
 export type Eyes = [Point, Point]
 export type Mode = 'Image' | 'Points' | 'Flat' | 'Perspective' | 'Phantom' | 'Tailored' | 'Pose'
-export interface Preview {
+export interface MaskData {
   image?: string
   model: string
-  faces: [number, number, number, number, number][]
+  faces?: [number, number, number, number, number][]
   crop?: [number, number, number, number]
   points?: Point[]
   peaks?: number[]
   eyes?: Eyes
   reason?: string
+}
+
+export interface Preview extends MaskData {
+  faces: [number, number, number, number, number][]
   ms: number
 }
 
@@ -21,7 +25,7 @@ export const inspection = shallowRef<Preview>()
 // In the local eye frame the cutout centres are at x = ±1. The projective
 // map (x+k)/(1+kx) fixes both anchors. Its derivatives at them give a width
 // ratio of ((1+k)/(1-k))². Damp noisy estimates and keep the pole off the SVG.
-export function perspective(result: Preview) {
+export function perspective(result: MaskData) {
   const { points, eyes, peaks } = result
   if (!points || !eyes || !peaks || result.reason) return 0
   const dx = eyes[1][0] - eyes[0][0]
@@ -50,7 +54,7 @@ function lidSize(lids: Point[]) {
 
 // Dimensionless perspective coefficients in a roll-corrected eye frame.
 // Limit each cue before blending so a stylised nose cannot dominate.
-export function headPose({ points, peaks, eyes, reason }: Preview) {
+export function headPose({ points, peaks, eyes, reason }: MaskData) {
   const flat = { yaw: 0, pitch: 0 }
   if (!eyes || reason || !points || !peaks || points.length < 28 || peaks.length < 28) return flat
   const [[x,y],[u,v]] = eyes
@@ -176,7 +180,7 @@ function localPoint([x,y]: Point, [[a,b],[c,d]]: Eyes, k: number, pitch = 0): Po
 // opening before the surrounding rim needs to grow.
 const minimum = windowShape.map(([x,y]): Point => [x,12.25+(y-12.25)*.8])
 
-function fitWing(result: Preview | undefined, index: number, k: number, pitch: number) {
+function fitWing(result: MaskData | undefined, index: number, k: number, pitch: number) {
   const first = 11 + 6*index
   const { points, peaks, eyes } = result ?? {}
   if (!eyes || !points || !peaks || points.length < first+6 || peaks.length < first+6 || result?.reason ||
@@ -207,7 +211,7 @@ function fitWing(result: Preview | undefined, index: number, k: number, pitch: n
   return { wing: edge, hole }
 }
 
-export function phantomContours(result?: Preview, k = 0, pitch = 0) {
+export function phantomContours(result?: MaskData, k = 0, pitch = 0) {
   if (!result) return { rim: [...wing, ...wing.map(mirror).reverse()], left: windowShape, right: windowShape.map(mirror) }
   const l = fitWing(result,0,k,pitch)
   const r = fitWing(result,1,k,pitch)
@@ -217,7 +221,7 @@ export function phantomContours(result?: Preview, k = 0, pitch = 0) {
   }
 }
 
-export function maskPaths(eyes: Eyes, k: number, width: number, mode: Mode = 'Flat', result?: Preview) {
+export function maskPaths(eyes: Eyes, k: number, width: number, mode: Mode = 'Flat', result?: MaskData) {
   const pose = mode === 'Pose' && result ? headPose(result) : { yaw: k, pitch: 0 }
   const shape = mode === 'Tailored' || mode === 'Pose' ? phantomContours(result,pose.yaw,pose.pitch)
     : mode === 'Phantom' ? phantomContours() : { rim, left, right }

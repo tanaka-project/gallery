@@ -15,7 +15,6 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
-	"go.laravel.com/db"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -37,11 +36,10 @@ func newNakata(env *config.Env) *nakata {
 }
 
 func (n *nakata) register(accounts *routing.Router) {
-	accounts.Middleware(middleware.ThrottlePerMinute(30).WithBucket("avatar-fit")).Post("/avatar/fit", n.fit)
 	if n == nil || !n.dev {
 		return
 	}
-	accounts.Middleware(middleware.ThrottlePerMinute(30).WithBucket("nakata-preview")).Post("/avatar/preview", func(r *web.Request) *web.Response { return processAvatar(r, n) })
+	accounts.Middleware(middleware.ThrottlePerMinute(30).WithBucket("nakata-preview")).Post("/avatar/preview", func(r *web.Request) *web.Response { return processAvatar(r, n, true) })
 	accounts.Get("/nakata/status", n.status)
 	accounts.Middleware(middleware.ThrottlePerMinute(15).WithBucket("nakata-label")).Post("/nakata/annotations", n.annotate)
 }
@@ -101,44 +99,6 @@ func (n *nakata) preview(r *web.Request, cropped []byte) *web.Response {
 		return problem(503, "Nakata couldn’t run. Check the local Nakata service.")
 	}
 	result.Image = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(cropped)
-	return web.JSON(result).WithHeader("Cache-Control", "no-store")
-}
-
-// Only an owner's existing avatar can be sent for fitting. Never re-fetch a
-// board image or change the profile. A missing service uses the original mask.
-func (n *nakata) fit(r *web.Request) *web.Response {
-	user := auth.User[User](r.Context())
-	if user == nil {
-		return loginRequired()
-	}
-	fallback := func() *web.Response {
-		return web.JSON(map[string]bool{"fitted": false}).WithHeader("Cache-Control", "no-store")
-	}
-	if n == nil {
-		return fallback()
-	}
-	var input struct {
-		URL string `json:"url"`
-	}
-	r.Body = http.MaxBytesReader(nil, r.Body, 1024)
-	if r.JSONInto(&input) != nil {
-		return problem(400, "Invalid avatar.")
-	}
-	token := strings.TrimPrefix(input.URL, "/tanaka-api/avatars/")
-	if !validAvatarToken(token) {
-		return fallback()
-	}
-	row, err := db.SelectOne[avatarBlobRow](r.Context(), "select content_type, data from user_avatars where user_id = ? and token = ?", user.ID, token)
-	if err != nil {
-		return fallback()
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-	defer cancel()
-	result, err := n.landmarks(ctx, row.Data)
-	if err != nil || result.Reason != "" {
-		return fallback()
-	}
-	result.Image = ""
 	return web.JSON(result).WithHeader("Cache-Control", "no-store")
 }
 

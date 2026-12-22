@@ -4,9 +4,13 @@ import { lockVault, unlockVault } from '@/modules/vault'
 import { dbDelete, dbGet, dbPut, stores } from '@/modules/offlineDb'
 import { offlineStatus } from '@/modules/offlineStatus'
 import { withConfirmation } from '@/modules/confirmIdentity'
+import type { Eyes, Point } from '@/modules/nakata'
 import type { Credentials } from '@/types/common'
 
 export interface UserAvatar {
+  geometry?: { status: 'unsupported'; model: string }
+    | { status: 'fitted'; model: string; eyes: Eyes; points: Point[]; peaks: number[] }
+    | null
   url: string
   board: string
   postId: number
@@ -41,9 +45,8 @@ const accountPath = '/account'
 const identityKey = 'identity'
 let loadingSession: Promise<void> | undefined
 
-// Only the id and name are kept on this device, so the account can be shown
-// offline. The session and CSRF token are never stored; they are read again
-// when the server answers.
+// Cache the id, name and avatar metadata (including geometry) for offline
+// navigation. The session and CSRF token are read afresh from the server.
 async function saveIdentity(user: User | null) {
   if (!user) return dbDelete(stores.settings, identityKey).catch(() => {})
   await dbPut(stores.settings, { key: identityKey, id: user.id, name: user.name, avatar: user.avatar ?? null }).catch(() => {})

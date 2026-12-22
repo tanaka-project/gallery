@@ -96,6 +96,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_19_000024_webhooks", Run: createWebhooks},
 	{Name: "2026_12_19_000025_user_avatars", Run: createUserAvatars},
 	{Name: "2026_12_20_000026_album_cards", Run: createAlbumCards},
+	{Name: "2026_12_22_000027_avatar_geometry", Run: addAvatarGeometry},
 }
 
 type accountInput struct {

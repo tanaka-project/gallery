@@ -354,16 +354,25 @@ can leave jagged thumbnail outlines. Compare identical anchors at zero and
 both extremes of skew with a one CSS pixel minimum light rim. Checked in
 Chromium and Playwright WebKit at 28, 36, 44 and 160 px.
 
+## Saved avatar geometry
 
-When a signed-in user first displays their masked avatar, Tanaka requests
-a fit for the current avatar URL. Go checks the signed-in owner and token
-before sending the saved JPEG to the configured private Nakata service.
-No board credentials, account identifiers or original URLs are forwarded.
-The client shares one in-flight request and successful result per avatar
-in tab memory. Wait for the fit before starting the entrance animation.
-A failure or four-second timeout selects the fixed mask for that entrance.
-Check a delayed response never swaps an already visible mask and toggling
-off while waiting prevents a late entrance. Guests, offline devices, unavailable services, unsupported
-crops and failed requests retain the fixed mask. The overlay never changes
-the stored profile image. Test avatar changes, offline fallback, switching
-accounts, and Private session on/off in both mobile and desktop chrome.
+When Nakata is configured, saving an avatar sends the final 256px JPEG to
+its private landmarks endpoint with a three-second deadline. No board
+credentials, account identifiers or original URLs are forwarded. The JPEG
+and geometry are replaced in one upsert. A fitted result keeps the model
+ID, two eye centres, 28 normalized points and their heatmap peaks. A rejected
+crop stores only the model and `unsupported`. A disabled or unreachable
+worker leaves SQL NULL so saving still works and backfill can retry.
+
+Only the owner's account metadata and export include geometry. Public
+avatar URLs still serve just the JPEG. The existing IndexedDB identity
+cache keeps the geometry with the avatar URL. Private session renders Pose
+locally when both image and fit are available and uses the fixed overlay
+otherwise. Switching modes must never request inference. Check a fresh
+session, a cached identity with the API unreachable, replacement, deletion
+and a guest avatar.
+
+[Backfill](../../experiments/nakata/README.md#existing-avatars) reads saved
+JPEGs in batches of 16. Inference is sequential with no open database
+transaction. The update checks both owner and token to discard superseded
+results and leaves the JPEG, public URL and save timestamp untouched.

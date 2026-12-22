@@ -40,15 +40,17 @@ const (
 var avatarBackfillColor = color.RGBA{R: 26, G: 31, B: 45, A: 255}
 
 type userAvatarMeta struct {
-	URL      string  `json:"url"`
-	Board    string  `json:"board"`
-	PostID   int64   `json:"postId"`
-	CropX    float64 `json:"cropX"`
-	CropY    float64 `json:"cropY"`
-	CropSize float64 `json:"cropSize"`
+	Geometry json.RawMessage `json:"geometry"`
+	URL      string          `json:"url"`
+	Board    string          `json:"board"`
+	PostID   int64           `json:"postId"`
+	CropX    float64         `json:"cropX"`
+	CropY    float64         `json:"cropY"`
+	CropSize float64         `json:"cropSize"`
 }
 
 type avatarMetaRow struct {
+	Geometry string  `db:"geometry"`
 	Token    string  `db:"token"`
 	Board    string  `db:"board"`
 	PostID   int64   `db:"post_id"`
@@ -92,7 +94,7 @@ func createUserAvatars(ctx context.Context) error {
 
 func registerAvatarRoutes(route *routing.Router, vision *nakata) {
 	accounts := route.Prefix(accountPrefix).JSON()
-	accounts.Middleware(middleware.ThrottlePerMinute(15).WithBucket("avatar-set")).Put("/avatar", setAccountAvatar)
+	accounts.Middleware(middleware.ThrottlePerMinute(15).WithBucket("avatar-set")).Put("/avatar", func(r *web.Request) *web.Response { return processAvatar(r, vision, false) })
 	vision.register(accounts)
 	accounts.Delete("/avatar", deleteAccountAvatar)
 	route.Get("/tanaka-api/avatars/{token}", serveAvatar)
@@ -108,12 +110,13 @@ func avatarURL(token *string) *string {
 
 func loadUserAvatarMeta(ctx context.Context, userID int64) *userAvatarMeta {
 	row, err := db.SelectOne[avatarMetaRow](ctx,
-		"select token, board, post_id, crop_x, crop_y, crop_size from user_avatars where user_id = ?",
+		"select token, board, post_id, crop_x, crop_y, crop_size, coalesce(geometry::text, 'null') as geometry from user_avatars where user_id = ?",
 		userID)
 	if err != nil {
 		return nil
 	}
 	return &userAvatarMeta{
+		Geometry: json.RawMessage(row.Geometry),
 		URL:      "/tanaka-api/avatars/" + row.Token,
 		Board:    row.Board,
 		PostID:   row.PostID,
@@ -178,11 +181,7 @@ func deleteAccountAvatar(r *web.Request) *web.Response {
 	return currentAccount(r)
 }
 
-func setAccountAvatar(r *web.Request) *web.Response {
-	return processAvatar(r, nil)
-}
-
-func processAvatar(r *web.Request, preview *nakata) *web.Response {
+func processAvatar(r *web.Request, vision *nakata, preview bool) *web.Response {
 	user := auth.User[User](r.Context())
 	if user == nil {
 		return loginRequired()
@@ -234,8 +233,8 @@ func processAvatar(r *web.Request, preview *nakata) *web.Response {
 		return problem(http.StatusUnprocessableEntity, "Could not process that image. Pick a static JPEG or PNG post.")
 	}
 
-	if preview != nil {
-		return preview.preview(r, cropped)
+	if preview {
+		return vision.preview(r, cropped)
 	}
 
 	token, err := newAvatarToken()
@@ -243,9 +242,17 @@ func processAvatar(r *web.Request, preview *nakata) *web.Response {
 		return problem(http.StatusInternalServerError, "Could not save your profile picture.")
 	}
 
-	_, err = db.Exec(r.Context(), `
-		insert into user_avatars (user_id, token, board, post_id, crop_x, crop_y, crop_size, content_type, data, updated_at)
-		values (?, ?, ?, ?, ?, ?, ?, 'image/jpeg', ?, ?)
+	geometry := vision.geometry(r.Context(), cropped)
+	if err := saveAvatar(r.Context(), user.ID, token, board.Key, input, cropped, geometry); err != nil {
+		return problem(http.StatusInternalServerError, "Could not save your profile picture.")
+	}
+	return currentAccount(r)
+}
+
+func saveAvatar(ctx context.Context, userID int64, token, board string, input avatarSetInput, cropped []byte, geometry *avatarGeometry) error {
+	_, err := db.Exec(ctx, `
+		insert into user_avatars (user_id, token, board, post_id, crop_x, crop_y, crop_size, content_type, data, geometry, updated_at)
+		values (?, ?, ?, ?, ?, ?, ?, 'image/jpeg', ?, ?::jsonb, ?)
 		on conflict (user_id) do update set
 			token = excluded.token,
 			board = excluded.board,
@@ -255,13 +262,10 @@ func processAvatar(r *web.Request, preview *nakata) *web.Response {
 			crop_size = excluded.crop_size,
 			content_type = excluded.content_type,
 			data = excluded.data,
+			geometry = excluded.geometry,
 			updated_at = excluded.updated_at
-	`, user.ID, token, board.Key, input.PostID, input.Crop.X, input.Crop.Y, input.Crop.Size, cropped, time.Now().UTC())
-	if err != nil {
-		return problem(http.StatusInternalServerError, "Could not save your profile picture.")
-	}
-
-	return currentAccount(r)
+	`, userID, token, board, input.PostID, input.Crop.X, input.Crop.Y, input.Crop.Size, cropped, geometry.sqlValue(), time.Now().UTC())
+	return err
 }
 
 func validCrop(c avatarCropInput) bool {

@@ -22,3 +22,18 @@ for the Kitchen workflow. Production can opt in by setting NAKATA_URL to
 the private service origin and NAKATA_TOKEN to its shared secret. Keep
 NAKATA_DEV and TANAKA_NAKATA_PREVIEW unset in production. Do not expose
 Nakata to browsers.
+
+## Existing avatars
+
+After migration, run `go run . nakata:backfill-avatars` from `server/` with
+the target database and private worker configured. In a deployed container
+use the Tanaka executable in place of `go run .`. The command only fills
+missing geometry. Both successful fits and unsupported images are complete.
+Use `--refresh` to reprocess all avatars after changing models. Worker errors
+leave any existing result intact and the command exits nonzero. Repeat the
+same command to retry. The next account read picks up changes.
+
+For a separate local run while `./dev` is active, start a second worker
+with `uv run nakata serve --port 8098` from Nakata. Set the same temporary
+`NAKATA_TOKEN` in both shells and set `NAKATA_URL=http://127.0.0.1:8098`
+for the Tanaka command. The dev launcher's token is private to its children.

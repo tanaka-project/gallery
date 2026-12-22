@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
-import { maskPaths, perspective, type Eyes, type Mode, type Preview } from '@/modules/nakata'
+import { maskPaths, perspective, type Eyes, type Mode, type MaskData } from '@/modules/nakata'
 
-const props = defineProps<{ result: Preview; mode: Mode; adjusted?: Eyes; guides?: boolean }>()
+const props = defineProps<{ result: MaskData; mode: Mode; adjusted?: Eyes; guides?: boolean }>()
 const frame = ref<HTMLElement>()
 const { width } = useElementSize(frame)
 const eyes = computed(() => props.adjusted ?? (props.result.reason ? undefined : props.result.eyes))

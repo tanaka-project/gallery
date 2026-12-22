@@ -18,7 +18,7 @@ func exportAccount(r *web.Request) *web.Response {
 	row, err := db.SelectOne[struct{ Archive string }](r.Context(), `
  select json_build_object(
  'profile', json_build_object('id',u.id,'name',u.name,'email',u.email,'createdAt',u.created_at),
- 'avatar', (select row_to_json(a) from (select board,post_id,crop_x,crop_y,crop_size,content_type,encode(data,'base64') as base64 from user_avatars where user_id=u.id) a),
+ 'avatar', (select row_to_json(a) from (select board,post_id,crop_x,crop_y,crop_size,geometry,content_type,encode(data,'base64') as base64 from user_avatars where user_id=u.id) a),
  'boards', array(select row_to_json(b) from (select key,base,family,created_at from profile_boards where user_id=u.id) b),
  'connections', array(select row_to_json(c) from (select board,board_user_id,board_username,sync_favorites from board_connections where user_id=u.id) c),
  'favorites', array(select row_to_json(f) from (select board,post_id,favorited_at,favorited_precision from profile_favorites where user_id=u.id order by id) f),
