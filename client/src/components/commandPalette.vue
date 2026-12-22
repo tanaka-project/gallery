@@ -11,6 +11,8 @@ import { canonicalTag, displayTag, parseTagQuery } from '@/modules/searchQuery'
 import { focusResults } from '@/modules/galleryNavigation'
 import { devMode, devPages, setDevMode } from '@/modules/devMode'
 import { shortcut, activeIds, catalog, keyCaps, runShortcut, suspended, type ShortcutGroup } from '@/modules/shortcuts'
+import { dataSaver, privateSession } from '@/modules/browsing'
+import { sections as preferenceSections } from '@/modules/settingsNavigation'
 import { startTour, tours } from '@/modules/tours'
 
 // The command palette (ctrl/⌘+K) and, in its reference view, the shortcut
@@ -138,6 +140,29 @@ const paletteRows = computed<Row[]>(() => {
   }
   for (const entry of catalog) {
     if (entry.group !== 'Global' || entry.keyOnly || entry.id === 'palette') continue
+    if (entry.id === 'private-session') {
+      if (!auth.isLoggedIn) continue
+      rows.push({
+        id: entry.id,
+        label: privateSession.value ? 'Turn off Private session' : 'Turn on Private session',
+        group: 'Settings and help',
+        keys: entry.keys,
+        aliases: 'incognito mask privacy recents',
+        run: act(() => runShortcut(entry.id))
+      })
+      continue
+    }
+    if (entry.id === 'data-saver') {
+      rows.push({
+        id: entry.id,
+        label: dataSaver.value ? 'Turn off Data saver' : 'Turn on Data saver',
+        group: 'Settings and help',
+        keys: entry.keys,
+        aliases: 'network bandwidth saver preload offline',
+        run: act(() => runShortcut(entry.id))
+      })
+      continue
+    }
     rows.push({ id: entry.id, label: entry.label, group: 'Settings and help', keys: entry.keys, run: act(() => runShortcut(entry.id)) })
   }
   rows.push({
@@ -145,9 +170,18 @@ const paletteRows = computed<Row[]>(() => {
     run: act(() => { square.value = !square.value })
   })
   rows.push({ id: 'preferences', group: 'Settings and help', label: 'Preferences', aliases: 'settings layout', run: act(() => router.push({ name: 'profile/preference' })) })
+  for (const section of preferenceSections) {
+    const slug = section.hash.slice(1)
+    rows.push({
+      id: `preferences-${slug}`,
+      group: 'Settings and help',
+      label: section.label,
+      detail: 'Preferences',
+      aliases: `settings preferences ${slug}`,
+      run: act(() => router.push({ name: 'profile/preference', hash: section.hash }))
+    })
+  }
   rows.push({ id: 'keyboard-settings', group: 'Settings and help', label: 'Customize keyboard shortcuts', detail: 'Controls', aliases: 'settings keys', run: act(() => router.push({ name: 'profile/preference', hash: '#controls/keyboard' })) })
-  rows.push({ id: 'viewer-settings', group: 'Settings and help', label: 'Post viewer', detail: 'Preferences', aliases: 'settings layout', run: act(() => router.push({ name: 'profile/preference', hash: '#viewer' })) })
-  rows.push({ id: 'boards-settings', group: 'Settings and help', label: 'Boards and accounts', detail: 'Preferences', aliases: 'settings', run: act(() => router.push({ name: 'profile/preference', hash: '#boards' })) })
   rows.push({ id: 'about', group: 'Settings and help', label: 'About Tanaka', run: act(() => router.push({ name: 'about' })) })
   rows.push({ id: 'help', group: 'Settings and help', label: 'Help', run: act(() => router.push({ name: 'help' })) })
   for (const tour of tours) {
@@ -320,7 +354,10 @@ function cancel(event: Event) {
             <span v-if="row.keys?.length" class="palette-keys">
               <template v-for="(key, keyIndex) in row.keys" :key="key">
                 <span v-if="keyIndex" class="palette-or">or</span>
-                <kbd v-for="cap in keyCaps(key)" :key="cap">{{ cap }}</kbd>
+                <template v-for="(stroke, step) in key.split(' ')" :key="step">
+                  <span v-if="step" class="palette-then" aria-hidden="true">›</span>
+                  <kbd v-for="(cap, capIndex) in keyCaps(stroke)" :key="`${capIndex}-${cap}`">{{ cap }}</kbd>
+                </template>
               </template>
             </span>
           </div>
@@ -411,10 +448,13 @@ function cancel(event: Event) {
   margin-inline-start: auto;
   flex: none;
 }
-.palette-or {
-  margin-inline: 0.2rem;
+.palette-or,
+.palette-then {
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
+}
+.palette-or {
+  margin-inline: 0.2rem;
 }
 .palette-empty {
   margin: 1rem;

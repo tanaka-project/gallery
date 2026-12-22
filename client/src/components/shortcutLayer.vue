@@ -6,6 +6,7 @@ import { Mode, useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
 import { loadActivity, searchLabel, searchLink, type SavedSearch } from '@/modules/activity'
 import { galleryHandoff } from '@/modules/galleryNavigation'
+import { dataSaver, privateSession } from '@/modules/browsing'
 import { revealBlurred } from '@/modules/preferences'
 import {
   announce, announceFor, announcement, cancelSequence, catalog, installShortcuts, keyCaps, lastInput, paletteRequest,
@@ -95,6 +96,18 @@ useShortcuts({
   reveal: () => {
     revealBlurred.value = !revealBlurred.value
     announce(revealBlurred.value ? 'Blurred ratings shown' : 'Ratings blurred again')
+  },
+  'private-session': () => {
+    if (!auth.isLoggedIn) {
+      announce('Sign in to use Private session.')
+      return
+    }
+    privateSession.value = !privateSession.value
+    announce(privateSession.value ? 'Private session on' : 'Private session off')
+  },
+  'data-saver': () => {
+    dataSaver.value = !dataSaver.value
+    announce(dataSaver.value ? 'Data saver on' : 'Data saver off')
   },
   palette: () => { paletteRequest.value = 'palette' },
   sheet: () => { paletteRequest.value = 'sheet' },

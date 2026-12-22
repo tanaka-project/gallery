@@ -34,6 +34,8 @@ export const defaults: ShortcutEntry[] = [
   { id: 'scroll-up', keys: ['w'], label: 'Scroll up', group: 'Global', keyOnly: true },
   { id: 'scroll-down', keys: ['s'], label: 'Scroll down', group: 'Global', keyOnly: true },
   { id: 'reveal', keys: ['b'], label: 'Show or blur blurred ratings', group: 'Global' },
+  { id: 'private-session', keys: ['shift+m'], label: 'Private session', group: 'Global' },
+  { id: 'data-saver', keys: ['shift+s'], label: 'Data saver', group: 'Global' },
   { id: 'palette', keys: ['mod+k'], label: 'Command palette', group: 'Global' },
   { id: 'sheet', keys: ['?'], label: 'Keyboard shortcuts', group: 'Global' },
   { id: 'submit', keys: ['mod+Enter'], label: 'Submit the form', group: 'Global', keyOnly: true },
