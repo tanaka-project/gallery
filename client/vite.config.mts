@@ -42,7 +42,7 @@ function iconSprite(): Plugin {
   }
 }
 
-export default defineConfig(() => {
+export default defineConfig(({ command }) => {
   const bugsinkToken = process.env.BUGSINK_AUTH_TOKEN
   return {
     build: {
@@ -66,6 +66,7 @@ export default defineConfig(() => {
     plugins: [
       VueRouter({
         routeBlockLang: 'yaml',
+        exclude: command === 'build' ? ['src/pages/kitchen/nakata.vue'] : [],
         dts: false,
         // The home gallery ships in the entry chunk; other pages load on demand.
         importMode: (file) => file === join(src, 'pages', 'index.vue') ? 'sync' : 'async'

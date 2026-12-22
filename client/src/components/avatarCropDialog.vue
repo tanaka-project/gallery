@@ -551,7 +551,8 @@ function onStageKeydown(event: KeyboardEvent) {
   }
 }
 
-const nakata = import.meta.env.DEV && import.meta.env.VITE_NAKATA === '1'
+// Keep the comparison outermost so Vue can inline this boolean and drop the lab UI from builds.
+const previewEnabled = (import.meta.env.DEV && import.meta.env.VITE_NAKATA) === '1'
 const maskMode = ref<Mode>('Pose')
 const mask = ref<Preview>()
 const testing = ref(false)
@@ -561,8 +562,10 @@ function clearMask() {
   revision++
   mask.value = undefined
 }
-watch([cx, cy, zoom, () => props.open, () => props.board, () => props.postId], clearMask, { flush: 'sync' })
-onBeforeUnmount(clearMask)
+if (previewEnabled) {
+  watch([cx, cy, zoom, () => props.open, () => props.board, () => props.postId], clearMask, { flush: 'sync' })
+  onBeforeUnmount(clearMask)
+}
 
 async function tryMask() {
   if (mask.value) return clearMask()
@@ -830,7 +833,7 @@ onBeforeUnmount(() => {
           aria-hidden="true"
         >
           <g class="vf-lit vf-parallax-glow" :stroke="`url(#${sunsetId})`" :fill="`url(#${sunsetId})`">
-            <g v-if="!mask" class="vf-reticle">
+            <g v-if="!previewEnabled || !mask" class="vf-reticle">
               <circle cx="150" cy="150" r="11" />
               <path class="vf-reticle-gem" :d="diamondPath(150, 150, 2.3)" />
               <line x1="129" y1="150" x2="139" y2="150" />
@@ -848,7 +851,7 @@ onBeforeUnmount(() => {
           </g>
         </svg>
 
-        <div v-if="mask" class="mask-window" :class="{ square: maskMode === 'Points' }" aria-hidden="true">
+        <div v-if="previewEnabled && mask" class="mask-window" :class="{ square: maskMode === 'Points' }" aria-hidden="true">
           <NakataView :result="mask" :mode="maskMode" />
         </div>
 
@@ -876,7 +879,7 @@ onBeforeUnmount(() => {
 
       <!-- Glowing ZoomDial-inspired logarithmic optical scale -->
       <div class="crop-controls">
-        <PreferenceChoice v-if="mask" v-model="maskMode" label="Mask preview" :options="['Image', 'Points', 'Tailored', 'Pose']" />
+        <PreferenceChoice v-if="previewEnabled && mask" v-model="maskMode" label="Mask preview" :options="['Image', 'Points', 'Tailored', 'Pose']" />
         <div v-else class="lens-bar">
           <button
             type="button"
@@ -967,11 +970,11 @@ onBeforeUnmount(() => {
           <div class="preview-samples" aria-hidden="true">
             <span class="preview-dot preview-dot-l">
               <img v-if="loaded" :src="activeSrc" alt="" :style="previewStyle(44)">
-              <NakataView v-if="mask" :result="mask" :mode="maskMode" />
+              <NakataView v-if="previewEnabled && mask" :result="mask" :mode="maskMode" />
             </span>
             <span class="preview-dot preview-dot-m">
               <img v-if="loaded" :src="activeSrc" alt="" :style="previewStyle(28)">
-              <NakataView v-if="mask" :result="mask" :mode="maskMode" />
+              <NakataView v-if="previewEnabled && mask" :result="mask" :mode="maskMode" />
             </span>
             <span class="preview-name">{{ auth.username }}</span>
           </div>
@@ -986,14 +989,14 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <footer class="dialog-actions" :class="{ experimental: nakata }">
-        <button v-if="nakata" type="button" class="button button-quiet button-m"
+      <footer class="dialog-actions" :class="{ experimental: previewEnabled }">
+        <button v-if="previewEnabled" type="button" class="button button-quiet button-m"
           :disabled="!loaded || saving || testing" @click="tryMask">
           <Loader v-if="testing" size="1rem" />
           <Icon v-else name="mode-mask" />
           {{ testing ? 'Fitting…' : mask ? 'Hide mask' : 'Try mask' }}
         </button>
-        <div v-if="mask" class="mask-stats" role="status">
+        <div v-if="previewEnabled && mask" class="mask-stats" role="status">
           <strong>{{ mask.reason ? 'Default · ' + mask.reason : 'Fitted' }}</strong>
           <span>{{ mask.ms }} ms inference</span>
           <RouterLink v-if="devMode" to="/kitchen/nakata" @click="inspection = mask; emit('close')">Inspect in Kitchen</RouterLink>

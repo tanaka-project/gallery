@@ -14,6 +14,18 @@
 | `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | No | Sender address and name for outgoing email. |
 | `TANAKA_PUBLIC_URL` | No | Public origin used in outgoing webhook links (falls back to `APP_URL`). |
 
+## Optional avatar fitting
+
+Deploy [Nakata](https://github.com/tanaka-project/nakata/blob/master/docs/coolify.md)
+on the same private network. Set `NAKATA_URL` to its internal origin (including
+port 8000) and `NAKATA_TOKEN` to the shared runtime secret. Leave both unset
+to run Tanaka without inference. Keep `TANAKA_NAKATA_PREVIEW` unset.
+
+After the migration and a successful authenticated check of
+`/v1/capabilities` from Tanaka, run `/app/tanaka nakata:backfill-avatars` in
+its container. The command processes missing geometry from stored JPEGs.
+It can be repeated after outages. See [avatar geometry](technical/viewer.md#saved-avatar-geometry).
+
 ## Reverse proxies
 
 Behind a reverse proxy that terminates HTTPS (Coolify's Traefik/Caddy, nginx,

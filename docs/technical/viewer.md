@@ -305,7 +305,10 @@ rested, and it stopped on leaving. Touch hold not yet checked on a phone.
 launcher enables Try mask only when its local Nakata worker is ready. The
 session and CSRF protected preview sends only the 256px JPEG to Nakata.
 The browser shows that same JPEG, including when the board uses a different
-sample. Only Snap & save can change the account avatar.
+sample. Only Snap & save can change the account avatar. Production builds
+exclude the Nakata Kitchen route and preview controls. Check the generated
+JS for absence of `/avatar/preview` and `/nakata/annotations` even with
+`VITE_NAKATA=1`. Saved Pose rendering stays available in every build.
 
 Check Image, Points, Tailored and Pose on one crop without another request.
 The model produces 28 points, including six landmarks per eye. Coral centres
