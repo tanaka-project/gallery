@@ -316,8 +316,8 @@ heuristic, not measured 3D pose. If the detector rejects the crop, show the
 default mask and keep any diagnostic points.
 
 In dev mode, Inspect in Kitchen passes the crop in memory to /kitchen/nakata.
-Compare Pose with Tailored, Phantom, Flat or Depth. Pose is a preview-only
-variant of Tailored. In the eye frame, blend jaw asymmetry, nose offset,
+Compare Pose with Tailored, Phantom, Flat or Depth. Pose is the default for fitted
+Private session avatars. In the eye frame, blend jaw asymmetry, nose offset,
 brow widths and open-eye widths for yaw. For pitch, combine jaw height
 with nose, mouth and brow heights relative to the chin. Neutral ratios
 approximate local anime sample medians. These are projection coefficients,
@@ -325,9 +325,9 @@ not angles. Require two usable signals per axis, cap yaw at ±0.12 and pitch
 at ±0.09, and undo both before fitting lids. Check tilted winks, forward
 faces and opposing turns at 36px. A wink should drop the eye-width cue.
 
- Phantom uses Depth projection
-with taller, less tilted openings. Tailored is the default for fitted avatars.
-It maps each lid back into mask coordinates and independently expands the
+Phantom uses Depth projection
+with taller, less tilted openings. Tailored maps each lid back into mask coordinates
+and independently expands the
 opening up, down, inward and outward within limits. Check a wink and weak
 landmarks retain the minimum opening (80% of Phantom height) on that side at 36px.
 Apply the same eye corrections to both masks, drag the rings or nudge

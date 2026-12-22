@@ -1,0 +1,32 @@
+<script setup lang="ts">
+import { dataSaver, privateSession } from '@/modules/browsing'
+</script>
+
+<template>
+  <div class="browsing-toggles" role="group" aria-label="Browsing modes">
+    <button type="button" class="button button-icon private" aria-label="Private session"
+      :data-tip="privateSession ? 'Private session on' : 'Private session off'"
+      :aria-pressed="privateSession" @click="privateSession = !privateSession">
+      <Icon name="mode-mask" />
+    </button>
+    <button type="button" class="button button-icon saver" aria-label="Data saver"
+      :data-tip="dataSaver ? 'Data saver on' : 'Data saver off'"
+      :aria-pressed="dataSaver" @click="dataSaver = !dataSaver">
+      <Icon name="mode-saver" />
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.browsing-toggles {
+  display: flex;
+  gap: var(--space-1);
+}
+.private { --tone: var(--lux); }
+.saver { --tone: var(--aer); }
+.button[aria-pressed="true"] {
+  color: hsl(var(--tone));
+  --_fill: hsl(var(--tone) / 16%);
+  --_rim: hsl(var(--tone) / 35%);
+}
+</style>

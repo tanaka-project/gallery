@@ -12,6 +12,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AccountCard: typeof import('./src/components/accountCard.vue')['default']
+    AccountFooter: typeof import('./src/components/accountFooter.vue')['default']
     AccountSettings: typeof import('./src/components/accountSettings.vue')['default']
     AddToAlbum: typeof import('./src/components/addToAlbum.vue')['default']
     AlbumItems: typeof import('./src/components/albumItems.vue')['default']
@@ -29,7 +30,7 @@ declare module 'vue' {
     BetaBadge: typeof import('./src/components/betaBadge.vue')['default']
     BoardSelect: typeof import('./src/components/boardSelect.vue')['default']
     BoardSettings: typeof import('./src/components/boardSettings.vue')['default']
-    BrowsingStatus: typeof import('./src/components/browsingStatus.vue')['default']
+    BrowsingToggles: typeof import('./src/components/browsingToggles.vue')['default']
     CommandPalette: typeof import('./src/components/commandPalette.vue')['default']
     CommentComposer: typeof import('./src/components/commentComposer.vue')['default']
     CommentItem: typeof import('./src/components/commentItem.vue')['default']

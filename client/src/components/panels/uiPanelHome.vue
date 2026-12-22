@@ -3,51 +3,46 @@ import { useAuthStore } from '@/stores/auth'
 import { Mode, useUiStore } from '@/stores/ui'
 import { useSignOut } from '@/modules/signOut'
 import { attention } from '@/modules/offlineStatus'
-import { devMode } from '@/modules/devMode'
+import { ref } from 'vue'
+import { reduceMotion } from '@/modules/interfaceSettings'
 
 // Mobile Home sheet. Desktop splits this into the pins and account popouts in the header.
 const authStore = useAuthStore()
 const uiState = useUiStore()
 const { pending: signingOut, error: signOutError, signOut } = useSignOut()
+const signin = ref<HTMLElement>()
+function showSignin() {
+  signin.value?.focus({ preventScroll: true })
+  signin.value?.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'instant' : 'smooth' })
+}
 </script>
 
 <template>
   <div class="home-panel">
-    <!-- Help and Sign Out flank the avatar parked at the top of the expanded
-         sheet. They live in the chrome beside it, so they stay there while
-         the sheet scrolls under them. -->
     <Teleport defer to="#mobile-sheet-topbar">
-    <div v-if="authStore.isLoggedIn && uiState.mode === Mode.Home" class="home-topbar home-topbar-floating">
-      <RouterLink class="button button-quiet topbar-action" to="/help" @click="uiState.close">
-        <Icon name="page-help" />
-        Help
-      </RouterLink>
-      <button class="button button-quiet topbar-action" type="button" :disabled="signingOut" @click="signOut">
-        Sign out
-        <Icon name="page-sign-out" />
-      </button>
-    </div>
+      <div v-if="uiState.mode === Mode.Home" class="home-topbar home-topbar-floating">
+        <button v-if="authStore.isLoggedIn" class="button button-quiet topbar-action" type="button" :disabled="signingOut" @click="signOut">
+          <Icon name="page-sign-out" /> Sign out
+        </button>
+        <button v-else class="button button-quiet topbar-action" type="button" @click="showSignin">Sign in</button>
+        <BrowsingToggles />
+      </div>
     </Teleport>
 
     <h1 v-if="authStore.isLoggedIn" class="username-display grad-type">{{ authStore.username }}</h1>
     <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
-    <BrowsingStatus />
     <Navigation />
 
     <section v-if="authStore.isLoggedIn" class="pins">
       <h2 class="pins-title">Pins</h2>
       <Pins />
     </section>
-    <section v-else class="signin">
+    <section v-else ref="signin" class="signin" tabindex="-1" aria-label="Sign in">
       <Auth embedded @done="uiState.close" />
     </section>
 
     <SyncSummary v-if="authStore.isLoggedIn || attention" class="home-sync" />
-    <div class="home-links">
-      <RouterLink v-if="!authStore.isLoggedIn" class="button button-quiet" to="/help" @click="uiState.close"><Icon name="page-help" /> Help</RouterLink>
-      <RouterLink class="button button-quiet" to="/about" aria-label="About Tanaka (beta)" @click="uiState.close">About <span class="about-mark" aria-hidden="true"><LogoMini /><BetaBadge /></span></RouterLink>
-      <RouterLink v-if="devMode" class="button button-quiet" to="/kitchen" @click="uiState.close">Kitchen</RouterLink>
-    </div>
+    <AccountFooter class="home-links" />
   </div>
 </template>
 
@@ -67,11 +62,13 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
 .home-topbar-floating {
   height: 100%;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
+.home-topbar > * { pointer-events: auto; }
+
 .topbar-action {
-  padding-inline: 0.75rem;
+  padding-inline: var(--space-2);
   font-size: var(--type-control-m);
 }
 
@@ -86,9 +83,9 @@ const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 }
 
 .home-links {
-  display: flex;
-  justify-content: center;
-  gap: var(--space-2);
+  width: 100%;
+  max-width: 26rem;
+  justify-self: center;
 }
 
 .home-sync {

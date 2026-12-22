@@ -327,7 +327,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div class="sheet-shade" aria-hidden="true" />
-    <!-- The Home panel's Help and Sign Out, beside the parked avatar -->
+    <!-- Account actions and browsing toggles, beside the parked avatar -->
     <div id="mobile-sheet-topbar" class="sheet-topbar" />
     <!-- nav-pill -->
     <div ref="dock" class="nav-dock">
@@ -467,7 +467,7 @@ onBeforeUnmount(() => {
   inset-inline: 0;
   top: calc(var(--safe-top) + 1rem);
   height: 3.75rem;
-  padding-inline: 1.25rem;
+  padding-inline: clamp(0.75rem, 50vw - 9.25rem, 1.25rem);
   pointer-events: none;
 }
 
@@ -525,7 +525,9 @@ onBeforeUnmount(() => {
   place-items: center;
 }
 
+/* Keep focus on the outgoing Home button from scrolling the avatar off centre. */
 .nav-pill {
+  overflow: clip;
   font-size: 1.25em;
   height: 3em;
   touch-action: manipulation;

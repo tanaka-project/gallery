@@ -9,10 +9,12 @@ fixed. Mobile keeps the pill clearance.
 
 ## Profile links
 
-Desktop guests and signed-in users reach Help and About Tanaka in the
-profile footer below the sign-in or sign-out action. Mobile Home keeps
-Help in the signed-in top bar. About is last, after any sync summary,
-with Help alongside it for guests.
+Desktop and mobile share the Help and About footer for guests and signed-in
+users. Keep its outer links in place when Kitchen appears. The signed-in
+desktop account chip swaps the avatar for an up chevron while open. Sign out
+sits beside the identity. Below sync, Preferences shares a row with Private
+session and Data saver. Both toggles stay in the menu, update the same refs
+as Preferences and retain their own colours on active settings routes.
 
 ## Dev mode
 
@@ -21,8 +23,8 @@ every build: ↑ ↑ ↓ ↓ ← → ← → B A on a keyboard, or the eight arr
 swipes on touch. Its capture listener swallows the closing B and A so they
 neither reveal blurred ratings nor turn the page; the arrows keep moving
 focus. Text fields are ignored. Dev mode adds a Developer group to the
-palette and a Kitchen link between Help and About in the profile footer and
-after About on mobile Home. `/kitchen` lists every page in `pages/kitchen/` by
+palette and a Kitchen link between Help and About in the shared
+account footer. `/kitchen` lists every page in `pages/kitchen/` by
 its title, so a new kitchen page needs no link of its own.
 The kitchen routes join the router only in dev mode (`router.ts` adds and
 removes them), so without it their paths fall through to Page not found with

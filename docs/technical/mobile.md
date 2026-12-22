@@ -60,16 +60,17 @@ the half-open stop.
 
 ## Home and shared controls
 
-Help and Sign Out are teleported into `#mobile-sheet-topbar`
+Sign out (Sign in for guests) and both browsing toggles are teleported into `#mobile-sheet-topbar`
 in the chrome, between the shade and the dock, at the parked avatar's height
 (`top: safe area + 1rem`, 3.75rem high). They show once the sheet is expanded
-and stay while it scrolls. When signing in from an open page,
+and stay while it scrolls. Sign in scrolls to the embedded form. Keep
+Preferences in the navigation grid and the shared footer after sync. When signing in from an open page,
 the router turns a visit to `signin` (or to a page that needs an account)
 into a request that opens a dialog on desktop or the Home sheet on a phone,
 and the page that asked opens after sign-in. A direct visit to `/signin`
 still gets the page.
 
-**Open.** Check the parked avatar and the Help and Sign Out row on a physical
+**Open.** Check the parked avatar and the account action row on a physical
 iPhone with the toolbar expanded and collapsed, and that the row stays put
 while the expanded sheet scrolls.
 

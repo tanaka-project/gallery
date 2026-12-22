@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useSignOut } from '@/modules/signOut'
 import { plainClick, returnToGallery } from '@/modules/galleryNavigation'
 import { appearanceWanted } from '@/modules/galleryLayout'
-import { devMode } from '@/modules/devMode'
+import chevron from '@/assets/gallery/chevron.svg'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { animateKey, mountKey } from '@/modules/flyKey'
 import { offlineStatus, visibleAttention, visibleSyncState } from '@/modules/offlineStatus'
@@ -50,6 +50,7 @@ const onPost = computed(() => route.name === 'post')
 const showOptions = computed(() => appearanceWanted.value && !onPost.value)
 const galleryLink = computed(() => ({ name: 'posts', query: route.query }))
 const accountTip = computed(() => {
+  if (uiState.mode === Mode.Account) return 'Close account menu'
   const base = authStore.isLoggedIn ? 'Account' : 'Sign in, preferences and help'
   return [base, privateSession.value && 'Private session', dataSaver.value && 'Data saver',
     visibleAttention.value && syncHeadline(visibleSyncState.value)].filter(Boolean).join(' · ')
@@ -129,7 +130,8 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
       >
         <span class="account-avatar" aria-hidden="true">
           <Transition name="disguise">
-            <Avatar v-if="authStore.isLoggedIn || privateSession" :masked="privateSession" />
+            <img v-if="uiState.mode === Mode.Account && authStore.isLoggedIn" :src="chevron" class="close-account" alt="">
+            <Avatar v-else-if="authStore.isLoggedIn || privateSession" :masked="privateSession" />
           </Transition>
           <svg v-if="!authStore.isLoggedIn && !privateSession" ref="keyIcon" class="account-key" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <g :ref="mountKey" class="flying-key" />
@@ -166,20 +168,19 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
             <h2 class="account-name grad-type">{{ authStore.username }}</h2>
             <p v-if="authStore.user?.email" class="page-subtitle">{{ authStore.user.email }}</p>
           </div>
+          <button type="button" class="button button-quiet button-icon sign-out" aria-label="Sign out"
+            data-tip="Sign out" :disabled="signingOut" @click="signOut">
+            <Icon name="page-sign-out" />
+          </button>
         </div>
-        <BrowsingStatus />
         <SyncSummary />
-        <ProfilePreferences />
-        <button v-if="authStore.isLoggedIn" type="button" class="button button-quiet" :disabled="signingOut" @click="signOut">
-          <Icon name="page-sign-out" /> Sign out
-        </button>
-        <RouterLink v-else class="button button-primary" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
-        <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
-        <div class="account-actions">
-          <RouterLink class="button button-m button-quiet" to="/help"><Icon name="page-help" /> Help</RouterLink>
-          <RouterLink v-if="devMode" class="button button-m button-quiet" to="/kitchen">Kitchen</RouterLink>
-          <RouterLink class="button button-m button-quiet" to="/about" aria-label="About Tanaka (beta)">About <span class="about-mark" aria-hidden="true"><LogoMini /><BetaBadge /></span></RouterLink>
+        <div class="account-controls">
+          <ProfilePreferences />
+          <BrowsingToggles />
         </div>
+        <RouterLink v-if="!authStore.isLoggedIn" class="button button-primary" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
+        <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
+        <AccountFooter />
       </section>
     </Modal>
   </header>
@@ -412,10 +413,10 @@ html.reduce-motion .account-sync-inner {
 .account-identity {
   text-align: start;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4);
-  padding: var(--space-2);
+  padding: var(--space-2) 0 var(--space-2) var(--space-2);
   overflow-wrap: anywhere;
 }
 
@@ -432,10 +433,17 @@ html.reduce-motion .account-sync-inner {
   font-weight: 800;
 }
 
-.account-actions {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-1);
+.account-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
 }
+
+.close-account {
+  width: 1.5rem;
+  height: 1.5rem;
+  rotate: 90deg;
+}
+
+.sign-out:is(:hover, :focus-visible) { color: hsl(var(--danger)); }
 </style>
