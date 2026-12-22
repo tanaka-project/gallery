@@ -15,6 +15,7 @@ desktop account chip swaps the avatar for an up chevron while open. Sign out
 sits beside the identity. Below sync, Preferences shares a row with Private
 session and Data saver. Both toggles stay in the menu, update the same refs
 as Preferences and retain their own colours on active settings routes.
+Guests see only Data saver in the popout and no Private session in Privacy.
 
 ## Dev mode
 

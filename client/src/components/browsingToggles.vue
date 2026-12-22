@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { dataSaver, privateSession } from '@/modules/browsing'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
 </script>
 
 <template>
   <div class="browsing-toggles" role="group" aria-label="Browsing modes">
-    <button type="button" class="button button-icon private" aria-label="Private session"
+    <button v-if="auth.isLoggedIn" type="button" class="button button-icon private" aria-label="Private session"
       :data-tip="privateSession ? 'Private session on' : 'Private session off'"
       :aria-pressed="privateSession" @click="privateSession = !privateSession">
       <Icon name="mode-mask" />

@@ -62,7 +62,10 @@ Keep the shortcut editor out of the initial shell. It is cached on demand.
 path and query. Verify a simple numbered page offline. Tagged searches,
 cursor pages and signed responses must not enter that public cache.
 
-Private session uses sessionStorage for the current tab. Pause Recents writes,
+Private session is available only when signed in. Scope it to the account
+in this tab's sessionStorage. Preserve it across reloads while restoring
+identity, then clear it on sign-out or an account change. Guests retain
+Data saver. Pause Recents writes,
 new-tab context handoffs and favorite downloads. The worker asks the initiating
 client before storing images or public post results, including on cache hits
 that would update LRU metadata. Missing clients and timeouts skip writes.

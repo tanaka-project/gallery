@@ -60,7 +60,7 @@ the half-open stop.
 
 ## Home and shared controls
 
-Sign out (Sign in for guests) and both browsing toggles are teleported into `#mobile-sheet-topbar`
+Sign out and both browsing toggles (Sign in and Data saver for guests) are teleported into `#mobile-sheet-topbar`
 in the chrome, between the shade and the dock, at the parked avatar's height
 (`top: safe area + 1rem`, 3.75rem high). They show once the sheet is expanded
 and stay while it scrolls. Sign in scrolls to the embedded form. Keep

@@ -131,9 +131,9 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <span class="account-avatar" aria-hidden="true">
           <Transition name="disguise">
             <img v-if="uiState.mode === Mode.Account && authStore.isLoggedIn" :src="chevron" class="close-account" alt="">
-            <Avatar v-else-if="authStore.isLoggedIn || privateSession" :masked="privateSession" />
+            <Avatar v-else-if="authStore.isLoggedIn" :masked="privateSession" />
           </Transition>
-          <svg v-if="!authStore.isLoggedIn && !privateSession" ref="keyIcon" class="account-key" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <svg v-if="!authStore.isLoggedIn" ref="keyIcon" class="account-key" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <g :ref="mountKey" class="flying-key" />
           </svg>
         </span>

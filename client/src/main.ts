@@ -1,3 +1,4 @@
+import { bindBrowsingAccount } from '@/modules/browsing'
 import { installVisitTracking } from '@/modules/activity'
 import { trackVisits } from '@/modules/favoriteMotion/reunion'
 import { applyInterfaceSettings } from '@/modules/interfaceSettings'
@@ -39,6 +40,7 @@ if (sentryDsn) {
 const pinia = createPinia()
 
 app.use(pinia)
+bindBrowsingAccount()
 watchBoardProfile()
 installHistoryTransitions(router)
 installVisitTracking(router)

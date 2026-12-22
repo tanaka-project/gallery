@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { privateSession } from '@/modules/browsing'
 import { historySettings } from '@/modules/activity'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
 </script>
 
 <template>
   <section class="preferences-panel">
     <h2 class="section-title">Privacy</h2>
-    <PreferencePanel title="Private browsing">
+    <PreferencePanel v-if="auth.isLoggedIn" title="Private browsing">
       <SettingRow name="private" icon="mode-mask" label="Private session" help="Pause Recents and offline saves in this tab until you turn this off or close the tab. Browser history and favorites still work as usual.">
         <PreferenceChoice v-model="privateSession" label="Private session" :options="[false, true]" />
       </SettingRow>
