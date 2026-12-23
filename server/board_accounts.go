@@ -291,6 +291,29 @@ func setFavoriteSync(r *web.Request) *web.Response {
 	return web.JSON(map[string]bool{"syncFavorites": *input.Enabled})
 }
 
+func setRelayReads(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	r.Body = http.MaxBytesReader(nil, r.Body, 256)
+	var input struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := r.JSONInto(&input); err != nil || input.Enabled == nil {
+		return problem(http.StatusBadRequest, "Choose whether to read with this account through Tanaka.")
+	}
+	result, err := db.Exec(r.Context(), "update board_connections set allow_relay_reads = ? where user_id = ? and board = ?",
+		*input.Enabled, user.ID, r.PathValue("board"))
+	if err != nil {
+		return profileBoardProblem()
+	}
+	if count, _ := result.RowsAffected(); count == 0 {
+		return problem(http.StatusNotFound, "Connect an account on this board first.")
+	}
+	return web.JSON(map[string]bool{"allowRelayReads": *input.Enabled})
+}
+
 func boardAccountProblem(err error, board string) *web.Response {
 	var rejection boardFetchError
 	switch {

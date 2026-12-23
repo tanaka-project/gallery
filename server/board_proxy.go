@@ -153,6 +153,7 @@ type boardCall struct {
 	form     url.Values
 	username string
 	apiKey   string
+	signed   bool
 	origin   string
 	onCors   func(*bool)
 }
@@ -252,7 +253,7 @@ func callBoard(ctx context.Context, base string, call boardCall) (json.RawMessag
 	challenge := response.Header.Get("cf-mitigated") == "challenge"
 	if response.StatusCode < 200 || response.StatusCode > 299 || challenge {
 		failure := boardFetchError{status: response.StatusCode, challenge: challenge}
-		if !challenge && call.apiKey == "" && call.form == nil && call.body == nil &&
+		if !challenge && !call.signed && call.apiKey == "" && call.form == nil && call.body == nil &&
 			(response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden || response.StatusCode == http.StatusUnprocessableEntity) {
 			failure.message = boardErrorMessage(payload, response.Header.Get("Content-Type"))
 		}
@@ -289,6 +290,64 @@ func proxyProfileBoard(r *web.Request) *web.Response {
 		return profileBoardProblem()
 	}
 	return relayBoard(r, board)
+}
+
+func proxySignedProfileBoard(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	board, err := ownedBoard(r.Context(), user.ID, r.PathValue("board"))
+	if errors.Is(err, sql.ErrNoRows) {
+		return problem(http.StatusNotFound, "Board not found.")
+	}
+	if err != nil {
+		return profileBoardProblem()
+	}
+	allowed, err := db.SelectOne[struct{ AllowRelayReads bool }](r.Context(),
+		"select allow_relay_reads from board_connections where user_id = ? and board = ?", user.ID, board.Key)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !allowed.AllowRelayReads) {
+		return problem(http.StatusForbidden, "Reading with this account through Tanaka is turned off.")
+	}
+	if err != nil {
+		return profileBoardProblem()
+	}
+	path := "/" + strings.TrimPrefix(r.PathValue("path"), "/")
+	if !allowedBoardPath(board.Family, path) || len(r.URL.RawQuery) > 2048 {
+		return problem(http.StatusNotFound, "This board request is not supported.")
+	}
+	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
+	var input struct {
+		Username string `json:"username"`
+		Secret   string `json:"secret"`
+	}
+	if err := r.JSONInto(&input); err != nil || strings.TrimSpace(input.Username) == "" || input.Secret == "" {
+		return problem(http.StatusBadRequest, "Missing board credentials.")
+	}
+	query := r.URL.Query()
+	switch board.Family {
+	case "danbooru2":
+		query.Set("login", input.Username)
+		query.Set("api_key", input.Secret)
+	case "moebooru":
+		account := boardAccount{username: input.Username, secret: input.Secret}
+		for name, values := range account.credentials() {
+			for _, value := range values {
+				query.Set(name, value)
+			}
+		}
+	default:
+		return problem(http.StatusNotFound, "This board request is not supported.")
+	}
+	body, err := callBoard(r.Context(), board.Base, boardCall{
+		path:   path,
+		query:  query,
+		signed: true,
+	})
+	if err != nil {
+		return boardProxyProblem(err)
+	}
+	return web.JSON(body).WithHeader("Cache-Control", "private, no-store")
 }
 
 // relayLinkedBoard reads a board that is not in the user's list, such as one

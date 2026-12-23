@@ -8,7 +8,7 @@ import {
   addBoard, boardCatalog, boardKey, boards, canConnectAccount, detectBoard, loadBoardProfile, moebooruPasswordSignIn,
   galleryLink, removeBoard, type Board, type BoardFamily
 } from '@/modules/boards'
-import { connectBoardAccount, disconnectBoardAccount, setFavoriteSync, syncFavoritesNow, type SyncProgress } from '@/modules/boardAccounts'
+import { connectBoardAccount, disconnectBoardAccount, setFavoriteSync, setRelayReads, syncFavoritesNow, type SyncProgress } from '@/modules/boardAccounts'
 import { requestUnlock, vaultState, withVault } from '@/modules/vault'
 import { danbooruPermissions } from '@/modules/danbooruPermissions'
 import { useAuthStore } from '@/stores/auth'
@@ -177,6 +177,20 @@ function sync(board: Board, enabled: boolean) {
   })
 }
 
+function toggleRelayReads(board: Board, enabled: boolean) {
+  accountNote.value = ''
+  void run(board.key, async () => {
+    await setRelayReads(board.key, enabled)
+    accountNote.value = enabled
+      ? 'Tanaka will use this account when reading this board.'
+      : 'Tanaka will read this board anonymously.'
+  })
+}
+
+function needsRelayReads(board: Board) {
+  return board.corsReads === false || board.base.startsWith('http:')
+}
+
 function syncNow(board: Board) {
   accountNote.value = ''
   void run(board.key, async () => {
@@ -242,6 +256,17 @@ function importedText(count: number) {
                 <PreferenceChoice :model-value="board.account.syncFavorites" label="Sync favorites"
                   :options="[false, true]" @update:model-value="sync(board, $event)" />
               </div>
+              <template v-if="needsRelayReads(board)">
+                <div class="row" :inert="busy === board.key">
+                  <strong>Read with account</strong>
+                  <PreferenceChoice :model-value="Boolean(board.account.allowRelayReads)" label="Read with account"
+                    :options="[false, true]" @update:model-value="toggleRelayReads(board, $event)" />
+                </div>
+                <p class="notice" role="note">
+                  Sends your key to Tanaka only for each read request, without storing or logging it.
+                  Shared albums stay public.
+                </p>
+              </template>
               <div class="row">
                 <button v-if="board.account.syncFavorites" type="button" class="button button-m" :disabled="busy === board.key" @click="syncNow(board)">Sync now</button>
                 <button type="button" class="button button-m button-quiet button-danger" :disabled="busy === board.key" @click="run(board.key, () => disconnectBoardAccount(board.key))">Disconnect</button>

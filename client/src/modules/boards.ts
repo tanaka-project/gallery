@@ -17,6 +17,7 @@ export interface BoardAccount {
   username: string
   userId: number
   syncFavorites: boolean
+  allowRelayReads?: boolean
   /** Encrypted in the browser with the vault key; see vault.ts. */
   secret: string
 }
@@ -222,7 +223,7 @@ function connectBoard(definition: BoardDefinition, listed: boolean, shareToken?:
   }
 
   // Direct reads use the account when the vault is unlocked, which lifts the
-  // board's guest limits. The relay has no key, so it always reads anonymously.
+  // board's guest limits. Signed relay reads run only when the user opted in.
   async function signedAdapter(): Promise<Adapter | undefined> {
     const account = currentAccount()
     const owner = useAuthStore().user?.id
@@ -230,6 +231,21 @@ function connectBoard(definition: BoardDefinition, listed: boolean, shareToken?:
     try {
       const adapter = adapterFor(base)
       adapter.signIn(account.username, await openSecret(owner, key, account.secret))
+      return adapter
+    } catch {
+      return undefined
+    }
+  }
+
+  async function signedRelayAdapter(): Promise<Adapter | undefined> {
+    const auth = useAuthStore()
+    const account = currentAccount()
+    if (!listed || !relay || !account?.allowRelayReads || auth.user === null || !auth.csrfToken || vaultState.value !== 'unlocked') {
+      return undefined
+    }
+    try {
+      const adapter = adapterFor(relayBase)
+      adapter.signInViaRelay(account.username, await openSecret(auth.user.id, key, account.secret), auth.csrfToken)
       return adapter
     } catch {
       return undefined
@@ -276,13 +292,15 @@ function connectBoard(definition: BoardDefinition, listed: boolean, shareToken?:
       signal?.throwIfAborted()
     }
     const signed = await signedAdapter()
-    // Signed reads always try direct first because the relay is anonymous.
+    // Signed reads always try direct first unless the user explicitly allowed
+    // Tanaka to read with their account over the relay.
     if (relay && !signed && relayed(key)) {
+      const relaySigned = await signedRelayAdapter()
       try {
-        return { value: await work(relay), relayed: true }
+        return { value: await work(relaySigned ?? relay), relayed: true }
       } catch (reason) {
         signal?.throwIfAborted()
-        if (refused(reason)) return await handleRefusal(reason, false, work)
+        if (refused(reason)) return await handleRefusal(reason, Boolean(relaySigned), work)
         throw reason
       }
     }
@@ -295,11 +313,12 @@ function connectBoard(definition: BoardDefinition, listed: boolean, shareToken?:
       if (refused(reason)) return await handleRefusal(reason, Boolean(signed), work)
       if (!relay || !(reason instanceof BoardNetworkError)) throw reason
       rememberRelay(key)
+      const relaySigned = await signedRelayAdapter()
       try {
-        return { value: await work(relay), relayed: true }
+        return { value: await work(relaySigned ?? relay), relayed: true }
       } catch (relayReason) {
         signal?.throwIfAborted()
-        if (refused(relayReason)) return await handleRefusal(relayReason, false, work)
+        if (refused(relayReason)) return await handleRefusal(relayReason, Boolean(relaySigned), work)
         throw relayReason
       }
     }

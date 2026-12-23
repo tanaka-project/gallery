@@ -220,11 +220,20 @@ the maintainer's approval.
   board's static salt, as good as the password). Writes go through the server
   with the credentials in a form body. Signed reads carry them in the query,
   like Danbooru's.
+- **Optional signed read relay (decided 2026-12-23).** When an instance cannot
+  be read directly from the browser (no CORS headers or plain HTTP), the board
+  owner may explicitly opt in per board (`allow_relay_reads`, off by default)
+  to let Tanaka send read-only requests with the unlocked credential via
+  `POST /tanaka-api/profile/boards/{board}/api/{path...}`. The credential is
+  sent in the request body (never the URL), requires CSRF, is used only for
+  that single request in memory, is never stored or logged, and never applies
+  to shared albums. Upstream error bodies are not echoed for signed relay
+  calls. Direct CORS-capable boards never use this path.
 - Signed URLs do not leak through the client's own surfaces: errors carry
   only the status and body, the client has no `console` calls, the service
-  worker caches only unsigned reads, signed reads never use the relay, and the
-  server neither logs nor returns board errors. A `url.Error` is reduced to
-  its cause, because its text quotes the whole URL.
+  worker caches only unsigned reads, signed reads never use the unsigned `GET`
+  relay, and the server neither logs nor returns board errors. A `url.Error` is
+  reduced to its cause, because its text quotes the whole URL.
 - **HTTP boards stay allowed, at the user's own risk.** Connecting an account
   on an `http://` board warns that the details travel unencrypted.
 - The board relay refuses loopback, private, link-local and other non-public

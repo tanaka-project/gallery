@@ -278,6 +278,14 @@ export async function setFavoriteSync(key: string, enabled: boolean, progress?: 
   return enabled ? syncFavoritesNow(key, false, progress) : 0
 }
 
+export async function setRelayReads(key: string, enabled: boolean) {
+  const { auth } = signedIn()
+  const account = listedBoard(key).account
+  if (!account) throw new Error('Connect an account on this board first.')
+  await tanakaRequest(accountPath(key) + '/relay-reads', 'PUT', { enabled }, auth.csrfToken)
+  updateAccount(key, { ...account, allowRelayReads: enabled })
+}
+
 /**
  * Changes a Tanaka favorite. With favorite sync on, the board is written
  * first, so a rejected board write leaves both sides unchanged.

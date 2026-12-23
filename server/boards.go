@@ -122,6 +122,14 @@ func addBoardCapabilities(ctx context.Context) error {
 	return err
 }
 
+func addBoardRelayReads(ctx context.Context) error {
+	_, err := db.Exec(ctx, `
+		alter table board_connections
+			add column if not exists allow_relay_reads boolean not null default false
+	`)
+	return err
+}
+
 const (
 	relayStatusOK          = "ok"
 	relayStatusBlocked     = "blocked"
@@ -329,10 +337,11 @@ type profileBoard struct {
 // boardAccountSummary is returned only to the owner. Secret is the
 // browser-encrypted credential, which the server cannot read.
 type boardAccountSummary struct {
-	Username      string `json:"username"`
-	UserID        int64  `json:"userId"`
-	SyncFavorites bool   `json:"syncFavorites"`
-	Secret        string `json:"secret"`
+	Username        string `json:"username"`
+	UserID          int64  `json:"userId"`
+	SyncFavorites   bool   `json:"syncFavorites"`
+	AllowRelayReads bool   `json:"allowRelayReads"`
+	Secret          string `json:"secret"`
 }
 
 type boardListEntry struct {
@@ -345,17 +354,18 @@ type boardListEntry struct {
 }
 
 type boardListRow struct {
-	Key            string
-	Base           string
-	Family         string
-	Username       *string
-	UserID         *int64
-	SyncFavorites  *bool
-	Secret         *string
-	RelayStatus    *string
-	RelayCheckedAt *time.Time
-	CorsReads      *bool
-	CorsCheckedAt  *time.Time
+	Key             string
+	Base            string
+	Family          string
+	Username        *string
+	UserID          *int64
+	SyncFavorites   *bool
+	AllowRelayReads *bool
+	Secret          *string
+	RelayStatus     *string
+	RelayCheckedAt  *time.Time
+	CorsReads       *bool
+	CorsCheckedAt   *time.Time
 }
 
 func createProfileBoards(ctx context.Context) error {
@@ -399,11 +409,13 @@ func registerProfileBoardRoutes(route *routing.Router) {
 	profile.Delete("/boards/{board}", removeProfileBoard)
 	profile.Middleware(middleware.ThrottlePerMinute(20).WithBucket("board-detect")).Post("/boards/detect", detectProfileBoard)
 	profile.Middleware(middleware.ThrottlePerMinute(240).WithBucket("board-proxy")).Get("/boards/{board}/api/{path...}", proxyProfileBoard)
+	profile.Middleware(middleware.ThrottlePerMinute(240).WithBucket("board-proxy")).Post("/boards/{board}/api/{path...}", proxySignedProfileBoard)
 	profile.Middleware(middleware.ThrottlePerMinute(120).WithBucket("board-relay")).Get("/relay/{family}/{board}/{path...}", relayLinkedBoard)
 	accounts := profile.Middleware(middleware.ThrottlePerMinute(20).WithBucket("board-account"))
 	accounts.Put("/boards/{board}/account", connectBoardAccount)
 	accounts.Delete("/boards/{board}/account", disconnectBoardAccount)
 	accounts.Put("/boards/{board}/account/sync", setFavoriteSync)
+	accounts.Put("/boards/{board}/account/relay-reads", setRelayReads)
 	// A long import is many requests, so it has its own bucket. Each favorite
 	// is an object of up to three members, and the framework counts every
 	// member and array element against its default limit of 1000 fields.
@@ -420,7 +432,7 @@ func registerProfileBoardRoutes(route *routing.Router) {
 func userBoards(ctx context.Context, userID int64) ([]boardListEntry, error) {
 	rows, err := db.Select[boardListRow](ctx, `
 		select b.key, b.base, b.family, c.board_username as username, c.board_user_id as user_id,
-			c.sync_favorites, c.encrypted_key as secret,
+			c.sync_favorites, c.allow_relay_reads, c.encrypted_key as secret,
 			r.relay_status, r.relay_checked_at, r.cors_reads, r.cors_checked_at
 		from profile_boards b
 		left join board_connections c on c.user_id = b.user_id and c.board = b.key
@@ -443,8 +455,13 @@ func userBoards(ctx context.Context, userID int64) ([]boardListEntry, error) {
 			CorsCheckedAt:  cts,
 		}
 		if row.Username != nil {
-			entry.Account = &boardAccountSummary{Username: *row.Username, UserID: *row.UserID,
-				SyncFavorites: row.SyncFavorites != nil && *row.SyncFavorites, Secret: *row.Secret}
+			entry.Account = &boardAccountSummary{
+				Username:        *row.Username,
+				UserID:          *row.UserID,
+				SyncFavorites:   row.SyncFavorites != nil && *row.SyncFavorites,
+				AllowRelayReads: row.AllowRelayReads != nil && *row.AllowRelayReads,
+				Secret:          *row.Secret,
+			}
 		}
 		boards = append(boards, entry)
 	}
