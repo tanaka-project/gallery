@@ -259,7 +259,12 @@ function connectBoard(definition: BoardDefinition, listed: boolean, shareToken?:
 
   async function readUngated<T>(work: (adapter: Adapter) => Promise<T>, signal?: AbortSignal) {
     signal?.throwIfAborted()
-    if (useAuthStore().user) {
+    const auth = useAuthStore()
+    if (!auth.loaded) {
+      await auth.ensureSession()
+      signal?.throwIfAborted()
+    }
+    if (auth.user) {
       if (pendingProfile) await pendingProfile
       await waitForVault()
       signal?.throwIfAborted()
