@@ -61,14 +61,16 @@ const suggestions = computed(() => boardCatalog.filter((preset) => !boards.value
 const familyName = (family: BoardFamily) => family === 'danbooru2' ? 'Danbooru2' : 'Moebooru'
 
 function statusNote(board: Board) {
-  if (board.relayStatus === 'blocked') return 'Blocked by board'
-  if (board.relayStatus === 'challenge') return 'Security check'
-  if (board.corsReads === false && !board.base.startsWith('http:')) return 'Through Tanaka'
+  if (board.relayStatus === 'blocked') return 'blocked by board'
+  if (board.relayStatus === 'challenge') return 'security check'
   return ''
 }
 
 function accountLine(board: Board) {
-  const parts = [familyName(board.family)]
+  const family = board.corsReads === false && !board.base.startsWith('http:')
+    ? `${familyName(board.family)}, through Tanaka`
+    : familyName(board.family)
+  const parts = [family]
   if (board.account) {
     parts.push(board.account.username)
     if (board.account.syncFavorites) parts.push('favorites synced')
