@@ -153,6 +153,44 @@ type boardCall struct {
 	form     url.Values
 	username string
 	apiKey   string
+	origin   string
+	onCors   func(*bool)
+}
+
+func corsAllowedHeader(acao, origin string) bool {
+	acao = strings.TrimSpace(acao)
+	if acao == "" {
+		return false
+	}
+	return acao == "*" || strings.EqualFold(acao, origin)
+}
+
+func classifyRelayStatus(err error) string {
+	if err == nil {
+		return relayStatusOK
+	}
+	if errors.Is(err, errPrivateAddress) {
+		return ""
+	}
+	var rejection boardFetchError
+	if errors.As(err, &rejection) {
+		switch {
+		case rejection.challenge:
+			return relayStatusChallenge
+		case rejection.status == http.StatusUnauthorized || rejection.status == http.StatusUnprocessableEntity || rejection.status == http.StatusNotFound:
+			return relayStatusOK
+		case rejection.status == http.StatusForbidden:
+			if rejection.message != "" {
+				return relayStatusOK
+			}
+			return relayStatusBlocked
+		case rejection.status >= 500:
+			return relayStatusUnreachable
+		default:
+			return relayStatusOK
+		}
+	}
+	return relayStatusUnreachable
 }
 
 // callBoard sends a request to base+path and returns the JSON body, or nil for
@@ -185,6 +223,9 @@ func callBoard(ctx context.Context, base string, call boardCall) (json.RawMessag
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("User-Agent", "Tanaka/1.0 (image board browser)")
+	if call.origin != "" {
+		request.Header.Set("Origin", call.origin)
+	}
 	if contentType != "" {
 		request.Header.Set("Content-Type", contentType)
 	}
@@ -222,6 +263,10 @@ func callBoard(ctx context.Context, base string, call boardCall) (json.RawMessag
 	}
 	if !strings.Contains(response.Header.Get("Content-Type"), "json") || !json.Valid(payload) {
 		return nil, errors.New("board did not return JSON")
+	}
+	if call.origin != "" && call.onCors != nil {
+		allowed := corsAllowedHeader(response.Header.Get("Access-Control-Allow-Origin"), call.origin)
+		call.onCors(&allowed)
 	}
 	return payload, nil
 }
@@ -478,7 +523,17 @@ func relayBoard(r *web.Request, board profileBoard) *web.Response {
 	if !allowedBoardPath(board.Family, path) || len(r.URL.RawQuery) > 2048 {
 		return problem(http.StatusNotFound, "This board request is not supported.")
 	}
-	body, err := fetchBoardJSON(r.Context(), board.Base, path, r.URL.Query())
+	var corsReads *bool
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	body, err := callBoard(r.Context(), board.Base, boardCall{
+		path:   path,
+		query:  r.URL.Query(),
+		origin: origin,
+		onCors: func(allowed *bool) { corsReads = allowed },
+	})
+	if status := classifyRelayStatus(err); status != "" {
+		recordBoardObservation(r.Context(), board.Key, status, corsReads)
+	}
 	if err != nil {
 		return boardProxyProblem(err)
 	}
@@ -498,23 +553,35 @@ func detectProfileBoard(r *web.Request) *web.Response {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	type probeResult struct {
+		family    string
+		corsReads *bool
+	}
 	probes := []struct{ family, path string }{{"danbooru2", "/posts.json"}, {"moebooru", "/post.json"}}
-	found := make(chan string, len(probes))
+	found := make(chan probeResult, len(probes))
 	for _, probe := range probes {
 		go func() {
-			body, err := fetchBoardJSON(ctx, input.Base, probe.path, url.Values{"limit": {"1"}})
+			var corsReads *bool
+			body, err := callBoard(ctx, input.Base, boardCall{
+				path:   probe.path,
+				query:  url.Values{"limit": {"1"}},
+				origin: origin,
+				onCors: func(allowed *bool) { corsReads = allowed },
+			})
 			var posts []map[string]any
 			if err == nil && json.Unmarshal(body, &posts) == nil {
-				found <- probe.family
+				found <- probeResult{family: probe.family, corsReads: corsReads}
 				return
 			}
-			found <- ""
+			found <- probeResult{}
 		}()
 	}
 	for range probes {
-		if family := <-found; family != "" {
-			rememberBoard(r.Context(), input.Base, family, true)
-			return web.JSON(map[string]string{"family": family})
+		if result := <-found; result.family != "" {
+			rememberBoard(r.Context(), input.Base, result.family, true)
+			recordBoardObservation(r.Context(), boardKey(input.Base), relayStatusOK, result.corsReads)
+			return web.JSON(map[string]string{"family": result.family})
 		}
 	}
 	return problem(http.StatusUnprocessableEntity, "Could not detect the board. Choose Danbooru2 or Moebooru and try again.")

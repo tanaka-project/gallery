@@ -24,11 +24,17 @@ export interface BoardAccount {
 // A board is named by its key: the host, plus any path with "/" written as
 // "~". Keys appear in post URLs (/posts/danbooru.donmai.us/123) and in every
 // stored record, so links and shared albums work for anyone.
+export type BoardRelayStatus = 'ok' | 'blocked' | 'challenge' | 'unreachable'
+
 export interface BoardDefinition {
   key: string
   base: string
   family: BoardFamily
   account?: BoardAccount
+  relayStatus?: BoardRelayStatus
+  relayCheckedAt?: string
+  corsReads?: boolean
+  corsCheckedAt?: string
 }
 
 export function boardKey(base: string) {
@@ -538,7 +544,14 @@ const detecting = new Map<string, Promise<Board | undefined>>()
  * and members can resolve them immediately without guessing https or running
  * live detection.
  */
-export function rememberAlbumBoards(map?: Record<string, { base: string; family: BoardFamily }>) {
+export function rememberAlbumBoards(map?: Record<string, {
+  base: string
+  family: BoardFamily
+  relayStatus?: BoardRelayStatus
+  relayCheckedAt?: string
+  corsReads?: boolean
+  corsCheckedAt?: string
+}>) {
   if (!map) return
   let next: Map<string, BoardDefinition> | undefined
   for (const [key, info] of Object.entries(map)) {
@@ -547,7 +560,15 @@ export function rememberAlbumBoards(map?: Record<string, { base: string; family:
     if (boardCatalog.some((board) => board.key === key)) continue
     if (visiting.value.has(key)) continue
     next ??= new Map(visiting.value)
-    next.set(key, { key, base: info.base, family: info.family })
+    next.set(key, {
+      key,
+      base: info.base,
+      family: info.family,
+      relayStatus: info.relayStatus,
+      relayCheckedAt: info.relayCheckedAt,
+      corsReads: info.corsReads,
+      corsCheckedAt: info.corsCheckedAt
+    })
   }
   if (next) visiting.value = next
 }
