@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { ref, shallowRef } from 'vue'
 import type { Preview } from '@/modules/nakata'
-import { fitSurface } from '@/modules/nakataSurface'
+import { fitSurface, handles, type Reference } from '@/modules/nakataSurface'
 
 const picker = ref<HTMLInputElement>()
-const examples = shallowRef<Preview[]>([])
+type Example = Preview & { id: string; initial?: Reference }
+const examples = shallowRef<Example[]>([])
+const generation = ref(0)
 const message = ref('')
 const wire = ref(false)
 const source = ref<'Image' | 'Points'>('Image')
-const baseline = ref<'Pose' | 'Wrap'>('Wrap')
+const baseline = ref<'Pose' | 'Wrap' | 'Surface'>('Surface')
 
 // Old examples have no owner. Keep them on the developer's device, even
 // when the dev server is reachable from another machine on the LAN.
@@ -16,7 +18,7 @@ async function loadFolder() {
   const files = Array.from(picker.value?.files ?? [])
   if (!files.length) return
   const byPath = new Map(files.map(file => [file.webkitRelativePath,file]))
-  const rows: Preview[] = []
+  const rows: Example[] = []
   let skipped = 0
   for (const path of [...byPath.keys()].sort()) {
     if (!path.endsWith('/fit.json')) continue
@@ -31,11 +33,23 @@ async function loadFolder() {
       const bytes = new Uint8Array(await crop.arrayBuffer())
       if (bytes[0] !== 255 || bytes[1] !== 216) throw Error()
       const image = 'data:image/jpeg;base64,' + btoa(Array.from(bytes,b => String.fromCharCode(b)).join(''))
-      rows.push({ ...data, image, faces: [], crop: undefined })
+      const dir = path.slice(0,-'fit.json'.length)
+      const id = dir.split('/').at(-2)!
+      const latest = [...byPath.keys()].filter(name => name.startsWith(dir+'reference-') &&
+        /^reference-\d{8}-\d{6}\.\d{9}\.json$/.test(name.slice(dir.length))).sort().at(-1)
+      let initial: Reference | undefined
+      if (latest) {
+        try {
+          const ref = JSON.parse(await byPath.get(latest)!.text())
+          if (ref.example === id && handles.every(key => pair(ref.anchors[key]))) initial = ref.anchors
+        } catch { /* An incomplete reference must not hide the source crop. */ }
+      }
+      rows.push({ ...data, id, initial, image, faces: [], crop: undefined })
     } catch {
       skipped++
     }
   }
+  generation.value++
   examples.value = rows
   message.value = skipped ? skipped + ' unavailable' : rows.length ? '' : 'No examples found.'
   if (picker.value) picker.value.value = ''
@@ -51,17 +65,18 @@ async function loadFolder() {
     </div>
     <div v-if="examples.length" class="row options">
       <PreferenceChoice v-model="source" label="Source" :options="['Image','Points']" />
-      <PreferenceChoice v-model="baseline" label="Baseline" :options="['Pose','Wrap']" />
+      <PreferenceChoice v-model="baseline" label="Baseline" :options="['Pose','Wrap','Surface']" />
       <button class="button button-m" :aria-pressed="wire" @click="wire = !wire">Wireframe</button>
     </div>
-    <div v-for="(sample,i) in examples" :key="i" class="comparison">
-      <figure v-for="mode in ([source,baseline,'Surface'] as const)" :key="mode">
+    <div v-for="(sample,i) in examples" :key="generation + sample.id" class="comparison">
+      <figure v-for="mode in ([source,baseline,'Hybrid'] as const)" :key="mode">
         <figcaption class="row">
           <strong>{{ mode === source ? '#' + (i+1) : mode }}</strong>
           <span v-if="mode !== source" class="mini"><NakataView :result="sample" :mode="mode" /></span>
         </figcaption>
-        <div class="sample"><NakataView :result="sample" :mode="mode" :wire="wire && mode === 'Surface'" /></div>
+        <div class="sample"><NakataView :result="sample" :mode="mode" :wire="wire && mode === 'Hybrid'" /></div>
       </figure>
+      <NakataReference class="editor" :sample="sample" :id="sample.id" :initial="sample.initial" />
     </div>
   </section>
 </template>
@@ -70,6 +85,7 @@ async function loadFolder() {
 .examples { display: grid; gap: var(--space-3); }
 .options { flex-wrap: wrap; gap: var(--space-1); }
 .comparison { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--space-2); }
+.editor { grid-column: 1 / -1; }
 figure { margin: 0; }
 figcaption { justify-content: space-between; height: var(--size-l); font-size: var(--type-control-s); }
 .sample, .mini { display: block; position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 50%; }

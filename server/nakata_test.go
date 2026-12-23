@@ -88,3 +88,36 @@ func TestMaskExample(t *testing.T) {
 		t.Fatal("examples must not overwrite one another")
 	}
 }
+
+func TestMaskReference(t *testing.T) {
+	root := t.TempDir()
+	id, err := saveExample(root, []byte("original"), maskExample{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := maskReference{Example: id, Anchors: map[string][]float64{}}
+	for _, key := range []string{"leftCorner", "rightCorner", "bridge", "tip", "leftEye", "rightEye", "leftCheek", "rightCheek"} {
+		ref.Anchors[key] = []float64{.3, .7}
+	}
+	if !ref.valid() {
+		t.Fatal("valid reference rejected")
+	}
+	for range 2 {
+		if err := ref.save(root); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files, err := filepath.Glob(filepath.Join(root, id, "reference-*.json"))
+	if err != nil || len(files) != 2 {
+		t.Fatal("expected separate reference versions")
+	}
+	ref.Example = "../" + id
+	if ref.valid() {
+		t.Fatal("accepted path")
+	}
+	ref.Example = id
+	delete(ref.Anchors, "tip")
+	if ref.valid() {
+		t.Fatal("accepted incomplete reference")
+	}
+}

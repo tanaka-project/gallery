@@ -67,7 +67,7 @@ const skew = computed(() => inspection.value ? perspective(inspection.value) : 0
 const guides = ref(false)
 const wire = ref(false)
 const surface = computed(() => inspection.value && fitSurface(inspection.value,pose.value?.pitch ?? 0))
-const compare = ref<'Surface' | 'Wrap' | 'Perspective' | 'Flat' | 'Phantom' | 'Tailored'>('Surface')
+const compare = ref<'Hybrid' | 'Surface' | 'Wrap' | 'Perspective' | 'Flat' | 'Phantom' | 'Tailored'>('Hybrid')
 const panes = computed(() => ['Points', compare.value, 'Pose'] as const)
 const exampleStatus = ref('')
 const savingExample = ref(false)
@@ -145,12 +145,12 @@ onUnmounted(clear)
       <p class="page-subtitle">{{ inspection.model }} · {{ inspection.ms }} ms · {{ inspection.reason || 'Fitted' }}</p>
       <div class="row options">
         <button class="button button-m" :aria-pressed="guides" @click="guides = !guides">Overlay points</button>
-        <button v-if="compare === 'Surface' && surface" class="button button-m" :aria-pressed="wire" @click="wire = !wire">Wireframe</button>
+        <button v-if="(compare === 'Surface' || compare === 'Hybrid') && surface" class="button button-m" :aria-pressed="wire" @click="wire = !wire">Wireframe</button>
         <button class="button button-m button-quiet" :disabled="!adjusted" @click="adjusted = undefined">Reset eyes</button>
         <button v-if="!anchors" class="button button-m" @click="adjusted = [[.32,.45],[.68,.45]]">Place eyes</button>
         <button class="button button-m button-quiet" @click="clear">Clear crop</button>
       </div>
-      <div class="modes"><PreferenceChoice v-model="compare" label="Compare with Pose" :labels="{ Perspective: 'Depth' }" :options="['Flat', 'Perspective', 'Phantom', 'Tailored', 'Wrap', 'Surface']" /></div>
+      <div class="modes"><PreferenceChoice v-model="compare" label="Compare with Pose" :labels="{ Perspective: 'Depth' }" :options="['Flat', 'Perspective', 'Phantom', 'Tailored', 'Wrap', 'Surface', 'Hybrid']" /></div>
       <section class="panes">
         <figure v-for="mode in panes" :key="mode">
           <figcaption class="row">
@@ -158,7 +158,7 @@ onUnmounted(clear)
             <span v-if="mode !== 'Points'" class="mini"><NakataView :result="inspection" :mode="mode" :adjusted="adjusted" /></span>
           </figcaption>
           <div class="frame" :class="{ round: mode !== 'Points' }">
-            <NakataView :result="inspection" :mode="mode" :adjusted="adjusted" :guides="guides" :wire="wire && mode === 'Surface'" />
+            <NakataView :result="inspection" :mode="mode" :adjusted="adjusted" :guides="guides" :wire="wire && (mode === 'Surface' || mode === 'Hybrid')" />
             <div v-if="mode === 'Points'" class="editor" @pointerdown="drag" @pointermove="drag">
               <button v-for="([x,y], i) in anchors" :key="i" type="button" class="handle" :aria-label="i ? 'Right eye' : 'Left eye'"
                 :style="{ left: x*100+'%', top: y*100+'%' }" @keydown="nudge($event, i, [x,y])" />
@@ -171,7 +171,7 @@ onUnmounted(clear)
       <p class="page-subtitle">Coral centres · Mint eyelids · Amber points below 0.5 · Amber selected face · Dotted candidates · Dashed mint crop</p>
       <p v-if="pose" class="page-subtitle">Pose · yaw {{ pose.yaw.toFixed(3) }} · pitch {{ pose.pitch.toFixed(3) }}</p>
       <p v-if="compare === 'Wrap' && pose" class="page-subtitle">Wrap · bend {{ Math.round(faceWrap(inspection, pose.yaw)*100) }}%</p>
-      <p v-else-if="compare === 'Surface'" class="page-subtitle">Surface · {{ surface ? 'estimated yaw ' + Math.round(surface.yaw*180/Math.PI) + '°' : 'Pose fallback' }}</p>
+      <p v-else-if="(compare === 'Surface' || compare === 'Hybrid')" class="page-subtitle">{{ compare }} · {{ surface ? 'estimated yaw ' + Math.round(surface.yaw*180/Math.PI) + '°' : 'Pose fallback' }}</p>
       <p v-else-if="compare !== 'Flat'" class="page-subtitle">{{ compare }} · yaw {{ skew.toFixed(3) }}</p>
       <div class="row options">
         <button class="button button-m button-primary" :disabled="savingExample" @click="saveExample">Save example</button>

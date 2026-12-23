@@ -1,9 +1,9 @@
-import { fitSurface, surfaceProjection, surfaceGrid } from './nakataSurface.ts'
+import { fitSurface, surfaceProjection, surfaceGrid, bridgeProjection, editProjection, type Reference } from './nakataSurface.ts'
 import { shallowRef } from 'vue'
 
 export type Point = [number, number]
 export type Eyes = [Point, Point]
-export type Mode = 'Image' | 'Points' | 'Flat' | 'Perspective' | 'Phantom' | 'Tailored' | 'Pose' | 'Wrap' | 'Surface'
+export type Mode = 'Image' | 'Points' | 'Flat' | 'Perspective' | 'Phantom' | 'Tailored' | 'Pose' | 'Wrap' | 'Surface' | 'Hybrid'
 export interface MaskData {
   image?: string
   model: string
@@ -256,17 +256,21 @@ export function wrapPoint([x,y]: Point, bend: number): Point {
   return [12+4.5*Math.sign(bend)*(curved+.32*strength*weight),y]
 }
 
-export function maskPaths(eyes: Eyes, k: number, width: number, mode: Mode = 'Flat', result?: MaskData, wire = false) {
-  const fitted = mode === 'Pose' || mode === 'Wrap' || mode === 'Surface'
+export function maskPaths(eyes: Eyes, k: number, width: number, mode: Mode = 'Flat', result?: MaskData, wire = false, target?: Reference) {
+  const curved = mode === 'Hybrid' || mode === 'Surface'
+  const fitted = mode === 'Pose' || mode === 'Wrap' || curved
   const pose = fitted && result ? headPose(result) : { yaw: k, pitch: 0 }
-  const surface = mode === 'Surface' && result ? fitSurface(result,pose.pitch) : undefined
+  const surface = curved && result ? fitSurface(result,pose.pitch) : undefined
   const amount = mode === 'Wrap' && result ? faceWrap(result,pose.yaw) : 0
   const yaw = pose.yaw*(1-amount)
   const shape = mode === 'Tailored' || fitted ? phantomContours(result,surface ? 0 : yaw,surface ? 0 : pose.pitch)
     : mode === 'Phantom' ? phantomContours() : { rim, left, right }
   const plane = projection(eyes,yaw,pose.pitch)
   const bend = Math.sign(pose.yaw)*amount
-  const project = surface ? surfaceProjection(eyes,surface) : amount ? (p: Point) => plane(wrapPoint(p,bend)) : plane
+  const base = surface ? surfaceProjection(eyes,surface) : amount ? (p: Point) => plane(wrapPoint(p,bend)) : plane
+  const hybrid = mode === 'Hybrid' && surface && result
+    ? editProjection(bridgeProjection(result,surface,base,eyes),shape.rim,target) : undefined
+  const project = hybrid?.project ?? base
   const path = (points: Point[]) => 'M' + points.map(p => project(p).map(n => n.toFixed(3)).join(',')).join('L') + 'Z'
   const outline = path(shape.rim)
   const scale = Math.hypot(eyes[1][0]-eyes[0][0], eyes[1][1]-eyes[0][1])*24/9
@@ -281,7 +285,7 @@ export function maskPaths(eyes: Eyes, k: number, width: number, mode: Mode = 'Fl
     }
     return { outline, fill: outline + hole(shape.left,-1) + hole(shape.right,1),
       star: surface.yaw > .59 ? '' : path(star), stroke,
-      grid: wire ? surfaceGrid(project) : undefined }
+      anchors: hybrid?.anchors, grid: wire ? surfaceGrid(project) : undefined }
   }
   return { outline, fill: outline + path(shape.left) + path(shape.right), star: path(star), stroke }
 }

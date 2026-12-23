@@ -319,7 +319,7 @@ heuristic, not measured 3D pose. If the detector rejects the crop, show the
 default mask and keep any diagnostic points.
 
 In dev mode, Inspect in Kitchen passes the crop in memory to /kitchen/nakata.
-Compare Pose with Surface (default comparison), Wrap, Tailored, Phantom,
+Compare Pose with Hybrid (default comparison), Surface, Wrap, Tailored, Phantom,
 Flat or Depth. Kitchen's Surface fits a raised bridge and curved temples with
 a robust estimate of yaw from nose, temple, jaw, chin and lid asymmetry.
 It uses eye roll, a bounded temple scale and Pose's pitch cue. Its angles
@@ -330,7 +330,17 @@ surface cannot infer foreground objects such as a phone.
 Open examples folder reads paired crop.jpg and fit.json files from the
 selected directory on-device. Compare current fits with original landmarks
 in folder order. Neither saved corrections nor historical paths drive
-the gallery. Reopen the folder after adding examples.
+the automatic comparisons. Reopen the folder after adding examples.
+
+Hybrid starts with Surface and shifts the lower bridge towards the nose
+in the eye frame. Fade the measurement near the eye line. Check both
+turns, especially examples 1, 3, 5 and 9, at 36px and with Wireframe.
+Edit mask interpolates eight independent handle displacements in the artwork
+frame. Check drag, arrow nudges, Undo, Preview and Reset to Hybrid.
+Save reference requires a signed-in local developer and writes a timestamped
+reference JSON beside the original fit. It contains the example ID and
+normalized crop coordinates. Reopening the folder loads the latest reference
+into the editor only. Keep the original JPEG, fit and training labels intact.
 
 
 Wrap is a Kitchen-only approximation of a curved surface. With reliable nose,

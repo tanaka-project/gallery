@@ -1,16 +1,17 @@
 <script setup lang="ts">
+import type { Reference } from '@/modules/nakataSurface'
 import { computed, ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { maskPaths, perspective, type Eyes, type Mode, type MaskData } from '@/modules/nakata'
 
-const props = defineProps<{ result: MaskData; mode: Mode; adjusted?: Eyes; guides?: boolean; wire?: boolean }>()
+const props = defineProps<{ result: MaskData; mode: Mode; adjusted?: Eyes; guides?: boolean; wire?: boolean; target?: Reference }>()
 const frame = ref<HTMLElement>()
 const { width } = useElementSize(frame)
 const eyes = computed(() => props.adjusted ?? (props.result.reason ? undefined : props.result.eyes))
 const showMask = computed(() => props.mode !== 'Points' && props.mode !== 'Image')
 const paths = computed(() => {
   if (!eyes.value || !width.value || !showMask.value) return
-  return maskPaths(eyes.value, props.mode === 'Flat' ? 0 : perspective(props.result), width.value, props.mode, props.result, props.wire)
+  return maskPaths(eyes.value, props.mode === 'Flat' ? 0 : perspective(props.result), width.value, props.mode, props.result, props.wire, props.target)
 })
 </script>
 

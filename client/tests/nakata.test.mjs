@@ -169,3 +169,25 @@ test('Surface keeps turning with a weak chin, mirrors the mesh and falls back wi
   assert.ok(left([12,12.25])[0] > 12)
   assert.ok(Math.abs(left([7.5,12.25])[0]) < 1e-8)
 })
+
+test('Hybrid moves the nose independently of the upper bridge and supports reference edits', () => {
+  const sample = { eyes:[[.3,.4],[.7,.4]], points:Array(28).fill([.5,.4]), peaks:Array(28).fill(.1) }
+  for (const side of [-1,1]) {
+    const { points,peaks } = sample
+    points[0] = [.1-side*.16,.4]
+    points[4] = [.9-side*.16,.4]
+    points[23] = [.5+side*.2,.54]
+    peaks[0] = peaks[4] = peaks[23] = .9
+    const render = target => maskPaths(sample.eyes,0,36,'Hybrid',sample,true,target)
+    const paths = render()
+    const { tip,bridge } = paths.anchors
+    assert.ok((tip[0]-bridge[0])*side > .09)
+    const before = structuredClone(paths.anchors)
+    const moved = render({...before,tip:[.5,.6]})
+    assert.notEqual(moved.outline,paths.outline)
+    assert.ok(moved.outline.includes('12.000,14.400'))
+    assert.deepEqual(render().anchors,before)
+    assert.equal(render(before).fill,paths.fill)
+    assert.doesNotMatch(moved.grid,/NaN|Infinity/)
+  }
+})

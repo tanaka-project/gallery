@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -44,6 +45,7 @@ func (n *nakata) register(accounts *routing.Router) {
 	accounts.Middleware(middleware.ThrottlePerMinute(30).WithBucket("nakata-preview")).Post("/avatar/preview", func(r *web.Request) *web.Response { return processAvatar(r, n, true) })
 	accounts.Get("/nakata/status", n.status)
 	accounts.Middleware(middleware.ThrottlePerMinute(15).WithBucket("nakata-example")).Post("/nakata/examples", n.example)
+	accounts.Middleware(middleware.ThrottlePerMinute(30).WithBucket("nakata-reference")).Post("/nakata/references", n.reference)
 	accounts.Middleware(middleware.ThrottlePerMinute(15).WithBucket("nakata-label")).Post("/nakata/annotations", n.annotate)
 }
 
@@ -182,4 +184,65 @@ func saveExample(root string, raw []byte, sample maskExample) (string, error) {
 		return "", err
 	}
 	return filepath.Base(dir), nil
+}
+
+type maskReference struct {
+	Example string               `json:"example"`
+	Anchors map[string][]float64 `json:"anchors"`
+}
+
+var exampleID = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}-[0-9]+$`)
+
+func (n *nakata) reference(r *web.Request) *web.Response {
+	if auth.User[User](r.Context()) == nil {
+		return loginRequired()
+	}
+	var ref maskReference
+	body, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, 4096))
+	if err != nil || json.Unmarshal(body, &ref) != nil || !ref.valid() {
+		return problem(400, "Invalid mask reference.")
+	}
+	if err := ref.save("../experiments/nakata/out/examples"); err != nil {
+		return problem(500, "Couldn’t save the reference. Check the original examples folder.")
+	}
+	return web.JSON(map[string]bool{"saved": true}).WithHeader("Cache-Control", "no-store")
+}
+
+func (ref maskReference) valid() bool {
+	if !exampleID.MatchString(ref.Example) || len(ref.Anchors) != 8 {
+		return false
+	}
+	for _, key := range []string{"leftCorner", "rightCorner", "bridge", "tip", "leftEye", "rightEye", "leftCheek", "rightCheek"} {
+		p := ref.Anchors[key]
+		if len(p) != 2 || p[0] < -1 || p[0] > 2 || p[1] < -1 || p[1] > 2 {
+			return false
+		}
+	}
+	return true
+}
+
+func (ref maskReference) save(root string) error {
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	if _, err = dir.Stat(filepath.Join(ref.Example, "fit.json")); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(ref, "", "  ")
+	if err != nil {
+		return err
+	}
+	name := "reference-" + time.Now().UTC().Format("20060102-150405.000000000") + ".json"
+	file, err := dir.OpenFile(filepath.Join(ref.Example, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(data)
+	closeErr := file.Close()
+	if err != nil {
+		return err
+	}
+	return closeErr
 }
