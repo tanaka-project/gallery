@@ -746,6 +746,8 @@ const postUrl = () => post.value ? new URL(router.resolve(postLink(boardKey.valu
 // a and d step through the grid the post was opened from. The grid stays
 // alive behind the post and loads its next page when the end is reached.
 let stepping = false
+let stepToken = 0
+let cancelWait: (() => void) | undefined
 
 // Where the post is in the list it was opened from, for the navigation block
 // and the swipe. Nothing when it was not opened from a list, or once it is no
@@ -1155,6 +1157,7 @@ watch(trackLocked, (locked) => {
 }, { flush: 'post' })
 
 onBeforeUnmount(() => {
+  cancelWait?.()
   stopGlide()
   cancelAnimationFrame(scrollFrame)
   clearTimeout(scrollFallbackTimer)
@@ -1210,9 +1213,13 @@ async function commitIndex(targetIndex: number) {
 async function neighbour(step: 1 | -1) {
   const sequence = gallerySequence.value
   const handoff = galleryHandoff.value
-  if (!sequence || !handoff || handoff.returnTo !== sequence.returnTo || stepping) {
-    if (!stepping) announce('This post was not opened from a list.')
+  if (!sequence || !handoff || handoff.returnTo !== sequence.returnTo) {
+    announce('This post was not opened from a list.')
     return
+  }
+  if (stepping) {
+    if (step > 0) return
+    cancelWait?.()
   }
   const id = Number(route.params.id)
   const find = () => {
@@ -1225,27 +1232,39 @@ async function neighbour(step: 1 | -1) {
   const targetIndex = base + step
   if (targetIndex < 0) return announce('This is the first post')
   if (targetIndex >= list.length && step > 0) {
+    const token = ++stepToken
     stepping = true
+    let aborted = false
     try {
       if (!sequence.more()) return announce('This is the last post')
       announce('Loading more posts…')
       const before = list.length
       await new Promise<void>((done) => {
-        const stop = watch(() => sequence.posts().length, (length) => {
-          if (length > before) finish()
-        })
+        const stop = watch(
+          [() => sequence.posts().length, () => sequence.hasMore()],
+          ([length, hasMore]) => {
+            if (length > before || !hasMore) finish()
+          }
+        )
         const timer = setTimeout(finish, 15000)
+        cancelWait = () => {
+          aborted = true
+          finish()
+        }
         function finish() {
+          cancelWait = undefined
           stop()
           clearTimeout(timer)
           done()
         }
       })
+      if (aborted || token !== stepToken) return
       ;({ list, index } = find())
       if (!list[targetIndex]) return announce('This is the last post')
       await nextTick()
+      if (aborted || token !== stepToken) return
     } finally {
-      stepping = false
+      if (token === stepToken) stepping = false
     }
   }
   if (!list[targetIndex]) return announce(step > 0 ? 'This is the last post' : 'This is the first post')

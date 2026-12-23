@@ -781,9 +781,11 @@ function publishSequence() {
   gallerySequence.value = {
     pool: props.pool,
     returnTo,
-    posts: () => layout.value.tiles.map((tile) => {
-      const board = entryBoard(tile) ?? props.board ?? ''
-      return { post: tile.post, board, key: tileKey(tile), location: { name: 'post', params: { board, id: tile.post.id }, query } }
+    // Read from props.entries directly so the viewer sees newly loaded pages
+    // even while this kept-alive grid's masonry layout is suspended.
+    posts: () => props.entries.map((entry) => {
+      const board = entryBoard(entry) ?? props.board ?? ''
+      return { post: entry.post, board, key: tileKey(entry), location: { name: 'post', params: { board, id: entry.post.id }, query } }
     }),
     more: () => {
       if (props.complete) return false
