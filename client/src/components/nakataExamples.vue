@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, shallowRef } from 'vue'
 import type { Preview } from '@/modules/nakata'
-import { fitSurface, handles, type Reference } from '@/modules/nakataSurface'
+import { readReview, type Review } from '@/modules/nakataReview'
+import { fitSurface } from '@/modules/nakataSurface'
 
 const picker = ref<HTMLInputElement>()
-type Example = Preview & { id: string; initial?: Reference }
+type Example = Preview & { id: string; initial?: Review }
 const examples = shallowRef<Example[]>([])
 const generation = ref(0)
 const message = ref('')
@@ -37,11 +38,11 @@ async function loadFolder() {
       const id = dir.split('/').at(-2)!
       const latest = [...byPath.keys()].filter(name => name.startsWith(dir+'reference-') &&
         /^reference-\d{8}-\d{6}\.\d{9}\.json$/.test(name.slice(dir.length))).sort().at(-1)
-      let initial: Reference | undefined
+      let initial: Review | undefined
       if (latest) {
         try {
           const ref = JSON.parse(await byPath.get(latest)!.text())
-          if (ref.example === id && handles.every(key => pair(ref.anchors[key]))) initial = ref.anchors
+          if (ref.example === id) initial = readReview(ref)
         } catch { /* An incomplete reference must not hide the source crop. */ }
       }
       rows.push({ ...data, id, initial, image, faces: [], crop: undefined })

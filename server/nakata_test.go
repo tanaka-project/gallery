@@ -121,3 +121,29 @@ func TestMaskReference(t *testing.T) {
 		t.Fatal("accepted incomplete reference")
 	}
 }
+
+func TestMaskReview(t *testing.T) {
+	ref := maskReference{Example: "20261223-123456-12", Issues: []string{"Detection", "Placement"}}
+	if !ref.valid() {
+		t.Fatal("rating alone must be enough")
+	}
+	ref.Issues = append(ref.Issues, "Looks good")
+	if ref.valid() {
+		t.Fatal("conflicting ratings")
+	}
+	ref.Issues = nil
+	ref.Placement = &maskPlacement{Size: 100, Rotation: 15, Yaw: -20}
+	if !ref.valid() {
+		t.Fatal("placement alone must be enough")
+	}
+	ref.Points = [][]float64{{.4, .4}}
+	if ref.valid() {
+		t.Fatal("accepted incomplete landmarks")
+	}
+	for len(ref.Points) < 28 {
+		ref.Points = append(ref.Points, []float64{.5, .5})
+	}
+	if !ref.valid() {
+		t.Fatal("valid corrections rejected")
+	}
+}

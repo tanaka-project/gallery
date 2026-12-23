@@ -45,6 +45,7 @@ func (n *nakata) register(accounts *routing.Router) {
 	accounts.Middleware(middleware.ThrottlePerMinute(30).WithBucket("nakata-preview")).Post("/avatar/preview", func(r *web.Request) *web.Response { return processAvatar(r, n, true) })
 	accounts.Get("/nakata/status", n.status)
 	accounts.Middleware(middleware.ThrottlePerMinute(15).WithBucket("nakata-example")).Post("/nakata/examples", n.example)
+	accounts.Middleware(middleware.ThrottlePerMinute(30).WithBucket("nakata-reference")).Post("/nakata/reviews", n.reference)
 	accounts.Middleware(middleware.ThrottlePerMinute(30).WithBucket("nakata-reference")).Post("/nakata/references", n.reference)
 	accounts.Middleware(middleware.ThrottlePerMinute(15).WithBucket("nakata-label")).Post("/nakata/annotations", n.annotate)
 }
@@ -186,9 +187,20 @@ func saveExample(root string, raw []byte, sample maskExample) (string, error) {
 	return filepath.Base(dir), nil
 }
 
+type maskPlacement struct {
+	X        float64 `json:"x"`
+	Y        float64 `json:"y"`
+	Rotation float64 `json:"rotation"`
+	Size     float64 `json:"size"`
+	Yaw      float64 `json:"yaw"`
+}
+
 type maskReference struct {
-	Example string               `json:"example"`
-	Anchors map[string][]float64 `json:"anchors"`
+	Issues    []string             `json:"issues,omitempty"`
+	Placement *maskPlacement       `json:"placement,omitempty"`
+	Points    [][]float64          `json:"points,omitempty"`
+	Example   string               `json:"example"`
+	Anchors   map[string][]float64 `json:"anchors,omitempty"`
 }
 
 var exampleID = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}-[0-9]+$`)
@@ -205,11 +217,48 @@ func (n *nakata) reference(r *web.Request) *web.Response {
 	if err := ref.save("../experiments/nakata/out/examples"); err != nil {
 		return problem(500, "Couldn’t save the reference. Check the original examples folder.")
 	}
-	return web.JSON(map[string]bool{"saved": true}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(map[string]any{"saved": true, "version": 2}).WithHeader("Cache-Control", "no-store")
 }
 
 func (ref maskReference) valid() bool {
-	if !exampleID.MatchString(ref.Example) || len(ref.Anchors) != 8 {
+	if !exampleID.MatchString(ref.Example) {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, issue := range ref.Issues {
+		if seen[issue] {
+			return false
+		}
+		seen[issue] = true
+		switch issue {
+		case "Detection", "Placement", "Shape":
+		case "Looks good", "Unsure":
+			if len(ref.Issues) != 1 {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	if p := ref.Placement; p != nil {
+		if p.X < -1 || p.X > 1 || p.Y < -1 || p.Y > 1 || p.Rotation < -90 || p.Rotation > 90 || p.Size < 50 || p.Size > 160 || p.Yaw < -50 || p.Yaw > 50 {
+			return false
+		}
+	}
+	if ref.Points != nil {
+		if len(ref.Points) != 28 {
+			return false
+		}
+		for _, p := range ref.Points {
+			if len(p) != 2 || p[0] < -1 || p[0] > 2 || p[1] < -1 || p[1] > 2 {
+				return false
+			}
+		}
+	}
+	if ref.Anchors == nil {
+		return ref.Placement != nil || len(ref.Issues) > 0 || ref.Points != nil
+	}
+	if len(ref.Anchors) != 8 {
 		return false
 	}
 	for _, key := range []string{"leftCorner", "rightCorner", "bridge", "tip", "leftEye", "rightEye", "leftCheek", "rightCheek"} {

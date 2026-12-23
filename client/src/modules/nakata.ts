@@ -1,3 +1,4 @@
+import { place, type Placement } from './nakataReview.ts'
 import { fitSurface, surfaceProjection, surfaceGrid, bridgeProjection, editProjection, type Reference } from './nakataSurface.ts'
 import { shallowRef } from 'vue'
 
@@ -256,11 +257,15 @@ export function wrapPoint([x,y]: Point, bend: number): Point {
   return [12+4.5*Math.sign(bend)*(curved+.32*strength*weight),y]
 }
 
-export function maskPaths(eyes: Eyes, k: number, width: number, mode: Mode = 'Flat', result?: MaskData, wire = false, target?: Reference) {
+export function maskPaths(eyes: Eyes, k: number, width: number, mode: Mode = 'Flat', result?: MaskData, wire = false, target?: Reference, placement?: Placement) {
   const curved = mode === 'Hybrid' || mode === 'Surface'
   const fitted = mode === 'Pose' || mode === 'Wrap' || curved
   const pose = fitted && result ? headPose(result) : { yaw: k, pitch: 0 }
   const surface = curved && result ? fitSurface(result,pose.pitch) : undefined
+  if (surface && placement?.yaw) {
+    surface.yaw = Math.max(-.86,Math.min(.86,surface.yaw+placement.yaw*Math.PI/180))
+    surface.turn = Math.abs(Math.sin(surface.yaw))
+  }
   const amount = mode === 'Wrap' && result ? faceWrap(result,pose.yaw) : 0
   const yaw = pose.yaw*(1-amount)
   const shape = mode === 'Tailored' || fitted ? phantomContours(result,surface ? 0 : yaw,surface ? 0 : pose.pitch)
@@ -270,12 +275,18 @@ export function maskPaths(eyes: Eyes, k: number, width: number, mode: Mode = 'Fl
   const base = surface ? surfaceProjection(eyes,surface) : amount ? (p: Point) => plane(wrapPoint(p,bend)) : plane
   const hybrid = mode === 'Hybrid' && surface && result
     ? editProjection(bridgeProjection(result,surface,base,eyes),shape.rim,target) : undefined
-  const project = hybrid?.project ?? base
+  const local = hybrid?.project ?? base
+  const pivot: Point = [(eyes[0][0]+eyes[1][0])/2,(eyes[0][1]+eyes[1][1])/2]
+  const project = placement ? (p: Point): Point => {
+    const [x,y] = local(p)
+    const [a,b] = place([x/24,y/24],pivot,placement)
+    return [a*24,b*24]
+  } : local
   const path = (points: Point[]) => 'M' + points.map(p => project(p).map(n => n.toFixed(3)).join(',')).join('L') + 'Z'
   const outline = path(shape.rim)
   const scale = Math.hypot(eyes[1][0]-eyes[0][0], eyes[1][1]-eyes[0][1])*24/9
   // Keep the pale rim at least one CSS pixel wide on the small previews.
-  const stroke = Math.max(.85*scale, 24/Math.max(1,width))
+  const stroke = Math.max(.85*scale*((placement?.size ?? 100)/100), 24/Math.max(1,width))
   if (surface) {
     // Close the far aperture before it intersects the silhouette.
     const hole = (points: Point[], side: number) => {

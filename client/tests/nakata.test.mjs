@@ -191,3 +191,25 @@ test('Hybrid moves the nose independently of the upper bridge and supports refer
     assert.doesNotMatch(moved.grid,/NaN|Infinity/)
   }
 })
+
+test('Review keeps rigid placement, detector corrections and issue labels independent', async () => {
+  const {neutral,place,corrected,toggleIssue,readReview} = await import('../src/modules/nakataReview.ts')
+  const pivot = [.42,.55], p = {...neutral,x:.08,y:-.04,rotation:27,size:124}
+  const a = place(eyes[0],pivot,p), b = place(eyes[1],pivot,p)
+  const restored = place(a,pivot,p,true)
+  assert.ok(Math.hypot(restored[0]-eyes[0][0],restored[1]-eyes[0][1]) < 1e-10)
+  assert.ok(Math.abs(Math.hypot(a[0]-b[0],a[1]-b[1])-1.24*Math.hypot(.4,.16)) < 1e-10)
+  const sample = { eyes,points:Array(28).fill([.5,.5]) }
+  const points = sample.points.slice()
+  points[11] = [.56,.5]
+  const fit = corrected(sample,points)
+  assert.equal(fit.eyes[0][0],.25)
+  assert.deepEqual(fit.eyes[1],eyes[1])
+  assert.equal(sample.eyes[0][0],.24)
+  const issues = toggleIssue(['Detection'],'Placement')
+  assert.deepEqual(issues,['Detection','Placement'])
+  assert.deepEqual(toggleIssue(issues,'Looks good'),['Looks good'])
+  assert.deepEqual(toggleIssue(['Unsure'],'Shape'),['Shape'])
+  assert.deepEqual(readReview({placement:p}).issues,[])
+  assert.deepEqual(readReview({issues}).placement,neutral)
+})

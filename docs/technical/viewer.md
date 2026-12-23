@@ -335,13 +335,20 @@ the automatic comparisons. Reopen the folder after adding examples.
 Hybrid starts with Surface and shifts the lower bridge towards the nose
 in the eye frame. Fade the measurement near the eye line. Check both
 turns, especially examples 1, 3, 5 and 9, at 36px and with Wireframe.
-Edit mask interpolates eight independent handle displacements in the artwork
-frame. Check drag, arrow nudges, Undo, Preview and Reset to Hybrid.
-Save reference requires a signed-in local developer and writes a timestamped
-reference JSON beside the original fit. It contains the example ID and
-normalized crop coordinates. Reopening the folder loads the latest reference
-into the editor only. Keep the original JPEG, fit and training labels intact.
+Review mask rates the original Hybrid. Detection, Placement and Shape can
+coexist. Looks good and Unsure are exclusive. Older references are unrated.
+Move translates, rotates and scales the whole drawing after local edits.
+Turn changes surface yaw and carries forward manual offsets. Contour edits
+eight independent handles. Landmarks edits a separate copy of the detector
+points and reruns Hybrid without mask edits, shifting eye centres by the
+change in mean lid position. Confidence still comes from the detector.
+Check drag, arrow nudges, Undo, Preview and Reset to Hybrid.
 
+Save review requires a signed-in local developer. The versioned reference
+JSON beside the original fit can hold a rating alone, normalized points,
+placement and optional mask handles. Reopening the folder loads the latest
+review into the editor only. Keep the original JPEG, fit and training labels
+intact.
 
 Wrap is a Kitchen-only approximation of a curved surface. With reliable nose,
 chin and far temple points, fade out planar yaw and compress the far wing
