@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { boardAddress } from '@/modules/boardAddress'
 import VaultSettings from '@/components/vaultSettings.vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { springEnter, springLeave, stopMotion } from '@/modules/motion'
 import { useRoute } from 'vue-router'
 import {
-  addBoard, boardCatalog, boardKey, boards, canConnectAccount, detectBoard, moebooruPasswordSignIn,
+  addBoard, boardCatalog, boardKey, boards, canConnectAccount, detectBoard, loadBoardProfile, moebooruPasswordSignIn,
   galleryLink, removeBoard, type Board, type BoardFamily
 } from '@/modules/boards'
 import { connectBoardAccount, disconnectBoardAccount, setFavoriteSync, syncFavoritesNow, type SyncProgress } from '@/modules/boardAccounts'
@@ -15,6 +15,9 @@ import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const auth = useAuthStore()
+onMounted(() => {
+  if (auth.user) void loadBoardProfile()
+})
 const url = ref('')
 const mode = ref<BoardFamily | 'auto'>('auto')
 const checking = ref(false)

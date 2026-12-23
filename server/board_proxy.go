@@ -518,13 +518,29 @@ func relaySharedAlbumBoard(r *web.Request) *web.Response {
 	return web.JSON(body).WithHeader("Cache-Control", "private, max-age=60")
 }
 
+func requestOrigin(r *web.Request) string {
+	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+		return origin
+	}
+	if r.Host == "" {
+		return ""
+	}
+	scheme := "https"
+	if proto := strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")); proto != "" {
+		scheme = strings.ToLower(strings.TrimSpace(strings.Split(proto, ",")[0]))
+	} else if r.TLS == nil {
+		scheme = "http"
+	}
+	return scheme + "://" + r.Host
+}
+
 func relayBoard(r *web.Request, board profileBoard) *web.Response {
 	path := "/" + strings.TrimPrefix(r.PathValue("path"), "/")
 	if !allowedBoardPath(board.Family, path) || len(r.URL.RawQuery) > 2048 {
 		return problem(http.StatusNotFound, "This board request is not supported.")
 	}
 	var corsReads *bool
-	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	origin := requestOrigin(r)
 	body, err := callBoard(r.Context(), board.Base, boardCall{
 		path:   path,
 		query:  r.URL.Query(),
@@ -553,7 +569,7 @@ func detectProfileBoard(r *web.Request) *web.Response {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	origin := requestOrigin(r)
 	type probeResult struct {
 		family    string
 		corsReads *bool
