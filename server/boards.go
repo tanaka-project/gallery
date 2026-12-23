@@ -522,7 +522,8 @@ func saveProfileBoard(r *web.Request) *web.Response {
 		return profileBoardProblem()
 	}
 	rememberBoard(r.Context(), row.Base, row.Family, false)
-	return web.JSON(boardListEntry{profileBoard: row})
+	entry := loadBoardEntryWithCapabilities(r, row)
+	return web.JSON(entry)
 }
 
 // Removing a board also forgets its account. Favorites, albums and activity

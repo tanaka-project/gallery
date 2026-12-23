@@ -534,6 +534,63 @@ func requestOrigin(r *web.Request) string {
 	return scheme + "://" + r.Host
 }
 
+// loadBoardEntryWithCapabilities returns cached fresh capability metadata for
+// a newly saved board, running one quick probe if either check is missing or stale.
+func loadBoardEntryWithCapabilities(r *web.Request, board profileBoard) boardListEntry {
+	readRow := func() (relayStatus *string, relayAt *time.Time, corsReads *bool, corsAt *time.Time) {
+		row, err := db.SelectOne[struct {
+			RelayStatus    *string
+			RelayCheckedAt *time.Time
+			CorsReads      *bool
+			CorsCheckedAt  *time.Time
+		}](r.Context(), `
+			select relay_status, relay_checked_at, cors_reads, cors_checked_at
+			from boards where key = ?
+		`, board.Key)
+		if err != nil {
+			return nil, nil, nil, nil
+		}
+		return row.RelayStatus, row.RelayCheckedAt, row.CorsReads, row.CorsCheckedAt
+	}
+
+	now := time.Now().UTC()
+	rs, rAt, cr, cAt := readRow()
+	freshRS, freshRTS := freshRelayStatus(rs, rAt, now)
+	freshCR, freshCTS := freshCorsReads(cr, cAt, now)
+
+	shouldProbe := freshRS == nil || (*freshRS == relayStatusOK && freshCR == nil)
+	if shouldProbe {
+		path := "/posts.json"
+		if board.Family == "moebooru" {
+			path = "/post.json"
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		var cors *bool
+		_, err := callBoard(ctx, board.Base, boardCall{
+			path:   path,
+			query:  url.Values{"limit": {"1"}},
+			origin: requestOrigin(r),
+			onCors: func(allowed *bool) { cors = allowed },
+		})
+		if status := classifyRelayStatus(err); status != "" {
+			recordBoardObservation(r.Context(), board.Key, status, cors)
+		}
+		now = time.Now().UTC()
+		rs, rAt, cr, cAt = readRow()
+		freshRS, freshRTS = freshRelayStatus(rs, rAt, now)
+		freshCR, freshCTS = freshCorsReads(cr, cAt, now)
+	}
+
+	return boardListEntry{
+		profileBoard:   board,
+		RelayStatus:    freshRS,
+		RelayCheckedAt: freshRTS,
+		CorsReads:      freshCR,
+		CorsCheckedAt:  freshCTS,
+	}
+}
+
 func relayBoard(r *web.Request, board profileBoard) *web.Response {
 	path := "/" + strings.TrimPrefix(r.PathValue("path"), "/")
 	if !allowedBoardPath(board.Family, path) || len(r.URL.RawQuery) > 2048 {
