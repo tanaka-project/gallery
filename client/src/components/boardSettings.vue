@@ -256,17 +256,17 @@ function importedText(count: number) {
                 <PreferenceChoice :model-value="board.account.syncFavorites" label="Sync favorites"
                   :options="[false, true]" @update:model-value="sync(board, $event)" />
               </div>
-              <template v-if="needsRelayReads(board)">
-                <div class="row" :inert="busy === board.key">
+              <div v-if="needsRelayReads(board)" class="row relay-read-row" :inert="busy === board.key">
+                <div class="relay-read-label">
                   <strong>Read with account</strong>
-                  <PreferenceChoice :model-value="Boolean(board.account.allowRelayReads)" label="Read with account"
-                    :options="[false, true]" @update:model-value="toggleRelayReads(board, $event)" />
+                  <p class="page-subtitle">
+                    Sends your key to Tanaka only for each read request, without storing or logging it.
+                    Shared albums stay public.
+                  </p>
                 </div>
-                <p class="notice" role="note">
-                  Sends your key to Tanaka only for each read request, without storing or logging it.
-                  Shared albums stay public.
-                </p>
-              </template>
+                <PreferenceChoice :model-value="Boolean(board.account.allowRelayReads)" label="Read with account"
+                  :options="[false, true]" @update:model-value="toggleRelayReads(board, $event)" />
+              </div>
               <div class="row">
                 <button v-if="board.account.syncFavorites" type="button" class="button button-m" :disabled="busy === board.key" @click="syncNow(board)">Sync now</button>
                 <button type="button" class="button button-m button-quiet button-danger" :disabled="busy === board.key" @click="run(board.key, () => disconnectBoardAccount(board.key))">Disconnect</button>
@@ -454,6 +454,21 @@ function importedText(count: number) {
 
 .board-form .chips {
   justify-content: start;
+}
+
+.relay-read-row {
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.relay-read-label {
+  flex: 1 1 15rem;
+}
+
+.relay-read-label .page-subtitle {
+  margin: 0.3rem 0 0;
+  font-size: var(--type-meta);
 }
 
 .signin-note {
