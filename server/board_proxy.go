@@ -120,9 +120,27 @@ var boardProxyClient = newBoardProxyClient()
 type boardFetchError struct {
 	status    int
 	challenge bool
+	message   string
 }
 
 func (e boardFetchError) Error() string { return fmt.Sprintf("board responded with %d", e.status) }
+
+func boardErrorMessage(payload []byte, contentType string) string {
+	if len(payload) == 0 || !strings.Contains(contentType, "json") {
+		return ""
+	}
+	var body struct {
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(payload, &body); err != nil {
+		return ""
+	}
+	message := strings.TrimSpace(body.Message)
+	if message == "" || len([]rune(message)) > 300 {
+		return ""
+	}
+	return message
+}
 
 // boardCall describes one request to a board. Body is sent as JSON and form
 // as a form body; set at most one. Username and apiKey, when set, are sent as
@@ -192,7 +210,12 @@ func callBoard(ctx context.Context, base string, call boardCall) (json.RawMessag
 	}
 	challenge := response.Header.Get("cf-mitigated") == "challenge"
 	if response.StatusCode < 200 || response.StatusCode > 299 || challenge {
-		return nil, boardFetchError{status: response.StatusCode, challenge: challenge}
+		failure := boardFetchError{status: response.StatusCode, challenge: challenge}
+		if !challenge && call.apiKey == "" && call.form == nil && call.body == nil &&
+			(response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden || response.StatusCode == http.StatusUnprocessableEntity) {
+			failure.message = boardErrorMessage(payload, response.Header.Get("Content-Type"))
+		}
+		return nil, failure
 	}
 	if len(bytes.TrimSpace(payload)) == 0 && method != http.MethodGet {
 		return nil, nil
@@ -504,6 +527,13 @@ func boardProxyProblem(err error) *web.Response {
 		return problem(http.StatusForbidden, "This board address is not reachable from Tanaka.")
 	case errors.As(err, &rejection) && rejection.status == http.StatusNotFound:
 		return problem(http.StatusNotFound, "The board did not find this item.")
+	case errors.As(err, &rejection) && !rejection.challenge &&
+		(rejection.status == http.StatusUnauthorized || rejection.status == http.StatusForbidden || rejection.status == http.StatusUnprocessableEntity):
+		message := rejection.message
+		if message == "" {
+			message = fmt.Sprintf("The board refused the request (%d).", rejection.status)
+		}
+		return problem(rejection.status, message)
 	case errors.As(err, &rejection) && rejection.status < 500:
 		return problem(http.StatusBadGateway, fmt.Sprintf("The board refused the request (%d).", rejection.status))
 	default:

@@ -143,20 +143,35 @@ async function remember(user: number, bytes: Uint8Array<ArrayBuffer>) {
   })
 }
 
+let loadingVault: { user: number; promise: Promise<void> } | undefined
+
 /** Restores this device's key for the account, if it was unlocked here before. */
 export async function loadVault(user: number) {
   if (vaultKey?.user === user) return
+  if (loadingVault?.user === user) return loadingVault.promise
   vaultKey = undefined
   vaultState.value = 'locked'
-  try {
-    const saved = await store('readonly', (keys) => keys.get(user)) as { version?: number; key?: unknown } | undefined
-    if (saved?.version === 2 && saved.key instanceof CryptoKey) {
-      vaultKey = { user, key: saved.key }
-      vaultState.value = 'unlocked'
+  const entry = { user, promise: Promise.resolve() }
+  entry.promise = (async () => {
+    try {
+      const saved = await store('readonly', (keys) => keys.get(user)) as { version?: number; key?: unknown } | undefined
+      if (loadingVault === entry && saved?.version === 2 && saved.key instanceof CryptoKey) {
+        vaultKey = { user, key: saved.key }
+        vaultState.value = 'unlocked'
+      }
+    } catch {
+      // The vault stays locked and asks when needed.
+    } finally {
+      if (loadingVault === entry) loadingVault = undefined
     }
-  } catch {
-    // The vault stays locked and asks when needed.
-  }
+  })()
+  loadingVault = entry
+  return entry.promise
+}
+
+/** Resolves once the current account's vault check from IndexedDB has finished. */
+export function waitForVault() {
+  return loadingVault?.promise ?? Promise.resolve()
 }
 
 async function readRecord() {

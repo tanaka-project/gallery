@@ -96,6 +96,15 @@ func TestFetchBoardJSON(t *testing.T) {
 		case "/challenge":
 			w.Header().Set("Content-Type", "text/html")
 			_, _ = w.Write([]byte("<html>challenge</html>"))
+		case "/tag-limit":
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = w.Write([]byte(`{"success":false,"message":"You cannot search for more than 2 tags at a time."}`))
+		case "/cf-forbidden":
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("cf-mitigated", "challenge")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"message":"challenge body"}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -123,5 +132,14 @@ func TestFetchBoardJSON(t *testing.T) {
 	var rejection boardFetchError
 	if _, err := fetchBoardJSON(context.Background(), upstream.URL, "/missing.json", nil); !errors.As(err, &rejection) || rejection.status != http.StatusNotFound {
 		t.Fatalf("missing item error = %v", err)
+	}
+	if _, err := fetchBoardJSON(context.Background(), upstream.URL, "/tag-limit", nil); !errors.As(err, &rejection) || rejection.status != http.StatusUnprocessableEntity || rejection.message != "You cannot search for more than 2 tags at a time." {
+		t.Fatalf("tag limit error = %+v", err)
+	}
+	if _, err := fetchBoardJSON(context.Background(), upstream.URL, "/cf-forbidden", nil); !errors.As(err, &rejection) || !rejection.challenge || rejection.message != "" {
+		t.Fatalf("challenge error leaked message = %+v", err)
+	}
+	if _, err := callBoard(context.Background(), upstream.URL, boardCall{path: "/tag-limit", username: "u", apiKey: "k"}); !errors.As(err, &rejection) || rejection.message != "" {
+		t.Fatalf("authenticated error leaked message = %+v", err)
 	}
 }

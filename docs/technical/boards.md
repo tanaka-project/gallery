@@ -25,8 +25,12 @@ adapter changes. Editing the sibling checkout alone won't update Tanaka.
 Keep upstream HTTP errors distinct from transport failures. For example,
 Danbooru can return a readable 422 for a tag limit, while a challenge or
 missing CORS headers can look like a network outage. Preserve the board's
-message. A failed transfer can fall back to the signed-in relay. Aborting
-stale autocomplete must neither trigger fallback nor change relay preference.
+message on direct reads and for unsigned relay 401/403/422 JSON errors
+(excluding Cloudflare challenges and authenticated server calls). A failed
+transfer can fall back to the anonymous relay for five minutes, while signed
+reads always try direct first and wait for the account's board list and vault
+load. Aborting stale autocomplete must neither trigger fallback nor change
+relay preference.
 
 The Go proxy restricts paths, destination addresses and redirects. A public
 board URL can resolve to a private address. Exercise the proxy fixtures when
