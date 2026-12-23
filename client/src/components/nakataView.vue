@@ -3,14 +3,14 @@ import { computed, ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { maskPaths, perspective, type Eyes, type Mode, type MaskData } from '@/modules/nakata'
 
-const props = defineProps<{ result: MaskData; mode: Mode; adjusted?: Eyes; guides?: boolean }>()
+const props = defineProps<{ result: MaskData; mode: Mode; adjusted?: Eyes; guides?: boolean; wire?: boolean }>()
 const frame = ref<HTMLElement>()
 const { width } = useElementSize(frame)
 const eyes = computed(() => props.adjusted ?? (props.result.reason ? undefined : props.result.eyes))
 const showMask = computed(() => props.mode !== 'Points' && props.mode !== 'Image')
 const paths = computed(() => {
   if (!eyes.value || !width.value || !showMask.value) return
-  return maskPaths(eyes.value, props.mode === 'Flat' ? 0 : perspective(props.result), width.value, props.mode, props.result)
+  return maskPaths(eyes.value, props.mode === 'Flat' ? 0 : perspective(props.result), width.value, props.mode, props.result, props.wire)
 })
 </script>
 
@@ -18,10 +18,16 @@ const paths = computed(() => {
   <span ref="frame" class="nakata-view">
     <img v-if="result.image" :src="result.image" alt="" draggable="false">
     <svg v-if="paths" viewBox="0 0 24 24" stroke-linejoin="round" aria-hidden="true">
-      <path :d="paths.outline" fill="none" stroke="#151726" stroke-opacity=".72" :stroke-width="paths.stroke * 1.65" />
-      <path :d="paths.fill" fill="#141626" fill-rule="evenodd" />
-      <path :d="paths.outline" fill="none" stroke="#fff9f2" :stroke-width="paths.stroke" />
-      <path :d="paths.star" fill="#ffb571" stroke="#141626" :stroke-width="paths.stroke * .46" />
+      <g v-if="'grid' in paths && paths.grid" fill="none" stroke="hsl(var(--aer))">
+        <path :d="paths.grid" stroke-width=".054" />
+        <path :d="paths.fill" stroke="white" stroke-width=".11" />
+      </g>
+      <g v-else>
+        <path :d="paths.outline" fill="none" stroke="#151726" stroke-opacity=".72" :stroke-width="paths.stroke * 1.65" />
+        <path :d="paths.fill" fill="#141626" fill-rule="evenodd" />
+        <path :d="paths.outline" fill="none" stroke="#fff9f2" :stroke-width="paths.stroke" />
+        <path v-if="paths.star" :d="paths.star" fill="#ffb571" stroke="#141626" :stroke-width="paths.stroke * .46" />
+      </g>
     </svg>
     <Icon v-else-if="!eyes && showMask" name="mode-disguise" style="transform: rotate(-9deg)" />
     <svg v-if="mode === 'Points' || guides" viewBox="0 0 256 256" aria-hidden="true">

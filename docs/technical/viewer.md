@@ -319,7 +319,20 @@ heuristic, not measured 3D pose. If the detector rejects the crop, show the
 default mask and keep any diagnostic points.
 
 In dev mode, Inspect in Kitchen passes the crop in memory to /kitchen/nakata.
-Compare Pose with Wrap (default comparison), Tailored, Phantom, Flat or Depth.
+Compare Pose with Surface (default comparison), Wrap, Tailored, Phantom,
+Flat or Depth. Kitchen's Surface fits a raised bridge and curved temples with
+a robust estimate of yaw from nose, temple, jaw, chin and lid asymmetry.
+It uses eye roll, a bounded temple scale and Pose's pitch cue. Its angles
+are illustrative. With fewer than two cues it falls back to Pose. Check
+Wireframe and 36px previews for both directions and a weak chin. The
+surface cannot infer foreground objects such as a phone.
+
+Open examples folder reads paired crop.jpg and fit.json files from the
+selected directory on-device. Compare current fits with original landmarks
+in folder order. Neither saved corrections nor historical paths drive
+the gallery. Reopen the folder after adding examples.
+
+
 Wrap is a Kitchen-only approximation of a curved surface. With reliable nose,
 chin and far temple points, fade out planar yaw and compress the far wing
 progressively from the bridge, shifting the bridge towards the nose from a fixed near eye, as the face turns and temple clearance shrinks.
@@ -331,7 +344,8 @@ Save example writes the clean 256px crop.jpg and fit.json under
 The JSON keeps the prediction, separate optional adjusted eyes and 36px
 SVG paths for both displayed masks. Check guides never appear in the JPEG.
 Examples are independent of Nakata training labels.
- Pose is the default for fitted
+
+Pose is the default for fitted
 Private session avatars. In the eye frame, blend jaw asymmetry, nose offset,
 brow widths and open-eye widths for yaw. For pitch, combine jaw height
 with nose, mouth and brow heights relative to the chin. Neutral ratios

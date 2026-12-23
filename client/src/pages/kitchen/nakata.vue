@@ -6,6 +6,8 @@ meta:
 </route>
 
 <script setup lang="ts">
+import NakataExamples from '@/components/nakataExamples.vue'
+import { fitSurface } from '@/modules/nakataSurface'
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -63,7 +65,9 @@ const selected = ref(0)
 const pose = computed(() => inspection.value && headPose(inspection.value))
 const skew = computed(() => inspection.value ? perspective(inspection.value) : 0)
 const guides = ref(false)
-const compare = ref<'Wrap' | 'Perspective' | 'Flat' | 'Phantom' | 'Tailored'>('Wrap')
+const wire = ref(false)
+const surface = computed(() => inspection.value && fitSurface(inspection.value,pose.value?.pitch ?? 0))
+const compare = ref<'Surface' | 'Wrap' | 'Perspective' | 'Flat' | 'Phantom' | 'Tailored'>('Surface')
 const panes = computed(() => ['Points', compare.value, 'Pose'] as const)
 const exampleStatus = ref('')
 const savingExample = ref(false)
@@ -141,11 +145,12 @@ onUnmounted(clear)
       <p class="page-subtitle">{{ inspection.model }} · {{ inspection.ms }} ms · {{ inspection.reason || 'Fitted' }}</p>
       <div class="row options">
         <button class="button button-m" :aria-pressed="guides" @click="guides = !guides">Overlay points</button>
+        <button v-if="compare === 'Surface' && surface" class="button button-m" :aria-pressed="wire" @click="wire = !wire">Wireframe</button>
         <button class="button button-m button-quiet" :disabled="!adjusted" @click="adjusted = undefined">Reset eyes</button>
         <button v-if="!anchors" class="button button-m" @click="adjusted = [[.32,.45],[.68,.45]]">Place eyes</button>
         <button class="button button-m button-quiet" @click="clear">Clear crop</button>
       </div>
-      <PreferenceChoice v-model="compare" label="Compare with Pose" :labels="{ Perspective: 'Depth' }" :options="['Flat', 'Perspective', 'Phantom', 'Tailored', 'Wrap']" />
+      <div class="modes"><PreferenceChoice v-model="compare" label="Compare with Pose" :labels="{ Perspective: 'Depth' }" :options="['Flat', 'Perspective', 'Phantom', 'Tailored', 'Wrap', 'Surface']" /></div>
       <section class="panes">
         <figure v-for="mode in panes" :key="mode">
           <figcaption class="row">
@@ -153,7 +158,7 @@ onUnmounted(clear)
             <span v-if="mode !== 'Points'" class="mini"><NakataView :result="inspection" :mode="mode" :adjusted="adjusted" /></span>
           </figcaption>
           <div class="frame" :class="{ round: mode !== 'Points' }">
-            <NakataView :result="inspection" :mode="mode" :adjusted="adjusted" :guides="guides" />
+            <NakataView :result="inspection" :mode="mode" :adjusted="adjusted" :guides="guides" :wire="wire && mode === 'Surface'" />
             <div v-if="mode === 'Points'" class="editor" @pointerdown="drag" @pointermove="drag">
               <button v-for="([x,y], i) in anchors" :key="i" type="button" class="handle" :aria-label="i ? 'Right eye' : 'Left eye'"
                 :style="{ left: x*100+'%', top: y*100+'%' }" @keydown="nudge($event, i, [x,y])" />
@@ -166,6 +171,7 @@ onUnmounted(clear)
       <p class="page-subtitle">Coral centres · Mint eyelids · Amber points below 0.5 · Amber selected face · Dotted candidates · Dashed mint crop</p>
       <p v-if="pose" class="page-subtitle">Pose · yaw {{ pose.yaw.toFixed(3) }} · pitch {{ pose.pitch.toFixed(3) }}</p>
       <p v-if="compare === 'Wrap' && pose" class="page-subtitle">Wrap · bend {{ Math.round(faceWrap(inspection, pose.yaw)*100) }}%</p>
+      <p v-else-if="compare === 'Surface'" class="page-subtitle">Surface · {{ surface ? 'estimated yaw ' + Math.round(surface.yaw*180/Math.PI) + '°' : 'Pose fallback' }}</p>
       <p v-else-if="compare !== 'Flat'" class="page-subtitle">{{ compare }} · yaw {{ skew.toFixed(3) }}</p>
       <div class="row options">
         <button class="button button-m button-primary" :disabled="savingExample" @click="saveExample">Save example</button>
@@ -187,10 +193,12 @@ onUnmounted(clear)
         </table>
       </details>
     </template>
+    <NakataExamples v-if="local" :key="auth.user?.id" />
   </article>
 </template>
 
 <style scoped>
+.modes { min-width: 0; overflow-x: auto; }
 .lab { display: grid; gap: var(--space-3); }
 .labels { display: grid; gap: var(--space-2); }
 .options { flex-wrap: wrap; gap: var(--space-1); }

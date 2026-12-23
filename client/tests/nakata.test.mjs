@@ -139,3 +139,33 @@ test('Wrap leaves the near eye fixed and compresses the far wing without folding
     assert.deepEqual(render('Wrap'),render('Pose'))
   }
 })
+
+test('Surface keeps turning with a weak chin, mirrors the mesh and falls back without corroboration', async () => {
+  const {fitSurface,surfaceProjection} = await import('../src/modules/nakataSurface.ts')
+  const result = {eyes:[[0,0],[1,0]],points:Array(28).fill([.5,0]),peaks:Array(28).fill(.1)}
+  const render = mode => maskPaths(result.eyes,0,36,mode,result,true)
+  result.points[23] = [1,.3]
+  result.peaks[23] = 1
+  assert.deepEqual(render('Surface'),render('Pose'))
+  result.points[0] = [-.9,0]
+  result.points[4] = [1.1,0]
+  result.peaks[0] = result.peaks[4] = 1
+  const fit = fitSurface(result,0)
+  assert.ok(fit.yaw > .5)
+  const paths = render('Surface')
+  assert.ok(paths.grid.startsWith('M'))
+  assert.doesNotMatch(JSON.stringify(paths), /NaN|Infinity/)
+  const mirror = {...result,points:result.points.map(([x,y])=>[1-x,y])}
+  ;[mirror.points[0],mirror.points[4]] = [mirror.points[4],mirror.points[0]]
+  const opposite = fitSurface(mirror,0)
+  const left = surfaceProjection(result.eyes,fit)
+  const right = surfaceProjection(result.eyes,opposite)
+  for (let x=1; x<23; x+=.1) {
+    const [u,v] = left([x,10])
+    const [a,b] = right([24-x,10])
+    assert.ok(Math.abs(u+a-24)<1e-8 && Math.abs(v-b)<1e-8)
+    assert.ok(left([x+.1,10])[0] >= u-1e-8)
+  }
+  assert.ok(left([12,12.25])[0] > 12)
+  assert.ok(Math.abs(left([7.5,12.25])[0]) < 1e-8)
+})
