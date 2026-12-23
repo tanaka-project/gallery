@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -109,12 +111,147 @@ func rememberBoard(ctx context.Context, base, family string, verified bool) {
 	`, key, base, family)
 }
 
+func addBoardCapabilities(ctx context.Context) error {
+	_, err := db.Exec(ctx, `
+		alter table boards
+			add column if not exists relay_status varchar(16),
+			add column if not exists relay_checked_at timestamp(3) with time zone,
+			add column if not exists cors_reads boolean,
+			add column if not exists cors_checked_at timestamp(3) with time zone
+	`)
+	return err
+}
+
+func addBoardRelayReads(ctx context.Context) error {
+	_, err := db.Exec(ctx, `
+		alter table board_connections
+			add column if not exists allow_relay_reads boolean not null default false
+	`)
+	return err
+}
+
+const (
+	relayStatusOK          = "ok"
+	relayStatusBlocked     = "blocked"
+	relayStatusChallenge   = "challenge"
+	relayStatusUnreachable = "unreachable"
+	corsReadsTTL           = 24 * time.Hour
+)
+
+func relayStatusTTL(status string) time.Duration {
+	switch status {
+	case relayStatusOK, relayStatusBlocked:
+		return 6 * time.Hour
+	case relayStatusChallenge:
+		return 15 * time.Minute
+	case relayStatusUnreachable:
+		return 5 * time.Minute
+	default:
+		return 15 * time.Minute
+	}
+}
+
+func freshRelayStatus(status *string, checkedAt *time.Time, now time.Time) (*string, *string) {
+	if status == nil || checkedAt == nil || *status == "" {
+		return nil, nil
+	}
+	if now.Sub(*checkedAt) >= relayStatusTTL(*status) {
+		return nil, nil
+	}
+	ts := checkedAt.UTC().Format(time.RFC3339)
+	return status, &ts
+}
+
+func freshCorsReads(cors *bool, checkedAt *time.Time, now time.Time) (*bool, *string) {
+	if cors == nil || checkedAt == nil {
+		return nil, nil
+	}
+	if now.Sub(*checkedAt) >= corsReadsTTL {
+		return nil, nil
+	}
+	ts := checkedAt.UTC().Format(time.RFC3339)
+	return cors, &ts
+}
+
+type boardObservationCacheEntry struct {
+	relayStatus string
+	relayAt     time.Time
+	corsReads   *bool
+	corsAt      time.Time
+}
+
+var (
+	boardObsMu    sync.Mutex
+	boardObsCache = map[string]boardObservationCacheEntry{}
+)
+
+// recordBoardObservation persists relay reachability and CORS header findings
+// for known boards, skipping redundant writes while the cached state is fresh.
+func recordBoardObservation(ctx context.Context, key, relayStatus string, corsReads *bool) {
+	if !validBoardKey(key) || (relayStatus == "" && corsReads == nil) {
+		return
+	}
+	now := time.Now().UTC()
+	updateRelay := false
+	updateCors := false
+
+	boardObsMu.Lock()
+	entry := boardObsCache[key]
+	if relayStatus != "" {
+		if entry.relayStatus != relayStatus || entry.relayAt.IsZero() || now.Sub(entry.relayAt) >= relayStatusTTL(relayStatus) {
+			updateRelay = true
+			entry.relayStatus = relayStatus
+			entry.relayAt = now
+		}
+	}
+	if corsReads != nil {
+		if entry.corsReads == nil || *entry.corsReads != *corsReads || entry.corsAt.IsZero() || now.Sub(entry.corsAt) >= corsReadsTTL {
+			updateCors = true
+			v := *corsReads
+			entry.corsReads = &v
+			entry.corsAt = now
+		}
+	}
+	if updateRelay || updateCors {
+		boardObsCache[key] = entry
+	}
+	boardObsMu.Unlock()
+
+	if !updateRelay && !updateCors {
+		return
+	}
+	switch {
+	case updateRelay && updateCors:
+		_, _ = db.Exec(ctx, `
+			update boards
+			set relay_status = ?, relay_checked_at = ?, cors_reads = ?, cors_checked_at = ?
+			where key = ?
+		`, relayStatus, now, *corsReads, now, key)
+	case updateRelay:
+		_, _ = db.Exec(ctx, `
+			update boards
+			set relay_status = ?, relay_checked_at = ?
+			where key = ?
+		`, relayStatus, now, key)
+	case updateCors:
+		_, _ = db.Exec(ctx, `
+			update boards
+			set cors_reads = ?, cors_checked_at = ?
+			where key = ?
+		`, *corsReads, now, key)
+	}
+}
+
 // albumBoardInfo is the minimal board metadata attached to album responses so
 // viewers and members can resolve custom boards without guessing https or
 // running live detection.
 type albumBoardInfo struct {
-	Base   string `json:"base"`
-	Family string `json:"family"`
+	Base           string  `json:"base"`
+	Family         string  `json:"family"`
+	RelayStatus    *string `json:"relayStatus,omitempty"`
+	RelayCheckedAt *string `json:"relayCheckedAt,omitempty"`
+	CorsReads      *bool   `json:"corsReads,omitempty"`
+	CorsCheckedAt  *string `json:"corsCheckedAt,omitempty"`
 }
 
 func lookupAlbumBoards(ctx context.Context, keys []string) (map[string]albumBoardInfo, error) {
@@ -130,8 +267,17 @@ func lookupAlbumBoards(ctx context.Context, keys []string) (map[string]albumBoar
 	if len(custom) == 0 {
 		return nil, nil
 	}
-	rows, err := db.Select[profileBoard](ctx, `
-		select key, base, family from boards where key = any(?::text[])
+	rows, err := db.Select[struct {
+		Key            string
+		Base           string
+		Family         string
+		RelayStatus    *string
+		RelayCheckedAt *time.Time
+		CorsReads      *bool
+		CorsCheckedAt  *time.Time
+	}](ctx, `
+		select key, base, family, relay_status, relay_checked_at, cors_reads, cors_checked_at
+		from boards where key = any(?::text[])
 	`, pgArray(custom))
 	if err != nil {
 		return nil, err
@@ -139,9 +285,19 @@ func lookupAlbumBoards(ctx context.Context, keys []string) (map[string]albumBoar
 	if len(rows) == 0 {
 		return nil, nil
 	}
+	now := time.Now().UTC()
 	result := make(map[string]albumBoardInfo, len(rows))
 	for _, row := range rows {
-		result[row.Key] = albumBoardInfo{Base: row.Base, Family: row.Family}
+		rs, rts := freshRelayStatus(row.RelayStatus, row.RelayCheckedAt, now)
+		cr, cts := freshCorsReads(row.CorsReads, row.CorsCheckedAt, now)
+		result[row.Key] = albumBoardInfo{
+			Base:           row.Base,
+			Family:         row.Family,
+			RelayStatus:    rs,
+			RelayCheckedAt: rts,
+			CorsReads:      cr,
+			CorsCheckedAt:  cts,
+		}
 	}
 	return result, nil
 }
@@ -181,25 +337,35 @@ type profileBoard struct {
 // boardAccountSummary is returned only to the owner. Secret is the
 // browser-encrypted credential, which the server cannot read.
 type boardAccountSummary struct {
-	Username      string `json:"username"`
-	UserID        int64  `json:"userId"`
-	SyncFavorites bool   `json:"syncFavorites"`
-	Secret        string `json:"secret"`
+	Username        string `json:"username"`
+	UserID          int64  `json:"userId"`
+	SyncFavorites   bool   `json:"syncFavorites"`
+	AllowRelayReads bool   `json:"allowRelayReads"`
+	Secret          string `json:"secret"`
 }
 
 type boardListEntry struct {
 	profileBoard
-	Account *boardAccountSummary `json:"account,omitempty"`
+	Account        *boardAccountSummary `json:"account,omitempty"`
+	RelayStatus    *string              `json:"relayStatus,omitempty"`
+	RelayCheckedAt *string              `json:"relayCheckedAt,omitempty"`
+	CorsReads      *bool                `json:"corsReads,omitempty"`
+	CorsCheckedAt  *string              `json:"corsCheckedAt,omitempty"`
 }
 
 type boardListRow struct {
-	Key           string
-	Base          string
-	Family        string
-	Username      *string
-	UserID        *int64
-	SyncFavorites *bool
-	Secret        *string
+	Key             string
+	Base            string
+	Family          string
+	Username        *string
+	UserID          *int64
+	SyncFavorites   *bool
+	AllowRelayReads *bool
+	Secret          *string
+	RelayStatus     *string
+	RelayCheckedAt  *time.Time
+	CorsReads       *bool
+	CorsCheckedAt   *time.Time
 }
 
 func createProfileBoards(ctx context.Context) error {
@@ -243,11 +409,13 @@ func registerProfileBoardRoutes(route *routing.Router) {
 	profile.Delete("/boards/{board}", removeProfileBoard)
 	profile.Middleware(middleware.ThrottlePerMinute(20).WithBucket("board-detect")).Post("/boards/detect", detectProfileBoard)
 	profile.Middleware(middleware.ThrottlePerMinute(240).WithBucket("board-proxy")).Get("/boards/{board}/api/{path...}", proxyProfileBoard)
+	profile.Middleware(middleware.ThrottlePerMinute(240).WithBucket("board-proxy")).Post("/boards/{board}/api/{path...}", proxySignedProfileBoard)
 	profile.Middleware(middleware.ThrottlePerMinute(120).WithBucket("board-relay")).Get("/relay/{family}/{board}/{path...}", relayLinkedBoard)
 	accounts := profile.Middleware(middleware.ThrottlePerMinute(20).WithBucket("board-account"))
 	accounts.Put("/boards/{board}/account", connectBoardAccount)
 	accounts.Delete("/boards/{board}/account", disconnectBoardAccount)
 	accounts.Put("/boards/{board}/account/sync", setFavoriteSync)
+	accounts.Put("/boards/{board}/account/relay-reads", setRelayReads)
 	// A long import is many requests, so it has its own bucket. Each favorite
 	// is an object of up to three members, and the framework counts every
 	// member and array element against its default limit of 1000 fields.
@@ -264,20 +432,36 @@ func registerProfileBoardRoutes(route *routing.Router) {
 func userBoards(ctx context.Context, userID int64) ([]boardListEntry, error) {
 	rows, err := db.Select[boardListRow](ctx, `
 		select b.key, b.base, b.family, c.board_username as username, c.board_user_id as user_id,
-			c.sync_favorites, c.encrypted_key as secret
+			c.sync_favorites, c.allow_relay_reads, c.encrypted_key as secret,
+			r.relay_status, r.relay_checked_at, r.cors_reads, r.cors_checked_at
 		from profile_boards b
 		left join board_connections c on c.user_id = b.user_id and c.board = b.key
+		left join boards r on r.key = b.key
 		where b.user_id = ? order by b.created_at, b.base
 	`, userID)
 	if err != nil {
 		return nil, err
 	}
+	now := time.Now().UTC()
 	boards := make([]boardListEntry, 0, len(rows))
 	for _, row := range rows {
-		entry := boardListEntry{profileBoard: profileBoard{Key: row.Key, Base: row.Base, Family: row.Family}}
+		rs, rts := freshRelayStatus(row.RelayStatus, row.RelayCheckedAt, now)
+		cr, cts := freshCorsReads(row.CorsReads, row.CorsCheckedAt, now)
+		entry := boardListEntry{
+			profileBoard:   profileBoard{Key: row.Key, Base: row.Base, Family: row.Family},
+			RelayStatus:    rs,
+			RelayCheckedAt: rts,
+			CorsReads:      cr,
+			CorsCheckedAt:  cts,
+		}
 		if row.Username != nil {
-			entry.Account = &boardAccountSummary{Username: *row.Username, UserID: *row.UserID,
-				SyncFavorites: row.SyncFavorites != nil && *row.SyncFavorites, Secret: *row.Secret}
+			entry.Account = &boardAccountSummary{
+				Username:        *row.Username,
+				UserID:          *row.UserID,
+				SyncFavorites:   row.SyncFavorites != nil && *row.SyncFavorites,
+				AllowRelayReads: row.AllowRelayReads != nil && *row.AllowRelayReads,
+				Secret:          *row.Secret,
+			}
 		}
 		boards = append(boards, entry)
 	}
@@ -355,7 +539,8 @@ func saveProfileBoard(r *web.Request) *web.Response {
 		return profileBoardProblem()
 	}
 	rememberBoard(r.Context(), row.Base, row.Family, false)
-	return web.JSON(boardListEntry{profileBoard: row})
+	entry := loadBoardEntryWithCapabilities(r, row)
+	return web.JSON(entry)
 }
 
 // Removing a board also forgets its account. Favorites, albums and activity

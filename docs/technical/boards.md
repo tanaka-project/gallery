@@ -25,12 +25,26 @@ adapter changes. Editing the sibling checkout alone won't update Tanaka.
 Keep upstream HTTP errors distinct from transport failures. For example,
 Danbooru can return a readable 422 for a tag limit, while a challenge or
 missing CORS headers can look like a network outage. Preserve the board's
-message. A failed transfer can fall back to the signed-in relay. Aborting
-stale autocomplete must neither trigger fallback nor change relay preference.
+message on direct reads and for unsigned relay 401/403/422 JSON errors
+(excluding Cloudflare challenges and authenticated server calls). A failed
+transfer can fall back to the anonymous relay for five minutes, while signed
+reads always try direct first and wait for the account's board list and vault
+load. Aborting stale autocomplete must neither trigger fallback nor change
+relay preference.
 
 The Go proxy restricts paths, destination addresses and redirects. A public
 board URL can resolve to a private address. Exercise the proxy fixtures when
 adding a read path. Media still comes from the board.
+
+The shared `boards` registry stores optional capability observations per
+instance (`relay_status`, `relay_checked_at`, `cors_reads`, `cors_checked_at`),
+returned from `/profile/boards` and `lookupAlbumBoards` only while fresh.
+Relay status TTL depends on the outcome: `ok` and non-JSON `blocked` (403)
+last 6 hours, Cloudflare `challenge` lasts 15 minutes, and `unreachable`
+(transport or 5xx) lasts 5 minutes. `cors_reads` is derived from
+`Access-Control-Allow-Origin` on successful non-challenge JSON responses when
+an `Origin` header is present, and lasts 24 hours. An in-memory cache skips
+redundant database writes while a board's state is unchanged and fresh.
 
 **Media referrer.** Danbooru's CDN requires a Referer. yande.re's file host
 redirects requests that carry a foreign one. `mediaReferrer()` sends

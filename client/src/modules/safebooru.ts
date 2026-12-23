@@ -1,4 +1,4 @@
-import { Danbooru2, Moebooru, type Post, type PostCursor, type TagSuggestion } from 'zen-bridge'
+import { BoardHttpError, BoardNetworkError, Danbooru2, Moebooru, type Post, type PostCursor, type TagSuggestion } from 'zen-bridge'
 import { ratingTerms, type SearchFilters, type SearchSort } from '@/modules/searchQuery'
 import { artistLinks, type Artist } from '@/modules/artistLinks'
 
@@ -137,6 +137,44 @@ function withQuery(path: string, values: Record<string, string>) {
   return path + (path.includes('?') ? '&' : '?') + new URLSearchParams(values).toString()
 }
 
+interface RelayAuth {
+  username: string
+  secret: string
+  csrfToken: string
+}
+
+async function relayFetch(base: string, path: string, auth: RelayAuth, config?: RequestInit) {
+  config?.signal?.throwIfAborted()
+  const headers = new Headers(config?.headers)
+  headers.set('Accept', 'application/json')
+  headers.set('Content-Type', 'application/json')
+  if (auth.csrfToken) headers.set('X-CSRF-TOKEN', auth.csrfToken)
+  let response: Response
+  try {
+    response = await fetch(base + path, {
+      ...config,
+      method: 'POST',
+      credentials: 'same-origin',
+      headers,
+      body: JSON.stringify({ username: auth.username, secret: auth.secret })
+    })
+  } catch (error) {
+    if (config?.signal?.aborted) throw error
+    throw new BoardNetworkError(error)
+  }
+  const text = await response.text()
+  let data: unknown = text
+  if (text && (response.headers.get('content-type') ?? '').includes('json')) {
+    try {
+      data = JSON.parse(text)
+    } catch {
+      // Keep raw text when JSON parsing fails.
+    }
+  }
+  if (!response.ok) throw new BoardHttpError(response.status, data)
+  return data
+}
+
 export class MoebooruBoard extends Moebooru {
   async poolDetail(id: number) {
     const row = await this.fetch('/pool/show.json?' + new URLSearchParams({ id: String(id) }))
@@ -150,6 +188,7 @@ export class MoebooruBoard extends Moebooru {
   }
 
   private signedAs?: Record<string, string>
+  private relayAuth?: RelayAuth
 
   /**
    * Reads as this account. The secret is an API key with the `apikey:` prefix,
@@ -159,6 +198,18 @@ export class MoebooruBoard extends Moebooru {
     this.signedAs = secret.startsWith('apikey:')
       ? { username: login, api_key: secret.slice('apikey:'.length) }
       : { login, password_hash: secret }
+    this.relayAuth = undefined
+  }
+
+  /** Sends read requests as POST to Tanaka's relay with credentials in the body. */
+  signInViaRelay(username: string, secret: string, csrfToken: string) {
+    this.signedAs = undefined
+    this.relayAuth = { username, secret, csrfToken }
+  }
+
+  override async fetch(path: string, config?: RequestInit) {
+    if (this.relayAuth) return relayFetch(this.base, path, this.relayAuth, config)
+    return super.fetch(path, config)
   }
 
   protected async requestPath(uri: string) {
@@ -278,10 +329,23 @@ export class DanbooruBoard extends Danbooru2 {
   }
 
   private signedAs?: { login: string; apiKey: string }
+  private relayAuth?: RelayAuth
 
   /** Reads as this account with its API key, which the board applies to the request's permissions. */
   signIn(login: string, apiKey: string) {
     this.signedAs = { login, apiKey }
+    this.relayAuth = undefined
+  }
+
+  /** Sends read requests as POST to Tanaka's relay with credentials in the body. */
+  signInViaRelay(username: string, secret: string, csrfToken: string) {
+    this.signedAs = undefined
+    this.relayAuth = { username, secret, csrfToken }
+  }
+
+  override async fetch(path: string, config?: RequestInit) {
+    if (this.relayAuth) return relayFetch(this.base, path, this.relayAuth, config)
+    return super.fetch(path, config)
   }
 
   protected requestPath(path: string) {

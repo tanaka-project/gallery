@@ -279,11 +279,20 @@ async function load(direction: Direction, attempt = 0, background = false) {
     const response = reason instanceof BoardHttpError ? reason : undefined
     const data = response?.data
     const message = data && typeof data === 'object' && 'message' in data ? data.message : undefined
+    const relayStatus = board.value && 'relayStatus' in board.value ? board.value.relayStatus : undefined
     error.value = response && response.status >= 400 && response.status < 500 && typeof message === 'string'
       ? message
-      : needsSignInToRead(reason)
-        ? `${boardName.value} does not allow reading from this site. Sign in to read it through Tanaka.`
-        : `Could not load ${entries.value.length ? 'more posts' : 'posts'} from ${boardName.value}.`
+      : response?.status === 502 && typeof message === 'string'
+        ? message
+        : needsSignInToRead(reason)
+          ? `${boardName.value} does not allow reading from this site. Sign in to read it through Tanaka.`
+          : relayStatus === 'blocked'
+            ? `${boardName.value} is blocking requests from Tanaka.`
+            : relayStatus === 'challenge'
+              ? `${boardName.value} asked Tanaka for a security check. Try again in a bit.`
+              : relayStatus === 'unreachable'
+                ? `Could not reach ${boardName.value} directly or through Tanaka.`
+                : `Could not load ${entries.value.length ? 'more posts' : 'posts'} from ${boardName.value}.`
   }
   loading.value = false
 }

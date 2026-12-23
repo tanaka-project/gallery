@@ -1,20 +1,23 @@
 <script setup lang="ts">
 import { boardAddress } from '@/modules/boardAddress'
 import VaultSettings from '@/components/vaultSettings.vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { springEnter, springLeave, stopMotion } from '@/modules/motion'
 import { useRoute } from 'vue-router'
 import {
-  addBoard, boardCatalog, boardKey, boards, canConnectAccount, detectBoard, moebooruPasswordSignIn,
+  addBoard, boardCatalog, boardKey, boards, canConnectAccount, detectBoard, loadBoardProfile, moebooruPasswordSignIn,
   galleryLink, removeBoard, type Board, type BoardFamily
 } from '@/modules/boards'
-import { connectBoardAccount, disconnectBoardAccount, setFavoriteSync, syncFavoritesNow, type SyncProgress } from '@/modules/boardAccounts'
+import { connectBoardAccount, disconnectBoardAccount, setFavoriteSync, setRelayReads, syncFavoritesNow, type SyncProgress } from '@/modules/boardAccounts'
 import { requestUnlock, vaultState, withVault } from '@/modules/vault'
 import { danbooruPermissions } from '@/modules/danbooruPermissions'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const auth = useAuthStore()
+onMounted(() => {
+  if (auth.user) void loadBoardProfile()
+})
 const url = ref('')
 const mode = ref<BoardFamily | 'auto'>('auto')
 const checking = ref(false)
@@ -57,9 +60,24 @@ onBeforeUnmount(() => {
 const suggestions = computed(() => boardCatalog.filter((preset) => !boards.value.some((board) => board.key === preset.key)))
 const familyName = (family: BoardFamily) => family === 'danbooru2' ? 'Danbooru2' : 'Moebooru'
 
+function statusNote(board: Board) {
+  if (board.relayStatus === 'blocked') return 'blocked by board'
+  if (board.relayStatus === 'challenge') return 'security check'
+  return ''
+}
+
 function accountLine(board: Board) {
-  if (!board.account) return familyName(board.family)
-  return `${familyName(board.family)} · ${board.account.username}${board.account.syncFavorites ? ' · favorites synced' : ''}`
+  const family = board.corsReads === false && !board.base.startsWith('http:')
+    ? `${familyName(board.family)}, through Tanaka`
+    : familyName(board.family)
+  const parts = [family]
+  if (board.account) {
+    parts.push(board.account.username)
+    if (board.account.syncFavorites) parts.push('favorites synced')
+  }
+  const note = statusNote(board)
+  if (note) parts.push(note)
+  return parts.join(' · ')
 }
 
 async function save() {
@@ -161,6 +179,20 @@ function sync(board: Board, enabled: boolean) {
   })
 }
 
+function toggleRelayReads(board: Board, enabled: boolean) {
+  accountNote.value = ''
+  void run(board.key, async () => {
+    await setRelayReads(board.key, enabled)
+    accountNote.value = enabled
+      ? 'Tanaka will use this account when reading this board.'
+      : 'Tanaka will read this board anonymously.'
+  })
+}
+
+function needsRelayReads(board: Board) {
+  return board.corsReads === false || board.base.startsWith('http:')
+}
+
 function syncNow(board: Board) {
   accountNote.value = ''
   void run(board.key, async () => {
@@ -221,10 +253,21 @@ function importedText(count: number) {
             </div>
             <template v-else-if="board.account">
               <p>Signed in as <strong>{{ board.account.username }}</strong>.</p>
-              <div class="row" :inert="busy === board.key">
+              <div class="row account-setting-row" :inert="busy === board.key">
                 <strong>Sync favorites</strong>
                 <PreferenceChoice :model-value="board.account.syncFavorites" label="Sync favorites"
                   :options="[false, true]" @update:model-value="sync(board, $event)" />
+              </div>
+              <div v-if="needsRelayReads(board)" class="row account-setting-row" :inert="busy === board.key">
+                <div class="relay-read-label">
+                  <strong>Read with account</strong>
+                  <p class="page-subtitle">
+                    Includes your key on read requests through Tanaka, without storing or logging it.
+                    Shared albums stay public.
+                  </p>
+                </div>
+                <PreferenceChoice :model-value="Boolean(board.account.allowRelayReads)" label="Read with account"
+                  :options="[false, true]" @update:model-value="toggleRelayReads(board, $event)" />
               </div>
               <div class="row">
                 <button v-if="board.account.syncFavorites" type="button" class="button button-m" :disabled="busy === board.key" @click="syncNow(board)">Sync now</button>
@@ -258,6 +301,17 @@ function importedText(count: number) {
               <p v-if="board.base.startsWith('http:')" class="notice" role="note">
                 This board does not use HTTPS, so your account details travel unencrypted
                 every time Tanaka uses the account.
+              </p>
+              <p v-else-if="board.corsReads === false" class="notice" role="note">
+                Tanaka loads this board for you. Reads stay anonymous unless you turn on Read with account.
+              </p>
+              <p v-if="board.relayStatus === 'blocked' && (board.corsReads === false || board.family === 'moebooru')" class="notice" role="note">
+                This board is blocking requests from Tanaka, so connecting an account or
+                saving changes won’t work right now.
+              </p>
+              <p v-else-if="board.relayStatus === 'challenge' && (board.corsReads === false || board.family === 'moebooru')" class="notice" role="note">
+                This board is asking Tanaka for a security check right now. Connecting or
+                saving changes may fail until it clears.
               </p>
               <button type="submit" class="button button-primary button-m" :disabled="busy === board.key">
                 {{ busy === board.key ? 'Checking…' : 'Connect account' }}
@@ -401,6 +455,21 @@ function importedText(count: number) {
 
 .board-form .chips {
   justify-content: start;
+}
+
+.account-setting-row {
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.relay-read-label {
+  flex: 1 1 15rem;
+}
+
+.relay-read-label .page-subtitle {
+  margin: 0.3rem 0 0;
+  font-size: var(--type-meta);
 }
 
 .signin-note {

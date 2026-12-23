@@ -7,7 +7,7 @@ import { DanbooruBoard, MoebooruBoard, type Post, type PostComments, type PostCu
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { offlineStatus } from '@/modules/offlineStatus'
 import { useAuthStore } from '@/stores/auth'
-import { loadVault, lockVault, openSecret, requestUnlock, vaultState } from '@/modules/vault'
+import { loadVault, lockVault, openSecret, requestUnlock, vaultState, waitForVault } from '@/modules/vault'
 import { ratingTerms, searchOrder, type SearchFilters } from '@/modules/searchQuery'
 import type { Artist } from '@/modules/artistLinks'
 
@@ -17,6 +17,7 @@ export interface BoardAccount {
   username: string
   userId: number
   syncFavorites: boolean
+  allowRelayReads?: boolean
   /** Encrypted in the browser with the vault key; see vault.ts. */
   secret: string
 }
@@ -24,11 +25,17 @@ export interface BoardAccount {
 // A board is named by its key: the host, plus any path with "/" written as
 // "~". Keys appear in post URLs (/posts/danbooru.donmai.us/123) and in every
 // stored record, so links and shared albums work for anyone.
+export type BoardRelayStatus = 'ok' | 'blocked' | 'challenge' | 'unreachable'
+
 export interface BoardDefinition {
   key: string
   base: string
   family: BoardFamily
   account?: BoardAccount
+  relayStatus?: BoardRelayStatus
+  relayCheckedAt?: string
+  corsReads?: boolean
+  corsCheckedAt?: string
 }
 
 export function boardKey(base: string) {
@@ -130,18 +137,31 @@ function proxyBase(definition: BoardDefinition, listed: boolean, shareToken?: st
 export const boardRetryDelays = [1000, 3000, 6000] as const
 
 const routeKey = 'tanaka-board-relay:'
+const relayRetryMs = 5 * 60 * 1000
 function relayed(key: string) {
   try {
-    return sessionStorage.getItem(routeKey + key) === '1'
+    const stored = sessionStorage.getItem(routeKey + key)
+    if (!stored) return false
+    const at = Number(stored)
+    if (Number.isFinite(at) && at > 0 && Date.now() - at < relayRetryMs) return true
+    sessionStorage.removeItem(routeKey + key)
+    return false
   } catch {
     return false
   }
 }
 function rememberRelay(key: string) {
   try {
-    sessionStorage.setItem(routeKey + key, '1')
+    sessionStorage.setItem(routeKey + key, String(Date.now()))
   } catch {
     // The relay is still used for this request.
+  }
+}
+function forgetRelay(key: string) {
+  try {
+    sessionStorage.removeItem(routeKey + key)
+  } catch {
+    // Ignore storage failures.
   }
 }
 
@@ -197,10 +217,15 @@ function connectBoard(definition: BoardDefinition, listed: boolean, shareToken?:
   const relay = listed || useAuthStore().user || shareToken ? adapterFor(relayBase) : undefined
   const fromRelay = mediaFixer(relayBase, base)
 
+  function currentAccount() {
+    const saved = savedBoards.value.find((item) => item.key === key)
+    return saved ? saved.account : definition.account
+  }
+
   // Direct reads use the account when the vault is unlocked, which lifts the
-  // board's guest limits. The relay has no key, so it always reads anonymously.
+  // board's guest limits. Signed relay reads run only when the user opted in.
   async function signedAdapter(): Promise<Adapter | undefined> {
-    const account = definition.account
+    const account = currentAccount()
     const owner = useAuthStore().user?.id
     if (!account || owner === undefined || vaultState.value !== 'unlocked') return undefined
     try {
@@ -212,6 +237,42 @@ function connectBoard(definition: BoardDefinition, listed: boolean, shareToken?:
     }
   }
 
+  async function signedRelayAdapter(): Promise<Adapter | undefined> {
+    const auth = useAuthStore()
+    const account = currentAccount()
+    if (!listed || !relay || !account?.allowRelayReads || auth.user === null || !auth.csrfToken || vaultState.value !== 'unlocked') {
+      return undefined
+    }
+    try {
+      const adapter = adapterFor(relayBase)
+      adapter.signInViaRelay(account.username, await openSecret(auth.user.id, key, account.secret), auth.csrfToken)
+      return adapter
+    } catch {
+      return undefined
+    }
+  }
+
+  async function handleRefusal<T>(reason: BoardHttpError, usedSigned: boolean, work: (adapter: Adapter) => Promise<T>) {
+    if (usedSigned) {
+      // The account was refused: a bad key is worth reconnecting. A 422 is
+      // the account's own limit and is shown as it is.
+      if (reason.status !== 422) accountHints.set(reason, 'connect')
+      throw reason
+    }
+    const owner = useAuthStore().user
+    if (currentAccount() && owner && vaultState.value === 'locked') {
+      // The board refused the guest request. Unlock to retry as the account.
+      if (await requestUnlock()) {
+        const retry = await signedAdapter()
+        if (retry) return { value: await work(retry), relayed: false }
+      }
+      accountHints.set(reason, 'unlock')
+    } else if (owner && listed && canConnectAccount(definition)) {
+      accountHints.set(reason, 'connect')
+    }
+    throw reason
+  }
+
   // Every read goes through the board gate: a board gets a bounded number of
   // requests, and background work (copying favorites) yields to the page.
   function read<T>(work: (adapter: Adapter) => Promise<T>, signal?: AbortSignal, lane: Lane = 'foreground') {
@@ -220,35 +281,46 @@ function connectBoard(definition: BoardDefinition, listed: boolean, shareToken?:
 
   async function readUngated<T>(work: (adapter: Adapter) => Promise<T>, signal?: AbortSignal) {
     signal?.throwIfAborted()
-    if (relay && relayed(key)) return { value: await work(relay), relayed: true }
-    const signed = await signedAdapter()
-    try {
-      return { value: await work(signed ?? direct), relayed: false }
-    } catch (reason) {
+    const auth = useAuthStore()
+    if (!auth.loaded) {
+      await auth.ensureSession()
       signal?.throwIfAborted()
-      if (refused(reason)) {
-        if (signed) {
-          // The account was refused: a bad key is worth reconnecting. A 422 is
-          // the account's own limit and is shown as it is.
-          if (reason.status !== 422) accountHints.set(reason, 'connect')
-          throw reason
-        }
-        const owner = useAuthStore().user
-        if (definition.account && owner && vaultState.value === 'locked') {
-          // The board refused the guest request. Unlock to retry as the account.
-          if (await requestUnlock()) {
-            const retry = await signedAdapter()
-            if (retry) return { value: await work(retry), relayed: false }
-          }
-          accountHints.set(reason, 'unlock')
-        } else if (owner && listed && canConnectAccount(definition)) {
-          accountHints.set(reason, 'connect')
-        }
+    }
+    if (auth.user) {
+      if (pendingProfile) await pendingProfile
+      await waitForVault()
+      signal?.throwIfAborted()
+    }
+    const signed = await signedAdapter()
+    // Signed reads always try direct first unless the user explicitly allowed
+    // Tanaka to read with their account over the relay.
+    if (relay && !signed && relayed(key)) {
+      const relaySigned = await signedRelayAdapter()
+      try {
+        return { value: await work(relaySigned ?? relay), relayed: true }
+      } catch (reason) {
+        signal?.throwIfAborted()
+        if (refused(reason)) return await handleRefusal(reason, Boolean(relaySigned), work)
         throw reason
       }
+    }
+    try {
+      const value = await work(signed ?? direct)
+      forgetRelay(key)
+      return { value, relayed: false }
+    } catch (reason) {
+      signal?.throwIfAborted()
+      if (refused(reason)) return await handleRefusal(reason, Boolean(signed), work)
       if (!relay || !(reason instanceof BoardNetworkError)) throw reason
       rememberRelay(key)
-      return { value: await work(relay), relayed: true }
+      const relaySigned = await signedRelayAdapter()
+      try {
+        return { value: await work(relaySigned ?? relay), relayed: true }
+      } catch (relayReason) {
+        signal?.throwIfAborted()
+        if (refused(relayReason)) return await handleRefusal(relayReason, Boolean(relaySigned), work)
+        throw relayReason
+      }
     }
   }
   async function readPosts(work: (adapter: Adapter) => Promise<Post[]>, lane: Lane = 'foreground', signal?: AbortSignal) {
@@ -491,7 +563,14 @@ const detecting = new Map<string, Promise<Board | undefined>>()
  * and members can resolve them immediately without guessing https or running
  * live detection.
  */
-export function rememberAlbumBoards(map?: Record<string, { base: string; family: BoardFamily }>) {
+export function rememberAlbumBoards(map?: Record<string, {
+  base: string
+  family: BoardFamily
+  relayStatus?: BoardRelayStatus
+  relayCheckedAt?: string
+  corsReads?: boolean
+  corsCheckedAt?: string
+}>) {
   if (!map) return
   let next: Map<string, BoardDefinition> | undefined
   for (const [key, info] of Object.entries(map)) {
@@ -500,7 +579,15 @@ export function rememberAlbumBoards(map?: Record<string, { base: string; family:
     if (boardCatalog.some((board) => board.key === key)) continue
     if (visiting.value.has(key)) continue
     next ??= new Map(visiting.value)
-    next.set(key, { key, base: info.base, family: info.family })
+    next.set(key, {
+      key,
+      base: info.base,
+      family: info.family,
+      relayStatus: info.relayStatus,
+      relayCheckedAt: info.relayCheckedAt,
+      corsReads: info.corsReads,
+      corsCheckedAt: info.corsCheckedAt
+    })
   }
   if (next) visiting.value = next
 }
