@@ -260,7 +260,7 @@ function importedText(count: number) {
                 <div class="relay-read-label">
                   <strong>Read with account</strong>
                   <p class="page-subtitle">
-                    Sends your key to Tanaka only for each read request, without storing or logging it.
+                    Includes your key on read requests through Tanaka, without storing or logging it.
                     Shared albums stay public.
                   </p>
                 </div>
@@ -301,8 +301,7 @@ function importedText(count: number) {
                 every time Tanaka uses the account.
               </p>
               <p v-else-if="board.corsReads === false" class="notice" role="note">
-                Your browser can’t read this board directly, so Tanaka loads it for you
-                without your account’s limits.
+                Tanaka loads this board for you. Reads stay anonymous unless you turn on Read with account.
               </p>
               <p v-if="board.relayStatus === 'blocked' && (board.corsReads === false || board.family === 'moebooru')" class="notice" role="note">
                 This board is blocking requests from Tanaka, so connecting an account or
