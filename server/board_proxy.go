@@ -594,6 +594,10 @@ func boardProxyProblem(err error) *web.Response {
 		return problem(http.StatusForbidden, "This board address is not reachable from Tanaka.")
 	case errors.As(err, &rejection) && rejection.status == http.StatusNotFound:
 		return problem(http.StatusNotFound, "The board did not find this item.")
+	case errors.As(err, &rejection) && rejection.challenge:
+		return problem(http.StatusBadGateway, "The board asked Tanaka for a security check. Try again in a bit.")
+	case errors.As(err, &rejection) && rejection.status == http.StatusForbidden && rejection.message == "":
+		return problem(http.StatusBadGateway, "The board is blocking requests from Tanaka.")
 	case errors.As(err, &rejection) && !rejection.challenge &&
 		(rejection.status == http.StatusUnauthorized || rejection.status == http.StatusForbidden || rejection.status == http.StatusUnprocessableEntity):
 		message := rejection.message

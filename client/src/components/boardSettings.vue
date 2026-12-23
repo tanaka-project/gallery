@@ -57,9 +57,22 @@ onBeforeUnmount(() => {
 const suggestions = computed(() => boardCatalog.filter((preset) => !boards.value.some((board) => board.key === preset.key)))
 const familyName = (family: BoardFamily) => family === 'danbooru2' ? 'Danbooru2' : 'Moebooru'
 
+function statusNote(board: Board) {
+  if (board.relayStatus === 'blocked') return 'Blocked by board'
+  if (board.relayStatus === 'challenge') return 'Security check'
+  if (board.corsReads === false && !board.base.startsWith('http:')) return 'Through Tanaka'
+  return ''
+}
+
 function accountLine(board: Board) {
-  if (!board.account) return familyName(board.family)
-  return `${familyName(board.family)} · ${board.account.username}${board.account.syncFavorites ? ' · favorites synced' : ''}`
+  const parts = [familyName(board.family)]
+  if (board.account) {
+    parts.push(board.account.username)
+    if (board.account.syncFavorites) parts.push('favorites synced')
+  }
+  const note = statusNote(board)
+  if (note) parts.push(note)
+  return parts.join(' · ')
 }
 
 async function save() {
@@ -258,6 +271,18 @@ function importedText(count: number) {
               <p v-if="board.base.startsWith('http:')" class="notice" role="note">
                 This board does not use HTTPS, so your account details travel unencrypted
                 every time Tanaka uses the account.
+              </p>
+              <p v-else-if="board.corsReads === false" class="notice" role="note">
+                Your browser can’t read this board directly, so Tanaka loads it for you
+                without your account’s limits.
+              </p>
+              <p v-if="board.relayStatus === 'blocked' && (board.corsReads === false || board.family === 'moebooru')" class="notice" role="note">
+                This board is blocking requests from Tanaka, so connecting an account or
+                saving changes won’t work right now.
+              </p>
+              <p v-else-if="board.relayStatus === 'challenge' && (board.corsReads === false || board.family === 'moebooru')" class="notice" role="note">
+                This board is asking Tanaka for a security check right now. Connecting or
+                saving changes may fail until it clears.
               </p>
               <button type="submit" class="button button-primary button-m" :disabled="busy === board.key">
                 {{ busy === board.key ? 'Checking…' : 'Connect account' }}
