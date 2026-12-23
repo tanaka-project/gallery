@@ -246,8 +246,13 @@ export function faceWrap(result: MaskData, yaw: number) {
 // stays positive, even past the far eye. Keep the vertical lid clearance.
 export function wrapPoint([x,y]: Point, bend: number): Point {
   const distance = (x-12)*Math.sign(bend)/4.5
-  if (distance <= 0) return [x,y]
-  return [12+(x-12)/(1+.42*Math.abs(bend)*distance),y]
+  if (distance <= -1 || !bend) return [x,y]
+  const strength = Math.abs(bend)
+  const curved = distance/(1+.42*strength*Math.max(0,distance))
+  // Stretch from the near eye to the nose, then taper the displacement
+  // towards the far temple so the outer edge stays tucked in.
+  const weight = distance < 0 ? 1+distance : Math.max(0,1-curved/1.5)
+  return [12+4.5*Math.sign(bend)*(curved+.32*strength*weight),y]
 }
 
 export function maskPaths(eyes: Eyes, k: number, width: number, mode: Mode = 'Flat', result?: MaskData) {

@@ -1,11 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"go.laravel.com/config"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -57,5 +59,32 @@ func TestNakataContract(t *testing.T) {
 	result, err := n.landmarks(t.Context(), []byte("pixels"))
 	if err != nil || result.Reason != "no face" || result.MS != 9.1 {
 		t.Fatal(result, err)
+	}
+}
+
+func TestMaskExample(t *testing.T) {
+	root := t.TempDir()
+	var sample maskExample
+	if err := json.Unmarshal([]byte(`{"model":"test","eyes":[[0,0],[1,1]],"adjusted":[[0.2,0],[1,1]],"paths":{"Wrap":{"outline":"M1,1Z"}}}`), &sample); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		id, err := saveExample(root, []byte("original"), sample)
+		if err != nil {
+			t.Fatal(err)
+		}
+		crop, err := os.ReadFile(filepath.Join(root, id, "crop.jpg"))
+		if err != nil || string(crop) != "original" {
+			t.Fatal("crop changed")
+		}
+		data, err := os.ReadFile(filepath.Join(root, id, "fit.json"))
+		var fit maskExample
+		if err != nil || json.Unmarshal(data, &fit) != nil || fit.Model != "test" || fit.Eyes == nil || fit.Adjusted == nil || fit.Eyes[0][0] != 0 || fit.Adjusted[0][0] != .2 || len(fit.Paths) == 0 {
+			t.Fatal("missing comparison")
+		}
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil || len(entries) != 2 {
+		t.Fatal("examples must not overwrite one another")
 	}
 }

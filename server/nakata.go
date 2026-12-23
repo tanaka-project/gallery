@@ -6,10 +6,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image/jpeg"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -41,6 +43,7 @@ func (n *nakata) register(accounts *routing.Router) {
 	}
 	accounts.Middleware(middleware.ThrottlePerMinute(30).WithBucket("nakata-preview")).Post("/avatar/preview", func(r *web.Request) *web.Response { return processAvatar(r, n, true) })
 	accounts.Get("/nakata/status", n.status)
+	accounts.Middleware(middleware.ThrottlePerMinute(15).WithBucket("nakata-example")).Post("/nakata/examples", n.example)
 	accounts.Middleware(middleware.ThrottlePerMinute(15).WithBucket("nakata-label")).Post("/nakata/annotations", n.annotate)
 }
 
@@ -128,4 +131,55 @@ func (n *nakata) annotate(r *web.Request) *web.Response {
 		return problem(503, "Annotation failed. Preview again and check Nakata.")
 	}
 	return web.JSON(result).WithHeader("Cache-Control", "no-store")
+}
+
+type maskExample struct {
+	maskResult
+	Comparison string          `json:"comparison"`
+	Adjusted   *[2][2]float64  `json:"adjusted,omitempty"`
+	Paths      json.RawMessage `json:"paths"`
+}
+
+func (n *nakata) example(r *web.Request) *web.Response {
+	if auth.User[User](r.Context()) == nil {
+		return loginRequired()
+	}
+	var sample maskExample
+	body, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, 360000))
+	if err != nil || json.Unmarshal(body, &sample) != nil || sample.Model == "" {
+		return problem(400, "Invalid example.")
+	}
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(sample.Image, "data:image/jpeg;base64,"))
+	cfg, decodeErr := jpeg.DecodeConfig(bytes.NewReader(raw))
+	if err != nil || decodeErr != nil || cfg.Width != avatarOutputSize || cfg.Height != avatarOutputSize {
+		return problem(400, "Invalid crop.")
+	}
+	sample.Image = ""
+	id, err := saveExample("../experiments/nakata/out/examples", raw, sample)
+	if err != nil {
+		return problem(500, "Couldn’t save the example locally.")
+	}
+	return web.JSON(map[string]string{"id": id}).WithHeader("Cache-Control", "no-store")
+}
+
+func saveExample(root string, raw []byte, sample maskExample) (string, error) {
+	data, err := json.MarshalIndent(sample, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	if err = os.MkdirAll(root, 0700); err != nil {
+		return "", err
+	}
+	dir, err := os.MkdirTemp(root, time.Now().UTC().Format("20060102-150405-"))
+	if err != nil {
+		return "", err
+	}
+	if err = os.WriteFile(filepath.Join(dir, "crop.jpg"), raw, 0600); err == nil {
+		err = os.WriteFile(filepath.Join(dir, "fit.json"), data, 0600)
+	}
+	if err != nil {
+		os.RemoveAll(dir)
+		return "", err
+	}
+	return filepath.Base(dir), nil
 }

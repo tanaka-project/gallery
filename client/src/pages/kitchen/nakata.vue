@@ -9,7 +9,7 @@ meta:
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { inspection, faceWrap, headPose, perspective, type Eyes, type Point } from '@/modules/nakata'
+import { inspection, maskPaths, faceWrap, headPose, perspective, type Eyes, type Point } from '@/modules/nakata'
 
 const auth = useAuthStore()
 const local = import.meta.env.DEV && import.meta.env.VITE_NAKATA === '1'
@@ -65,6 +65,26 @@ const skew = computed(() => inspection.value ? perspective(inspection.value) : 0
 const guides = ref(false)
 const compare = ref<'Wrap' | 'Perspective' | 'Flat' | 'Phantom' | 'Tailored'>('Wrap')
 const panes = computed(() => ['Points', compare.value, 'Pose'] as const)
+const exampleStatus = ref('')
+const savingExample = ref(false)
+async function saveExample() {
+  const sample = inspection.value
+  if (!sample?.image || savingExample.value) return
+  const eyes = adjusted.value ?? (sample.reason ? undefined : sample.eyes)
+  const paths = eyes ? Object.fromEntries(panes.value.filter(mode => mode !== 'Points').map(mode =>
+    [mode, maskPaths(eyes, mode === 'Flat' ? 0 : skew.value, 36, mode, sample)])) : {}
+  savingExample.value = true
+  exampleStatus.value = ''
+  try {
+    const { id } = await tanakaRequest<{ id: string }>('/account/nakata/examples', 'POST',
+      { ...sample, comparison: compare.value, adjusted: adjusted.value, paths }, auth.csrfToken)
+    if (inspection.value === sample) exampleStatus.value = 'Saved locally · ' + id
+  } catch (e) {
+    if (inspection.value === sample) exampleStatus.value = (e as Error).message
+  } finally {
+    savingExample.value = false
+  }
+}
 const anchors = computed(() => adjusted.value ?? inspection.value?.eyes)
 const change = computed(() => {
   const original = inspection.value?.eyes
@@ -147,10 +167,14 @@ onUnmounted(clear)
       <p v-if="pose" class="page-subtitle">Pose · yaw {{ pose.yaw.toFixed(3) }} · pitch {{ pose.pitch.toFixed(3) }}</p>
       <p v-if="compare === 'Wrap' && pose" class="page-subtitle">Wrap · bend {{ Math.round(faceWrap(inspection, pose.yaw)*100) }}%</p>
       <p v-else-if="compare !== 'Flat'" class="page-subtitle">{{ compare }} · yaw {{ skew.toFixed(3) }}</p>
+      <div class="row options">
+        <button class="button button-m button-primary" :disabled="savingExample" @click="saveExample">Save example</button>
+        <span class="page-subtitle" role="status">{{ exampleStatus || 'Keeps the clean crop, landmarks and mask comparison locally without labeling the eyes.' }}</span>
+      </div>
       <section class="labels">
-        <p class="page-subtitle">Saving keeps this crop, the prediction and your label in Nakata’s local dataset. Your avatar stays unchanged.</p>
+        <p class="page-subtitle">Eye labels go to Nakata’s local dataset. Your avatar stays unchanged.</p>
         <div class="row options">
-          <button class="button button-m button-primary" :disabled="saving || saved || !anchors" @click="annotate(false)">{{ adjusted ? 'Save correction' : 'Accept eyes' }}</button>
+          <button class="button button-m" :disabled="saving || saved || !anchors" @click="annotate(false)">{{ adjusted ? 'Save correction' : 'Accept eyes' }}</button>
           <button class="button button-m" :disabled="saving || saved" @click="annotate(true)">Save as unsuitable</button>
           <span role="status">{{ feedback }}</span>
         </div>
