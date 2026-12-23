@@ -251,12 +251,12 @@ function importedText(count: number) {
             </div>
             <template v-else-if="board.account">
               <p>Signed in as <strong>{{ board.account.username }}</strong>.</p>
-              <div class="row" :inert="busy === board.key">
+              <div class="row account-setting-row" :inert="busy === board.key">
                 <strong>Sync favorites</strong>
                 <PreferenceChoice :model-value="board.account.syncFavorites" label="Sync favorites"
                   :options="[false, true]" @update:model-value="sync(board, $event)" />
               </div>
-              <div v-if="needsRelayReads(board)" class="row relay-read-row" :inert="busy === board.key">
+              <div v-if="needsRelayReads(board)" class="row account-setting-row" :inert="busy === board.key">
                 <div class="relay-read-label">
                   <strong>Read with account</strong>
                   <p class="page-subtitle">
@@ -456,7 +456,7 @@ function importedText(count: number) {
   justify-content: start;
 }
 
-.relay-read-row {
+.account-setting-row {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3) var(--space-4);
