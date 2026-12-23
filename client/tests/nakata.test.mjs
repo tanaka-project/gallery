@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { headPose, perspective, projection, maskPaths, phantomContours } from '../src/modules/nakata.ts'
+import { faceWrap, wrapPoint, headPose, perspective, projection, maskPaths, phantomContours } from '../src/modules/nakata.ts'
 
 const eyes = [[.24,.49],[.64,.33]]
 
@@ -107,5 +107,33 @@ test('combined projection preserves both anchors and recovers the same lid geome
     for (const key of ['rim','left','right']) {
       shape[key].flat().forEach((n,i) => assert.ok(Math.abs(n-base[key].flat()[i]) < 1e-7))
     }
+  }
+})
+
+test('Wrap leaves the near eye fixed and compresses the far wing without folding', () => {
+  for (const side of [-1,1]) {
+    const points = Array(28).fill([.5,0])
+    points[0] = [-.5-.4*side,0]
+    points[1] = [-.2-.3*side,.5]
+    points[3] = [1.2-.3*side,.5]
+    points[4] = [1.5-.4*side,0]
+    points[23] = [.5+.3*side,.31]
+    points[2] = [.5+.15*side,1]
+    const result = {points, peaks:Array(28).fill(.9), eyes:[[0,0],[1,0]]}
+    const { yaw } = headPose(result)
+    const amount = faceWrap(result,yaw)
+    assert.ok(amount > .5)
+    const at = x => side*(wrapPoint([12+side*x,12.25],side*amount)[0]-12)
+    assert.equal(at(-4.5),-4.5)
+    assert.ok(at(0) === 0)
+    assert.ok(at(4.5) < 4.5 && at(9) > at(4.5) && at(9) < 2*at(4.5))
+    const render = mode => maskPaths(result.eyes,0,36,mode,result)
+    assert.notDeepEqual(render('Wrap'),render('Pose'))
+    result.peaks[2] = .2
+    assert.deepEqual(render('Wrap'),render('Pose'))
+    result.peaks[2] = .9
+    points[23] = [.5,.31]
+    points[2] = [.5,1]
+    assert.deepEqual(render('Wrap'),render('Pose'))
   }
 })

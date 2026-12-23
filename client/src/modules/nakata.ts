@@ -2,7 +2,7 @@ import { shallowRef } from 'vue'
 
 export type Point = [number, number]
 export type Eyes = [Point, Point]
-export type Mode = 'Image' | 'Points' | 'Flat' | 'Perspective' | 'Phantom' | 'Tailored' | 'Pose'
+export type Mode = 'Image' | 'Points' | 'Flat' | 'Perspective' | 'Phantom' | 'Tailored' | 'Pose' | 'Wrap'
 export interface MaskData {
   image?: string
   model: string
@@ -221,11 +221,45 @@ export function phantomContours(result?: MaskData, k = 0, pitch = 0) {
   }
 }
 
+// Kitchen experiment. Use the far temple as a soft silhouette limit.
+// Distances here are in eye spacings, positive towards the far side.
+export function faceWrap(result: MaskData, yaw: number) {
+  const { points, peaks, eyes, reason } = result
+  const side = Math.sign(yaw)
+  const temple = side > 0 ? 4 : 0
+  if (!side || reason || !eyes || !points || !peaks ||
+      ![2,23,temple].every(i => points[i] && peaks[i] >= .35)) return 0
+  const [[x,y],[u,v]] = eyes
+  const dx = u-x, dy = v-y, d = dx*dx+dy*dy
+  if (d < 1e-8) return 0
+  const offset = (i: number) => side*((points[i][0]-x)*dx+(points[i][1]-y)*dy)/d-side*.5
+  const chinHeight = ((points[2][1]-y)*dx-(points[2][0]-x)*dy)/d
+  if (chinHeight < .45) return 0
+  const ramp = (n: number) => Math.min(1,Math.max(0,n))
+  const turn = ramp((Math.abs(yaw)-.025)/.06)
+  const midline = ramp((offset(23)*.7+offset(2)*.3-.04)/.16)
+  const clearance = ramp((1.15-offset(temple))/.55)
+  return turn*midline*clearance
+}
+
+// Bend progressively away from the bridge. The horizontal derivative
+// stays positive, even past the far eye. Keep the vertical lid clearance.
+export function wrapPoint([x,y]: Point, bend: number): Point {
+  const distance = (x-12)*Math.sign(bend)/4.5
+  if (distance <= 0) return [x,y]
+  return [12+(x-12)/(1+.42*Math.abs(bend)*distance),y]
+}
+
 export function maskPaths(eyes: Eyes, k: number, width: number, mode: Mode = 'Flat', result?: MaskData) {
-  const pose = mode === 'Pose' && result ? headPose(result) : { yaw: k, pitch: 0 }
-  const shape = mode === 'Tailored' || mode === 'Pose' ? phantomContours(result,pose.yaw,pose.pitch)
+  const fitted = mode === 'Pose' || mode === 'Wrap'
+  const pose = fitted && result ? headPose(result) : { yaw: k, pitch: 0 }
+  const amount = mode === 'Wrap' && result ? faceWrap(result,pose.yaw) : 0
+  const yaw = pose.yaw*(1-amount)
+  const shape = mode === 'Tailored' || fitted ? phantomContours(result,yaw,pose.pitch)
     : mode === 'Phantom' ? phantomContours() : { rim, left, right }
-  const project = projection(eyes,pose.yaw,pose.pitch)
+  const plane = projection(eyes,yaw,pose.pitch)
+  const bend = Math.sign(pose.yaw)*amount
+  const project = amount ? (p: Point) => plane(wrapPoint(p,bend)) : plane
   const path = (points: Point[]) => 'M' + points.map(p => project(p).map(n => n.toFixed(3)).join(',')).join('L') + 'Z'
   const outline = path(shape.rim)
   const scale = Math.hypot(eyes[1][0]-eyes[0][0], eyes[1][1]-eyes[0][1])*24/9

@@ -319,7 +319,13 @@ heuristic, not measured 3D pose. If the detector rejects the crop, show the
 default mask and keep any diagnostic points.
 
 In dev mode, Inspect in Kitchen passes the crop in memory to /kitchen/nakata.
-Compare Pose with Tailored, Phantom, Flat or Depth. Pose is the default for fitted
+Compare Pose with Wrap (default comparison), Tailored, Phantom, Flat or Depth.
+Wrap is a Kitchen-only approximation of a curved surface. With reliable nose,
+chin and far temple points, fade out planar yaw and compress the far wing
+progressively from the bridge as the face turns and temple clearance shrinks.
+Bend 0% reproduces Pose. Compare both turns at 36px with unadjusted eyes,
+including a hidden far eye. The estimated eye pair still defines roll and scale.
+ Pose is the default for fitted
 Private session avatars. In the eye frame, blend jaw asymmetry, nose offset,
 brow widths and open-eye widths for yaw. For pitch, combine jaw height
 with nose, mouth and brow heights relative to the chin. Neutral ratios

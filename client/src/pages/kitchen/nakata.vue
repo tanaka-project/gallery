@@ -9,7 +9,7 @@ meta:
 import { useAuthStore } from '@/stores/auth'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { inspection, headPose, perspective, type Eyes, type Point } from '@/modules/nakata'
+import { inspection, faceWrap, headPose, perspective, type Eyes, type Point } from '@/modules/nakata'
 
 const auth = useAuthStore()
 const local = import.meta.env.DEV && import.meta.env.VITE_NAKATA === '1'
@@ -63,7 +63,7 @@ const selected = ref(0)
 const pose = computed(() => inspection.value && headPose(inspection.value))
 const skew = computed(() => inspection.value ? perspective(inspection.value) : 0)
 const guides = ref(false)
-const compare = ref<'Perspective' | 'Flat' | 'Phantom' | 'Tailored'>('Tailored')
+const compare = ref<'Wrap' | 'Perspective' | 'Flat' | 'Phantom' | 'Tailored'>('Wrap')
 const panes = computed(() => ['Points', compare.value, 'Pose'] as const)
 const anchors = computed(() => adjusted.value ?? inspection.value?.eyes)
 const change = computed(() => {
@@ -125,7 +125,7 @@ onUnmounted(clear)
         <button v-if="!anchors" class="button button-m" @click="adjusted = [[.32,.45],[.68,.45]]">Place eyes</button>
         <button class="button button-m button-quiet" @click="clear">Clear crop</button>
       </div>
-      <PreferenceChoice v-model="compare" label="Compare with Pose" :labels="{ Perspective: 'Depth' }" :options="['Flat', 'Perspective', 'Phantom', 'Tailored']" />
+      <PreferenceChoice v-model="compare" label="Compare with Pose" :labels="{ Perspective: 'Depth' }" :options="['Flat', 'Perspective', 'Phantom', 'Tailored', 'Wrap']" />
       <section class="panes">
         <figure v-for="mode in panes" :key="mode">
           <figcaption class="row">
@@ -145,7 +145,8 @@ onUnmounted(clear)
       <p v-if="change">Correction at 36 px · {{ change }}</p>
       <p class="page-subtitle">Coral centres · Mint eyelids · Amber points below 0.5 · Amber selected face · Dotted candidates · Dashed mint crop</p>
       <p v-if="pose" class="page-subtitle">Pose · yaw {{ pose.yaw.toFixed(3) }} · pitch {{ pose.pitch.toFixed(3) }}</p>
-      <p v-if="compare !== 'Flat'" class="page-subtitle">{{ compare }} · yaw {{ skew.toFixed(3) }}</p>
+      <p v-if="compare === 'Wrap' && pose" class="page-subtitle">Wrap · bend {{ Math.round(faceWrap(inspection, pose.yaw)*100) }}%</p>
+      <p v-else-if="compare !== 'Flat'" class="page-subtitle">{{ compare }} · yaw {{ skew.toFixed(3) }}</p>
       <section class="labels">
         <p class="page-subtitle">Saving keeps this crop, the prediction and your label in Nakata’s local dataset. Your avatar stays unchanged.</p>
         <div class="row options">
