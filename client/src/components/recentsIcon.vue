@@ -15,8 +15,8 @@ import { recording } from '@/modules/activity'
         <path v-if="recording.status === 'paused'" d="M-2.5 -4V4M2.5 -4V4" stroke-width="3" />
         <rect v-else-if="recording.status === 'off'" x="-3.6" y="-3.6" width="7.2" height="7.2" rx="1" fill="currentColor" stroke="none" />
         <template v-else-if="recording.status === 'no-search'">
-          <circle cx="-2" cy="-2" r="3.3" />
-          <path d="M.5 .5L5 5M-5 5L5 -5" />
+          <circle cx="-2" cy="-2" r="4" />
+          <path d="M1 1L5 5" stroke-width="2.7" />
         </template>
         <path v-else d="M-6.5 0Q0 -8 6.5 0Q0 8 -6.5 0ZM-4 -5L4 5" />
       </g>

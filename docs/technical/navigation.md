@@ -137,7 +137,7 @@ TestBoardAccountsAlbumsAndActivityRoundTrip.
 
 **Recents recording.** The desktop and mobile microwave share the same
 recording flags as activity writes. Both enabled leaves it unmarked. A crossed
-eye or magnifier identifies the disabled category and Stop means both are off.
+eye or a plain amber magnifier identifies the disabled category and Stop means both are off.
 Private session overrides these device settings with Pause in the current tab.
 The link's accessible name and tooltip explain the badge. Recents links to
 Privacy and identifies any settings that will remain off after the session.
