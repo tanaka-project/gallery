@@ -23,6 +23,7 @@ const searching = computed(() => uiState.mode === Mode.Search)
 const { isOpen } = storeToRefs(uiState)
 const dockAtRest = ref(false)
 const showActions = ref(false)
+const parked = ref(false)
 const dockMode = computed(() => dockAtRest.value ? Mode.Closed : uiState.mode)
 const activePanel = computed(() =>
   uiState.activePanelMode === Mode.Search ? Search : Home
@@ -104,6 +105,7 @@ function layout() {
   const safeTop = safeProbe.value?.offsetHeight ?? 0
   const ceiling = safeTop + 16
   showActions.value = home && panelTop <= ceiling
+  parked.value = home && panelTop <= ceiling + dockHeight / 2
   // Mask only the part of the parked row that overlaps the moving panel.
   if (home) root.style.setProperty('--shade-inset', Math.max(0, Math.min(panelTop, ceiling + dockHeight)) + 'px')
   dock.value?.style.setProperty('--dock-lift', Math.min(lift, Math.max(0, height - gap - dockHeight - ceiling)) + 'px')
@@ -330,7 +332,7 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-parked': parked, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
@@ -531,8 +533,10 @@ onBeforeUnmount(() => {
 
 /* Keep the real pill for the opening/closing morph. While dragging,
    the scroll layer alone paints the avatar and its background shade. */
-.avatar-anchor {
+.chrome-wrapper {
   --park-center: calc(var(--safe-top) + var(--space-4) + var(--mobile-dock-height) / 2);
+}
+.avatar-anchor {
   position: sticky;
   top: var(--park-center);
   height: 0;

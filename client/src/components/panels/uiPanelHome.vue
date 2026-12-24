@@ -29,7 +29,9 @@ function showSignin() {
       </div>
     </Teleport>
 
-    <h1 v-if="authStore.isLoggedIn" class="username-display grad-type">{{ authStore.username }}</h1>
+    <h1 v-if="authStore.isLoggedIn" class="username-display">
+      <span class="grad-type">{{ authStore.username }}</span>
+    </h1>
     <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
     <Navigation />
 
@@ -73,13 +75,43 @@ function showSignin() {
 }
 
 .username-display {
-  justify-self: center;
+  /* Match the avatar's sticky threshold, retaining the original grid slot. */
+  position: sticky;
+  top: calc(var(--park-center) + 2rem + var(--space-3));
+  z-index: 1;
+  min-width: 0;
   line-height: 1.2;
   margin-block: 0.75rem 0.5rem;
   font-size: var(--type-display);
   font-weight: 800;
   text-decoration: none;
   text-align: center;
+}
+
+.username-display > span {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Cover rows passing under the name without changing their scroll path. */
+.username-display::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--space-4)) -1.25rem calc(-1 * var(--space-4));
+  background: linear-gradient(hsl(var(--compl-dark)) calc(100% - var(--space-4)), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
+}
+.is-parked .username-display::before {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .home-links {

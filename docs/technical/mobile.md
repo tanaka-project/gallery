@@ -23,8 +23,9 @@ centered on the dock in browser and standalone.
 **Home avatar.** Sticky tracking was smoother on iPhone. The scroll
 layer draws the avatar after the opening morph. Its zero-height anchor
 precedes the panel and carries the shade behind the parked avatar.
-Home content travels with the sheet throughout the gesture. Only the
-avatar and actions park. The shade covers the passing rows once the
+Home content travels with the sheet throughout the gesture. The avatar,
+signed-in name and actions park. The heading shares the avatar center
+threshold and stays in its grid slot. Long names truncate on one line. The shade covers the passing rows once the
 actions appear. Check the first row in a short guest menu and a long
 Pins list in both directions. Pull down to bring the first rows back.
 Keep the hidden dock aligned for closing from any position. Check slow
