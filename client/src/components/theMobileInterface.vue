@@ -514,8 +514,23 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.panel > * {
+.panel > .home-panel {
   transform: translate3d(0, calc(var(--panel-expansion, 0) * (var(--safe-top) + 3.75rem)), 0);
+}
+
+/* The bottom of the spacer is the sheet edge. Follow its last 200px
+   in the scroll timeline instead of waiting for JS on each frame. */
+@supports (animation-timeline: view()) and (animation-range: exit calc(100% - 200px) exit 100%) {
+  .panel-pad { view-timeline-name: --home-edge; }
+  .panel > .home-panel {
+    animation: home-clearance auto linear both;
+    animation-timeline: --home-edge;
+    animation-range: exit calc(100% - 200px) exit 100%;
+  }
+}
+@keyframes home-clearance {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(var(--safe-top) + var(--mobile-dock-height))); }
 }
 
 .sheet-shade {
