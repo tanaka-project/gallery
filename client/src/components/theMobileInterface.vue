@@ -449,8 +449,8 @@ onBeforeUnmount(() => {
   background-image:
     linear-gradient(
       to bottom,
-      hsl(var(--compl-dark)) calc(10% + 90% * var(--panel-expansion, 0)),
-      hsl(var(--compl-dark) / 85%)
+      hsl(var(--compl-dark) / 85%),
+      hsl(var(--compl-dark)) calc(40svh * (1 - var(--panel-expansion, 0)))
     );
   margin-inline: auto;
   width: calc(95% + 5% * var(--panel-expansion, 0));
