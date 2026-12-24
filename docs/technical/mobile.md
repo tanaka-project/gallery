@@ -23,11 +23,12 @@ centered on the dock in browser and standalone.
 **Home avatar.** Sticky tracking was smoother on iPhone. The scroll
 layer draws the avatar after the opening morph. Its zero-height anchor
 precedes the panel and carries the shade behind the parked avatar.
-The last 200px of the spacer leaving the viewport drive Home content
-clearance through a CSS view timeline. Keep the expansion-based transform
-as fallback for unsupported browsers and disabled animations. Emulated
-WebKit matched the expected offsets in both directions. Check fast flicks
-on physical iPhone. Keep the hidden dock aligned for closing from any position. Check slow
+Home content follows the sheet until it reaches the parked controls.
+A sticky offset and trailing spacer hold it there until the panel reaches
+the top. Then the content scrolls under the shade. Check a short guest
+menu and a long Pins list in both directions. Physical Safari showed
+the final gap even at half height with the spacer view timeline.
+Keep the hidden dock aligned for closing from any position. Check slow
 reversals at both ends, inertia, interrupted opening, mask and topbar actions.
 
 Data saver shares the closed dock’s status row with sync. Its leaf links to

@@ -365,6 +365,7 @@ onBeforeUnmount(() => {
         <keep-alive>
           <component :is="activePanel" v-bind="activePanel === Search ? { inputTarget: '#mobile-search-pill' } : {}" />
         </keep-alive>
+        <div v-if="activePanel === Home" class="home-clearance" aria-hidden="true" />
       </div>
     </div>
     <div class="sheet-shade" aria-hidden="true" />
@@ -514,23 +515,19 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
+/* Stop the content just below the parked avatar while the sheet edge
+   catches up. The trailing spacer bounds sticky travel so long menus
+   continue scrolling once the edge reaches the top. */
+.panel:has(> .home-panel) {
+  --clearance: calc(var(--safe-top) + var(--mobile-dock-height));
+  padding-block-end: 2rem;
+}
+.home-clearance {
+  height: var(--clearance);
+}
 .panel > .home-panel {
-  transform: translate3d(0, calc(var(--panel-expansion, 0) * (var(--safe-top) + 3.75rem)), 0);
-}
-
-/* The bottom of the spacer is the sheet edge. Follow its last 200px
-   in the scroll timeline instead of waiting for JS on each frame. */
-@supports (animation-timeline: view()) and (animation-range: exit calc(100% - 200px) exit 100%) {
-  .panel-pad { view-timeline-name: --home-edge; }
-  .panel > .home-panel {
-    animation: home-clearance auto linear both;
-    animation-timeline: --home-edge;
-    animation-range: exit calc(100% - 200px) exit 100%;
-  }
-}
-@keyframes home-clearance {
-  from { transform: translateY(0); }
-  to { transform: translateY(calc(var(--safe-top) + var(--mobile-dock-height))); }
+  position: sticky;
+  top: calc(2rem + var(--clearance));
 }
 
 .sheet-shade {
