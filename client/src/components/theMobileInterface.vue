@@ -462,7 +462,9 @@ onBeforeUnmount(() => {
    The pill finishes its own spring just after the sheet arrives. */
 .home-morph.is-open {
   --sheet-duration: 460ms;
-  --sheet-curve: cubic-bezier(.24, .45, .16, 1);
+  --sheet-curve: cubic-bezier(.28, .56, .36, 1);
+  /* The visible pill starts at rest and catches the edge before handoff. */
+  --dock-curve: cubic-bezier(.17, 0, .2, 1);
 }
 
 .chrome-wrapper.home-morph.is-open .nav-dock { bottom: var(--mobile-dock-gap); }
@@ -603,7 +605,7 @@ html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-fl
   transform: translate3d(0, calc(-1 * var(--dock-lift, 0px)), 0);
 }
 .moving-dock .nav-dock {
-  transition: transform var(--sheet-duration) var(--sheet-curve);
+  transition: transform var(--sheet-duration) var(--dock-curve, var(--sheet-curve));
 }
 
 /* Keep both indicators centred above the closed dock. */
