@@ -432,6 +432,8 @@ onBeforeUnmount(() => {
   transform: translate3d(var(--viewport-x, 0px), var(--viewport-y, 0px), 0);
   z-index: var(--z-chrome);
   pointer-events: none;
+  --sheet-duration: var(--dur-glide);
+  --sheet-curve: var(--ease-out-soft);
   --dock-gap: max(2.125rem, calc(var(--safe-bottom) + 0.5rem));
 }
 
@@ -456,6 +458,13 @@ onBeforeUnmount(() => {
   margin-inline: auto;
 }
 
+/* Start Home gently and settle without bouncing the whole sheet.
+   The pill finishes its own spring just after the sheet arrives. */
+.home-morph.is-open {
+  --sheet-duration: 460ms;
+  --sheet-curve: cubic-bezier(.24, .45, .16, 1);
+}
+
 .chrome-wrapper.home-morph.is-open .nav-dock { bottom: var(--mobile-dock-gap); }
 
 .chrome-wrapper:not(.is-open) .nav-dock {
@@ -470,17 +479,21 @@ onBeforeUnmount(() => {
   overflow-anchor: none;
   overscroll-behavior-y: contain;
   transform: translate3d(0, 100%, 0);
-  transition: transform var(--dur-glide) var(--ease-out-soft);
+  transition: transform var(--sheet-duration) var(--sheet-curve);
 }
 
 .is-open .panel-container {
   pointer-events: auto;
   transform: translate3d(0, 0, 0);
-  transition-duration: var(--dur-glide);
 }
 
+/* Home opens halfway. Reset its starting position only after the
+   full-height exit has cleared, including when closing from deep scroll. */
+.chrome-wrapper:not(.is-open, .moving-dock) .panel-container { display: none; }
+
 @starting-style {
-  .browser-dock.is-open .panel-container { transform: translate3d(0, 100%, 0); }
+  .chrome-wrapper.is-open .panel-container { transform: translate3d(0, 100%, 0); }
+  .chrome-wrapper.home-morph.is-open .panel-container { transform: translate3d(0, 50%, 0); }
 }
 
 .panel-pad {
@@ -590,7 +603,7 @@ html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-fl
   transform: translate3d(0, calc(-1 * var(--dock-lift, 0px)), 0);
 }
 .moving-dock .nav-dock {
-  transition: transform var(--dur-glide) var(--ease-out-soft);
+  transition: transform var(--sheet-duration) var(--sheet-curve);
 }
 
 /* Keep both indicators centred above the closed dock. */
