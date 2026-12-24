@@ -1485,11 +1485,9 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   text-align: start;
 }
 
-/* The phone's sheet: it opens to fit the panel above the pill (its
-   data-fit-sheet), so the panel is the window's height less the status bar,
-   the sheet's 2rem above it, and the pill with its gap and 1rem of air. */
+/* The sheet reserves space for the dock outside the form. */
 .sp-mobile {
-  height: var(--mobile-search-height, calc(var(--viewport-height, 100dvh) - var(--safe-top, 0px) - 9.5rem));
+  height: 100%;
   text-align: start;
 }
 
@@ -1502,13 +1500,13 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 .sp-mobile .sp-filters { max-height: none; }
 .sp-mobile .sp-divider { order: 2; }
 .sp-mobile .sp-terms { order: 3; }
-:global(.full-search .sp-mobile .sp-terms) {
+.sp-mobile .sp-terms {
   max-height: 30%;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-:global(.full-search .sp-mobile .sp-region),
-:global(.full-search .sp-mobile .sp-scroll) { min-height: 0; }
+.sp-mobile .sp-region,
+.sp-mobile .sp-scroll { min-height: 0; }
 .sp-mobile .sp-tabs { order: 4; }
 .sp-mobile .sp-entry { order: 5; }
 
@@ -1803,6 +1801,13 @@ html.reduce-motion .tag-input.is-stale {
     linear-gradient(black, black) no-clip subtract,
     linear-gradient(to bottom, black, transparent) 0 0 / 100% var(--fade-start) no-repeat no-clip,
     linear-gradient(to bottom, transparent, black) 0 100% / 100% var(--fade-end) no-repeat no-clip;
+}
+
+/* The outer sheet contains chaining to the page. Only let a nested
+   list hand off to it at its upper edge, or throughout the dev trial. */
+.sp-mobile :is(.sp-scroll, .sp-criteria, .sp-terms).at-start,
+:global(.continuous-pull .sp-mobile :is(.sp-scroll, .sp-criteria, .sp-terms)) {
+  overscroll-behavior-y: auto;
 }
 
 /* Where the field is below, a short list sits against it, not at the top.

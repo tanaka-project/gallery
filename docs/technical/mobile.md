@@ -49,21 +49,17 @@ centers them in separate layers, and measures the active pane with
 `ResizeObserver`. In `client/src/components/theMobileInterface.vue`, the open sheet
 tracks the visual viewport. The search field is the same form control moved into the pill.
 Opening Search changes the pill's width while keeping its vertical position.
-A gentle release begins one return to the half-open position. A fast drag
-past the dismissal threshold closes the sheet.
+Home returns to half height on a gentle release. Search returns to full
+height. Pools retain their short fitted form (`data-fit-sheet`).
 
-**Full Search trial.** On mobile toggle Full / Fit before opening Search.
-Full uses one viewport of travel and a single full-height resting position.
-The panel reserves the input height and dock gap. A visual viewport over
-120px shorter than the layout viewport approximates an open keyboard.
-Check focus, blur, rotation, tabs, multiple terms and return to the grid
-in Safari and standalone. Pools keep their short form.
-
-Fit opens the sheet to fit it above the pill (`data-fit-sheet`)
-and is the window's height less the status bar, the sheet's top room and the
-pill. Search parks no avatar, so its content does not move down as the sheet
-expands; the fit is measured before that move would happen and the tabs would
-end under the pill.
+**Search pull trial.** Full Search reserves the input height and dock gap.
+A visual viewport over 120px shorter than the layout viewport approximates
+an open keyboard. Check focus, blur, rotation and return in Safari and
+standalone. Edge allows native scroll chaining at the top of a nested list.
+Continuous allows it throughout. Test short and overflowing lists, chosen
+terms, filters, a reversed pull, and flinging through the list without
+accidental dismissal. The sheet must move 36px on a fast downward flick
+or 30% of its height (capped at 120px) on a slow pull.
 
 The displayed pill mode follows geometry independently of scroll completion.
 Home switches to navigation when its dock reaches its resting height. Search

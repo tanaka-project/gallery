@@ -40,9 +40,9 @@ const standalone = useMediaQuery('(display-mode: standalone)')
 const browserDock = computed(() => !standalone.value && CSS.supports('-webkit-touch-callout', 'none'))
 
 const searchLab = import.meta.env.DEV
-const fullHeight = searchLab ? useLocalStorage('tanaka-full-search', true) : ref(true)
+const continuousPull = searchLab ? useLocalStorage('tanaka-search-continuous', false) : ref(false)
 // Retain the same panel geometry through the closing transition.
-const fullSearch = computed(() => fullHeight.value && route.name !== 'pools'
+const fullSearch = computed(() => route.name !== 'pools'
   && uiState.activePanelMode === Mode.Search)
 
 function dockAction() {
@@ -231,6 +231,10 @@ watch(searching, async (open) => {
 }, { flush: 'pre' })
 
 function shouldDismiss(top: number) {
+  if (fullSearch.value) {
+    const distance = peek - top
+    return distance >= Math.min(120, peek * 0.3) || (releaseSpeed > 0.65 && distance >= 36)
+  }
   return top < peek * 0.3 || (releaseSpeed > 0.65 && top < peek * 0.78)
 }
 
@@ -258,6 +262,12 @@ function scheduleSettle() {
 function touchStart(event: TouchEvent) {
   const point = event.touches[0]
   if (!point) return
+  // Freeze the handoff decision for this touch, even if the list
+  // reaches its boundary while the finger is still down.
+  if (fullSearch.value && event.target instanceof Element) {
+    const list = event.target.closest<HTMLElement>('.sp-scroll, .sp-terms, .sp-criteria')
+    if (list) list.classList.toggle('at-start', list.scrollTop <= 1)
+  }
   cancelSettle()
   stopDockTransition()
   userScrolled = true
@@ -321,13 +331,13 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'full-search': fullSearch, 'continuous-pull': continuousPull, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
     <button v-if="searchLab && !isOpen && !uiState.immersive && !backMode && route.name !== 'pools'"
-      class="search-lab button button-m" type="button" :aria-pressed="fullHeight" @click="fullHeight = !fullHeight">
-      Search · {{ fullHeight ? 'Full' : 'Fit' }}
+      class="search-lab button button-m" type="button" :aria-pressed="continuousPull" @click="continuousPull = !continuousPull">
+      Pull · {{ continuousPull ? 'Continuous' : 'Edge' }}
     </button>
     <!-- collapsible bottom panel -->
     <div
@@ -600,7 +610,8 @@ onBeforeUnmount(() => {
 }
 
 /* Keep focus on the outgoing Home button from scrolling the avatar off centre. */
-.nav-pill {
+.nav-dock .nav-pill {
+  box-shadow: none;
   overflow: clip;
   font-size: 1.25em;
   height: var(--mobile-dock-height);
@@ -641,7 +652,19 @@ onBeforeUnmount(() => {
   height: 100%;
   padding-block: calc(var(--safe-top) + var(--space-3))
     calc(var(--mobile-dock-height) + var(--search-gap) + var(--space-3));
-  --mobile-search-height: 100%;
+}
+.full-search .panel::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--safe-top) + var(--space-1));
+  inset-inline: 0;
+  margin-inline: auto;
+  width: var(--size-m);
+  height: var(--space-1);
+  border-radius: var(--radius-s);
+  background: currentColor;
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .pill-search-slot {
