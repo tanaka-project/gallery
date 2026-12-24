@@ -2,14 +2,16 @@
 
 ## Mobile pill and the scrolling sheet
 
-**Dev-only dock trial.** On mobile, tap the Web/PWA button to cycle the
-closed dock through Original, Fixed (browser positioning), Delayed (wait
-140 ms after viewport changes), and Asymmetric (move up immediately, wait
-before moving down). The choice persists locally. Compare rapid scroll
-reversals and a full toolbar collapse in Safari with a Home Screen launch
-on the same LAN URL. Check the Web/PWA label, safe area and return from
-Home and Search. Open sheets retain the original geometry. Physical iPhone
-results are pending.
+**Closed dock.** On iPhone the fixed variant felt best, with residual lag
+during Safari toolbar changes and no issue reported in standalone. Keep
+the closed dock fixed outside the wrapper transform. Open sheets retain
+their visual viewport geometry.
+
+**Safari background trial.** In mobile browser development builds toggle
+Sky between Page (document sky and grain) and Fixed (original layers).
+Compare tiles under the expanded and collapsed bottom toolbar halfway down
+a long gallery. The pill stays fixed in both. Standalone keeps the fixed sky.
+Safari controls toolbar sampling. Physical confirmation is pending.
 
 Data saver shares the closed dock’s status row with sync. Its leaf links to
 the setting. Private session replaces Home’s glyph with the masked avatar
@@ -38,9 +40,8 @@ avatar or the search field visible after the sheet had already passed the dock.
 
 `client/src/components/pill/` selects panes by explicit mode,
 centers them in separate layers, and measures the active pane with
-`ResizeObserver`. In `client/src/components/theMobileInterface.vue`, the dock
-tracks the visual viewport with a stable lower position as the toolbar
-contracts. The search field is the same form control moved into the pill.
+`ResizeObserver`. In `client/src/components/theMobileInterface.vue`, the open sheet
+tracks the visual viewport. The search field is the same form control moved into the pill.
 Opening Search changes the pill's width while keeping its vertical position.
 A gentle release begins one return to the half-open position. A fast drag
 past the dismissal threshold closes the sheet.

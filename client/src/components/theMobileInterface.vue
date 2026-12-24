@@ -36,30 +36,9 @@ const dock = ref<HTMLElement>()
 const searchTrigger = ref<HTMLButtonElement>()
 const safeProbe = ref<HTMLElement>()
 
-// Temporary LAN experiment. Keep the existing sheet and keyboard geometry.
-const dockLab = import.meta.env.DEV
-const variants = ['Original', 'Fixed', 'Delayed', 'Asymmetric'] as const
-const variant = dockLab ? useLocalStorage('tanaka-dock-lab', 'Original') : ref('Original')
 const standalone = useMediaQuery('(display-mode: standalone)')
-let restEdge = 0
-let settleViewport: ReturnType<typeof setTimeout> | undefined
-
-function nextVariant() {
-  const index = variants.findIndex(name => name === variant.value)
-  variant.value = variants[(index + 1) % variants.length]
-}
-
-function trackDockEdge(root: HTMLElement, edge: number) {
-  clearTimeout(settleViewport)
-  const setEdge = () => {
-    const glide = !reduceMotion() && (variant.value === 'Delayed' || edge > restEdge)
-    root.classList.toggle('glide-edge', glide)
-    restEdge = edge
-    root.style.setProperty('--rest-edge', edge + 'px')
-  }
-  if (isOpen.value || !restEdge || (variant.value === 'Asymmetric' && edge < restEdge)) setEdge()
-  else settleViewport = setTimeout(setEdge, 140)
-}
+const skyLab = import.meta.env.DEV
+const pageSky = skyLab ? useLocalStorage('tanaka-page-sky', true) : ref(true)
 
 function dockAction() {
   if (!backMode.value) return openSearch()
@@ -94,7 +73,6 @@ function layout() {
   const geometry = [height, width, y, x].join(',')
   if (geometry !== lastViewport) {
     lastViewport = geometry
-    if (dockLab) trackDockEdge(root, y + height)
     root.style.setProperty('--viewport-height', height + 'px')
     root.style.setProperty('--viewport-width', width + 'px')
     root.style.setProperty('--viewport-y', y + 'px')
@@ -309,7 +287,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  clearTimeout(settleViewport)
   cancelSettle()
   stopDockTransition()
   cancelAnimationFrame(layoutFrame)
@@ -320,15 +297,14 @@ onBeforeUnmount(() => {
 <template>
   <header
     ref="chrome"
-    :data-dock="dockLab && !isOpen ? variant : undefined"
     class="chrome-wrapper"
-    :class="{ 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'page-sky': pageSky && !standalone, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
-    <button v-if="dockLab && !isOpen && !uiState.immersive" type="button"
-      class="dock-lab button button-m" @click="nextVariant">
-      {{ standalone ? 'PWA' : 'Web' }} · {{ variant }}
+    <button v-if="skyLab && !standalone && !isOpen && !uiState.immersive" type="button"
+      class="dock-lab button button-m" @click="pageSky = !pageSky">
+      Sky · {{ pageSky ? 'Page' : 'Fixed' }}
     </button>
     <!-- collapsible bottom panel -->
     <div
@@ -419,8 +395,6 @@ onBeforeUnmount(() => {
   --dock-gap: max(2.125rem, calc(var(--safe-bottom) + 0.5rem));
 }
 
-/* Let Safari position Fixed itself. The timed variants use viewport
-   coordinates from the top, independent of the wrapper's changing height. */
 .dock-lab {
   position: absolute;
   top: calc(var(--safe-top) + var(--space-2));
@@ -430,37 +404,19 @@ onBeforeUnmount(() => {
   color: white;
 }
 
-.chrome-wrapper[data-dock]:not([data-dock="Original"]) {
+/* A transformed ancestor would bind the fixed dock to the JS viewport. */
+.chrome-wrapper:not(.is-open) {
   transform: none;
   --rest-gap: calc(var(--safe-bottom) + var(--space-3));
 }
 
 @media (display-mode: standalone) {
-  .chrome-wrapper[data-dock] { --rest-gap: calc(var(--safe-bottom) + var(--space-2)); }
+  .chrome-wrapper:not(.is-open) { --rest-gap: calc(var(--safe-bottom) + var(--space-2)); }
 }
 
-.chrome-wrapper[data-dock="Fixed"] .nav-dock {
+.chrome-wrapper:not(.is-open) .nav-dock {
   position: fixed;
   bottom: var(--rest-gap);
-}
-
-.chrome-wrapper:is([data-dock="Delayed"], [data-dock="Asymmetric"]) {
-  height: var(--rest-edge);
-}
-
-.chrome-wrapper:is([data-dock="Delayed"], [data-dock="Asymmetric"]) .nav-dock {
-  bottom: var(--rest-gap);
-}
-
-.chrome-wrapper[data-dock="Asymmetric"] {
-  /* Clamp even mid-transition when the toolbar comes back. */
-  max-height: calc(var(--viewport-height) + var(--viewport-y));
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .chrome-wrapper.glide-edge:is([data-dock="Delayed"], [data-dock="Asymmetric"]) {
-    transition: height var(--dur-glide) var(--ease-out-soft);
-  }
 }
 
 .panel-container {

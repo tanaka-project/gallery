@@ -56,6 +56,23 @@ body::after {
   opacity: 0.22;
 }
 
+/* Keep full-screen fixed paint out of Safari's bottom toolbar sampling.
+   Anchor both layers to the document and keep the sunset one screen tall. */
+body:has(.chrome-wrapper.page-sky) {
+  position: relative;
+}
+
+body:has(.chrome-wrapper.page-sky)::before,
+body:has(.chrome-wrapper.page-sky)::after {
+  position: absolute;
+}
+
+body:has(.chrome-wrapper.page-sky)::before {
+  background-size: 100% 100lvh;
+  background-repeat: no-repeat;
+  background-color: hsl(224deg 27% 12%);
+}
+
 h1, h2, h3 {
   line-height: 1.15;
   letter-spacing: -0.01em;
