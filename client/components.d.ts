@@ -104,6 +104,7 @@ declare module 'vue' {
     RatingStateIcon: typeof import('./src/components/ratingStateIcon.vue')['default']
     RatingStrip: typeof import('./src/components/ratingStrip.vue')['default']
     RecentSearch: typeof import('./src/components/recentSearch.vue')['default']
+    RecentsIcon: typeof import('./src/components/recentsIcon.vue')['default']
     RecentsLabel: typeof import('./src/components/recentsLabel.vue')['default']
     RecentTimeline: typeof import('./src/components/recentTimeline.vue')['default']
     RecoveryCodes: typeof import('./src/components/recoveryCodes.vue')['default']

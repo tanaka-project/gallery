@@ -135,6 +135,15 @@ Restore IDs and dates for stable ordering and preserve later visits and pins.
 Check mixed selection, clearing beyond the shown entries, and cross-account isolation with
 TestBoardAccountsAlbumsAndActivityRoundTrip.
 
+**Recents recording.** The desktop and mobile microwave share the same
+recording flags as activity writes. Both enabled leaves it unmarked. A crossed
+eye or magnifier identifies the disabled category and Stop means both are off.
+Private session overrides these device settings with Pause in the current tab.
+The link's accessible name and tooltip explain the badge. Recents links to
+Privacy and identifies any settings that will remain off after the session.
+Check all eight combinations with `node --test tests/recentsRecording.test.mjs`
+from `client/`.
+
 **Recents divergence meter.** Desktop clicks use the Recents page's activity
 response. Repeat clicks replay the reading. Hash ordered board/post IDs,
 searches with filters and pinned searches separately within one snapshot.

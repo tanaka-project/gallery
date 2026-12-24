@@ -17,7 +17,8 @@ import { divergence } from '@/modules/divergence'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { consolidateVisits, historyView as section, historyViews } from '@/modules/timeline'
-import { boardLabel, loadActivity, loadTimeline, searchLabel, setPinned, type Activity, type Visit } from '@/modules/activity'
+import { settingsLink } from '@/modules/settingsNavigation'
+import { recording, boardLabel, loadActivity, loadTimeline, searchLabel, setPinned, type Activity, type Visit } from '@/modules/activity'
 import { isNetworkFailure, tanakaRequest } from '@/modules/tanakaApi'
 import { offlineStatus } from '@/modules/offlineStatus'
 import { albumItemKey, fetchPosts } from '@/modules/albums'
@@ -461,6 +462,11 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
       <button v-if="activity && (editing || (section === 'Timeline' ? visits.length : visible.length))" class="button"
         :class="compact ? 'button-s' : 'button-m'" :aria-pressed="editing" :disabled="busy" @click="editing ? finish() : editing = true">{{ editing ? 'Done' : 'Edit' }}</button>
     </header>
+    <div v-if="recording.message" class="recording" role="status">
+      <RecentsIcon />
+      <span>{{ recording.message }}. {{ recording.after }}</span>
+      <RouterLink :to="settingsLink('privacy')">Privacy</RouterLink>
+    </div>
     <OfflineNotice v-if="!activity && (!offlineStatus.online || offlineFailed)" :state="offlineStatus.online ? 'unreachable' : 'offline'">
       Your recent history will appear when you’re back online.
       <template v-if="offlineStatus.online" #actions>
@@ -477,7 +483,7 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
           @pin="pin => change({ pin })" @remove-visit="visit => confirmRemoval({ visits: expandVisits([visit]) })" />
         <p v-if="paging" class="loading-state" role="status"><Loader /> Loading visits…</p>
         <div v-else-if="more" class="loading-state"><button class="button" @click="refreshVisits(true)">Load earlier visits</button></div>
-        <p v-else-if="!visits.length && !error" class="notice">New visits will appear here.</p>
+        <p v-else-if="!visits.length && !error" class="notice">{{ recording.post || recording.search ? 'New visits will appear here.' : 'No recent visits.' }}</p>
       </section>
       <section v-if="showSearches" class="recent-searches" aria-labelledby="recent-searches">
         <div class="section-head">
@@ -568,6 +574,16 @@ useAppearanceControl(() => section.value === 'Timeline' || showPosts.value)
 .page-header { grid-template-columns: 1fr auto 1fr; align-items: center; }
 .page-header :deep(.segmented) { grid-column: 2; justify-self: center; box-sizing: border-box; }
 .page-header > .button { grid-column: 3; justify-self: end; }
+.recording {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  font-size: var(--type-meta);
+}
+.recording svg { flex: none; width: var(--size-s); height: var(--size-s); }
+.recording a { color: hsl(var(--lux)); padding-block: var(--space-2); }
 .recents { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr); }
 .section-head {
   display: flex;

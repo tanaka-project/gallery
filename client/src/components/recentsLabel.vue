@@ -120,13 +120,7 @@ defineExpose({ play, random, flash, replay: () => play(preset), value, previous,
 <template>
   <span ref="sample" class="stage">
     <span class="label">
-      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" aria-hidden="true">
-        <use href="#icon-page-recents" />
-        <g class="charge" opacity="0">
-          <rect x="3" y="5" width="12" height="14" rx="2" fill="currentColor" opacity=".45" />
-          <path d="M10 6L6 12H10L6 18" stroke="currentColor" stroke-linejoin="round" />
-        </g>
-      </svg>
+      <RecentsIcon />
       <span><span v-for="(letter, i) in 'Recents'" :key="i" class="letter">{{ letter }}</span></span>
     </span>
     <span class="display"><DivergenceMeter :value :previous /></span>
@@ -142,7 +136,6 @@ defineExpose({ play, random, flash, replay: () => play(preset), value, previous,
 .display > svg { width: 100%; height: 100%; }
 .letter { display: inline-block; }
 .label > svg { width: 1.25rem; height: 1.25rem; overflow: visible; }
-.charge { color: hsl(146 95% 78%); filter: drop-shadow(0 0 3px currentColor); }
 .display, .trace { opacity: 0; }
 .trace {
   position: absolute;

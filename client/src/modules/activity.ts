@@ -1,7 +1,8 @@
 import { privateSession } from '@/modules/browsing'
 import { gallerySequence } from '@/modules/galleryNavigation'
 import type { Router } from 'vue-router'
-import { ref, watch } from 'vue'
+import { recordingState } from './recentsRecording'
+import { computed, ref, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { boardLabel as labelFor, defaultBoard, everywhereId, galleryLink, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
 import { boardSorts, criterionSummary, splitTerms } from '@/modules/searchCriteria'
@@ -106,6 +107,8 @@ export async function loadActivity() {
 }
 
 export const historySettings = useLocalStorage('tanaka-recents', { post: true, search: true }, { mergeDefaults: true })
+export const recording = computed(() => recordingState(historySettings.value, privateSession.value))
+
 
 export interface Visit {
   sourceId?: number
@@ -317,13 +320,13 @@ export function sealSearch() {
 // Order writes within this tab, including a fast first click before the
 // server has returned the search ID. Never reuse IDs across accounts.
 export function recordActivity(activity: SavedSearch | ViewedPost) {
-  if (privateSession.value || !historySettings.value[activity.kind]) return
+  if (!recording.value[activity.kind]) return
   const auth = useAuthStore()
   const owner = auth.user?.id
   const session = current
   const pending = queue = queue.then(async () => {
     await auth.ensureSession()
-    if (privateSession.value || !historySettings.value[activity.kind] || !auth.user || (owner !== undefined && owner !== auth.user.id)) return
+    if (!recording.value[activity.kind] || !auth.user || (owner !== undefined && owner !== auth.user.id)) return
     const context = activity.kind === 'search' ? { replace: session.searchId } :
       {
         visit: session.visit, source: session.source, sourceId: session.sourceId,
@@ -344,7 +347,7 @@ export function recordActivity(activity: SavedSearch | ViewedPost) {
 export function recordSearch(search: SavedSearch) {
   const kind = search.board === everywhereId ? 'all' : resolveBoard(search.board)?.family ?? 'danbooru2'
   const { tags, criteria } = splitTerms(boardSearch({ ...search }).terms, kind)
-  if (privateSession.value || !historySettings.value.search || (!tags.length && !criteria.length)) return begin('posts')
+  if (!recording.value.search || (!tags.length && !criteria.length)) return begin('posts')
   const now = Date.now()
   if (!current.tuned || now - current.tuned >= 120000) begin('posts')
   current.tuned = now

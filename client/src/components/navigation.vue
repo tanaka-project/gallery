@@ -6,7 +6,7 @@ import { shufflePool } from '@/modules/shufflePool'
 import { turnHem } from '@/modules/turnHem'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type RouteRecordNormalized } from 'vue-router'
 import RecentsLabel from '@/components/recentsLabel.vue'
-import { recentsWrites } from '@/modules/activity'
+import { recentsWrites, recording } from '@/modules/activity'
 import { inject, computed, ref, watch } from 'vue'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
@@ -17,6 +17,8 @@ const uiState = useUiStore()
 const authStore = useAuthStore()
 const router = useRouter()
 const currentRoute = useRoute()
+
+const recentsTip = computed(() => recording.value.message ? 'Recents · ' + recording.value.message : 'Recents')
 
 // Only one desktop Recents link is rendered by the route loop.
 const recents = ref<InstanceType<typeof RecentsLabel>[]>([])
@@ -119,11 +121,11 @@ const navigableRoutes = computed(() =>
       >
         <router-link
           class="nav-link"
-          :data-tip="route.name === 'posts' && onPosts ? 'Newest posts' : route.meta.title"
+          :data-tip="route.name === 'recents' ? recentsTip : route.name === 'posts' && onPosts ? 'Newest posts' : route.meta.title"
           :data-shortcut="route.name === 'posts' ? 'go-gallery' : 'go-' + String(route.name)"
           :to="route.path"
           @click="activate($event, route)"
-          :aria-label="route.name === 'recents' ? route.meta.title : undefined"
+          :aria-label="route.name === 'recents' ? recentsTip : undefined"
         >
           <div v-if="route.name === 'recents' && !isMobile" class="navigation-item-content label">
             <RecentsLabel ref="recents" />
@@ -179,6 +181,7 @@ const navigableRoutes = computed(() =>
               <use class="pool-front" href="#pool-picture" fill-opacity="0" />
             </svg>
             <FavoriteStar v-else-if="route.meta.nav?.icon === 'page-favorites'" menu class="icon" />
+            <RecentsIcon v-else-if="route.name === 'recents'" class="icon" />
             <Icon v-else
               :name="route.meta!.nav!.icon"
               thickness="1.5"
