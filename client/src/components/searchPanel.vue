@@ -1492,7 +1492,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 }
 
 /* The phone sheet, bottom up: the region, the chosen tags, the tabs, the field. */
-.sp-mobile .sp-title { order: 0; }
+/* Move the title into the gap above the list, preserving the scope button hit area. */
+.sp-mobile .sp-title { order: 0; margin-block-end: calc(-1 * var(--space-3)); }
 .sp-mobile .sp-region,
 .sp-mobile .sp-filters { order: 1; flex: 1 1 0; }
 /* Filters sit at the bottom, next to the tabs; the criteria scroll when they outgrow it. */
@@ -1507,6 +1508,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 }
 .sp-mobile .sp-region,
 .sp-mobile .sp-scroll { min-height: 0; }
+.sp-mobile .sp-scroll { --top-fade-limit: var(--space-5); }
 .sp-mobile .sp-tabs { order: 4; }
 .sp-mobile .sp-entry { order: 5; }
 
@@ -1799,14 +1801,12 @@ html.reduce-motion .tag-input.is-stale {
   padding-inline: var(--space-2);
   mask:
     linear-gradient(black, black) no-clip subtract,
-    linear-gradient(to bottom, black, transparent) 0 0 / 100% var(--fade-start) no-repeat no-clip,
+    linear-gradient(to bottom, black, transparent) 0 0 / 100% min(var(--fade-start), var(--top-fade-limit, 100%)) no-repeat no-clip,
     linear-gradient(to bottom, transparent, black) 0 100% / 100% var(--fade-end) no-repeat no-clip;
 }
 
-/* The outer sheet contains chaining to the page. Only let a nested
-   list hand off to it at its upper edge, or throughout the dev trial. */
-.sp-mobile :is(.sp-scroll, .sp-criteria, .sp-terms).at-start,
-:global(.continuous-pull .sp-mobile :is(.sp-scroll, .sp-criteria, .sp-terms)) {
+/* Only hand a pull to the sheet when it starts at the top of the list. */
+.sp-mobile :is(.sp-scroll, .sp-criteria, .sp-terms).at-start {
   overscroll-behavior-y: auto;
 }
 

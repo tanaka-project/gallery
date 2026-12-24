@@ -52,11 +52,13 @@ Opening Search changes the pill's width while keeping its vertical position.
 Home returns to half height on a gentle release. Search returns to full
 height. Pools retain their short fitted form (`data-fit-sheet`).
 
-**Search pull trial.** Full Search reserves the input height and dock gap.
+**Search pull.** Full Search reserves the input height and dock gap.
 A visual viewport over 120px shorter than the layout viewport approximates
 an open keyboard. Check focus, blur, rotation and return in Safari and
-standalone. Edge allows native scroll chaining at the top of a nested list.
-Continuous allows it throughout. Test short and overflowing lists, chosen
+standalone. Allow native scroll chaining only for pulls starting at the
+top of a nested list. Continuous handoff was unreliable on iPhone. Check
+that the handle clears the standalone status blur and that the first row
+is legible below the board. Test short and overflowing lists, chosen
 terms, filters, a reversed pull, and flinging through the list without
 accidental dismissal. The sheet must move 36px on a fast downward flick
 or 30% of its height (capped at 120px) on a slow pull.

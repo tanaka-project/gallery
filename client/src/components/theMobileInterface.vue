@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { nextTick, onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
-import { useLocalStorage, useEventListener, useMediaQuery } from '@vueuse/core'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { useUiStore, Mode } from '@/stores/ui'
 import { useRoute, useRouter } from 'vue-router'
@@ -39,8 +39,6 @@ const safeProbe = ref<HTMLElement>()
 const standalone = useMediaQuery('(display-mode: standalone)')
 const browserDock = computed(() => !standalone.value && CSS.supports('-webkit-touch-callout', 'none'))
 
-const searchLab = import.meta.env.DEV
-const continuousPull = searchLab ? useLocalStorage('tanaka-search-continuous', false) : ref(false)
 // Retain the same panel geometry through the closing transition.
 const fullSearch = computed(() => route.name !== 'pools'
   && uiState.activePanelMode === Mode.Search)
@@ -331,14 +329,10 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'full-search': fullSearch, 'continuous-pull': continuousPull, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
-    <button v-if="searchLab && !isOpen && !uiState.immersive && !backMode && route.name !== 'pools'"
-      class="search-lab button button-m" type="button" :aria-pressed="continuousPull" @click="continuousPull = !continuousPull">
-      Pull · {{ continuousPull ? 'Continuous' : 'Edge' }}
-    </button>
     <!-- collapsible bottom panel -->
     <div
       ref="container"
@@ -428,16 +422,6 @@ onBeforeUnmount(() => {
   --dock-gap: max(2.125rem, calc(var(--safe-bottom) + 0.5rem));
 }
 
-.search-lab {
-  position: fixed;
-  z-index: var(--z-chrome);
-  top: calc(var(--safe-top) + var(--space-2));
-  right: var(--space-2);
-  pointer-events: auto;
-  background: hsl(var(--compl-background));
-  color: white;
-}
-
 /* A transformed ancestor would bind the fixed dock to the JS viewport. */
 .chrome-wrapper:not(.is-open) {
   transform: none;
@@ -448,7 +432,7 @@ onBeforeUnmount(() => {
 .browser-dock:not(.is-open, .moving-dock) {
   display: contents;
 }
-.browser-dock:not(.is-open, .moving-dock) > :not(.nav-dock, .search-lab) {
+.browser-dock:not(.is-open, .moving-dock) > :not(.nav-dock) {
   display: none;
 }
 .browser-dock .nav-dock {
@@ -650,13 +634,13 @@ onBeforeUnmount(() => {
 .full-search .panel-pad { height: 100%; }
 .full-search .panel {
   height: 100%;
-  padding-block: calc(var(--safe-top) + var(--space-3))
+  padding-block: calc(var(--safe-top) + var(--space-5))
     calc(var(--mobile-dock-height) + var(--search-gap) + var(--space-3));
 }
 .full-search .panel::before {
   content: '';
   position: absolute;
-  top: calc(var(--safe-top) + var(--space-1));
+  top: calc(var(--safe-top) + var(--space-4));
   inset-inline: 0;
   margin-inline: auto;
   width: var(--size-m);
