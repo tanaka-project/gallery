@@ -15,14 +15,31 @@ const props = defineProps<{
 const authStore = useAuthStore()
 const broken = ref(false)
 const photo = ref<HTMLImageElement>()
+
+// Add a small overshoot to the existing disguise slide. Use the same
+// activation clock for avatars mounted while the mobile dock is moving.
+const landing = 340
+const flash = 450
+function arrive(mask: HTMLElement) {
+  const age = privateSessionAge()
+  if (age >= landing || reduceMotion()) return
+  mask.animate([
+    { transform: 'rotate(-15deg)', easing: 'cubic-bezier(.22,.7,.32,1)' },
+    { transform: 'translateY(4%) rotate(4deg) scale(1.06)', offset: .62, easing: 'ease-out' },
+    { transform: 'translateY(-1%) rotate(-1deg) scale(.99)', offset: .85, easing: 'ease-in-out' },
+    { transform: 'none' }
+  ], { duration: landing, delay: -age })
+}
+
 function glint(star: SVGPathElement) {
   const age = privateSessionAge()
-  if (age >= 450 || reduceMotion()) return
+  if (age >= landing + flash || reduceMotion()) return
   star.animate([
-    { transform: 'scale(1)' },
-    { transform: 'scale(1.23)', fill: '#fffbe5', offset: .36 },
-    { transform: 'scale(1)' }
-  ], { duration: 450, delay: -age, easing: 'ease-out' })
+    { transform: 'rotate(0deg) scale(1)', easing: 'ease-in' },
+    { transform: 'rotate(12deg) scale(.84)', offset: .15, easing: 'cubic-bezier(.2,.7,.3,1)' },
+    { transform: 'rotate(64deg) scale(1.55)', fill: '#fffef3', offset: .46, easing: 'ease-out' },
+    { transform: 'rotate(90deg) scale(1)' }
+  ], { duration: flash, delay: landing - age })
 }
 
 const explicit = computed(() => props.src !== undefined || props.name !== undefined)
@@ -218,7 +235,7 @@ const uid = `av-${Math.random().toString(36).slice(2, 9)}`
       alt="Generic Avatar"
     >
     <Transition name="disguise">
-      <span v-if="masked" class="disguise" aria-hidden="true">
+      <span v-if="masked" class="disguise" aria-hidden="true" @vue:mounted="arrive($event.el as HTMLElement)">
         <NakataView v-if="fitted" :result="fitted" mode="Lids" :photo="photo" @spark="glint" />
         <template v-else>
           <Icon name="mode-disguise" class="fallback" />

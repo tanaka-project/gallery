@@ -419,8 +419,9 @@ for an unavailable image or unusable eye pair.
 
 Sample the already loaded JPEG outside the rim for contrast. Keep Midnight
 when canvas sampling fails. Use the curved hard shadow, near-side sparkle
-and enlarged openings. Gloss follows the lighting preference. The 450ms
-glint shares one activation time across navigation surfaces. Opening a menu
+and enlarged openings. Gloss follows the lighting preference. A 340ms tilt and settle
+precedes the 450ms quarter-turn glint. Both use a shared activation time
+across navigation surfaces. Opening a menu
 or restoring a private tab must not restart it. Respect reduced motion.
 Check Shift+M, account toggles, the expanded mobile sheet and 36px Home
 with a fitted image, unsupported crop and monogram. Chromium checks used a
