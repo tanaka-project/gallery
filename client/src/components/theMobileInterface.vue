@@ -332,7 +332,13 @@ function settleSheet() {
   const start = Math.max(0, sheet.scrollTop)
   if (start >= peek - 1) return
   if (shouldDismiss(start)) {
-    if (coasting && uiState.mode === Mode.Home) homeExit.value = 'coast'
+    if (coasting && uiState.mode === Mode.Home) {
+      // The scroll event can beat the queued layout by a frame. Align the
+      // hidden dock with the sticky avatar before the return transition.
+      layout()
+      dock.value?.getBoundingClientRect()
+      homeExit.value = 'coast'
+    }
     uiState.close()
     return
   }
@@ -429,7 +435,7 @@ onBeforeUnmount(() => {
 
 <template>
   <header ref="chrome" :style="sheetMotion" class="chrome-wrapper"
-    :class="{ 'home-exit': homeExit && !isOpen, 'moving-dock': movingDock, 'home-morph': activePanel === Home, 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'coast-exit': homeExit === 'coast' && !isOpen, 'home-exit': homeExit && !isOpen, 'moving-dock': movingDock, 'home-morph': activePanel === Home, 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-immersive': uiState.immersive && !isOpen }"
     @pointerdown.capture="stopListGlide" @wheel.capture.passive="stopListGlide" @keydown.capture="stopListGlide"
     @input.capture="stopListGlide" @keydown.esc="!$event.defaultPrevented && uiState.close()">
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
@@ -579,8 +585,12 @@ onBeforeUnmount(() => {
   --sheet-curve: var(--exit-curve);
 }
 
-/* Stop native momentum from adding a second translation during exit. */
+/* During inertial dismissal replace the scroll offset with the same
+   visible spacer height. Unlike hidden, clip has no scroll position for
+   late momentum updates to move. Keep taps on their existing scroll path. */
 .home-exit .panel-container { overflow-y: hidden; }
+.coast-exit .panel-container { overflow: clip; }
+.coast-exit .panel-pad { height: var(--exit-inset); }
 
 /* Leave just enough travel beyond the edge to clear the panel shadow. */
 .home-morph.moving-dock:not(.is-open) .panel-container {

@@ -32,8 +32,10 @@ same bottom inset at both ends. Home opens over 760ms on easeOutExpo.
 The dock eases in briefly before following the same exponential tail. The pill spring settles at 520ms. Direct drag dismissal and Pools
 keep the 280ms glide. Backdrop taps close Home in 460ms. When released
 at or above half height and carried below the threshold by inertia,
-Home takes over in 340ms using the latest scroll speed and locks native
-scrolling during the exit. Check this handoff on physical Safari. In the
+Home takes over in 340ms using the latest scroll speed. Align the dock
+before closing and replace the scrolling spacer with its visible height
+under overflow: clip. Inject a late scrollTop change during the exit and
+check that the upper edge keeps moving down until hidden. Check this handoff on physical Safari. In the
 WebKit simulation, suppress intermediate scrollend events from discrete
 scrollTop assignments to model one continuous fling. Hand off to sticky on touch or wheel immediately.
 Home exits by the visible sheet height plus shadow clearance. Check dismissal
