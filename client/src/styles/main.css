@@ -27,6 +27,9 @@
   --safe-left: env(safe-area-inset-left);
   --safe-right: env(safe-area-inset-right);
 
+  --mobile-dock-gap: calc(var(--safe-bottom) + var(--space-3));
+  --mobile-dock-height: 3.75rem;
+
   /* Dimensions */
   --header-height: 5em;
   /* Where the desktop header ends: its height plus the status bar above it. */
@@ -34,6 +37,10 @@
   /* How far the desktop header blur runs over the content below it. Content
      pinned under the header starts past it, so the blur never covers it. */
   --header-overhang: 1.5rem;
+}
+
+@media (display-mode: standalone) {
+  :root { --mobile-dock-gap: calc(var(--safe-bottom) + var(--space-2)); }
 }
 
 body {

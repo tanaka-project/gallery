@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { nextTick, onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
-import { useEventListener, useLocalStorage, useMediaQuery } from '@vueuse/core'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { useUiStore, Mode } from '@/stores/ui'
 import { useRoute, useRouter } from 'vue-router'
@@ -37,8 +37,21 @@ const searchTrigger = ref<HTMLButtonElement>()
 const safeProbe = ref<HTMLElement>()
 
 const standalone = useMediaQuery('(display-mode: standalone)')
-const skyLab = import.meta.env.DEV
-const pageSky = skyLab ? useLocalStorage('tanaka-page-sky', true) : ref(true)
+const edgeLab = import.meta.env.DEV
+const edgeMode = ref<'Normal' | 'Slim' | 'Bare'>('Normal')
+let edgeTimer: ReturnType<typeof setTimeout> | undefined
+function cycleEdges() {
+  if (edgeMode.value === 'Normal') edgeMode.value = 'Slim'
+  else {
+    edgeMode.value = 'Bare'
+    edgeTimer = setTimeout(() => { edgeMode.value = 'Normal' }, 10000)
+  }
+}
+onBeforeUnmount(() => clearTimeout(edgeTimer))
+watch(isOpen, () => {
+  clearTimeout(edgeTimer)
+  edgeMode.value = 'Normal'
+})
 
 function dockAction() {
   if (!backMode.value) return openSearch()
@@ -298,13 +311,13 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'page-sky': pageSky && !standalone, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'edge-test': edgeMode !== 'Normal', 'edge-bare': edgeMode === 'Bare', 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
-    <button v-if="skyLab && !standalone && !isOpen && !uiState.immersive" type="button"
-      class="dock-lab button button-m" @click="pageSky = !pageSky">
-      Sky · {{ pageSky ? 'Page' : 'Fixed' }}
+    <button v-if="edgeLab && !standalone && !isOpen && !uiState.immersive" type="button"
+      class="dock-lab button button-m" @click="cycleEdges">
+      {{ edgeMode }} → {{ edgeMode === 'Normal' ? 'Slim' : 'Bare 10s' }}
     </button>
     <!-- collapsible bottom panel -->
     <div
@@ -407,16 +420,24 @@ onBeforeUnmount(() => {
 /* A transformed ancestor would bind the fixed dock to the JS viewport. */
 .chrome-wrapper:not(.is-open) {
   transform: none;
-  --rest-gap: calc(var(--safe-bottom) + var(--space-3));
 }
 
-@media (display-mode: standalone) {
-  .chrome-wrapper:not(.is-open) { --rest-gap: calc(var(--safe-bottom) + var(--space-2)); }
+.chrome-wrapper.edge-test {
+  display: contents;
+}
+.edge-test > :not(.nav-dock, .dock-lab) { display: none; }
+.edge-test .dock-lab, .edge-test .nav-dock {
+  position: fixed;
+  z-index: var(--z-chrome);
+}
+.edge-test .nav-dock {
+  width: max-content;
+  margin-inline: auto;
 }
 
 .chrome-wrapper:not(.is-open) .nav-dock {
   position: fixed;
-  bottom: var(--rest-gap);
+  bottom: var(--mobile-dock-gap);
 }
 
 .panel-container {
@@ -561,7 +582,7 @@ onBeforeUnmount(() => {
 .nav-pill {
   overflow: clip;
   font-size: 1.25em;
-  height: 3em;
+  height: var(--mobile-dock-height);
   touch-action: manipulation;
   pointer-events: auto;
   box-shadow: 0 0.25em 2em hsl(var(--compl-background));

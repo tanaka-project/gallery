@@ -243,7 +243,7 @@ html.reduce-motion .options-status > * { transition: none; }
   position: fixed;
   z-index: 980;
   left: max(1.375rem, env(safe-area-inset-left));
-  bottom: calc(var(--safe-bottom) + 2.625rem);
+  bottom: calc(var(--mobile-dock-gap) + (var(--mobile-dock-height) - var(--size-l)) / 2);
 }
 
 .options-corner {

@@ -56,21 +56,13 @@ body::after {
   opacity: 0.22;
 }
 
-/* Keep full-screen fixed paint out of Safari's bottom toolbar sampling.
-   Anchor both layers to the document and keep the sunset one screen tall. */
-body:has(.chrome-wrapper.page-sky) {
-  position: relative;
-}
-
-body:has(.chrome-wrapper.page-sky)::before,
-body:has(.chrome-wrapper.page-sky)::after {
-  position: absolute;
-}
-
-body:has(.chrome-wrapper.page-sky)::before {
-  background-size: 100% 100lvh;
-  background-repeat: no-repeat;
-  background-color: hsl(224deg 27% 12%);
+/* Temporary mobile Safari comparison. Remove viewport-sized layers,
+   then briefly remove the remaining controls for a gallery-only sample. */
+body:has(.chrome-wrapper.edge-test)::before,
+body:has(.chrome-wrapper.edge-test)::after,
+#app:has(.chrome-wrapper.edge-test) > :is(.modal-mount:empty, .status-bar-shade),
+#app:has(.chrome-wrapper.edge-bare) > :not(main) {
+  display: none;
 }
 
 h1, h2, h3 {

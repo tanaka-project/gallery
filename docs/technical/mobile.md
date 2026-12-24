@@ -7,11 +7,13 @@ during Safari toolbar changes and no issue reported in standalone. Keep
 the closed dock fixed outside the wrapper transform. Open sheets retain
 their visual viewport geometry.
 
-**Safari background trial.** In mobile browser development builds toggle
-Sky between Page (document sky and grain) and Fixed (original layers).
-Compare tiles under the expanded and collapsed bottom toolbar halfway down
-a long gallery. The pill stays fixed in both. Standalone keeps the fixed sky.
-Safari controls toolbar sampling. Physical confirmation is pending.
+**Safari edges.** On physical iPhone Safari the blue cutoff persisted
+with both document and fixed sky layers. Dev comparison on a long gallery:
+Normal → Slim removes the sky, status shade, empty modal mount and the
+full-screen dock wrapper. Bare hides the app siblings of main for ten
+seconds before restoring Normal. Check both edges with the toolbar expanded
+and collapsed. Results pending. Keep the Appearance button centered on
+the closed dock with shared height and gap in browser and standalone.
 
 Data saver shares the closed dock’s status row with sync. Its leaf links to
 the setting. Private session replaces Home’s glyph with the masked avatar
