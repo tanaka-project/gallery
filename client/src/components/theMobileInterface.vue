@@ -651,6 +651,10 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
+@media (display-mode: standalone) {
+  .full-search .panel::before { translate: 0 100%; }
+}
+
 .pill-search-slot {
   display: grid;
   align-items: center;
