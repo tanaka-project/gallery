@@ -56,6 +56,30 @@ async function choose(row) {
   return name
 }
 
+// Resample by arc length so dense Bézier segments and sparse corners round
+// equally. Midpoint joins give consecutive quadratics a shared tangent.
+function shadowContour(points,spacing) {
+  const edges=points.map(([x,y],i)=>{
+    const [u,v]=points[(i+1)%points.length]
+    return Math.hypot(u-x,v-y)
+  })
+  const length=edges.reduce((sum,n)=>sum+n,0)
+  if(!length) return ''
+  const count=clamp(Math.round(length/spacing),16,96)
+  let edge=0, start=0
+  const knots=Array.from({length:count},(_,i)=>{
+    const distance=i*length/count
+    while(start+edges[edge]<=distance) start+=edges[edge++]
+    const t=(distance-start)/edges[edge]
+    const [x,y]=points[edge], [u,v]=points[(edge+1)%points.length]
+    return [x+t*(u-x),y+t*(v-y)]
+  })
+  const pair=([x,y])=>x.toFixed(3)+','+y.toFixed(3)
+  const mid=(a,b)=>pair([(a[0]+b[0])/2,(a[1]+b[1])/2])
+  return 'M'+mid(knots[count-1],knots[0])+knots.map((p,i)=>
+    'Q'+pair(p)+' '+mid(p,knots[(i+1)%count])).join('')+'Z'
+}
+
 function style(row,small) {
   const {eyes:[[x,y],[u,v]],mask,yaw,points}=row
   const dx=(u-x)*24,dy=(v-y)*24,d=Math.hypot(dx,dy)
@@ -77,22 +101,29 @@ function style(row,small) {
   // Project the shadow onto a raised nasal ridge and two cheek planes.
   // The cast runs down the face, changing direction as it crosses the nose.
   const shade=$('shadow').value
-  const nose=clamp(face[23][0],-.48,.48)
-  const chin=clamp(face[2][1],.8,1.45)
+  const nose=.65*clamp(face[23][0],-.48,.48)+.35*Math.sin(yaw)*.5
+  const chin=1+.45*clamp(face[2][1]-1,-.2,.45)
   function cast(p,inner=false){
     if(shade==='flat') return [p[0]+.025*d,p[1]+.125*d]
     const [a,b]=local(p)
-    const ridge=nose*clamp((b+.35)/.8,.18,1)
+    const ridge=nose*(.59+.41*Math.tanh((b-.06)*3))
     const gap=a-ridge
-    const contact=Math.exp(-((gap/.2)**2))
-    const cheek=clamp((Math.abs(gap)-.12)/.5)
+    const contact=Math.exp(-((gap/.24)**2))
+    const cheek=1-Math.exp(-((gap/.45)**2))
     const fall=(.08+.105*cheek-.055*contact)*chin*(inner ? .38 : 1)
     return screen([a+fall*(.18-.38*Math.sin(yaw)+.16*Math.tanh(gap*6)),b+fall])
   }
-  const shadow=path(rim.map(p=>cast(p)))+holes.map(h=>path(h.map(p=>cast(p,true)))).join('')
+  const contour=(ps,step)=>shade==='face' ? shadowContour(ps,d*step) : path(ps)
+  const shadow=contour(rim.map(p=>cast(p)),.155)+holes.map(h=>contour(h.map(p=>cast(p,true)),.07)).join('')
+  // Let the jaw samples pull a curved boundary towards them instead of
+  // passing through every estimate. A bad cheek must not notch the cast.
   const jaw=face.slice(0,5).map(([a,b],i)=>[a,b,i]).filter(([a,b,i])=>
     i===2 || (i<2?a<-.2:a>.2) && b<.95)
-  const clip=path([[face[0][0],-1],...jaw,[face[4][0],-1]].map(screen))
+  const boundary=[[face[0][0],-1],...jaw,[face[4][0],-1]].map(screen)
+  const clip=shade==='face' ? 'M'+boundary[0]+boundary.slice(1,-1).map(([x,y],i)=>{
+    const [u,v]=boundary[i+2]
+    return 'Q'+[x,y]+' '+[(x+u)/2,(y+v)/2]
+  }).join('')+'L'+boundary.at(-1)+'Z' : path(boundary)
   const side=yaw>.19?-1:1
   const wing=side===1 ? rim.slice(rim.length/2).reverse() : rim
   const radius=clamp(.37*d,1.95,3.8)
