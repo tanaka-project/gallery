@@ -22,7 +22,7 @@ const actionLabel = computed(() => onPost.value ? 'Back to posts' : inPreference
 const searching = computed(() => uiState.mode === Mode.Search)
 const { isOpen } = storeToRefs(uiState)
 const dockAtRest = ref(false)
-const expanded = ref(false)
+const showActions = ref(false)
 const scrolledPast = ref(false)
 const dockMode = computed(() => dockAtRest.value ? Mode.Closed : uiState.mode)
 const activePanel = computed(() =>
@@ -63,6 +63,13 @@ let priorOverflow: string | undefined
 let dockTimer: ReturnType<typeof setTimeout> | undefined
 let lastViewport = ''
 
+// Round a sticky velocity change over 28px on either side. The quadratic
+// cancels the slope discontinuity at the stop and vanishes at both ends.
+function roundStop(distance: number) {
+  const radius = 28
+  return Math.max(0, radius - Math.abs(distance)) ** 2 / (4 * radius)
+}
+
 function layout() {
   const root = chrome.value
   const sheet = container.value
@@ -95,7 +102,6 @@ function layout() {
   const panelTop = content.offsetTop - Math.max(0, sheet.scrollTop)
   const expansion = Math.max(0, Math.min(1, 1 - panelTop / 200))
   root.style.setProperty('--panel-expansion', String(expansion))
-  expanded.value = expansion > 0.92
   scrolledPast.value = panelTop < -24
   // Keep the hidden dock aligned for a close from any scroll position.
   const gap = dock.value ? parseFloat(getComputedStyle(dock.value).bottom) || 0 : 34
@@ -104,7 +110,14 @@ function layout() {
   const distanceToRest = height - panelTop - gap - (home ? dockHeight / 2 : dockHeight)
   const lift = home ? Math.max(0, distanceToRest) : 0
   // Fully expanded, the avatar parks just below the status bar.
-  const ceiling = (safeProbe.value?.offsetHeight ?? 0) + 16
+  const safeTop = safeProbe.value?.offsetHeight ?? 0
+  const ceiling = safeTop + 16
+  showActions.value = home && panelTop <= ceiling
+  if (home) {
+    const clearance = safeTop + dockHeight
+    const offset = reduceMotion() ? 0 : roundStop(panelTop - clearance) - roundStop(panelTop)
+    content.style.setProperty('--home-ease', offset + 'px')
+  }
   dock.value?.style.setProperty('--dock-lift', Math.min(lift, Math.max(0, height - gap - dockHeight - ceiling)) + 'px')
   // Home follows the sheet. Search stays docked until the sheet passes its upper edge.
   if (!isOpen.value || distanceToRest >= 8) dockAtRest.value = false
@@ -329,7 +342,7 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
@@ -528,6 +541,7 @@ onBeforeUnmount(() => {
 .panel > .home-panel {
   position: sticky;
   top: calc(2rem + var(--clearance));
+  translate: 0 var(--home-ease, 0px);
 }
 
 .sheet-shade {
@@ -585,10 +599,22 @@ onBeforeUnmount(() => {
   height: var(--safe-top);
 }
 
-.chrome-wrapper:not(.is-expanded) :deep(.home-topbar-floating) {
+.chrome-wrapper:not(.has-actions) :deep(.home-topbar-floating) {
   opacity: 0;
   visibility: hidden;
   transition: opacity var(--dur-snap), visibility 0s var(--dur-snap);
+}
+.chrome-wrapper:not(.has-actions) :deep(.home-topbar-floating > *) {
+  pointer-events: none;
+}
+html:not(.reduce-motion) .sheet-topbar :deep(.home-topbar-floating > *) {
+  transition: translate var(--dur-glide) var(--ease-out-soft);
+}
+html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-floating > :first-child) {
+  translate: var(--space-5) 0;
+}
+html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-floating > :last-child) {
+  translate: calc(-1 * var(--space-5)) 0;
 }
 
 .nav-dock {

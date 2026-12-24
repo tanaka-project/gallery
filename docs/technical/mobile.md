@@ -25,7 +25,9 @@ layer draws the avatar after the opening morph. Its zero-height anchor
 precedes the panel and carries the shade behind the parked avatar.
 Home content follows the sheet until it reaches the parked controls.
 A sticky offset and trailing spacer hold it there until the panel reaches
-the top. Then the content scrolls under the shade. Check a short guest
+the top. Then the content scrolls under the shade. Round both changes
+in speed within 28px of each stop (7px maximum correction). Reduced
+motion keeps native sticky positioning without correction. Check a short guest
 menu and a long Pins list in both directions. Physical Safari showed
 the final gap even at half height with the spacer view timeline.
 Keep the hidden dock aligned for closing from any position. Check slow
@@ -95,7 +97,7 @@ the half-open stop.
 
 Sign out and both browsing toggles (Sign in and Data saver for guests) are teleported into `#mobile-sheet-topbar`
 in the chrome, between the shade and the dock, at the parked avatar's height
-(`top: safe area + 1rem`, 3.75rem high). They show once the sheet is expanded
+(`top: safe area + 1rem`, 3.75rem high). They fade and slide outward as soon as the sheet edge reaches the top of the row
 and stay while it scrolls. Sign in scrolls to the embedded form. Keep
 Preferences in the navigation grid and the shared footer after sync. When signing in from an open page,
 the router turns a visit to `signin` (or to a page that needs an account)
