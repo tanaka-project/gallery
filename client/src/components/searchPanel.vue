@@ -1489,7 +1489,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
    data-fit-sheet), so the panel is the window's height less the status bar,
    the sheet's 2rem above it, and the pill with its gap and 1rem of air. */
 .sp-mobile {
-  height: calc(var(--viewport-height, 100dvh) - var(--safe-top, 0px) - 9.5rem);
+  height: var(--mobile-search-height, calc(var(--viewport-height, 100dvh) - var(--safe-top, 0px) - 9.5rem));
   text-align: start;
 }
 
@@ -1502,6 +1502,13 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 .sp-mobile .sp-filters { max-height: none; }
 .sp-mobile .sp-divider { order: 2; }
 .sp-mobile .sp-terms { order: 3; }
+:global(.full-search .sp-mobile .sp-terms) {
+  max-height: 30%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+:global(.full-search .sp-mobile .sp-region),
+:global(.full-search .sp-mobile .sp-scroll) { min-height: 0; }
 .sp-mobile .sp-tabs { order: 4; }
 .sp-mobile .sp-entry { order: 5; }
 

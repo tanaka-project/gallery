@@ -52,7 +52,14 @@ Opening Search changes the pill's width while keeping its vertical position.
 A gentle release begins one return to the half-open position. A fast drag
 past the dismissal threshold closes the sheet.
 
-The search panel opens the sheet to fit it above the pill (`data-fit-sheet`)
+**Full Search trial.** On mobile toggle Full / Fit before opening Search.
+Full uses one viewport of travel and a single full-height resting position.
+The panel reserves the input height and dock gap. A visual viewport over
+120px shorter than the layout viewport approximates an open keyboard.
+Check focus, blur, rotation, tabs, multiple terms and return to the grid
+in Safari and standalone. Pools keep their short form.
+
+Fit opens the sheet to fit it above the pill (`data-fit-sheet`)
 and is the window's height less the status bar, the sheet's top room and the
 pill. Search parks no avatar, so its content does not move down as the sheet
 expands; the fit is measured before that move would happen and the tabs would

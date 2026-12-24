@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { nextTick, onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
-import { useEventListener, useMediaQuery } from '@vueuse/core'
+import { useLocalStorage, useEventListener, useMediaQuery } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { useUiStore, Mode } from '@/stores/ui'
 import { useRoute, useRouter } from 'vue-router'
@@ -38,6 +38,12 @@ const safeProbe = ref<HTMLElement>()
 
 const standalone = useMediaQuery('(display-mode: standalone)')
 const browserDock = computed(() => !standalone.value && CSS.supports('-webkit-touch-callout', 'none'))
+
+const searchLab = import.meta.env.DEV
+const fullHeight = searchLab ? useLocalStorage('tanaka-full-search', true) : ref(true)
+// Retain the same panel geometry through the closing transition.
+const fullSearch = computed(() => fullHeight.value && route.name !== 'pools'
+  && uiState.activePanelMode === Mode.Search)
 
 function dockAction() {
   if (!backMode.value) return openSearch()
@@ -76,6 +82,16 @@ function layout() {
     root.style.setProperty('--viewport-width', width + 'px')
     root.style.setProperty('--viewport-y', y + 'px')
     root.style.setProperty('--viewport-x', x + 'px')
+    if (fullSearch.value && searching.value) {
+      root.classList.toggle('keyboard-space', document.documentElement.clientHeight - height > 120)
+      const nextStop = content.offsetTop
+      if (nextStop !== peek) {
+        const pulled = gesture ? Math.max(0, peek - sheet.scrollTop) : 0
+        cancelSettle()
+        peek = nextStop
+        sheet.scrollTop = Math.max(0, peek - pulled)
+      }
+    }
   }
 
   const panelTop = content.offsetTop - Math.max(0, sheet.scrollTop)
@@ -116,6 +132,14 @@ function cancelSettle() {
 function openSheet() {
   const sheet = container.value
   if (!sheet || !chrome.value) return
+  if (fullSearch.value && panel.value) {
+    lastViewport = ''
+    layout()
+    peek = panel.value.offsetTop
+    sheet.scrollTop = peek
+    layout()
+    return
+  }
   peek = Math.round((window.visualViewport?.height ?? window.innerHeight) / 2)
   chrome.value.style.setProperty('--sheet-peek', peek + 'px')
   sheet.scrollTop = peek
@@ -297,10 +321,14 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
+    <button v-if="searchLab && !isOpen && !uiState.immersive && !backMode && route.name !== 'pools'"
+      class="search-lab button button-m" type="button" :aria-pressed="fullHeight" @click="fullHeight = !fullHeight">
+      Search · {{ fullHeight ? 'Full' : 'Fit' }}
+    </button>
     <!-- collapsible bottom panel -->
     <div
       ref="container"
@@ -390,6 +418,16 @@ onBeforeUnmount(() => {
   --dock-gap: max(2.125rem, calc(var(--safe-bottom) + 0.5rem));
 }
 
+.search-lab {
+  position: fixed;
+  z-index: var(--z-chrome);
+  top: calc(var(--safe-top) + var(--space-2));
+  right: var(--space-2);
+  pointer-events: auto;
+  background: hsl(var(--compl-background));
+  color: white;
+}
+
 /* A transformed ancestor would bind the fixed dock to the JS viewport. */
 .chrome-wrapper:not(.is-open) {
   transform: none;
@@ -400,7 +438,7 @@ onBeforeUnmount(() => {
 .browser-dock:not(.is-open, .moving-dock) {
   display: contents;
 }
-.browser-dock:not(.is-open, .moving-dock) > :not(.nav-dock) {
+.browser-dock:not(.is-open, .moving-dock) > :not(.nav-dock, .search-lab) {
   display: none;
 }
 .browser-dock .nav-dock {
@@ -592,6 +630,19 @@ onBeforeUnmount(() => {
 /* Search parks no avatar at the top, so its content stays put as the sheet
    expands; the search panel's height relies on it. */
 .is-searching .panel > * { transform: none; }
+
+/* One viewport of travel, then one viewport of content. The input
+   and the reserved bottom row share the same inset. */
+.full-search { --search-gap: var(--mobile-dock-gap); }
+.full-search.keyboard-space { --search-gap: var(--space-2); }
+.full-search.is-open .nav-dock { bottom: var(--search-gap); }
+.full-search .panel-pad { height: 100%; }
+.full-search .panel {
+  height: 100%;
+  padding-block: calc(var(--safe-top) + var(--space-3))
+    calc(var(--mobile-dock-height) + var(--search-gap) + var(--space-3));
+  --mobile-search-height: 100%;
+}
 
 .pill-search-slot {
   display: grid;
