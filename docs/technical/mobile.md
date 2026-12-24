@@ -22,11 +22,10 @@ centered on the dock in browser and standalone.
 
 **Home avatar.** Sticky tracking was smoother on iPhone. The scroll
 layer draws the avatar after the opening morph. Its zero-height anchor
-precedes the panel and carries the shade behind the parked avatar.
+precedes the panel.
 Home content travels with the sheet throughout the gesture. The avatar,
 signed-in name and actions park. The heading shares the avatar center
-threshold and stays in its grid slot. Long names truncate on one line. The shade covers the passing rows once the
-actions appear. Check the first row in a short guest menu and a long
+threshold and stays in its grid slot. Long names truncate on one line. Mask only the moving rows and clip hidden hit targets. Keep the sheet gradient visible behind the name and side controls. Check the first row in a short guest menu and a long
 Pins list in both directions. Pull down to bring the first rows back.
 Keep the hidden dock aligned for closing from any position. Check slow
 reversals at both ends, inertia, interrupted opening, mask and topbar actions.
@@ -94,7 +93,7 @@ the half-open stop.
 ## Home and shared controls
 
 Sign out and both browsing toggles (Sign in and Data saver for guests) are teleported into `#mobile-sheet-topbar`
-in the chrome, between the shade and the dock, at the parked avatar's height
+in the chrome, beside the dock, at the parked avatar's height
 (`top: safe area + 1rem`, 3.75rem high). They fade and slide outward as soon as the sheet edge reaches the top of the row
 and stay while it scrolls. Sign in scrolls to the embedded form. Keep
 Preferences in the navigation grid and the shared footer after sync. When signing in from an open page,

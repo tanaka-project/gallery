@@ -32,24 +32,26 @@ function showSignin() {
     <h1 v-if="authStore.isLoggedIn" class="username-display">
       <span class="grad-type">{{ authStore.username }}</span>
     </h1>
-    <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
-    <Navigation />
+    <div class="home-rows">
+      <p v-if="signOutError" class="notice notice-error" role="alert">{{ signOutError }}</p>
+      <Navigation />
 
-    <section v-if="authStore.isLoggedIn" class="pins">
-      <h2 class="pins-title">Pins</h2>
-      <Pins />
-    </section>
-    <section v-else ref="signin" class="signin" tabindex="-1" aria-label="Sign in">
-      <Auth embedded @done="uiState.close" />
-    </section>
+      <section v-if="authStore.isLoggedIn" class="pins">
+        <h2 class="pins-title">Pins</h2>
+        <Pins />
+      </section>
+      <section v-else ref="signin" class="signin" tabindex="-1" aria-label="Sign in">
+        <Auth embedded @done="uiState.close" />
+      </section>
 
-    <SyncSummary v-if="authStore.isLoggedIn || attention" class="home-sync" />
-    <AccountFooter class="home-links" />
+      <SyncSummary v-if="authStore.isLoggedIn || attention" class="home-sync" />
+      <AccountFooter class="home-links" />
+    </div>
   </div>
 </template>
 
 <style>
-.home-panel {
+.home-panel, .home-rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
@@ -98,21 +100,14 @@ function showSignin() {
   white-space: nowrap;
 }
 
-/* Cover rows passing under the name without changing their scroll path. */
-.username-display::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: calc(-1 * var(--space-4)) -1.25rem calc(-1 * var(--space-4));
-  background: linear-gradient(hsl(var(--compl-dark)) calc(100% - var(--space-4)), transparent);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-snap) var(--ease-out-soft);
+/* Fade only the rows. Clip the invisible area out of hit testing too.
+   The signed-in heading leaves a 1rem gap before the first row. */
+.home-rows {
+  --home-fade-start: calc(var(--home-overlap, 0px) - var(--space-4));
+  mask-image: linear-gradient(transparent var(--home-fade-start), black calc(var(--home-fade-start) + var(--space-4)));
+  clip-path: inset(max(0px, var(--home-fade-start)) 0 0);
 }
-.is-parked .username-display::before {
-  opacity: 1;
-  pointer-events: auto;
-}
+
 
 .home-links {
   width: 100%;

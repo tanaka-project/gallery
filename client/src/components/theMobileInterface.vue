@@ -23,7 +23,6 @@ const searching = computed(() => uiState.mode === Mode.Search)
 const { isOpen } = storeToRefs(uiState)
 const dockAtRest = ref(false)
 const showActions = ref(false)
-const parked = ref(false)
 const dockMode = computed(() => dockAtRest.value ? Mode.Closed : uiState.mode)
 const activePanel = computed(() =>
   uiState.activePanelMode === Mode.Search ? Search : Home
@@ -105,9 +104,8 @@ function layout() {
   const safeTop = safeProbe.value?.offsetHeight ?? 0
   const ceiling = safeTop + 16
   showActions.value = home && panelTop <= ceiling
-  parked.value = home && panelTop <= ceiling + dockHeight / 2
-  // Mask only the part of the parked row that overlaps the moving panel.
-  if (home) root.style.setProperty('--shade-inset', Math.max(0, Math.min(panelTop, ceiling + dockHeight)) + 'px')
+  // Distance the rows have travelled past the avatar's sticky threshold.
+  if (home) content.style.setProperty('--home-overlap', Math.max(0, ceiling + dockHeight / 2 - panelTop) + 'px')
   dock.value?.style.setProperty('--dock-lift', Math.min(lift, Math.max(0, height - gap - dockHeight - ceiling)) + 'px')
   // Home follows the sheet. Search stays docked until the sheet passes its upper edge.
   if (!isOpen.value || distanceToRest >= 8) dockAtRest.value = false
@@ -332,7 +330,7 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-parked': parked, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
@@ -358,7 +356,6 @@ onBeforeUnmount(() => {
       <!-- A zero-height sibling leaves panel.offsetTop and the scroll range
            unchanged. Its center travels with the sheet until it parks. -->
       <div v-if="activePanel === Home" class="avatar-anchor" aria-hidden="true">
-        <div class="sheet-shade" />
         <div class="sheet-avatar"><Avatar :masked="privateSession" /></div>
       </div>
       <div
@@ -370,7 +367,6 @@ onBeforeUnmount(() => {
         </keep-alive>
       </div>
     </div>
-    <div class="sheet-shade" aria-hidden="true" />
     <!-- Account actions and browsing toggles, beside the parked avatar -->
     <div id="mobile-sheet-topbar" class="sheet-topbar" />
     <!-- nav-pill -->
@@ -516,23 +512,7 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.sheet-shade {
-  position: absolute;
-  inset: 0 0 auto;
-  height: calc(var(--safe-top) + 6rem);
-  background: linear-gradient(hsl(var(--compl-dark)) calc(var(--safe-top) + 4.75rem), hsl(var(--compl-dark) / 0%));
-  clip-path: inset(var(--shade-inset, 100%) 0 0);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-snap) var(--ease-out-soft);
-}
-
-.is-open.has-actions .sheet-shade {
-  opacity: 1;
-}
-
-/* Keep the real pill for the opening/closing morph. While dragging,
-   the scroll layer alone paints the avatar and its background shade. */
+/* Keep the real pill for the opening/closing morph. */
 .chrome-wrapper {
   --park-center: calc(var(--safe-top) + var(--space-4) + var(--mobile-dock-height) / 2);
 }
@@ -544,9 +524,6 @@ onBeforeUnmount(() => {
   pointer-events: none;
   visibility: hidden;
 }
-.avatar-anchor .sheet-shade { top: calc(-1 * var(--park-center)); }
-/* Keep covered links out of the hit area without blocking sheet drags. */
-.has-actions .avatar-anchor .sheet-shade { pointer-events: auto; }
 .sheet-avatar {
   position: relative;
   width: var(--mobile-dock-height);
@@ -556,7 +533,6 @@ onBeforeUnmount(() => {
   font-size: 1.25em;
 }
 .avatar-on-sheet:not(.moving-dock) .avatar-anchor { visibility: visible; }
-.avatar-on-sheet:not(.moving-dock) > .sheet-shade,
 .avatar-on-sheet:not(.moving-dock) .nav-dock,
 .avatar-on-sheet:not(.moving-dock) .nav-dock :deep(.pill-item.is-active) { visibility: hidden; }
 
