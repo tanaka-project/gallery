@@ -139,7 +139,10 @@ TestBoardAccountsAlbumsAndActivityRoundTrip.
 recording flags as activity writes. Both enabled leaves it unmarked. A crossed
 eye or magnifier identifies the disabled category. The amber glyph sits in
 the microwave’s lower-left cutout with a slash in the outline color. Stop
-means both are off.
+means both are off. Draw the cut outline as an open path with round caps.
+Only clip the charge animation. On iOS Safari, clipping the sprite also
+trims the outside of its stroke. Check the three outer corners and both
+stroke ends in the mobile menu with Private session active.
 Private session overrides these device settings with Pause in the current tab.
 The link's accessible name and tooltip explain the badge. Recents links to
 Privacy and identifies any settings that will remain off after the session.
