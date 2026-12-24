@@ -68,9 +68,9 @@ Opening Search changes the pill's width while keeping its vertical position.
 Home returns to half height on a gentle release. Search returns to full
 height. Pools retain their short fitted form (`data-fit-sheet`).
 
-**Search entry.** The 280ms sheet glide hands off to the tag list at
-160ms. Start up to 52px short of the end and scroll to the first result
-by the input with easeOutExpo over 520ms. Check interruption by touch,
+**Search entry.** The sheet and list start together. The sheet settles in
+280ms. The list starts up to 144px short of the end and scrolls to the
+first result by the input with easeOutExpo over 760ms. Check interruption by touch,
 wheel and typing, short lists, reduced motion and reopening.
 
 **Search pull.** Full Search reserves the input height and dock gap.

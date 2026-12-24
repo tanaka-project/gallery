@@ -137,7 +137,7 @@ function cancelSettle() {
   returningToPeek = false
 }
 
-// Carry the last part of the sheet glide into the bottom-aligned list.
+// Start the list with the sheet and let it coast after the sheet stops.
 // Scroll real rows so a finger can take over at their current position.
 let listFrame = 0
 function stopListGlide() {
@@ -153,13 +153,14 @@ function glideSearchList() {
     list.scrollTop = list.scrollHeight
     return
   }
-  const start = performance.now()
+  let start: number | undefined
   function step(now: number) {
     if (!list?.clientHeight || !searching.value) return
+    start ??= now
     const elapsed = now - start
     const end = list.scrollHeight - list.clientHeight
-    const progress = Math.min(1, Math.max(0, (elapsed - 160) / 520))
-    if (end > 0) list.scrollTop = end - Math.min(52, end) * (1 - expoOut(progress))
+    const progress = Math.min(1, elapsed / 760)
+    if (end > 0) list.scrollTop = end - Math.min(144, end) * (1 - expoOut(progress))
     if (progress < 1 && (end > 0 || elapsed < 160)) listFrame = requestAnimationFrame(step)
   }
   listFrame = requestAnimationFrame(step)
