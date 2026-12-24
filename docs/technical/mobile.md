@@ -29,8 +29,13 @@ threshold and stays in its grid slot. Long names truncate on one line. Mask only
 Pins list in both directions. Pull down to bring the first rows back.
 Keep the hidden dock aligned for closing from any position. Home uses the
 same bottom inset at both ends. Home opens over 760ms on easeOutExpo.
-The dock eases in briefly before following the same exponential tail. The pill spring settles at 520ms. Closing and Pools
-keep the 280ms glide. Hand off to sticky on touch or wheel immediately.
+The dock eases in briefly before following the same exponential tail. The pill spring settles at 520ms. Direct drag dismissal and Pools
+keep the 280ms glide. Backdrop taps close Home in 460ms. When released
+at or above half height and carried below the threshold by inertia,
+Home takes over in 340ms using the latest scroll speed and locks native
+scrolling during the exit. Check this handoff on physical Safari. In the
+WebKit simulation, suppress intermediate scrollend events from discrete
+scrollTop assignments to model one continuous fling. Hand off to sticky on touch or wheel immediately.
 Home exits by the visible sheet height plus shadow clearance. Check dismissal
 from half height, a partial pull and deep scroll. When closing, the outgoing inert avatar must become visible in the dock
 before it fades. Check both directions with reduced motion too. Check slow

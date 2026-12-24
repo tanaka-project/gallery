@@ -63,6 +63,13 @@ let priorOverflow: string | undefined
 const movingDock = ref(false)
 const morphDuration = 520
 const homeTravel = 760
+const tapExit = 460
+const coastExit = 340
+const homeExit = ref<'tap' | 'coast' | null>(null)
+let coasting = false
+let lastTop = 0
+let lastTime = 0
+let coastSpeed = 0
 const searchTravel = 400
 const listTravel = 760
 const listOffset = 288
@@ -200,6 +207,7 @@ function openSheet() {
 function reopenSheet() {
   cancelSettle()
   gesture = undefined
+  coasting = false
   userScrolled = false
   releaseSpeed = 0
   openSheet()
@@ -228,6 +236,11 @@ function openSearch() {
   else uiState.mode = Mode.Search
 }
 
+function dismissBackdrop() {
+  if (uiState.mode === Mode.Home) homeExit.value = 'tap'
+  uiState.close()
+}
+
 function stopDockTransition() {
   clearTimeout(dockTimer)
   movingDock.value = false
@@ -235,26 +248,41 @@ function stopDockTransition() {
 
 watch(isOpen, (open) => {
   stopListGlide()
+  if (open) homeExit.value = null
+  let duration = 360
   // Capture the exposed part before Vue changes the open layout. A sheet
   // scrolled past its top still needs to clear the entire viewport.
   const sheet = container.value
   if (!open && sheet && panel.value && activePanel.value === Home) {
     const top = panel.value.offsetTop - Math.max(0, sheet.scrollTop)
-    sheet.style.setProperty('--exit-inset', Math.max(0, Math.min(top, sheet.clientHeight)) + 'px')
+    const inset = Math.max(0, Math.min(top, sheet.clientHeight))
+    sheet.style.setProperty('--exit-inset', inset + 'px')
+    if (homeExit.value) {
+      const tap = homeExit.value === 'tap'
+      duration = tap ? tapExit : coastExit
+      // Match the initial slope to the remaining scroll speed, not the
+      // original flick. Cap it so a fast fling cannot overshoot the dock.
+      const speed = performance.now() - lastTime < 80 ? coastSpeed : 0
+      const slope = Math.min(2, speed * duration / Math.max(1, sheet.clientHeight - inset))
+      chrome.value?.style.setProperty('--exit-duration', duration + 'ms')
+      chrome.value?.style.setProperty('--exit-curve', tap
+        ? 'cubic-bezier(.24, .38, .25, 1)'
+        : `cubic-bezier(.3, ${.3 * slope}, .32, 1)`)
+    }
   }
   clearTimeout(dockTimer)
   movingDock.value = !reduceMotion()
   if (movingDock.value) {
-    let duration = 360
     if (open && uiState.mode === Mode.Home) duration = homeTravel
     if (open && fullSearch.value) duration = searchTravel
-    dockTimer = setTimeout(stopDockTransition, duration)
+    dockTimer = setTimeout(stopDockTransition, duration + (homeExit.value ? 40 : 0))
   }
 })
 
 watch(isOpen, (open) => {
   cancelSettle()
   gesture = undefined
+  coasting = false
   userScrolled = false
   releaseSpeed = 0
   if (open) {
@@ -304,6 +332,7 @@ function settleSheet() {
   const start = Math.max(0, sheet.scrollTop)
   if (start >= peek - 1) return
   if (shouldDismiss(start)) {
+    if (coasting && uiState.mode === Mode.Home) homeExit.value = 'coast'
     uiState.close()
     return
   }
@@ -318,6 +347,7 @@ function scheduleSettle() {
 }
 
 function touchStart(event: TouchEvent) {
+  coasting = false
   const point = event.touches[0]
   if (!point) return
   // Freeze the handoff decision for this touch, even if the list
@@ -346,11 +376,16 @@ function touchEnd(event: TouchEvent) {
   releaseSpeed = gesture && event.type === 'touchend' && event.timeStamp - gesture.time < 85 ? gesture.speed : 0
   gesture = undefined
   const top = container.value?.scrollTop ?? peek
+  coasting = event.type === 'touchend' && top >= peek - 1 && uiState.mode === Mode.Home
+  lastTop = top
+  lastTime = performance.now()
+  coastSpeed = 0
   if (event.type === 'touchend' && top < peek - 1) settleSheet()
   else scheduleSettle()
 }
 
 function wheel() {
+  coasting = false
   cancelSettle()
   stopDockTransition()
   userScrolled = true
@@ -361,6 +396,12 @@ function wheel() {
 function sheetScroll() {
   queueLayout()
   const top = container.value?.scrollTop ?? peek
+  if (coasting && isOpen.value) {
+    const now = performance.now()
+    coastSpeed = Math.max(0, lastTop - top) / Math.max(1, now - lastTime)
+    lastTime = now
+    lastTop = top
+  }
   if (returningToPeek) {
     if (Math.abs(top - peek) < 1) returningToPeek = false
     return
@@ -388,7 +429,7 @@ onBeforeUnmount(() => {
 
 <template>
   <header ref="chrome" :style="sheetMotion" class="chrome-wrapper"
-    :class="{ 'moving-dock': movingDock, 'home-morph': activePanel === Home, 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'home-exit': homeExit && !isOpen, 'moving-dock': movingDock, 'home-morph': activePanel === Home, 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-immersive': uiState.immersive && !isOpen }"
     @pointerdown.capture="stopListGlide" @wheel.capture.passive="stopListGlide" @keydown.capture="stopListGlide"
     @input.capture="stopListGlide" @keydown.esc="!$event.defaultPrevented && uiState.close()">
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
@@ -396,7 +437,7 @@ onBeforeUnmount(() => {
     <div ref="container" class="panel-container" :inert="!isOpen" :aria-hidden="!isOpen" @scroll.passive="sheetScroll"
       @scrollend="settleSheet" @touchstart.passive="touchStart" @touchmove.passive="touchMove"
       @touchend.passive="touchEnd" @touchcancel.passive="touchEnd" @wheel.passive="wheel">
-      <div class="panel-pad" aria-hidden="true" @click="uiState.close" />
+      <div class="panel-pad" aria-hidden="true" @click="dismissBackdrop" />
       <!-- A zero-height sibling leaves panel.offsetTop and the scroll range
            unchanged. Its center travels with the sheet until it parks. -->
       <div v-if="activePanel === Home" class="avatar-anchor" aria-hidden="true">
@@ -532,6 +573,14 @@ onBeforeUnmount(() => {
   transform: translate3d(0, 100%, 0);
   transition: transform var(--sheet-duration) var(--sheet-curve);
 }
+
+.home-exit {
+  --sheet-duration: var(--exit-duration);
+  --sheet-curve: var(--exit-curve);
+}
+
+/* Stop native momentum from adding a second translation during exit. */
+.home-exit .panel-container { overflow-y: hidden; }
 
 /* Leave just enough travel beyond the edge to clear the panel shadow. */
 .home-morph.moving-dock:not(.is-open) .panel-container {
