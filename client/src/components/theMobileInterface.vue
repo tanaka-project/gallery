@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dockLift, easeOutExpo } from '@/modules/motion'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { nextTick, onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
@@ -61,6 +62,12 @@ let releaseSpeed = 0
 let priorOverflow: string | undefined
 const movingDock = ref(false)
 const morphDuration = 520
+const homeTravel = 760
+const homeMotion = {
+  '--home-travel': homeTravel + 'ms',
+  '--home-sheet': easeOutExpo,
+  '--home-dock': dockLift,
+}
 let dockTimer: ReturnType<typeof setTimeout> | undefined
 let lastViewport = ''
 
@@ -196,7 +203,7 @@ watch(isOpen, (open) => {
   clearTimeout(dockTimer)
   movingDock.value = !reduceMotion()
   if (movingDock.value) {
-    const duration = open && uiState.mode === Mode.Home ? morphDuration : 360
+    const duration = open && uiState.mode === Mode.Home ? homeTravel : 360
     dockTimer = setTimeout(stopDockTransition, duration)
   }
 })
@@ -337,6 +344,7 @@ onBeforeUnmount(() => {
 <template>
   <header
     ref="chrome"
+    :style="homeMotion"
     class="chrome-wrapper"
     :class="{ 'moving-dock': movingDock, 'home-morph': activePanel === Home, 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
@@ -458,13 +466,15 @@ onBeforeUnmount(() => {
   margin-inline: auto;
 }
 
-/* Start Home gently and settle without bouncing the whole sheet.
-   The pill finishes its own spring just after the sheet arrives. */
+/* Most travel happens early. Keep the final pixels on the same curve. */
 .home-morph.is-open {
-  --sheet-duration: 460ms;
-  --sheet-curve: cubic-bezier(.28, .56, .36, 1);
-  /* The visible pill starts at rest and catches the edge before handoff. */
-  --dock-curve: cubic-bezier(.17, 0, .2, 1);
+  --sheet-duration: var(--home-travel);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  .home-morph.is-open {
+    --sheet-curve: var(--home-sheet);
+    --dock-curve: var(--home-dock);
+  }
 }
 
 .chrome-wrapper.home-morph.is-open .nav-dock { bottom: var(--mobile-dock-gap); }

@@ -14,7 +14,10 @@ const outOf = (curveIn: Curve): Curve => (t) => 1 - curveIn(1 - t)
 const inOutOf = (curveIn: Curve): Curve => (t) => t < 0.5 ? curveIn(t * 2) / 2 : 1 - curveIn(t * -2 + 2) / 2
 
 const expoIn: Curve = (t) => t ? Math.pow(2, 10 * t - 10) : 0
-export const easeOutExpo = sampled(outOf(expoIn))
+const expoOut = outOf(expoIn)
+export const easeOutExpo = sampled(expoOut)
+// The dock starts at rest, then joins the sheet's exponential glide.
+export const dockLift = sampled(t => expoOut(t * (1 - Math.exp(-40 * t))), 96)
 export const easeInOutExpo = sampled(inOutOf(expoIn))
 export const easeInQuad = 'cubic-bezier(0.11, 0, 0.5, 0)'
 
