@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nakata · Světlo a barvy</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1070px;padding:0 3vw 60px;background:#131421;color:#fff8f1;font:15px system-ui}
+h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.045em;margin:28px 0 6px}
+p{margin:0 0 16px;color:#c4c3d6;line-height:1.55}
+header{position:sticky;top:0;background:#131421fa;z-index:2;padding:12px 0;border-bottom:1px solid #39394c}
+nav,.controls,aside{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+select,label,button{background:#242536;color:inherit;border:1px solid #48495e;border-radius:22px;font:inherit;padding:8px 13px;cursor:pointer}
+label:has(:checked),button:hover{background:#422f3c;color:#ffd2bc;border-color:#ee907d}
+input{accent-color:#ff967d;margin-right:6px}
+nav,article{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(118px,.74fr);gap:1.8vw;text-align:center}
+nav{margin-top:16px;font-weight:650;color:#9be8da}
+article{align-items:center;padding:17px 0;border-bottom:1px solid #37384b}
+figure{margin:auto;position:relative;aspect-ratio:1;width:100%;border-radius:50%;overflow:hidden}
+img,svg{position:absolute;inset:0;width:100%;height:100%}
+aside{justify-content:center;flex-direction:column}aside div{display:flex;gap:8px}aside figure{width:36px}
+small{color:#c3c4d9}i{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid;vertical-align:middle;margin-right:5px}
+.compact article>figure,.compact nav span:not(:last-child){display:none}
+.compact article,.compact nav{display:block}.compact aside{flex-direction:row;justify-content:space-between}
+.compact article{padding:6px 0}.compact main{max-width:440px;margin:auto}
+@media(max-width:680px){
+body{font-size:13px}select,label,button{padding:7px 9px}nav,article{grid-template-columns:repeat(3,minmax(0,1fr))}
+nav span:last-child{display:none}aside{grid-column:1/-1;flex-direction:row;justify-content:space-between}
+article{gap:12px 1vw}.compact nav span:last-child{display:block}aside div{gap:4px}small{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#flash{display:none}}
+</style>
+<h1>Nakata / Světlo a barvy</h1>
+<p>Vpravo zkoušej změny. Pro srovnání samotného stínu zvol uprostřed stejnou masku bez stínu.</p>
+<header>
+<div class="controls">
+<select id="palette" aria-label="Paleta"><option value="">Automatická barva</option></select>
+<select id="shadow" aria-label="Stín"><option value="face">Stín podle tváře</option><option value="flat">Rovný stín</option><option value="off">Bez stínu</option></select>
+<label><input type="checkbox" id="isolate">Porovnat jen stín</label>
+<label><input type="checkbox" id="spark" checked>Jiskra na bližší straně</label>
+<label><input type="checkbox" id="optics" checked>Optická korekce</label>
+<label><input type="checkbox" id="material">Lesk</label>
+<label><input type="checkbox" id="small">Jen 36 px</label>
+<button id="flash">Zajiskřit ✦</button>
+</div>
+<nav><span>Originál</span><span id="middle">Flexible + Lids</span><span>Úpravy</span><span>36 px</span></nav>
+</header><main></main>
+<script>const samples=/*DATA*/
+/*SCRIPT*/</script></html>

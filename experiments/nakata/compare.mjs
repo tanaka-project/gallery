@@ -1,5 +1,6 @@
 import fs from 'node:fs'
-import { maskPaths } from '../../client/src/modules/nakata.ts'
+import { fitSurface } from '../../client/src/modules/nakataSurface.ts'
+import { headPose, maskPaths } from '../../client/src/modules/nakata.ts'
 import { corrected,readReview } from '../../client/src/modules/nakataReview.ts'
 import { shell,coverage } from './shell.mjs'
 
@@ -42,9 +43,15 @@ for (const name of fs.readdirSync(root).sort()) {
   const raw = render(data)
   const refit = review?.points && render(corrected(data,review.points))
   const group = groupFor(name,review?.issues)
-  rows.push({id,group,src,reference,raw,refit,points:data.points,edits:review?.points})
+  rows.push({id,group,src,eyes:data.eyes,yaw:fitSurface(data,headPose(data).pitch)?.yaw ?? 0,reference,raw,refit,points:data.points,edits:review?.points})
   if (group !== 'Mimo hodnocení') console.log(id,raw.map(p=>p.hits).join(' '),refit?.map(p=>p.hits).join(' ') ?? '')
 }
 const template = fs.readFileSync(new URL('./comparison.html',import.meta.url),'utf8')
 fs.writeFileSync(new URL('./out/Comparison.html',import.meta.url),
   template.replace('/*DATA*/',()=>JSON.stringify(rows).replaceAll('<','\\u003c')))
+
+const styles = fs.readFileSync(new URL('./styles.html',import.meta.url),'utf8')
+const script = fs.readFileSync(new URL('./styles.js',import.meta.url),'utf8')
+const samples = rows.map(({id,src,eyes,yaw,points,raw})=>({id,src,eyes,yaw,points,mask:raw[3]}))
+fs.writeFileSync(new URL('./out/Styles.html',import.meta.url),
+  styles.replace('/*SCRIPT*/',()=>script).replace('/*DATA*/',()=>JSON.stringify(samples).replaceAll('<','\\u003c')))

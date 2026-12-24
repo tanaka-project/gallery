@@ -54,3 +54,11 @@ silhouette and eye visibility at 36px. Reference handles are optional
 visual context. Only the corrected-points switch changes the inputs.
 The phone example is excluded from counts. The extreme profile is separate
 from the shape group. No variant changes the production mask.
+
+The same command builds `out/Styles.html` with the original Lids projection,
+a styled version and 36px previews. Keep this file local too. The automatic
+palette samples the JPEG just outside the rim in the browser. The hard shadow
+is a projected silhouette clipped to approximate jaw landmarks, including
+a shorter cast around the eye openings. Compare it with the flat shadow
+using “Porovnat jen stín”. The sparkle plays on demand unless reduced motion
+is enabled. This experiment uses no additional inference or server calls.
