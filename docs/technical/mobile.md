@@ -110,6 +110,11 @@ the half-open stop.
 
 ## Home and shared controls
 
+Replay only the active navigation icon 320ms into opening Home, including
+repeat opens. Cancel pending playback on close. Never trigger the link or
+refresh Gallery. Check reduced motion, lighting off for Recents, and pages
+without an active tile.
+
 Sign out and both browsing toggles (Sign in and Data saver for guests) are teleported into `#mobile-sheet-topbar`
 in the chrome, beside the dock, at the parked avatar's height
 (`top: safe area + 1rem`, 3.75rem high). They fade and slide outward as soon as the sheet edge reaches the top of the row

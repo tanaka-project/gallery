@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reduceMotion } from '@/modules/interfaceSettings'
+import { lightingEnabled, reduceMotion } from '@/modules/interfaceSettings'
 import { ignite } from '@/modules/ignite'
 import { flipAlbum } from '@/modules/flipAlbum'
 import { shufflePool } from '@/modules/shufflePool'
@@ -8,7 +8,7 @@ import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type R
 import RecentsLabel from '@/components/recentsLabel.vue'
 import { recentsWrites, recording } from '@/modules/activity'
 import { inject, computed, ref, watch } from 'vue'
-import { useUiStore } from '@/stores/ui'
+import { Mode, useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { isMobileKey } from '@/types/symbols'
 const isMobile = inject(isMobileKey)
@@ -73,12 +73,40 @@ function activate(event: MouseEvent, route: RouteRecordNormalized) {
     if (reading) recents.value[0]?.play(reading)
     return
   }
-  const link = event.currentTarget as HTMLElement
+  playIcon(event.currentTarget as HTMLElement)
+}
+
+// Home is kept alive. Replay only the current tile as the sheet settles,
+// without invoking the link's navigation or search side effects.
+const grid = ref<HTMLElement>()
+watch(() => uiState.mode, (mode, _, onCleanup) => {
+  if (mode !== Mode.Home || !isMobile?.value || reduceMotion()) return
+  const timer = setTimeout(() => {
+    const link = grid.value?.querySelector<HTMLElement>('.stack .router-link-active')
+    if (link?.isConnected && !reduceMotion()) playIcon(link)
+  }, 320)
+  onCleanup(() => clearTimeout(timer))
+}, { immediate: true })
+
+function playIcon(link: HTMLElement) {
   const icon = link.querySelector('svg')
   if (icon?.classList.contains('favorite-star')) ignite(link, 'menu')
   if (icon?.classList.contains('posts-icon')) turnHem(icon)
   if (icon?.classList.contains('album-icon')) flipAlbum(icon)
   if (icon?.classList.contains('pools-icon')) shufflePool(icon)
+  if (icon?.classList.contains('recents-icon') && lightingEnabled()) {
+    icon.querySelector('.charge')?.animate([
+      { opacity: 0 }, { opacity: .35, offset: .47 }, { opacity: 1, offset: .82 }, { opacity: 0 }
+    ], 450)
+  }
+  icon?.querySelectorAll('.preference-thumb').forEach((slider, index) => {
+    slider.getAnimations().forEach(animation => animation.cancel())
+    slider.animate([
+      { transform: 'translateY(0)' },
+      { transform: `translateY(${index ? -4 : 4}px)` },
+      { transform: 'translateY(0)' }
+    ], { duration: 720, delay: index * 75, easing: 'ease-in-out' })
+  })
 }
 
 function getOrder(route: RouteRecordNormalized): number {
@@ -107,7 +135,7 @@ const navigableRoutes = computed(() =>
 </script>
 
 <template>
-  <nav>
+  <nav ref="grid">
     <ul
       v-thumb:sun="'.navigation-item:has(> .router-link-active)'"
       class="navigation-list"
@@ -181,7 +209,7 @@ const navigableRoutes = computed(() =>
               <use class="pool-front" href="#pool-picture" fill-opacity="0" />
             </svg>
             <FavoriteStar v-else-if="route.meta.nav?.icon === 'page-favorites'" menu class="icon" />
-            <RecentsIcon v-else-if="route.name === 'recents'" class="icon" />
+            <RecentsIcon v-else-if="route.name === 'recents'" class="icon recents-icon" />
             <Icon v-else
               :name="route.meta!.nav!.icon"
               thickness="1.5"
@@ -203,7 +231,18 @@ const navigableRoutes = computed(() =>
           @click="uiState.close"
         >
           <div class="navigation-item-content">
-            <Icon name="page-preferences" thickness="1.5" />
+            <!-- Keep the rails fixed at the ends while the two thumbs travel. -->
+            <svg class="icon preference-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <g class="preference-thumb">
+                <path d="M6.5 -2V5M6.5 15V22" />
+                <rect x="3.5" y="5" width="6" height="10" rx="2" />
+              </g>
+              <g class="preference-thumb">
+                <path d="M17.5 2V9M17.5 19V26" />
+                <rect x="14.5" y="9" width="6" height="10" rx="2" fill="currentColor" fill-opacity=".4" />
+              </g>
+            </svg>
             <div class="label">Preferences</div>
           </div>
         </router-link>
@@ -213,6 +252,7 @@ const navigableRoutes = computed(() =>
 </template>
 
 <style scoped>
+.preference-sliders { clip-path: inset(calc(100% * 1.25 / 24) 0); }
 .album-icon, .pools-icon { overflow: visible; }
 .pool-front, .pool-back { transform-origin: 14.47px 11px; }
 .pool-back { transform: translate(-5.4px, 2.2px) rotate(-31deg) scale(.97); }
