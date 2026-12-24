@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { dockLift, easeOutExpo } from '@/modules/motion'
+import { dockLift, easeOutExpo, expoOut } from '@/modules/motion'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { nextTick, onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
@@ -137,6 +137,34 @@ function cancelSettle() {
   returningToPeek = false
 }
 
+// Carry the last part of the sheet glide into the bottom-aligned list.
+// Scroll real rows so a finger can take over at their current position.
+let listFrame = 0
+function stopListGlide() {
+  cancelAnimationFrame(listFrame)
+  listFrame = 0
+}
+
+function glideSearchList() {
+  stopListGlide()
+  const list = panel.value?.querySelector<HTMLElement>('.sp-mobile .sp-scroll')
+  if (!list) return
+  if (reduceMotion()) {
+    list.scrollTop = list.scrollHeight
+    return
+  }
+  const start = performance.now()
+  function step(now: number) {
+    if (!list?.clientHeight || !searching.value) return
+    const elapsed = now - start
+    const end = list.scrollHeight - list.clientHeight
+    const progress = Math.min(1, Math.max(0, (elapsed - 160) / 520))
+    if (end > 0) list.scrollTop = end - Math.min(52, end) * (1 - expoOut(progress))
+    if (progress < 1 && (end > 0 || elapsed < 160)) listFrame = requestAnimationFrame(step)
+  }
+  listFrame = requestAnimationFrame(step)
+}
+
 function openSheet() {
   const sheet = container.value
   if (!sheet || !chrome.value) return
@@ -146,6 +174,7 @@ function openSheet() {
     peek = panel.value.offsetTop
     sheet.scrollTop = peek
     layout()
+    glideSearchList()
     return
   }
   peek = Math.round((window.visualViewport?.height ?? window.innerHeight) / 2)
@@ -200,6 +229,7 @@ function stopDockTransition() {
 }
 
 watch(isOpen, (open) => {
+  stopListGlide()
   clearTimeout(dockTimer)
   movingDock.value = !reduceMotion()
   if (movingDock.value) {
@@ -334,6 +364,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  stopListGlide()
   cancelSettle()
   stopDockTransition()
   cancelAnimationFrame(layoutFrame)
@@ -347,6 +378,10 @@ onBeforeUnmount(() => {
     :style="homeMotion"
     class="chrome-wrapper"
     :class="{ 'moving-dock': movingDock, 'home-morph': activePanel === Home, 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-immersive': uiState.immersive && !isOpen }"
+    @pointerdown.capture="stopListGlide"
+    @wheel.capture.passive="stopListGlide"
+    @keydown.capture="stopListGlide"
+    @input.capture="stopListGlide"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
