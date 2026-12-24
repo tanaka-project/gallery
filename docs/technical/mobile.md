@@ -26,7 +26,7 @@ precedes the panel and carries the shade behind the parked avatar.
 Home content follows the sheet until it reaches the parked controls.
 A sticky offset and trailing spacer hold it there until the panel reaches
 the top. Then the content scrolls under the shade. Round both changes
-in speed within 28px of each stop (7px maximum correction). Reduced
+in speed within 60px of each stop (15px maximum correction). Reduced
 motion keeps native sticky positioning without correction. Check a short guest
 menu and a long Pins list in both directions. Physical Safari showed
 the final gap even at half height with the spacer view timeline.

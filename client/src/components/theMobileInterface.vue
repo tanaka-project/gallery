@@ -63,10 +63,10 @@ let priorOverflow: string | undefined
 let dockTimer: ReturnType<typeof setTimeout> | undefined
 let lastViewport = ''
 
-// Round a sticky velocity change over 28px on either side. The quadratic
+// Round a sticky velocity change over 60px on either side. The quadratic
 // cancels the slope discontinuity at the stop and vanishes at both ends.
 function roundStop(distance: number) {
-  const radius = 28
+  const radius = 60
   return Math.max(0, radius - Math.abs(distance)) ** 2 / (4 * radius)
 }
 
