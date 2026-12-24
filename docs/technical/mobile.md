@@ -12,8 +12,11 @@ both bars with Slim. Moving the sky alone did not help. Keep the fixed sky,
 grain, status shade, empty modal mount and full-screen sheet wrapper out of
 the resting mobile browser layout. Preserve sheet exit before hiding it,
 and check entry from rest and immediate reopening. The top seam was visible
-even without our shade. Compare Soft and Off in dev over white tiles at
-both toolbar heights to check the clipped lower shadow. Keep Appearance
+even without our shade. The toolbar fill returns across the entire
+width when the menu opens on iPhone. Match it with a full-width sheet
+even at half height in mobile WebKit browser mode. Standalone retains
+the inset sheet. Omit the mobile pill shadow to avoid toolbar clipping.
+Check the half-open corners and the return to the gallery. Keep Appearance
 centered on the dock in browser and standalone.
 
 Data saver shares the closed dock’s status row with sync. Its leaf links to

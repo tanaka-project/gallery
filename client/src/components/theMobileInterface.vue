@@ -38,8 +38,6 @@ const safeProbe = ref<HTMLElement>()
 
 const standalone = useMediaQuery('(display-mode: standalone)')
 const browserDock = computed(() => !standalone.value && CSS.supports('-webkit-touch-callout', 'none'))
-const edgeLab = import.meta.env.DEV
-const noShadow = ref(false)
 
 function dockAction() {
   if (!backMode.value) return openSearch()
@@ -299,14 +297,10 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'browser-dock': browserDock, 'no-shadow': noShadow, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
-    <button v-if="edgeLab && browserDock && !isOpen && !uiState.immersive" type="button"
-      class="dock-lab button button-m" @click="noShadow = !noShadow">
-      Shadow · {{ noShadow ? 'Off' : 'Soft' }}
-    </button>
     <!-- collapsible bottom panel -->
     <div
       ref="container"
@@ -396,15 +390,6 @@ onBeforeUnmount(() => {
   --dock-gap: max(2.125rem, calc(var(--safe-bottom) + 0.5rem));
 }
 
-.dock-lab {
-  position: absolute;
-  top: calc(var(--safe-top) + var(--space-2));
-  right: var(--space-2);
-  pointer-events: auto;
-  background: hsl(var(--compl-background));
-  color: white;
-}
-
 /* A transformed ancestor would bind the fixed dock to the JS viewport. */
 .chrome-wrapper:not(.is-open) {
   transform: none;
@@ -415,13 +400,12 @@ onBeforeUnmount(() => {
 .browser-dock:not(.is-open, .moving-dock) {
   display: contents;
 }
-.browser-dock:not(.is-open, .moving-dock) > :not(.nav-dock, .dock-lab) {
+.browser-dock:not(.is-open, .moving-dock) > :not(.nav-dock) {
   display: none;
 }
-.browser-dock .dock-lab, .browser-dock .nav-dock {
+.browser-dock .nav-dock {
   z-index: var(--z-chrome);
 }
-.browser-dock .dock-lab { position: fixed; }
 .browser-dock:not(.is-open) .nav-dock {
   width: max-content;
   margin-inline: auto;
@@ -477,6 +461,9 @@ onBeforeUnmount(() => {
   text-align: center;
   box-shadow: 0 -0.5rem 2.5rem hsl(var(--compl-background) / 35%);
 }
+
+/* Safari fills the entire toolbar edge as soon as the sheet appears. */
+.browser-dock .panel { width: 100%; }
 
 /* Grain breaks up banding in the long, faint gradient while it animates */
 .panel::after {
@@ -581,15 +568,7 @@ onBeforeUnmount(() => {
   height: var(--mobile-dock-height);
   touch-action: manipulation;
   pointer-events: auto;
-  box-shadow: 0 0.25em 2em hsl(var(--compl-background));
 }
-
-/* The browser clips fixed paint at the toolbar. Leave room for the
-   lower tail of the shadow inside the 12px dock gap. */
-.browser-dock:not(.is-open) .nav-pill {
-  box-shadow: 0 0 var(--space-3) calc(-1 * var(--space-1)) hsl(var(--compl-background) / 55%);
-}
-.browser-dock.no-shadow:not(.is-open) .nav-pill { box-shadow: none; }
 
 .nav-dock {
   transition-property: opacity, translate;
