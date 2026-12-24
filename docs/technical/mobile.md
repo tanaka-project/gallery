@@ -29,7 +29,7 @@ threshold and stays in its grid slot. Long names truncate on one line. Mask only
 Pins list in both directions. Pull down to bring the first rows back.
 Keep the hidden dock aligned for closing from any position. Home uses the
 same bottom inset at both ends. Home opens over 760ms on easeOutExpo.
-The dock eases in briefly before following the same exponential tail. The pill spring settles at 520ms. Closing and Search
+The dock eases in briefly before following the same exponential tail. The pill spring settles at 520ms. Closing and Pools
 keep the 280ms glide. Hand off to sticky on touch or wheel immediately.
 When closing, the outgoing inert avatar must become visible in the dock
 before it fades. Check both directions with reduced motion too. Check slow
@@ -69,7 +69,7 @@ Home returns to half height on a gentle release. Search returns to full
 height. Pools retain their short fitted form (`data-fit-sheet`).
 
 **Search entry.** The sheet and list start together. The sheet settles in
-280ms. The list starts up to 144px short of the end and scrolls to the
+400ms on easeOutExpo. The list starts up to 288px short of the end and scrolls to the
 first result by the input with easeOutExpo over 760ms. Check interruption by touch,
 wheel and typing, short lists, reduced motion and reopening.
 

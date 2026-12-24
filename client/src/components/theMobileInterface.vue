@@ -63,9 +63,13 @@ let priorOverflow: string | undefined
 const movingDock = ref(false)
 const morphDuration = 520
 const homeTravel = 760
-const homeMotion = {
+const searchTravel = 400
+const listTravel = 760
+const listOffset = 288
+const sheetMotion = {
+  '--search-travel': searchTravel + 'ms',
   '--home-travel': homeTravel + 'ms',
-  '--home-sheet': easeOutExpo,
+  '--sheet-expo': easeOutExpo,
   '--home-dock': dockLift,
 }
 let dockTimer: ReturnType<typeof setTimeout> | undefined
@@ -159,8 +163,8 @@ function glideSearchList() {
     start ??= now
     const elapsed = now - start
     const end = list.scrollHeight - list.clientHeight
-    const progress = Math.min(1, elapsed / 760)
-    if (end > 0) list.scrollTop = end - Math.min(144, end) * (1 - expoOut(progress))
+    const progress = Math.min(1, elapsed / listTravel)
+    if (end > 0) list.scrollTop = end - Math.min(listOffset, end) * (1 - expoOut(progress))
     if (progress < 1 && (end > 0 || elapsed < 160)) listFrame = requestAnimationFrame(step)
   }
   listFrame = requestAnimationFrame(step)
@@ -234,7 +238,9 @@ watch(isOpen, (open) => {
   clearTimeout(dockTimer)
   movingDock.value = !reduceMotion()
   if (movingDock.value) {
-    const duration = open && uiState.mode === Mode.Home ? homeTravel : 360
+    let duration = 360
+    if (open && uiState.mode === Mode.Home) duration = homeTravel
+    if (open && fullSearch.value) duration = searchTravel
     dockTimer = setTimeout(stopDockTransition, duration)
   }
 })
@@ -374,46 +380,24 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header
-    ref="chrome"
-    :style="homeMotion"
-    class="chrome-wrapper"
+  <header ref="chrome" :style="sheetMotion" class="chrome-wrapper"
     :class="{ 'moving-dock': movingDock, 'home-morph': activePanel === Home, 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-immersive': uiState.immersive && !isOpen }"
-    @pointerdown.capture="stopListGlide"
-    @wheel.capture.passive="stopListGlide"
-    @keydown.capture="stopListGlide"
-    @input.capture="stopListGlide"
-    @keydown.esc="!$event.defaultPrevented && uiState.close()"
-  >
+    @pointerdown.capture="stopListGlide" @wheel.capture.passive="stopListGlide" @keydown.capture="stopListGlide"
+    @input.capture="stopListGlide" @keydown.esc="!$event.defaultPrevented && uiState.close()">
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
     <!-- collapsible bottom panel -->
-    <div
-      ref="container"
-      class="panel-container"
-      :inert="!isOpen"
-      :aria-hidden="!isOpen"
-      @scroll.passive="sheetScroll"
-      @scrollend="settleSheet"
-      @touchstart.passive="touchStart"
-      @touchmove.passive="touchMove"
-      @touchend.passive="touchEnd"
-      @touchcancel.passive="touchEnd"
-      @wheel.passive="wheel"
-    >
-      <div
-        class="panel-pad"
-        aria-hidden="true"
-        @click="uiState.close"
-      />
+    <div ref="container" class="panel-container" :inert="!isOpen" :aria-hidden="!isOpen" @scroll.passive="sheetScroll"
+      @scrollend="settleSheet" @touchstart.passive="touchStart" @touchmove.passive="touchMove"
+      @touchend.passive="touchEnd" @touchcancel.passive="touchEnd" @wheel.passive="wheel">
+      <div class="panel-pad" aria-hidden="true" @click="uiState.close" />
       <!-- A zero-height sibling leaves panel.offsetTop and the scroll range
            unchanged. Its center travels with the sheet until it parks. -->
       <div v-if="activePanel === Home" class="avatar-anchor" aria-hidden="true">
-        <div class="sheet-avatar"><Avatar :masked="privateSession" /></div>
+        <div class="sheet-avatar">
+          <Avatar :masked="privateSession" />
+        </div>
       </div>
-      <div
-        ref="panel"
-        class="panel"
-      >
+      <div ref="panel" class="panel">
         <keep-alive>
           <component :is="activePanel" v-bind="activePanel === Search ? { inputTarget: '#mobile-search-pill' } : {}" />
         </keep-alive>
@@ -425,7 +409,8 @@ onBeforeUnmount(() => {
     <div ref="dock" class="nav-dock">
       <div v-show="!isOpen" class="dock-status">
         <Transition name="sync-indicator">
-          <RouterLink v-if="dataSaver" class="saver" :to="settingsLink('offline', 'network', 'saver')" aria-label="Data saver is on" data-tip="Data saver is on">
+          <RouterLink v-if="dataSaver" class="saver" :to="settingsLink('offline', 'network', 'saver')"
+            aria-label="Data saver is on" data-tip="Data saver is on">
             <Icon name="mode-saver" size="1.6rem" />
           </RouterLink>
         </Transition>
@@ -434,21 +419,20 @@ onBeforeUnmount(() => {
       <PillContainer class="nav-pill" :active="dockMode" :resize-duration="activePanel === Home ? morphDuration : 300">
         <PillItem :mode="Mode.Closed" class="pill-modes">
           <div class="tanaka-mode-toggles on-gradient">
-            <button type="button" class="button button-quiet button-icon" :aria-label="privateSession ? 'Home menu · Private session' : 'Home menu'" :aria-expanded="uiState.mode === Mode.Home" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
+            <button type="button" class="button button-quiet button-icon"
+              :aria-label="privateSession ? 'Home menu · Private session' : 'Home menu'"
+              :aria-expanded="uiState.mode === Mode.Home"
+              @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
               <Transition name="disguise">
-                <span v-if="privateSession" class="masked-home" aria-hidden="true"><Avatar masked /></span>
+                <span v-if="privateSession" class="masked-home" aria-hidden="true">
+                  <Avatar masked />
+                </span>
                 <Icon v-else name="mode-home" />
               </Transition>
             </button>
-            <button
-              ref="searchTrigger"
-              type="button"
-              class="button button-quiet button-icon"
-              :aria-label="actionLabel"
-              :data-tip="actionLabel"
-              :data-shortcut="onPost ? 'close' : inPreferences ? undefined : 'search'"
-              @click="dockAction"
-            >
+            <button ref="searchTrigger" type="button" class="button button-quiet button-icon" :aria-label="actionLabel"
+              :data-tip="actionLabel" :data-shortcut="onPost ? 'close' : inPreferences ? undefined : 'search'"
+              @click="dockAction">
               <Transition name="mode-icon" mode="out-in">
                 <img v-if="backMode" :src="backIcon" alt="">
                 <Icon v-else name="mode-search" />
@@ -491,12 +475,15 @@ onBeforeUnmount(() => {
 .browser-dock:not(.is-open, .moving-dock) {
   display: contents;
 }
-.browser-dock:not(.is-open, .moving-dock) > :not(.nav-dock) {
+
+.browser-dock:not(.is-open, .moving-dock)> :not(.nav-dock) {
   display: none;
 }
+
 .browser-dock .nav-dock {
   z-index: var(--z-chrome);
 }
+
 .browser-dock:not(.is-open) .nav-dock {
   width: max-content;
   margin-inline: auto;
@@ -506,14 +493,23 @@ onBeforeUnmount(() => {
 .home-morph.is-open {
   --sheet-duration: var(--home-travel);
 }
+
+.full-search.is-open {
+  --sheet-duration: var(--search-travel);
+}
+
 @supports (transition-timing-function: linear(0, 1)) {
+  .full-search.is-open, .home-morph.is-open {
+    --sheet-curve: var(--sheet-expo);
+  }
   .home-morph.is-open {
-    --sheet-curve: var(--home-sheet);
     --dock-curve: var(--home-dock);
   }
 }
 
-.chrome-wrapper.home-morph.is-open .nav-dock { bottom: var(--mobile-dock-gap); }
+.chrome-wrapper.home-morph.is-open .nav-dock {
+  bottom: var(--mobile-dock-gap);
+}
 
 .chrome-wrapper:not(.is-open) .nav-dock {
   position: fixed;
@@ -537,11 +533,18 @@ onBeforeUnmount(() => {
 
 /* Home opens halfway. Reset its starting position only after the
    full-height exit has cleared, including when closing from deep scroll. */
-.chrome-wrapper:not(.is-open, .moving-dock) .panel-container { display: none; }
+.chrome-wrapper:not(.is-open, .moving-dock) .panel-container {
+  display: none;
+}
 
 @starting-style {
-  .chrome-wrapper.is-open .panel-container { transform: translate3d(0, 100%, 0); }
-  .chrome-wrapper.home-morph.is-open .panel-container { transform: translate3d(0, 50%, 0); }
+  .chrome-wrapper.is-open .panel-container {
+    transform: translate3d(0, 100%, 0);
+  }
+
+  .chrome-wrapper.home-morph.is-open .panel-container {
+    transform: translate3d(0, 50%, 0);
+  }
 }
 
 .panel-pad {
@@ -555,11 +558,9 @@ onBeforeUnmount(() => {
   color: #fff;
   min-height: 100%;
   background-image:
-    linear-gradient(
-      to bottom,
+    linear-gradient(to bottom,
       hsl(var(--compl-dark) / 85%),
-      hsl(var(--compl-dark)) calc(40svh * (1 - var(--panel-expansion, 0)))
-    );
+      hsl(var(--compl-dark)) calc(40svh * (1 - var(--panel-expansion, 0))));
   margin-inline: auto;
   width: 100%;
   border-radius: calc(var(--radius-m) * (1 - var(--panel-expansion, 0))) calc(var(--radius-m) * (1 - var(--panel-expansion, 0))) 0 0;
@@ -587,6 +588,7 @@ onBeforeUnmount(() => {
 .chrome-wrapper {
   --park-center: calc(var(--safe-top) + var(--space-4) + var(--mobile-dock-height) / 2);
 }
+
 .avatar-anchor {
   position: sticky;
   top: var(--park-center);
@@ -595,6 +597,7 @@ onBeforeUnmount(() => {
   pointer-events: none;
   visibility: hidden;
 }
+
 .sheet-avatar {
   position: relative;
   width: var(--mobile-dock-height);
@@ -603,9 +606,15 @@ onBeforeUnmount(() => {
   translate: 0 -50%;
   font-size: 1.25em;
 }
-.avatar-on-sheet:not(.moving-dock) .avatar-anchor { visibility: visible; }
+
+.avatar-on-sheet:not(.moving-dock) .avatar-anchor {
+  visibility: visible;
+}
+
 .avatar-on-sheet:not(.moving-dock) .nav-dock,
-.avatar-on-sheet:not(.moving-dock) .nav-dock :deep(.pill-item.is-active) { visibility: hidden; }
+.avatar-on-sheet:not(.moving-dock) .nav-dock :deep(.pill-item.is-active) {
+  visibility: hidden;
+}
 
 /* Lines up with the avatar parked at the top of the expanded sheet. */
 .sheet-topbar {
@@ -628,15 +637,19 @@ onBeforeUnmount(() => {
   visibility: hidden;
   transition: opacity var(--dur-snap), visibility 0s var(--dur-snap);
 }
+
 .chrome-wrapper:not(.has-actions) :deep(.home-topbar-floating > *) {
   pointer-events: none;
 }
+
 html:not(.reduce-motion) .sheet-topbar :deep(.home-topbar-floating > *) {
   transition: translate var(--dur-glide) var(--ease-out-soft);
 }
+
 html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-floating > :first-child) {
   translate: var(--space-5) 0;
 }
+
 html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-floating > :last-child) {
   translate: calc(-1 * var(--space-5)) 0;
 }
@@ -650,6 +663,7 @@ html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-fl
   justify-items: center;
   transform: translate3d(0, calc(-1 * var(--dock-lift, 0px)), 0);
 }
+
 .moving-dock .nav-dock {
   transition: transform var(--sheet-duration) var(--dock-curve, var(--sheet-curve));
 }
@@ -675,7 +689,11 @@ html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-fl
   filter: drop-shadow(0 1px var(--space-1) hsl(var(--compl-background)));
 }
 
-.masked-home, .tanaka-mode-toggles button > svg { grid-area: 1 / 1; }
+.masked-home,
+.tanaka-mode-toggles button>svg {
+  grid-area: 1 / 1;
+}
+
 .masked-home {
   width: var(--size-m);
   height: var(--size-m);
@@ -698,6 +716,7 @@ html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-fl
   transition-duration: var(--dur-glide);
   transition-timing-function: var(--ease-out-soft);
 }
+
 .is-immersive .nav-dock {
   opacity: 0;
   translate: 0 1.5rem;
@@ -705,28 +724,49 @@ html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-fl
   visibility: hidden;
   transition-property: opacity, translate, visibility;
 }
+
 .back-mode .nav-pill {
   --default-bg: hsl(var(--accent) / 42%);
   backdrop-filter: blur(6px);
 }
 
-.is-searching .nav-pill { touch-action: auto; }
-.is-searching .panel { padding-block-end: calc(5rem + var(--safe-top) + 3.75rem); }
+.is-searching .nav-pill {
+  touch-action: auto;
+}
+
+.is-searching .panel {
+  padding-block-end: calc(5rem + var(--safe-top) + 3.75rem);
+}
+
 /* Search parks no avatar at the top, so its content stays put as the sheet
    expands; the search panel's height relies on it. */
-.is-searching .panel > * { transform: none; }
+.is-searching .panel>* {
+  transform: none;
+}
 
 /* One viewport of travel, then one viewport of content. The input
    and the reserved bottom row share the same inset. */
-.full-search { --search-gap: var(--mobile-dock-gap); }
-.full-search.keyboard-space { --search-gap: var(--space-2); }
-.full-search.is-open .nav-dock { bottom: var(--search-gap); }
-.full-search .panel-pad { height: 100%; }
+.full-search {
+  --search-gap: var(--mobile-dock-gap);
+}
+
+.full-search.keyboard-space {
+  --search-gap: var(--space-2);
+}
+
+.full-search.is-open .nav-dock {
+  bottom: var(--search-gap);
+}
+
+.full-search .panel-pad {
+  height: 100%;
+}
+
 .full-search .panel {
   height: 100%;
-  padding-block: calc(var(--safe-top) + var(--space-5))
-    calc(var(--mobile-dock-height) + var(--search-gap) + var(--space-3));
+  padding-block: calc(var(--safe-top) + var(--space-5)) calc(var(--mobile-dock-height) + var(--search-gap) + var(--space-3));
 }
+
 .full-search .panel::before {
   content: '';
   position: absolute;
@@ -742,7 +782,9 @@ html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-fl
 }
 
 @media (display-mode: standalone) {
-  .full-search .panel::before { translate: 0 100%; }
+  .full-search .panel::before {
+    translate: 0 100%;
+  }
 }
 
 .pill-search-slot {
@@ -758,15 +800,18 @@ html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-fl
 .pill-modes {
   padding: 0.4em;
 }
+
 .tanaka-mode-toggles {
   gap: var(--space-1);
 }
-.tanaka-mode-toggles > button {
+
+.tanaka-mode-toggles>button {
   display: grid;
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
 }
+
 /* Override the Home button glyph size for both the monogram and mask. */
 .masked-home :deep(.avatar-frame svg) {
   width: 100%;
@@ -774,12 +819,23 @@ html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-fl
   filter: none;
 }
 
-.mode-icon-enter-active, .mode-icon-leave-active {
+.mode-icon-enter-active,
+.mode-icon-leave-active {
   transition: opacity var(--dur-snap) var(--ease-out-soft), transform var(--dur-snap) var(--ease-out-soft);
 }
-.mode-icon-enter-from, .mode-icon-leave-to { opacity: 0; transform: translateX(0.3rem); }
 
-html.reduce-motion .mode-icon-enter-active, html.reduce-motion .mode-icon-leave-active, html.reduce-motion .panel-container, html.reduce-motion .moving-dock .nav-dock { transition: none; }
+.mode-icon-enter-from,
+.mode-icon-leave-to {
+  opacity: 0;
+  transform: translateX(0.3rem);
+}
+
+html.reduce-motion .mode-icon-enter-active,
+html.reduce-motion .mode-icon-leave-active,
+html.reduce-motion .panel-container,
+html.reduce-motion .moving-dock .nav-dock {
+  transition: none;
+}
 
 /* Keep the sheet glide independent. Let the pill narrow past its resting
    width and rebound while the photo grows into the center. */
@@ -787,29 +843,35 @@ html:not(.reduce-motion) .home-morph .nav-pill {
   --morph-curve: cubic-bezier(.36, 0, .22, 1.15);
   transition-timing-function: var(--morph-curve);
 }
+
 @supports (transition-timing-function: linear(0, 1)) {
   html:not(.reduce-motion) .home-morph .nav-pill {
     --morph-curve: linear(0, .035 8%, .16 17%, .48 30%, .82 43%, 1 54%, 1.075 64%, 1.055 73%, .993 90%, 1);
   }
 }
+
 html:not(.reduce-motion) .home-morph :is(.pill-avatar, .pill-modes) {
   transform: none;
   transition: opacity var(--dur-snap) ease-out, visibility 0s var(--dur-snap);
 }
+
 html:not(.reduce-motion) .home-morph :is(.pill-avatar, .pill-modes).is-active {
   transition: opacity var(--dur-glide) ease-in-out, visibility 0s;
   transition-delay: 80ms, 0s;
 }
+
 /* The outgoing pane was hidden behind the sticky avatar. Make it
    paint immediately on handoff, even though it is already inert. */
 html:not(.reduce-motion) .home-morph .pill-avatar:not(.is-active) {
   visibility: visible;
   transition: opacity var(--dur-glide) ease-in-out;
 }
+
 html:not(.reduce-motion) .home-morph .pill-avatar :deep(.avatar-frame) {
   scale: .58;
   transition: scale var(--pill-duration) var(--morph-curve);
 }
+
 html:not(.reduce-motion) .home-morph .pill-avatar.is-active :deep(.avatar-frame) {
   scale: 1;
 }
