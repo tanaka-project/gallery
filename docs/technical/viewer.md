@@ -308,9 +308,9 @@ The browser shows that same JPEG, including when the board uses a different
 sample. Only Snap & save can change the account avatar. Production builds
 exclude the Nakata Kitchen route and preview controls. Check the generated
 JS for absence of `/avatar/preview` and `/nakata/annotations` even with
-`VITE_NAKATA=1`. Saved Pose rendering stays available in every build.
+`VITE_NAKATA=1`. Saved avatar rendering stays available in every build.
 
-Check Image, Points, Tailored and Pose on one crop without another request.
+Check Image, Points, Tailored, Pose and Lids on one crop without another request.
 The model produces 28 points, including six landmarks per eye. Coral centres
 are their means. Flat maps two anchors to the centres. Depth uses the ratio
 of eyelid spans projected along the eye axis to estimate perspective, with a
@@ -362,8 +362,7 @@ The JSON keeps the prediction, separate optional adjusted eyes and 36px
 SVG paths for both displayed masks. Check guides never appear in the JPEG.
 Examples are independent of Nakata training labels.
 
-Pose is the default for fitted
-Private session avatars. In the eye frame, blend jaw asymmetry, nose offset,
+Pose is the fallback when the shell lacks corroborating cues. In the eye frame, blend jaw asymmetry, nose offset,
 brow widths and open-eye widths for yaw. For pitch, combine jaw height
 with nose, mouth and brow heights relative to the chin. Neutral ratios
 approximate local anime sample medians. These are projection coefficients,
@@ -412,9 +411,22 @@ worker leaves SQL NULL so saving still works and backfill can retry.
 
 Only the owner's account metadata and export include geometry. Public
 avatar URLs still serve just the JPEG. The existing IndexedDB identity
-cache keeps the geometry with the avatar URL. Private session renders Pose
-locally when both image and fit are available and uses the fixed overlay
-otherwise. Switching modes must never request inference. Check a fresh
+cache keeps the geometry with the avatar URL. Private session and Try mask
+default to Flexible + Lids. Project the shell locally and adjust each aperture
+in shell coordinates, backing off when a previously visible lid point would
+be lost. Fall back to Pose for insufficient cues and the fixed disguise
+for an unavailable image or unusable eye pair.
+
+Sample the already loaded JPEG outside the rim for contrast. Keep Midnight
+when canvas sampling fails. Use the curved hard shadow, near-side sparkle
+and enlarged openings. Gloss follows the lighting preference. The 450ms
+glint shares one activation time across navigation surfaces. Opening a menu
+or restoring a private tab must not restart it. Respect reduced motion.
+Check Shift+M, account toggles, the expanded mobile sheet and 36px Home
+with a fitted image, unsupported crop and monogram. Chromium checks used a
+simulated account and touch viewport, not a physical phone.
+
+Switching modes must never request inference. Check a fresh
 session, a cached identity with the API unreachable, replacement, deletion
 and a guest avatar.
 

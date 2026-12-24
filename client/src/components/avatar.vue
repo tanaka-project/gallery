@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { privateSessionAge } from '@/modules/browsing'
+import { reduceMotion } from '@/modules/interfaceSettings'
 import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{
@@ -12,13 +14,25 @@ const props = defineProps<{
 
 const authStore = useAuthStore()
 const broken = ref(false)
+const photo = ref<HTMLImageElement>()
+function glint(star: SVGPathElement) {
+  const age = privateSessionAge()
+  if (age >= 450 || reduceMotion()) return
+  star.animate([
+    { transform: 'scale(1)' },
+    { transform: 'scale(1.23)', fill: '#fffbe5', offset: .36 },
+    { transform: 'scale(1)' }
+  ], { duration: 450, delay: -age, easing: 'ease-out' })
+}
 
 const explicit = computed(() => props.src !== undefined || props.name !== undefined)
 const imageSrc = computed(() => (explicit.value ? (props.src ?? null) : (authStore.user?.avatar?.url ?? null)))
 const fitted = computed(() => {
   if (explicit.value || broken.value || !imageSrc.value) return null
   const geometry = authStore.user?.avatar?.geometry
-  return geometry?.status === 'fitted' ? geometry : null
+  if (geometry?.status !== 'fitted') return null
+  const [[x,y],[u,v]] = geometry.eyes
+  return Math.hypot(u-x,v-y) >= 1e-4 ? geometry : null
 })
 const displayName = computed(() => (explicit.value ? (props.name ?? '') : authStore.username))
 const hasIdentity = computed(() => (explicit.value ? Boolean(props.src || props.name) : authStore.isLoggedIn))
@@ -89,7 +103,7 @@ const uid = `av-${Math.random().toString(36).slice(2, 9)}`
   <div class="avatar-frame">
     <img
       v-if="imageSrc && !broken"
-      class="avatar"
+      ref="photo" class="avatar"
       :src="imageSrc"
       :alt="displayName ? `${displayName}’s avatar` : 'Avatar'"
       @error="broken = true"
@@ -205,8 +219,15 @@ const uid = `av-${Math.random().toString(36).slice(2, 9)}`
     >
     <Transition name="disguise">
       <span v-if="masked" class="disguise" aria-hidden="true">
-        <NakataView v-if="fitted" :result="fitted" mode="Pose" />
-        <Icon v-else name="mode-disguise" class="fallback" />
+        <NakataView v-if="fitted" :result="fitted" mode="Lids" :photo="photo" @spark="glint" />
+        <template v-else>
+          <Icon name="mode-disguise" class="fallback" />
+          <svg class="fallback flash" viewBox="0 0 24 24">
+            <path fill="transparent" style="transform-box: fill-box; transform-origin: center"
+              d="M17 1Q17.5 4.5 21 5Q17.5 5.5 17 9Q16.5 5.5 13 5Q16.5 4.5 17 1"
+              @vue:mounted="glint($event.el as SVGPathElement)" />
+          </svg>
+        </template>
       </span>
     </Transition>
   </div>
@@ -226,6 +247,8 @@ const uid = `av-${Math.random().toString(36).slice(2, 9)}`
   transform: rotate(-9deg);
   pointer-events: none;
 }
+
+.flash { position: absolute; inset: 0; }
 
 .avatar-frame {
   position: relative;

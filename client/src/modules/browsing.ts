@@ -20,10 +20,20 @@ export function bindBrowsingAccount() {
   }, { immediate: true, flush: 'sync' })
 }
 
+// A restored tab must not replay the activation effect. Avatars mounted
+// during the same transition share one timeline, including the mobile dock.
+let activatedAt = -Infinity
+export const privateSessionAge = () => performance.now() - activatedAt
+
 export const privateSession = computed({
   get: () => Boolean(privateOwner.value && privateOwner.value !== 'false' &&
     (account.value === undefined || privateOwner.value === account.value)),
-  set: (enabled: boolean) => { privateOwner.value = enabled && account.value ? account.value : '' }
+  set: (enabled: boolean) => {
+    const next = enabled && account.value ? account.value : ''
+    if (next && next !== privateOwner.value) activatedAt = performance.now()
+    if (!next) activatedAt = -Infinity
+    privateOwner.value = next
+  }
 })
 export const copiesPaused = computed(() => dataSaver.value || privateSession.value)
 

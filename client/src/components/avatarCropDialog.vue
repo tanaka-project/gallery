@@ -553,7 +553,7 @@ function onStageKeydown(event: KeyboardEvent) {
 
 // Keep the comparison outermost so Vue can inline this boolean and drop the lab UI from builds.
 const previewEnabled = (import.meta.env.DEV && import.meta.env.VITE_NAKATA) === '1'
-const maskMode = ref<Mode>('Pose')
+const maskMode = ref<Mode>('Lids')
 const mask = ref<Preview>()
 const testing = ref(false)
 let revision = 0
@@ -879,7 +879,7 @@ onBeforeUnmount(() => {
 
       <!-- Glowing ZoomDial-inspired logarithmic optical scale -->
       <div class="crop-controls">
-        <PreferenceChoice v-if="previewEnabled && mask" v-model="maskMode" label="Mask preview" :options="['Image', 'Points', 'Tailored', 'Pose']" />
+        <PreferenceChoice v-if="previewEnabled && mask" v-model="maskMode" label="Mask preview" :options="['Image', 'Points', 'Tailored', 'Pose', 'Lids']" />
         <div v-else class="lens-bar">
           <button
             type="button"

@@ -213,3 +213,40 @@ test('Review keeps rigid placement, detector corrections and issue labels indepe
   assert.deepEqual(readReview({placement:p}).issues,[])
   assert.deepEqual(readReview({issues}).placement,neutral)
 })
+
+test('Private session uses a near-side sparkle, curved cast and visible lid points on both turns', async () => {
+  const {shell,coverage} = await import('../src/modules/nakataShell.ts')
+  const {styleMask} = await import('../src/modules/nakataStyle.ts')
+  for (const sign of [-1,1]) {
+    const points = Array(28).fill([.5,.4])
+    const sample = { eyes:[[.34,.4],[.66,.4]], points, peaks:Array(28).fill(.9) }
+    points[0] = [.18-.1*sign,.38]
+    points[4] = [.82-.1*sign,.38]
+    points[1] = [.24-.08*sign,.6]
+    points[3] = [.76-.08*sign,.6]
+    points[2] = [.5,.8]
+    points[23] = [.5+.12*sign,.51]
+    for (const i of [0,1]) {
+      for (let j=0;j<6;j++) {
+        const a = j*Math.PI/3
+        points[11+i*6+j] = [sample.eyes[i][0]+.08*Math.cos(a),.4+.047*Math.sin(a)]
+      }
+    }
+    const base = shell(sample,'Flexible',36)
+    const mask = shell(sample,'Lids',36)
+    assert.equal(base.outline,mask.outline)
+    const style = styleMask({...sample,mask,yaw:mask.yaw})
+    assert.equal(style.side,-sign)
+    assert.match(style.shadow,/Q/)
+    assert.match(style.clip,/Q/)
+    assert.doesNotMatch(JSON.stringify(style),/NaN|Infinity/)
+    assert.ok(style.weight*36/24 >= 1)
+    for (const i of [0,1]) {
+      const lids = points.slice(11+6*i,17+6*i)
+      const hits = p => coverage('M'+p.fill.split('M')[2+i],lids)
+      assert.ok(hits(base).every((hit,j)=>!hit || hits(mask)[j]))
+    }
+    sample.peaks.fill(0)
+    assert.deepEqual(shell(sample,'Lids',36),maskPaths(sample.eyes,0,36,'Pose',sample))
+  }
+})

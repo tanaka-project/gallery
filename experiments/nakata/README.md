@@ -53,7 +53,7 @@ openings, out of 12. This measures geometric coverage only. Compare the
 silhouette and eye visibility at 36px. Reference handles are optional
 visual context. Only the corrected-points switch changes the inputs.
 The phone example is excluded from counts. The extreme profile is separate
-from the shape group. No variant changes the production mask.
+from the shape group. The Lids geometry and style functions are shared with Private session.
 
 The same command builds `out/Styles.html` with the original Lids projection,
 a styled version and 36px previews. Keep this file local too. The automatic

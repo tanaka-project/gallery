@@ -4,7 +4,7 @@ import { shallowRef } from 'vue'
 
 export type Point = [number, number]
 export type Eyes = [Point, Point]
-export type Mode = 'Image' | 'Points' | 'Flat' | 'Perspective' | 'Phantom' | 'Tailored' | 'Pose' | 'Wrap' | 'Surface' | 'Hybrid'
+export type Mode = 'Image' | 'Points' | 'Flat' | 'Perspective' | 'Phantom' | 'Tailored' | 'Pose' | 'Wrap' | 'Surface' | 'Hybrid' | 'Lids'
 export interface MaskData {
   image?: string
   model: string

@@ -1,8 +1,9 @@
 import fs from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
 import { fitSurface } from '../../client/src/modules/nakataSurface.ts'
 import { headPose, maskPaths } from '../../client/src/modules/nakata.ts'
 import { corrected,readReview } from '../../client/src/modules/nakataReview.ts'
-import { shell,coverage } from './shell.mjs'
+import { shell,coverage } from '../../client/src/modules/nakataShell.ts'
 
 const root = new URL('./out/examples/',import.meta.url)
 const modes = ['Hybrid','Rigid','Flexible','Lids']
@@ -51,7 +52,8 @@ fs.writeFileSync(new URL('./out/Comparison.html',import.meta.url),
   template.replace('/*DATA*/',()=>JSON.stringify(rows).replaceAll('<','\\u003c')))
 
 const styles = fs.readFileSync(new URL('./styles.html',import.meta.url),'utf8')
-const script = fs.readFileSync(new URL('./styles.js',import.meta.url),'utf8')
+const shared = fs.readFileSync(new URL('../../client/src/modules/nakataStyle.ts',import.meta.url),'utf8')
+const script = stripTypeScriptTypes(shared).replace(/^export /gm,'') + '\n' + fs.readFileSync(new URL('./styles.js',import.meta.url),'utf8')
 const samples = rows.map(({id,src,eyes,yaw,points,raw})=>({id,src,eyes,yaw,points,mask:raw[3]}))
 fs.writeFileSync(new URL('./out/Styles.html',import.meta.url),
   styles.replace('/*SCRIPT*/',()=>script).replace('/*DATA*/',()=>JSON.stringify(samples).replaceAll('<','\\u003c')))
