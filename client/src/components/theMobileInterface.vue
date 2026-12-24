@@ -23,7 +23,6 @@ const searching = computed(() => uiState.mode === Mode.Search)
 const { isOpen } = storeToRefs(uiState)
 const dockAtRest = ref(false)
 const showActions = ref(false)
-const scrolledPast = ref(false)
 const dockMode = computed(() => dockAtRest.value ? Mode.Closed : uiState.mode)
 const activePanel = computed(() =>
   uiState.activePanelMode === Mode.Search ? Search : Home
@@ -63,13 +62,6 @@ let priorOverflow: string | undefined
 let dockTimer: ReturnType<typeof setTimeout> | undefined
 let lastViewport = ''
 
-// Round a sticky velocity change over 60px on either side. The quadratic
-// cancels the slope discontinuity at the stop and vanishes at both ends.
-function roundStop(distance: number) {
-  const radius = 60
-  return Math.max(0, radius - Math.abs(distance)) ** 2 / (4 * radius)
-}
-
 function layout() {
   const root = chrome.value
   const sheet = container.value
@@ -102,7 +94,6 @@ function layout() {
   const panelTop = content.offsetTop - Math.max(0, sheet.scrollTop)
   const expansion = Math.max(0, Math.min(1, 1 - panelTop / 200))
   root.style.setProperty('--panel-expansion', String(expansion))
-  scrolledPast.value = panelTop < -24
   // Keep the hidden dock aligned for a close from any scroll position.
   const gap = dock.value ? parseFloat(getComputedStyle(dock.value).bottom) || 0 : 34
   const home = uiState.mode === Mode.Home
@@ -113,11 +104,8 @@ function layout() {
   const safeTop = safeProbe.value?.offsetHeight ?? 0
   const ceiling = safeTop + 16
   showActions.value = home && panelTop <= ceiling
-  if (home) {
-    const clearance = safeTop + dockHeight
-    const offset = reduceMotion() ? 0 : roundStop(panelTop - clearance) - roundStop(panelTop)
-    content.style.setProperty('--home-ease', offset + 'px')
-  }
+  // Mask only the part of the parked row that overlaps the moving panel.
+  if (home) root.style.setProperty('--shade-inset', Math.max(0, Math.min(panelTop, ceiling + dockHeight)) + 'px')
   dock.value?.style.setProperty('--dock-lift', Math.min(lift, Math.max(0, height - gap - dockHeight - ceiling)) + 'px')
   // Home follows the sheet. Search stays docked until the sheet passes its upper edge.
   if (!isOpen.value || distanceToRest >= 8) dockAtRest.value = false
@@ -342,7 +330,7 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
@@ -378,7 +366,6 @@ onBeforeUnmount(() => {
         <keep-alive>
           <component :is="activePanel" v-bind="activePanel === Search ? { inputTarget: '#mobile-search-pill' } : {}" />
         </keep-alive>
-        <div v-if="activePanel === Home" class="home-clearance" aria-hidden="true" />
       </div>
     </div>
     <div class="sheet-shade" aria-hidden="true" />
@@ -508,8 +495,7 @@ onBeforeUnmount(() => {
   width: 100%;
   border-radius: calc(var(--radius-m) * (1 - var(--panel-expansion, 0))) calc(var(--radius-m) * (1 - var(--panel-expansion, 0))) 0 0;
   padding-inline: 1.25rem;
-  /* Room for the parked avatar; content slides into it as the sheet expands. */
-  padding-block: 2rem calc(2rem + var(--safe-top) + 3.75rem);
+  padding-block: 2rem;
   text-align: center;
   box-shadow: 0 -0.5rem 2.5rem hsl(var(--compl-background) / 35%);
 }
@@ -528,33 +514,18 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-/* Stop the content just below the parked avatar while the sheet edge
-   catches up. The trailing spacer bounds sticky travel so long menus
-   continue scrolling once the edge reaches the top. */
-.panel:has(> .home-panel) {
-  --clearance: calc(var(--safe-top) + var(--mobile-dock-height));
-  padding-block-end: 2rem;
-}
-.home-clearance {
-  height: var(--clearance);
-}
-.panel > .home-panel {
-  position: sticky;
-  top: calc(2rem + var(--clearance));
-  translate: 0 var(--home-ease, 0px);
-}
-
 .sheet-shade {
   position: absolute;
   inset: 0 0 auto;
   height: calc(var(--safe-top) + 6rem);
-  background: linear-gradient(hsl(var(--compl-dark)) 55%, hsl(var(--compl-dark) / 0%));
+  background: linear-gradient(hsl(var(--compl-dark)) calc(var(--safe-top) + 4.75rem), hsl(var(--compl-dark) / 0%));
+  clip-path: inset(var(--shade-inset, 100%) 0 0);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 
-.is-open.is-scrolled:not(.is-searching) .sheet-shade {
+.is-open.has-actions .sheet-shade {
   opacity: 1;
 }
 
@@ -570,6 +541,8 @@ onBeforeUnmount(() => {
   visibility: hidden;
 }
 .avatar-anchor .sheet-shade { top: calc(-1 * var(--park-center)); }
+/* Keep covered links out of the hit area without blocking sheet drags. */
+.has-actions .avatar-anchor .sheet-shade { pointer-events: auto; }
 .sheet-avatar {
   position: relative;
   width: var(--mobile-dock-height);

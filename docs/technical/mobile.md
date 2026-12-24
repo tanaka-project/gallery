@@ -23,13 +23,10 @@ centered on the dock in browser and standalone.
 **Home avatar.** Sticky tracking was smoother on iPhone. The scroll
 layer draws the avatar after the opening morph. Its zero-height anchor
 precedes the panel and carries the shade behind the parked avatar.
-Home content follows the sheet until it reaches the parked controls.
-A sticky offset and trailing spacer hold it there until the panel reaches
-the top. Then the content scrolls under the shade. Round both changes
-in speed within 60px of each stop (15px maximum correction). Reduced
-motion keeps native sticky positioning without correction. Check a short guest
-menu and a long Pins list in both directions. Physical Safari showed
-the final gap even at half height with the spacer view timeline.
+Home content travels with the sheet throughout the gesture. Only the
+avatar and actions park. The shade covers the passing rows once the
+actions appear. Check the first row in a short guest menu and a long
+Pins list in both directions. Pull down to bring the first rows back.
 Keep the hidden dock aligned for closing from any position. Check slow
 reversals at both ends, inertia, interrupted opening, mask and topbar actions.
 
