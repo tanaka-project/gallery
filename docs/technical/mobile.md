@@ -7,13 +7,14 @@ during Safari toolbar changes and no issue reported in standalone. Keep
 the closed dock fixed outside the wrapper transform. Open sheets retain
 their visual viewport geometry.
 
-**Safari edges.** On physical iPhone Safari the blue cutoff persisted
-with both document and fixed sky layers. Dev comparison on a long gallery:
-Normal → Slim removes the sky, status shade, empty modal mount and the
-full-screen dock wrapper. Bare hides the app siblings of main for ten
-seconds before restoring Normal. Check both edges with the toolbar expanded
-and collapsed. Results pending. Keep the Appearance button centered on
-the closed dock with shared height and gap in browser and standalone.
+**Safari edges.** Physical iPhone Safari showed gallery content behind
+both bars with Slim. Moving the sky alone did not help. Keep the fixed sky,
+grain, status shade, empty modal mount and full-screen sheet wrapper out of
+the resting mobile browser layout. Preserve sheet exit before hiding it,
+and check entry from rest and immediate reopening. The top seam was visible
+even without our shade. Compare Soft and Off in dev over white tiles at
+both toolbar heights to check the clipped lower shadow. Keep Appearance
+centered on the dock in browser and standalone.
 
 Data saver shares the closed dock’s status row with sync. Its leaf links to
 the setting. Private session replaces Home’s glyph with the masked avatar

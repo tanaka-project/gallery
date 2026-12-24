@@ -37,21 +37,9 @@ const searchTrigger = ref<HTMLButtonElement>()
 const safeProbe = ref<HTMLElement>()
 
 const standalone = useMediaQuery('(display-mode: standalone)')
+const browserDock = computed(() => !standalone.value && CSS.supports('-webkit-touch-callout', 'none'))
 const edgeLab = import.meta.env.DEV
-const edgeMode = ref<'Normal' | 'Slim' | 'Bare'>('Normal')
-let edgeTimer: ReturnType<typeof setTimeout> | undefined
-function cycleEdges() {
-  if (edgeMode.value === 'Normal') edgeMode.value = 'Slim'
-  else {
-    edgeMode.value = 'Bare'
-    edgeTimer = setTimeout(() => { edgeMode.value = 'Normal' }, 10000)
-  }
-}
-onBeforeUnmount(() => clearTimeout(edgeTimer))
-watch(isOpen, () => {
-  clearTimeout(edgeTimer)
-  edgeMode.value = 'Normal'
-})
+const noShadow = ref(false)
 
 function dockAction() {
   if (!backMode.value) return openSearch()
@@ -311,13 +299,13 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'edge-test': edgeMode !== 'Normal', 'edge-bare': edgeMode === 'Bare', 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'browser-dock': browserDock, 'no-shadow': noShadow, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
-    <button v-if="edgeLab && !standalone && !isOpen && !uiState.immersive" type="button"
-      class="dock-lab button button-m" @click="cycleEdges">
-      {{ edgeMode }} → {{ edgeMode === 'Normal' ? 'Slim' : 'Bare 10s' }}
+    <button v-if="edgeLab && browserDock && !isOpen && !uiState.immersive" type="button"
+      class="dock-lab button button-m" @click="noShadow = !noShadow">
+      Shadow · {{ noShadow ? 'Off' : 'Soft' }}
     </button>
     <!-- collapsible bottom panel -->
     <div
@@ -422,15 +410,19 @@ onBeforeUnmount(() => {
   transform: none;
 }
 
-.chrome-wrapper.edge-test {
+/* Keep the sheet mounted through its exit. At rest Safari should see
+   only the actual controls, without a viewport-sized fixed box. */
+.browser-dock:not(.is-open, .moving-dock) {
   display: contents;
 }
-.edge-test > :not(.nav-dock, .dock-lab) { display: none; }
-.edge-test .dock-lab, .edge-test .nav-dock {
-  position: fixed;
+.browser-dock:not(.is-open, .moving-dock) > :not(.nav-dock, .dock-lab) {
+  display: none;
+}
+.browser-dock .dock-lab, .browser-dock .nav-dock {
   z-index: var(--z-chrome);
 }
-.edge-test .nav-dock {
+.browser-dock .dock-lab { position: fixed; }
+.browser-dock:not(.is-open) .nav-dock {
   width: max-content;
   margin-inline: auto;
 }
@@ -454,6 +446,10 @@ onBeforeUnmount(() => {
   pointer-events: auto;
   transform: translate3d(0, 0, 0);
   transition-duration: var(--dur-glide);
+}
+
+@starting-style {
+  .browser-dock.is-open .panel-container { transform: translate3d(0, 100%, 0); }
 }
 
 .panel-pad {
@@ -587,6 +583,13 @@ onBeforeUnmount(() => {
   pointer-events: auto;
   box-shadow: 0 0.25em 2em hsl(var(--compl-background));
 }
+
+/* The browser clips fixed paint at the toolbar. Leave room for the
+   lower tail of the shadow inside the 12px dock gap. */
+.browser-dock:not(.is-open) .nav-pill {
+  box-shadow: 0 0 var(--space-3) calc(-1 * var(--space-1)) hsl(var(--compl-background) / 55%);
+}
+.browser-dock.no-shadow:not(.is-open) .nav-pill { box-shadow: none; }
 
 .nav-dock {
   transition-property: opacity, translate;

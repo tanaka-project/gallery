@@ -56,12 +56,10 @@ body::after {
   opacity: 0.22;
 }
 
-/* Temporary mobile Safari comparison. Remove viewport-sized layers,
-   then briefly remove the remaining controls for a gallery-only sample. */
-body:has(.chrome-wrapper.edge-test)::before,
-body:has(.chrome-wrapper.edge-test)::after,
-#app:has(.chrome-wrapper.edge-test) > :is(.modal-mount:empty, .status-bar-shade),
-#app:has(.chrome-wrapper.edge-bare) > :not(main) {
+/* Keep the browser edges clear of fixed paint on mobile Safari. */
+body:has(.chrome-wrapper.browser-dock)::before,
+body:has(.chrome-wrapper.browser-dock)::after,
+#app:has(.chrome-wrapper.browser-dock) > :is(.modal-mount:empty, .status-bar-shade) {
   display: none;
 }
 
