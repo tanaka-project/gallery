@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { nextTick, onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
-import { useEventListener, useMediaQuery } from '@vueuse/core'
+import { useLocalStorage, useEventListener, useMediaQuery } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { useUiStore, Mode } from '@/stores/ui'
 import { useRoute, useRouter } from 'vue-router'
@@ -38,6 +38,10 @@ const safeProbe = ref<HTMLElement>()
 
 const standalone = useMediaQuery('(display-mode: standalone)')
 const browserDock = computed(() => !standalone.value && CSS.supports('-webkit-touch-callout', 'none'))
+
+const avatarLab = import.meta.env.DEV
+const stickyAvatar = avatarLab ? useLocalStorage('tanaka-sticky-avatar', true) : ref(false)
+const onSheet = computed(() => stickyAvatar.value && dockMode.value === Mode.Home)
 
 // Retain the same panel geometry through the closing transition.
 const fullSearch = computed(() => route.name !== 'pools'
@@ -329,10 +333,14 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'avatar-on-sheet': onSheet, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
+    <button v-if="avatarLab && !isOpen && !uiState.immersive" type="button"
+      class="avatar-lab button button-m" :aria-pressed="stickyAvatar" @click="stickyAvatar = !stickyAvatar">
+      Avatar · {{ stickyAvatar ? 'Sticky' : 'Dock' }}
+    </button>
     <!-- collapsible bottom panel -->
     <div
       ref="container"
@@ -352,6 +360,12 @@ onBeforeUnmount(() => {
         aria-hidden="true"
         @click="uiState.close"
       />
+      <!-- A zero-height sibling leaves panel.offsetTop and the scroll range
+           unchanged. Its center travels with the sheet until it parks. -->
+      <div v-if="stickyAvatar && activePanel === Home" class="avatar-anchor" aria-hidden="true">
+        <div class="sheet-shade" />
+        <div class="sheet-avatar"><Avatar :masked="privateSession" /></div>
+      </div>
       <div
         ref="panel"
         class="panel"
@@ -422,6 +436,16 @@ onBeforeUnmount(() => {
   --dock-gap: max(2.125rem, calc(var(--safe-bottom) + 0.5rem));
 }
 
+.avatar-lab {
+  position: fixed;
+  z-index: var(--z-chrome);
+  top: calc(var(--safe-top) + var(--space-2));
+  right: var(--space-2);
+  pointer-events: auto;
+  background: hsl(var(--compl-background));
+  color: white;
+}
+
 /* A transformed ancestor would bind the fixed dock to the JS viewport. */
 .chrome-wrapper:not(.is-open) {
   transform: none;
@@ -432,7 +456,7 @@ onBeforeUnmount(() => {
 .browser-dock:not(.is-open, .moving-dock) {
   display: contents;
 }
-.browser-dock:not(.is-open, .moving-dock) > :not(.nav-dock) {
+.browser-dock:not(.is-open, .moving-dock) > :not(.nav-dock, .avatar-lab) {
   display: none;
 }
 .browser-dock .nav-dock {
@@ -528,6 +552,31 @@ onBeforeUnmount(() => {
 .is-open.is-scrolled:not(.is-searching) .sheet-shade {
   opacity: 1;
 }
+
+/* Keep the real pill for the opening/closing morph. While dragging,
+   the scroll layer alone paints the avatar and its background shade. */
+.avatar-anchor {
+  --park-center: calc(var(--safe-top) + var(--space-4) + var(--mobile-dock-height) / 2);
+  position: sticky;
+  top: var(--park-center);
+  height: 0;
+  z-index: 1;
+  pointer-events: none;
+  visibility: hidden;
+}
+.avatar-anchor .sheet-shade { top: calc(-1 * var(--park-center)); }
+.sheet-avatar {
+  position: relative;
+  width: var(--mobile-dock-height);
+  height: var(--mobile-dock-height);
+  margin-inline: auto;
+  translate: 0 -50%;
+  font-size: 1.25em;
+}
+.avatar-on-sheet:not(.moving-dock) .avatar-anchor { visibility: visible; }
+.avatar-on-sheet:not(.moving-dock) > .sheet-shade,
+.avatar-on-sheet:not(.moving-dock) .nav-dock,
+.avatar-on-sheet:not(.moving-dock) .nav-dock :deep(.pill-item.is-active) { visibility: hidden; }
 
 /* Lines up with the avatar parked at the top of the expanded sheet. */
 .sheet-topbar {
