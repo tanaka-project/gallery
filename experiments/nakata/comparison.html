@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nakata · Porovnání masek</title>
+<style>
+*{box-sizing:border-box}body{background:#121320;color:#fff8ee;font:15px system-ui;max-width:1180px;margin:auto;padding:0 2vw 12vh}
+h1{font-size:clamp(22px,3vw,34px);letter-spacing:-.04em;margin:28px 0 6px}
+p{color:#bbbcd1;margin:6px 0 16px;line-height:1.55}header{position:sticky;top:0;background:#121320fa;z-index:2;padding:10px 0;border-bottom:1px solid #44445a}
+.controls{display:flex;flex-wrap:wrap;gap:6px}label,select{cursor:pointer;padding:7px 12px;border:1px solid #48495e;border-radius:20px;background:#212236;color:inherit;font:inherit}
+input{accent-color:#ff967d;margin-right:6px}label:has(:checked){color:#ffe2d5;border-color:#ff967d}
+section,nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1vw;text-align:center}
+nav{margin-top:14px;color:#90ebd5;font-size:clamp(11px,1.35vw,16px)}article{border-bottom:1px solid #36384c;padding:16px 0 24px}
+h2{font-size:14px;margin:0 0 12px;display:flex;gap:12px;align-items:center;color:#bbbcd1;font-weight:500}h2 b{color:#fff8ee;font-variant-numeric:tabular-nums}em{color:#ffb69e;font-style:normal}
+figure{margin:auto;position:relative;aspect-ratio:1;width:100%;border-radius:50%;overflow:hidden}img,svg{position:absolute;inset:0;width:100%;height:100%}
+.small figure{width:36px}.small article{padding:9px 0}.small h2{margin-bottom:5px}.hidden svg{visibility:hidden}
+button{color:inherit;background:none;border:0;cursor:pointer;font:inherit;padding:0}
+@media(max-width:680px){body{font-size:12px}label,select{padding:6px}section{gap:4px}h2{font-size:12px}nav{font-size:10px}}
+</style>
+<h1>Nakata / Tvar škrabošky</h1>
+<p>Rigid má pevný tvar. Flexible upravuje můstek a křídla podle obličeje. Lids navíc přizpůsobí otvory víčkům.</p>
+<header>
+<div class="controls">
+<select id="filter" aria-label="Příklady"><option value="all">Všechny příklady</option><option value="shape">Tvar a poloha</option><option value="control">Kontroly</option><option value="edited">Opravené body</option></select>
+<label><input id="small" type="checkbox">36 px</label>
+<label><input id="ref" type="checkbox">Ruční vzor</label>
+<label><input id="fix" type="checkbox">Opravené body</label>
+<label><input id="dots" type="checkbox">Ukázat body</label>
+<label><input id="hide" type="checkbox">Skrýt masky</label>
+</div>
+<nav><b id="source">Originál</b><b>Hybrid</b><b>Rigid</b><b>Flexible</b><b>Lids</b></nav>
+</header>
+<main></main>
+<script>
+const rows = /*DATA*/
+const $ = id => document.getElementById(id)
+function render(){
+  document.body.classList.toggle('small',$('small').checked)
+  document.body.classList.toggle('hidden',$('hide').checked)
+  $('source').textContent = $('ref').checked?'Vzor¹':'Originál'
+  document.querySelector('main').innerHTML = rows.map(r=>{
+    const f=$('filter').value
+    if(f==='shape' && !r.group.startsWith('Tvar') || f==='control' && r.group!=='Kontrola' || f==='edited' && !r.refit) return ''
+    const edited=$('fix').checked && r.refit
+    const points=edited?r.edits:r.points
+    const ref=$('ref').checked && r.reference
+    return `<article><h2><b>#${r.id}</b>${r.group}<em>${edited?'Přepočítáno':''}</em>${$('ref').checked&&!ref?'¹ Originál':''}</h2><section>`+
+      [ref,...(edited||r.raw)].map(p=>{
+        const w=p && Math.max(p.stroke,$('small').checked?24/36:0)
+        return `<figure><img alt="" src="data:image/jpeg;base64,${r.src}"><svg viewBox="0 0 24 24" stroke-linejoin="round">`+
+          (p?`<path fill="none" stroke="#151726" stroke-opacity=".72" stroke-width="${w*1.65}" d="${p.outline}"/>
+          <path fill="#141626" fill-rule="evenodd" d="${p.fill}"/><path fill="none" stroke="#fff9f2" stroke-width="${w}" d="${p.outline}"/>
+          <path fill="#ffb571" stroke="#141626" stroke-width="${w*.46}" d="${p.star}"/>`:'')+
+          ($('dots').checked?points.map(([x,y],i)=>`<circle cx="${24*x}" cy="${24*y}" r=".2" fill="${i===23?'orange':'#84ffe4'}" stroke="#171623" stroke-width=".08"/>`).join(''):'')+'</svg></figure>'
+      }).join('')+'</section></article>'
+  }).join('')
+}
+document.querySelector('header').onchange=render
+render()
+</script></html>

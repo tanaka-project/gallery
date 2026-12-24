@@ -37,3 +37,20 @@ For a separate local run while `./dev` is active, start a second worker
 with `uv run nakata serve --port 8098` from Nakata. Set the same temporary
 `NAKATA_TOKEN` in both shells and set `NAKATA_URL=http://127.0.0.1:8098`
 for the Tanaka command. The dev launcher's token is private to its children.
+
+## Local shell comparison
+
+With the client dependencies installed and Node 24, run
+`node experiments/nakata/compare.mjs` from the repository root. Open
+`experiments/nakata/out/Comparison.html` locally. It embeds private crops and
+derived coordinates. Keep it in the ignored output directory.
+
+Rigid rotates one shell under weak perspective. Flexible adds limited
+bridge, cheek and temple adjustments. Lids fits the apertures in shell
+coordinates and backs off if a previously visible lid sample is lost.
+The console counts projected eyelid samples inside the corresponding
+openings, out of 12. This measures geometric coverage only. Compare the
+silhouette and eye visibility at 36px. Reference handles are optional
+visual context. Only the corrected-points switch changes the inputs.
+The phone example is excluded from counts. The extreme profile is separate
+from the shape group. No variant changes the production mask.
