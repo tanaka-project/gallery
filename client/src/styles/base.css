@@ -1447,25 +1447,39 @@ kbd.key-l {
   font-size: var(--type-heading);
 }
 
-/* Hidden until focused: the first stop of the Tab order */
+/* Hidden until focused via keyboard: the first stop of the Tab order.
+   display: block overrides [popover]'s display: none so Tab can reach it;
+   focus-visible promotes it to the top layer via showPopover(). */
 .skip-link {
   position: fixed;
-  z-index: 100;
+  z-index: calc(var(--z-chrome) + 1);
+  inset: auto;
   top: calc(var(--safe-top, 0px) + 0.5rem);
   left: 0.75rem;
+  display: block;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: hsl(var(--neutral-light));
+  font-weight: 700;
+  text-decoration: none;
+}
+.skip-link:not(:focus-visible) {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.skip-link:focus-visible {
   padding: 0.6rem 1rem;
   border-radius: var(--radius-s);
   background: var(--fill-glass);
   -webkit-backdrop-filter: var(--popout-filter);
   backdrop-filter: var(--popout-filter);
   box-shadow: var(--popout-shadow);
-  color: hsl(var(--neutral-light));
-  font-weight: 700;
-  text-decoration: none;
-  transform: translateY(-200%);
-}
-.skip-link:focus-visible {
-  transform: none;
 }
 
 .more-actions-icon {

@@ -28,9 +28,34 @@ const isMobile = computed(() => {
 
 provide(isMobileKey, isMobile)
 
+const skipLink = ref<HTMLAnchorElement>()
+
+// Promote the skip link into the top layer only for keyboard focus so it
+// clears the header and stays invisible otherwise.
+function showSkipLink() {
+  const el = skipLink.value
+  if (!el || typeof el.showPopover !== 'function' || !el.matches(':focus-visible')) return
+  try {
+    if (!el.matches(':popover-open')) el.showPopover()
+  } catch {
+    // Ignore when disconnected or unsupported.
+  }
+}
+
+function hideSkipLink() {
+  const el = skipLink.value
+  if (!el || typeof el.hidePopover !== 'function') return
+  try {
+    if (el.matches(':popover-open')) el.hidePopover()
+  } catch {
+    // Ignore when disconnected or unsupported.
+  }
+}
+
 // The skip link goes to the grid's current post where there is a grid,
 // otherwise to the page's heading.
 function skipToContent() {
+  hideSkipLink()
   const tile = document.querySelector<HTMLElement>('main .post-masonry [data-tile][tabindex="0"]')
   const target = tile ?? document.querySelector<HTMLElement>('main h1') ?? document.querySelector<HTMLElement>('main')
   if (!target) return
@@ -41,7 +66,15 @@ function skipToContent() {
 </script>
 
 <template>
-  <a class="skip-link glass-rim" href="#content" @click.prevent="skipToContent">Skip to content</a>
+  <a
+    ref="skipLink"
+    class="skip-link glass-rim"
+    popover="manual"
+    href="#content"
+    @focus="showSkipLink"
+    @blur="hideSkipLink"
+    @click.prevent="skipToContent"
+  >Skip to content</a>
   <SignInDialog />
   <RecoveryCodes />
   <TheMobileInterface v-if="isMobile" />
