@@ -8,7 +8,10 @@ const cutout = useId()
 <template>
   <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" aria-hidden="true">
     <clipPath :id="cutout">
-      <path d="M0 0H24V24H11V19A8.5 8.5 0 0 0 2.5 10.5H0Z" />
+      <path d="M0 0H24V24H13V19A10.5 9 0 0 0 2.5 10H0Z" />
+      <!-- Round the cut ends of the microwave’s 1.5-unit stroke. -->
+      <circle cx="2" cy="10" r=".75" />
+      <circle cx="13" cy="20" r=".75" />
     </clipPath>
     <g :clip-path="recording.status === 'on' ? undefined : `url(#${cutout})`">
       <use href="#icon-page-recents" />
