@@ -13,5 +13,5 @@ export function recordingState(settings: {post: boolean; search: boolean}, pause
     : settings.post ? 'Searches stay off afterwards.'
     : settings.search ? 'Viewed posts stay off afterwards.'
     : 'Saving stays off afterwards.'
-  return { post, search, status, message, after }
+  return { post, search, status, message, after } as const
 }
