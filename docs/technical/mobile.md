@@ -13,18 +13,18 @@ grain, status shade, empty modal mount and full-screen sheet wrapper out of
 the resting mobile browser layout. Preserve sheet exit before hiding it,
 and check entry from rest and immediate reopening. The top seam was visible
 even without our shade. The toolbar fill returns across the entire
-width when the menu opens on iPhone. Match it with a full-width sheet
-even at half height in mobile WebKit browser mode. Standalone retains
-the inset sheet. Omit the mobile pill shadow to avoid toolbar clipping.
+width when the menu opens on iPhone. Keep the sheet full width from the start
+in both browser and standalone. Animating width caused visible stutter
+during expansion. Only the gradient, corners and content offset vary.
+Omit the mobile pill shadow to avoid toolbar clipping.
 Check the half-open corners and the return to the gallery. Keep Appearance
 centered on the dock in browser and standalone.
 
-**Avatar trial (development only).** Select Sticky or Dock before opening
-Home. Sticky draws a noninteractive avatar in the scroll layer after the
-opening morph. Its zero-height anchor precedes the panel and carries the
-shade behind the parked avatar. Check slow reversals at both ends, inertia,
-interrupting opening, mask and topbar actions. Compare on physical Safari
-and standalone before selecting a default.
+**Home avatar.** Sticky tracking was smoother on iPhone. The scroll
+layer draws the avatar after the opening morph. Its zero-height anchor
+precedes the panel and carries the shade behind the parked avatar.
+Keep the hidden dock aligned for closing from any position. Check slow
+reversals at both ends, inertia, interrupted opening, mask and topbar actions.
 
 Data saver shares the closed dock’s status row with sync. Its leaf links to
 the setting. Private session replaces Home’s glyph with the masked avatar

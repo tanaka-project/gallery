@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { nextTick, onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
-import { useLocalStorage, useEventListener, useMediaQuery } from '@vueuse/core'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { useUiStore, Mode } from '@/stores/ui'
 import { useRoute, useRouter } from 'vue-router'
@@ -38,10 +38,6 @@ const safeProbe = ref<HTMLElement>()
 
 const standalone = useMediaQuery('(display-mode: standalone)')
 const browserDock = computed(() => !standalone.value && CSS.supports('-webkit-touch-callout', 'none'))
-
-const avatarLab = import.meta.env.DEV
-const stickyAvatar = avatarLab ? useLocalStorage('tanaka-sticky-avatar', true) : ref(false)
-const onSheet = computed(() => stickyAvatar.value && dockMode.value === Mode.Home)
 
 // Retain the same panel geometry through the closing transition.
 const fullSearch = computed(() => route.name !== 'pools'
@@ -101,7 +97,7 @@ function layout() {
   root.style.setProperty('--panel-expansion', String(expansion))
   expanded.value = expansion > 0.92
   scrolledPast.value = panelTop < -24
-  // The dock is centered independently of the sheet and follows only its vertical edge.
+  // Keep the hidden dock aligned for a close from any scroll position.
   const gap = dock.value ? parseFloat(getComputedStyle(dock.value).bottom) || 0 : 34
   const home = uiState.mode === Mode.Home
   const dockHeight = dock.value?.offsetHeight ?? 60
@@ -109,7 +105,7 @@ function layout() {
   const lift = home ? Math.max(0, distanceToRest) : 0
   // Fully expanded, the avatar parks just below the status bar.
   const ceiling = (safeProbe.value?.offsetHeight ?? 0) + 16
-  root.style.setProperty('--dock-lift', Math.min(lift, Math.max(0, height - gap - dockHeight - ceiling)) + 'px')
+  dock.value?.style.setProperty('--dock-lift', Math.min(lift, Math.max(0, height - gap - dockHeight - ceiling)) + 'px')
   // Home follows the sheet. Search stays docked until the sheet passes its upper edge.
   if (!isOpen.value || distanceToRest >= 8) dockAtRest.value = false
   else if (distanceToRest <= 1) dockAtRest.value = true
@@ -333,14 +329,10 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'avatar-on-sheet': onSheet, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'is-expanded': expanded, 'is-scrolled': scrolledPast, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
-    <button v-if="avatarLab && !isOpen && !uiState.immersive" type="button"
-      class="avatar-lab button button-m" :aria-pressed="stickyAvatar" @click="stickyAvatar = !stickyAvatar">
-      Avatar · {{ stickyAvatar ? 'Sticky' : 'Dock' }}
-    </button>
     <!-- collapsible bottom panel -->
     <div
       ref="container"
@@ -362,7 +354,7 @@ onBeforeUnmount(() => {
       />
       <!-- A zero-height sibling leaves panel.offsetTop and the scroll range
            unchanged. Its center travels with the sheet until it parks. -->
-      <div v-if="stickyAvatar && activePanel === Home" class="avatar-anchor" aria-hidden="true">
+      <div v-if="activePanel === Home" class="avatar-anchor" aria-hidden="true">
         <div class="sheet-shade" />
         <div class="sheet-avatar"><Avatar :masked="privateSession" /></div>
       </div>
@@ -436,16 +428,6 @@ onBeforeUnmount(() => {
   --dock-gap: max(2.125rem, calc(var(--safe-bottom) + 0.5rem));
 }
 
-.avatar-lab {
-  position: fixed;
-  z-index: var(--z-chrome);
-  top: calc(var(--safe-top) + var(--space-2));
-  right: var(--space-2);
-  pointer-events: auto;
-  background: hsl(var(--compl-background));
-  color: white;
-}
-
 /* A transformed ancestor would bind the fixed dock to the JS viewport. */
 .chrome-wrapper:not(.is-open) {
   transform: none;
@@ -456,7 +438,7 @@ onBeforeUnmount(() => {
 .browser-dock:not(.is-open, .moving-dock) {
   display: contents;
 }
-.browser-dock:not(.is-open, .moving-dock) > :not(.nav-dock, .avatar-lab) {
+.browser-dock:not(.is-open, .moving-dock) > :not(.nav-dock) {
   display: none;
 }
 .browser-dock .nav-dock {
@@ -509,7 +491,7 @@ onBeforeUnmount(() => {
       hsl(var(--compl-dark)) calc(40svh * (1 - var(--panel-expansion, 0)))
     );
   margin-inline: auto;
-  width: calc(95% + 5% * var(--panel-expansion, 0));
+  width: 100%;
   border-radius: calc(var(--radius-m) * (1 - var(--panel-expansion, 0))) calc(var(--radius-m) * (1 - var(--panel-expansion, 0))) 0 0;
   padding-inline: 1.25rem;
   /* Room for the parked avatar; content slides into it as the sheet expands. */
@@ -517,9 +499,6 @@ onBeforeUnmount(() => {
   text-align: center;
   box-shadow: 0 -0.5rem 2.5rem hsl(var(--compl-background) / 35%);
 }
-
-/* Safari fills the entire toolbar edge as soon as the sheet appears. */
-.browser-dock .panel { width: 100%; }
 
 /* Grain breaks up banding in the long, faint gradient while it animates */
 .panel::after {
