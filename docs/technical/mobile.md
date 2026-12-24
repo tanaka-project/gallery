@@ -2,6 +2,15 @@
 
 ## Mobile pill and the scrolling sheet
 
+**Dev-only dock trial.** On mobile, tap the Web/PWA button to cycle the
+closed dock through Original, Fixed (browser positioning), Delayed (wait
+140 ms after viewport changes), and Asymmetric (move up immediately, wait
+before moving down). The choice persists locally. Compare rapid scroll
+reversals and a full toolbar collapse in Safari with a Home Screen launch
+on the same LAN URL. Check the Web/PWA label, safe area and return from
+Home and Search. Open sheets retain the original geometry. Physical iPhone
+results are pending.
+
 Data saver shares the closed dock’s status row with sync. Its leaf links to
 the setting. Private session replaces Home’s glyph with the masked avatar
 and keeps the mask on the parked avatar. Check both flags together with
