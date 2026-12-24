@@ -235,6 +235,13 @@ function stopDockTransition() {
 
 watch(isOpen, (open) => {
   stopListGlide()
+  // Capture the exposed part before Vue changes the open layout. A sheet
+  // scrolled past its top still needs to clear the entire viewport.
+  const sheet = container.value
+  if (!open && sheet && panel.value && activePanel.value === Home) {
+    const top = panel.value.offsetTop - Math.max(0, sheet.scrollTop)
+    sheet.style.setProperty('--exit-inset', Math.max(0, Math.min(top, sheet.clientHeight)) + 'px')
+  }
   clearTimeout(dockTimer)
   movingDock.value = !reduceMotion()
   if (movingDock.value) {
@@ -259,7 +266,7 @@ watch(isOpen, (open) => {
     revealSummary = false
     document.body.style.overflow = priorOverflow ?? ''
     priorOverflow = undefined
-    queueLayout()
+    layout()
   }
 }, { flush: 'post' })
 
@@ -524,6 +531,11 @@ onBeforeUnmount(() => {
   overscroll-behavior-y: contain;
   transform: translate3d(0, 100%, 0);
   transition: transform var(--sheet-duration) var(--sheet-curve);
+}
+
+/* Leave just enough travel beyond the edge to clear the panel shadow. */
+.home-morph.moving-dock:not(.is-open) .panel-container {
+  transform: translate3d(0, calc(100% - var(--exit-inset, 0px) + var(--space-5)), 0);
 }
 
 .is-open .panel-container {

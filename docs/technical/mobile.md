@@ -31,7 +31,8 @@ Keep the hidden dock aligned for closing from any position. Home uses the
 same bottom inset at both ends. Home opens over 760ms on easeOutExpo.
 The dock eases in briefly before following the same exponential tail. The pill spring settles at 520ms. Closing and Pools
 keep the 280ms glide. Hand off to sticky on touch or wheel immediately.
-When closing, the outgoing inert avatar must become visible in the dock
+Home exits by the visible sheet height plus shadow clearance. Check dismissal
+from half height, a partial pull and deep scroll. When closing, the outgoing inert avatar must become visible in the dock
 before it fades. Check both directions with reduced motion too. Check slow
 reversals at both ends, inertia, interrupted opening, mask and topbar actions.
 
