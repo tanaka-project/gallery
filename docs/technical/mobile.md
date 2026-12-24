@@ -27,7 +27,11 @@ Home content travels with the sheet throughout the gesture. The avatar,
 signed-in name and actions park. The heading shares the avatar center
 threshold and stays in its grid slot. Long names truncate on one line. Mask only the moving rows and clip hidden hit targets. Keep the sheet gradient visible behind the name and side controls. Check the first row in a short guest menu and a long
 Pins list in both directions. Pull down to bring the first rows back.
-Keep the hidden dock aligned for closing from any position. Check slow
+Keep the hidden dock aligned for closing from any position. Home uses the
+same bottom inset at both ends. The 520ms width and avatar spring outlasts
+the 280ms sheet glide. Hand off to sticky on touch or wheel immediately.
+When closing, the outgoing inert avatar must become visible in the dock
+before it fades. Check both directions with reduced motion too. Check slow
 reversals at both ends, inertia, interrupted opening, mask and topbar actions.
 
 Data saver shares the closed dock’s status row with sync. Its leaf links to

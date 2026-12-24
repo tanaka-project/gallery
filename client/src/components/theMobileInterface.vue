@@ -59,6 +59,8 @@ let gesture: { y: number; time: number; speed: number } | undefined
 let userScrolled = false
 let releaseSpeed = 0
 let priorOverflow: string | undefined
+const movingDock = ref(false)
+const morphDuration = 520
 let dockTimer: ReturnType<typeof setTimeout> | undefined
 let lastViewport = ''
 
@@ -187,14 +189,20 @@ function openSearch() {
 
 function stopDockTransition() {
   clearTimeout(dockTimer)
-  chrome.value?.classList.remove('moving-dock')
+  movingDock.value = false
 }
 
 watch(isOpen, (open) => {
+  clearTimeout(dockTimer)
+  movingDock.value = !reduceMotion()
+  if (movingDock.value) {
+    const duration = open && uiState.mode === Mode.Home ? morphDuration : 360
+    dockTimer = setTimeout(stopDockTransition, duration)
+  }
+})
+
+watch(isOpen, (open) => {
   cancelSettle()
-  stopDockTransition()
-  chrome.value?.classList.add('moving-dock')
-  dockTimer = setTimeout(stopDockTransition, 360)
   gesture = undefined
   userScrolled = false
   releaseSpeed = 0
@@ -330,7 +338,7 @@ onBeforeUnmount(() => {
   <header
     ref="chrome"
     class="chrome-wrapper"
-    :class="{ 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-immersive': uiState.immersive && !isOpen }"
+    :class="{ 'moving-dock': movingDock, 'home-morph': activePanel === Home, 'avatar-on-sheet': dockMode === Mode.Home, 'full-search': fullSearch, 'browser-dock': browserDock, 'back-mode': backMode, 'is-searching': searching, 'is-open': isOpen, 'has-actions': showActions, 'is-immersive': uiState.immersive && !isOpen }"
     @keydown.esc="!$event.defaultPrevented && uiState.close()"
   >
     <div ref="safeProbe" class="safe-probe" aria-hidden="true" />
@@ -379,7 +387,7 @@ onBeforeUnmount(() => {
         </Transition>
         <SyncStatus @open="openSyncSummary" />
       </div>
-      <PillContainer class="nav-pill" :active="dockMode">
+      <PillContainer class="nav-pill" :active="dockMode" :resize-duration="activePanel === Home ? morphDuration : 300">
         <PillItem :mode="Mode.Closed" class="pill-modes">
           <div class="tanaka-mode-toggles on-gradient">
             <button type="button" class="button button-quiet button-icon" :aria-label="privateSession ? 'Home menu · Private session' : 'Home menu'" :aria-expanded="uiState.mode === Mode.Home" @click="uiState.mode = uiState.mode === Mode.Home ? Mode.Closed : Mode.Home">
@@ -447,6 +455,8 @@ onBeforeUnmount(() => {
   width: max-content;
   margin-inline: auto;
 }
+
+.chrome-wrapper.home-morph.is-open .nav-dock { bottom: var(--mobile-dock-gap); }
 
 .chrome-wrapper:not(.is-open) .nav-dock {
   position: fixed;
@@ -709,6 +719,39 @@ html:not(.reduce-motion) .chrome-wrapper:not(.has-actions) :deep(.home-topbar-fl
 .mode-icon-enter-from, .mode-icon-leave-to { opacity: 0; transform: translateX(0.3rem); }
 
 html.reduce-motion .mode-icon-enter-active, html.reduce-motion .mode-icon-leave-active, html.reduce-motion .panel-container, html.reduce-motion .moving-dock .nav-dock { transition: none; }
+
+/* Keep the sheet glide independent. Let the pill narrow past its resting
+   width and rebound while the photo grows into the center. */
+html:not(.reduce-motion) .home-morph .nav-pill {
+  --morph-curve: cubic-bezier(.36, 0, .22, 1.15);
+  transition-timing-function: var(--morph-curve);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  html:not(.reduce-motion) .home-morph .nav-pill {
+    --morph-curve: linear(0, .035 8%, .16 17%, .48 30%, .82 43%, 1 54%, 1.075 64%, 1.055 73%, .993 90%, 1);
+  }
+}
+html:not(.reduce-motion) .home-morph :is(.pill-avatar, .pill-modes) {
+  transform: none;
+  transition: opacity var(--dur-snap) ease-out, visibility 0s var(--dur-snap);
+}
+html:not(.reduce-motion) .home-morph :is(.pill-avatar, .pill-modes).is-active {
+  transition: opacity var(--dur-glide) ease-in-out, visibility 0s;
+  transition-delay: 80ms, 0s;
+}
+/* The outgoing pane was hidden behind the sticky avatar. Make it
+   paint immediately on handoff, even though it is already inert. */
+html:not(.reduce-motion) .home-morph .pill-avatar:not(.is-active) {
+  visibility: visible;
+  transition: opacity var(--dur-glide) ease-in-out;
+}
+html:not(.reduce-motion) .home-morph .pill-avatar :deep(.avatar-frame) {
+  scale: .58;
+  transition: scale var(--pill-duration) var(--morph-curve);
+}
+html:not(.reduce-motion) .home-morph .pill-avatar.is-active :deep(.avatar-frame) {
+  scale: 1;
+}
 
 .pill-avatar {
   height: 3em;
