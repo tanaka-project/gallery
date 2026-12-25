@@ -2,6 +2,14 @@
 
 All notable changes to Tanaka are documented here.
 
+## [0.8.1] - 2026-12-25
+
+> Okay, fine. You can peek at tomorrow's page.
+
+### Fixed
+- Starting with the next update, you can read the new release notes before reloading Tanaka.
+- Tanaka no longer asks you to reload when you're already running the latest version.
+
 ## [0.8.0] - 2026-12-25
 
 > Tanaka put up curtains! Now she can peek through them responsibly.
