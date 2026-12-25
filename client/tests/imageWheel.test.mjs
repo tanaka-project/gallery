@@ -34,3 +34,13 @@ test('trackpad acceleration, incidental legacy multiples and momentum stay pan',
     assert.equal(wheel(320, 53), false)
   }
 })
+
+test('only horizontal motion renews the two-second pan window', () => {
+  const wheel = input()
+  assert.equal(wheel(0, 0, { deltaX: 1 }), false)
+  assert.equal(wheel(1500, 50, { deltaX: -2 }), false)
+  assert.equal(wheel(2600, 100), false)
+  assert.equal(wheel(3499, 40, { wheelDeltaY: -120 }), false)
+  assert.equal(wheel(3510, 40), false) // keep the ongoing gesture together
+  assert.equal(wheel(3800, 100), true)
+})

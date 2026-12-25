@@ -244,7 +244,8 @@ Ctrl or Cmd with the wheel zooms. The viewer and avatar cropper share
 wheel steps and vertical openings of at least 16 px. Small identical steps
 35–650 ms apart can identify a slow wheel after the first event. A small
 opening followed by continuous motion stays a pan through acceleration.
-Horizontal motion pans. Modified zoom bypasses detection.
+Each nonzero deltaX keeps new scroll gestures panning for two seconds.
+Modified zoom bypasses detection.
 
 Retest slow wheels in Linux Helium and both devices on macOS. A fast
 vertical trackpad opening can resemble a wheel and an isolated small wheel

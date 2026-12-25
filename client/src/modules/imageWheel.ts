@@ -2,6 +2,7 @@
 // it, but let repeated, separated small notches identify a slow wheel.
 export function createWheelDetector() {
   let last = -Infinity
+  let panUntil = -Infinity
   let step = 0
   let mouse = false
   let continuous = false
@@ -13,7 +14,8 @@ export function createWheelDetector() {
     const repeated = gap >= 35 && gap <= 650 && size === step && size >= 4
     last = timeStamp
     step = size
-    if (deltaX || !size) {
+    if (deltaX) panUntil = timeStamp + 2000
+    if (timeStamp < panUntil || !size) {
       continuous = true
       mouse = false
       return false
