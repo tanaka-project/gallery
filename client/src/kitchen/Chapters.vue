@@ -23,6 +23,7 @@ const open = ref(false)
 const scrolling = ref(true)
 const chapters = ref(true)
 const scrub = ref(true)
+const columns = ref(false)
 const bookmark = shallowRef<GalleryPosition>()
 const origin = shallowRef<GalleryPosition>()
 const message = ref('')
@@ -120,7 +121,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
         <path d="M3 21Q8 5 38 6M28 2L39 6 30 14" />
       </svg>
     </span>
-    <ArchiveSpine v-if="seek && scrub && current && !open" :current="+date(current)" :ascending="ascending" :busy="busy" @jump="jump" />
+    <ArchiveSpine v-if="seek && scrub && current && !open" :columns="columns" :current="+date(current)" :ascending="ascending" :busy="busy" @jump="jump" />
     <div ref="panel" class="dock" @keydown.esc.stop="open = false">
       <div class="row">
         <button v-if="origin && !open" class="button button-m stamp" @click="jump(origin, true)">↶ Back</button>
@@ -135,6 +136,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
           <option v-for="item in ['Auto', 'Hour', 'Day', 'Month', 'Year']" :key="item" :value="item">{{ item }}</option>
         </select>
         <label v-if="seek"><input v-model="scrub" type="checkbox"> Archive</label>
+        <label v-if="seek && scrub"><input v-model="columns" type="checkbox"> Calendar columns</label>
         <form v-if="seek" @submit.prevent="jump(chosenDate)">
           <input v-model="chosenDate" required type="date" class="button button-m" aria-label="Jump to date"
             min="2005-01-01" :max="new Date().toISOString().slice(0, 10)">

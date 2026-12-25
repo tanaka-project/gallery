@@ -157,16 +157,18 @@ button.
 In dev mode, /kitchen/gallery forwards the query to Posts and enables the
 prototype in memory. Search and viewer returns use the real gallery. Reload,
 leave Posts and its viewer, or choose Exit prototype to turn it off.
-Both margins stay at 2rem on desktop and 1rem on mobile across column
-changes. Only the prototype hides the document scrollbar. Check vertical
+Desktop notes use the existing 1rem search column gap without extra grid
+padding. Mobile keeps 1rem on each side across column changes. Only the prototype hides the document scrollbar. Check vertical
 dates on the first tile of an unfiltered gallery and on later boundaries.
 Auto uses quarter hours when the first sample spans less than an hour.
 Turning chapters off leaves the tiles in place.
 
 Only ID cursor searches expose the archive handle. Drag vertically to travel
-between 2005 and today, pulling left to unfold months and then days.
-The highlighted column shows the active scale. Check that moving horizontally
-alone keeps the selected UTC date, including February 29 and year boundaries.
+between 2005 and today. Pulling left continuously zooms the ruler around
+the selected UTC date. Months appear between years, then days between months.
+Calendar columns switches to the alternative three-strip picker. Check that
+horizontal motion alone preserves February 29 and year boundaries in both
+sort directions and that dragging right reverses the zoom.
 Release or submit a date to fetch a matching window on the board, keeping
 the original terms and ratings. Subsequent requests use the original query
 and ID cursors in both directions. Check sparse results, empty dates, a failed

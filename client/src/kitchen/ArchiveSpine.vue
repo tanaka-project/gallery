@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 
-const props = defineProps<{ current: number; ascending: boolean; busy: boolean }>()
+const props = defineProps<{ columns: boolean; current: number; ascending: boolean; busy: boolean }>()
 const emit = defineEmits<{ jump: [date: string] }>()
 const today = Date.now()
 const start = Date.UTC(2005, 0, 1)
@@ -20,6 +20,56 @@ const title = computed(() => new Date(selected.value).toLocaleDateString('en-GB'
 const reveal = (pull: number, from: number) => Math.min(1, Math.max(0, (pull - from) / 64))
 const depth = (pull: number) => reveal(pull, 16) + reveal(pull, 96)
 const monthName = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' })
+const dayMs = 86400000
+function extentAt(pull: number) {
+  if (!props.columns) {
+    // Equal horizontal distances multiply the scale by the same factor.
+    const progress = Math.max(0, Math.min(1, (pull - 8) / 184))
+    return span * (10 * dayMs / span) ** progress
+  }
+  const zoom = depth(pull)
+  const year = 365.25 * dayMs
+  return zoom <= 1 ? span * (year / span) ** zoom : year / 12 ** (zoom - 1)
+}
+
+// The pointer sensitivity and the tick positions share one time scale.
+// Generate only visible calendar boundaries, keeping each tick keyed by date
+// as finer divisions fade into the gaps between the existing ones.
+const ticks = computed(() => {
+  const d = drag.value
+  if (!d) return []
+  const extent = extentAt(d.pull)
+  const px = d.height / extent
+  const lower = Math.max(start, d.date - ratio.value * extent)
+  const upper = Math.min(today, lower + extent)
+  const first = new Date(lower)
+  const result = []
+  const fade = (space: number, threshold: number) => Math.min(1, Math.max(0, (space - threshold) / threshold))
+  const days = dayMs * px > 3
+  const months = 28 * dayMs * px > 3
+  let t = Date.UTC(first.getUTCFullYear(), months ? first.getUTCMonth() : 0, days ? first.getUTCDate() : 1)
+  while (t <= upper) {
+    const date = new Date(t)
+    const year = date.getUTCFullYear()
+    const month = date.getUTCMonth()
+    const day = date.getUTCDate()
+    const annual = month === 0 && day === 1
+    const monthly = day === 1
+    const major = monthly ? month % 3 === 0 : day % 5 === 0 && day <= 25
+    const spacing = dayMs * px * (annual ? 365 : monthly ? 28 : 1)
+    const fraction = (t - lower) / extent
+    const text = annual ? year : monthly ? monthName.format(date) : day
+    const alpha = annual ? 1 : fade(spacing, 3)
+    // Keep sparse reference labels until adjacent dates have room.
+    const density = annual ? (year % 5 ? fade(spacing, 17) : 1)
+      : Math.max(fade(spacing, 18), major ? fade(spacing, monthly ? 7 : 5) : 0)
+    const label = density * fade(Math.abs(t - d.date) * px, 6)
+    if (t >= lower) result.push({ t, text, alpha, label, annual, monthly, major,
+      top: (props.ascending ? fraction : 1 - fraction) * 100 + '%' })
+    t = days ? t + dayMs : Date.UTC(year, month + (months ? 1 : 12), 1)
+  }
+  return result
+})
 const strips = computed(() => {
   const d = new Date(selected.value)
   const year = d.getUTCFullYear()
@@ -49,9 +99,7 @@ function move(e: PointerEvent) {
   const d = drag.value
   if (!d || d.id !== e.pointerId) return
   const pull = d.x - e.clientX
-  const zoom = depth(pull)
-  const year = 365.25 * 86400000
-  const extent = zoom <= 1 ? span * (year / span) ** zoom : year / 12 ** (zoom - 1)
+  const extent = extentAt(pull)
   const delta = (e.clientY - d.y) / d.height * extent * (props.ascending ? 1 : -1)
   drag.value = { ...d, pull, y: e.clientY, date: clamp(d.date + delta) }
 }
@@ -76,7 +124,15 @@ function key(e: KeyboardEvent) {
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
     @lostpointercapture="drag = undefined" @pointercancel="drag = undefined" @keydown.stop="key">
     <i class="handle" />
-    <div v-if="drag" class="calendar" aria-hidden="true">
+    <div v-if="drag && !columns" class="ruler" aria-hidden="true">
+      <div v-for="tick in ticks" :key="tick.t" class="tick"
+        :class="{ annual: tick.annual, monthly: tick.monthly, major: tick.major }"
+        :style="{ top: tick.top, opacity: tick.alpha }">
+        <span :style="{ opacity: tick.label }">{{ tick.text }}</span>
+      </div>
+      <strong class="cursor-date">{{ title }}</strong>
+    </div>
+    <div v-else-if="drag" class="calendar" aria-hidden="true">
       <strong>{{ title }}</strong>
       <div class="scales">
         <div v-for="strip in strips" :key="strip.name" class="strip"
@@ -104,6 +160,7 @@ function key(e: KeyboardEvent) {
   color: hsl(var(--neutral-light));
 }
 .handle {
+  z-index: 1;
   position: absolute;
   right: 0;
   top: var(--position);
@@ -126,6 +183,65 @@ function key(e: KeyboardEvent) {
   box-shadow: var(--glass-edge), var(--shadow-float);
 }
 .active .handle::after, .rail:focus-visible .handle::after, .rail:has(.handle:hover) .handle::after { width: var(--space-5); }
+.ruler {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: calc(var(--space-7) * 2);
+  font-size: var(--type-label);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px var(--space-1) hsl(var(--surface-sunken));
+}
+.ruler::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--space-6)) 0;
+  background: linear-gradient(to left, hsl(var(--surface-sunken) / 96%) 55%, transparent);
+  mask-image: linear-gradient(transparent, black var(--space-6), black calc(100% - var(--space-6)), transparent);
+}
+.tick {
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  transform: translateY(-50%);
+  color: hsl(var(--text-muted));
+}
+.tick::after {
+  content: '';
+  width: var(--space-2);
+  height: 1px;
+  background: currentColor;
+}
+.major::after { width: var(--space-4); }
+.monthly { color: hsl(var(--neutral-light)); font-size: var(--type-meta); }
+.monthly::after { width: var(--space-5); }
+.annual::after { width: var(--space-6); height: 2px; }
+.cursor-date {
+  position: absolute;
+  top: var(--position);
+  right: 100%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  background: var(--primary-gradient);
+  color: hsl(var(--surface-sunken));
+  text-shadow: none;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-s);
+  box-shadow: var(--popout-shadow);
+  font-size: var(--type-body);
+}
+.cursor-date::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: calc(var(--space-7) * 2);
+  height: 2px;
+  background: hsl(var(--primary-light));
+}
+.ruler .tick { padding-right: var(--space-2); }
+.active:has(.ruler) .handle::after { width: var(--space-2); }
 .calendar {
   position: absolute;
   top: 50%;

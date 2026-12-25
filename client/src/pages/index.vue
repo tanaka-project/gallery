@@ -556,11 +556,11 @@ html:has(.chapter-grid)::-webkit-scrollbar { display: none; }
 
 <style scoped>
 .chapter-grid {
-  --margin: var(--space-6);
-  padding-inline: var(--margin);
+  /* Use the existing gallery column gap beside the desktop search panel. */
+  --margin: var(--space-4);
 }
 @media (max-width: 1024px) {
-  .chapter-grid { --margin: var(--space-4); }
+  .chapter-grid { padding-inline: var(--margin); }
 }
 
 .earlier-button {
