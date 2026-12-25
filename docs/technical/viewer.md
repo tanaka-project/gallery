@@ -214,9 +214,11 @@ swiping, swipes starting on controls or videos, the ends of the sequence, and
 vertical pull-to-dismiss at fit. Repeat on a MacBook trackpad (Safari and
 Chrome) and a physical phone.
 
-**Installed iOS, stacked layout.** A portrait swipe stalled after a few
-pixels even with snapping disabled. To isolate the cause, skip the info
-fade only. Retest native dragging and snapping on a physical iPhone.
+Fade the info panel during horizontal scrolling only when it sits beside
+the image. In the installed iOS PWA, portrait swipes stalled after a few
+pixels even with snapping disabled. The user confirmed that skipping the
+fade alone restored native swiping. Check narrow screens and the desktop
+Below layout, then verify both side columns still fade.
 
 ## Favorite and icon motion
 

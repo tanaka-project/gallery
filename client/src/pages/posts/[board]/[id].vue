@@ -888,9 +888,12 @@ const supportsScrollEnd = typeof HTMLElement !== 'undefined' && 'onscrollend' in
 // post leaves centre (never to blank 0), then ease it back to 1 once the new
 // post commits. Keyboard/button glides skip this so rapid stepping stays calm.
 const infoDimFloor = 0.38
-const installed = Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
+const hasInfoColumn = computed(() => !mobile?.value && infoSide.value !== 'below')
+watch(hasInfoColumn, (visible) => {
+  if (!visible) clearInfoFade()
+})
 function updateInfoFade(left: number) {
-  if (installed && (mobile?.value || infoSide.value === 'below')) return
+  if (!hasInfoColumn.value) return
   const panel = info.value
   if (!panel || !hasTrack.value || activeIndex.value < 0) return
   const stride = trackStride()
