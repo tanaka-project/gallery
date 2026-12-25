@@ -399,6 +399,12 @@ can leave jagged thumbnail outlines. Compare identical anchors at zero and
 both extremes of skew with a one CSS pixel minimum light rim. Checked in
 Chromium and Playwright WebKit at 28, 36, 44 and 160 px.
 
+## Avatar crop gestures
+
+Check at 2× with room to move in both axes. Drag or scroll over the image
+to pan. Pinch, Ctrl+wheel and scrolling over the zoom dial adjust scale.
+Two quick drags must preserve zoom. Only two nearby taps reset the crop.
+
 ## Saved avatar geometry
 
 When Nakata is configured, saving an avatar sends the final 256px JPEG to

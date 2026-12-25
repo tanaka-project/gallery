@@ -125,7 +125,9 @@ let hasAppliedInitial = false
 const pointers = new Map<number, { x: number; y: number }>()
 let pinchStartDist = 0
 let pinchStartZoom = 1
-let lastTap = 0
+type Tap = { x: number; y: number; time: number }
+let tapStart: Tap | undefined
+let lastTap: Tap | undefined
 let pressedOutside = false
 
 // Optical zoom ring drag state.
@@ -401,19 +403,22 @@ function onPointerDown(event: PointerEvent) {
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   interacting.value = true
 
+  tapStart = pointers.size === 1
+    ? { x: event.clientX, y: event.clientY, time: event.timeStamp }
+    : undefined
+  if (!tapStart) lastTap = undefined
   if (pointers.size === 2) {
     const pts = Array.from(pointers.values())
     pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1
     pinchStartZoom = zoom.value
-  } else if (pointers.size === 1) {
-    const now = Date.now()
-    if (now - lastTap < 280) {
-      resetCrop()
-      lastTap = 0
-    } else {
-      lastTap = now
-    }
   }
+}
+
+function panImage(dx: number, dy: number) {
+  if (renderedW.value <= 0 || renderedH.value <= 0) return
+  cx.value -= dx / renderedW.value
+  cy.value -= dy / renderedH.value
+  clampCenter()
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -424,13 +429,10 @@ function onPointerMove(event: PointerEvent) {
   pointers.set(event.pointerId, curr)
 
   if (pointers.size === 1) {
-    const dx = curr.x - prev.x
-    const dy = curr.y - prev.y
-    if (renderedW.value > 0 && renderedH.value > 0) {
-      cx.value -= dx / renderedW.value
-      cy.value -= dy / renderedH.value
-      clampCenter()
+    if (tapStart && Math.hypot(curr.x - tapStart.x, curr.y - tapStart.y) > 6) {
+      tapStart = lastTap = undefined
     }
+    panImage(curr.x - prev.x, curr.y - prev.y)
   } else if (pointers.size === 2) {
     const pts = Array.from(pointers.values())
     const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
@@ -441,7 +443,20 @@ function onPointerMove(event: PointerEvent) {
 }
 
 function onPointerUp(event: PointerEvent) {
-  pointers.delete(event.pointerId)
+  if (!pointers.delete(event.pointerId)) return
+  if (tapStart && event.type === 'pointerup' && event.timeStamp - tapStart.time < 280 &&
+      Math.hypot(event.clientX - tapStart.x, event.clientY - tapStart.y) <= 6) {
+    if (lastTap && tapStart.time - lastTap.time < 280 &&
+        Math.hypot(tapStart.x - lastTap.x, tapStart.y - lastTap.y) < 24) {
+      resetCrop()
+      lastTap = undefined
+    } else {
+      lastTap = tapStart
+    }
+  } else {
+    lastTap = undefined
+  }
+  tapStart = undefined
   if (pointers.size < 2) pinchStartDist = 0
   if (pointers.size === 0) {
     interacting.value = false
@@ -452,8 +467,13 @@ function onPointerUp(event: PointerEvent) {
 function onWheel(event: WheelEvent) {
   if (!loaded.value || saving.value) return
   event.preventDefault()
-  const factor = Math.exp(-event.deltaY * 0.0025)
-  setZoom(zoom.value * factor)
+  if (event.currentTarget === stage.value && !event.ctrlKey) {
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? stage.value!.clientHeight : 1
+    panImage(-event.deltaX * unit, -event.deltaY * unit)
+  } else {
+    setZoom(zoom.value * Math.exp(-event.deltaY * 0.0025))
+  }
   triggerAfLock()
 }
 
@@ -719,7 +739,7 @@ onBeforeUnmount(() => {
         }"
         tabindex="0"
         role="application"
-        aria-label="Drag to reposition, scroll or pinch to zoom, arrow keys to nudge"
+        aria-label="Drag or scroll to reposition, pinch to zoom, arrow keys to nudge"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
