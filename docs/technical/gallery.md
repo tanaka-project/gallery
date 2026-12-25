@@ -183,6 +183,10 @@ Escape, reduced motion and motion off against light and dark tiles.
 Calendar columns switches to the alternative three-strip picker. Check that
 horizontal motion alone preserves February 29 and year boundaries in both
 sort directions and that dragging right reverses the zoom.
+After release, keep the loader inside the handle at its last position until
+both board reads finish. Check that it settles once to the restored position
+on success or back to the original results on failure. A cancelled gesture or
+a release on the same day skips loading.
 Release or submit a date to fetch a matching window on the board, keeping
 the original terms and ratings. Subsequent requests use the original query
 and ID cursors in both directions. Check sparse results, empty dates, a failed

@@ -121,14 +121,14 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
         <path d="M3 21Q8 5 38 6M28 2L39 6 30 14" />
       </svg>
     </span>
-    <ArchiveSpine v-if="seek && scrub && current && !open" :columns="columns" :current="+date(current)" :ascending="ascending" :busy="busy" @jump="jump" />
+    <ArchiveSpine v-if="seek && (scrub || busy) && current && !open" :columns="columns" :current="+date(current)" :ascending="ascending" :busy="busy" :jump="jump" />
     <div ref="panel" class="dock" @keydown.esc.stop="open = false">
       <div class="row">
-        <button v-if="origin && !open" class="button button-m stamp" @click="jump(origin, true)">↶ Back</button>
-        <span v-if="busy" class="stamp" role="status">Searching…</span>
-        <button v-else-if="message" class="button stamp" @click="message = ''">{{ message }} ×</button>
-        <span v-else-if="current && (scrolling || open)" class="stamp">{{ label(current) }}</span>
-        <button class="ribbon" type="button" aria-label="Gallery chapters" :aria-expanded="open" @click="open = !open">栞</button>
+        <button v-if="origin && !open" class="button button-m stamp" :disabled="busy" @click="jump(origin, true)">↶ Back</button>
+        <span class="visually-hidden" role="status">{{ busy ? 'Loading archive posts' : '' }}</span>
+        <button v-if="message" class="button stamp" @click="message = ''">{{ message }} ×</button>
+        <span v-else-if="!busy && current && (scrolling || open)" class="stamp">{{ label(current) }}</span>
+        <button class="ribbon" :disabled="busy" type="button" aria-label="Gallery chapters" :aria-expanded="open" @click="open = !open">栞</button>
       </div>
       <div v-if="open" class="options">
         <label><input v-model="chapters" type="checkbox"> Chapters</label>

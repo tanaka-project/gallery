@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 
-const props = defineProps<{ columns: boolean; current: number; ascending: boolean; busy: boolean }>()
-const emit = defineEmits<{ jump: [date: string] }>()
+const props = defineProps<{
+  columns: boolean
+  current: number
+  ascending: boolean
+  busy: boolean
+  jump: (date: string) => Promise<void>
+}>()
 const today = Date.now()
 const start = Date.UTC(2005, 0, 1)
 const span = today - start
@@ -19,11 +24,15 @@ interface Drag {
   viewport: number
 }
 const drag = shallowRef<Drag>()
-const selected = computed(() => drag.value?.date ?? (Number.isFinite(props.current) ? props.current : today))
+// A released pointer no longer owns the ruler, but the pending jump owns
+// the handle until the gallery has either restored its anchor or failed.
+const pending = shallowRef<{ date: number; position: string }>()
+const loading = computed(() => props.busy || !!pending.value)
+const selected = computed(() => drag.value?.date ?? pending.value?.date ?? (Number.isFinite(props.current) ? props.current : today))
 const ratio = computed(() => (selected.value - start) / span)
-const position = computed(() => drag.value && !props.columns
+const position = computed(() => pending.value?.position ?? (drag.value && !props.columns
   ? drag.value.y + 'px'
-  : (25 + (props.ascending ? ratio.value : 1 - ratio.value) * 50) + 'dvh')
+  : (25 + (props.ascending ? ratio.value : 1 - ratio.value) * 50) + 'dvh'))
 const iso = (value: number) => new Date(value).toISOString().slice(0, 10)
 const title = computed(() => new Date(selected.value).toLocaleDateString('en-GB', {
   timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'
@@ -119,7 +128,7 @@ function staggerTicks(el: Element, leaving = false) {
 }
 
 function grab(e: PointerEvent) {
-  if (props.busy || drag.value || e.button !== 0) return
+  if (loading.value || drag.value || e.button !== 0) return
   const rail = e.currentTarget as HTMLElement
   rail.setPointerCapture(e.pointerId)
   drag.value = {
@@ -160,27 +169,38 @@ function move(e: PointerEvent) {
   const delta = dy * timeWeight * gain * extent / d.height * (props.ascending ? 1 : -1)
   drag.value = { ...d, pull, x: e.clientX, y: e.clientY, directionX, directionY, date: clamp(d.date + delta) }
 }
-function release(e: PointerEvent) {
+async function release(e: PointerEvent) {
   if (drag.value?.id !== e.pointerId) return
-  if (iso(selected.value) !== iso(Number.isFinite(props.current) ? props.current : today)) emit('jump', iso(selected.value))
+  const target = iso(selected.value)
+  if (target !== iso(Number.isFinite(props.current) ? props.current : today)) {
+    pending.value = { date: selected.value, position: position.value }
+  }
   drag.value = undefined
+  if (!pending.value) return
+  try {
+    await props.jump(target)
+  } finally {
+    pending.value = undefined
+  }
 }
 function key(e: KeyboardEvent) {
   if (e.key === 'Escape') drag.value = undefined
-  if (!['ArrowUp', 'ArrowDown'].includes(e.key) || props.busy) return
+  if (!['ArrowUp', 'ArrowDown'].includes(e.key) || loading.value) return
   e.preventDefault()
   const direction = (e.key === 'ArrowDown') === props.ascending ? 1 : -1
-  emit('jump', iso(clamp(selected.value + direction * (e.shiftKey ? 1 : 30) * 86400000)))
+  void props.jump(iso(clamp(selected.value + direction * (e.shiftKey ? 1 : 30) * 86400000)))
 }
 </script>
 
 <template>
-  <div class="rail" :class="{ active: drag, tracking: drag && !columns }" :style="{ '--position': position }"
-    role="slider" tabindex="0" aria-orientation="vertical" aria-label="Archive date"
+  <div class="rail" :class="{ active: drag, loading, tracking: drag && !columns }" :style="{ '--position': position }"
+    role="slider" tabindex="0" :aria-busy="loading" :aria-disabled="loading" aria-orientation="vertical" aria-label="Archive date"
     :aria-valuemin="start" :aria-valuemax="today" :aria-valuenow="selected" :aria-valuetext="title"
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
     @lostpointercapture="drag = undefined" @pointercancel="drag = undefined" @keydown.stop="key">
-    <i class="handle" />
+    <i class="handle">
+      <Loader v-if="loading" size="var(--space-5)" color="hsl(var(--surface-sunken))" />
+    </i>
     <Transition name="spine" @before-enter="staggerTicks" @before-leave="staggerTicks($event, true)">
       <div v-if="drag && !columns" class="ruler" :style="{ '--position': position }" aria-hidden="true">
         <div v-for="tick in ticks" :key="tick.t" class="tick"
@@ -248,11 +268,19 @@ function key(e: KeyboardEvent) {
   box-shadow: var(--glass-edge), var(--shadow-float);
 }
 @media (hover: hover) {
-  .rail:not(.active) .handle:hover::after { width: var(--space-5); scale: 1 1.18; }
+  .rail:not(.active, .loading) .handle:hover::after { width: var(--space-5); scale: 1 1.18; }
 }
 .rail:focus-visible .handle::after, .active .handle::after { width: var(--space-5); }
 .tracking .handle::after { width: var(--space-2); scale: 1 .75; }
 .active .handle { cursor: grabbing; }
+.loading .handle { cursor: progress; }
+.rail.loading .handle::after { width: var(--size-m); }
+.handle .loader {
+  position: absolute;
+  right: calc((var(--size-m) - var(--space-5)) / 2);
+  z-index: 1;
+  pointer-events: none;
+}
 
 .spine-enter-active {
   transition: opacity calc(var(--dur-spring) + var(--dur-glide)) var(--ease-out-soft);
@@ -404,6 +432,6 @@ small {
   .wheel span:nth-child(-n+3), .wheel span:nth-last-child(-n+2) { display: none; }
 }
 @media (max-width: 1024px) {
-  .rail:not(.active) .handle::after { width: var(--space-1); }
+  .rail:not(.active, .loading) .handle::after { width: var(--space-1); }
 }
 </style>
