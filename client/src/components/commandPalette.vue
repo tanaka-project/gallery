@@ -183,6 +183,7 @@ const paletteRows = computed<Row[]>(() => {
   }
   rows.push({ id: 'keyboard-settings', group: 'Settings and help', label: 'Customize keyboard shortcuts', detail: 'Controls', aliases: 'settings keys', run: act(() => router.push({ name: 'profile/preference', hash: '#controls/keyboard' })) })
   rows.push({ id: 'about', group: 'Settings and help', label: 'About Tanaka', run: act(() => router.push({ name: 'about' })) })
+  rows.push({ id: 'changelog', group: 'Settings and help', label: 'Changelog', aliases: 'releases updates version what new', run: act(() => router.push({ name: 'changelog' })) })
   rows.push({ id: 'help', group: 'Settings and help', label: 'Help', run: act(() => router.push({ name: 'help' })) })
   for (const tour of tours) {
     rows.push({

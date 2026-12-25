@@ -3,6 +3,8 @@ WORKDIR /src
 COPY client/package.json client/package-lock.json ./
 COPY client/vendor/ ./vendor/
 RUN --mount=type=cache,target=/root/.npm npm ci
+COPY CHANGELOG.md /CHANGELOG.md
+COPY scripts/changelog.mjs /scripts/changelog.mjs
 COPY client/ ./
 ARG VITE_SENTRY_DSN=""
 ARG BUGSINK_AUTH_TOKEN=""

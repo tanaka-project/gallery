@@ -20,6 +20,7 @@ import { startOutboxSync } from '@/modules/outbox'
 import { startMediaCache } from '@/modules/mediaCache'
 import { startTagIndex } from '@/modules/favoriteSearch'
 import { connectServiceWorker } from '@/modules/updates'
+import { currentVersion } from 'virtual:changelog'
 
 import App from './App.vue'
 
@@ -33,6 +34,7 @@ if (sentryDsn) {
   Sentry.init({
     app,
     dsn: sentryDsn,
+    release: `tanaka@${currentVersion}`,
     environment: import.meta.env.MODE,
     tracesSampleRate: 0,
   })

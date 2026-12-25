@@ -7,6 +7,7 @@ meta:
 
 <script setup lang="ts">
 import { settingsLink } from '@/modules/settingsNavigation'
+import { currentVersion } from 'virtual:changelog'
 
 const repository = 'https://github.com/tanaka-project/gallery'
 const projectFiles = repository + '/blob/neoslop'
@@ -20,6 +21,7 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
         <div class="about-brand">
           <img class="about-logo" src="@/assets/logo.svg" alt="">
           <BetaBadge />
+          <RouterLink class="about-version" :to="{ name: 'changelog' }">v{{ currentVersion }}</RouterLink>
         </div>
         <h1 class="page-title grad-type">Tanaka is Tanaka!</h1>
         <p class="page-subtitle">Tanaka knows this because it says so on her shirt.</p>
@@ -124,6 +126,12 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
 .about-logo {
   width: 3rem;
   height: 3rem;
+}
+
+.about-version {
+  font-size: var(--type-meta);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 article>p {

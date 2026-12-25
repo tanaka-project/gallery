@@ -13,20 +13,24 @@
 ## Working in this repo
 
 - `neoslop` is the production branch. CI (`.github/workflows/ci.yml`) runs
-  on every push and pull request to it. After CI passes on a push, its `deploy`
-  job triggers Coolify through a webhook, and `deploy/start.sh` runs
-  `migrate --force` against the production database.
-  A push to `neoslop` is therefore a release.
+  on every push and pull request to it, including `CHANGELOG.md` validation.
+  Releases and production deploys are tag-driven (`.github/workflows/release.yml`):
+  pushing a SemVer tag `vX.Y.Z` pointing to `neoslop` HEAD verifies that
+  `CHANGELOG.md` has a valid top entry for `X.Y.Z`, runs CI, publishes the
+  GitHub Release from `CHANGELOG.md`, and triggers Coolify through a webhook,
+  where `deploy/start.sh` runs `migrate --force` against the production database.
+  Use the `release` skill (`.agents/skills/release/SKILL.md`) to prepare
+  changelog entries and release tags; never push a release tag until the user
+  explicitly asks to ship that release.
 - Work in the main checkout. Create a local branch from `neoslop` for each
   piece of work and commit there. Before merging, run the CI checks locally:
-  `npm run typecheck` and `npm run build` in `client/`, and `go test ./...` in
-  `server/`. Keep work on its local feature branch for review and
-  tweaks. Merge into `neoslop` only when the user explicitly requests it,
-  even after local checks pass.
-  Push `neoslop` only when the user wants that release, because the push builds
-  and deploys it. Open a pull request or push a work branch only when the user
-  asks for one, so GitHub runs no needless builds. Use a git worktree only when
-  the user asks for one.
+  `node scripts/changelog.mjs validate`, `npm run typecheck` and `npm run build`
+  in `client/`, and `go test ./...` in `server/`. Keep work on its local feature
+  branch for review and tweaks. Merge into `neoslop` only when the user
+  explicitly requests it, even after local checks pass.
+  Open a pull request or push a work branch only when the user asks for one,
+  so GitHub runs no needless builds. Use a git worktree only when the user asks
+  for one.
 - A migration ships with the merge. Keep it additive and safe to run on the
   production data, and run it first on the Neon `dev` branch (`./dev` does).
 - Run the app with `./dev` from the repository root. It builds the server,

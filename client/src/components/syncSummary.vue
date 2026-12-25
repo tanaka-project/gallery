@@ -132,15 +132,25 @@ async function unlock() {
               <button type="button" class="button button-quiet button-m" :aria-label="`Dismiss: ${item.label}`" @click="dismissFailed(item.id)">Dismiss</button>
             </li>
           </ul>
-          <button
-            v-if="row.action"
-            type="button"
-            class="button button-m sync-row-action"
-            :disabled="row.action.disabled"
-            @click="row.action.run()"
-          >
-            {{ row.action.label }}
-          </button>
+          <div v-if="row.action || row.state === 'update'" class="sync-row-actions">
+            <button
+              v-if="row.action"
+              type="button"
+              class="button button-m"
+              :disabled="row.action.disabled"
+              @click="row.action.run()"
+            >
+              {{ row.action.label }}
+            </button>
+            <RouterLink
+              v-if="row.state === 'update'"
+              class="sync-row-link"
+              :to="{ name: 'changelog' }"
+              @click="ui.close"
+            >
+              Changelog
+            </RouterLink>
+          </div>
         </div>
       </li>
     </ul>
@@ -229,8 +239,17 @@ async function unlock() {
   text-wrap: pretty;
 }
 
-.sync-row-action {
+.sync-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
   margin-block-start: var(--space-2);
+}
+
+.sync-row-link {
+  font-size: var(--type-meta);
+  font-weight: 600;
 }
 
 .sync-failed {

@@ -4,6 +4,7 @@ on:
     branches: [neoslop]
   push:
     branches: [neoslop]
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -37,6 +38,8 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
+      - name: Validate CHANGELOG.md
+        run: node scripts/changelog.mjs validate
       - working-directory: client
         run: |
           npm ci
@@ -54,21 +57,6 @@ jobs:
           trap 'docker logs tanaka-ci; docker rm -f tanaka-ci' EXIT
           curl --retry 20 --retry-all-errors --retry-delay 1 --max-time 3 -fsS http://localhost:8080/healthz
           curl -fsS -H 'Accept: text/html' http://localhost:8080/posts/357 >/dev/null
+          curl -fsS -H 'Accept: text/html' http://localhost:8080/changelog >/dev/null
           curl -fsS http://localhost:8080/service-worker.js >/dev/null
           curl -fsS http://localhost:8080/tanaka-api/account >/dev/null
-
-  deploy:
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/neoslop'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Coolify deploy webhook
-        env:
-          COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
-          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
-        run: |
-          if [ -z "$COOLIFY_WEBHOOK_URL" ] || [ -z "$COOLIFY_API_TOKEN" ]; then
-            echo "COOLIFY_WEBHOOK_URL or COOLIFY_API_TOKEN is not set; skipping deploy trigger."
-            exit 0
-          fi
-          curl -fsS -X POST -H "Authorization: Bearer $COOLIFY_API_TOKEN" "$COOLIFY_WEBHOOK_URL"

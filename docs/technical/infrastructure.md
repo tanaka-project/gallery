@@ -23,10 +23,21 @@ never production. Use a migrated, disposable database for
 `TANAKA_TEST_DATABASE_URL`. Without it, a passing local Go suite skips
 database-backed integration coverage.
 
-## Deployment
+## Deployment and releases
 
 The container serves the Vue build and Go API on one origin. CI uses
-isolated Postgres and a container smoke test. A push to `neoslop` can
-deploy after checks pass. The runtime entrypoint migrates before accepting
-traffic. Exercise additive migrations on dev first. Follow the
+isolated Postgres and a container smoke test.
+
+`CHANGELOG.md` at the repo root is the single source of truth for versions and
+release notes. `scripts/changelog.mjs` validates its structure in CI and
+extracts release notes for GitHub Releases; Vite parses the same file at build
+time into `virtual:changelog` for `/changelog`, the About version link, and
+Sentry/Bugsink release tags (`tanaka@X.Y.Z`).
+
+Pushes to `neoslop` run CI only. Pushing a SemVer tag `vX.Y.Z` triggers
+`.github/workflows/release.yml`, which requires the tag to match `origin/neoslop`
+HEAD and `CHANGELOG.md`'s latest version before running CI, publishing the
+GitHub Release (marked prerelease while on `0.x.y`), and triggering the Coolify
+deploy webhook. The runtime entrypoint migrates before accepting traffic.
+Exercise additive migrations on dev first. Follow the
 [deployment guide](../deployment.md) for environment and host checks.

@@ -7,9 +7,47 @@ import VueRouter from 'vue-router/vite'
 import Components from 'unplugin-vue-components/vite'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import { defineConfig, type Plugin } from 'vite'
+import { loadChangelog } from '../scripts/changelog.mjs'
 
 const src = fileURLToPath(new URL('./src', import.meta.url))
 const iconDir = join(src, 'icons')
+const changelogPath = fileURLToPath(new URL('../CHANGELOG.md', import.meta.url))
+const VIRTUAL_CHANGELOG_ID = 'virtual:changelog'
+const RESOLVED_CHANGELOG_ID = '\0' + VIRTUAL_CHANGELOG_ID
+
+function changelogPlugin(): Plugin {
+  return {
+    name: 'tanaka-changelog',
+    resolveId(id) {
+      if (id === VIRTUAL_CHANGELOG_ID) return RESOLVED_CHANGELOG_ID
+    },
+    load(id) {
+      if (id !== RESOLVED_CHANGELOG_ID) return
+      const data = loadChangelog(changelogPath)
+      const releases = data.releases.map(({ version, date, note, sections }) => ({
+        version,
+        date,
+        note,
+        sections,
+      }))
+      return [
+        `export const currentVersion = ${JSON.stringify(data.latestVersion)};`,
+        `export const releases = ${JSON.stringify(releases)};`,
+      ].join('\n')
+    },
+    configureServer(server) {
+      server.watcher.add(changelogPath)
+      const reload = (file: string) => {
+        if (file !== changelogPath) return
+        const mod = server.moduleGraph.getModuleById(RESOLVED_CHANGELOG_ID)
+        if (mod) server.moduleGraph.invalidateModule(mod)
+        server.ws.send({ type: 'full-reload' })
+      }
+      server.watcher.on('change', reload)
+      server.watcher.on('add', reload)
+    }
+  }
+}
 
 // src/icons/<dir>/<name>.svg becomes <symbol id="icon-<dir>-<name>"> in an
 // inline sprite at the top of index.html, which the Icon component <use>s.
@@ -44,6 +82,7 @@ function iconSprite(): Plugin {
 
 export default defineConfig(({ command }) => {
   const bugsinkToken = process.env.BUGSINK_AUTH_TOKEN
+  const releaseVersion = loadChangelog(changelogPath).latestVersion
   return {
     build: {
       sourcemap: bugsinkToken ? true : undefined
@@ -83,6 +122,7 @@ export default defineConfig(({ command }) => {
       },
       Components({ dirs: ['src/components'], dts: 'components.d.ts' }),
       iconSprite(),
+      changelogPlugin(),
       {
         name: 'tanaka-offline-shell',
         apply: 'build',
@@ -113,6 +153,7 @@ export default defineConfig(({ command }) => {
               project: 'tanaka-client',
               url: 'https://tanaka-bugs.ovi.moe',
               authToken: bugsinkToken,
+              release: { name: `tanaka@${releaseVersion}` },
               sourcemaps: {
                 filesToDeleteAfterUpload: ['./dist/**/*.map'],
               },
