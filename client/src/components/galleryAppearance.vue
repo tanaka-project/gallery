@@ -85,9 +85,8 @@ const revealCaps = computed(() => {
     </template>
     <div class="appearance-blur">
       <span :id="`${id}-blur`" class="appearance-title">{{ poolPreviews ? 'Blur pool previews' : 'Blur' }}</span>
-      <RatingStrip
+      <BlurCurtain
         v-model="blurredRatings"
-        kind="blur"
         :revealed="revealBlurred"
         :labelledby="`${id}-blur`"
         :note="revealBlurred && blurredRatings.length ? 'Showing everything for now' : undefined"

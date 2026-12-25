@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { controls, hoverDelay, holdDelay } from '@/modules/controls'
+import { blurredRatings, revealBlurred } from '@/modules/preferences'
 import { ratingPreference, type SearchRating } from '@/modules/searchQuery'
 
 // A board search without chosen ratings starts from the last ones searched,
@@ -33,6 +34,15 @@ const startRatings = computed({
       </SettingRow>
     </PreferencePanel>
     <PreferencePanel title="Thumbnails">
+      <SettingRow name="blur" label="Blur ratings" help="Applies everywhere in the app.">
+        <BlurCurtain
+          v-model="blurredRatings"
+          label="Blur ratings"
+          :revealed="revealBlurred"
+          :note="revealBlurred && blurredRatings.length ? 'Showing everything for now' : undefined"
+          class="start-ratings"
+        />
+      </SettingRow>
       <SettingRow name="mouse" label="Reveal blurred images with a mouse"
         :help="controls.mouseReveal === 'Hold' ? 'Hold the left button for ' + holdDelay + ' ms. Release to blur again.' : undefined">
         <PreferenceChoice v-model="controls.mouseReveal" label="Mouse reveal" :options="['Off', 'Hold', 'Hover'] as const" />

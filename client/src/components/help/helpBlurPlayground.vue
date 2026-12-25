@@ -7,7 +7,7 @@ import type { SearchRating } from '@/modules/searchQuery'
 import twilightUrl from '@/assets/twilight.svg'
 import HelpKey from '@/components/help/helpKey.vue'
 import Post from '@/components/post.vue'
-import RatingStrip from '@/components/ratingStrip.vue'
+import BlurCurtain from '@/components/blurCurtain.vue'
 
 // Interactive playground using a real Post tile and RatingStrip (bound to local
 // demo state so experimenting here never alters the user's actual preferences).
@@ -38,7 +38,7 @@ const sampleIsBlurred = computed(() => demoBlurred.value.includes('questionable'
 const revealed = computed(() => revealBlurred.value || localReveal.value)
 
 const statusText = computed(() => {
-  if (!sampleIsBlurred.value) return 'Questionable is shown. Toggle it below to blur this tile.'
+  if (!sampleIsBlurred.value) return 'Questionable is shown. Drag or click below to blur this tile.'
   if (revealBlurred.value) return 'Unblurred globally. Press the reveal key again to re-blur.'
   if (localReveal.value) return 'Revealed for now. Tap the tile again to blur.'
   if (controls.value.mouseReveal === 'Hover') {
@@ -74,9 +74,8 @@ function onTileClick(event: MouseEvent) {
     <div class="blur-copy">
       <p class="blur-status">{{ statusText }}</p>
       <div class="blur-strip">
-        <RatingStrip
+        <BlurCurtain
           v-model="demoBlurred"
-          kind="blur"
           :revealed="revealBlurred"
           :note="revealBlurred && demoBlurred.length ? 'Showing everything for now' : undefined"
         />

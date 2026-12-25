@@ -28,6 +28,13 @@ const revealCaps = computed(() => {
   const key = shortcut('reveal').keys[0]
   return key ? keyCaps(key) : []
 })
+const blurOrder = ratingOptions.map((option) => option.value)
+const blurLevel = computed(() => {
+  for (let i = 0; i < blurOrder.length; i++) {
+    if (blurredRatings.value.includes(blurOrder[i])) return blurOrder.length - i
+  }
+  return 0
+})
 const label = computed(() => {
   const blurred = blurredRatings.value.length
   const blur = revealBlurred.value && blurred ? 'showing everything for now'
@@ -101,13 +108,14 @@ watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
       <span class="options-divider" aria-hidden="true" />
       <!-- Both states share one cell, so the pill keeps its width. -->
       <span class="options-status" aria-hidden="true">
-        <span class="options-ratings">
+        <span class="options-ratings" :class="{ 'has-curtain': blurLevel > 0 }" :style="{ '--curtain': blurLevel / blurOrder.length }">
           <span
-            v-for="option in ratingOptions"
+            v-for="(option, index) in ratingOptions"
             :key="option.value"
             class="options-rating"
-            :class="[`rating-${option.value}`, { 'is-blurred': blurredRatings.includes(option.value) }]"
+            :class="{ 'is-covered': blurOrder.length - index <= blurLevel }"
           ><Icon :name="`rating-${option.value}`" size="1.2rem" /></span>
+          <span class="options-curtain" aria-hidden="true"><span class="options-curtain-dots" /></span>
         </span>
         <span class="options-again">
           <kbd v-for="cap in revealCaps" :key="cap">{{ cap }}</kbd>
@@ -185,29 +193,59 @@ watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
 }
 
 .options-ratings {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1.5rem);
   align-items: center;
-  gap: 0.2rem;
+  height: 1.5rem;
+  border-radius: 999px;
 }
-
-.rating-safe { --tint: var(--rating-safe); }
-.rating-sensitive { --tint: var(--rating-sensitive); }
-.rating-questionable { --tint: var(--rating-questionable); }
-.rating-explicit { --tint: var(--rating-explicit); }
 
 .options-rating {
   display: grid;
   place-items: center;
-  color: hsl(var(--tint));
-  transition: filter var(--dur-glide) var(--ease-out-soft), opacity var(--dur-glide) var(--ease-out-soft), color var(--dur-glide);
+  width: 1.5rem;
+  height: 1.5rem;
+  color: hsl(var(--neutral-light) / 72%);
+  transition: color var(--dur-snap) var(--ease-out-soft);
 }
 
-/* A blurred rating's icon is itself blurred. */
-.options-rating.is-blurred {
-  filter: blur(1.6px);
-  opacity: 0.75;
-  color: hsl(var(--neutral-light));
+.options-rating.is-covered {
+  color: hsl(var(--neutral-light) / 92%);
 }
+
+/* Miniature frosted curtain over the covered ratings, matching BlurCurtain. */
+.options-curtain {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: calc(100% * var(--curtain, 0));
+  border-radius: 999px;
+  overflow: hidden;
+  pointer-events: none;
+  background: hsl(var(--neutral-light) / 10%);
+  -webkit-backdrop-filter: blur(1.8px);
+  backdrop-filter: blur(1.8px);
+  box-shadow: inset 0 0 0 1px hsl(var(--neutral-light) / 24%);
+  opacity: 0;
+  transition: width var(--dur-glide) var(--ease-out-soft), opacity var(--dur-snap) var(--ease-out-soft);
+}
+
+.options-ratings.has-curtain .options-curtain {
+  opacity: 1;
+}
+
+.options-curtain-dots {
+  position: absolute;
+  inset: 1.5px;
+  border-radius: 999px;
+  background-image: radial-gradient(hsl(var(--neutral-light) / 36%) 0.85px, transparent 1.15px);
+  background-size: 4px 4px;
+}
+
+html.reduce-motion .options-curtain { transition: none; }
 
 /* While everything shows, the way back takes the ratings' place, in salmon. */
 .options-again {

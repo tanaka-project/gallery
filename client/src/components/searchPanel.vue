@@ -20,7 +20,6 @@ import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import clearIcon from '@/assets/search/clear.svg'
 import removeIcon from '@/assets/search/remove.svg'
-import tagIcon from '@/assets/search/tag.svg'
 import criteriaIcon from '@/assets/search/criteria.svg'
 import TagWiki from '@/components/tagWiki.vue'
 
@@ -224,6 +223,18 @@ const excludeNext = ref(false)
 const historyOpen = ref(false)
 const active = ref(-1)
 const tab = ref<'tags' | 'filters'>('tags')
+const ratingHint = ref<{ key: number; label: string; state: string }>()
+let ratingHintTimer: ReturnType<typeof setTimeout> | undefined
+let ratingHintSeq = 0
+function showRatingHint(payload: { label: string; state: string }) {
+  clearTimeout(ratingHintTimer)
+  ratingHint.value = { key: ++ratingHintSeq, label: payload.label, state: payload.state }
+  ratingHintTimer = setTimeout(() => { ratingHint.value = undefined }, 1800)
+}
+watch(input, (value) => {
+  if (props.mobile && value.trim() && tab.value === 'filters') tab.value = 'tags'
+})
+onBeforeUnmount(() => clearTimeout(ratingHintTimer))
 const field = ref<HTMLInputElement>()
 const termList = ref<HTMLElement>()
 /** The chosen tag that has the focus, for the roving tab stop. */
@@ -938,10 +949,9 @@ const addGroups = computed(() => {
   return [...found].map(([label, items]) => ({ label, items }))
 })
 const scopeRatings = computed(() => inSaved.value ? allRatings : defaultRatings.value)
-/** Filters that narrow the results beyond the scope's defaults, for the phone's tab. */
-const filterCount = computed(() => criteria.value.filter(isSet).length + (order.value && !inSaved.value ? 1 : 0) +
-  (inFavorites.value && favoriteSort.value !== 'newest' ? 1 : 0) +
-  (sameRatings(ratings.value, scopeRatings.value) ? 0 : 1))
+/** Filters beyond ratings (sort and criteria), for the phone's filter button badge. */
+const extraFilterCount = computed(() => criteria.value.filter(isSet).length + (order.value && !inSaved.value ? 1 : 0) +
+  (inFavorites.value && favoriteSort.value !== 'newest' ? 1 : 0))
 const hasActiveFilters = computed(() => criteria.value.length > 0 || (Boolean(order.value) && !inSaved.value) ||
   (inFavorites.value && favoriteSort.value !== 'newest') || !sameRatings(ratings.value, scopeRatings.value))
 
@@ -1212,11 +1222,34 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         <button v-if="terms.length > 1" type="button" class="button button-quiet button-xs" @click="clearTerms">Clear all</button>
       </div>
 
-      <div v-if="mobile" v-thumb class="segmented sp-tabs" role="tablist" aria-label="Search options">
-        <button type="button" role="tab" :aria-selected="tab === 'tags'" @click="tab = 'tags'"><img :src="tagIcon" alt=""> Tags</button>
-        <button type="button" role="tab" :aria-selected="tab === 'filters'" @click="tab = 'filters'">
-          <img :src="criteriaIcon" alt=""> Filters<span v-if="filterCount" class="sp-tab-count" :aria-label="`, ${filterCount} on`">{{ filterCount }}</span>
-        </button>
+      <div v-if="mobile" class="sp-mobile-bar">
+        <Transition name="sp-hint">
+          <p v-if="ratingHint" :key="ratingHint.key" class="sp-rating-hint glass-rim" aria-live="polite">
+            <b>{{ ratingHint.label }}</b>
+            <span>{{ ratingHint.state }}</span>
+          </p>
+        </Transition>
+        <div class="sp-mobile-controls">
+          <span :id="`${id}-rating`" class="visually-hidden">Rating</span>
+          <RatingStrip
+            v-model="ratings"
+            kind="include"
+            hide-caption
+            :labelledby="`${id}-rating`"
+            class="sp-mobile-rating"
+            @toggled="showRatingHint"
+          />
+          <span class="sp-filter-wrap">
+            <button
+              type="button"
+              class="button button-icon sp-filter-toggle"
+              :aria-pressed="tab === 'filters'"
+              :aria-label="extraFilterCount ? `Filters, ${extraFilterCount} active` : 'Filters'"
+              @click="tab = tab === 'filters' ? 'tags' : 'filters'"
+            ><img :src="criteriaIcon" alt=""></button>
+            <span v-if="extraFilterCount" class="sp-filter-badge" aria-hidden="true">{{ extraFilterCount }}</span>
+          </span>
+        </div>
       </div>
 
       <section v-if="!preview?.hideRegion" v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="heading" :style="preview ? undefined : 'view-transition-name: sp-list'">
@@ -1302,7 +1335,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
       </section>
 
     <div v-show="!mobile || tab === 'filters'" ref="foot" class="sp-filters">
-      <div class="sp-rating">
+      <div v-if="!mobile" class="sp-rating">
         <span :id="`${id}-rating`" class="tag-category-title">Rating</span>
         <RatingStrip v-model="ratings" kind="include" :labelledby="`${id}-rating`" />
       </div>
@@ -1509,7 +1542,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 .sp-mobile .sp-region,
 .sp-mobile .sp-scroll { min-height: 0; }
 .sp-mobile .sp-scroll { --top-fade-limit: var(--space-5); }
-.sp-mobile .sp-tabs { order: 4; }
+.sp-mobile .sp-mobile-bar { order: 4; }
 .sp-mobile .sp-entry { order: 5; }
 
 /* Title: the scope trigger, the panel's salmon heading. */
@@ -2037,19 +2070,91 @@ html.reduce-motion .tag-input.is-stale {
 .sp-reset-filters:is(:hover, :focus-visible) { color: hsl(var(--neutral-light)); }
 .sp-meta .sp-name { display: flex; align-items: center; gap: var(--space-2); color: hsl(var(--link)); }
 
-.sp-tab-count {
-  min-width: 1.2em;
-  margin-inline-start: var(--space-1);
-  padding: 0 0.3em;
+.sp-mobile-bar {
+  position: relative;
+}
+
+.sp-mobile-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sp-mobile-rating {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sp-filter-wrap {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
+
+.sp-filter-toggle img {
+  width: 1.25em;
+  height: 1.25em;
+}
+
+.sp-filter-badge {
+  position: absolute;
+  top: -0.2rem;
+  right: -0.2rem;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
   border-radius: 999px;
   background: hsl(var(--primary-light));
   color: hsl(var(--accent));
-  font-size: 0.75em;
-  line-height: 1.5;
+  font-size: var(--type-label);
+  font-weight: 700;
+  line-height: 1.2rem;
   text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
-.sp-tabs img { width: 1rem; height: 1rem; }
+.sp-rating-hint {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(100% + var(--space-2));
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
+  box-shadow: var(--popout-shadow);
+  color: hsl(var(--neutral-light) / 78%);
+  font-size: var(--type-meta);
+  white-space: nowrap;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sp-rating-hint b {
+  color: hsl(var(--neutral-light));
+}
+
+.sp-hint-enter-active,
+.sp-hint-leave-active {
+  transition: opacity var(--dur-snap) var(--ease-out-soft), translate var(--dur-snap) var(--ease-out-soft);
+}
+
+.sp-hint-enter-from,
+.sp-hint-leave-to {
+  opacity: 0;
+  translate: 0 0.35rem;
+}
+
+html.reduce-motion .sp-hint-enter-from,
+html.reduce-motion .sp-hint-leave-to { translate: none; }
 </style>
 
 <style>

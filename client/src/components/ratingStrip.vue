@@ -12,7 +12,8 @@ import { defaultRatingPolicy, type RatingPolicy, type RatingRule } from '@/modul
 //   appearance pill; `revealed` sharpens them while B shows everything.
 // - policy: album policy per rating (allow -> approve -> block); at least one
 //   rating stays open (allow or approve).
-const props = defineProps<{ kind: 'include' | 'blur' | 'policy'; labelledby?: string; note?: string; revealed?: boolean; disabled?: boolean }>()
+const props = defineProps<{ kind: 'include' | 'blur' | 'policy'; labelledby?: string; note?: string; revealed?: boolean; disabled?: boolean; hideCaption?: boolean }>()
+const emit = defineEmits<{ toggled: [payload: { rating: SearchRating; label: string; state: string }] }>()
 // include: the ratings in the search. blur: the blurred ratings.
 const model = defineModel<SearchRating[]>({ default: () => [] })
 // policy: allow / approve / block per rating.
@@ -77,7 +78,21 @@ function leave(event: FocusEvent) {
 }
 function press(rating: SearchRating) {
   tick.value = 'fade'
+  if (props.disabled) return
+  if (locked(rating)) {
+    emit('toggled', { rating, label: nameOf(rating), state: 'only' })
+    return
+  }
+  const nextState = props.kind === 'policy'
+    ? (() => {
+        const current = ruleOf(rating)
+        let next: RatingRule = current === 'allow' ? 'approve' : current === 'approve' ? 'block' : 'allow'
+        if (next === 'block' && openPolicyCount.value <= 1) next = 'allow'
+        return next === 'allow' ? 'Allowed' : next === 'approve' ? 'Needs approval' : 'Blocked'
+      })()
+    : marked(rating) ? words.value.off : words.value.on
   toggle(rating)
+  emit('toggled', { rating, label: nameOf(rating), state: nextState })
 }
 
 const caption = computed(() => {
@@ -136,7 +151,7 @@ const captionKey = computed(() => `${caption.value.name}|${caption.value.state}`
         </span>
       </button>
     </div>
-    <p class="strip-caption" aria-hidden="true">
+    <p v-if="!hideCaption" class="strip-caption" aria-hidden="true">
       <Transition :name="`tick-${tick}`" @after-enter="tick = 'fade'">
         <span :key="captionKey" class="strip-line">
           <b v-if="caption.name">{{ caption.name }}</b>

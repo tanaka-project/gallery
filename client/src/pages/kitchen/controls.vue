@@ -284,9 +284,9 @@ const sections = [
             </StateSwitch>
           </div>
         </KitchenSpec>
-        <KitchenSpec id="S3" name="Rating strip, include and blur" origin="component" wide :where="['searchPanel rating', 'galleryAppearance blur']">
+        <KitchenSpec id="S3" name="Rating strip and blur curtain" origin="component" wide :where="['searchPanel rating', 'galleryAppearance blur']">
           <RatingStrip v-model="ratings" kind="include" />
-          <RatingStrip v-model="blurred" kind="blur" />
+          <BlurCurtain v-model="blurred" label="Blur" />
         </KitchenSpec>
         <KitchenSpec id="S4" name="RadioList, m and s" origin="component" :where="['offlineSettings mode', 'tagSearch sort']">
           <div class="kc-row kc-top">

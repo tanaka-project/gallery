@@ -28,6 +28,7 @@ declare module 'vue' {
     AvatarSettings: typeof import('./src/components/avatarSettings.vue')['default']
     BackButton: typeof import('./src/components/backButton.vue')['default']
     BetaBadge: typeof import('./src/components/betaBadge.vue')['default']
+    BlurCurtain: typeof import('./src/components/blurCurtain.vue')['default']
     BoardSelect: typeof import('./src/components/boardSelect.vue')['default']
     BoardSettings: typeof import('./src/components/boardSettings.vue')['default']
     BrowsingToggles: typeof import('./src/components/browsingToggles.vue')['default']

@@ -93,13 +93,15 @@ as tall as the chip, and it hides on a post. On the phone it is a corner
 button beside the dock. Both open `galleryAppearance.vue`. The Pools list
 keeps its own sidebar, which only blurs pool previews.
 
-Blur lives here alone. The search's rating strip only includes or excludes
-ratings, and Recents, a pool and a shared album have no search. The pill shows
-each rating's icon, blurred when that rating is, and keeps one width in every
-state. While B shows everything, the icons give way to the bound key and
-"Blur again" in salmon, and the strip in the popout sharpens. The phone has
-no key, so its button slides out a salmon eye instead. The wheel over the pill
-steps the column count.
+Blur lives here alone as a threshold curtain (`blurCurtain.vue`: Off, Explicit,
+Questionable & Explicit, Except General, All) backed by `blurredRatings`. The
+search's rating strip only includes or excludes ratings, and Recents, a pool
+and a shared album have no search. The pill shows four monochrome rating icons
+under a miniature frosted curtain for the active threshold, and keeps one width
+in every state. While B shows everything, the icons give way to the bound key
+and "Blur again" in salmon, and the curtain in the popout clears to a salmon
+outline. The phone has no key, so its button slides out a salmon eye instead.
+The wheel over the pill steps the column count.
 
 **Simulated.** Yab desktop: the pill in the header on each grid page, absent
 on Albums, Pools and a post, back after returning from a post. A 390 px frame:
