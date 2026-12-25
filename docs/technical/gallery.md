@@ -173,6 +173,9 @@ L-shaped drag without releasing, slight sideways drift and a diagonal.
 Smooth only the angle. At full zoom, 1 px and 0.25 px vertical steps should
 move a visible tick consistently opposite the pointer on every event, with
 no catch-up jump. Check both directions away from archive endpoints.
+Spring the handle on hover and release and slide the scale in horizontally.
+Never transition pointer height during capture. Check grabbing again mid-return,
+Escape, reduced motion and motion off against light and dark tiles.
 Calendar columns switches to the alternative three-strip picker. Check that
 horizontal motion alone preserves February 29 and year boundaries in both
 sort directions and that dragging right reverses the zoom.

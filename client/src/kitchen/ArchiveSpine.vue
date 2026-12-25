@@ -23,7 +23,7 @@ const selected = computed(() => drag.value?.date ?? (Number.isFinite(props.curre
 const ratio = computed(() => (selected.value - start) / span)
 const position = computed(() => drag.value && !props.columns
   ? drag.value.y + 'px'
-  : (props.ascending ? ratio.value : 1 - ratio.value) * 100 + '%')
+  : (25 + (props.ascending ? ratio.value : 1 - ratio.value) * 50) + 'dvh')
 const iso = (value: number) => new Date(value).toISOString().slice(0, 10)
 const title = computed(() => new Date(selected.value).toLocaleDateString('en-GB', {
   timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'
@@ -169,27 +169,29 @@ function key(e: KeyboardEvent) {
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
     @lostpointercapture="drag = undefined" @pointercancel="drag = undefined" @keydown.stop="key">
     <i class="handle" />
-    <div v-if="drag && !columns" class="ruler" aria-hidden="true">
-      <div v-for="tick in ticks" :key="tick.t" class="tick"
-        :class="{ annual: tick.annual, monthly: tick.monthly, major: tick.major }"
-        :style="{ top: tick.top, opacity: tick.alpha }">
-        <span :style="{ opacity: tick.label }">{{ tick.text }}</span>
+    <Transition name="spine">
+      <div v-if="drag && !columns" class="ruler" :style="{ '--position': position }" aria-hidden="true">
+        <div v-for="tick in ticks" :key="tick.t" class="tick"
+          :class="{ annual: tick.annual, monthly: tick.monthly, major: tick.major }"
+          :style="{ top: tick.top, opacity: tick.alpha }">
+          <span :style="{ opacity: tick.label }">{{ tick.text }}</span>
+        </div>
+        <strong class="cursor-date">{{ title }}</strong>
       </div>
-      <strong class="cursor-date">{{ title }}</strong>
-    </div>
-    <div v-else-if="drag" class="calendar" aria-hidden="true">
-      <strong>{{ title }}</strong>
-      <div class="scales">
-        <div v-for="strip in strips" :key="strip.name" class="strip"
-          :class="{ precise: strip.active }" :style="{ '--reveal': strip.visible }">
-          <div class="wheel">
-            <small>{{ strip.name }}</small>
-            <span v-for="tick in strip.rows" :key="tick.row" :class="{ chosen: !tick.row }">{{ tick.text }}</span>
+      <div v-else-if="drag" class="calendar" aria-hidden="true">
+        <strong>{{ title }}</strong>
+        <div class="scales">
+          <div v-for="strip in strips" :key="strip.name" class="strip"
+            :class="{ precise: strip.active }" :style="{ '--reveal': strip.visible }">
+            <div class="wheel">
+              <small>{{ strip.name }}</small>
+              <span v-for="tick in strip.rows" :key="tick.row" :class="{ chosen: !tick.row }">{{ tick.text }}</span>
+            </div>
           </div>
         </div>
+        <small>{{ drag.pull < 160 ? '← Finer' : 'Coarser →' }}</small>
       </div>
-      <small>{{ drag.pull < 160 ? '← Finer' : 'Coarser →' }}</small>
-    </div>
+    </Transition>
   </div>
 </template>
 
@@ -204,14 +206,16 @@ function key(e: KeyboardEvent) {
   touch-action: none;
   color: hsl(var(--neutral-light));
 }
-.rail.tracking { top: 0; height: 100dvh; }
+/* Only the released handle settles. The captured pointer owns both
+   vertical positions, including while the ruler springs in from the edge. */
+.rail:not(.active) .handle { transition: top var(--dur-spring) var(--ease-spring); }
 .handle {
   z-index: 1;
-  position: absolute;
+  position: fixed;
   right: 0;
   top: var(--position);
   transform: translateY(-50%);
-  width: 100%;
+  width: var(--size-l);
   height: calc(var(--size-l) * 1.5);
   display: grid;
   align-items: center;
@@ -224,13 +228,33 @@ function key(e: KeyboardEvent) {
   content: '';
   width: var(--space-2);
   height: var(--size-l);
+  transition: width var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring);
+  transform-origin: right center;
   background: var(--primary-gradient);
   border-radius: var(--radius-s) 0 0 var(--radius-s);
   box-shadow: var(--glass-edge), var(--shadow-float);
 }
-.active .handle::after, .rail:focus-visible .handle::after, .rail:has(.handle:hover) .handle::after { width: var(--space-5); }
+@media (hover: hover) {
+  .rail:not(.active) .handle:hover::after { width: var(--space-5); scale: 1 1.18; }
+}
+.rail:focus-visible .handle::after, .active .handle::after { width: var(--space-5); }
+.tracking .handle::after { width: var(--space-2); scale: 1 .75; }
+.active .handle { cursor: grabbing; }
+
+.spine-enter-active {
+  transition: opacity var(--dur-snap) var(--ease-out-soft),
+    translate var(--dur-spring) var(--ease-spring);
+}
+.spine-leave-active {
+  transition: opacity var(--dur-snap) var(--ease-out-soft),
+    translate var(--dur-glide) var(--ease-out-soft);
+}
+.spine-enter-from, .spine-leave-to {
+  opacity: 0;
+  translate: var(--space-7) 0;
+}
 .ruler {
-  position: absolute;
+  position: fixed;
   inset: 0 0 0 auto;
   width: calc(var(--space-7) * 2);
   font-size: var(--type-label);
@@ -240,9 +264,17 @@ function key(e: KeyboardEvent) {
 .ruler::before {
   content: '';
   position: absolute;
-  inset: 0;
-  background: linear-gradient(to left, hsl(var(--surface-sunken) / 96%) 55%, transparent);
-  mask-image: linear-gradient(transparent, black var(--space-6), black calc(100% - var(--space-6)), transparent);
+  /* Cover the edge through the spring’s small overshoot. */
+  inset: 0 calc(-1 * var(--space-1)) 0 auto;
+  width: min(74vw, calc(var(--space-7) * 6));
+  background: linear-gradient(to left,
+    hsl(var(--surface-sunken) / 94%),
+    hsl(var(--surface-sunken) / 85%) 15%,
+    hsl(var(--surface-sunken) / 59%) 32%,
+    hsl(var(--surface-sunken) / 28%) 52%,
+    hsl(var(--surface-sunken) / 7%) 76%,
+    hsl(var(--surface-sunken) / 0%));
+  mask-image: linear-gradient(transparent, black 12%, black 88%, transparent);
 }
 .tick {
   position: absolute;
@@ -287,7 +319,6 @@ function key(e: KeyboardEvent) {
   background: hsl(var(--primary-light));
 }
 .ruler .tick { padding-right: var(--space-2); }
-.active:has(.ruler) .handle::after { width: var(--space-2); }
 .calendar {
   position: absolute;
   top: 50%;
