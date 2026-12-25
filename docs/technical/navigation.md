@@ -239,14 +239,16 @@ cursor for the next step. Preserve the focal point.
 
 In automatic mode the wheel scrolls when information is below the picture.
 With side information, distinguish wheel bursts from trackpad scrolling.
-Ctrl or Cmd with the wheel zooms. In `pinchZoom.ts`, test small opening
-deltas and large whole-pixel steps separately.
+Ctrl or Cmd with the wheel zooms. The viewer and avatar cropper share
+`imageWheel.ts`. Check line/page units, legacy notches, near-integer macOS
+wheel steps and vertical openings of at least 16 px. Small identical steps
+35–650 ms apart can identify a slow wheel after the first event. A small
+opening followed by continuous motion stays a pan through acceleration.
+Horizontal motion pans. Modified zoom bypasses detection.
 
-On physical macOS hardware both mouse and trackpad worked. In Linux
-Helium, a slow wheel can still look like trackpad scrolling. The 40 px
-opening threshold catches larger steps without taking small trackpad
-scrolls away from the page. Synthetic 53 and 100 px steps zoomed while
-2–9 px steps scrolled. Retest both devices if changing burst detection.
+Retest slow wheels in Linux Helium and both devices on macOS. A fast
+vertical trackpad opening can resemble a wheel and an isolated small wheel
+step can resemble a pan. Synthetic events cannot verify hardware.
 
 The dial follows user zoom rather than post resets. Test near the stage
 edge and check that it fades after a gesture. In scoped Vue styles, check

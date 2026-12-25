@@ -4,6 +4,7 @@ import { useAuthStore, type AvatarCrop } from '@/stores/auth'
 import { devMode } from '@/modules/devMode'
 import { inspection, type Preview, type Mode } from '@/modules/nakata'
 import { tanakaRequest } from '@/modules/tanakaApi'
+import { createWheelDetector } from '@/modules/imageWheel'
 import { reduceMotion } from '@/modules/interfaceSettings'
 
 const props = defineProps<{
@@ -464,15 +465,20 @@ function onPointerUp(event: PointerEvent) {
   }
 }
 
+const isMouseWheel = createWheelDetector()
 function onWheel(event: WheelEvent) {
   if (!loaded.value || saving.value) return
   event.preventDefault()
-  if (event.currentTarget === stage.value && !event.ctrlKey) {
-    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
-      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? stage.value!.clientHeight : 1
-    panImage(-event.deltaX * unit, -event.deltaY * unit)
+  const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 33
+    : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? 100 : 1
+  const dy = event.deltaY * unit
+  if (event.currentTarget !== stage.value || event.ctrlKey || event.metaKey) {
+    setZoom(zoom.value * Math.exp(-dy * 0.0025))
+  } else if (isMouseWheel(event)) {
+    const step = Math.sign(dy) * Math.min(150, Math.max(50, Math.abs(dy)))
+    setZoom(zoom.value * Math.exp(-step * 0.0025))
   } else {
-    setZoom(zoom.value * Math.exp(-event.deltaY * 0.0025))
+    panImage(-event.deltaX * unit, -dy)
   }
   triggerAfLock()
 }
@@ -739,7 +745,7 @@ onBeforeUnmount(() => {
         }"
         tabindex="0"
         role="application"
-        aria-label="Drag or scroll to reposition, pinch to zoom, arrow keys to nudge"
+        aria-label="Drag or use two fingers to pan, pinch or use the mouse wheel to zoom, arrow keys to nudge"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"

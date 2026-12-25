@@ -401,8 +401,8 @@ Chromium and Playwright WebKit at 28, 36, 44 and 160 px.
 
 ## Avatar crop gestures
 
-Check at 2× with room to move in both axes. Drag or scroll over the image
-to pan. Pinch, Ctrl+wheel and scrolling over the zoom dial adjust scale.
+Check at 2× with room to move in both axes. Drag or use two-finger scroll
+to pan. Pinch, mouse wheel and scrolling over the zoom dial adjust scale.
 Two quick drags must preserve zoom. Only two nearby taps reset the crop.
 
 ## Saved avatar geometry

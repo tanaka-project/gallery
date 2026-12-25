@@ -1,3 +1,4 @@
+import { createWheelDetector } from '@/modules/imageWheel'
 import { controls } from '@/modules/controls'
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
@@ -15,23 +16,6 @@ interface Box { left: number; top: number; width: number; height: number }
 
 const minScale = 8
 export const notePan = { duration: 500, easing: 'ease-in-out' }
-
-// Telling a mouse wheel from a trackpad, on the first event of a burst. A
-// wheel scrolls in lines in Firefox and in multiples of 120 in the legacy
-// delta on most systems. Chromium on macOS accelerates the wheel and reports
-// fractional pixel deltas (4.000244…). Chromium on Linux reports whole pixels
-// that depend on the display scale and the wheel (53, 96, 100…), but a wheel
-// burst opens with one large step, while a trackpad gesture opens with a few
-// pixels. Trackpads also often carry a sideways component.
-const wheelOpening = 40
-function looksLikeMouseWheel(event: WheelEvent) {
-  if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return true
-  if (event.deltaX) return false
-  const legacy = (event as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY
-  if (legacy && Math.abs(legacy) % 120 === 0) return true
-  if (!Number.isInteger(event.deltaY)) return true
-  return Math.abs(event.deltaY) >= wheelOpening
-}
 
 // One wheel step zooms by a similar amount whatever the platform reports per
 // notch: about 1.4× for a 100px notch, at least 1.2× for a small accelerated
@@ -267,23 +251,18 @@ export function usePinchZoom(
   // Trackpad: pinch is ctrl+wheel; two-finger scroll pans once zoomed.
   // A mouse wheel zooms; scrolling down an unzoomed image still scrolls the page.
   //
-  // The device is decided on the first event of a burst and kept until the
-  // wheel rests for 200 ms, so one spin never mixes zooming and scrolling.
   // Where the stage is sticky (desktop) the page beside it never scrolls from
   // a mouse wheel over the stage; on the phone layout scrolling down an
   // unzoomed image still scrolls the page to the information below it.
-  let burst: { mouse: boolean; at: number } | undefined
+  const isMouseWheel = createWheelDetector()
   useEventListener(stage, 'wheel', (event: WheelEvent) => {
-    const now = performance.now()
-    if (!burst || now - burst.at > 200) burst = { mouse: looksLikeMouseWheel(event), at: now }
-    burst.at = now
     const sticky = Boolean(stage.value && getComputedStyle(stage.value).position === 'sticky')
     const mode = wheelMode()
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault()
-      if (!burst.mouse) directWheel()
+      directWheel()
       zoomAt({ x: event.clientX, y: event.clientY }, scale.value * Math.exp(-event.deltaY / 100))
-    } else if (burst.mouse && mode !== 'off' && (mode === 'on' || sticky || zoomed.value || event.deltaY < 0)) {
+    } else if (isMouseWheel(event) && mode !== 'off' && (mode === 'on' || sticky || zoomed.value || event.deltaY < 0)) {
       event.preventDefault()
       wheelZoom({ x: event.clientX, y: event.clientY }, wheelFactor(event))
     } else if (zoomed.value) {
