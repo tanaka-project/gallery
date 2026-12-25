@@ -11,7 +11,8 @@ interface Drag {
   id: number
   x: number
   y: number
-  pointerY: number
+  directionX: number
+  directionY: number
   date: number
   pull: number
   height: number
@@ -21,7 +22,7 @@ const drag = shallowRef<Drag>()
 const selected = computed(() => drag.value?.date ?? (Number.isFinite(props.current) ? props.current : today))
 const ratio = computed(() => (selected.value - start) / span)
 const position = computed(() => drag.value && !props.columns
-  ? drag.value.pointerY + 'px'
+  ? drag.value.y + 'px'
   : (props.ascending ? ratio.value : 1 - ratio.value) * 100 + '%')
 const iso = (value: number) => new Date(value).toISOString().slice(0, 10)
 const title = computed(() => new Date(selected.value).toLocaleDateString('en-GB', {
@@ -54,7 +55,7 @@ const ticks = computed(() => {
   const px = d.height / extent
   // Keep the selected instant at the physical pointer, even beyond the
   // resting rail. Clip the dates, never the pointer, at the archive ends.
-  const above = d.pointerY
+  const above = d.y
   const below = d.viewport - above
   const lower = Math.max(start, d.date - (props.ascending ? above : below) / px)
   const upper = Math.min(today, d.date + (props.ascending ? below : above) / px)
@@ -73,7 +74,7 @@ const ticks = computed(() => {
     const monthly = day === 1
     const major = monthly ? month % 3 === 0 : day % 5 === 0 && day <= 25
     const spacing = dayMs * px * (annual ? 365 : monthly ? 28 : 1)
-    const y = d.pointerY + (t - d.date) * px * (props.ascending ? 1 : -1)
+    const y = d.y + (t - d.date) * px * (props.ascending ? 1 : -1)
     const text = annual ? year : monthly ? monthName.format(date) : day
     const alpha = annual ? 1 : fade(spacing, 3)
     // Keep sparse reference labels until adjacent dates have room.
@@ -110,7 +111,7 @@ function grab(e: PointerEvent) {
   const rail = e.currentTarget as HTMLElement
   rail.setPointerCapture(e.pointerId)
   drag.value = {
-    id: e.pointerId, x: e.clientX, y: e.clientY, pointerY: e.clientY,
+    id: e.pointerId, x: e.clientX, y: e.clientY, directionX: 0, directionY: 0,
     date: selected.value, pull: 0, height: rail.clientHeight, viewport: window.innerHeight
   }
 }
@@ -128,19 +129,24 @@ function move(e: PointerEvent) {
   if (!d || d.id !== e.pointerId) return
   const dx = d.x - e.clientX
   const dy = e.clientY - d.y
-  // Estimate direction over a few pixels, not individual rounded events.
-  // Leave x/y at the last sample while the hairline follows every event.
-  if (Math.hypot(dx, dy) < 4) {
-    drag.value = { ...d, pointerY: e.clientY }
-    return
-  }
-  const pull = Math.min(props.columns ? 160 : 192, Math.max(0, d.pull + dx * weight(dx, dy)))
+  // Smooth the angle, never the displacement. Include every subpixel
+  // immediately so the calendar and hairline advance in the same frame.
+  const length = Math.hypot(dx, dy)
+  if (!length) return
+  // A clean right-angle turn starts a new stroke without a sticky first step.
+  const turn = (dx === 0 && d.directionX > d.directionY) || (dy === 0 && d.directionY > d.directionX)
+  const memory = turn ? 0 : Math.exp(-length / 4)
+  const directionX = memory * d.directionX + (1 - memory) * Math.abs(dx) / length
+  const directionY = memory * d.directionY + (1 - memory) * Math.abs(dy) / length
+  const zoomWeight = weight(directionX, directionY)
+  const timeWeight = weight(directionY, directionX)
+  const pull = Math.min(props.columns ? 160 : 192, Math.max(0, d.pull + dx * zoomWeight))
   const extent = extentAt((pull + d.pull) / 2)
   // At overview speed the pointer travels across the archive. Zooming in
   // adds a small counter-scroll so ticks travel underneath the pointer.
   const gain = props.columns ? 1 : 1 + 0.35 * (1 - extent / span)
-  const delta = dy * weight(dy, dx) * gain * extent / d.height * (props.ascending ? 1 : -1)
-  drag.value = { ...d, pull, x: e.clientX, y: e.clientY, pointerY: e.clientY, date: clamp(d.date + delta) }
+  const delta = dy * timeWeight * gain * extent / d.height * (props.ascending ? 1 : -1)
+  drag.value = { ...d, pull, x: e.clientX, y: e.clientY, directionX, directionY, date: clamp(d.date + delta) }
 }
 function release(e: PointerEvent) {
   if (drag.value?.id !== e.pointerId) return

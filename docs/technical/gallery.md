@@ -170,6 +170,9 @@ During capture the ruler spans the viewport. Keep the hairline at pointer
 height even outside the resting rail, moving the ticks beneath it at zoom.
 Within 25 degrees of either axis, only time or only zoom changes. Test an
 L-shaped drag without releasing, slight sideways drift and a diagonal.
+Smooth only the angle. At full zoom, 1 px and 0.25 px vertical steps should
+move a visible tick consistently opposite the pointer on every event, with
+no catch-up jump. Check both directions away from archive endpoints.
 Calendar columns switches to the alternative three-strip picker. Check that
 horizontal motion alone preserves February 29 and year boundaries in both
 sort directions and that dragging right reverses the zoom.
