@@ -1103,7 +1103,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
           <div
             class="tag-input on-light"
             :class="{ 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip, 'tag-input-dock': inputTarget }"
-            data-near
+            data-near=".search-submit"
             :style="preview ? undefined : 'view-transition-name: sp-field'"
           >
             <button
@@ -1639,7 +1639,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   /* The glow grows with the pointer's approach (--near, set by the
      spotlight) up to most of its hover strength. */
   --aim: var(--near, 0);
-  transition: --aim var(--dur-snap) var(--ease-out-soft), outline-color var(--dur-snap);
+  transition: --aim var(--dur-glide) ease-out, outline-color var(--dur-snap);
 }
 @media (hover: hover) {
   .tag-input:has(> .search-submit:hover) { --aim: 1; }
