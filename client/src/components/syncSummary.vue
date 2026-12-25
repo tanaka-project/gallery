@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { offlineStatus, syncIssues, type SyncState } from '@/modules/offlineStatus'
 import { dismissFailed, flushOutbox } from '@/modules/outbox'
 import { requestUnlock } from '@/modules/vault'
-import { applyUpdate, formatBytes } from '@/modules/updates'
+import { applyUpdate, formatBytes, updateReleases } from '@/modules/updates'
 import { syncHeadline } from '@/modules/syncText'
 import { announce } from '@/modules/shortcuts'
 
@@ -53,7 +53,7 @@ const rows = computed<Row[]>(() => {
         }
         case 'update': return {
           state, title,
-          text: 'A new episode of Tanaka is ready! You can reload without losing pending changes.',
+          text: 'Tanaka v' + updateReleases.value[0].version + ' is ready! You can reload without losing pending changes.',
           action: { label: 'Reload', run: applyUpdate }
         }
         default: return { state, title, text: '' }

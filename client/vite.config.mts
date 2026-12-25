@@ -15,6 +15,14 @@ const changelogPath = fileURLToPath(new URL('../CHANGELOG.md', import.meta.url))
 const VIRTUAL_CHANGELOG_ID = 'virtual:changelog'
 const RESOLVED_CHANGELOG_ID = '\0' + VIRTUAL_CHANGELOG_ID
 
+function clientChangelog() {
+  const { latestVersion, releases } = loadChangelog(changelogPath)
+  return {
+    latestVersion,
+    releases: releases.map(({ version, date, note, sections }) => ({ version, date, note, sections })),
+  }
+}
+
 function changelogPlugin(): Plugin {
   return {
     name: 'tanaka-changelog',
@@ -23,15 +31,9 @@ function changelogPlugin(): Plugin {
     },
     load(id) {
       if (id !== RESOLVED_CHANGELOG_ID) return
-      const data = loadChangelog(changelogPath)
-      const releases = data.releases.map(({ version, date, note, sections }) => ({
-        version,
-        date,
-        note,
-        sections,
-      }))
+      const { latestVersion, releases } = clientChangelog()
       return [
-        `export const currentVersion = ${JSON.stringify(data.latestVersion)};`,
+        `export const currentVersion = ${JSON.stringify(latestVersion)};`,
         `export const releases = ${JSON.stringify(releases)};`,
       ].join('\n')
     },
@@ -141,7 +143,7 @@ export default defineConfig(({ command }) => {
             this.emitFile({
               type: 'asset',
               fileName: 'service-worker.js',
-              source: `const BUILD_ID = ${JSON.stringify(version)};\nconst SHELL_FILES = ${JSON.stringify(files)};\n${worker}`
+              source: `const RELEASES = ${JSON.stringify(clientChangelog().releases)};\nconst BUILD_ID = ${JSON.stringify(version)};\nconst SHELL_FILES = ${JSON.stringify(files)};\n${worker}`
             })
           }
         }

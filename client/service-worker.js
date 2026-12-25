@@ -1,4 +1,4 @@
-// BUILD_ID and SHELL_FILES are injected above this file by the tanaka-offline-shell
+// RELEASES, BUILD_ID and SHELL_FILES are injected above this file by the tanaka-offline-shell
 // plugin in vite.config.mts. Everything here runs in the worker; keep it plain JavaScript.
 
 const shellCache = 'tanaka-shell-' + BUILD_ID
@@ -29,6 +29,9 @@ self.addEventListener('install', (event) => {
 // A new worker waits until the page asks for it, so an open session is never
 // swapped under the user (see src/modules/updates.ts).
 self.addEventListener('message', (event) => {
+  if (event.data === 'get-releases') {
+    event.source?.postMessage({ type: 'worker-releases', releases: RELEASES })
+  }
   // A deep link may load the editor before the first worker takes control.
   if (event.data === 'cache-shortcut-editor') {
     event.waitUntil(caches.open(shellCache).then(cache => cache.addAll(editorFiles)))

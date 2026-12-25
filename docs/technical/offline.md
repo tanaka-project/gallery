@@ -50,6 +50,15 @@ the first user's writes.
 
 ## Worker and media
 
+Navigation is network-first, so the page can already run the waiting worker’s
+release. Compare the bundled version with the changelog sent by that worker.
+When they match, let the worker activate normally after tabs close. This also
+means same-version rebuilds don't prompt. With two differently versioned builds,
+keep the first tab open through the update, go offline after installation and
+check that Changelog shows the waiting release and labels the running version.
+A fresh online navigation to the new version should show no update prompt.
+Ignore replies from superseded workers.
+
 Use `npm run build` then `npm run preview` on localhost. The dev worker
 omits the app shell. Open once online under worker control, reload offline,
 then reconnect. Test a new build with an already installed app. A resumed

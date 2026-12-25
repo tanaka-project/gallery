@@ -6,8 +6,11 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { currentVersion, releases } from 'virtual:changelog'
+import { computed } from 'vue'
+import { updateReleases } from '@/modules/updates'
+import { currentVersion, releases as bundledReleases } from 'virtual:changelog'
 
+const releases = computed(() => updateReleases.value.length ? updateReleases.value : bundledReleases)
 const repository = 'https://github.com/tanaka-project/gallery'
 const dateFormatter = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
@@ -30,7 +33,7 @@ function formatDate(isoDate: string) {
         <h1 class="page-title grad-type">Changelog</h1>
         <div class="changelog-meta">
           <BetaBadge />
-          <span class="changelog-current">v{{ currentVersion }}</span>
+          <span class="changelog-current">{{ updateReleases.length ? 'Running ' : '' }}v{{ currentVersion }}</span>
           <span class="changelog-sep" aria-hidden="true">·</span>
           <a :href="repository + '/releases'" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
         </div>

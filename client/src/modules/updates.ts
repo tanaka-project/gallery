@@ -1,3 +1,5 @@
+import { shallowRef } from 'vue'
+import { currentVersion, type ChangelogRelease } from 'virtual:changelog'
 import { offlineStatus } from '@/modules/offlineStatus'
 
 // A new build waits until the user asks for it. Reloading under an open
@@ -5,9 +7,11 @@ import { offlineStatus } from '@/modules/offlineStatus'
 
 let registration: ServiceWorkerRegistration | undefined
 let applying = false
+export const updateReleases = shallowRef<readonly ChangelogRelease[]>([])
 
 export function applyUpdate() {
-  if (!registration?.waiting) return
+  // Another tab may already have activated the update.
+  if (!registration?.waiting) return window.location.reload()
   applying = true
   registration.waiting.postMessage('skip-waiting')
 }
@@ -20,16 +24,29 @@ export function connectServiceWorker() {
   })
   navigator.serviceWorker.register('/service-worker.js').then((reg) => {
     registration = reg
+    // Network-first navigation can load the new app before its worker
+    // activates. Let a matching worker take over naturally when tabs close.
+    navigator.serviceWorker.addEventListener('message', ({ source, data }) => {
+      if (source !== reg.waiting || data?.type !== 'worker-releases') return
+      const releases: ChangelogRelease[] = data.releases
+      if (!releases?.[0]?.version) return
+      offlineStatus.updateReady = releases[0].version !== currentVersion
+      updateReleases.value = offlineStatus.updateReady ? releases : []
+    })
     const report = () => {
-      if (reg.waiting && navigator.serviceWorker.controller) offlineStatus.updateReady = true
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        reg.waiting.postMessage('get-releases')
+      }
     }
-    report()
-    reg.addEventListener('updatefound', () => {
+    const watchInstall = () => {
       const worker = reg.installing
       worker?.addEventListener('statechange', () => {
         if (worker.state === 'installed') report()
       })
-    })
+    }
+    reg.addEventListener('updatefound', watchInstall)
+    watchInstall()
+    report()
     // An installed PWA is resumed from the background without navigating, and
     // the browser only checks for a new worker on navigation. Check on return
     // to the foreground, on reconnect and hourly while the app stays open.
