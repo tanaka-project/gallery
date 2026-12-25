@@ -2,6 +2,19 @@
 
 All notable changes to Tanaka are documented here.
 
+## [0.8.0] - 2026-12-25
+
+> Tanaka put up curtains! Now she can peek through them responsibly.
+
+### Improved
+- Mobile search keeps rating filters within reach while you browse tags.
+- The Filters button on mobile shows how many other filters are active.
+- Typing in mobile search takes you back to tag suggestions.
+
+### Changed
+- Drag the curtain over the ratings you want to blur, from Explicit alone to all four ratings.
+- You can now adjust thumbnail blur in Preferences as well as in the gallery.
+
 ## [0.7.0] - 2026-12-25
 
 > Tanaka started a diary! You can read it, but no peeking at tomorrow's page.
