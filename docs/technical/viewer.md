@@ -199,10 +199,12 @@ on undecided horizontal `touchmove` events, or iOS Safari cancels native
 not churn `.stage-track` during Safari's deceleration.
 
 **Installed iOS, stacked layout.** A portrait swipe was reported to move
-for a frame and return, unlike in a Safari tab. Keep native horizontal overflow
-and inertia, with CSS snapping disabled in this layout. Wait for scrollend
-or 140 ms of quiet after release to glide to the nearest slide. Never
-commit a passing slide during the drag. After a half-slide drag or
+for a few pixels and stall even without snapping, unlike in a Safari tab.
+Keep native snapping and skip the offscreen info fade. If the track stays
+within 40 px of its origin and stops moving for 32 ms while the finger
+gets at least 32 px ahead, follow the remaining drag via scrollLeft and
+glide on release. Check direction reversals, a second finger and interrupted
+drags. If no recovery ran, after a half-slide drag or
 fast flick, check again two frames after touchend. Only step if still
 aligned on the original slide. Check on a physical iPhone that native
 momentum never double-steps, short drags cancel, and the first slide still
