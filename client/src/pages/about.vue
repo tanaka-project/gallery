@@ -17,14 +17,18 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
 <template>
   <div class="about-shell">
     <article class="page">
-      <header class="page-header">
-        <div class="about-brand">
-          <img class="about-logo" src="@/assets/logo.svg" alt="">
-          <BetaBadge />
-          <RouterLink class="about-version" :to="{ name: 'changelog' }">v{{ currentVersion }}</RouterLink>
+      <header class="page-header about-header">
+        <img class="about-logo" src="@/assets/logo.svg" alt="">
+        <div class="about-intro">
+          <h1 class="page-title grad-type">Tanaka is Tanaka!</h1>
+          <p class="page-subtitle">Tanaka knows this because it says so on her shirt.</p>
+          <div class="about-release">
+            <BetaBadge />
+            <span class="about-version">v{{ currentVersion }}</span>
+            <span class="about-sep" aria-hidden="true">·</span>
+            <RouterLink :to="{ name: 'changelog' }">Changelog</RouterLink>
+          </div>
         </div>
-        <h1 class="page-title grad-type">Tanaka is Tanaka!</h1>
-        <p class="page-subtitle">Tanaka knows this because it says so on her shirt.</p>
       </header>
       <p>Browse imageboards, save favorites and bring pictures from different boards together in one album. The pictures
         belong to their artists. Tanaka just helps you find them again.</p>
@@ -75,19 +79,22 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
       <p>
         <strong>Sharing.</strong> Album members can see your name, avatar and contributions.
         Anyone with a public album link can see its contents.
-        Tanaka stores link previews you create. If you publish one, chat apps can keep a copy of the title and pictures after you revoke the link.
+        Tanaka stores link previews you create. If you publish one, chat apps can keep a copy of the title and pictures
+        after you revoke the link.
         Webhooks can send activity to destinations configured by you or an album owner.
       </p>
       <p>
         <strong>Your data.</strong> You can <RouterLink :to="settingsLink('account')">export or delete your account
         </RouterLink>
-        in Account &amp; security. Deletion can’t recall messages already sent, clear every device’s cache or revoke keys
+        in Account &amp; security. Deletion can’t recall messages already sent, clear every device’s cache or revoke
+        keys
         at a board.
       </p>
 
       <h2 class="section-title">About the slop</h2>
       <p>
-        Tanaka began as a hobby project before AI took over her world, then spent a long time buried in the snow — hungry,
+        Tanaka began as a hobby project before AI took over her world, then spent a long time buried in the snow —
+        hungry,
         but thankfully indestructible. Reviving and finishing her only happened with heavy help from
         coding agents. The design, features, hand-crafted icons and easter eggs are still human work,
         not a one-shot prompt, but agent-written code has its own quirks and blind spots.
@@ -106,7 +113,7 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
   min-height: calc(100svh - var(--header-bottom) - var(--safe-bottom));
 }
 
-.about-shell > .page {
+.about-shell>.page {
   align-self: start;
 }
 
@@ -116,22 +123,63 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
   }
 }
 
-.about-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-block-end: var(--space-2);
+.about-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
 }
 
 .about-logo {
-  width: 3rem;
-  height: 3rem;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-block-start: var(--space-1);
+}
+
+.about-intro {
+  display: grid;
+  min-width: 0;
+}
+
+.page-subtitle,
+.about-release {
+  padding-inline-start: var(--space-1);
+}
+
+.about-release {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+  font-size: var(--type-meta);
+  font-weight: 600;
+}
+
+.about-version,
+.about-sep {
+  color: hsl(var(--text-muted));
 }
 
 .about-version {
-  font-size: var(--type-meta);
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.about-sep {
+  user-select: none;
+}
+
+@media (max-width: 520px) {
+  .about-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .about-logo {
+    width: 3rem;
+    height: 3rem;
+    margin-block-start: 0;
+  }
 }
 
 article>p {

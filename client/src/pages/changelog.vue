@@ -26,17 +26,14 @@ function formatDate(isoDate: string) {
   <div class="changelog-shell">
     <article class="page">
       <header class="page-header">
-        <div class="changelog-brand">
-          <RouterLink class="changelog-back" :to="{ name: 'about' }">About Tanaka</RouterLink>
-          <span class="changelog-sep" aria-hidden="true">·</span>
-          <span class="changelog-current">v{{ currentVersion }}</span>
-          <BetaBadge />
-        </div>
+        <BackButton :to="{ name: 'about' }" label="About" />
         <h1 class="page-title grad-type">Changelog</h1>
-        <p class="changelog-meta">
-          Also published on
-          <a :href="repository + '/releases'" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.
-        </p>
+        <div class="changelog-meta">
+          <BetaBadge />
+          <span class="changelog-current">v{{ currentVersion }}</span>
+          <span class="changelog-sep" aria-hidden="true">·</span>
+          <a :href="repository + '/releases'" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        </div>
       </header>
 
       <div class="release-list">
@@ -44,7 +41,7 @@ function formatDate(isoDate: string) {
           v-for="release in releases"
           :id="'v' + release.version"
           :key="release.version"
-          class="release"
+          class="card release"
           :aria-labelledby="'release-title-' + release.version"
         >
           <header class="release-header">
@@ -55,7 +52,6 @@ function formatDate(isoDate: string) {
               <time class="release-date" :datetime="release.date">{{ formatDate(release.date) }}</time>
               <span class="changelog-sep" aria-hidden="true">·</span>
               <a
-                class="release-github"
                 :href="`${repository}/releases/tag/v${release.version}`"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -101,12 +97,13 @@ function formatDate(isoDate: string) {
   }
 }
 
-.changelog-brand {
+.changelog-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin-block-end: var(--space-2);
+  margin-block-start: var(--space-1);
+  color: hsl(var(--text-muted));
   font-size: var(--type-meta);
   font-weight: 600;
 }
@@ -117,29 +114,18 @@ function formatDate(isoDate: string) {
 }
 
 .changelog-current {
-  color: hsl(var(--text-muted));
   font-variant-numeric: tabular-nums;
-}
-
-.changelog-meta {
-  margin: var(--space-2) 0 0;
-  color: hsl(var(--text-muted));
-  font-size: var(--type-meta);
-  font-weight: 600;
 }
 
 .release-list {
   display: grid;
   gap: var(--space-5);
-  margin-block-start: var(--space-5);
 }
 
 .release {
   display: grid;
   gap: var(--space-4);
   padding: var(--space-5);
-  border-radius: var(--radius-m);
-  background: var(--surface);
   scroll-margin-top: calc(var(--header-bottom) + var(--space-4));
 }
 
@@ -184,13 +170,10 @@ function formatDate(isoDate: string) {
 
 .release-note {
   margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-s);
-  border-inline-start: 3px solid hsl(var(--primary-light));
-  background: var(--fill-track);
-  color: hsl(var(--neutral-light));
+  color: hsl(var(--text-muted));
   font-size: var(--type-body);
   line-height: 1.6;
+  text-wrap: pretty;
 }
 
 .release-note > p {
@@ -209,7 +192,7 @@ function formatDate(isoDate: string) {
 
 .release-section-title {
   margin: 0;
-  color: hsl(var(--text-muted));
+  color: hsl(var(--neutral-light));
   font-size: var(--type-heading);
   font-weight: 700;
   line-height: 1.3;
