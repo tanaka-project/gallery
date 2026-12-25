@@ -621,6 +621,18 @@ interface Swipe {
 }
 let swipe: Swipe | undefined
 let retryFrame = 0
+// Keep native scrolling and inertia, but align only after the finger and
+// momentum have both stopped in the installed iOS stacked viewer.
+const installedIOS = Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
+const freeTrack = computed(() => installedIOS && (mobile?.value || infoSide.value === 'below'))
+let holdingTrack = false
+
+function releaseTrack() {
+  if (!holdingTrack) return
+  holdingTrack = false
+  // A paused drag may have already exhausted the scroll debounce.
+  if (trackDisplaced()) scheduleSettle()
+}
 
 // Installed iOS can return to the original slide immediately. Leave native
 // momentum alone and only recover a horizontal swipe that went nowhere.
@@ -663,10 +675,9 @@ function startSwipe(event: TouchEvent) {
   }
   const sideBySide = Boolean(!mobile?.value && infoSide.value !== 'below')
   const target = event.target instanceof Element ? event.target : undefined
-  const installed = (navigator as Navigator & { standalone?: boolean }).standalone
+  holdingTrack = Boolean(freeTrack.value && hasTrack.value && target?.closest('.stage-track'))
   swipe = {
-    startIndex: installed && !sideBySide && hasTrack.value && !trackDisplaced() &&
-      target?.closest('.stage-track') ? activeIndex.value : undefined,
+    startIndex: holdingTrack && !trackDisplaced() ? activeIndex.value : undefined,
     startedAt: event.timeStamp,
     x: finger.clientX,
     y: finger.clientY,
@@ -695,7 +706,7 @@ function moveSwipe(event: TouchEvent) {
     swipe.mode = swipe.canPull && dy > 0 && dy >= Math.abs(dx) ? 'pull' : 'other'
   }
   if (swipe.mode === 'other' || !swipe.canPull) return
-  if (!swipe.mode && !(dy > 0 && dy > Math.abs(dx))) return
+  if (!swipe.mode && (holdingTrack || !(dy > 0 && dy > Math.abs(dx)))) return
   if (event.cancelable) event.preventDefault()
   if (!swipe.mode) return
   const elapsed = event.timeStamp - swipe.last.time
@@ -708,6 +719,7 @@ function endSwipe(event: TouchEvent) {
   const finger = event.changedTouches[0]
   const current = swipe
   if (event.touches.length) return
+  releaseTrack()
   swipe = undefined
   if (!finger || !current) return
   if (current.mode === 'pull') {
@@ -733,6 +745,7 @@ function endSwipe(event: TouchEvent) {
   else if (x > 0) void back()
 }
 function cancelSwipe() {
+  releaseTrack()
   swipe = undefined
   if (!leaving) pull.value = undefined
 }
@@ -990,18 +1003,29 @@ function glideTrack(targetIndex: number, duration = 260) {
     el.classList.remove('is-gliding')
     stage.value?.classList.remove('is-sliding')
     pendingTarget = undefined
-    void commitIndex(targetIndex)
+    if (targetIndex === activeIndex.value) clearInfoFade()
+    else void commitIndex(targetIndex)
   }
   glideFrame = requestAnimationFrame(step)
+}
+
+function scheduleSettle() {
+  clearTimeout(scrollFallbackTimer)
+  scrollFallbackTimer = setTimeout(settleTrack, 140)
 }
 
 function settleTrack() {
   clearTimeout(scrollFallbackTimer)
   const el = track.value
   if (!el || !hasTrack.value || glideFrame) return
+  if (holdingTrack || trackLocked.value) return
+  const settled = nearestIndex()
+  if (freeTrack.value && Math.abs(el.scrollLeft - slideOffset(settled)) >= 1) {
+    glideTrack(settled, 180)
+    return
+  }
   pendingTarget = undefined
   stage.value?.classList.remove('is-sliding')
-  const settled = nearestIndex()
   viewIndex.value = settled
   if (settled !== activeIndex.value && settled !== lastCommittedIndex) void commitIndex(settled)
   else if (performance.now() >= fadingInUntil) clearInfoFade()
@@ -1028,16 +1052,13 @@ function onTrackScroll() {
       // Commit as soon as the slide visually lands instead of waiting for
       // Safari's long sub-pixel scrollend deceleration tail, while skipping
       // high-speed passes during multi-post flicks.
-      if (nearest !== activeIndex.value && nearest !== lastCommittedIndex &&
+      if (!freeTrack.value && nearest !== activeIndex.value && nearest !== lastCommittedIndex &&
           speed < 6 && Math.abs(left - slideOffset(nearest)) <= 16) {
         void commitIndex(nearest)
       }
     })
   }
-  if (!supportsScrollEnd) {
-    clearTimeout(scrollFallbackTimer)
-    scrollFallbackTimer = setTimeout(settleTrack, 140)
-  }
+  if (!supportsScrollEnd || freeTrack.value) scheduleSettle()
 }
 
 useEventListener(track, 'scroll', onTrackScroll, { passive: true })
@@ -1533,7 +1554,7 @@ useShortcuts({
         <div
           ref="track"
           class="stage-track"
-          :class="{ 'is-locked': trackLocked }"
+          :class="{ 'is-locked': trackLocked, 'is-free': freeTrack }"
         >
           <div
             v-for="slot in trackSlots"
@@ -1838,6 +1859,7 @@ useShortcuts({
   overflow-x: hidden;
   scroll-snap-type: none;
 }
+.stage-track.is-free,
 .stage-track.is-gliding {
   scroll-snap-type: none;
 }
