@@ -611,71 +611,13 @@ interface Swipe {
   x: number
   y: number
   canPull: boolean
-  startIndex?: number
-  startedAt: number
   /** Started on a control or a video, whose own drags are not ours. */
   onControl: boolean
-  mode?: 'pull' | 'other' | 'recover'
-  stalled?: { left: number; time: number }
-  motion?: { x: number; time: number; velocity: number }
+  mode?: 'pull' | 'other'
   last: { y: number; time: number }
   speed: number
 }
 let swipe: Swipe | undefined
-let retryFrame = 0
-const installed = Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
-const stackedPWA = computed(() => installed && (mobile?.value || infoSide.value === 'below'))
-
-// Let native scrolling lead. Recover only if the finger keeps travelling
-// while the strip stays near its starting position for multiple frames.
-function followStalledSwipe(current: Swipe, dx: number, dy: number, event: TouchEvent) {
-  const el = track.value
-  const index = current.startIndex
-  if (!el || index === undefined || current.onControl || trackLocked.value ||
-      current.mode === 'pull' || activeIndex.value !== index) return false
-  const origin = slideOffset(index)
-  const time = event.timeStamp
-  if (current.mode !== 'recover') {
-    if (Math.abs(dx) < 24 || Math.abs(dx) < Math.abs(dy) * 1.8 ||
-        Math.abs(el.scrollLeft - origin) > 40 || origin - dx < 0 ||
-        origin - dx > el.scrollWidth - el.clientWidth) {
-      current.stalled = undefined
-      return false
-    }
-    const sample = current.stalled
-    if (!sample || Math.abs(el.scrollLeft - sample.left) > 1) {
-      current.stalled = { left: el.scrollLeft, time }
-      return false
-    }
-    if (time - sample.time < 32 || Math.abs(origin - dx - el.scrollLeft) < 32) return false
-    current.mode = 'recover'
-    el.classList.add('is-recovering')
-  }
-  if (event.cancelable) event.preventDefault()
-  const last = current.motion
-  const velocity = last && time > last.time ? (last.x - dx) / (time - last.time) : 0
-  current.motion = { x: dx, time, velocity }
-  el.scrollLeft = origin - dx
-  return true
-}
-
-function cancelRecovery() {
-  if (swipe?.mode !== 'recover') return
-  track.value?.classList.remove('is-recovering')
-  alignTrack(activeIndex.value)
-}
-
-// Installed iOS can return to the original slide immediately. Leave native
-// momentum alone and only recover a horizontal swipe that went nowhere.
-function retryStalledSwipe(index: number, step: 1 | -1) {
-  retryFrame = requestAnimationFrame(() => {
-    retryFrame = requestAnimationFrame(() => {
-      if (trackLocked.value || glideFrame || pendingTarget !== undefined ||
-          activeIndex.value !== index || trackDisplaced() || !canStep(step)) return
-      void neighbour(step)
-    })
-  })
-}
 const pull = ref<{ x: number; y: number; progress: number }>()
 const pullStyle = computed(() => {
   const value = pull.value
@@ -695,8 +637,6 @@ let leaveTimer: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => clearTimeout(leaveTimer))
 
 function startSwipe(event: TouchEvent) {
-  cancelAnimationFrame(retryFrame)
-  cancelRecovery()
   stopGlide()
   pendingTarget = undefined
   const finger = event.touches[0]
@@ -708,9 +648,6 @@ function startSwipe(event: TouchEvent) {
   const sideBySide = Boolean(!mobile?.value && infoSide.value !== 'below')
   const target = event.target instanceof Element ? event.target : undefined
   swipe = {
-    startIndex: stackedPWA.value && hasTrack.value && !trackDisplaced() &&
-      target?.closest('.stage-track') ? activeIndex.value : undefined,
-    startedAt: event.timeStamp,
     x: finger.clientX,
     y: finger.clientY,
     onControl: Boolean(target?.closest('button, a, input, select, textarea, [role=slider]')),
@@ -725,14 +662,12 @@ function moveSwipe(event: TouchEvent) {
   const finger = event.touches[0]
   if (!swipe || !finger) return
   if (event.touches.length > 1 || zoomed.value) {
-    cancelRecovery()
     swipe = undefined
     pull.value = undefined
     return
   }
   const dx = finger.clientX - swipe.x
   const dy = finger.clientY - swipe.y
-  if (followStalledSwipe(swipe, dx, dy, event)) return
   // Decided after a few pixels; only block native scrolling while undecided
   // when moving clearly downward, or iOS Safari cancels horizontal track
   // swipes on the first touchmove (especially in sticky landscape layout).
@@ -740,7 +675,7 @@ function moveSwipe(event: TouchEvent) {
     swipe.mode = swipe.canPull && dy > 0 && dy >= Math.abs(dx) ? 'pull' : 'other'
   }
   if (swipe.mode === 'other' || !swipe.canPull) return
-  if (!swipe.mode && (stackedPWA.value || !(dy > 0 && dy > Math.abs(dx)))) return
+  if (!swipe.mode && !(dy > 0 && dy > Math.abs(dx))) return
   if (event.cancelable) event.preventDefault()
   if (!swipe.mode) return
   const elapsed = event.timeStamp - swipe.last.time
@@ -754,17 +689,6 @@ function endSwipe(event: TouchEvent) {
   const current = swipe
   if (event.touches.length) return
   swipe = undefined
-  if (current?.mode === 'recover') {
-    const last = current.motion
-    const velocity = last && event.timeStamp - last.time < 80 ? last.velocity : 0
-    const stride = trackStride()
-    const projected = (track.value?.scrollLeft ?? 0) + Math.max(-stride, Math.min(stride, velocity * 160))
-    const target = Math.max(0, Math.min(listItems.value.length - 1, Math.round(projected / stride)))
-    glideTrack(target)
-    track.value?.classList.remove('is-recovering')
-    if (target === activeIndex.value) clearInfoFade()
-    return
-  }
   if (!finger || !current) return
   if (current.mode === 'pull') {
     const y = finger.clientY - current.y
@@ -776,20 +700,17 @@ function endSwipe(event: TouchEvent) {
   const x = finger.clientX - current.x
   const y = Math.abs(finger.clientY - current.y)
   if (Math.abs(x) <= 80 || Math.abs(x) <= y * 1.8 || current.onControl) return
-  const step = x < 0 ? 1 : -1
+  // With the native scroll-snap track active, horizontal stepping is handled by
+  // the browser; only a swipe right at the very first post still goes back.
   if (hasTrack.value) {
     if (activeIndex.value === 0 && x > 0 && (track.value?.scrollLeft ?? 0) <= 1) void back()
-    else if (current.startIndex !== undefined && current.startIndex === activeIndex.value &&
-        (Math.abs(x) >= trackStride() / 2 || Math.abs(x) > (event.timeStamp - current.startedAt) * 0.5)) {
-      retryStalledSwipe(current.startIndex, step)
-    }
     return
   }
+  const step = x < 0 ? 1 : -1
   if (swipeNavigation.value && canStep(step)) void neighbour(step)
   else if (x > 0) void back()
 }
 function cancelSwipe() {
-  cancelRecovery()
   swipe = undefined
   if (!leaving) pull.value = undefined
 }
@@ -967,8 +888,9 @@ const supportsScrollEnd = typeof HTMLElement !== 'undefined' && 'onscrollend' in
 // post leaves centre (never to blank 0), then ease it back to 1 once the new
 // post commits. Keyboard/button glides skip this so rapid stepping stays calm.
 const infoDimFloor = 0.38
+const installed = Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
 function updateInfoFade(left: number) {
-  if (stackedPWA.value) return
+  if (installed && (mobile?.value || infoSide.value === 'below')) return
   const panel = info.value
   if (!panel || !hasTrack.value || activeIndex.value < 0) return
   const stride = trackStride()
@@ -1054,7 +976,6 @@ function glideTrack(targetIndex: number, duration = 260) {
 }
 
 function settleTrack() {
-  if (swipe?.mode === 'recover') return
   clearTimeout(scrollFallbackTimer)
   const el = track.value
   if (!el || !hasTrack.value || glideFrame) return
@@ -1087,7 +1008,7 @@ function onTrackScroll() {
       // Commit as soon as the slide visually lands instead of waiting for
       // Safari's long sub-pixel scrollend deceleration tail, while skipping
       // high-speed passes during multi-post flicks.
-      if (swipe?.mode !== 'recover' && nearest !== activeIndex.value && nearest !== lastCommittedIndex &&
+      if (nearest !== activeIndex.value && nearest !== lastCommittedIndex &&
           speed < 6 && Math.abs(left - slideOffset(nearest)) <= 16) {
         void commitIndex(nearest)
       }
@@ -1240,7 +1161,6 @@ watch(trackLocked, (locked) => {
 onBeforeUnmount(() => {
   cancelWait?.()
   stopGlide()
-  cancelAnimationFrame(retryFrame)
   cancelAnimationFrame(scrollFrame)
   clearTimeout(scrollFallbackTimer)
   clearTimeout(wheelTimer)
@@ -1893,7 +1813,6 @@ useShortcuts({
   border-radius: inherit;
 }
 .stage-track::-webkit-scrollbar { display: none; }
-.stage-track.is-recovering,
 .stage-track.is-locked {
   overflow-x: hidden;
   scroll-snap-type: none;

@@ -196,21 +196,7 @@ trackpad swipes are symmetric and never trigger WebKit's sticky backward snap,
 while touch keeps native `scroll-snap-type: x mandatory`. Pull-to-dismiss must never call `preventDefault()`
 on undecided horizontal `touchmove` events, or iOS Safari cancels native
 `.stage-track` swipes. Keep ghosts mounted once the initial image loads so commits do
-not churn `.stage-track` during Safari's deceleration.
-
-**Installed iOS, stacked layout.** A portrait swipe was reported to move
-for a few pixels and stall even without snapping, unlike in a Safari tab.
-Keep native snapping and skip the offscreen info fade. If the track stays
-within 40 px of its origin and stops moving for 32 ms while the finger
-gets at least 32 px ahead, follow the remaining drag via scrollLeft and
-glide on release. Check direction reversals, a second finger and interrupted
-drags. If no recovery ran, after a half-slide drag or
-fast flick, check again two frames after touchend. Only step if still
-aligned on the original slide. Check on a physical iPhone that native
-momentum never double-steps, short drags cancel, and the first slide still
-allows back. The underlying cause and device retest remain open.
-
-Keyboard and button steps
+not churn `.stage-track` during Safari's deceleration. Keyboard and button steps
 animate `scrollLeft` over 260 ms with snapping temporarily disabled so they stay
 crisp instead of using Safari's slow smooth scroll. Only the active post and a configurable ghost window (0–3 posts per side, default 2)
 around the current scroll position render media, waiting for the current image
@@ -227,6 +213,10 @@ continuous rapid flicks, keyboard/button stepping, zooming in and out after
 swiping, swipes starting on controls or videos, the ends of the sequence, and
 vertical pull-to-dismiss at fit. Repeat on a MacBook trackpad (Safari and
 Chrome) and a physical phone.
+
+**Installed iOS, stacked layout.** A portrait swipe stalled after a few
+pixels even with snapping disabled. To isolate the cause, skip the info
+fade only. Retest native dragging and snapping on a physical iPhone.
 
 ## Favorite and icon motion
 
