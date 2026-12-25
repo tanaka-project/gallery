@@ -2,12 +2,14 @@
 import { computed, shallowRef } from 'vue'
 
 const props = defineProps<{
+  origin?: number
   columns: boolean
   current: number
   ascending: boolean
   busy: boolean
   jump: (date: string) => Promise<void>
 }>()
+const emit = defineEmits<{ returnToOrigin: [] }>()
 const today = Date.now()
 const start = Date.UTC(2005, 0, 1)
 const span = today - start
@@ -29,10 +31,13 @@ const drag = shallowRef<Drag>()
 const pending = shallowRef<{ date: number; position: string }>()
 const loading = computed(() => props.busy || !!pending.value)
 const selected = computed(() => drag.value?.date ?? pending.value?.date ?? (Number.isFinite(props.current) ? props.current : today))
-const ratio = computed(() => (selected.value - start) / span)
+function overview(time: number) {
+  const ratio = (clamp(time) - start) / span
+  return 25 + (props.ascending ? ratio : 1 - ratio) * 50
+}
 const position = computed(() => pending.value?.position ?? (drag.value && !props.columns
   ? drag.value.y + 'px'
-  : (25 + (props.ascending ? ratio.value : 1 - ratio.value) * 50) + 'dvh'))
+  : overview(selected.value) + 'dvh'))
 const iso = (value: number) => new Date(value).toISOString().slice(0, 10)
 const title = computed(() => new Date(selected.value).toLocaleDateString('en-GB', {
   timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'
@@ -53,6 +58,23 @@ function extentAt(pull: number) {
   const year = 365.25 * dayMs
   return zoom <= 1 ? span * (year / span) ** zoom : year / 12 ** (zoom - 1)
 }
+
+const returnMark = computed(() => {
+  const time = props.origin
+  if (time === undefined || !Number.isFinite(time)) return
+  const d = drag.value
+  const label = 'Return to ' + new Date(time).toLocaleDateString('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric'
+  })
+  if (d && !props.columns) {
+    const y = d.y + (time - d.date) * d.height / extentAt(d.pull) * (props.ascending ? 1 : -1)
+    if (y < 0 || y > d.viewport) return
+    return { top: y + 'px', label }
+  }
+  const top = overview(time)
+  const gap = Math.abs(top - overview(selected.value))
+  return { top: top + 'dvh', label, gap: gap + 'dvh' }
+})
 
 // The pointer sensitivity and the tick positions share one time scale.
 // Generate only visible calendar boundaries, keeping each tick keyed by date
@@ -225,6 +247,12 @@ function key(e: KeyboardEvent) {
       </div>
     </Transition>
   </div>
+  <button v-if="returnMark && !loading" type="button" class="return-mark"
+    :style="{ top: returnMark.top, '--gap': returnMark.gap }"
+    :aria-label="returnMark.label" :title="returnMark.label" :disabled="!!drag"
+    @click="emit('returnToOrigin')">
+    <span aria-hidden="true" />
+  </button>
 </template>
 
 <style scoped>
@@ -260,12 +288,11 @@ function key(e: KeyboardEvent) {
 .handle::after {
   content: '';
   width: var(--space-2);
-  height: var(--size-l);
-  transition: width var(--settle) var(--ease-spring), scale var(--settle) var(--ease-spring);
+  height: calc(var(--size-l) + var(--space-4));
+  mask: url('./archive-notch.svg') center / 100% 100% no-repeat;
+  transition: width var(--settle) var(--ease-spring), height var(--settle) var(--ease-spring), scale var(--settle) var(--ease-spring);
   transform-origin: right center;
   background: var(--primary-gradient);
-  border-radius: var(--radius-s) 0 0 var(--radius-s);
-  box-shadow: var(--glass-edge), var(--shadow-float);
 }
 @media (hover: hover) {
   .rail:not(.active, .loading) .handle:hover::after { width: var(--space-5); scale: 1 1.18; }
@@ -274,13 +301,75 @@ function key(e: KeyboardEvent) {
 .tracking .handle::after { width: var(--space-2); scale: 1 .75; }
 .active .handle { cursor: grabbing; }
 .loading .handle { cursor: progress; }
-.rail.loading .handle::after { width: var(--size-m); }
+.rail.loading .handle::after {
+  width: var(--size-m);
+  height: calc(var(--size-l) * 2);
+}
 .handle .loader {
   position: absolute;
   right: calc((var(--size-m) - var(--space-5)) / 2);
   z-index: 1;
   pointer-events: none;
 }
+
+/* Keep the return target outside the slider and its pointer capture.
+   Shift sideways only when the two touch areas would overlap. */
+.return-mark {
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: var(--size-l);
+  height: var(--size-l);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  color: hsl(var(--surface-sunken));
+}
+.return-mark:not(:disabled) {
+  --shift: clamp(0px, (var(--size-l) * 1.4 - var(--gap, 0px)) * 8, var(--size-l));
+  right: var(--shift);
+  transition: right var(--dur-spring) var(--ease-spring);
+}
+.return-mark::before {
+  content: '';
+  position: absolute;
+  right: calc(-1 * var(--shift, 0px));
+  width: calc(var(--size-m) + var(--shift, 0px));
+  height: 1px;
+  background: hsl(var(--neutral-light));
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+}
+.return-mark span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--size-m);
+  height: var(--size-m);
+  border-radius: 50%;
+  background: hsl(var(--neutral-light));
+  box-shadow: var(--popout-shadow);
+  transition: scale var(--dur-spring) var(--ease-spring);
+}
+.return-mark span::after {
+  content: '';
+  width: var(--space-4);
+  height: var(--space-4);
+  background: currentColor;
+  mask: url('@/assets/gallery/back.svg') center / contain no-repeat;
+}
+.return-mark:is(:hover, :focus-visible) span { scale: 1.12; }
+.return-mark:disabled {
+  right: calc(var(--space-7) * 2);
+  pointer-events: none;
+  opacity: 1;
+}
+.return-mark:disabled::before { width: calc(var(--space-7) * 2); right: calc(-2 * var(--space-7)); }
 
 .spine-enter-active {
   transition: opacity calc(var(--dur-spring) + var(--dur-glide)) var(--ease-out-soft);

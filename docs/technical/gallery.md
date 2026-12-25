@@ -190,7 +190,11 @@ a release on the same day skips loading.
 Release or submit a date to fetch a matching window on the board, keeping
 the original terms and ratings. Subsequent requests use the original query
 and ID cursors in both directions. Check sparse results, empty dates, a failed
-request, and Back after multiple jumps. The manual mark and jump origin
+request, and the return arrow after multiple jumps. The arrow follows the
+first origin timestamp on the ruler and moves sideways near the handle.
+Restore by post ID and pixel offset, retaining the arrow on failure. The
+ribbon menu also offers return when the archive is off or dates are missing.
+The manual mark and jump origin
 belong to the mounted search. Neither is stored as a separate activity record.
 The ordinary gallery position still follows browsing. Check score ordering
 hides the handle and shows score markers instead.

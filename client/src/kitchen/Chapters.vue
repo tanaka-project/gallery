@@ -25,7 +25,7 @@ const chapters = ref(true)
 const scrub = ref(true)
 const columns = ref(false)
 const bookmark = shallowRef<GalleryPosition>()
-const origin = shallowRef<GalleryPosition>()
+const origin = shallowRef<GalleryPosition & { time: number }>()
 const message = ref('')
 const chosenDate = ref('')
 const unit = ref('Auto')
@@ -95,7 +95,7 @@ function here(): GalleryPosition {
 }
 async function jump(target: string | GalleryPosition, returning = false) {
   if (props.busy) return
-  const from = here()
+  const from = { ...here(), time: +date(current.value) }
   open.value = false
   message.value = ''
   const tile = typeof target !== 'string' && props.all.find(t => t.post.id === target.id)
@@ -121,10 +121,11 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
         <path d="M3 21Q8 5 38 6M28 2L39 6 30 14" />
       </svg>
     </span>
-    <ArchiveSpine v-if="seek && (scrub || busy) && current && !open" :columns="columns" :current="+date(current)" :ascending="ascending" :busy="busy" :jump="jump" />
+    <ArchiveSpine v-if="seek && (scrub || busy) && current && !open"
+      :origin="origin?.time" @return-to-origin="origin && jump(origin, true)"
+      :columns="columns" :current="+date(current)" :ascending="ascending" :busy="busy" :jump="jump" />
     <div ref="panel" class="dock" @keydown.esc.stop="open = false">
       <div class="row">
-        <button v-if="origin && !open" class="button button-m stamp" :disabled="busy" @click="jump(origin, true)">↶ Back</button>
         <span class="visually-hidden" role="status">{{ busy ? 'Loading archive posts' : '' }}</span>
         <button v-if="message" class="button stamp" @click="message = ''">{{ message }} ×</button>
         <span v-else-if="!busy && current && (scrolling || open)" class="stamp">{{ label(current) }}</span>
@@ -142,6 +143,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
             min="2005-01-01" :max="new Date().toISOString().slice(0, 10)">
           <button class="button button-m" :disabled="busy">Go</button>
         </form>
+        <button v-if="origin" class="button button-m" @click="jump(origin, true)">Return to previous spot</button>
         <button class="button button-m" @click="bookmark = here(); open = false">Mark here</button>
         <button v-if="bookmark" class="button button-m" @click="jump(bookmark)">Go to last read</button>
         <button v-if="bookmark" class="button button-m" @click="bookmark = undefined">Remove mark</button>
