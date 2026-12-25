@@ -166,6 +166,10 @@ Turning chapters off leaves the tiles in place.
 Only ID cursor searches expose the archive handle. Drag vertically to travel
 between 2005 and today. Pulling left continuously zooms the ruler around
 the selected UTC date. Months appear between years, then days between months.
+During capture the ruler spans the viewport. Keep the hairline at pointer
+height even outside the resting rail, moving the ticks beneath it at zoom.
+Within 25 degrees of either axis, only time or only zoom changes. Test an
+L-shaped drag without releasing, slight sideways drift and a diagonal.
 Calendar columns switches to the alternative three-strip picker. Check that
 horizontal motion alone preserves February 29 and year boundaries in both
 sort directions and that dragging right reverses the zoom.

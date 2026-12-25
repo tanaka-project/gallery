@@ -7,10 +7,22 @@ const today = Date.now()
 const start = Date.UTC(2005, 0, 1)
 const span = today - start
 const clamp = (n: number) => Math.min(today, Math.max(start, n))
-const drag = shallowRef<{ id: number; x: number; y: number; date: number; pull: number; height: number }>()
+interface Drag {
+  id: number
+  x: number
+  y: number
+  pointerY: number
+  date: number
+  pull: number
+  height: number
+  viewport: number
+}
+const drag = shallowRef<Drag>()
 const selected = computed(() => drag.value?.date ?? (Number.isFinite(props.current) ? props.current : today))
 const ratio = computed(() => (selected.value - start) / span)
-const position = computed(() => (props.ascending ? ratio.value : 1 - ratio.value) * 100 + '%')
+const position = computed(() => drag.value && !props.columns
+  ? drag.value.pointerY + 'px'
+  : (props.ascending ? ratio.value : 1 - ratio.value) * 100 + '%')
 const iso = (value: number) => new Date(value).toISOString().slice(0, 10)
 const title = computed(() => new Date(selected.value).toLocaleDateString('en-GB', {
   timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'
@@ -40,8 +52,12 @@ const ticks = computed(() => {
   if (!d) return []
   const extent = extentAt(d.pull)
   const px = d.height / extent
-  const lower = Math.max(start, d.date - ratio.value * extent)
-  const upper = Math.min(today, lower + extent)
+  // Keep the selected instant at the physical pointer, even beyond the
+  // resting rail. Clip the dates, never the pointer, at the archive ends.
+  const above = d.pointerY
+  const below = d.viewport - above
+  const lower = Math.max(start, d.date - (props.ascending ? above : below) / px)
+  const upper = Math.min(today, d.date + (props.ascending ? below : above) / px)
   const first = new Date(lower)
   const result = []
   const fade = (space: number, threshold: number) => Math.min(1, Math.max(0, (space - threshold) / threshold))
@@ -57,7 +73,7 @@ const ticks = computed(() => {
     const monthly = day === 1
     const major = monthly ? month % 3 === 0 : day % 5 === 0 && day <= 25
     const spacing = dayMs * px * (annual ? 365 : monthly ? 28 : 1)
-    const fraction = (t - lower) / extent
+    const y = d.pointerY + (t - d.date) * px * (props.ascending ? 1 : -1)
     const text = annual ? year : monthly ? monthName.format(date) : day
     const alpha = annual ? 1 : fade(spacing, 3)
     // Keep sparse reference labels until adjacent dates have room.
@@ -65,7 +81,7 @@ const ticks = computed(() => {
       : Math.max(fade(spacing, 18), major ? fade(spacing, monthly ? 7 : 5) : 0)
     const label = density * fade(Math.abs(t - d.date) * px, 6)
     if (t >= lower) result.push({ t, text, alpha, label, annual, monthly, major,
-      top: (props.ascending ? fraction : 1 - fraction) * 100 + '%' })
+      top: y + 'px' })
     t = days ? t + dayMs : Date.UTC(year, month + (months ? 1 : 12), 1)
   }
   return result
@@ -93,15 +109,38 @@ function grab(e: PointerEvent) {
   if (props.busy || drag.value || e.button !== 0) return
   const rail = e.currentTarget as HTMLElement
   rail.setPointerCapture(e.pointerId)
-  drag.value = { id: e.pointerId, x: e.clientX, y: e.clientY, date: selected.value, pull: 0, height: rail.clientHeight }
+  drag.value = {
+    id: e.pointerId, x: e.clientX, y: e.clientY, pointerY: e.clientY,
+    date: selected.value, pull: 0, height: rail.clientHeight, viewport: window.innerHeight
+  }
+}
+
+// Suppress the minor component within 25° of either axis. Ease it back
+// toward the diagonal so a deliberate diagonal gesture can still do both.
+const lockRatio = Math.tan(25 * Math.PI / 180)
+function weight(primary: number, secondary: number) {
+  const ratio = Math.abs(primary) / Math.max(Math.abs(secondary), Number.EPSILON)
+  const t = Math.min(1, Math.max(0, (ratio - lockRatio) / (1 - lockRatio)))
+  return t * t * (3 - 2 * t)
 }
 function move(e: PointerEvent) {
   const d = drag.value
   if (!d || d.id !== e.pointerId) return
-  const pull = d.x - e.clientX
-  const extent = extentAt(pull)
-  const delta = (e.clientY - d.y) / d.height * extent * (props.ascending ? 1 : -1)
-  drag.value = { ...d, pull, y: e.clientY, date: clamp(d.date + delta) }
+  const dx = d.x - e.clientX
+  const dy = e.clientY - d.y
+  // Estimate direction over a few pixels, not individual rounded events.
+  // Leave x/y at the last sample while the hairline follows every event.
+  if (Math.hypot(dx, dy) < 4) {
+    drag.value = { ...d, pointerY: e.clientY }
+    return
+  }
+  const pull = Math.min(props.columns ? 160 : 192, Math.max(0, d.pull + dx * weight(dx, dy)))
+  const extent = extentAt((pull + d.pull) / 2)
+  // At overview speed the pointer travels across the archive. Zooming in
+  // adds a small counter-scroll so ticks travel underneath the pointer.
+  const gain = props.columns ? 1 : 1 + 0.35 * (1 - extent / span)
+  const delta = dy * weight(dy, dx) * gain * extent / d.height * (props.ascending ? 1 : -1)
+  drag.value = { ...d, pull, x: e.clientX, y: e.clientY, pointerY: e.clientY, date: clamp(d.date + delta) }
 }
 function release(e: PointerEvent) {
   if (drag.value?.id !== e.pointerId) return
@@ -118,7 +157,7 @@ function key(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="rail" :class="{ active: drag }" :style="{ '--position': position }"
+  <div class="rail" :class="{ active: drag, tracking: drag && !columns }" :style="{ '--position': position }"
     role="slider" tabindex="0" aria-orientation="vertical" aria-label="Archive date"
     :aria-valuemin="start" :aria-valuemax="today" :aria-valuenow="selected" :aria-valuetext="title"
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
@@ -159,6 +198,7 @@ function key(e: KeyboardEvent) {
   touch-action: none;
   color: hsl(var(--neutral-light));
 }
+.rail.tracking { top: 0; height: 100dvh; }
 .handle {
   z-index: 1;
   position: absolute;
@@ -194,7 +234,7 @@ function key(e: KeyboardEvent) {
 .ruler::before {
   content: '';
   position: absolute;
-  inset: calc(-1 * var(--space-6)) 0;
+  inset: 0;
   background: linear-gradient(to left, hsl(var(--surface-sunken) / 96%) 55%, transparent);
   mask-image: linear-gradient(transparent, black var(--space-6), black calc(100% - var(--space-6)), transparent);
 }
@@ -234,7 +274,7 @@ function key(e: KeyboardEvent) {
 .cursor-date::after {
   content: '';
   position: absolute;
-  top: 50%;
+  top: calc(50% - 1px);
   left: 100%;
   width: calc(var(--space-7) * 2);
   height: 2px;
