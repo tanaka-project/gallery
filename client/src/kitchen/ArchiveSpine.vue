@@ -106,6 +106,18 @@ const strips = computed(() => {
     return { name, rows, visible: Math.min(1, Math.max(0, zoom + 1 - index)), active: Math.round(zoom) === index }
   })
 })
+// Snapshot only the ticks present at capture. Later zoom divisions and
+// pointer moves must not start another wave or change a pending delay.
+function staggerTicks(el: Element) {
+  const d = drag.value
+  if (!d || props.columns) return
+  const reach = Math.max(d.y, d.viewport - d.y, 1)
+  for (const tick of el.querySelectorAll<HTMLElement>('.tick')) {
+    const distance = Math.abs(parseFloat(tick.style.top) - d.y)
+    tick.style.setProperty('--distance', String(distance / reach))
+  }
+}
+
 function grab(e: PointerEvent) {
   if (props.busy || drag.value || e.button !== 0) return
   const rail = e.currentTarget as HTMLElement
@@ -169,7 +181,7 @@ function key(e: KeyboardEvent) {
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
     @lostpointercapture="drag = undefined" @pointercancel="drag = undefined" @keydown.stop="key">
     <i class="handle" />
-    <Transition name="spine">
+    <Transition name="spine" @before-enter="staggerTicks">
       <div v-if="drag && !columns" class="ruler" :style="{ '--position': position }" aria-hidden="true">
         <div v-for="tick in ticks" :key="tick.t" class="tick"
           :class="{ annual: tick.annual, monthly: tick.monthly, major: tick.major }"
@@ -266,15 +278,23 @@ function key(e: KeyboardEvent) {
   position: absolute;
   /* Cover the edge through the spring’s small overshoot. */
   inset: 0 calc(-1 * var(--space-1)) 0 auto;
-  width: min(74vw, calc(var(--space-7) * 6));
+  width: min(94vw, calc(var(--space-7) * 9));
   background: linear-gradient(to left,
-    hsl(var(--surface-sunken) / 94%),
-    hsl(var(--surface-sunken) / 85%) 15%,
-    hsl(var(--surface-sunken) / 59%) 32%,
-    hsl(var(--surface-sunken) / 28%) 52%,
-    hsl(var(--surface-sunken) / 7%) 76%,
+    hsl(var(--surface-sunken) / 98%),
+    hsl(var(--surface-sunken) / 94%) 16%,
+    hsl(var(--surface-sunken) / 82%) 28%,
+    hsl(var(--surface-sunken) / 53%) 44%,
+    hsl(var(--surface-sunken) / 24%) 62%,
+    hsl(var(--surface-sunken) / 6%) 82%,
     hsl(var(--surface-sunken) / 0%));
-  mask-image: linear-gradient(transparent, black 12%, black 88%, transparent);
+  mask-image: linear-gradient(transparent, black 7%, black 93%, transparent);
+}
+.spine-enter-active .tick {
+  transition: translate var(--dur-glide) var(--ease-spring)
+    calc(var(--distance, 0) * var(--dur-glide) * .75);
+}
+.spine-enter-from .tick {
+  translate: calc(100% + var(--space-3)) 0;
 }
 .tick {
   position: absolute;
