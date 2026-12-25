@@ -11,8 +11,9 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { devMode, galleryChapters } from '@/modules/devMode'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
-import { computed, inject, nextTick, onDeactivated, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, nextTick, onDeactivated, ref, shallowRef, watch } from 'vue'
 import { useEventListener, useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
@@ -31,7 +32,11 @@ import { isMobileKey } from '@/types/symbols'
 
 defineOptions({ name: 'PostsGallery' })
 
+const Chapters = defineAsyncComponent(() => import('@/kitchen/Chapters.vue'))
 const route = useRoute()
+watch([devMode, () => route.name], ([dev, name]) => {
+  if (!dev || (name !== 'posts' && name !== 'post' && name !== 'kitchengallery')) galleryChapters.value = false
+})
 const router = useRouter()
 const uiState = useUiStore()
 const mobile = inject(isMobileKey)
@@ -424,7 +429,11 @@ onDeactivated(sealSearch)
         @restored="restore = undefined"
         @more="load('more', 0, true)"
         @earlier="load('earlier')"
-      />
+      >
+        <template v-if="devMode && galleryChapters" #markers="grid">
+          <Chapters v-bind="grid" :key="signature" :order="searchOrder(tags)" :hidden="uiState.isOpen" />
+        </template>
+      </PostList>
       <!-- A network failure keeps this same loader and toggles its failed state. -->
       <LoaderStatus
         v-if="loading || (error && errorNetwork && !entries.length)"

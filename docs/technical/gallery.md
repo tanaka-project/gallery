@@ -151,3 +151,13 @@ Check the animation and layout on a physical phone.
 **Open:** the blink still uses the fixed palette even when the loader is tinted,
 and the action row's height (`--size-l`) should be checked against the rendered
 button.
+
+## Kitchen gallery chapters
+
+In dev mode, /kitchen/gallery forwards the query to Posts and enables the
+prototype in memory. Search and viewer returns use the real gallery. Reload,
+leave Posts and its viewer, or choose Exit prototype to turn it off.
+The ribbon controls the interval, manual bookmark and loaded-range scrubber.
+The mark belongs to the mounted result set and never writes to account activity.
+Check that changing columns keeps the mark on its post, score order replaces
+dates, and toggling chapters leaves tile positions unchanged.

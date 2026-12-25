@@ -32,7 +32,17 @@ const props = withDefaults(defineProps<{
   /** Whether the entries come in numbered pages, which `a` and `d` step through. */
   paged?: boolean
 }>(), { start: true, complete: false, paged: false })
-defineSlots<{ overlay?: (props: { entry: Tile }) => unknown }>()
+defineSlots<{
+  overlay?: (props: { entry: Tile }) => unknown
+  markers?: (props: {
+    all: Tile[]
+    screen: Tile[]
+    height: number
+    viewport: { top: number; height: number }
+    header: number
+    moving: boolean
+  }) => unknown
+}>()
 const size = defineModel<number>('size', { required: true })
 const square = defineModel<boolean>('square', { required: true })
 const emit = defineEmits<{ position: [GalleryPosition]; more: []; earlier: []; restored: [] }>()
@@ -1195,6 +1205,8 @@ function describe(tile: Tile) {
         <slot name="overlay" :entry="tile" />
       </div>
     </div>
+    <slot v-if="$slots.markers" name="markers" :all="layout.tiles" :screen="tiles"
+      :height="layout.height" :viewport="viewport" :header="headerHeight()" :moving="Boolean(zoom || glide)" />
     <PostPeek
       :target="peek.target.value"
       :remove-from-album="peek.target.value?.menu && removeFromAlbum?.(peek.target.value.key)"

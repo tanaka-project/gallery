@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import type { Router } from 'vue-router'
 import { announce, inField } from '@/modules/shortcuts'
@@ -94,3 +95,5 @@ export function installDevMode() {
     if (swiped(step, event.timeStamp) === arrowSteps) setDevMode(!devMode.value)
   }, { capture: true, passive: true })
 }
+
+export const galleryChapters = ref(false)
