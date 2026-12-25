@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
-import type { Tile } from '@/modules/galleryLayout'
+import ArchiveSpine from './ArchiveSpine.vue'
+import type { GalleryPosition, Tile } from '@/modules/galleryLayout'
 import { galleryChapters } from '@/modules/devMode'
 
 const props = defineProps<{
@@ -13,24 +14,29 @@ const props = defineProps<{
   moving: boolean
   hidden: boolean
   order?: string
+  busy: boolean
+  seek?: (target: string | GalleryPosition) => Promise<string | undefined>
 }>()
 
 const panel = ref<HTMLElement>()
 const open = ref(false)
 const scrolling = ref(true)
 const chapters = ref(true)
-const scrub = ref(false)
-const bookmark = shallowRef<Tile['post']>()
+const scrub = ref(true)
+const bookmark = shallowRef<GalleryPosition>()
+const origin = shallowRef<GalleryPosition>()
+const message = ref('')
+const chosenDate = ref('')
 const unit = ref('Auto')
 const line = computed(() => Math.max(0, props.viewport.top + props.header))
 const current = computed(() => {
-  let anchor = props.screen[0]
+  let anchor: Tile | undefined
   for (const tile of props.screen) {
     if (tile.top <= line.value && (!anchor || tile.top >= anchor.top)) anchor = tile
   }
-  return anchor
+  return anchor ?? props.screen[0]
 })
-const marked = computed(() => bookmark.value && props.all.find(t => t.post === bookmark.value))
+const marked = computed(() => bookmark.value && props.all.find(t => t.post.id === bookmark.value?.id))
 const chronological = computed(() => !props.order || ['id', 'id_asc', 'id_desc'].includes(props.order))
 const score = computed(() => ['score', 'score_desc', 'score_asc'].includes(props.order ?? ''))
 const date = (tile: Tile) => new Date(String(tile.post.createdAt ?? ''))
@@ -64,7 +70,7 @@ const flags = computed(() => {
   let last = -Infinity
   for (const tile of props.screen) {
     const previous = props.all[tile.index - 1]
-    if (!previous || tile.top - last < 64) continue
+    if (!previous || tile.top - last < 116 || (marked.value && Math.abs(tile.top - marked.value.top) < 116)) continue
     const text = label(tile, true)
     if (!text || text === label(previous, true)) continue
     result.push({ top: tile.top, text, index: tile.index })
@@ -81,22 +87,45 @@ function reveal() {
 watch(line, reveal, { immediate: true })
 onUnmounted(() => clearTimeout(timer))
 onClickOutside(panel, () => open.value = false)
-const end = computed(() => Math.max(0, props.height - props.viewport.height + props.header))
-const frozenEnd = ref<number>()
-function jump(y: number) {
-  window.scrollBy({ top: y - props.viewport.top - props.header, behavior: 'instant' })
+function here(): GalleryPosition {
+  const tile = current.value
+  return { id: tile.post.id, page: tile.page, offset: tile.top - props.viewport.top }
 }
+async function jump(target: string | GalleryPosition, returning = false) {
+  if (props.busy) return
+  const from = here()
+  open.value = false
+  message.value = ''
+  const tile = typeof target !== 'string' && props.all.find(t => t.post.id === target.id)
+  if (tile && typeof target !== 'string') {
+    window.scrollBy({ top: tile.top - props.viewport.top - target.offset, behavior: 'instant' })
+  } else if (props.seek) {
+    message.value = await props.seek(target) ?? ''
+    if (message.value) return
+  } else return
+  origin.value = returning ? undefined : origin.value ?? from
+}
+const ascending = computed(() => props.order === 'id' || props.order === 'id_asc')
 </script>
 
 <template>
   <div v-show="!hidden && !moving" class="markers" role="presentation">
     <span v-for="flag in flags" :key="flag.index" class="chapter" :style="{ top: flag.top + 'px' }" aria-hidden="true">
-      {{ flag.text }}
+      <span>{{ flag.text }}</span>
     </span>
-    <span v-if="marked" class="bookmark" :style="{ top: marked.top + 'px', left: marked.left + 'px' }">Last read</span>
+    <span v-if="marked" class="bookmark" :style="{ top: marked.top + 'px' }">
+      <span>Last read!</span>
+      <svg viewBox="0 0 42 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <path d="M3 21Q8 5 38 6M28 2L39 6 30 14" />
+      </svg>
+    </span>
+    <ArchiveSpine v-if="seek && scrub && current && !open" :current="+date(current)" :ascending="ascending" :busy="busy" @jump="jump" />
     <div ref="panel" class="dock" @keydown.esc.stop="open = false">
       <div class="row">
-        <span v-if="current && (scrolling || open)" class="stamp">{{ label(current) }}</span>
+        <button v-if="origin && !open" class="button button-m stamp" @click="jump(origin, true)">↶ Back</button>
+        <span v-if="busy" class="stamp" role="status">Searching…</span>
+        <button v-else-if="message" class="button stamp" @click="message = ''">{{ message }} ×</button>
+        <span v-else-if="current && (scrolling || open)" class="stamp">{{ label(current) }}</span>
         <button class="ribbon" type="button" aria-label="Gallery chapters" :aria-expanded="open" @click="open = !open">栞</button>
       </div>
       <div v-if="open" class="options">
@@ -104,16 +133,17 @@ function jump(y: number) {
         <select v-if="chronological" v-model="unit" aria-label="Chapter interval" class="button button-m">
           <option v-for="item in ['Auto', 'Hour', 'Day', 'Month', 'Year']" :key="item" :value="item">{{ item }}</option>
         </select>
-        <label><input v-model="scrub" type="checkbox"> Scrubber</label>
-        <button class="button button-m" @click="bookmark = current?.post; open = false">Mark here</button>
-        <button v-if="marked" class="button button-m" @click="jump(marked.top); open = false">Go to last read</button>
-        <button v-if="marked" class="button button-m" @click="bookmark = undefined">Remove mark</button>
+        <label v-if="seek"><input v-model="scrub" type="checkbox"> Archive</label>
+        <form v-if="seek" @submit.prevent="jump(chosenDate)">
+          <input v-model="chosenDate" required type="date" class="button button-m" aria-label="Jump to date"
+            min="2005-01-01" :max="new Date().toISOString().slice(0, 10)">
+          <button class="button button-m" :disabled="busy">Go</button>
+        </form>
+        <button class="button button-m" @click="bookmark = here(); open = false">Mark here</button>
+        <button v-if="bookmark" class="button button-m" @click="jump(bookmark)">Go to last read</button>
+        <button v-if="bookmark" class="button button-m" @click="bookmark = undefined">Remove mark</button>
         <button class="button button-quiet" @click="galleryChapters = false">Exit prototype</button>
       </div>
-      <input v-if="scrub && !open && end" class="scrub" type="range" min="0" :max="frozenEnd ?? end"
-        :value="Math.round(line)" aria-label="Scroll loaded posts"
-        @pointerdown="frozenEnd = end" @pointerup="frozenEnd = undefined" @pointercancel="frozenEnd = undefined"
-        @input="jump(($event.target as HTMLInputElement).valueAsNumber)">
     </div>
   </div>
 </template>
@@ -129,19 +159,46 @@ function jump(y: number) {
 }
 .chapter, .bookmark {
   position: absolute;
-  padding: var(--space-1) var(--space-4) var(--space-1) var(--space-2);
-  background: hsl(var(--neutral-light));
-  color: hsl(var(--surface-sunken));
+  right: 100%;
+  width: var(--margin);
+  display: grid;
+  justify-items: center;
+  color: hsl(var(--text-muted));
+  font-size: var(--type-label);
   font-style: italic;
   text-transform: uppercase;
-  clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%);
-  transform: translateY(-50%) rotate(-3deg);
+  container-type: inline-size;
+}
+.chapter::before {
+  content: '';
+  width: 75%;
+  border-top: 1px solid currentColor;
+  transform: rotate(-5deg);
+  margin-bottom: var(--space-1);
+}
+.chapter span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
 }
 .bookmark {
-  margin: var(--space-4) 0 0 var(--space-2);
-  background: var(--primary-gradient);
-  clip-path: polygon(0 0, 100% 0, 88% 50%, 100% 100%, 0 100%);
-  transform: none;
+  transform: rotate(-4deg);
+  color: var(--ink-tint);
+  background: hsl(var(--compl-background));
+  text-align: center;
+  font: bold italic var(--type-meta) 'Chalkboard SE', cursive;
+  text-transform: none;
+}
+.bookmark svg { width: 100%; grid-row: 1; }
+@container (max-width: 39px) {
+  .bookmark span { writing-mode: vertical-rl; white-space: nowrap; font-size: var(--type-label); }
+}
+@container (max-width: 13px) {
+  .chapter span, .bookmark span { display: none; }
+  .bookmark svg { background: var(--primary-gradient); height: var(--space-5); }
+}
+@container (min-width: 50px) {
+  .chapter span { writing-mode: horizontal-tb; transform: rotate(-5deg); white-space: normal; text-align: center; }
 }
 .dock {
   position: fixed;
@@ -151,7 +208,7 @@ function jump(y: number) {
   justify-items: end;
   gap: var(--space-2);
 }
-.row { display: flex; align-items: center; gap: var(--space-2); }
+.row { max-width: calc(100vw - var(--space-6)); display: flex; flex-wrap: wrap-reverse; justify-content: end; align-items: center; gap: var(--space-2); }
 .stamp, .options {
   background: hsl(var(--surface-sunken) / 94%);
   color: hsl(var(--neutral-light));
@@ -161,8 +218,9 @@ function jump(y: number) {
   font-variant-numeric: tabular-nums;
 }
 .stamp:empty { display: none; }
-.ribbon, .options, .scrub { pointer-events: auto; }
+.ribbon, .options, button.stamp { pointer-events: auto; }
 .ribbon {
+  flex-shrink: 0;
   width: var(--size-l);
   height: var(--size-l);
   background: var(--primary-gradient);
@@ -182,9 +240,13 @@ function jump(y: number) {
   overflow: auto;
 }
 .options label { display: flex; align-items: center; gap: var(--space-2); min-height: var(--size-m); }
-.options input, .scrub { accent-color: hsl(var(--primary-light)); }
-.scrub { writing-mode: vertical-lr; height: 50dvh; width: var(--size-l); touch-action: none; }
+.options input { accent-color: hsl(var(--primary-light)); }
 @media (max-width: 1024px) {
-  .dock { top: calc(var(--safe-top) + var(--size-l) + var(--space-3)); }
+  .dock { top: calc(var(--safe-top) + var(--size-l) + var(--space-3)); right: var(--space-1); }
+  .ribbon:not([aria-expanded="true"]):not(:focus-visible) {
+    clip-path: polygon(35% 12%, 95% 12%, 95% 80%, 65% 65%, 35% 80%);
+    padding-left: var(--space-3);
+    font-size: var(--type-meta);
+  }
 }
 </style>

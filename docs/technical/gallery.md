@@ -157,7 +157,16 @@ button.
 In dev mode, /kitchen/gallery forwards the query to Posts and enables the
 prototype in memory. Search and viewer returns use the real gallery. Reload,
 leave Posts and its viewer, or choose Exit prototype to turn it off.
-The ribbon controls the interval, manual bookmark and loaded-range scrubber.
-The mark belongs to the mounted result set and never writes to account activity.
-Check that changing columns keeps the mark on its post, score order replaces
-dates, and toggling chapters leaves tile positions unchanged.
+The left margin grows with the column count estimated before padding, capped
+at 16 px on mobile. Check that the mark stays in the margin through column
+changes, and turning chapters off leaves the tiles in place.
+
+Only ID cursor searches expose the archive handle. Drag vertically to travel
+between 2005 and today, pulling left for a year or month per track length.
+Release or submit a date to fetch a matching window on the board, keeping
+the original terms and ratings. Subsequent requests use the original query
+and ID cursors in both directions. Check sparse results, empty dates, a failed
+request, and Back after multiple jumps. The manual mark and jump origin
+belong to the mounted search. Neither is stored as a separate activity record.
+The ordinary gallery position still follows browsing. Check score ordering
+hides the handle and shows score markers instead.

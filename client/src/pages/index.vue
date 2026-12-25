@@ -14,7 +14,7 @@ meta:
 import { devMode, galleryChapters } from '@/modules/devMode'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, defineAsyncComponent, inject, nextTick, onDeactivated, ref, shallowRef, watch } from 'vue'
-import { useEventListener, useLocalStorage } from '@vueuse/core'
+import { useElementSize, useEventListener, useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
 import { accountHint, boardRetryDelays, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
@@ -23,7 +23,7 @@ import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordSearch, returningToResults, savedSearch, sealSearch } from '@/modules/activity'
 import { galleryResults, rememberPostCategories } from '@/modules/galleryResults'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
-import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition, useAppearanceControl } from '@/modules/galleryLayout'
+import { columnCount, clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition, useAppearanceControl } from '@/modules/galleryLayout'
 import { boardSearch, rememberRatings, searchOrder } from '@/modules/searchQuery'
 import { useAuthStore } from '@/stores/auth'
 import { settingsLink } from '@/modules/settingsNavigation'
@@ -52,6 +52,17 @@ const errorNetwork = ref(false)
 // What the banner offers beside the message: unlocking the vault or connecting an account.
 const errorAction = ref<'unlock' | 'connect'>()
 const { size: previewSize, square: cropped, gap } = useGalleryLayout()
+
+// Measure outside the padding so the margin never changes its own breakpoint.
+const resultsBox = ref<HTMLElement>()
+const { width: availableWidth } = useElementSize(resultsBox, undefined, { box: 'border-box' })
+const margins = computed(() => {
+  if (!devMode.value || !galleryChapters.value) return
+  const count = columnCount(availableWidth.value, previewSize.value, gap.value)
+  const left = mobile?.value ? (count < 3 ? 10 : 16) : Math.min(64, 16 + (count - 1) * 10)
+  const right = mobile?.value ? 4 : 12
+  return { '--margin': left + 'px', paddingInline: left + 'px ' + right + 'px' }
+})
 
 const board = computed(() => resolveBoard(route.query.board))
 const boardName = computed(() => board.value?.label ?? 'Board')
@@ -93,7 +104,8 @@ let retryVersion = -1
 let firstPage = 1
 let nextPage = 1
 let failedDirection: Direction = 'initial'
-let cursorMode = false
+const cursorMode = ref(false)
+const seeking = ref(false)
 let rankedAscending = false
 let saved: GalleryPosition | undefined
 let pendingPosition: { key: string; position: GalleryPosition } | undefined
@@ -112,13 +124,14 @@ function postKey(post: Post) {
 function begin(page: number) {
   flushPosition()
   generation++
+  seeking.value = false
   clearTimeout(retryTimer)
   saved = page === 1 && !everywhere.value ? readGalleryPosition(signature.value) : undefined
   firstPage = nextPage = navigator.onLine ? saved?.page ?? page : page
   // Posts in ID order can page by cursor; order:id runs oldest first.
   const order = searchOrder(tags.value)
   rankedAscending = order === 'id' || order === 'id_asc'
-  cursorMode = !everywhere.value && board.value?.family === 'danbooru2' && navigator.onLine && page === 1 && (!order || order === 'id_desc' || rankedAscending) &&
+  cursorMode.value = !everywhere.value && board.value?.family === 'danbooru2' && navigator.onLine && page === 1 && (!order || order === 'id_desc' || rankedAscending) &&
     !tags.value.some((tag) => /^(?:date|age|ordfav|ordfavgroup|ordvote|ordpool|random):/i.test(tag))
   entries.value = []
   seen = new Set()
@@ -171,10 +184,49 @@ function cursor(postId: number, newerInResults: boolean): PostCursor {
   return `${newerInResults === rankedAscending ? 'b' : 'a'}${postId}`
 }
 
+// Stage a whole window before replacing the current one. A failed jump
+// leaves both the visible posts and pagination intact.
+async function seekArchive(target: string | GalleryPosition) {
+  const source = board.value
+  if (!source || !cursorMode.value || loading.value || seeking.value || error.value) return 'Try again when the grid finishes loading.'
+  const ticket = generation
+  const query = tags.value
+  const options = filters.value
+  const valid = () => generation === ticket && galleryChapters.value && route.name === 'posts'
+  seeking.value = true
+  try {
+    const byDate = typeof target === 'string'
+    const terms = byDate ? [...query, 'date:' + (rankedAscending ? '>=' : '<=') + target] : query
+    const posts = await source.searchPosts(terms, options, byDate ? 1 : cursor(target.id + (rankedAscending ? -1 : 1), false), pageSize)
+    if (!valid()) return
+    const ratings = query.some(term => /^-?rating:/i.test(term)) ? undefined : options.ratings
+    const allowed = (post: Post) => !ratings || ratings.includes(post.rating)
+    const compare = (a: Post, b: Post) => rankedAscending ? a.id - b.id : b.id - a.id
+    const batch = posts.filter(allowed).sort(compare)
+    const anchor = byDate ? batch[0] : batch.find(post => post.id === target.id)
+    if (!anchor) return 'No matching posts there.'
+    const before = await source.searchPosts(query, options, cursor(anchor.id, true), pageSize)
+    if (!valid()) return
+    const windowPosts = [...before.filter(allowed), ...batch].sort(compare)
+    const unique = new Map(windowPosts.map(post => [postKey(post), post]))
+    seen = new Set(unique.keys())
+    firstPage = 1
+    nextPage = 2
+    canLoadEarlier.value = before.length === pageSize
+    ended.value = posts.length < pageSize
+    restore.value = byDate ? { id: anchor.id, page: 1, offset: mobile?.value ? 0 : 84 } : target
+    entries.value = Array.from(unique.values(), post => ({ post, page: 1 }))
+  } catch {
+    return 'Couldn’t reach that part of the archive.'
+  } finally {
+    if (ticket === generation) seeking.value = false
+  }
+}
+
 // `background` loads the next page while a post from this gallery is open,
 // for the post view's next post.
 async function load(direction: Direction, attempt = 0, background = false) {
-  if ((route.name !== 'posts' && !background) || error.value || (loading.value && attempt === 0) ||
+  if (seeking.value || (route.name !== 'posts' && !background) || error.value || (loading.value && attempt === 0) ||
       (direction === 'earlier' && !canLoadEarlier.value) || (direction === 'more' && ended.value)) return
   const ticket = generation
   const selected = board.value
@@ -194,7 +246,7 @@ async function load(direction: Direction, attempt = 0, background = false) {
 
   try {
     let pagination: number | PostCursor = page
-    if (cursorMode) {
+    if (cursorMode.value) {
       if (direction === 'earlier' && entries.value.length) {
         pagination = cursor(entries.value[0].post.id, true)
       } else if (direction === 'more' && entries.value.length) {
@@ -225,7 +277,7 @@ async function load(direction: Direction, attempt = 0, background = false) {
     if (direction === 'earlier') {
       const added = collect(results, page)
       firstPage = page
-      canLoadEarlier.value = cursorMode ? results.length === pageSize && added.length > 0 : page > 1
+      canLoadEarlier.value = cursorMode.value ? results.length === pageSize && added.length > 0 : page > 1
       entries.value = [...added, ...entries.value]
       // Reading on through the results seals the search in Recents.
       sealSearch()
@@ -238,19 +290,19 @@ async function load(direction: Direction, attempt = 0, background = false) {
       const preceding = results.length > 0 && (page > 1 || typeof pagination === 'string')
       const previousPage = Math.max(1, page - 1)
       const before = preceding
-        ? await fetchPage(cursorMode && typeof pagination === 'string' ? cursor(results[0].id, true) : previousPage).catch(() => undefined)
+        ? await fetchPage(cursorMode.value && typeof pagination === 'string' ? cursor(results[0].id, true) : previousPage).catch(() => undefined)
         : undefined
       if (ticket !== generation) return
 
       // In ranked searches the saved post can move into an adjacent page.
-      const following = navigator.onLine && !cursorMode && initialPosition && results.length === pageSize &&
+      const following = navigator.onLine && !cursorMode.value && initialPosition && results.length === pageSize &&
         ![...results, ...(before ?? [])].some((post) => post.id === initialPosition.id)
         ? await fetchPage(page + 1).catch(() => undefined) : undefined
       if (ticket !== generation) return
 
       firstPage = before?.length ? previousPage : page
       nextPage = page + (following ? 2 : 1)
-      canLoadEarlier.value = preceding && (before === undefined || (cursorMode ? before.length === pageSize : previousPage > 1))
+      canLoadEarlier.value = preceding && (before === undefined || (cursorMode.value ? before.length === pageSize : previousPage > 1))
       ended.value = (following ?? results).length < pageSize
       const leading = collect(before ?? [], previousPage)
       const current = collect(results, page)
@@ -407,7 +459,7 @@ onDeactivated(sealSearch)
     <aside v-if="!mobile" id="gallery-settings" class="gallery-column" aria-label="Search">
       <SearchPanel column />
     </aside>
-    <div class="gallery-results">
+    <div ref="resultsBox" class="gallery-results" :style="margins">
       <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
         Not searched: {{ everywhereFailures.join(', ') }}
       </p>
@@ -431,7 +483,8 @@ onDeactivated(sealSearch)
         @earlier="load('earlier')"
       >
         <template v-if="devMode && galleryChapters" #markers="grid">
-          <Chapters v-bind="grid" :key="signature" :order="searchOrder(tags)" :hidden="uiState.isOpen" />
+          <Chapters v-bind="grid" :key="signature" :order="searchOrder(tags)" :hidden="uiState.isOpen"
+            :seek="cursorMode ? seekArchive : undefined" :busy="seeking" />
         </template>
       </PostList>
       <!-- A network failure keeps this same loader and toggles its failed state. -->
