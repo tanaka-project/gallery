@@ -157,12 +157,16 @@ button.
 In dev mode, /kitchen/gallery forwards the query to Posts and enables the
 prototype in memory. Search and viewer returns use the real gallery. Reload,
 leave Posts and its viewer, or choose Exit prototype to turn it off.
-The left margin grows with the column count estimated before padding, capped
-at 16 px on mobile. Check that the mark stays in the margin through column
-changes, and turning chapters off leaves the tiles in place.
+Both margins stay at 2rem on desktop and 1rem on mobile across column
+changes. Only the prototype hides the document scrollbar. Check vertical
+dates on the first tile of an unfiltered gallery and on later boundaries.
+Auto uses quarter hours when the first sample spans less than an hour.
+Turning chapters off leaves the tiles in place.
 
 Only ID cursor searches expose the archive handle. Drag vertically to travel
-between 2005 and today, pulling left for a year or month per track length.
+between 2005 and today, pulling left to unfold months and then days.
+The highlighted column shows the active scale. Check that moving horizontally
+alone keeps the selected UTC date, including February 29 and year boundaries.
 Release or submit a date to fetch a matching window on the board, keeping
 the original terms and ratings. Subsequent requests use the original query
 and ID cursors in both directions. Check sparse results, empty dates, a failed

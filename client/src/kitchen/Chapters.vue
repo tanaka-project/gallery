@@ -50,7 +50,7 @@ const scale = computed(() => {
   const sample = props.all.slice(0, 24)
   if (sample.length < 2) return 'Day'
   const hours = Math.abs(+date(sample[0]) - +date(sample[sample.length - 1])) / 3600000
-  return hours < 12 ? 'Hour' : hours < 240 ? 'Day' : hours < 24 * 180 ? 'Month' : 'Year'
+  return hours < 1 ? 'Quarter' : hours < 12 ? 'Hour' : hours < 240 ? 'Day' : hours < 24 * 180 ? 'Month' : 'Year'
 })
 function label(tile: Tile, chapter = false) {
   const value = tile.post.votes?.score
@@ -62,7 +62,8 @@ function label(tile: Tile, chapter = false) {
   if (scale.value === 'Year') return String(d.getFullYear())
   if (scale.value === 'Month') return month.format(d)
   if (scale.value === 'Day') return day.format(d)
-  return day.format(d).replace(/,? \d{4}$/, '') + ' · ' + String(d.getHours()).padStart(2, '0') + ':00'
+  const minutes = scale.value === 'Quarter' ? Math.floor(d.getMinutes() / 15) * 15 : 0
+  return day.format(d).replace(/,? \d{4}$/, '') + ' · ' + String(d.getHours()).padStart(2, '0') + ':' + String(minutes).padStart(2, '0')
 }
 const flags = computed(() => {
   if (!chapters.value) return []
@@ -70,9 +71,9 @@ const flags = computed(() => {
   let last = -Infinity
   for (const tile of props.screen) {
     const previous = props.all[tile.index - 1]
-    if (!previous || tile.top - last < 116 || (marked.value && Math.abs(tile.top - marked.value.top) < 116)) continue
+    if (tile.top - last < 116 || (marked.value && Math.abs(tile.top - marked.value.top) < 116)) continue
     const text = label(tile, true)
-    if (!text || text === label(previous, true)) continue
+    if (!text || (previous && text === label(previous, true))) continue
     result.push({ top: tile.top, text, index: tile.index })
     last = tile.top
   }
@@ -178,6 +179,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 }
 .chapter span {
   writing-mode: vertical-rl;
+  line-height: 1;
   transform: rotate(180deg);
   white-space: nowrap;
 }
@@ -192,13 +194,6 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 .bookmark svg { width: 100%; grid-row: 1; }
 @container (max-width: 39px) {
   .bookmark span { writing-mode: vertical-rl; white-space: nowrap; font-size: var(--type-label); }
-}
-@container (max-width: 13px) {
-  .chapter span, .bookmark span { display: none; }
-  .bookmark svg { background: var(--primary-gradient); height: var(--space-5); }
-}
-@container (min-width: 50px) {
-  .chapter span { writing-mode: horizontal-tb; transform: rotate(-5deg); white-space: normal; text-align: center; }
 }
 .dock {
   position: fixed;

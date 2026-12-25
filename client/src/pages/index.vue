@@ -14,7 +14,7 @@ meta:
 import { devMode, galleryChapters } from '@/modules/devMode'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, defineAsyncComponent, inject, nextTick, onDeactivated, ref, shallowRef, watch } from 'vue'
-import { useElementSize, useEventListener, useLocalStorage } from '@vueuse/core'
+import { useEventListener, useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
 import { accountHint, boardRetryDelays, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
@@ -23,7 +23,7 @@ import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordSearch, returningToResults, savedSearch, sealSearch } from '@/modules/activity'
 import { galleryResults, rememberPostCategories } from '@/modules/galleryResults'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
-import { columnCount, clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition, useAppearanceControl } from '@/modules/galleryLayout'
+import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition, useAppearanceControl } from '@/modules/galleryLayout'
 import { boardSearch, rememberRatings, searchOrder } from '@/modules/searchQuery'
 import { useAuthStore } from '@/stores/auth'
 import { settingsLink } from '@/modules/settingsNavigation'
@@ -52,17 +52,6 @@ const errorNetwork = ref(false)
 // What the banner offers beside the message: unlocking the vault or connecting an account.
 const errorAction = ref<'unlock' | 'connect'>()
 const { size: previewSize, square: cropped, gap } = useGalleryLayout()
-
-// Measure outside the padding so the margin never changes its own breakpoint.
-const resultsBox = ref<HTMLElement>()
-const { width: availableWidth } = useElementSize(resultsBox, undefined, { box: 'border-box' })
-const margins = computed(() => {
-  if (!devMode.value || !galleryChapters.value) return
-  const count = columnCount(availableWidth.value, previewSize.value, gap.value)
-  const left = mobile?.value ? (count < 3 ? 10 : 16) : Math.min(64, 16 + (count - 1) * 10)
-  const right = mobile?.value ? 4 : 12
-  return { '--margin': left + 'px', paddingInline: left + 'px ' + right + 'px' }
-})
 
 const board = computed(() => resolveBoard(route.query.board))
 const boardName = computed(() => board.value?.label ?? 'Board')
@@ -459,7 +448,7 @@ onDeactivated(sealSearch)
     <aside v-if="!mobile" id="gallery-settings" class="gallery-column" aria-label="Search">
       <SearchPanel column />
     </aside>
-    <div ref="resultsBox" class="gallery-results" :style="margins">
+    <div class="gallery-results" :class="{ 'chapter-grid': devMode && galleryChapters && route.name === 'posts' }">
       <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
         Not searched: {{ everywhereFailures.join(', ') }}
       </p>
@@ -557,7 +546,23 @@ onDeactivated(sealSearch)
   </section>
 </template>
 
+<style>
+html:has(.chapter-grid) {
+  scrollbar-width: none;
+  scrollbar-gutter: auto;
+}
+html:has(.chapter-grid)::-webkit-scrollbar { display: none; }
+</style>
+
 <style scoped>
+.chapter-grid {
+  --margin: var(--space-6);
+  padding-inline: var(--margin);
+}
+@media (max-width: 1024px) {
+  .chapter-grid { --margin: var(--space-4); }
+}
+
 .earlier-button {
   position: absolute;
   z-index: 1;
