@@ -2,9 +2,126 @@
 
 All notable changes to Tanaka are documented here.
 
-## [0.1.0] - 2026-12-20
+## [0.7.0] - 2026-12-25
 
-> Tanaka is Tanaka! Now wearing an official BETA badge so everyone knows she is still learning how to walk in the snow.
+> Tanaka started a diary! You can read it, but no peeking at tomorrow's page.
 
 ### Added
-- Public beta launch with the BETA badge across About, sign-in, and account cards.
+- You can now browse Tanaka's release history on the Changelog page.
+
+## [0.6.1] - 2026-12-25
+
+> Tanaka can tell a mouse from a pad! Most of the time.
+
+### Improved
+- You can now pan your avatar while cropping it with a trackpad.
+- The post viewer and avatar editor recognize slower mouse wheel movements when zooming.
+- Panning and zooming gestures are now distinguished a little better.
+
+### Fixed
+- Quick drags in the avatar editor are less likely to trigger a double tap.
+- Post information no longer fades at the edges when displayed below the image.
+
+## [0.6.0] - 2026-12-24
+
+> Tanaka got a new mask for Christmas! It even sparkles a little.
+
+### Added
+- The Recents icon and timeline now indicate if some browsing activity isn't being recorded.
+
+### Improved
+- Private session masks follow the shape of your avatar's face more closely and adapt their colors to the image.
+- Mobile Home keeps your avatar and account controls steady as you scroll.
+- Opening and dismissing Home on mobile follows your swipe more closely, including when you let go mid-gesture.
+- Mobile search uses the full screen and lets you interrupt the opening animation to scroll through tags.
+- The active navigation icon animates when you open mobile Home.
+
+### Fixed
+- The mobile navigation bar behaves better as Safari's toolbar changes size.
+- The mobile search panel handle stays clear of the status bar in the installed app.
+- The keyboard skip link stays visible above open panels when focused.
+
+## [0.5.0] - 2026-12-23
+
+> Some boards are a little shy. Tanaka can knock on the door for you, if you ask!
+
+### Added
+- Board settings now show whether Tanaka can reach a board and whether your browser can read it directly.
+- You can allow Tanaka to send authenticated read requests on your behalf for boards your browser cannot access directly.
+
+### Changed
+- Authenticated reads go directly to the board whenever possible.
+- Sending board credentials through Tanaka is off by default and requires your permission for each board.
+
+### Fixed
+- Opening a board before your session finishes loading no longer sends the first request as a guest.
+- Board errors now include more useful explanations when available.
+- The post viewer keeps loading more posts even when the gallery behind it is inactive.
+
+## [0.4.0] - 2026-12-22
+
+> Every magical girl needs a secret identity. Tanaka brought a mask!
+
+### Added
+- Data saver reduces image downloads and pauses offline copies of favorites across all tabs.
+- You can choose how many neighboring posts to preload while browsing.
+- Signed-in users can start a Private session that pauses Recents recording, favorite downloads and new image cache entries in the current tab.
+- Your avatar wears a fitted mask during a Private session.
+- Data saver, Private session and individual Preferences sections are available in the Command Palette and keyboard shortcut settings.
+
+### Improved
+- Account menus on desktop and mobile now share the same browsing controls.
+- The navigation bar shows when Data saver or Private session is active.
+- The Command Palette shows the order of keys in multi-step shortcuts.
+
+### Changed
+- Zooming with Data saver enabled keeps using the sample image instead of downloading the original.
+
+## [0.3.0] - 2026-12-21
+
+> Tanaka packed your albums for the trip! Did anyone remember to pack the internet?
+
+### Added
+- Shared post links can show image and video previews for General, Sensitive and Safe posts.
+- Guests can open shared albums from more boards, including boards their browser cannot reach directly.
+- You can remove posts from an album through the post menu when you have permission to do so.
+
+### Improved
+- Albums and favorites show locally saved content immediately while checking for updates.
+- Recents and Pools explain when they are unavailable offline.
+- Brief sync operations no longer flash a status indicator.
+- Discord notifications now use Tanaka's name and avatar.
+
+### Fixed
+- Safari handles touch and trackpad swipes between posts more reliably in landscape and wide layouts.
+- Failed image loads no longer cause Chromium to crash.
+- Temporary network failures when opening a post are retried automatically.
+- Shared albums distinguish loading failures from deleted posts.
+- Passkey sign-in works with providers that could previously fail.
+
+## [0.2.0] - 2026-12-20
+
+> Tanaka wrote a guide to finding your way around. Now, could someone please find Tanaka in all this snow?
+
+### Added
+- A new Help page explains browsing, search, ratings and account features with interactive examples.
+- Try different rating blur settings on a sample post in Help.
+- Start a guided tour from Help or the Command Palette to learn your way around Tanaka.
+- A familiar face awaits you buried in the snow.
+
+### Improved
+- Tooltips open closer to their controls and stay in place as their text wraps.
+- Tags, titles and body text remain selectable without accidentally selecting nearby controls.
+
+## [0.1.0] - 2026-12-20
+
+> Tanaka is Tanaka! Is it still a grand opening if the gallery has no doors?
+
+### Added
+- Tanaka is now in public beta and you can browse supported boards like Danbooru and Safebooru without an account.
+- Search one board or several at once and type tags with spaces instead of underscores.
+- Choose which ratings to blur in the gallery.
+- Read translations, comments and tag wiki entries without leaving the post.
+- Collect posts from different boards in one album, share it by link or invite friends to add to it.
+- Connect your board accounts to sync favorites in both directions.
+- Install Tanaka on your phone or desktop and revisit previously loaded posts offline.

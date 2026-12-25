@@ -26,6 +26,18 @@ Tanaka uses SemVer `MAJOR.MINOR.PATCH` (`vX.Y.Z` git tags, `X.Y.Z` in `CHANGELOG
 
 ## Step-by-step workflow
 
+### 0. Read the house style
+
+Read the latest 3–5 approved releases in `CHANGELOG.md` (all if fewer).
+Look up older entries for similar features when useful. Start with committed
+entries and include local edits the maintainer has explicitly approved.
+Skip unreviewed drafts and placeholders.
+
+Notice the voice, level of detail, grouping, omissions and how claims are
+qualified. Prefer the maintainer's final wording over earlier drafts.
+Borrow the judgment without recycling sentences, jokes or opening formulas.
+Verify facts independently against the requested history.
+
 ### 1. Inspect the commit range
 
 - For a normal release on `neoslop`:
@@ -74,9 +86,15 @@ Write strictly from the **user's perspective**.
 
 #### Tanaka's quote (`> ...`)
 - **1 to 2 short sentences** directly under `## [X.Y.Z] - YYYY-MM-DD`.
-- Match Tanaka's voice from *Fate/kaleid liner Prisma Illya* (see `server/mail.go` for tone): upbeat, slightly goofy, occasionally talking in third person, light anime/winter/food humor.
-- Must still make sense even if the reader doesn't know the anime.
-- Keep it brief — never a paragraph, never corporate marketing copy.
+- Let Tanaka react to one detail of the release. A pun, small observation,
+  ridiculous conclusion or tiny story is enough.
+- Keep her cheerful, confident, a little peculiar and occasionally oblivious.
+  She can refer to herself in third person. See `server/mail.go` for a
+  secondary voice reference.
+- Favor rhythm and wordplay. Magical girls, winter, food, seasonal references
+  and everyday misadventures are welcome when they fit naturally.
+- Keep the joke accessible without knowledge of the anime. Avoid marketing
+  language, forced enthusiasm and generic update jokes.
 
 #### Bullet points (`- ...`)
 - Purely factual, direct, plain English. No jokes in the bullets — save the playfulness for the quote.
@@ -84,15 +102,35 @@ Write strictly from the **user's perspective**.
 - **Banned AI slop & filler:** never write *streamlined, enhanced, robust, seamless, elevated, refined, polished, optimized, improved overall experience, better UX, various fixes, under-the-hood improvements*.
 - **No implementation leakage:** never mention component names (`BetaBadge`, `PopMenu`, `SearchPanel`), CSS/DOM internals (`popover=manual`, `clip-path`, `scroll-snap`, `z-index`, `top layer`), or internal files/branches.
 
-**Bad (slop / commit dump):**
-- Enhanced mobile Home sheet motion with exponential easing and froze sheet geometry at inertial dismissal handoff.
-- Promoted skip link to top layer on focus-visible.
-- Various Safari viewer swipe improvements and bug fixes.
+#### Editorial judgment
 
-**Good (human, concrete):**
-- Opening and dismissing the mobile Home sheet now follows your swipe smoothly instead of snapping back early.
-- The keyboard skip link stays visible above open panels when focused.
-- Swiping between posts in the installed iOS app no longer stalls mid-gesture.
+- Name the affected feature or action using Tanaka's terminology. Specify
+  mobile, desktop, browser or installed app when it changes who is affected.
+- Describe the observable result. Skip timing constants, thresholds and
+  gesture heuristics unless users need them to operate the feature.
+- Stop once the reader knows what changed. Omit technical causes that add
+  no practical information.
+- Match certainty to evidence. For partial improvements, "more reliably",
+  "less likely" or "a little better" can be enough when the interaction is
+  clear. Reserve "no longer" for confirmed fixes.
+- Preserve meaningful details about privacy, permissions, defaults, data
+  usage and changes to existing behavior.
+- Leave a clue for easter eggs. Let readers discover the location,
+  interaction and reward.
+- Omit incidental decoration, animation tweaks and redundant details unless
+  they have a meaningful effect or are a highlight of the release.
+
+#### Editorial pass
+
+Read the draft alongside approved releases and revise silently before review.
+
+- Does it sound at home among the other entries?
+- Can readers recognize the feature without reading the code?
+- Can any bullet lose its last few words without losing useful meaning?
+- Does any claim promise more than the change delivers?
+- Is any bullet here only because someone spent time implementing it?
+- Does the quote vary its idea, opening and punchline from nearby releases?
+- Have you preserved surprises worth discovering?
 
 ### 4. Review with the user first
 
