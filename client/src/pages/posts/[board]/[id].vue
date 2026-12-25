@@ -611,6 +611,8 @@ interface Swipe {
   x: number
   y: number
   canPull: boolean
+  startIndex?: number
+  startedAt: number
   /** Started on a control or a video, whose own drags are not ours. */
   onControl: boolean
   mode?: 'pull' | 'other'
@@ -618,6 +620,19 @@ interface Swipe {
   speed: number
 }
 let swipe: Swipe | undefined
+let retryFrame = 0
+
+// Installed iOS can return to the original slide immediately. Leave native
+// momentum alone and only recover a horizontal swipe that went nowhere.
+function retryStalledSwipe(index: number, step: 1 | -1) {
+  retryFrame = requestAnimationFrame(() => {
+    retryFrame = requestAnimationFrame(() => {
+      if (trackLocked.value || glideFrame || pendingTarget !== undefined ||
+          activeIndex.value !== index || trackDisplaced() || !canStep(step)) return
+      void neighbour(step)
+    })
+  })
+}
 const pull = ref<{ x: number; y: number; progress: number }>()
 const pullStyle = computed(() => {
   const value = pull.value
@@ -637,6 +652,7 @@ let leaveTimer: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => clearTimeout(leaveTimer))
 
 function startSwipe(event: TouchEvent) {
+  cancelAnimationFrame(retryFrame)
   stopGlide()
   pendingTarget = undefined
   const finger = event.touches[0]
@@ -647,7 +663,11 @@ function startSwipe(event: TouchEvent) {
   }
   const sideBySide = Boolean(!mobile?.value && infoSide.value !== 'below')
   const target = event.target instanceof Element ? event.target : undefined
+  const installed = (navigator as Navigator & { standalone?: boolean }).standalone
   swipe = {
+    startIndex: installed && !sideBySide && hasTrack.value && !trackDisplaced() &&
+      target?.closest('.stage-track') ? activeIndex.value : undefined,
+    startedAt: event.timeStamp,
     x: finger.clientX,
     y: finger.clientY,
     onControl: Boolean(target?.closest('button, a, input, select, textarea, [role=slider]')),
@@ -700,13 +720,15 @@ function endSwipe(event: TouchEvent) {
   const x = finger.clientX - current.x
   const y = Math.abs(finger.clientY - current.y)
   if (Math.abs(x) <= 80 || Math.abs(x) <= y * 1.8 || current.onControl) return
-  // With the native scroll-snap track active, horizontal stepping is handled by
-  // the browser; only a swipe right at the very first post still goes back.
+  const step = x < 0 ? 1 : -1
   if (hasTrack.value) {
     if (activeIndex.value === 0 && x > 0 && (track.value?.scrollLeft ?? 0) <= 1) void back()
+    else if (current.startIndex !== undefined && current.startIndex === activeIndex.value &&
+        (Math.abs(x) >= trackStride() / 2 || Math.abs(x) > (event.timeStamp - current.startedAt) * 0.5)) {
+      retryStalledSwipe(current.startIndex, step)
+    }
     return
   }
-  const step = x < 0 ? 1 : -1
   if (swipeNavigation.value && canStep(step)) void neighbour(step)
   else if (x > 0) void back()
 }
@@ -1159,6 +1181,7 @@ watch(trackLocked, (locked) => {
 onBeforeUnmount(() => {
   cancelWait?.()
   stopGlide()
+  cancelAnimationFrame(retryFrame)
   cancelAnimationFrame(scrollFrame)
   clearTimeout(scrollFallbackTimer)
   clearTimeout(wheelTimer)

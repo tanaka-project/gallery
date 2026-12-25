@@ -196,7 +196,16 @@ trackpad swipes are symmetric and never trigger WebKit's sticky backward snap,
 while touch keeps native `scroll-snap-type: x mandatory`. Pull-to-dismiss must never call `preventDefault()`
 on undecided horizontal `touchmove` events, or iOS Safari cancels native
 `.stage-track` swipes. Keep ghosts mounted once the initial image loads so commits do
-not churn `.stage-track` during Safari's deceleration. Keyboard and button steps
+not churn `.stage-track` during Safari's deceleration.
+
+**Installed iOS, stacked layout.** A portrait swipe was reported to move
+for a frame and return, unlike in a Safari tab. After a half-slide drag or
+fast flick, check again two frames after touchend. Only step if still
+aligned on the original slide. Check on a physical iPhone that native
+momentum never double-steps, short drags cancel, and the first slide still
+allows back. The underlying cause and device retest remain open.
+
+Keyboard and button steps
 animate `scrollLeft` over 260 ms with snapping temporarily disabled so they stay
 crisp instead of using Safari's slow smooth scroll. Only the active post and a configurable ghost window (0–3 posts per side, default 2)
 around the current scroll position render media, waiting for the current image
