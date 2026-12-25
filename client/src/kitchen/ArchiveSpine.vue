@@ -106,15 +106,15 @@ const strips = computed(() => {
     return { name, rows, visible: Math.min(1, Math.max(0, zoom + 1 - index)), active: Math.round(zoom) === index }
   })
 })
-// Snapshot only the ticks present at capture. Later zoom divisions and
-// pointer moves must not start another wave or change a pending delay.
-function staggerTicks(el: Element) {
-  const d = drag.value
-  if (!d || props.columns) return
-  const reach = Math.max(d.y, d.viewport - d.y, 1)
+// The departing ruler retains its last rendered pointer height after drag
+// clears. Re-sample its current ticks, including any revealed by zooming.
+function staggerTicks(el: Element, leaving = false) {
+  if (!(el instanceof HTMLElement) || !el.classList.contains('ruler')) return
+  const y = parseFloat(el.style.getPropertyValue('--position'))
+  const reach = Math.max(y, window.innerHeight - y, 1)
   for (const tick of el.querySelectorAll<HTMLElement>('.tick')) {
-    const distance = Math.abs(parseFloat(tick.style.top) - d.y)
-    tick.style.setProperty('--distance', String(distance / reach))
+    const distance = Math.min(1, Math.abs(parseFloat(tick.style.top) - y) / reach)
+    tick.style.setProperty('--wave', String(leaving ? 1 - distance : distance))
   }
 }
 
@@ -181,7 +181,7 @@ function key(e: KeyboardEvent) {
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
     @lostpointercapture="drag = undefined" @pointercancel="drag = undefined" @keydown.stop="key">
     <i class="handle" />
-    <Transition name="spine" @before-enter="staggerTicks">
+    <Transition name="spine" @before-enter="staggerTicks" @before-leave="staggerTicks($event, true)">
       <div v-if="drag && !columns" class="ruler" :style="{ '--position': position }" aria-hidden="true">
         <div v-for="tick in ticks" :key="tick.t" class="tick"
           :class="{ annual: tick.annual, monthly: tick.monthly, major: tick.major }"
@@ -209,6 +209,7 @@ function key(e: KeyboardEvent) {
 
 <style scoped>
 .rail {
+  --settle: calc(var(--dur-spring) + var(--dur-snap));
   position: fixed;
   inset: 25dvh 0 auto auto;
   height: 50dvh;
@@ -220,7 +221,7 @@ function key(e: KeyboardEvent) {
 }
 /* Only the released handle settles. The captured pointer owns both
    vertical positions, including while the ruler springs in from the edge. */
-.rail:not(.active) .handle { transition: top var(--dur-spring) var(--ease-spring); }
+.rail:not(.active) .handle { transition: top var(--settle) var(--ease-spring); }
 .handle {
   z-index: 1;
   position: fixed;
@@ -240,7 +241,7 @@ function key(e: KeyboardEvent) {
   content: '';
   width: var(--space-2);
   height: var(--size-l);
-  transition: width var(--dur-spring) var(--ease-spring), scale var(--dur-spring) var(--ease-spring);
+  transition: width var(--settle) var(--ease-spring), scale var(--settle) var(--ease-spring);
   transform-origin: right center;
   background: var(--primary-gradient);
   border-radius: var(--radius-s) 0 0 var(--radius-s);
@@ -254,16 +255,23 @@ function key(e: KeyboardEvent) {
 .active .handle { cursor: grabbing; }
 
 .spine-enter-active {
-  transition: opacity var(--dur-snap) var(--ease-out-soft),
-    translate var(--dur-spring) var(--ease-spring);
+  transition: opacity calc(var(--dur-spring) + var(--dur-glide)) var(--ease-out-soft);
 }
 .spine-leave-active {
-  transition: opacity var(--dur-snap) var(--ease-out-soft),
-    translate var(--dur-glide) var(--ease-out-soft);
+  /* Let the outer ticks retract before fading the hairline and backdrop. */
+  transition: opacity var(--dur-spring) ease-in-out var(--dur-glide);
 }
-.spine-enter-from, .spine-leave-to {
-  opacity: 0;
-  translate: var(--space-7) 0;
+.spine-enter-from, .spine-leave-to { opacity: 0; }
+.calendar.spine-enter-active, .spine-enter-active .cursor-date {
+  transition: translate var(--settle) var(--ease-spring), opacity var(--dur-glide) var(--ease-out-soft);
+}
+.calendar.spine-leave-active, .spine-leave-active .cursor-date {
+  transition: translate var(--dur-spring) ease-in-out var(--dur-glide),
+    opacity var(--dur-spring) ease-in-out var(--dur-glide);
+}
+.calendar.spine-enter-from, .calendar.spine-leave-to,
+.spine-enter-from .cursor-date, .spine-leave-to .cursor-date {
+  translate: var(--space-5) 0;
 }
 .ruler {
   position: fixed;
@@ -276,24 +284,22 @@ function key(e: KeyboardEvent) {
 .ruler::before {
   content: '';
   position: absolute;
-  /* Cover the edge through the spring’s small overshoot. */
-  inset: 0 calc(-1 * var(--space-1)) 0 auto;
+  inset: 0 0 0 auto;
   width: min(94vw, calc(var(--space-7) * 9));
-  background: linear-gradient(to left,
+  background: radial-gradient(ellipse 100% 50% at right center,
     hsl(var(--surface-sunken) / 98%),
-    hsl(var(--surface-sunken) / 94%) 16%,
-    hsl(var(--surface-sunken) / 82%) 28%,
-    hsl(var(--surface-sunken) / 53%) 44%,
-    hsl(var(--surface-sunken) / 24%) 62%,
-    hsl(var(--surface-sunken) / 6%) 82%,
+    hsl(var(--surface-sunken) / 93%) 24%,
+    hsl(var(--surface-sunken) / 78%) 46%,
+    hsl(var(--surface-sunken) / 45%) 66%,
+    hsl(var(--surface-sunken) / 12%) 85%,
     hsl(var(--surface-sunken) / 0%));
-  mask-image: linear-gradient(transparent, black 7%, black 93%, transparent);
 }
-.spine-enter-active .tick {
-  transition: translate var(--dur-glide) var(--ease-spring)
-    calc(var(--distance, 0) * var(--dur-glide) * .75);
+.spine-enter-active .tick, .spine-leave-active .tick {
+  transition: translate var(--dur-spring) var(--ease-spring)
+    calc(var(--wave, 0) * var(--dur-glide));
 }
-.spine-enter-from .tick {
+.spine-leave-active .tick { transition-timing-function: ease-in-out; }
+.spine-enter-from .tick, .spine-leave-to .tick {
   translate: calc(100% + var(--space-3)) 0;
 }
 .tick {

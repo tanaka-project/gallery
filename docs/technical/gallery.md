@@ -175,7 +175,9 @@ move a visible tick consistently opposite the pointer on every event, with
 no catch-up jump. Check both directions away from archive endpoints.
 Spring the handle on hover and release and slide the scale in horizontally.
 Stagger the initial ticks outward from the grab height in both directions.
-Zooming must reveal subdivisions without replaying the entrance.
+Zooming must reveal subdivisions without replaying the entrance. On release
+recompute the wave from the last hairline and retract the outer ticks first.
+Keep the radial backdrop centered on the right edge throughout.
 Never transition pointer height during capture. Check grabbing again mid-return,
 Escape, reduced motion and motion off against light and dark tiles.
 Calendar columns switches to the alternative three-strip picker. Check that
