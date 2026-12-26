@@ -3,7 +3,7 @@ import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { isFavorite } from '@/modules/accountMirror'
 import { blurred } from '@/modules/preferences'
-import { marginArt, marginStats, seedFor } from './marginSketches'
+import { marginArt, marginStats, seedFor, type Drawing } from './marginSketches'
 import { postBoard } from '@/modules/boards'
 import { useGalleryBookmarks, type Bookmark } from './galleryBookmarks'
 import { scrollTime } from './scrollTime'
@@ -74,13 +74,16 @@ const returnTime = computed(() => {
 const scrollRange = computed(() => props.complete ? Math.max(0, props.height - available.value) : Infinity)
 const showScrubber = computed(() => props.seek && available.value > 0 && scrollRange.value >= available.value / 2)
 const curveTime = computed(() => showScrubber.value ? scrollTime(props.screen, line.value, props.viewport.height) : undefined)
-const visibleMarks = computed(() => {
-  const tiles = new Map(props.screen.map(tile => [source(tile) + ':' + tile.post.id, tile]))
+const tileKey = (tile: Tile) => source(tile) + ':' + tile.post.id
+const screenKeys = computed(() => new Set(props.screen.map(tileKey)))
+const allMarks = computed(() => {
+  const tiles = new Map(props.all.map(tile => [tileKey(tile), tile]))
   return marks.value.flatMap(mark => {
     const tile = tiles.get(mark.board + ':' + mark.id)
     return tile ? [{ mark, top: tile.top + tile.height * mark.within }] : []
   })
 })
+const visibleMarks = computed(() => allMarks.value.filter(({ mark }) => screenKeys.value.has(mark.board + ':' + mark.id)))
 const hoverY = ref<number>()
 function nearbyMark(y: number) {
   return visibleMarks.value.filter(item => y >= item.top - 14 && y <= item.top + 22)
@@ -205,12 +208,12 @@ function label(tile: Tile, chapter = false) {
   const minutes = scale.value === 'Quarter' ? Math.floor(d.getMinutes() / 15) * 15 : 0
   return day.format(d).replace(/,? \d{4}$/, '') + ' · ' + String(d.getHours()).padStart(2, '0') + ':' + String(minutes).padStart(2, '0')
 }
-const flags = computed(() => {
+const allFlags = computed(() => {
   const result: { top: number; text: string; index: number; seed: number }[] = []
   let last = -Infinity
-  for (const tile of props.screen) {
+  for (const tile of props.all) {
     const previous = props.all[tile.index - 1]
-    if (tile.top - last < 116 || visibleMarks.value.some(item => Math.abs(tile.top - item.top) < 116)) continue
+    if (tile.top - last < 116 || allMarks.value.some(item => Math.abs(tile.top - item.top) < 116)) continue
     const text = label(tile, true)
     if (!text || (previous && text === label(previous, true))) continue
     result.push({ top: tile.top, text, index: tile.index, seed: seedFor(source(tile), tile.post.id) })
@@ -218,9 +221,19 @@ const flags = computed(() => {
   }
   return result
 })
+const flags = computed(() => {
+  const indices = new Set(props.screen.map(tile => tile.index))
+  return allFlags.value.filter(flag => indices.has(flag.index))
+})
 const stats = computed(() => marginStats(props.all, props.terms))
-const drawings = computed(() => marginArt(props.screen, props.all, stats.value,
-  [...flags.value, ...visibleMarks.value].map(item => item.top), chronological.value, source, isFavorite, blurred))
+// Chapters is keyed by query. Keep only the current loaded window's placements.
+const layoutInk = computed<Map<string, Drawing>>(previous => {
+  const occupied = [...allFlags.value, ...allMarks.value].map(item => item.top)
+  const placed = marginArt(props.all, stats.value, occupied,
+    chronological.value, source, isFavorite, blurred, previous)
+  return new Map(placed.map(item => [item.key, item]))
+})
+const drawings = computed(() => props.screen.flatMap(tile => layoutInk.value.get(tileKey(tile)) ?? []))
 let timer: ReturnType<typeof setTimeout>
 function reveal() {
   scrolling.value = true

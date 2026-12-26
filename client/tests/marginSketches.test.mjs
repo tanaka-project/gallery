@@ -8,8 +8,8 @@ function draw(rows, { terms = [], hide = false, favorite = false, occupied = [],
     index, top: 200 * index, height: 200,
     post: { id: id + index, tags: { all: rows[index] ?? [] } }
   }))
-  return marginArt(tiles.slice(0, rows.length), tiles, marginStats(tiles, terms), occupied,
-    false, () => 'danbooru', () => favorite, () => hide)
+  return marginArt(tiles, marginStats(tiles, terms), occupied,
+    false, () => 'danbooru', () => favorite, () => hide).filter(item => item.top < rows.length * 200)
 }
 
 test('a rare pair can include a common search term, but not two searched terms', () => {
@@ -46,4 +46,28 @@ test('all sketchbook reactions are reachable and stable for a board and post', (
     }
     assert.ok(found, item.tag + ' ' + item.text)
   }
+})
+
+test('paging preserves a displaced drawing even when its tag becomes common', () => {
+  const tile = (id, top, tags) => ({ top, height: 200, post: { id, tags: { all: tags } } })
+  const first = Array.from({ length: 20 }, (_, i) => tile(i, i * 200, i ? [] : ['wings']))
+  function layout(rows, previous, hide = false, liked = false) {
+    const tiles = rows.map((row, index) => ({ ...row, index }))
+    const placed = marginArt(tiles, marginStats(tiles, []), [120], false,
+      () => 'board', (_, id) => liked && !id, () => hide, previous)
+    return new Map(placed.map(item => [item.key, item]))
+  }
+  const initial = layout(first)
+  const saved = initial.get('board:0')
+  assert.equal(saved.tag, 'wings')
+  assert.equal(saved.offset, -44)
+  const more = [...first, ...Array.from({ length: 10 }, (_, i) => tile(i + 20, 4000 + i * 200, ['wings']))]
+  assert.notEqual(layout(more).get(saved.key)?.tag, 'wings')
+  const appended = layout(more, initial)
+  assert.deepEqual(appended.get(saved.key), saved)
+  const shifted = [tile(99, 0, []), ...more.map(row => ({ ...row, top: row.top + 200 }))]
+  assert.deepEqual(layout(shifted, appended).get(saved.key), { ...saved, top: saved.top + 200 })
+  assert.ok(!layout(first, initial, true).get(saved.key)?.tag)
+  assert.equal(layout(first, initial, false, true).get(saved.key).priority, 0)
+  assert.equal(layout([], initial).size, 0)
 })

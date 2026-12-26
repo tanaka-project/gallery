@@ -143,19 +143,32 @@ function gapBefore(tiles: Tile[], i: number) {
   return Math.abs(Date.parse(tiles[i].post.createdAt ?? '') - Date.parse(tiles[i - 1].post.createdAt ?? ''))
 }
 
-export function marginArt(screen: Tile[], all: Tile[], stats: ReturnType<typeof marginStats>,
+type Candidate = Ink & { key: string; top: number; seed: number; priority: number; count: number; tag?: string }
+export type Drawing = Candidate & { offset: number }
+
+export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
   occupied: number[], chronological: boolean, source: (tile: Tile) => string,
-  favorite: (board: string, id: number) => boolean | undefined, hidden: (post: Tile['post']) => boolean) {
-  type Candidate = Ink & { key: string; top: number; seed: number; priority: number; count: number; tag?: string }
+  favorite: (board: string, id: number) => boolean | undefined, hidden: (post: Tile['post']) => boolean,
+  previous: ReadonlyMap<string, Drawing> = new Map()) {
   const candidates: Candidate[] = []
-  for (const tile of screen) {
+  const retained: Drawing[] = []
+  for (const tile of all) {
     const { post, index } = tile
     const board = source(tile)
     const seed = seedFor(board, post.id)
     const key = board + ':' + post.id
     const top = tile.top + tile.height / 2
+    const liked = !!favorite(board, post.id)
+    const saved = previous.get(key)
+    // Paging changes rarity, scores and gaps. Keep the chosen ink and its
+    // offset relative to the tile, but honor live favorites and visibility.
+    if (saved && liked === (saved.priority === 0) && (!saved.tag ||
+      (!hidden(post) && saved.tag.split(' + ').every(tag => post.tags?.all?.includes(tag))))) {
+      retained.push({ ...saved, top })
+      continue
+    }
     const add = (motif: Motif, priority: number) => candidates.push({ key, seed, top, motif, priority, count: 0 })
-    if (favorite(board, post.id)) add((['heart', 'hearts', 'love'] as const)[seed % 3], 0)
+    if (liked) add((['heart', 'hearts', 'love'] as const)[seed % 3], 0)
     else if (chronological && index && gapBefore(all, index) > stats.gap) add('gap', 1)
     else if (post.votes?.score > stats.high) add((seed >>> 1) % 2 ? 'star' : 'crown', 2)
     else {
@@ -168,16 +181,40 @@ export function marginArt(screen: Tile[], all: Tile[], stats: ReturnType<typeof 
       }
     }
   }
-  const placed: typeof candidates = []
-  for (const item of candidates.sort((a, b) => a.priority - b.priority || a.count - b.count || a.seed - b.seed)) {
-    const spacing = item.priority === 0 ? 56 : 180
-    if (placed.some(other => Math.abs(other.top - item.top) < spacing)) continue
-    // Long captions can take up to 100px in the 16px gutter.
-    const extra = item.study?.text ? 34 : 0
-    const top = [item.top, item.top + 44, item.top - 44].find(y =>
-      y >= 18 + extra && occupied.every(at => y < at - 28 - extra || y > at + 114 + extra) &&
-      placed.every(other => Math.abs(other.top - y) >= (item.tag && item.tag === other.tag ? 540 : spacing)))
-    if (top !== undefined) placed.push({ ...item, top })
+  // The layout covers all loaded rows. Bound collision checks to nearby bands.
+  const bands = new Map<number, Drawing[]>()
+  const reserved = new Map<number, number[]>()
+  const band = (y: number) => Math.floor(y / 600)
+  for (const y of occupied) {
+    const row = band(y)
+    if (!reserved.has(row)) reserved.set(row, [])
+    reserved.get(row)!.push(y)
   }
+  const placed: Drawing[] = []
+  function place(item: Candidate, offset?: number) {
+    const spacing = (other: Drawing) => item.priority === 0 && other.priority === 0 ? 56 : 180
+    const row = band(item.top)
+    const rows = [row - 1, row, row + 1]
+    const nearby = rows.flatMap(n => bands.get(n) ?? [])
+    if (offset === undefined && nearby.some(other => Math.abs(other.top - item.top) < spacing(other))) return
+    const extra = item.study?.text ? 34 : 0
+    const blocks = rows.flatMap(n => reserved.get(n) ?? [])
+    const offsets = offset ? [offset, 0, -offset] : [0, 44, -44]
+    const shift = offsets.find(delta => {
+      const y = item.top + delta
+      return y >= 18 + extra && blocks.every(at => y < at - 28 - extra || y > at + 114 + extra) &&
+        nearby.every(other => Math.abs(other.top - y) >= (item.tag && item.tag === other.tag ? 540 : spacing(other)))
+    })
+    if (shift === undefined) return
+    const drawing = { ...item, top: item.top + shift, offset: shift }
+    const target = band(drawing.top)
+    if (!bands.has(target)) bands.set(target, [])
+    bands.get(target)!.push(drawing)
+    placed.push(drawing)
+  }
+  // Reserve existing positions before any new arrivals, including favorites.
+  for (const item of retained) place(item, item.offset)
+  candidates.sort((a, b) => a.priority - b.priority || a.count - b.count || a.seed - b.seed)
+  for (const item of candidates) place(item)
   return placed
 }

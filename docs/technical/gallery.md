@@ -228,7 +228,12 @@ for manual marks and chapter labels first. Then prioritize mirrored favorites
 (coral hearts), chronological gaps over both a day and twelve median gaps,
 high scores (apricot stars or crowns), rare tag sketches and occasional pen
 swirls. With at least 12 scored posts, take the top 5% rounded up, excluding
-ties at the cutoff. Statistics use loaded results and can change on paging.
+ties at the cutoff. Place notes across the loaded window and only render the
+visible slice. On paging, keep each placed drawing and its offset from the
+post center by board and post ID. Updated statistics guide new placements.
+Drop stale placements when posts leave the window or the query changes.
+Check scroll reversal, append and prepend, including when a previously rare
+tag passes 10%. Live favorites, blur and bookmark clearance still apply.
 Skip tag hints on blurred posts. Count combinations independently and prefer
 them over individual tags. Skip triggers at 10% or more of loaded posts or
 when every part is explicitly searched. For example, searching cat_ears can
