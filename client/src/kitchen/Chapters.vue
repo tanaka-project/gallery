@@ -77,12 +77,12 @@ const visibleMarks = computed(() => {
     return tile ? [{ mark, top: tile.top + tile.height * mark.within }] : []
   })
 })
-const pencil = shallowRef<{ x: number; y: number }>()
+const hoverY = ref<number>()
 function nearbyMark(y: number) {
   return visibleMarks.value.filter(item => y >= item.top - 14 && y <= item.top + 22)
     .sort((a, b) => Math.abs(y - a.top) - Math.abs(y - b.top))[0]
 }
-const removing = computed(() => pencil.value && nearbyMark(props.viewport.top + pencil.value.y))
+const removing = computed(() => hoverY.value === undefined ? undefined : nearbyMark(props.viewport.top + hoverY.value))
 let press: { x: number; y: number; timer: number } | undefined
 function cancelPress() {
   clearTimeout(press?.timer)
@@ -154,7 +154,7 @@ function releaseMargin(e: PointerEvent) {
 function moveMargin(e: PointerEvent) {
   if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress()
   if (e.pointerType !== 'mouse') return
-  pencil.value = { x: e.clientX, y: e.clientY }
+  hoverY.value = e.clientY
 }
 watch([line, () => props.moving, () => props.hidden, () => props.busy], cancelPress)
 onUnmounted(cancelPress)
@@ -251,15 +251,11 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
     <button type="button" class="margin" :class="{ removing }" aria-label="Bookmark this position"
       @selectstart.prevent
       @click="!$event.detail && !busy && markAt(header + 1)" @pointerdown="pressMargin" @pointerenter="moveMargin" @pointermove="moveMargin"
-      @pointerup="releaseMargin" @pointercancel="cancelPress" @pointerleave="pencil = undefined; cancelPress()"
+      @pointerup="releaseMargin" @pointercancel="cancelPress" @pointerleave="hoverY = undefined; cancelPress()"
       @contextmenu.prevent>
       <Transition name="tip">
         <span v-if="removing" class="remove-tip" aria-hidden="true" :style="{ top: removing.top + 'px' }">Remove bookmark</span>
       </Transition>
-      <svg v-if="pencil && !removing" class="nib" viewBox="0 0 12 14" preserveAspectRatio="none" aria-hidden="true"
-        :style="{ left: pencil.x + 'px', top: pencil.y + 'px' }">
-        <path d="M.6 5C.2 1 3.2 .1 6 1.8Q10 4 11.6 8Q12 10 9 10.4Q6 11 4 13Q1 15 .6 5Z" />
-      </svg>
     </button>
     <MarginInk v-for="item in visibleMarks" :key="item.mark.key" class="note ribbon" :draw="drawingKey === item.mark.key"
       :style="{ top: item.top + 'px' }" :seed="seedFor(item.mark.key, item.mark.id)" motif="bookmark" />
@@ -296,7 +292,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   padding: 0;
   border: 0;
   background: transparent;
-  cursor: default;
+  cursor: url('./cursor-marker.svg') 3 28, crosshair;
   touch-action: pan-y;
   pointer-events: auto;
   -webkit-touch-callout: none;
@@ -350,7 +346,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   html:not(.reduce-motion) .mark-pulse::before { animation: bloom 800ms linear both; }
 }
 @keyframes bloom { from { scale: .05; } to { scale: 1.4; } }
-.margin.removing { cursor: pointer; }
+.margin.removing { cursor: url('./cursor-eraser.svg') 11 28, pointer; }
 .remove-tip {
   position: absolute;
   left: calc(100% + var(--space-2));
@@ -374,17 +370,6 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 .tip-enter-from, .tip-leave-to {
   opacity: 0;
   translate: calc(-1 * var(--space-2)) 0;
-}
-.nib {
-  /* Native cursors paint above the page. Extend the cap beyond the hotspot. */
-  position: fixed;
-  pointer-events: none;
-  translate: -6px -9px;
-  width: 16px;
-  height: 14px;
-  fill: hsl(var(--aer));
-  stroke: none;
-  z-index: 2;
 }
 .note {
   position: absolute;
