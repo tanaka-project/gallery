@@ -188,12 +188,12 @@ Check that hover and keyboard focus extend the marks and show the current
 date. Keep the invisible touch target full size. The active line pulses during a jump. Scroll updates tick lengths and vertical positions directly.
 Use spring motion for hover and a horizontal glide for the stagger. Never
 interpolate tick heights between the released and overview scales.
-The vertical readout is centered on the active tick, gives way to the hover caption and fades after
-scrolling. Keep day, month, year and clock in fixed tracks. The white return
+The pale coral date readout is centered on the active tick, gives way to the hover caption and fades after
+scrolling. Keep day, month, year and clock in fixed tracks. The apricot return
 tick matches the resting pink length and clears the readout. Score order uses a standalone readout without an archive handle.
 
 Click the left margin or hold for the configured delay to add a manual
-mark. The pink pointer preview uses the same slanted stroke as a chapter. Check touch scrolling cancels the
+mark. The mint pointer preview uses the same slanted stroke as a chapter. Check touch scrolling cancels the
 hold and resizing preserves the fractional position on the left-column post.
 Stagger the initial ticks outward from the grab height in both directions.
 Zooming must reveal subdivisions without replaying the entrance. On release
@@ -211,14 +211,14 @@ a release on the same day skips loading.
 Release to fetch a matching window on the board, keeping
 the original terms and ratings. Subsequent requests use the original query
 and ID cursors in both directions. Check sparse results, empty dates, a failed
-request, and the white return tick after multiple jumps. The pink bookmark
-and white return tick stay on the edge as the active curve scrolls past.
+request, and the apricot return tick after multiple jumps. The mint bookmark
+and apricot return tick stay on the edge as the active curve scrolls past.
 Tap to show the date and icon, tap again to jump, or let the pill retract
 after 3.5 seconds. Adjacent stops open together in a scrollable stack. Dragging over a stop
 that overlaps the grip must still scrub. Click or hold the existing mark
 in the left margin to clear it.
 Restore by post ID and pixel offset, retaining the stops on failure.
-The white return tick lasts for the mounted search. Pink bookmarks use the
+The apricot return tick lasts for the mounted search. Mint bookmarks use the
 gallery signature (board, terms, filters and combined board selection).
 Signed-in bookmarks live in gallery_bookmarks and are included in account
 exports. POST /tanaka-api/activity/bookmarks reads a search, PUT and DELETE

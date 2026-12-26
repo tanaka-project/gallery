@@ -227,7 +227,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   width: var(--margin);
   display: grid;
   justify-items: center;
-  color: var(--ink-tint);
+  color: hsl(var(--aer));
   z-index: 1;
 }
 .chapter, .bookmark {
@@ -257,7 +257,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 }
 .bookmark {
   transform: translateY(calc(-1 * var(--space-1))) rotate(-4deg);
-  color: var(--ink-tint);
+  color: hsl(var(--aer));
   background: hsl(var(--compl-background));
   text-align: center;
   font: bold italic var(--type-meta) 'Chalkboard SE', cursive;

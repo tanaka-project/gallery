@@ -5,7 +5,7 @@ defineProps<{ visible: boolean; text: string; date?: number }>()
 </script>
 
 <template>
-  <span class="readout" :class="{ visible }" aria-hidden="true">
+  <span class="readout" :class="{ visible, dated: date !== undefined }" aria-hidden="true">
     <SpineDate v-if="date !== undefined && Number.isFinite(date)" :value="date" clock />
     <template v-else>{{ text }}</template>
   </span>
@@ -32,5 +32,6 @@ defineProps<{ visible: boolean; text: string; date?: number }>()
   opacity: 0;
   transition: opacity calc(var(--dur-spring) + var(--dur-glide)) var(--ease-out-soft);
 }
+.dated { color: hsl(var(--primary-text)); }
 .visible { opacity: calc(1 - var(--caption, 0)); transition-duration: var(--dur-snap); }
 </style>

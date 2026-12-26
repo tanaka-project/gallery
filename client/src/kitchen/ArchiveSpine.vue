@@ -407,8 +407,9 @@ function key(e: KeyboardEvent) {
   .rail, .stop { --rest-length: var(--space-3); }
 }
 .stops { display: contents; }
+.stop, .choice { --mark: var(--lux); }
+.stop.bookmark, .choice.bookmark { --mark: var(--aer); }
 .stop {
-  --mark: hsl(var(--neutral-light));
   position: fixed;
   z-index: 2;
   right: 0;
@@ -432,18 +433,18 @@ function key(e: KeyboardEvent) {
   right: 0;
   width: var(--rest-length);
   height: 2px;
-  background: var(--mark);
+  background: hsl(var(--mark));
   box-shadow: 0 1px 3px hsl(var(--surface-sunken));
   pointer-events: none;
+  transform-origin: right;
+  transition: transform var(--dur-spring) var(--ease-spring), box-shadow var(--dur-snap) var(--ease-out-soft);
 }
 .stop:disabled { pointer-events: none; opacity: 1; }
-.stop.bookmark::before {
-  background: hsl(var(--primary-light));
-  transform-origin: right;
-  transition: transform var(--dur-spring) var(--ease-spring);
-}
 @media (hover: hover) {
-  .stop.bookmark:hover::before { transform: scaleX(1.7); }
+  .stop:hover::before {
+    transform: scaleX(1.7);
+    box-shadow: 0 1px 3px hsl(var(--surface-sunken)), 0 0 6px hsl(var(--mark) / 55%);
+  }
 }
 .choices {
   position: fixed;
@@ -461,14 +462,13 @@ function key(e: KeyboardEvent) {
 .choice {
   display: flex;
   border-radius: var(--radius-m);
-  background: hsl(var(--neutral-light));
+  background: hsl(var(--mark));
   transform-origin: right;
 }
 @media (prefers-reduced-motion: no-preference) {
   .choice { animation: unfold var(--dur-spring) var(--ease-spring); }
 }
 @keyframes unfold { from { transform: scale(.2); opacity: 0; } }
-.choice.bookmark { background: hsl(var(--primary-light)); }
 .choice button {
   display: flex;
   align-items: center;
