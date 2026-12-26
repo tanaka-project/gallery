@@ -226,14 +226,14 @@ function reveal() {
   clearTimeout(timer)
   timer = setTimeout(() => scrolling.value = false, 1100)
 }
-// A touch near either edge wakes the controls without swallowing a tile tap.
-const edgeAwake = ref(false)
+// Only the right edge needs a tap to reveal its sleeping controls.
+const railAwake = ref(false)
 let edgeTimer: ReturnType<typeof setTimeout>
 useEventListener(window, 'pointerdown', e => {
-  if (props.hidden || e.pointerType !== 'touch' || Math.min(e.clientX, window.innerWidth - e.clientX) > 44) return
-  edgeAwake.value = true
+  if (props.hidden || e.pointerType !== 'touch' || window.innerWidth - e.clientX > 44) return
+  railAwake.value = true
   clearTimeout(edgeTimer)
-  edgeTimer = setTimeout(() => edgeAwake.value = false, 1800)
+  edgeTimer = setTimeout(() => railAwake.value = false, 1800)
 }, { passive: true, capture: true })
 onUnmounted(() => clearTimeout(edgeTimer))
 watch(line, reveal, { immediate: true })
@@ -262,11 +262,15 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 </script>
 
 <template>
-  <div v-show="!hidden && !moving" class="markers" :class="{ resting: !edgeAwake && !scrolling && !busy }" role="presentation">
-    <MarginInk v-for="flag in flags" :key="flag.index" class="note"
-      :style="{ top: flag.top + 'px' }" :seed="flag.seed" :label="flag.text" />
-    <MarginInk v-for="drawing in drawings" :key="drawing.key + drawing.motif" class="note centered decoration"
-      :style="{ top: drawing.top + 'px' }" :seed="drawing.seed" :motif="drawing.motif" />
+  <div v-show="!hidden && !moving" class="markers" :class="{ resting: !railAwake && !scrolling && !busy, quiet: !scrolling }" role="presentation">
+    <TransitionGroup name="ink" appear>
+      <MarginInk v-for="flag in flags" :key="flag.index" class="note"
+        :style="{ top: flag.top + 'px' }" :seed="flag.seed" :label="flag.text" />
+      <MarginInk v-for="drawing in drawings" :key="drawing.key + drawing.motif" class="note centered decoration"
+        :style="{ top: drawing.top + 'px' }" :seed="drawing.seed" :motif="drawing.motif" />
+      <MarginInk v-for="item in visibleMarks" :key="item.mark.key" class="note ribbon" :draw="drawingKey === item.mark.key"
+        :style="{ top: item.top + 'px' }" :seed="seedFor(item.mark.key, item.mark.id)" motif="bookmark" />
+    </TransitionGroup>
     <button type="button" class="margin" :class="{ removing, rubbing: erasing && hideCursor }" aria-label="Bookmark this position"
       @selectstart.prevent
       @click="!$event.detail && !busy && markAt(header + 1)" @pointerdown="pressMargin" @pointerenter="moveMargin" @pointermove="moveMargin"
@@ -276,8 +280,6 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
         <span v-if="removing" class="remove-tip" aria-hidden="true" :style="{ top: removing.top + 'px' }">Remove bookmark</span>
       </Transition>
     </button>
-    <MarginInk v-for="item in visibleMarks" :key="item.mark.key" class="note ribbon" :draw="drawingKey === item.mark.key"
-      :style="{ top: item.top + 'px' }" :seed="seedFor(item.mark.key, item.mark.id)" motif="bookmark" />
     <ErasingBookmark v-if="erasing" :key="erasing.mark.key" class="note ribbon"
       :style="{ top: erasing.top + 'px' }" :seed="seedFor(erasing.mark.key, erasing.mark.id)" />
     <span v-if="pulse" :key="pulse.id" class="mark-pulse" aria-hidden="true"
@@ -324,9 +326,19 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   .markers { --inset: 0px; }
   .margin { width: var(--margin); }
 }
-.note { transition: opacity var(--dur-glide) var(--ease-out-soft); }
 @media (max-width: 1024px) and (hover: none) {
-  .resting .decoration { opacity: 0; }
+  .note {
+    transition: opacity var(--dur-glide) var(--ease-out-soft);
+  }
+  .quiet .decoration, .note.ink-enter-from, .note.ink-leave-to { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.reduce-motion) .note {
+      transition: opacity var(--dur-glide) var(--ease-out-soft), translate var(--dur-glide) var(--ease-out-soft);
+    }
+    html:not(.reduce-motion) :is(.quiet .decoration, .note.ink-enter-from, .note.ink-leave-to) {
+      translate: -4px var(--alignment, 0%);
+    }
+  }
 }
 .mark-pulse {
   position: fixed;
@@ -397,9 +409,9 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   position: absolute;
   right: calc(100% + var(--inset));
 }
-.centered { translate: 0 -50%; }
+.centered { --alignment: -50%; translate: 0 var(--alignment); }
 /* Keep the arrow at the saved offset, with the ribbon underneath. */
-.ribbon { translate: 0 -17.14%; }
+.ribbon { --alignment: -17.14%; translate: 0 var(--alignment); }
 .stamp {
   position: fixed;
   top: calc(var(--header-bottom) + var(--space-3));

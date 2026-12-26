@@ -352,22 +352,26 @@ function key(e: KeyboardEvent) {
     </Transition>
   </div>
   <div ref="stopLayer" class="stops" :class="{ open: expanded }">
-    <button v-for="stop in stops" :key="stop.key" type="button" class="stop"
-      :class="{ bookmark: stop.mark, coincident: stops[0].key === 'origin' && Math.abs(stop.y - stops[0].y) < 4 }"
-      :aria-expanded="expanded === stop.key" :style="{ top: stop.y + 'px' }"
-      :aria-label="(stop.mark ? 'Bookmark ' : 'Return to ') + stop.label"
-      :disabled="!!drag || loading" @pointerdown.stop="pressStop" @pointermove="moveStop"
-      @lostpointercapture="touch = undefined" @keydown.esc.stop="dismiss" @click.stop="activate(stop.key)" />
-    <div v-if="activeStop" class="choices" :style="{ top: activeStop.y + 'px' }"
-      @scroll="delayDismiss" @focusin="delayDismiss" @keydown.esc.stop="dismiss">
-      <div v-for="stop in nearby" :key="stop.key" class="choice" :class="{ bookmark: stop.mark }">
-        <button type="button" @click.stop="activate(stop.key)">
-          {{ stop.label }}<template v-if="nearby.length > 1 && stop.mark"> · #{{ stop.mark.id }}</template>
-        </button>
-        <button v-if="stop.mark" type="button" :aria-label="'Remove bookmark ' + stop.label"
-          @click.stop="dismiss(); emit('removeBookmark', stop.mark, $event)">×</button>
+    <TransitionGroup name="mark" :css="!drag && !closing" appear>
+      <button v-for="stop in stops" :key="stop.key" type="button" class="stop"
+        :class="{ bookmark: stop.mark, coincident: stops[0].key === 'origin' && Math.abs(stop.y - stops[0].y) < 4 }"
+        :aria-expanded="expanded === stop.key" :style="{ top: stop.y + 'px' }"
+        :aria-label="(stop.mark ? 'Bookmark ' : 'Return to ') + stop.label"
+        :disabled="!!drag || loading" @pointerdown.stop="pressStop" @pointermove="moveStop"
+        @lostpointercapture="touch = undefined" @keydown.esc.stop="dismiss" @click.stop="activate(stop.key)" />
+    </TransitionGroup>
+    <Transition name="pill">
+      <div v-if="activeStop" class="choices" :style="{ top: activeStop.y + 'px' }"
+        @scroll="delayDismiss" @focusin="delayDismiss" @keydown.esc.stop="dismiss">
+        <div v-for="stop in nearby" :key="stop.key" class="choice" :class="{ bookmark: stop.mark }">
+          <button type="button" @click.stop="activate(stop.key)">
+            {{ stop.label }}<template v-if="nearby.length > 1 && stop.mark"> · #{{ stop.mark.id }}</template>
+          </button>
+          <button v-if="stop.mark" type="button" :aria-label="'Remove bookmark ' + stop.label"
+            @click.stop="dismiss(); emit('removeBookmark', stop.mark, $event)">×</button>
+        </div>
       </div>
-    </div>
+    </Transition>
   </div>
 </template>
 
@@ -695,11 +699,25 @@ small {
   .wheel span:nth-child(-n+3), .wheel span:nth-last-child(-n+2) { display: none; }
 }
 @media (max-width: 1024px) and (hover: none) {
+  .mark-enter-active, .mark-leave-active, .pill-leave-active {
+    transition: opacity var(--dur-glide) var(--ease-out-soft);
+  }
+  .mark-leave-active, .pill-leave-active { pointer-events: none; }
+  .mark-enter-from, .mark-leave-to, .pill-leave-to { opacity: 0; }
   .ticks {
     transition: opacity var(--dur-glide) var(--ease-out-soft);
   }
   .stop::before {
     transition: opacity var(--dur-glide) var(--ease-out-soft), transform var(--dur-spring) var(--ease-spring);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.reduce-motion) .ticks, html:not(.reduce-motion) .stop::before {
+      transition: opacity var(--dur-glide) var(--ease-out-soft), translate var(--dur-glide) var(--ease-out-soft);
+    }
+    html:not(.reduce-motion) .markers.resting .rail:not(.active, .closing, .loading, :focus-visible) .ticks,
+    html:not(.reduce-motion) .markers.resting .stops:not(.open) .stop:not(:focus-visible)::before {
+      translate: var(--space-2) 0;
+    }
   }
   /* Sleeping controls leave the adjacent tile tappable. Touching the
      gutter or scrolling wakes their full 44px targets. */

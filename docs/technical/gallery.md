@@ -219,7 +219,9 @@ favoriting and after viewer return, narrow gutters, and reduced motion.
 
 On touch, fade only decorative sketches, ruler ticks and stops after idle.
 Keep dates, bookmark arrows with their ribbons, and an 8px coral hairline.
-Scroll or touch either edge to restore the full controls. On desktop use a mint marker cursor
+Scrolling reveals both margins. A tap near the right edge wakes only
+the ruler. A tap on the left wakes neither margin. Check entry and exit
+fades for added and removed marks, including the expanded pill. On desktop use a mint marker cursor
 with its hotspot on the chisel tip.
 On desktop draw only a newly saved arrow, ribbon and hatching in sequence.
 A successful mouse deletion in the margin runs the eraser along the same
