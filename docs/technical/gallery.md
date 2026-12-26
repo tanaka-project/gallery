@@ -229,7 +229,9 @@ after 3.5 seconds. Adjacent stops open together in a scrollable stack. Dragging 
 that overlaps the grip must still scrub. Click or hold the existing mark
 in the left margin to clear it.
 Restore by post ID and pixel offset, retaining the stops on failure.
-The deep coral return tick lasts for the mounted search. Mint bookmarks use the
+Keep the return position for the mounted search. Hide its tick within two
+visible grid heights of the saved scroll offset in either direction. Show it
+again farther away or when the original post is outside the loaded window. Mint bookmarks use the
 gallery signature (board, terms, filters and combined board selection).
 Signed-in bookmarks live in gallery_bookmarks and are included in account
 exports. POST /tanaka-api/activity/bookmarks reads a search, PUT and DELETE

@@ -46,6 +46,19 @@ const current = computed(() => {
   return anchor ?? props.screen[0]
 })
 const available = computed(() => props.viewport.height - props.header)
+// Resolve the saved offset only when the layout or origin changes, not on scroll.
+const originTop = computed(() => {
+  const saved = origin.value
+  if (!saved) return
+  const tile = props.all.find(t => t.post.id === saved.id && source(t) === saved.board)
+  return tile && tile.top - saved.offset
+})
+const returnTime = computed(() => {
+  // A replaced archive window may no longer contain the original post.
+  const top = originTop.value
+  if (top !== undefined && Math.abs(top - props.viewport.top) <= 2 * available.value) return
+  return origin.value?.time
+})
 // A partial window can be short even when the archive spans years.
 const scrollRange = computed(() => props.complete ? Math.max(0, props.height - available.value) : Infinity)
 const showScrubber = computed(() => props.seek && available.value > 0 && scrollRange.value >= available.value / 2)
@@ -205,7 +218,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       </svg>
     </span>
     <ArchiveSpine v-if="current" :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
-      :origin="origin?.time" :bookmarks="marks" :curve-time="curveTime" :scroll-range="scrollRange"
+      :origin="returnTime" :bookmarks="marks" :curve-time="curveTime" :scroll-range="scrollRange"
       @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="jump" @remove-bookmark="update('DELETE', $event)"
       :columns="chapterColumns" :current="+date(current)" :chronological="chronological" :ascending="ascending"
       :busy="busy" :jump="showScrubber ? jump : undefined" />
