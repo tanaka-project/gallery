@@ -6,12 +6,28 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { devMode, setDevMode } from '@/modules/devMode'
+import { announce } from '@/modules/shortcuts'
 import { settingsLink } from '@/modules/settingsNavigation'
 import { currentVersion } from 'virtual:changelog'
 
 const repository = 'https://github.com/tanaka-project/gallery'
 const projectFiles = repository + '/blob/neoslop'
 const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/issues'
+
+let taps = 0
+let lastTap = -Infinity
+function tapVersion() {
+  const now = performance.now()
+  if (now - lastTap > 1500) taps = 0
+  lastTap = now
+  if (++taps === 7) {
+    taps = 0
+    setDevMode(!devMode.value)
+  } else if (taps >= 4) {
+    announce(`${7 - taps} more ${taps === 6 ? 'tap' : 'taps'} to turn dev mode ${devMode.value ? 'off' : 'on'}.`)
+  }
+}
 </script>
 
 <template>
@@ -24,9 +40,10 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
           <p class="page-subtitle">Tanaka knows this because it says so on her shirt.</p>
           <div class="about-release">
             <BetaBadge />
-            <span class="about-version">v{{ currentVersion }}</span>
+            <button type="button" class="about-version" @click="tapVersion">v{{ currentVersion }}</button>
             <span class="about-sep" aria-hidden="true">·</span>
             <RouterLink :to="{ name: 'changelog' }">Changelog</RouterLink>
+            <RouterLink v-if="devMode" to="/kitchen">Kitchen</RouterLink>
           </div>
         </div>
       </header>
@@ -162,7 +179,24 @@ const feedbackUrl = import.meta.env.VITE_FEEDBACK_URL?.trim() || repository + '/
 }
 
 .about-version {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   font-variant-numeric: tabular-nums;
+}
+
+.about-version::before {
+  content: '';
+  position: absolute;
+  inset-inline: calc(-1 * var(--space-1));
+  top: 50%;
+  height: var(--size-l);
+  transform: translateY(-50%);
 }
 
 .about-sep {

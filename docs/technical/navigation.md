@@ -32,6 +32,10 @@ removes them), so without it their paths fall through to Page not found with
 the URL kept. Turning dev mode on reopens the page in view; turning it off on
 a kitchen page goes to the gallery.
 
+About also toggles dev mode after seven taps on the version number.
+A gap over 1.5 seconds resets the count. Feedback begins on tap four.
+Check the Kitchen link beside Changelog appears and disappears on toggle.
+
 **Konami swipes (2026-12-18):** touch events, not pointer events, because
 iOS cancels the pointer when the page scrolls. Use eight separate finger
 strokes, each at least 28 CSS pixels along its main axis, with drift up to
