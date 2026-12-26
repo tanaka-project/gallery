@@ -183,7 +183,7 @@ During capture the zoomed ruler can span the viewport. Keep the hairline at poin
 height even outside the resting rail, moving the ticks beneath it at zoom.
 The line reaches just past the physical pointer. Lift the caption out of
 the way of a finger. Chevrons suggest pulling left. At full zoom, show
-the cancel hint, then enter Release to cancel 56px farther left. Leave
+the cancel hint above the date (move both below a finger near the top), then enter Release to cancel 56px farther left. Leave
 that state at 40px beyond full zoom. Scale these distances and the zoom
 travel proportionally on displays narrower than 390px. Freeze the date
 while cancelling. Keep the date, cancel hint and release pill mounted so
@@ -264,7 +264,7 @@ and ID cursors in both directions. Check sparse results, empty dates, a failed
 request, and the deep coral return tick after multiple jumps. The mint bookmark
 and deep coral return tick stay on the edge as the active curve scrolls past.
 Tap to show the date and icon, tap again to jump, or let the pill retract
-after 3.5 seconds. Adjacent stops open together in a scrollable stack. Dragging over a stop
+after 3.5 seconds. On desktop and touch, collapse toward the tick at the right edge. Adjacent stops open together in a scrollable stack. Dragging over a stop
 that overlaps the grip must still scrub. Click or hold the existing mark
 in the left margin to clear it.
 Restore by post ID and pixel offset, retaining the stops on failure.

@@ -335,7 +335,7 @@ function key(e: KeyboardEvent) {
   <SpineReadout v-if="singleDay || !jump" :visible="scrolling && !expanded" :date="chronological ? current : undefined" :text="readout" />
   <div v-else ref="rail" class="rail"
     :class="{ active: drag, closing, loading, tracking: drag && !columns, cancelling: drag?.cancelling,
-      lifted: drag && (drag.touch || drag.x < 190), below: drag && drag.y < 84 }"
+      lifted: drag && (drag.touch || drag.x < 190), below: drag && drag.y < (drag.touch || drag.x < 190 ? 124 : 60) }"
     :style="{ '--position': position, '--rail-height': railHeight + 'px', '--reach': lineLength }"
     role="slider" tabindex="0" :aria-busy="loading" :aria-disabled="loading" aria-orientation="vertical" aria-label="Archive date"
     :aria-valuemin="range.start" :aria-valuemax="range.end" :aria-valuenow="selected" :aria-valuetext="drag?.cancelling ? 'Release to cancel' : title"
@@ -359,9 +359,9 @@ function key(e: KeyboardEvent) {
             <path d="M8 3 3 8l5 5M14 3 9 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
           <SpineDate :value="selected" />
+          <small :class="{ offered: drag && !columns && drag.pull >= maxPull && !drag.cancelling }">← Cancel</small>
         </strong>
         <strong class="release-pill">× Release to cancel</strong>
-        <small :class="{ offered: drag && !columns && drag.pull >= maxPull && !drag.cancelling }">← Cancel</small>
       </div>
       <SpineReadout v-if="!drag && !loading && !expanded && !closing"
         :visible="scrolling" :date="current" :text="readout" />
@@ -504,6 +504,19 @@ function key(e: KeyboardEvent) {
   justify-items: end;
   gap: var(--space-1);
 }
+.pill-leave-active {
+  pointer-events: none;
+  transform-origin: right center;
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
+}
+.pill-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .pill-leave-active {
+    transition: scale var(--dur-glide) cubic-bezier(.45, 0, .6, 1),
+      opacity var(--dur-snap) ease-in calc(var(--dur-glide) - var(--dur-snap));
+  }
+  html:not(.reduce-motion) .pill-leave-to { scale: .07 .045; }
+}
 .choice {
   display: flex;
   border-radius: 999px;
@@ -511,7 +524,7 @@ function key(e: KeyboardEvent) {
   transform-origin: right;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .choice { animation: unfold var(--dur-spring) var(--ease-spring); }
+  html:not(.reduce-motion) .choice { animation: unfold var(--dur-spring) var(--ease-spring); }
 }
 @keyframes unfold { from { transform: scale(.2); opacity: 0; } }
 .choice button {
@@ -706,14 +719,14 @@ function key(e: KeyboardEvent) {
 .tug.tucked { opacity: 0; width: 0; }
 .hairline small {
   position: absolute;
-  top: calc(50% + var(--space-5));
-  right: calc(100% + var(--space-5));
+  bottom: calc(100% + var(--space-1));
+  left: 0;
   white-space: nowrap;
   font-weight: 700;
   opacity: 0;
   scale: .78;
-  translate: 8px -6px;
-  transform-origin: top right;
+  translate: 6px 6px;
+  transform-origin: bottom left;
   transition: opacity var(--dur-snap) var(--ease-out-soft), scale var(--dur-snap) var(--ease-out-soft),
     translate var(--dur-snap) var(--ease-out-soft);
   padding: var(--space-1) var(--space-2);
@@ -728,31 +741,13 @@ function key(e: KeyboardEvent) {
   transition-duration: var(--dur-snap), var(--dur-spring), var(--dur-glide);
   transition-timing-function: var(--ease-out-soft), var(--ease-spring), var(--ease-out-soft);
 }
-.lifted .hairline small {
-  right: clamp(8px, 100% - 2rem, 100vw - 8rem);
-  top: calc(50% - var(--size-l) + var(--space-1));
-}
-.lifted.below .hairline small { top: calc(50% + var(--size-l) + var(--size-l)); }
 .lifted .hairline strong {
   transform-origin: center;
   right: clamp(8px, 100% - 4rem, 100vw - 9.5rem);
   transform: translateY(calc(-100% - var(--size-l)));
 }
-.lifted.below .hairline strong { transform: translateY(var(--size-l)); }
-.cancelling.hairline small.offered {
-  opacity: 1;
-  scale: 1;
-  translate: 0 0;
-  transition-duration: var(--dur-snap), var(--dur-spring), var(--dur-glide);
-  transition-timing-function: var(--ease-out-soft), var(--ease-spring), var(--ease-out-soft);
-}
-.lifted .hairline small {
-  right: clamp(8px, 100% - 2rem, 100vw - 8rem);
-  top: calc(50% - var(--size-l) + var(--space-1));
-}
-.lifted.below .hairline small { top: calc(50% + var(--size-l) + var(--size-l)); }
-.lifted .hairline strong {
-  transform-origin: center; right: clamp(8px, 100% - 6rem, 100vw - 12rem); }
+.lifted .hairline .release-pill { right: clamp(8px, 100% - 6rem, 100vw - 12rem); }
+.below .hairline strong { transform: translateY(calc(var(--size-l) + var(--space-5))); }
 .cancelling .hairline { background: hsl(var(--neutral-light)); }
 .hairline .release-pill, .cancelling .calendar small {
   background: hsl(var(--surface-sunken));
@@ -830,11 +825,11 @@ small {
   .wheel span:nth-child(-n+3), .wheel span:nth-last-child(-n+2) { display: none; }
 }
 @media (max-width: 1024px) and (hover: none) {
-  .mark-enter-active, .mark-leave-active, .pill-leave-active {
+  .mark-enter-active, .mark-leave-active {
     transition: opacity var(--dur-glide) var(--ease-out-soft);
   }
-  .mark-leave-active, .pill-leave-active { pointer-events: none; }
-  .mark-enter-from, .mark-leave-to, .pill-leave-to { opacity: 0; }
+  .mark-leave-active { pointer-events: none; }
+  .mark-enter-from, .mark-leave-to { opacity: 0; }
   .ticks {
     transition: opacity var(--dur-glide) var(--ease-out-soft);
   }
