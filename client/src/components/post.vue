@@ -15,6 +15,7 @@ import { displayTag } from '@/modules/searchQuery'
 
 defineOptions({ inheritAttrs: false })
 
+const emit = defineEmits<{ pictureAvailable: [available: boolean] }>()
 const props = withDefaults(
   defineProps<{
     data: Post
@@ -172,13 +173,17 @@ watch(pointerAway, (away) => { if (away) { restEnd(); motionRestEnd() } })
 /** Once the sample has shown, a blurred tile keeps it rather than dropping back to the preview. */
 function onLoad() {
   loaded.value = true
+  emit('pictureAvailable', true)
   if (source.value === preferred.value) sampleReady.value = true
 }
 
 function failed() {
   if (!sampleFailed.value && props.data.files.preview && source.value !== props.data.files.preview) {
     sampleFailed.value = true
-  } else error.value = true
+  } else {
+    error.value = true
+    emit('pictureAvailable', false)
+  }
 }
 
 /** Danbooru keeps a deleted post's picture, so it stays and only reads as deleted. */

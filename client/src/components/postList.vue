@@ -2,7 +2,7 @@
 import { cssEase } from '@/modules/motion'
 import { controls, holdDelay } from '@/modules/controls'
 import { preferences, reduceMotion } from '@/modules/interfaceSettings'
-import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, shallowReactive, useId, watch } from 'vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { Fidelity } from '@/types/common'
@@ -37,6 +37,7 @@ const slots = defineSlots<{
   overlay?: (props: { entry: Tile }) => unknown
   markers?: (props: {
     marginHold?: { x: number; y: number }
+    failedPictures: WeakSet<Tile['post']>
     hoveredPost?: number
     highlightPost: (index?: number) => void
     all: Tile[]
@@ -1003,6 +1004,12 @@ watch([focusResults, () => layout.value.tiles.length], ([wanted, count]) => {
 // A post's details open beside it when the pointer rests on it or the
 // keyboard focuses it; see modules/postPeek.ts for the timing.
 const peek = usePostPeek()
+const failedPictures = shallowReactive(new WeakSet<Tile['post']>())
+function pictureAvailable(tile: Tile, available: boolean) {
+  if (!slots.markers) return
+  if (available) failedPictures.delete(tile.post)
+  else failedPictures.add(tile.post)
+}
 const hoveredPost = ref<number>()
 const highlightedPost = ref<number>()
 function highlightPost(index?: number) {
@@ -1204,6 +1211,7 @@ function describe(tile: Tile) {
         :class="{ 'from-margin': highlightedPost === tile.index, 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
         @focus="focused = tile.index; keyboardFocused($event); focusPeek($event, tile)"
         @blur="peek.release(tileKey(tile), 'focus')"
+        @picture-available="pictureAvailable(tile, $event)"
         @pointerenter="pointerPeek($event, tile)"
         @pointerleave="hoveredPost = undefined; peek.release(tileKey(tile), 'pointer')"
         @keydown="moveFocus($event, tile)"
@@ -1224,7 +1232,7 @@ function describe(tile: Tile) {
         <slot name="overlay" :entry="tile" />
       </div>
     </div>
-    <slot v-if="$slots.markers" name="markers" :hovered-post="hoveredPost" :highlight-post="highlightPost" :margin-hold="marginHold" :all="layout.tiles" :screen="tiles"
+    <slot v-if="$slots.markers" name="markers" :failed-pictures="failedPictures" :hovered-post="hoveredPost" :highlight-post="highlightPost" :margin-hold="marginHold" :all="layout.tiles" :screen="tiles"
       :height="layout.height" :viewport="viewport" :header="headerHeight()" :moving="Boolean(zoom || glide)" />
     <PostPeek
       :target="peek.target.value"

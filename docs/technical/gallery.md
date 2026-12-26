@@ -247,7 +247,15 @@ seeded anchor by board and post ID. Updated statistics guide new placements.
 Drop stale placements when posts leave the window or the query changes.
 Check scroll reversal, append and prepend, including when a previously rare
 tag passes 10%. Live favorites, blur and bookmark clearance still apply.
-Skip tag hints on blurred posts. In Tag sketches, prefer search-specific
+Skip tag hints on blurred posts. Exclude removed, hidden and pictureless
+tiles from sketch placement and tag statistics, including failed samples
+once the preview fallback also fails. Keep chapter labels and manual marks.
+A deleted post with a working image can still have ink. Check recovery on
+a successful retry. One stable draw per board and post admits Little extras
+and Flirting on 1 in 5 eligible posts, NSFW on 1 in 6 and restraint motifs
+on 1 in 12. Ordinary motifs win over extras and spacing still applies.
+
+In Tag sketches, prefer search-specific
 notes over combinations. Match positive terms against each post’s board
 categories, without extra requests. A searched character can trigger explicit
 variations even on small pages. A stable roll admits three in four, skipping

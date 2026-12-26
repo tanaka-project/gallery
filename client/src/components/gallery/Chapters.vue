@@ -21,6 +21,7 @@ const props = defineProps<{
   query: string
   terms: string[]
   marginHold?: { x: number; y: number }
+  failedPictures: WeakSet<Tile['post']>
   hoveredPost?: number
   highlightPost: (index?: number) => void
   board: string
@@ -238,7 +239,7 @@ const allFlags = computed(() => {
 })
 const flagsByIndex = computed(() => new Map(allFlags.value.map(flag => [flag.index, flag])))
 const flags = computed(() => props.screen.flatMap(tile => flagsByIndex.value.get(tile.index) ?? []))
-const stats = computed(() => marginStats(props.all, props.terms, showTagArt.value, source))
+const stats = computed(() => marginStats(props.all, props.terms, showTagArt.value, source, props.failedPictures))
 // Chapters is keyed by query. Keep only the current loaded window's placements.
 const layoutInk = computed<Map<string, Drawing>>(previous => {
   if (!showHighlights.value) return new Map()

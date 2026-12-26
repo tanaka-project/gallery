@@ -6,7 +6,7 @@ import { studies } from '../src/components/gallery/sketchbookSamples.ts'
 function draw(rows, { terms = [], hide = false, favorite = false, occupied = [], id = 1 } = {}) {
   const tiles = Array.from({ length: 40 }, (_, index) => ({
     index, left: 0, top: 200 * index, height: 200,
-    post: { id: id + index, tags: { all: rows[index] ?? [] } }
+    post: { files: { preview: 'tile.jpg' }, id: id + index, tags: { all: rows[index] ?? [] } }
   }))
   return marginArt(tiles, marginStats(tiles, terms), occupied,
     false, () => 'danbooru', () => favorite, () => hide, 600).filter(item => item.top < rows.length * 200)
@@ -49,7 +49,7 @@ test('all sketchbook reactions are reachable and stable for a board and post', (
 })
 
 test('paging preserves the position of a drawing even when its tag becomes common', () => {
-  const tile = (id, top, tags) => ({ left: 0, top, height: 200, post: { id, tags: { all: tags } } })
+  const tile = (id, top, tags) => ({ left: 0, top, height: 200, post: { files: { preview: 'tile.jpg' }, id, tags: { all: tags } } })
   const first = Array.from({ length: 20 }, (_, i) => tile(i, i * 200, i ? [] : ['wings']))
   function layout(rows, previous, hide = false, liked = false) {
     const tiles = rows.map((row, index) => ({ ...row, index }))
@@ -75,7 +75,7 @@ test('paging preserves the position of a drawing even when its tag becomes commo
 test('highlights keep favorites and high scores but remove retained tag sketches', () => {
   const tiles = Array.from({ length: 40 }, (_, index) => ({
     index, left: 0, top: index * 200, height: 200,
-    post: { id: index, tags: { all: index === 2 ? ['wings'] : [] }, votes: { score: index === 1 ? 100 : 0 } }
+    post: { files: { preview: 'tile.jpg' }, id: index, tags: { all: index === 2 ? ['wings'] : [] }, votes: { score: index === 1 ? 100 : 0 } }
   }))
   const drawLevel = (tagArt, previous) => marginArt(tiles, marginStats(tiles, [], tagArt), [],
     false, () => 'board', (_, id) => id === 0, () => false, 600, previous)
@@ -88,7 +88,7 @@ test('highlights keep favorites and high scores but remove retained tag sketches
 test('tag drawings stay in column one, anchored or omitted, including after reflow', () => {
   const tiles = Array.from({ length: 40 }, (_, index) => ({
     index, left: index % 2 * 300, top: Math.floor(index / 2) * 400, height: 200,
-    post: { id: index, tags: { all: index === 0 ? ['wings'] : index === 1 ? ['cat_ears', 'sleeping'] : [] } }
+    post: { files: { preview: 'tile.jpg' }, id: index, tags: { all: index === 0 ? ['wings'] : index === 1 ? ['cat_ears', 'sleeping'] : [] } }
   }))
   const stats = marginStats(tiles, [])
   const layout = (occupied, previous) => marginArt(tiles, stats, occupied, false,
@@ -131,7 +131,7 @@ test('sketch heights vary within the middle of the post and repeat for each seed
 function contextual(rows, terms, { hidden = false, enabled = true, id = 1 } = {}) {
   const tiles = rows.map(({ board = 'board', character = [], artist = [], copyright = [], general = [] }, index) => ({
     board, index, left: index ? 200 : 0, top: 0, height: 300,
-    post: { id: id + index, tags: { all: [...character, ...artist, ...copyright, ...general], character, artist, copyright } }
+    post: { files: { preview: 'tile.jpg' }, id: id + index, tags: { all: [...character, ...artist, ...copyright, ...general], character, artist, copyright } }
   }))
   return marginArt(tiles, marginStats(tiles, terms, enabled), [], false, t => t.board,
     () => false, () => hidden, 800)[0]
@@ -166,4 +166,55 @@ test('artist notes need a strong baseline in the same board, artist and category
   assert.equal(pick(rows.map((item, i) => ({ ...item, character: ['person_' + i] }))), 'cat_ears + sleeping')
   assert.equal(pick([guest, guest, ...rows]), 'cat_ears + sleeping')
   assert.ok(!contextual(rows, ['painter'], { hidden: true })?.tag)
+})
+
+test('occasional reactions share one repeatable roll and favor non-restraint motifs', () => {
+  const count = { extras: 0, nsfw: 0, restraint: 0 }
+  for (let id = 1; id <= 500; id++) {
+    const pick = (...tags) => draw([tags], { id })[0]?.tag
+    const extra = pick('coffee')
+    const spicy = pick('hickey')
+    assert.equal(!!extra, !!spicy)
+    assert.equal(!!extra, !!pick('coffee', 'hickey', 'frog', 'leash'))
+    if (extra) count.extras++
+    if (pick('after_sex')) count.nsfw++
+    if (pick('leash')) {
+      count.restraint++
+      assert.equal(pick('leash', 'after_sex'), 'after_sex')
+    }
+    assert.equal(pick('coffee', 'wings'), 'wings')
+  }
+  assert.ok(count.extras > 70 && count.extras < 135)
+  assert.ok(count.nsfw < count.extras && count.restraint < count.nsfw && count.restraint > 15)
+})
+
+test('skip placeholders and exhausted image fallbacks, including already placed sketches', () => {
+  const tiles = Array.from({ length: 20 }, (_, index) => ({
+    index, left: 0, height: 200, top: index * 300,
+    post: { id: index, files: { preview: 'ok.jpg' }, tags: { all: index ? [] : ['wings'] } }
+  }))
+  const failed = new WeakSet()
+  const layout = previous => marginArt(tiles, marginStats(tiles, [], true, undefined, failed), [],
+    false, () => 'board', () => false, () => false, 600, previous)
+  const initial = new Map(layout().map(item => [item.key, item]))
+  assert.equal(initial.get('board:0').tag, 'wings')
+  const post = tiles[0].post
+  const shows = () => layout(initial).some(item => item.key === 'board:0')
+  for (const state of ['hidden', 'banned']) {
+    post.state = state
+    assert.equal(shows(), false)
+  }
+  post.state = 'deleted'
+  assert.equal(shows(), true)
+  post.files = {}
+  assert.equal(shows(), false)
+  post.files = { sample: 'clip.webm' }
+  assert.equal(shows(), false)
+  post.files.preview = 'still.jpg'
+  failed.add(post)
+  assert.equal(shows(), false)
+  failed.delete(post)
+  assert.equal(shows(), true)
+  for (const tile of tiles.slice(10)) tile.post.files = {}
+  assert.equal(layout().some(item => item.tag === 'wings'), false)
 })

@@ -62,13 +62,13 @@ export const rareTags = [
 ] as const satisfies readonly Motif[]
 export const tanakaTag = 'tanaka_(fate)'
 type Ink = { motif: Motif; study?: never } | { study: Study; motif?: never }
-type Rule = { tag: string; parts: string[]; forms: Map<number, Ink[]> }
+type Rule = { chance: number; tag: string; parts: string[]; forms: Map<number, Ink[]> }
 
 // Weight forms, not phrases. Adding more captions shouldn't crowd out drawings.
 const comments = new Set([...characterNotes, ...artistNotes].filter(note => note.text))
 const rules = new Map<string, Rule>()
-function register(tag: string, weight: number, ink: Ink) {
-  const rule = rules.get(tag) ?? { tag, parts: tag.split(' + '), forms: new Map<number, Ink[]>() }
+function register(tag: string, weight: number, ink: Ink, chance = 1) {
+  const rule = rules.get(tag) ?? { tag, chance, parts: tag.split(' + '), forms: new Map<number, Ink[]>() }
   const variants = rule.forms.get(weight) ?? []
   variants.push(ink)
   rule.forms.set(weight, variants)
@@ -76,11 +76,12 @@ function register(tag: string, weight: number, ink: Ink) {
 }
 for (const motif of rareTags) register(motif, 50, { motif })
 for (const motif of ['tanaka', 'signature'] as const) register(tanakaTag, 50, { motif })
+const restraint = new Set(['bondage', 'rope', 'leash', 'blindfold'])
 for (const group of studies) {
   for (const study of group.items) {
-    if (group.commentary) comments.add(study)
+    if (group.commentary || (group.chance && study.text)) comments.add(study)
     const weight = group.kaomoji ? 10 : !study.text ? 50 : /[ぁ-ヿ田中]/.test(study.text) ? 25 : 15
-    register(study.tag, weight, { study })
+    register(study.tag, weight, { study }, restraint.has(study.tag) ? 12 : group.chance)
   }
 }
 const byFirstTag = new Map<string, Rule[]>()
@@ -109,11 +110,19 @@ export function seedFor(board: string, id: number) {
 }
 
 export function marginStats(tiles: Tile[], terms: string[], tagArt = true,
-  source: (tile: Tile) => string = tile => tile.board ?? '') {
+  source: (tile: Tile) => string = tile => tile.board ?? '',
+  failed: WeakSet<Tile['post']> = new WeakSet()) {
+  const available = tiles.map(({ post }) => {
+    const { preview, sample } = post.files
+    return post.state !== 'hidden' && post.state !== 'banned' && !failed.has(post) &&
+      !!(preview || (sample && !/\.(?:mp4|webm)(?:[?#]|$)/i.test(sample)))
+  })
+  const pictures = tiles.filter((_, i) => available[i])
   const searched = new Set(terms.map(term => term.toLowerCase().replace(/^[-~]+/, '')))
   // Count each conjunction independently, even if a member is common or searched.
   const counts = new Map<Rule, number>()
-  const matches = !tagArt ? [] : tiles.map(({ post }) => {
+  const matches = !tagArt ? [] : tiles.map(({ post }, i) => {
+    if (!available[i]) return []
     const tags = post.tags?.all ?? []
     const found: Rule[] = []
     for (const tag of tags) {
@@ -128,17 +137,18 @@ export function marginStats(tiles: Tile[], terms: string[], tagArt = true,
     }
     return found
   })
-  const rare = matches.map(found => found.filter(rule => counts.get(rule)! < tiles.length * .1))
-  const scores = tiles.map(t => t.post.votes?.score).filter(Number.isFinite).sort((a, b) => b - a)
+  const rare = matches.map(found => found.filter(rule => counts.get(rule)! < pictures.length * .1))
+  const scores = pictures.map(t => t.post.votes?.score).filter(Number.isFinite).sort((a, b) => b - a)
   const gaps: number[] = []
   for (let i = 1; i < tiles.length; i++) {
+    if (!available[i] || !available[i - 1]) continue
     const gap = gapBefore(tiles, i)
     if (gap > 0) gaps.push(gap)
   }
   gaps.sort((a, b) => a - b)
   return {
-    rare, counts, tagArt,
-    context: tagArt ? marginContext(tiles, terms, searched, source) : undefined,
+    rare, counts, tagArt, available,
+    context: tagArt ? marginContext(pictures, terms, searched, source) : undefined,
     high: scores.length >= 12 ? Math.max(0, scores[Math.ceil(scores.length * .05)]) : Infinity,
     gap: Math.max(86400000, (gaps[Math.floor(gaps.length / 2)] ?? Infinity) * 12)
   }
@@ -159,6 +169,7 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
   const retained: Drawing[] = []
   for (const tile of all) {
     const { post, index } = tile
+    if (!stats.available[index]) continue
     const board = source(tile)
     const seed = seedFor(board, post.id)
     const key = board + ':' + post.id
@@ -179,17 +190,21 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
     }
     const add = (motif: Motif, priority: number) => candidates.push({ key, seed, top, motif, priority, count: 0 })
     if (liked) add((['heart', 'hearts', 'love'] as const)[seed % 3], 0)
-    else if (chronological && index && gapBefore(all, index) > stats.gap) add('gap', 1)
+    else if (chronological && stats.available[index - 1] && gapBefore(all, index) > stats.gap) add('gap', 1)
     else if (post.votes?.score > stats.high) add((seed >>> 1) % 2 ? 'star' : 'crown', 2)
     else if (canDecorate) {
       const visible = !hidden(post)
       const context = visible && stats.context?.(tile, seed)
       if (context) candidates.push({ key, seed, top, priority: 3, ...context })
       const options = visible ? stats.rare[index] : []
-      if (!context && !options.length && seed % 97 === 0) add('swirl', 7)
+      if (visible && !context && !options.length && seed % 97 === 0) add('swirl', 9)
+      // One roll per post. Having several related tags never buys extra chances.
+      const roll = (Math.imul(seed, 0x27d4eb2d) >>> 0) / 0x100000000
       for (let i = 0; i < options.length; i++) {
         const rule = options[(i + seed) % options.length]
-        const priority = rule.parts.length > 1 ? 4 : rule.tag === tanakaTag ? 5 : 6
+        if (roll >= 1 / rule.chance) continue
+        const priority = rule.parts.length > 1 ? 4 : rule.tag === tanakaTag ? 5
+          : restraint.has(rule.tag) ? 8 : rule.chance > 1 ? 7 : 6
         candidates.push({ key, seed, top, priority, count: stats.counts.get(rule)!, tag: rule.tag, ...chooseInk(rule, seed) })
       }
     }
