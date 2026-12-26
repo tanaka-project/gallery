@@ -8,17 +8,16 @@ meta:
 <script setup lang="ts">
 import { ref } from 'vue'
 import MarginInk from '@/kitchen/MarginInk.vue'
-import { arrows, rareTags, strokes, type sketches } from '@/kitchen/marginSketches'
+import { arrows, rareTags, tanakaTag, strokes, type sketches } from '@/kitchen/marginSketches'
 
 const seed = ref(0)
 const groups = [
   { title: 'Your favorites', rule: 'A single heart, a pair or a sparkling heart marks a post you favorited.', motifs: ['heart', 'hearts', 'love'] },
   { title: 'Time gaps', rule: 'In date order, the gap to the previous post exceeds both 24 hours and 12 times the median positive gap.', motifs: ['gap'] },
   { title: 'High scores', rule: 'Stars and crowns share one rank. With 12+ scored posts loaded, they mark the top 5% rounded up, excluding ties across the cutoff and scores below 1.', motifs: ['star', 'crown'] },
-  { title: 'Rare tags', rule: 'Each drawing matches the tag below it on an unblurred post. Searched tags and tags on 10% or more of loaded posts are skipped.', motifs: rareTags },
+  { title: 'Rare tags', rule: 'Only unblurred posts qualify. Searched tags and tags on 10% or more of loaded posts are skipped. The first matching tag wins.', motifs: rareTags },
+  { title: 'Tanaka’s corner', rule: `${tanakaTag} takes priority over other rare tags. Look for her face or a signature, Tanaka (田中) or Nakata (中田).`, motifs: ['tanaka', 'signature'] },
   { title: 'Pen flourishes', rule: 'Just a doodle. About one in 97 posts without another sketch gets one.', motifs: ['swirl'] },
-  { title: 'Sketchbook only', rule: 'Candidates for rare tags. Each one would follow the tag below it.', motifs: ['moon', 'butterfly', 'cherry_blossoms', 'fish', 'bow', 'ghost', 'musical_note'] },
-  { title: 'Tanaka’s corner', rule: 'Two expressions and two signatures, Tanaka (田中) and Nakata (中田). Sketchbook only.', motifs: ['tanaka', 'signature'] },
 ] as const satisfies readonly { title: string; rule: string; motifs: readonly (keyof typeof sketches)[] }[]
 const examples = ['2026', 'Dec 2026', '22 Feb 2026', '31 Aug · 14:45', '★ 500+']
 const sample = ref('22 Feb 2026')

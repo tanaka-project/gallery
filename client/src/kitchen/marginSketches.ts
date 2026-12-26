@@ -54,7 +54,12 @@ export const arrows = [
   'M4 20Q11 8 36 11M26 4L39 11 26 19ZM7 2V9M3 6H11',
 ]
 type Motif = keyof typeof sketches
-export const rareTags = ['cat_ears', 'rain', 'snow', 'sleeping'] as const
+export const rareTags = [
+  'cat_ears', 'rain', 'snow', 'sleeping', 'moon', 'butterfly', 'cherry_blossoms',
+  'fish', 'bow', 'ghost', 'musical_note'
+] as const satisfies readonly Motif[]
+export const tanakaTag = 'tanaka_(fate)'
+const tagPriority = [tanakaTag, ...rareTags] as const
 export const strokes = ['M2 5Q6 3 14 3', 'M1 4L14 2M5 6L12 5', 'M1 5Q4 1 7 4T15 3', 'M2 3L13 5L5 5L12 2']
 
 export function seedFor(board: string, id: number) {
@@ -66,7 +71,7 @@ export function seedFor(board: string, id: number) {
 
 export function marginStats(tiles: Tile[], terms: string[]) {
   const searched = new Set(terms.map(term => term.toLowerCase().replace(/^[-~]+/, '')))
-  const rare = rareTags.filter(tag => !searched.has(tag) &&
+  const rare = tagPriority.filter(tag => !searched.has(tag) &&
     tiles.filter(t => t.post.tags?.all?.includes(tag)).length < tiles.length * .1)
   const scores = tiles.map(t => t.post.votes?.score).filter(Number.isFinite).sort((a, b) => b - a)
   const gaps: number[] = []
@@ -102,7 +107,8 @@ export function marginArt(screen: Tile[], all: Tile[], stats: ReturnType<typeof 
     else if (post.votes?.score > stats.high) add((seed >>> 1) % 2 ? 'star' : 'crown', 2)
     else {
       const tag = !hidden(post) && stats.rare.find(tag => post.tags?.all?.includes(tag))
-      if (tag) add(tag, 3)
+      if (tag === tanakaTag) add(seed & 2 ? 'signature' : 'tanaka', 3)
+      else if (tag) add(tag, 3)
       else if (seed % 97 === 0) add('swirl', 4)
     }
   }
