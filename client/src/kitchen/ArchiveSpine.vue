@@ -305,7 +305,7 @@ function key(e: KeyboardEvent) {
 </script>
 
 <template>
-  <SpineReadout v-if="singleDay || !jump" :position="35" :visible="scrolling && !expanded" :date="chronological ? current : undefined" :text="readout" />
+  <SpineReadout v-if="singleDay || !jump" :visible="scrolling && !expanded" :date="chronological ? current : undefined" :text="readout" />
   <div v-else ref="rail" class="rail" :class="{ active: drag, closing, loading, tracking: drag && !columns }" :style="{ '--position': position }"
     role="slider" tabindex="0" :aria-busy="loading" :aria-disabled="loading" aria-orientation="vertical" aria-label="Archive date"
     :aria-valuemin="range.start" :aria-valuemax="range.end" :aria-valuenow="selected" :aria-valuetext="title"
@@ -322,7 +322,7 @@ function key(e: KeyboardEvent) {
         <span><span :style="{ opacity: tick.label }">{{ tick.text }}</span></span>
       </div>
       <div class="hairline"><strong><SpineDate :value="selected" /></strong></div>
-      <SpineReadout v-if="!drag && !loading && !expanded && !closing" :position="overview(curveDate)"
+      <SpineReadout v-if="!drag && !loading && !expanded && !closing"
         :visible="scrolling" :date="current" :text="readout" />
     </div>
     <Transition name="spine">
@@ -536,6 +536,7 @@ function key(e: KeyboardEvent) {
 }
 .rail {
   --peek: var(--space-3);
+  --readout-shift: -50%;
   --line-length: var(--rest-length);
   --caption: 0;
 }

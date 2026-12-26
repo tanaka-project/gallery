@@ -188,7 +188,7 @@ Check that hover and keyboard focus extend the marks and show the current
 date. Keep the invisible touch target full size. The active line pulses during a jump. Scroll updates tick lengths and vertical positions directly.
 Use spring motion for hover and a horizontal glide for the stagger. Never
 interpolate tick heights between the released and overview scales.
-The vertical readout sits on the roomier side of the handle and fades after
+The vertical readout is centered on the active tick, gives way to the hover caption and fades after
 scrolling. Keep day, month, year and clock in fixed tracks. The white return
 tick matches the resting pink length and clears the readout. Score order uses a standalone readout without an archive handle.
 

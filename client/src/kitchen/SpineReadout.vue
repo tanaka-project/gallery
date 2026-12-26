@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import SpineDate from './SpineDate.vue'
 
-defineProps<{ position: number; visible: boolean; text: string; date?: number }>()
+defineProps<{ visible: boolean; text: string; date?: number }>()
 </script>
 
 <template>
-  <span class="readout" :class="{ visible, above: position > 50 }"
-    :style="{ top: position + 'dvh' }" aria-hidden="true">
+  <span class="readout" :class="{ visible }" aria-hidden="true">
     <SpineDate v-if="date !== undefined && Number.isFinite(date)" :value="date" clock />
     <template v-else>{{ text }}</template>
   </span>
@@ -20,7 +19,8 @@ defineProps<{ position: number; visible: boolean; text: string; date?: number }>
   box-sizing: border-box;
   block-size: var(--space-5);
   text-align: center;
-  transform: translateY(var(--space-7));
+  top: var(--position, calc(35dvh + var(--space-7)));
+  transform: translateY(var(--readout-shift, 0%));
   pointer-events: none;
   padding: var(--space-2) var(--space-1);
   border-radius: var(--radius-xs) 0 0 var(--radius-xs);
@@ -32,6 +32,5 @@ defineProps<{ position: number; visible: boolean; text: string; date?: number }>
   opacity: 0;
   transition: opacity calc(var(--dur-spring) + var(--dur-glide)) var(--ease-out-soft);
 }
-.above { transform: translateY(calc(-100% - var(--space-7))); }
-.visible { opacity: 1; transition-duration: var(--dur-snap); }
+.visible { opacity: calc(1 - var(--caption, 0)); transition-duration: var(--dur-snap); }
 </style>
