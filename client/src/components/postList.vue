@@ -32,9 +32,10 @@ const props = withDefaults(defineProps<{
   /** Whether the entries come in numbered pages, which `a` and `d` step through. */
   paged?: boolean
 }>(), { start: true, complete: false, paged: false })
-defineSlots<{
+const slots = defineSlots<{
   overlay?: (props: { entry: Tile }) => unknown
   markers?: (props: {
+    marginHold?: { x: number; y: number }
     all: Tile[]
     screen: Tile[]
     height: number
@@ -1028,7 +1029,8 @@ const holdSlop = 10
 const pressed = ref<string>()
 let hold: { x: number; y: number; timer: number } | undefined
 let holding = false
-let heldMode: 'preview' | 'context menu' | 'motion' | undefined
+const marginHold = ref<{ x: number; y: number }>()
+let heldMode: 'margin' | 'preview' | 'context menu' | 'motion' | undefined
 let swallowClicksUntil = 0
 
 function tileFrom(element: Element | null | undefined) {
@@ -1054,17 +1056,23 @@ function cancelHold() {
 function startHold(event: TouchEvent) {
   cancelHold()
   if (holding) return endHold()
-  if (controls.value.hold === 'system menu') return
   if (event.touches.length !== 1 || zoom.value || glide.value) return
   const found = tileFrom(event.target as Element)
   if (!found) return
   const { clientX: x, clientY: y } = event.touches[0]
+  // Let a short tap through to the tile. Only a completed edge hold
+  // belongs to the margin, and it shares pinch/scroll cancellation.
+  const margin = slots.markers && screenWidth.value <= 1024 && x < 44
+  if (!margin && controls.value.hold === 'system menu') return
   hold = {
     x, y,
     timer: window.setTimeout(() => {
       hold = undefined
       holding = true
-      if (controls.value.hold === 'preview') {
+      if (margin) {
+        heldMode = 'margin'
+        marginHold.value = { x, y }
+      } else if (controls.value.hold === 'preview') {
         heldMode = 'preview'
         pressTile(found)
         navigator.vibrate?.(8)
@@ -1076,7 +1084,7 @@ function startHold(event: TouchEvent) {
         heldMode = 'motion'
         pressed.value = tileKey(found.tile)
       }
-    }, controls.value.hold === 'preview' || controls.value.hold === 'context menu' ? holdDelay.value : 420)
+    }, margin || controls.value.hold === 'preview' || controls.value.hold === 'context menu' ? holdDelay.value : 420)
   }
 }
 
@@ -1085,7 +1093,7 @@ function moveHold(event: TouchEvent) {
   if (!finger) return
   if (hold && (event.touches.length > 1 || Math.hypot(finger.clientX - hold.x, finger.clientY - hold.y) > holdSlop)) cancelHold()
   if (!holding) return
-  if (heldMode === 'context menu') return
+  if (heldMode === 'context menu' || heldMode === 'margin') return
   if (event.touches.length > 1) return endHold()
   if (event.cancelable) event.preventDefault()
   const found = tileFrom(document.elementFromPoint(finger.clientX, finger.clientY))
@@ -1207,7 +1215,7 @@ function describe(tile: Tile) {
         <slot name="overlay" :entry="tile" />
       </div>
     </div>
-    <slot v-if="$slots.markers" name="markers" :all="layout.tiles" :screen="tiles"
+    <slot v-if="$slots.markers" name="markers" :margin-hold="marginHold" :all="layout.tiles" :screen="tiles"
       :height="layout.height" :viewport="viewport" :header="headerHeight()" :moving="Boolean(zoom || glide)" />
     <PostPeek
       :target="peek.target.value"

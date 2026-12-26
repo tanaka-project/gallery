@@ -200,6 +200,8 @@ tick matches the resting pink length and clears the readout. Score order uses a 
 
 /kitchen/sketches uses the same MarginInk renderer as the gallery. Check
 the actual gutter beside the enlarged samples and cycle all four strokes.
+New variation alternates the two drawings of each motif. The six bookmark
+arrows use the saved UUID and post ID so they survive reload and reflow.
 Date and score labels use a small SVG alphabet with alternating digits,
 seeded glyph tilt and a gap after the divider. Keep the 116px chapter
 clearance when adding formats. Unsupported characters fall back to text.

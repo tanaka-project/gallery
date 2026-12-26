@@ -21,7 +21,7 @@ export function useGalleryBookmarks(query: string, report: (text: string) => voi
   let generation = 0
   let queue = Promise.resolve()
 
-  function update(method: 'POST' | 'PUT' | 'DELETE', mark?: Bookmark) {
+  function update(method: 'POST' | 'PUT' | 'DELETE', mark?: Bookmark, saved?: () => void) {
     const owner = scope.value
     if (owner === undefined) return report('Waiting for your account.')
     const ticket = generation
@@ -42,7 +42,10 @@ export function useGalleryBookmarks(query: string, report: (text: string) => voi
           else localStorage.removeItem(storageKey)
         }
       }
-      if (ticket === generation) marks.value = next
+      if (ticket === generation) {
+        marks.value = next
+        saved?.()
+      }
     }).catch(() => {
       if (ticket === generation) report(method === 'POST' ? 'Couldn’t load bookmarks.' : 'Couldn’t update bookmarks.')
     })

@@ -21,7 +21,7 @@ const props = defineProps<{
   busy: boolean
   jump?: (date: string) => Promise<void>
 }>()
-const emit = defineEmits<{ returnToOrigin: []; goToBookmark: [mark: Bookmark]; removeBookmark: [mark: Bookmark] }>()
+const emit = defineEmits<{ returnToOrigin: []; goToBookmark: [mark: Bookmark]; removeBookmark: [mark: Bookmark, event: MouseEvent] }>()
 const fallback = { start: Date.UTC(2005, 0, 1), end: Date.now() }
 const range = shallowRef(props.bounds ?? fallback)
 const span = computed(() => Math.max(1, range.value.end - range.value.start))
@@ -349,7 +349,7 @@ function key(e: KeyboardEvent) {
       </div>
     </Transition>
   </div>
-  <div ref="stopLayer" class="stops">
+  <div ref="stopLayer" class="stops" :class="{ open: expanded }">
     <button v-for="stop in stops" :key="stop.key" type="button" class="stop"
       :class="{ bookmark: stop.mark, coincident: stops[0].key === 'origin' && Math.abs(stop.y - stops[0].y) < 4 }"
       :aria-expanded="expanded === stop.key" :style="{ top: stop.y + 'px' }"
@@ -363,7 +363,7 @@ function key(e: KeyboardEvent) {
           {{ stop.label }}<template v-if="nearby.length > 1 && stop.mark"> · #{{ stop.mark.id }}</template>
         </button>
         <button v-if="stop.mark" type="button" :aria-label="'Remove bookmark ' + stop.label"
-          @click.stop="dismiss(); emit('removeBookmark', stop.mark)">×</button>
+          @click.stop="dismiss(); emit('removeBookmark', stop.mark, $event)">×</button>
       </div>
     </div>
   </div>
@@ -691,5 +691,19 @@ small {
   .calendar { gap: var(--space-1); padding-block: var(--space-1); }
   .wheel { grid-template-rows: repeat(6, var(--space-5)); }
   .wheel span:nth-child(-n+3), .wheel span:nth-last-child(-n+2) { display: none; }
+}
+@media (max-width: 1024px) and (hover: none) {
+  .ruler {
+    transition: opacity var(--dur-glide) var(--ease-out-soft);
+  }
+  .stop::before {
+    transition: opacity var(--dur-glide) var(--ease-out-soft), transform var(--dur-spring) var(--ease-spring);
+  }
+  /* Sleeping controls leave the adjacent tile tappable. Touching the
+     gutter or scrolling wakes their full 44px targets. */
+  .markers.resting .rail:not(.active, .closing, .loading, :focus-visible) .handle,
+  .markers.resting .stops:not(.open) .stop:not(:focus-visible) { width: var(--margin); }
+  .markers.resting .rail:not(.active, .closing, .loading, :focus-visible) .ruler,
+  .markers.resting .stops:not(.open) .stop:not(:focus-visible)::before { opacity: 0; }
 }
 </style>

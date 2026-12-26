@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { isFavorite } from '@/modules/accountMirror'
 import { blurred } from '@/modules/preferences'
 import { marginArt, marginStats, seedFor } from './marginSketches'
 import { postBoard } from '@/modules/boards'
-import { useGalleryBookmarks } from './galleryBookmarks'
+import { useGalleryBookmarks, type Bookmark } from './galleryBookmarks'
 import { scrollTime } from './scrollTime'
 import { holdDelay } from '@/modules/controls'
 import type { ArchiveRange } from './archiveRange'
@@ -16,6 +17,7 @@ import { chapterColumns } from '@/modules/devMode'
 const props = defineProps<{
   query: string
   terms: string[]
+  marginHold?: { x: number; y: number }
   board: string
   restoreMark: (position: GalleryPosition & { board: string }) => Promise<string | undefined>
   all: Tile[]
@@ -88,19 +90,39 @@ function cancelPress() {
   clearTimeout(press?.timer)
   press = undefined
 }
-function markAt(clientY: number) {
+const pulse = shallowRef<{ id: number; x: number; y: number; removed: boolean }>()
+let sequence = 0
+let pulseTimer: ReturnType<typeof setTimeout>
+function confirmMark(x: number, y: number, removed: boolean) {
+  reveal()
+  pulse.value = { id: ++sequence, x, y, removed }
+  clearTimeout(pulseTimer)
+  pulseTimer = setTimeout(() => pulse.value = undefined, 800)
+}
+onUnmounted(() => clearTimeout(pulseTimer))
+function removeMark(mark: Bookmark, event: MouseEvent) {
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  const x = event.clientX || box.left + box.width / 2
+  const y = event.clientY || box.top + box.height / 2
+  update('DELETE', mark, () => confirmMark(x, y, true))
+}
+watch(() => props.marginHold, point => {
+  if (point && !props.hidden && !props.busy && !props.moving) markAt(point.y, point.x)
+})
+function markAt(clientY: number, clientX = 0) {
   const y = props.viewport.top + clientY
   const left = props.screen.filter(tile => tile.left === 0)
   const tile = left.find(t => t.top <= y && y <= t.top + t.height)
     ?? left.find(t => t.top > y) ?? left.at(-1)
   if (!tile) return
   const existing = nearbyMark(y)
-  if (existing) update('DELETE', existing.mark)
+  const saved = () => confirmMark(clientX, clientY, !!existing)
+  if (existing) update('DELETE', existing.mark, saved)
   else update('PUT', {
     key: crypto.randomUUID(), board: source(tile), time: +date(tile) || null, id: tile.post.id,
     page: tile.page, offset: tile.top - props.viewport.top,
     within: Math.max(0, Math.min(1, (y - tile.top) / tile.height))
-  })
+  }, saved)
 }
 function pressMargin(e: PointerEvent) {
   cancelPress()
@@ -111,13 +133,13 @@ function pressMargin(e: PointerEvent) {
     return
   }
   const timer = window.setTimeout(() => {
-    markAt(y)
+    markAt(y, x)
     press = undefined
   }, holdDelay.value)
   press = { x, y, timer }
 }
 function releaseMargin(e: PointerEvent) {
-  if (press && e.pointerType === 'mouse' && e.button === 0) markAt(e.clientY)
+  if (press && e.pointerType === 'mouse' && e.button === 0) markAt(e.clientY, e.clientX)
   cancelPress()
 }
 function moveMargin(e: PointerEvent) {
@@ -179,6 +201,16 @@ function reveal() {
   clearTimeout(timer)
   timer = setTimeout(() => scrolling.value = false, 1100)
 }
+// A touch near either edge wakes the controls without swallowing a tile tap.
+const edgeAwake = ref(false)
+let edgeTimer: ReturnType<typeof setTimeout>
+useEventListener(window, 'pointerdown', e => {
+  if (props.hidden || e.pointerType !== 'touch' || Math.min(e.clientX, window.innerWidth - e.clientX) > 44) return
+  edgeAwake.value = true
+  clearTimeout(edgeTimer)
+  edgeTimer = setTimeout(() => edgeAwake.value = false, 1800)
+}, { passive: true, capture: true })
+onUnmounted(() => clearTimeout(edgeTimer))
 watch(line, reveal, { immediate: true })
 onUnmounted(() => clearTimeout(timer))
 function here() {
@@ -205,7 +237,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 </script>
 
 <template>
-  <div v-show="!hidden && !moving" class="markers" role="presentation">
+  <div v-show="!hidden && !moving" class="markers" :class="{ resting: !edgeAwake && !scrolling && !busy }" role="presentation">
     <MarginInk v-for="flag in flags" :key="flag.index" class="note"
       :style="{ top: flag.top + 'px' }" :seed="flag.seed" :label="flag.text" />
     <MarginInk v-for="drawing in drawings" :key="drawing.key + drawing.motif" class="note centered"
@@ -221,10 +253,14 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       <span v-if="!removing && guide !== undefined" class="guide" :style="{ top: guide + 'px', scale: guideScale + ' 1' }" />
     </button>
     <MarginInk v-for="item in visibleMarks" :key="item.mark.key" class="note centered"
-      :style="{ top: item.top + 'px' }" :seed="0" motif="bookmark" />
+      :style="{ top: item.top + 'px' }" :seed="seedFor(item.mark.key, item.mark.id)" motif="bookmark" />
+    <span v-if="pulse" :key="pulse.id" class="mark-pulse" aria-hidden="true"
+      :style="{ left: pulse.x + 'px', top: pulse.y + 'px' }">
+      <b :class="{ inward: pulse.x > 88 }">{{ pulse.removed ? '−' : '+' }}</b>
+    </span>
     <ArchiveSpine v-if="current" :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
       :origin="returnTime" :bookmarks="marks" :curve-time="curveTime" :scroll-range="scrollRange"
-      @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="jump" @remove-bookmark="update('DELETE', $event)"
+      @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="jump" @remove-bookmark="removeMark"
       :columns="chapterColumns" :current="+date(current)" :chronological="chronological" :ascending="ascending"
       :busy="busy" :jump="showScrubber ? jump : undefined" />
     <span class="visually-hidden" role="status">{{ busy ? 'Loading archive posts' : '' }}</span>
@@ -262,6 +298,48 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   .markers { --inset: 0px; }
   .margin { width: var(--margin); }
 }
+.note { transition: opacity var(--dur-glide) var(--ease-out-soft); }
+@media (max-width: 1024px) and (hover: none) {
+  .resting .note { opacity: 0; }
+}
+.mark-pulse {
+  position: fixed;
+  pointer-events: none;
+  z-index: 5;
+  color: hsl(var(--aer));
+  animation: confirm-mark 800ms var(--ease-out-soft) both;
+}
+.mark-pulse::before {
+  content: '';
+  position: absolute;
+  width: 17rem;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, hsl(var(--aer) / .95), hsl(var(--aqua) / .55) 50%, transparent);
+}
+.mark-pulse b {
+  position: absolute;
+  left: 3rem;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: var(--size-m);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: hsl(var(--aer));
+  color: hsl(var(--surface-sunken));
+  font-size: 1.35rem;
+}
+.mark-pulse b.inward { left: auto; right: 3rem; }
+@keyframes confirm-mark {
+  0%, 100% { opacity: 0; }
+  20%, 55% { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .mark-pulse::before { animation: bloom 800ms var(--ease-out-soft); }
+}
+@keyframes bloom { from { scale: .05; } }
 .margin.removing { cursor: pointer; }
 .remove-tip {
   position: absolute;

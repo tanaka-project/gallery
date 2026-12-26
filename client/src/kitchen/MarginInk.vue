@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { sketches, strokes } from './marginSketches'
+import { alternates, arrows, sketches, strokes } from './marginSketches'
 import { lettering } from './marginLettering'
 
 const props = defineProps<{ motif?: keyof typeof sketches | 'bookmark'; label?: string; seed: number }>()
@@ -20,17 +20,18 @@ const angle = computed(() => props.label ? props.seed % 5 - 2 : props.seed % 17 
     <text v-else transform="translate(12 110) rotate(-90)" fill="currentColor" stroke="none" font-size="11">{{ label }}</text>
   </svg>
   <svg v-else-if="motif === 'bookmark'" class="ink bookmark" viewBox="0 0 42 24" aria-hidden="true">
-    <path d="M3 21Q8 5 38 6M28 2L39 6 30 14" />
+    <path :d="arrows[seed % arrows.length]" />
   </svg>
   <svg v-else-if="motif" class="ink" :class="motif" :style="{ rotate: angle + 'deg' }"
     aria-hidden="true" viewBox="0 0 16 32">
-    <path :d="sketches[motif]" pathLength="1" />
+    <path :d="(seed % 2 ? alternates : sketches)[motif]" pathLength="1" />
   </svg>
 </template>
 
 <style scoped>
 .ink {
   display: block;
+  opacity: .62;
   width: var(--margin, var(--space-4));
   fill: none;
   stroke: currentColor;
@@ -40,7 +41,7 @@ const angle = computed(() => props.label ? props.seed % 5 - 2 : props.seed % 17 
   color: hsl(var(--text-muted));
 }
 .chapter { transform-origin: top center; }
-.bookmark { stroke-width: 2.5; color: hsl(var(--aer)); rotate: -4deg; }
+.bookmark { opacity: .8; stroke-width: 2.5; color: hsl(var(--aer)); rotate: -4deg; }
 .heart, .hearts, .love { color: hsl(var(--primary-light)); }
 .star, .crown { color: hsl(var(--lux)); }
 @media (prefers-reduced-motion: no-preference) {
