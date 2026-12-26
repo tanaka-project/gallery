@@ -19,13 +19,10 @@ import type PostList from '@/components/postList.vue'
 
 import { scrubber, showBookmarks } from '@/components/gallery/galleryAppearance'
 import { collectionKey, type CollectionAxis } from '@/components/gallery/collectionAxis'
-import { galleryHandoff } from '@/modules/galleryNavigation'
-import { recording } from '@/modules/activity'
-import { useAuthStore } from '@/stores/auth'
+import { usePoolReading } from '@/modules/poolReading'
 import { useUiStore } from '@/stores/ui'
 
 const Chapters = defineAsyncComponent(() => import('@/components/gallery/Chapters.vue'))
-const auth = useAuthStore()
 const ui = useUiStore()
 defineOptions({ name: 'PoolGallery' })
 const route = useRoute()
@@ -49,26 +46,13 @@ let page = 1
 const poolKey = computed(() => 'pool:' + board.value?.key + ':' + pool.value?.id)
 const numbers = shallowRef(new Map<number, number>())
 const count = computed(() => board.value?.family === 'danbooru2' ? pool.value?.postIds.length : pool.value?.postCount)
-const sessionKey = computed(() => recording.value.post && auth.loaded && pool.value?.category === 'series'
-  ? 'tanaka-reading:' + (auth.user?.id ?? 'guest') + ':' + poolKey.value : undefined)
-const resume = ref<number>()
-watch(sessionKey, key => {
-  resume.value = undefined
-  if (!key) return
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
-    if (saved) resume.value = board.value?.family === 'danbooru2' ? numbers.value.get(saved.id) : saved.number
-  } catch { /* Storage can be unavailable. */ }
-})
 let poolPath = ''
-// The kept-alive grid also sees page changes made inside the viewer.
-watch(galleryHandoff, handoff => {
-  if (!handoff || handoff.returnTo !== poolPath || !sessionKey.value || handoff.board !== board.value?.key) return
-  const id = handoff.post.id
-  const number = numbers.value.get(id)
-  if (!number) return
-  resume.value = number
-  try { sessionStorage.setItem(sessionKey.value, JSON.stringify({ id, number })) } catch { /* Tab only. */ }
+const reading = usePoolReading(() => pool.value?.category === 'series' && board.value
+  ? { board: board.value.key, poolId: pool.value.id, path: poolPath } : undefined,
+  () => route.name === 'pool')
+const resume = computed(() => {
+  const id = reading.postId.value
+  return id ? numbers.value.get(id) : undefined
 })
 const axis = computed<CollectionAxis>(() => ({
   kind: pool.value?.category === 'series' ? 'series' : 'pool', ascending: true,
@@ -128,7 +112,7 @@ watch([() => route.fullPath, retry], async () => {
   if (token === generation && pool.value) void load()
 }, { immediate: true })
 
-type Target = { id?: number; number: number; offset?: number }
+type Target = { id?: number; number: number; offset?: number; viewer?: boolean }
 let retryDirection: 'more' | 'earlier' = 'more'
 async function load(direction: 'more' | 'earlier' = 'more', target?: Target) {
   const source = board.value
@@ -175,7 +159,7 @@ async function load(direction: 'more' | 'earlier' = 'more', target?: Target) {
     entries.value = earlier ? [...fresh, ...existing] : [...existing, ...fresh]
     if (match) {
       await nextTick()
-      if (token === generation) grid.value?.revealPost(source.key, match.id, target?.offset)
+      if (token === generation && !target?.viewer) grid.value?.revealPost(source.key, match.id, target?.offset)
     }
   } catch {
     if (target) return 'Couldn’t load that page.'
@@ -196,6 +180,16 @@ async function seek(target: string | { id: number; time?: number | null; offset:
   const tile = entries.value.find(entry => id ? entry.post.id === id : numbers.value.get(entry.post.id) === number)
   if (tile && grid.value?.revealPost(board.value.key, tile.post.id, offset)) return
   return load('more', { number, id, offset })
+}
+async function resumeReading(event: MouseEvent) {
+  const id = reading.postId.value
+  const token = generation
+  if (!id || !resume.value || loading.value) return
+  jumpError.value = ''
+  const error = entries.value.some(entry => entry.post.id === id) ? undefined
+    : await load('more', { number: resume.value, id, viewer: true })
+  if (token !== generation || route.fullPath !== poolPath || id !== reading.postId.value) return
+  if (error || !grid.value?.openById(event, id)) jumpError.value = error ?? 'Page unavailable.'
 }
 async function showPage(number: number) {
   jumpError.value = ''
@@ -226,7 +220,7 @@ useAppearanceControl(() => Boolean(pool.value))
           <p class="page-subtitle">{{ board.label }} · {{ poolMeta(pool) }}</p>
           <ExpandableDText v-if="description" :lines="6" :board="board" :description="description" expand-label="Show the full pool description" />
           <div class="pool-actions">
-            <button v-if="axis.resume" class="button button-primary" :disabled="loading" @click="showPage(axis.resume)">
+            <button v-if="axis.resume" class="button button-primary" :disabled="loading" @click="resumeReading">
               Resume · p. {{ axis.resume }}
             </button>
             <button v-if="entries.length && firstPage === 1" class="button" :class="{ 'button-primary': !axis.resume }" @click="grid?.openFirst($event)">
@@ -237,6 +231,10 @@ useAppearanceControl(() => Boolean(pool.value))
             <!-- The gallery narrows the pool with tags; its order gives way to the search's. -->
             <RouterLink class="button" :to="galleryLink(board.key, { tags: `pool:${pool.id}` })">Search in this pool</RouterLink>
           </div>
+          <p v-if="reading.syncError.value" class="notice notice-error" role="alert">
+            {{ reading.syncError.value }}
+            <button type="button" class="button button-m" @click="reading.retry()">Retry</button>
+          </p>
           <p v-if="jumpError" class="notice notice-error" role="alert">{{ jumpError }}</p>
         </div>
       </div>

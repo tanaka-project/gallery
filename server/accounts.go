@@ -100,6 +100,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_23_000028_board_capabilities", Run: addBoardCapabilities},
 	{Name: "2026_12_23_000029_board_relay_reads", Run: addBoardRelayReads},
 	{Name: "2026_12_26_000030_gallery_bookmarks", Run: createGalleryBookmarks},
+	{Name: "2026_12_26_000031_pool_reading", Run: createPoolReading},
 }
 
 type accountInput struct {

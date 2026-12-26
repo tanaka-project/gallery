@@ -185,10 +185,14 @@ Never mark every favorite with a heart.
 
 Pool detail uses one-based positions in post_ids or the original numbered
 board batches. Preserve holes and the old window on unsuccessful jumps.
-Series keep the margin free of decorative sketches. A series tracks the
-last opened viewer post within a tab (sessionStorage by owner, board and
-pool), respecting post recording and Private. Check swiping in the viewer,
-Resume, and hiding bookmarks. Manual marks use the gallery bookmark store
+Series keep the margin free of decorative sketches. Resume opens the viewer
+at the last read post, even outside the loaded batch. Last read on the rail
+only jumps in the grid. Resolve the saved post ID against current page order.
+Signed-in readers share one pool_reading row per account, board and pool via
+POST (lookup) and PUT (upsert) /tanaka-api/activity/pool-reading. Include it
+in account exports. Guests keep the post ID in sessionStorage. Post recording
+off and Private suspend both reads and writes. Check rapid swipes, switching
+accounts, switching devices, Back, retry and hiding bookmarks. Manual marks use the gallery bookmark store
 with distinct four-part collection signatures. Verify jumps across batches,
 earlier loading, the return stop, and Timeline off for both grids.
 

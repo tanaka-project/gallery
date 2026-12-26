@@ -314,17 +314,18 @@ function postLocation(tile: Tile) {
 }
 
 let skipTap = 0
-async function openPost(event: MouseEvent, tile: Tile) {
+async function openPost(event: MouseEvent, tile: Tile, resume = false) {
   if (!plainClick(event)) return
   event.preventDefault()
   if (event instanceof PointerEvent && event.pointerType === 'touch' && performance.now() < skipTap) return
   rememberedKey.value = tileKey(tile)
+  publishSequence()
+  const returnTop = resume ? gallerySequence.value?.scrollTopFor(tileKey(tile)) : undefined
   galleryHandoff.value = {
     post: tile.post, board: postLocation(tile).params.board, tileKey: tileKey(tile), returnTo: route.fullPath,
-    fromKeyboard: event.detail === 0, scrollTop: window.scrollY
+    fromKeyboard: event.detail === 0, scrollTop: returnTop ?? window.scrollY
   }
-  publishSequence()
-  activePostTransition.value = tile.post.id
+  activePostTransition.value = resume ? undefined : tile.post.id
   await nextTick()
   void transitionPost(() => router.push(postLocation(tile))).catch(() => {})
 }
@@ -966,6 +967,12 @@ defineExpose({
     clearSought = setTimeout(() => { sought.value = undefined }, 1300)
     window.scrollBy({ top: grid.value.getBoundingClientRect().top + tile.top - offset, behavior: 'instant' })
     measure()
+    return true
+  },
+  openById(event: MouseEvent, id: number) {
+    const tile = layout.value.tiles.find(item => item.post.id === id)
+    if (!tile) return false
+    void openPost(event, tile, true)
     return true
   },
   openFirst(event: MouseEvent) {

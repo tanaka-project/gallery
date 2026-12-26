@@ -101,7 +101,7 @@ const points = computed(() => {
   if (props.collection?.resume && props.jump) list.push({ key: 'resume', time: props.collection.resume })
   if (props.origin !== undefined) list.unshift({ key: 'origin', time: props.origin })
   return list.map(point => ({
-    ...point, label: point.key === 'resume' ? 'Resume · ' + counter(point.time!) : point.time !== null && Number.isFinite(point.time)
+    ...point, label: point.key === 'resume' ? 'Last read · ' + counter(point.time!) : point.time !== null && Number.isFinite(point.time)
       ? numbered.value ? counter(point.time) : formatter.format(point.time) : point.mark ? 'Bookmark' : 'Return'
   }))
 })
