@@ -12,6 +12,8 @@ export const sketches = {
   rain: 'M5 5L2 11M11 3L7 12M14 9L12 14M8 15C7 19 1 24 7 26Q14 27 8 15',
   snow: 'M8 7L8 24M2 12L14 20M2 20L14 11M5 9L8 12L11 9M5 22L8 20L11 22M2 15L5 14L4 11M12 21L11 18L14 17',
   sleeping: 'M5 5L14 4L6 12L14 11M2 16L8 15L3 21L9 20M9 24L13 23L10 28L14 27',
+  moon: 'M11 5C-3 7 0 28 15 23Q3 18 11 5M12 9V15M9 12H15',
+  butterfly: 'M8 15C-1 0-1 16 5 16C-2 23 6 27 8 18C11 27 17 20 11 16C18 14 16 1 8 15M8 13V20M6 9L8 13L10 9',
   swirl: 'M2 17C0 7 14 5 14 14S4 24 4 16S13 11 10 16L8 17M6 25L10 24',
 }
 export const alternates: typeof sketches = {
@@ -25,6 +27,8 @@ export const alternates: typeof sketches = {
   rain: 'M4 4Q4 6 2 9Q0 13 4 13Q8 12 4 4M12 10Q6 19 11 19Q16 19 12 10M5 19L3 25M9 23L8 27',
   snow: 'M4 4L10 17M1 12L13 8M2 7L12 14M5 16L9 4M11 20V28M7 24H15M8 21L14 27M8 27L14 21',
   sleeping: 'M2 6Q6 4 11 6L3 14L12 13M2 11L10 9M6 19L13 17L8 24L14 23M5 22L12 20',
+  moon: 'M4 6C18 8 17 24 3 24Q14 15 4 6M2 12L4 17M1 15L6 14M12 4L14 3',
+  butterfly: 'M7 16Q-2 4 2 17L5 18Q2 26 8 20Q16 24 12 16Q18 2 10 9L7 16M6 14L9 21M4 11L7 14L8 9',
   swirl: 'M8 4C-2 9 14 10 12 14S1 15 3 19S14 18 12 23L6 28M5 24L6 28H10',
 }
 export const arrows = [
@@ -36,7 +40,7 @@ export const arrows = [
   'M4 20Q11 8 36 11M26 4L39 11 26 19ZM7 2V9M3 6H11',
 ]
 type Motif = keyof typeof sketches
-const motifs = ['cat_ears', 'rain', 'snow', 'sleeping'] as const
+export const rareTags = ['cat_ears', 'rain', 'snow', 'sleeping'] as const
 export const strokes = ['M2 5Q6 3 14 3', 'M1 4L14 2M5 6L12 5', 'M1 5Q4 1 7 4T15 3', 'M2 3L13 5L5 5L12 2']
 
 export function seedFor(board: string, id: number) {
@@ -48,7 +52,7 @@ export function seedFor(board: string, id: number) {
 
 export function marginStats(tiles: Tile[], terms: string[]) {
   const searched = new Set(terms.map(term => term.toLowerCase().replace(/^[-~]+/, '')))
-  const rare = motifs.filter(tag => !searched.has(tag) &&
+  const rare = rareTags.filter(tag => !searched.has(tag) &&
     tiles.filter(t => t.post.tags?.all?.includes(tag)).length < tiles.length * .1)
   const scores = tiles.map(t => t.post.votes?.score).filter(Number.isFinite).sort((a, b) => b - a)
   const gaps: number[] = []
@@ -81,7 +85,7 @@ export function marginArt(screen: Tile[], all: Tile[], stats: ReturnType<typeof 
     const add = (motif: Motif, priority: number) => candidates.push({ key, seed, top, motif, priority })
     if (favorite(board, post.id)) add((['heart', 'hearts', 'love'] as const)[seed % 3], 0)
     else if (chronological && index && gapBefore(all, index) > stats.gap) add('gap', 1)
-    else if (post.votes?.score > stats.high) add(seed % 2 ? 'star' : 'crown', 2)
+    else if (post.votes?.score > stats.high) add((seed >>> 1) % 2 ? 'star' : 'crown', 2)
     else {
       const tag = !hidden(post) && stats.rare.find(tag => post.tags?.all?.includes(tag))
       if (tag) add(tag, 3)

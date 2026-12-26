@@ -8,10 +8,17 @@ meta:
 <script setup lang="ts">
 import { ref } from 'vue'
 import MarginInk from '@/kitchen/MarginInk.vue'
-import { arrows, sketches, strokes } from '@/kitchen/marginSketches'
+import { arrows, rareTags, strokes, type sketches } from '@/kitchen/marginSketches'
 
 const seed = ref(0)
-const motifs = Object.keys(sketches) as (keyof typeof sketches)[]
+const groups = [
+  { title: 'Your favorites', rule: 'A single heart, a pair or a sparkling heart marks a post you favorited.', motifs: ['heart', 'hearts', 'love'] },
+  { title: 'Time gaps', rule: 'In date order, the gap to the previous post exceeds both 24 hours and 12 times the median positive gap.', motifs: ['gap'] },
+  { title: 'High scores', rule: 'Stars and crowns share one rank. With 12+ scored posts loaded, they mark the top 5% rounded up, excluding ties across the cutoff and scores below 1.', motifs: ['star', 'crown'] },
+  { title: 'Rare tags', rule: 'Each drawing matches the tag below it on an unblurred post. Searched tags and tags on 10% or more of loaded posts are skipped.', motifs: rareTags },
+  { title: 'Pen flourishes', rule: 'Just a doodle. About one in 97 posts without another sketch gets one.', motifs: ['swirl'] },
+  { title: 'Sketchbook only', rule: 'Two candidates for rare tags. The moon would follow the moon tag, regardless of upload time.', motifs: ['moon', 'butterfly'] },
+] as const satisfies readonly { title: string; rule: string; motifs: readonly (keyof typeof sketches)[] }[]
 const examples = ['2026', 'Dec 2026', '22 Feb 2026', '31 Aug · 14:45', '★ 500+']
 const sample = ref('22 Feb 2026')
 </script>
@@ -20,9 +27,10 @@ const sample = ref('22 Feb 2026')
   <article class="page">
     <header class="page-header">
       <h1 class="page-title grad-type">Gallery sketchbook</h1>
-      <button class="button button-m" type="button" @click="seed++">New variation</button>
+      <button class="button button-m" type="button" @click="seed++">Vary handwriting</button>
     </header>
-    <h2 class="section-title">Bookmark arrows</h2>
+    <h2 class="section-title">Saved positions</h2>
+    <p>Each arrow points to a bookmark you placed in this search.</p>
     <ul class="sheet arrows">
       <li v-for="(_, i) in arrows" :key="i">
         <div class="pair">
@@ -32,16 +40,24 @@ const sample = ref('22 Feb 2026')
       </li>
     </ul>
     <h2 class="section-title">Margin sketches</h2>
-    <ul class="sheet">
-      <li v-for="(motif, i) in motifs" :key="motif">
-        <div class="pair">
-          <div class="gutter"><MarginInk :key="seed" :motif="motif" :seed="seed + i" /></div>
-          <MarginInk class="detail" :key="seed" :motif="motif" :seed="seed + i" />
-        </div>
-        {{ motif.replaceAll('_', ' ') }}
-      </li>
-    </ul>
+    <p>When space runs out, earlier groups take priority. Each pair shows the same symbol drawn two ways.</p>
+    <section v-for="group in groups" :key="group.title">
+      <h3>{{ group.title }}</h3>
+      <p>{{ group.rule }}</p>
+      <ul class="sheet motifs">
+        <li v-for="motif in group.motifs" :key="motif">
+          <div class="variants">
+            <div v-for="i in [0, 1]" :key="i" class="pair">
+              <div class="gutter"><MarginInk :motif="motif" :seed="seed * 2 + i" /></div>
+              <MarginInk class="detail" :motif="motif" :seed="seed * 2 + i" />
+            </div>
+          </div>
+          {{ motif }}
+        </li>
+      </ul>
+    </section>
     <h2 class="section-title">Chapter lettering</h2>
+    <p>Dates mark time boundaries. In score order, the star beside a number marks a score threshold.</p>
     <div class="samples">
       <button v-for="text in examples" :key="text" type="button" class="button button-m"
         :aria-pressed="sample === text" @click="sample = text">{{ text }}</button>
@@ -67,6 +83,19 @@ const sample = ref('22 Feb 2026')
 }
 .samples { justify-content: start; margin-bottom: var(--space-3); }
 .section-title { margin-block: var(--space-5) var(--space-3); }
+section { margin-block: var(--space-4); }
+p {
+  margin-block: var(--space-1) var(--space-3);
+  color: hsl(var(--text-muted));
+  font-size: var(--type-meta);
+  max-width: 70ch;
+}
+.sheet.motifs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.variants, .variants .pair {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
+}
 .sheet {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));

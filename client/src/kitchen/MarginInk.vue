@@ -44,7 +44,7 @@ const angle = computed(() => props.label ? props.seed % 5 - 2 : props.seed % 17 
   stroke-linejoin: round;
   color: hsl(var(--text-muted));
 }
-.chapter { transform-origin: top center; }
+.chapter { opacity: .78; transform-origin: top center; }
 .bookmark { opacity: .86; stroke-width: 3.2; color: hsl(var(--aer)); rotate: -4deg; }
 .heart, .hearts, .love { color: hsl(var(--primary-light)); }
 .star, .crown { color: hsl(var(--lux)); }
