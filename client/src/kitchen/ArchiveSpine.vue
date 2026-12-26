@@ -221,6 +221,7 @@ function key(e: KeyboardEvent) {
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
     @lostpointercapture="drag = undefined" @pointercancel="drag = undefined" @keydown.stop="key">
     <i class="handle">
+      <span class="preview-date" aria-hidden="true">{{ title }}</span>
       <Loader v-if="loading" size="var(--space-5)" color="hsl(var(--surface-sunken))" />
     </i>
     <Transition name="spine" @before-enter="staggerTicks" @before-leave="staggerTicks($event, true)">
@@ -284,24 +285,55 @@ function key(e: KeyboardEvent) {
   pointer-events: auto;
   cursor: grab;
   touch-action: none;
+  filter: drop-shadow(0 1px 1px hsl(var(--surface-sunken) / 75%));
 }
+/* Clip the marks to the edge curve. Keep the centre tick aligned with
+   the pointer as the marks extend. */
 .handle::after {
   content: '';
-  width: var(--space-2);
-  height: calc(var(--size-l) + var(--space-4));
+  width: var(--space-4);
+  height: calc(var(--space-6) * 2);
   mask: url('./archive-notch.svg') center / 100% 100% no-repeat;
-  transition: width var(--settle) var(--ease-spring), height var(--settle) var(--ease-spring), scale var(--settle) var(--ease-spring);
-  transform-origin: right center;
-  background: var(--primary-gradient);
+  background:
+    var(--primary-gradient) center / 100% 3px no-repeat,
+    linear-gradient(transparent calc(50% - 1px), hsl(var(--neutral-light) / 82%) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))
+      center / 100% var(--space-2) repeat-y;
+  transition: width var(--settle) var(--ease-spring), height var(--settle) var(--ease-spring),
+    opacity var(--dur-snap) var(--ease-out-soft);
+}
+.preview-date {
+  position: absolute;
+  right: var(--space-7);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  white-space: nowrap;
+  font: inherit;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  background: hsl(var(--surface-sunken) / 94%);
+  color: var(--ink-tint);
+  box-shadow: var(--popout-shadow);
+  pointer-events: none;
+  opacity: 0;
+  translate: var(--space-3) 0;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), translate var(--settle) var(--ease-spring);
+}
+/* Leave the return arrow clickable when it sits beside the handle. */
+.rail:has(+ .return-mark) .preview-date { right: calc(2 * var(--size-l)); }
+@media (max-width: 1024px) {
+  .handle::after { width: var(--space-3); }
 }
 @media (hover: hover) {
-  .rail:not(.active, .loading) .handle:hover::after { width: var(--space-5); scale: 1 1.18; }
+  .rail:not(.active, .loading) .handle:hover::after { width: var(--size-m); }
+  .rail:not(.active, .loading) .handle:hover .preview-date { opacity: 1; translate: 0; }
 }
-.rail:focus-visible .handle::after, .active .handle::after { width: var(--space-5); }
-.tracking .handle::after { width: var(--space-2); scale: 1 .75; }
+.rail:focus-visible:not(.active, .loading) .handle::after { width: var(--size-m); }
+.rail:focus-visible:not(.active, .loading) .preview-date { opacity: 1; translate: 0; }
+.tracking .handle::after { opacity: 0; }
 .active .handle { cursor: grabbing; }
 .loading .handle { cursor: progress; }
 .rail.loading .handle::after {
+  background: var(--primary-gradient);
   width: var(--size-m);
   height: calc(var(--size-l) * 2);
 }
@@ -519,8 +551,5 @@ small {
   .calendar { gap: var(--space-1); padding-block: var(--space-1); }
   .wheel { grid-template-rows: repeat(6, var(--space-5)); }
   .wheel span:nth-child(-n+3), .wheel span:nth-last-child(-n+2) { display: none; }
-}
-@media (max-width: 1024px) {
-  .rail:not(.active, .loading) .handle::after { width: var(--space-1); }
 }
 </style>

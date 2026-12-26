@@ -556,8 +556,13 @@ html:has(.chapter-grid)::-webkit-scrollbar { display: none; }
 
 <style scoped>
 .chapter-grid {
-  /* Use the existing gallery column gap beside the desktop search panel. */
   --margin: var(--space-4);
+}
+@media (min-width: 1025px) {
+  .gallery:has(.chapter-grid) {
+    padding-inline: var(--space-5);
+    column-gap: var(--space-5);
+  }
 }
 @media (max-width: 1024px) {
   .chapter-grid { padding-inline: var(--margin); }

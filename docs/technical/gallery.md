@@ -157,8 +157,8 @@ button.
 In dev mode, /kitchen/gallery forwards the query to Posts and enables the
 prototype in memory. Search and viewer returns use the real gallery. Reload,
 leave Posts and its viewer, or choose Exit prototype to turn it off.
-Desktop notes use the existing 1rem search column gap without extra grid
-padding. Mobile keeps 1rem on each side across column changes. Only the prototype hides the document scrollbar. Check vertical
+The desktop outer insets and search column gap are 1.5rem. Vertical notes
+occupy the 1rem nearest the posts. Mobile keeps 1rem on each side across column changes. Only the prototype hides the document scrollbar. Check vertical
 dates on the first tile of an unfiltered gallery and on later boundaries.
 Auto uses quarter hours when the first sample spans less than an hour.
 Turning chapters off leaves the tiles in place.
@@ -173,7 +173,10 @@ L-shaped drag without releasing, slight sideways drift and a diagonal.
 Smooth only the angle. At full zoom, 1 px and 0.25 px vertical steps should
 move a visible tick consistently opposite the pointer on every event, with
 no catch-up jump. Check both directions away from archive endpoints.
-Spring the handle on hover and release and slide the scale in horizontally.
+The idle handle shows curved tick lengths around a pink centre line.
+Check that hover and keyboard focus extend the marks and show the current
+date. Keep the invisible touch target full size. The loader fills the curve
+during a jump. Spring the handle on release and slide the scale in horizontally.
 Stagger the initial ticks outward from the grab height in both directions.
 Zooming must reveal subdivisions without replaying the entrance. On release
 recompute the wave from the last hairline and retract the outer ticks first.
