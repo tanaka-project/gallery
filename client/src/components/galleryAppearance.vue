@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { useRoute } from 'vue-router'
-import { devMode, galleryChapters } from '@/modules/devMode'
-import { noteLevel, noteLevels, notePreview, shownNoteLevel, scrubber } from '@/kitchen/galleryAppearance'
+import { noteLevel, noteLevels, notePreview, shownNoteLevel, scrubber } from '@/components/gallery/galleryAppearance'
 import { useTimelineMode, timelineHeight, timelineHeightRange, timelineSquare, timelineLayout, narrowTimeline } from '@/modules/timeline'
 import { liveColumns, useGalleryLayout } from '@/modules/galleryLayout'
 import { blurredRatings, revealBlurred } from '@/modules/preferences'
@@ -86,7 +85,7 @@ const revealCaps = computed(() => {
           </template>
         </StateSwitch>
       </div>
-      <template v-if="devMode && galleryChapters && route.name === 'posts'">
+      <template v-if="route.name === 'posts'">
         <div class="appearance-row">
           <span :id="`${id}-scrubber`" class="appearance-title">Timeline</span>
           <StateSwitch v-model="scrubber" :options="onOff" :labelledby="`${id}-scrubber`" />

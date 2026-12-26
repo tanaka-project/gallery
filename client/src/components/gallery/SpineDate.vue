@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 const props = defineProps<{ value: number; clock?: boolean }>()
 const format = computed(() => new Intl.DateTimeFormat('en-GB', {
-  timeZone: props.clock ? undefined : 'UTC',
+  timeZone: 'UTC',
   day: '2-digit', month: 'short', year: 'numeric',
   ...(props.clock ? { hour: '2-digit', minute: '2-digit' } : {})
 }))

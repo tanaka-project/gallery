@@ -28,7 +28,11 @@
   any Danbooru2 or Moebooru instance by its URL.
 - **Endless doomscrolling.** Scroll straight through posts without flipping
   between pages, with original aspect ratios or square tiles sized to your liking.
-  Tanaka remebers your place in the list.
+  Tanaka remembers your place in the list.
+- **Timeline and margin notes.** Drag along the right edge to browse by date
+  on supported searches. Pull left to zoom in. Click or hold the left margin
+  to bookmark a spot in that search. Adjust the notes or switch back to the
+  regular scrollbar in Appearance.
 - **Search without the underscores.** Type tags with spaces like a normal
   human. Sorting and filters are translated into each board's syntax.
 - **Use your board accounts.** Connect a board to see what your account can

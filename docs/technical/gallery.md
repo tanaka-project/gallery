@@ -152,22 +152,26 @@ Check the animation and layout on a physical phone.
 and the action row's height (`--size-l`) should be checked against the rendered
 button.
 
-## Kitchen gallery chapters
+## Gallery timeline and margin notes
 
-In dev mode, /kitchen/gallery forwards the query to Posts and enables the
-prototype for the tab, including reloads. Search and viewer returns use the real gallery.
-Leave Posts and its viewer to turn it off.
-The desktop outer insets and search column gap are 1.5rem. Center 1rem notes in that gap. Mobile keeps 1rem on each side across column changes. The Kitchen Posts Appearance popout remembers two browser-local choices.
-Timeline (on by default) hides the document scrollbar and enables archive
-bounds queries. Turning it off restores native scrolling. Margin notes add
-bookmarks, date or score labels, highlights (favorites, gaps and high scores),
-then tag art and flourishes (default). Preview each step while dragging
-and save on release. Off hides bookmark stops too and
-returns the left edge to ordinary tile holds without deleting saved marks.
-With both off, restore the normal grid insets. Check vertical
+Posts uses the timeline and notes directly. Other grids keep their existing
+controls. The desktop outer insets and search column gap are 1.5rem. Center
+1rem notes in that gap. Mobile keeps 1rem on each side across column changes.
+The Posts Appearance popout remembers two browser-local choices.
+
+Timeline defaults on. Hide the document scrollbar only while an interactive
+rail is mounted. With Timeline off, offline or otherwise unavailable, retain
+the native scrollbar and show saved stops and the return tick on its left.
+Keep standalone ticks visible on touch after idle. Don't fetch archive bounds
+with Timeline off. Use UTC for margin labels, bookmark dates and board jumps.
+
+Margin notes add bookmarks, date or score labels, highlights (favorites,
+gaps and high scores, the default), then optional tag art and flourishes.
+Preview each step while dragging and save on release. Off hides bookmark
+stops too and returns the left edge to ordinary tile holds without deleting
+saved marks. With both off, restore the normal grid insets. Check vertical
 dates on the first tile of an unfiltered gallery and on later boundaries.
 Auto uses quarter hours when the first sample spans less than an hour.
-The prototype has no floating menu.
 
 Only ID cursor searches expose the archive handle. Start with 2005 to today
 while resolving the first and last post dates for the current search. Reuse
@@ -247,12 +251,11 @@ when every part is explicitly searched. For example, searching cat_ears can
 still show a rare cat_ears + sleeping pair. Within each tier prefer fewer
 matches. Keep 180px between tag notes, 540px for the same trigger, and
 allow extra clearance around captions near chapter labels and bookmarks.
-Check that
-cat_ears on one of 40 character results can draw a cat, while searching
+Check that cat_ears on one of 40 character results can draw a cat, while searching
 cat_ears or reaching 10% frequency suppresses it. Check heart updates after
 favoriting and after viewer return, narrow gutters, and reduced motion.
 
-On touch, fade only decorative sketches, ruler ticks and stops after idle.
+On touch, fade decorative sketches, ruler ticks and stops on an active timeline after idle. Standalone stops stay visible.
 Fade the entire sketch layer over 520ms in and 800ms out with ease-in-out.
 Sample the layer during scroll and settle, independently of SVG insertion.
 Keep dates, bookmark arrows with their ribbons, and an 8px coral hairline.
@@ -267,7 +270,7 @@ the animation with reduced motion and never replay it on virtualization.
 Touch edits instead pulse at the contact point, expanding through fade-out
 with a plus or minus diagonally above the finger. Check reduced motion. Over a ribbon,
 switch to an eraser with the hotspot on its bottom edge and animate the removal tooltip in and out. Suppress text selection on
-the prototype masonry and check long presses on iOS.
+the masonry while margin bookmarks are enabled and check long presses on iOS.
 Click the left margin or hold for the configured delay to add a manual
 mark. Check touch scrolling cancels the
 hold and resizing preserves the fractional position on the left-column post.
@@ -277,8 +280,11 @@ recompute the wave from the last hairline and retract the outer ticks first.
 Keep the radial backdrop centered on the right edge throughout.
 Never transition pointer height during capture. Check grabbing again mid-return,
 Escape, reduced motion and motion off against light and dark tiles.
-Open /kitchen/gallery?columns=1 for the alternative three-strip picker. Check that
-horizontal motion alone preserves February 29 and year boundaries in both
+On iPhone, check with forward browser history available. A horizontal drag
+from the edge can yield to system navigation. Start vertically before pulling
+left, or grab slightly inward while the 44px target is awake. Never jump on
+pointer cancellation. Verify this on hardware, separate from emulated touch.
+Check that horizontal motion alone preserves February 29 and year boundaries in both
 sort directions and that dragging right reverses the zoom.
 After release, keep the loading line at its last position until
 both board reads finish. Check that it settles once to the restored position

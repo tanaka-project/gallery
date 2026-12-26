@@ -11,12 +11,11 @@ meta:
 </route>
 
 <script setup lang="ts">
-import { archiveRanges, type ArchiveRange } from '@/kitchen/archiveRange'
-import { scrubber, showBookmarks } from '@/kitchen/galleryAppearance'
-import { devMode, galleryChapters } from '@/modules/devMode'
+import { archiveRanges, type ArchiveRange } from '@/components/gallery/archiveRange'
+import { scrubber, showBookmarks } from '@/components/gallery/galleryAppearance'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, defineAsyncComponent, inject, nextTick, onDeactivated, ref, shallowRef, watch } from 'vue'
-import { useEventListener, useLocalStorage } from '@vueuse/core'
+import { useEventListener, useLocalStorage, useOnline } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
 import { accountHint, boardRetryDelays, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
@@ -34,11 +33,12 @@ import { isMobileKey } from '@/types/symbols'
 
 defineOptions({ name: 'PostsGallery' })
 
-const Chapters = defineAsyncComponent(() => import('@/kitchen/Chapters.vue'))
+const Chapters = defineAsyncComponent(() => import('@/components/gallery/Chapters.vue'))
 const route = useRoute()
-watch([devMode, () => route.name], ([dev, name]) => {
-  if (!dev || (name !== 'posts' && name !== 'post' && name !== 'kitchengallery')) galleryChapters.value = false
-})
+const online = useOnline()
+// Defer the whole margin chunk when both options start off. Once mounted,
+// keep private bookmarks in memory through off/on changes for this search.
+const mountChapters = computed<boolean>(mounted => mounted || scrubber.value || showBookmarks.value)
 const router = useRouter()
 const uiState = useUiStore()
 const mobile = inject(isMobileKey)
@@ -175,8 +175,8 @@ watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVer
 }, { immediate: true })
 
 // Run only after a window is displayed, never on every appended page.
-const chapterGrid = computed(() => devMode.value && galleryChapters.value && route.name === 'posts')
-const archiveKey = computed(() => chapterGrid.value && scrubber.value && cursorMode.value && entries.value.length
+const chapterGrid = computed(() => route.name === 'posts')
+const archiveKey = computed(() => chapterGrid.value && scrubber.value && online.value && cursorMode.value && entries.value.length
   && loadedSignature === signature.value ? signature.value : undefined)
 watch(archiveKey, async (key, _, onCleanup) => {
   const source = board.value
@@ -209,12 +209,13 @@ function cursor(postId: number, newerInResults: boolean): PostCursor {
 // Stage a whole window before replacing the current one. A failed jump
 // leaves both the visible posts and pagination intact.
 async function seekArchive(target: string | GalleryPosition) {
+  if (!online.value) return 'Reconnect to jump to a post outside this grid.'
   const source = board.value
   if (!source || (!cursorMode.value && typeof target === 'string') || loading.value || seeking.value || error.value) return 'Try again when the grid finishes loading.'
   const ticket = generation
   const query = tags.value
   const options = filters.value
-  const valid = () => generation === ticket && galleryChapters.value && route.name === 'posts'
+  const valid = () => generation === ticket && chapterGrid.value
   seeking.value = true
   try {
     const byDate = typeof target === 'string'
@@ -502,7 +503,7 @@ onDeactivated(sealSearch)
       <SearchPanel column />
     </aside>
     <div class="gallery-results" :class="{ 'chapter-grid': chapterGrid && (scrubber || showBookmarks),
-      'chapter-scrubber': chapterGrid && scrubber, 'chapter-bookmarks': chapterGrid && showBookmarks }">
+      'chapter-bookmarks': chapterGrid && showBookmarks }">
       <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
         Not searched: {{ everywhereFailures.join(', ') }}
       </p>
@@ -526,11 +527,11 @@ onDeactivated(sealSearch)
         @more="load('more', 0, true)"
         @earlier="load('earlier')"
       >
-        <template v-if="devMode && galleryChapters" #markers="grid">
+        <template v-if="mountChapters" #markers="grid">
           <Chapters v-bind="grid" :key="signature" :query="signature" :terms="tags" :board="board?.key ?? ''"
             :restore-mark="seekArchive" :order="searchOrder(tags)" :hidden="uiState.isOpen"
             :bounds="archiveRange"
-            :seek="cursorMode ? seekArchive : undefined" :complete="ended && !canLoadEarlier" :busy="seeking" />
+            :seek="cursorMode && online ? seekArchive : undefined" :complete="ended && !canLoadEarlier" :busy="seeking" />
         </template>
       </PostList>
       <!-- A network failure keeps this same loader and toggles its failed state. -->
@@ -604,11 +605,11 @@ onDeactivated(sealSearch)
 </template>
 
 <style>
-html:has(.chapter-scrubber) {
+html:has(.chapter-grid .archive-rail) {
   scrollbar-width: none;
   scrollbar-gutter: auto;
 }
-html:has(.chapter-scrubber)::-webkit-scrollbar { display: none; }
+html:has(.chapter-grid .archive-rail)::-webkit-scrollbar { display: none; }
 </style>
 
 <style scoped>

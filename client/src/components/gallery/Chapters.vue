@@ -16,7 +16,6 @@ import MarginInk from './MarginInk.vue'
 import ArchiveSpine from './ArchiveSpine.vue'
 import type { GalleryPosition, Tile } from '@/modules/galleryLayout'
 import { scrubber, showBookmarks, showDates, showHighlights, showTagArt } from './galleryAppearance'
-import { chapterColumns } from '@/modules/devMode'
 
 const props = defineProps<{
   query: string
@@ -81,7 +80,7 @@ const returnTime = computed(() => {
 })
 // A partial window can be short even when the archive spans years.
 const scrollRange = computed(() => props.complete ? Math.max(0, props.height - available.value) : Infinity)
-const showScrubber = computed(() => props.seek && available.value > 0 && scrollRange.value >= available.value / 2)
+const showScrubber = computed(() => scrubber.value && props.seek && available.value > 0 && scrollRange.value >= available.value / 2)
 const curveTime = computed(() => showScrubber.value ? scrollTime(props.screen, line.value, props.viewport.height) : undefined)
 const tileKey = (tile: Tile) => source(tile) + ':' + tile.post.id
 const screenKeys = computed(() => new Set(props.screen.map(tileKey)))
@@ -195,9 +194,9 @@ onUnmounted(cancelPress)
 const chronological = computed(() => !props.order || ['id', 'id_asc', 'id_desc'].includes(props.order))
 const score = computed(() => ['score', 'score_desc', 'score_asc'].includes(props.order ?? ''))
 const date = (tile: Tile) => new Date(String(tile.post.createdAt ?? ''))
-const day = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' })
-const month = new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' })
-const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
+const day = new Intl.DateTimeFormat('en', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
+const month = new Intl.DateTimeFormat('en', { timeZone: 'UTC', month: 'short', year: 'numeric' })
+const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' })
 
 // Sample the first batch only. Appending another page shouldn't re-label the grid.
 const scale = computed(() => {
@@ -213,30 +212,30 @@ function label(tile: Tile, chapter = false) {
   const d = date(tile)
   if (!Number.isFinite(+d)) return ''
   if (!chapter) return day.format(d) + ' · ' + time.format(d)
-  if (scale.value === 'Year') return String(d.getFullYear())
+  if (scale.value === 'Year') return String(d.getUTCFullYear())
   if (scale.value === 'Month') return month.format(d)
   if (scale.value === 'Day') return day.format(d)
-  const minutes = scale.value === 'Quarter' ? Math.floor(d.getMinutes() / 15) * 15 : 0
-  return day.format(d).replace(/,? \d{4}$/, '') + ' · ' + String(d.getHours()).padStart(2, '0') + ':' + String(minutes).padStart(2, '0')
+  const minutes = scale.value === 'Quarter' ? Math.floor(d.getUTCMinutes() / 15) * 15 : 0
+  return day.format(d).replace(/,? \d{4}$/, '') + ' · ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(minutes).padStart(2, '0')
 }
 const allFlags = computed(() => {
   const result: { top: number; text: string; index: number; seed: number }[] = []
   if (!showDates.value) return result
   let last = -Infinity
+  let previous = ''
   for (const tile of props.all) {
-    const previous = props.all[tile.index - 1]
-    if (tile.top - last < 116 || allMarks.value.some(item => Math.abs(tile.top - item.top) < 116)) continue
     const text = label(tile, true)
-    if (!text || (previous && text === label(previous, true))) continue
+    const boundary = text && text !== previous
+    previous = text
+    if (!boundary) continue
+    if (tile.top - last < 116 || allMarks.value.some(item => Math.abs(tile.top - item.top) < 116)) continue
     result.push({ top: tile.top, text, index: tile.index, seed: seedFor(source(tile), tile.post.id) })
     last = tile.top
   }
   return result
 })
-const flags = computed(() => {
-  const indices = new Set(props.screen.map(tile => tile.index))
-  return allFlags.value.filter(flag => indices.has(flag.index))
-})
+const flagsByIndex = computed(() => new Map(allFlags.value.map(flag => [flag.index, flag])))
+const flags = computed(() => props.screen.flatMap(tile => flagsByIndex.value.get(tile.index) ?? []))
 const stats = computed(() => marginStats(props.all, props.terms, showTagArt.value))
 // Chapters is keyed by query. Keep only the current loaded window's placements.
 const layoutInk = computed<Map<string, Drawing>>(previous => {
@@ -257,7 +256,7 @@ function reveal() {
 const railAwake = ref(false)
 let edgeTimer: ReturnType<typeof setTimeout>
 useEventListener(window, 'pointerdown', e => {
-  if (!scrubber.value || props.hidden || e.pointerType !== 'touch' || window.innerWidth - e.clientX > 44) return
+  if (props.hidden || e.pointerType !== 'touch' || window.innerWidth - e.clientX > 44) return
   railAwake.value = true
   clearTimeout(edgeTimer)
   edgeTimer = setTimeout(() => railAwake.value = false, 1800)
@@ -317,10 +316,10 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       :style="{ left: pulse.x + 'px', top: pulse.y + 'px', '--rise': Math.min(64, Math.max(0, pulse.y - 24)) + 'px' }">
       <b :class="{ inward: pulse.x > 88 }">{{ pulse.removed ? '−' : '+' }}</b>
     </span>
-    <ArchiveSpine v-if="scrubber && current" :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
+    <ArchiveSpine v-if="current && (scrubber || marks.length || returnTime !== undefined)" :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
       :origin="returnTime" :bookmarks="marks" :curve-time="curveTime" :scroll-range="scrollRange"
       @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="jump" @remove-bookmark="removeMark"
-      :columns="chapterColumns" :current="+date(current)" :chronological="chronological" :ascending="ascending"
+      :enabled="scrubber" :current="+date(current)" :chronological="chronological" :ascending="ascending"
       :busy="busy" :jump="showScrubber ? jump : undefined" />
     <span class="visually-hidden" role="status">{{ busy ? 'Loading archive posts' : '' }}</span>
     <button v-if="message" class="button stamp" @click="message = ''">{{ message }} ×</button>

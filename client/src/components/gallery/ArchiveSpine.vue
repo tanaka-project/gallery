@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { Bookmark } from './galleryBookmarks'
 import type { ArchiveRange } from './archiveRange'
 import SpineDate from './SpineDate.vue'
@@ -15,7 +15,7 @@ const props = defineProps<{
   curveTime?: number
   scrollRange: number
   chronological: boolean
-  columns: boolean
+  enabled: boolean
   current: number
   ascending: boolean
   busy: boolean
@@ -40,7 +40,7 @@ interface Drag {
   viewport: number
 }
 const drag = shallowRef<Drag>()
-const maxPull = computed(() => props.columns ? 160 : 192)
+const maxPull = 192
 const lineLength = computed(() => {
   const d = drag.value
   if (!d) return '0px'
@@ -64,37 +64,28 @@ function overview(time: number) {
   const ratio = (clamp(time) - range.value.start) / span.value
   return viewportHeight.value / 2 + (props.ascending ? ratio - .5 : .5 - ratio) * railHeight.value
 }
-const position = computed(() => pending.value?.position ?? (drag.value && !props.columns
+const position = computed(() => pending.value?.position ?? (drag.value
   ? drag.value.y + 'px'
   : overview(curveDate.value) + 'px'))
 const iso = (value: number) => new Date(value).toISOString().slice(0, 10)
 const singleDay = computed(() => iso(range.value.start) === iso(range.value.end))
+const hasRail = computed(() => props.enabled && !!props.jump && !singleDay.value && Number.isFinite(props.current))
 const title = computed(() => new Date(selected.value).toLocaleDateString('en-GB', {
   timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'
 }))
-// Each calendar strip opens under the finger. Horizontal movement changes
-// the scale only. All three strips read the same UTC date as the board query.
-const reveal = (pull: number, from: number) => Math.min(1, Math.max(0, (pull - from) / 64))
-const depth = (pull: number) => reveal(pull, 16) + reveal(pull, 96)
 const monthName = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' })
 function extentAt(pull: number) {
   const width = span.value
   const closest = Math.min(10 * dayMs, Math.max(dayMs, width / 12))
-  if (!props.columns) {
-    // Equal horizontal distances multiply the scale by the same factor.
-    const progress = Math.max(0, Math.min(1, (pull - 8) / 184))
-    return width * (Math.min(width, closest) / width) ** progress
-  }
-  const zoom = depth(pull)
-  const year = Math.min(width, 365.25 * dayMs)
-  const month = Math.min(year, 31 * dayMs)
-  return zoom <= 1 ? width * (year / width) ** zoom : year * (month / year) ** (zoom - 1)
+  // Equal horizontal distances multiply the scale by the same factor.
+  const progress = Math.max(0, Math.min(1, (pull - 8) / (maxPull - 8)))
+  return width * (Math.min(width, closest) / width) ** progress
 }
 
 const rail = ref<HTMLElement>()
 const stopLayer = ref<HTMLElement>()
 const expanded = ref<string>()
-const formatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const formatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
 const points = computed(() => {
   const list: { key: string; time: number | null; mark?: Bookmark }[] =
     props.bookmarks.map(mark => ({ key: mark.key, mark, time: mark.time }))
@@ -111,7 +102,7 @@ const stops = computed(() => {
     let y = viewportHeight.value / 2
     if (Number.isFinite(time)) {
       y = overview(time)
-      if (d && !props.columns) {
+      if (d) {
         y = d.y + (time - d.date) * d.height / extentAt(d.pull) * (props.ascending ? 1 : -1)
         if (y < 0 || y > d.viewport) return []
       }
@@ -131,9 +122,15 @@ function dismiss() {
 }
 function delayDismiss() {
   clearTimeout(dismissTimer)
-  dismissTimer = setTimeout(dismiss, 3500)
+  dismissTimer = setTimeout(() => {
+    if (!stopLayer.value?.querySelector('.choices :focus-visible')) dismiss()
+  }, 3500)
 }
-function activate(key: string) {
+function closeChoices() {
+  stopLayer.value?.querySelector<HTMLButtonElement>('.stop[aria-expanded="true"]')?.focus({ preventScroll: true })
+  dismiss()
+}
+function activate(key: string, keyboard = false) {
   if (loading.value || drag.value) return
   const stop = nearby.value.find(item => item.key === key)
   if (stop) {
@@ -143,6 +140,7 @@ function activate(key: string) {
   } else {
     expanded.value = key
     delayDismiss()
+    if (keyboard) void nextTick(() => stopLayer.value?.querySelector<HTMLButtonElement>('.choices button')?.focus({ preventScroll: true }))
   }
 }
 onClickOutside(stopLayer, dismiss)
@@ -173,8 +171,7 @@ function moveStop(e: PointerEvent) {
 // subdivisions that don't exist at the default archive zoom.
 const closing = shallowRef<Drag>()
 watch(drag, (next, previous) => {
-  if (next) closing.value = undefined
-  else if (!props.columns) closing.value = previous
+  closing.value = next ? undefined : previous
 }, { flush: 'sync' })
 
 // A late endpoint must not change the sensitivity or reproject the reverse wave.
@@ -187,7 +184,7 @@ watch([() => props.bounds, () => !!drag.value || !!closing.value || !!pending.va
 // as finer divisions fade into the gaps between the existing ones.
 const ticks = computed(() => {
   const viewport = viewportHeight.value
-  const d = (!props.columns && drag.value) || closing.value || {
+  const d = drag.value || closing.value || {
     date: curveDate.value, pull: 0, viewport, height: railHeight.value,
     y: overview(curveDate.value)
   }
@@ -235,29 +232,8 @@ const ticks = computed(() => {
   }
   return result
 })
-const strips = computed(() => {
-  const d = new Date(selected.value)
-  const year = d.getUTCFullYear()
-  const month = d.getUTCMonth()
-  const day = d.getUTCDate()
-  const zoom = depth(drag.value?.pull ?? 0)
-  return ['Year', 'Month', 'Day'].map((name, index) => {
-    const rows = []
-    for (let row = -4; row <= 4; row++) {
-      const n = props.ascending ? row : -row
-      // Step from the first to avoid skipping February when dragging on the 31st.
-      const value = new Date(index === 0 ? Date.UTC(year + n, 0, 1)
-        : index === 1 ? Date.UTC(year, month + n, 1) : Date.UTC(year, month, day + n))
-      const text = index === 0 ? value.getUTCFullYear() : index === 1 ? monthName.format(value) : value.getUTCDate()
-      const next = index === 0 ? Date.UTC(value.getUTCFullYear() + 1, 0, 1)
-        : index === 1 ? Date.UTC(value.getUTCFullYear(), value.getUTCMonth() + 1, 1) : +value + dayMs
-      rows.push({ row, text: next <= range.value.start || +value > range.value.end ? '' : text })
-    }
-    return { name, rows, visible: Math.min(1, Math.max(0, zoom + 1 - index)), active: Math.round(zoom) === index }
-  })
-})
 function grab(e: PointerEvent, target = e.currentTarget as HTMLElement) {
-  if (loading.value || drag.value || e.button !== 0) return
+  if (loading.value || drag.value || !e.isPrimary || e.button !== 0) return
   dismiss()
   target.setPointerCapture(e.pointerId)
   drag.value = {
@@ -292,14 +268,14 @@ function move(e: PointerEvent) {
   const timeWeight = weight(directionY, directionX)
   // Keep the distance beyond full zoom so reversing out of cancel
   // returns to the same scale before it starts zooming out again.
-  const limit = maxPull.value
+  const limit = maxPull
   const travel = Math.min(1, window.innerWidth / 390)
   const pull = Math.max(0, d.pull + dx * zoomWeight / travel)
   const cancelling = pull >= limit + (d.cancelling ? 40 : 56)
   const extent = extentAt((Math.min(pull, limit) + Math.min(d.pull, limit)) / 2)
   // At overview speed the pointer travels across the archive. Zooming in
   // adds a small counter-scroll so ticks travel underneath the pointer.
-  const gain = props.columns ? 1 : 1 + 0.35 * (1 - extent / span.value)
+  const gain = 1 + 0.35 * (1 - extent / span.value)
   const delta = cancelling || d.cancelling ? 0 : dy * timeWeight * gain * extent / d.height * (props.ascending ? 1 : -1)
   drag.value = { ...d, pull, cancelling, x: e.clientX, y: e.clientY, directionX, directionY, date: clamp(d.date + delta) }
 }
@@ -324,7 +300,14 @@ async function release(e: PointerEvent) {
 }
 function key(e: KeyboardEvent) {
   if (e.key === 'Escape') drag.value = undefined
-  if (drag.value || !['ArrowUp', 'ArrowDown'].includes(e.key) || loading.value) return
+  if (drag.value || loading.value) return
+  if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault()
+    const first = (e.key === 'Home') === props.ascending
+    void props.jump?.(iso(first ? range.value.start : range.value.end))
+    return
+  }
+  if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return
   e.preventDefault()
   const direction = (e.key === 'ArrowDown') === props.ascending ? 1 : -1
   void props.jump?.(iso(clamp(selected.value + direction * (e.shiftKey ? 1 : 30) * 86400000)))
@@ -332,9 +315,9 @@ function key(e: KeyboardEvent) {
 </script>
 
 <template>
-  <SpineReadout v-if="singleDay || !jump" :visible="scrolling && !expanded" :date="chronological ? current : undefined" :text="readout" />
-  <div v-else ref="rail" class="rail"
-    :class="{ active: drag, closing, loading, tracking: drag && !columns, cancelling: drag?.cancelling,
+  <SpineReadout v-if="enabled && !hasRail" :visible="scrolling && !expanded" :date="chronological ? current : undefined" :text="readout" />
+  <div v-if="hasRail" ref="rail" class="rail archive-rail"
+    :class="{ active: drag, closing, loading, tracking: drag, cancelling: drag?.cancelling,
       lifted: drag && (drag.touch || drag.x < 190), below: drag && drag.y < (drag.touch || drag.x < 190 ? 124 : 60) }"
     :style="{ '--position': position, '--rail-height': railHeight + 'px', '--reach': lineLength }"
     role="slider" tabindex="0" :aria-busy="loading" :aria-disabled="loading" aria-orientation="vertical" aria-label="Archive date"
@@ -344,7 +327,7 @@ function key(e: KeyboardEvent) {
     <i class="handle" />
     <div class="ruler" aria-hidden="true">
       <Transition name="spine" @after-leave="closing = undefined">
-        <div v-if="drag && !columns" class="shade" />
+        <div v-if="drag" class="shade" />
       </Transition>
       <div class="ticks">
         <div v-for="tick in ticks" :key="tick.t" class="tick"
@@ -359,41 +342,26 @@ function key(e: KeyboardEvent) {
             <path d="M8 3 3 8l5 5M14 3 9 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
           <SpineDate :value="selected" />
-          <small :class="{ offered: drag && !columns && drag.pull >= maxPull && !drag.cancelling }">← Cancel</small>
+          <small :class="{ offered: drag && drag.pull >= maxPull && !drag.cancelling }">← Cancel</small>
         </strong>
         <strong class="release-pill">× Release to cancel</strong>
       </div>
       <SpineReadout v-if="!drag && !loading && !expanded && !closing"
         :visible="scrolling" :date="current" :text="readout" />
     </div>
-    <Transition name="spine">
-      <div v-if="drag && columns" class="calendar" aria-hidden="true">
-        <strong><SpineDate :value="selected" /></strong>
-        <div class="scales">
-          <div v-for="strip in strips" :key="strip.name" class="strip"
-            :class="{ precise: strip.active }" :style="{ '--reveal': strip.visible }">
-            <div class="wheel">
-              <small>{{ strip.name }}</small>
-              <span v-for="tick in strip.rows" :key="tick.row" :class="{ chosen: !tick.row }">{{ tick.text }}</span>
-            </div>
-          </div>
-        </div>
-        <small>{{ drag.cancelling ? '× Release to cancel' : drag.pull < maxPull ? '← Finer' : '← Cancel' }}</small>
-      </div>
-    </Transition>
   </div>
-  <div ref="stopLayer" class="stops" :class="{ open: expanded }">
+  <div ref="stopLayer" class="stops" :class="{ open: expanded, standalone: !hasRail }">
     <TransitionGroup name="mark" :css="!drag && !closing" appear>
       <button v-for="stop in stops" :key="stop.key" type="button" class="stop"
         :class="{ bookmark: stop.mark, coincident: stops[0].key === 'origin' && Math.abs(stop.y - stops[0].y) < 4 }"
         :aria-expanded="expanded === stop.key" :style="{ top: stop.y + 'px' }"
         :aria-label="(stop.mark ? 'Bookmark ' : 'Return to ') + stop.label"
         :disabled="!!drag || loading" @pointerdown.stop="pressStop" @pointermove="moveStop"
-        @lostpointercapture="touch = undefined" @keydown.esc.stop="dismiss" @click.stop="activate(stop.key)" />
+        @lostpointercapture="touch = undefined" @keydown.esc.stop="dismiss" @click.stop="activate(stop.key, $event.detail === 0)" />
     </TransitionGroup>
     <Transition name="pill">
       <div v-if="activeStop" class="choices" :style="{ top: activeStop.y + 'px' }"
-        @scroll="delayDismiss" @focusin="delayDismiss" @keydown.esc.stop="dismiss">
+        @scroll="delayDismiss" @focusout="delayDismiss" @keydown.esc.stop="closeChoices">
         <div v-for="stop in nearby" :key="stop.key" class="choice" :class="{ bookmark: stop.mark }">
           <button type="button" @click.stop="activate(stop.key)">
             {{ stop.label }}<template v-if="nearby.length > 1 && stop.mark"> · #{{ stop.mark.id }}</template>
@@ -452,6 +420,9 @@ function key(e: KeyboardEvent) {
   .rail, .stop { --rest-length: var(--space-3); }
 }
 .stops { display: contents; }
+/* Leave room for overlay scrollbars. Classic scrollbars already reserve a gutter. */
+.standalone .stop { right: var(--space-2); }
+.standalone .choices { right: var(--space-4); }
 .stop, .choice { --mark: var(--primary-dark); }
 .stop.bookmark, .choice.bookmark { --mark: var(--aer); }
 .stop {
@@ -563,16 +534,6 @@ function key(e: KeyboardEvent) {
   transition: opacity var(--dur-spring) ease-in-out var(--dur-glide);
 }
 .spine-enter-from, .spine-leave-to { opacity: 0; }
-.calendar.spine-enter-active {
-  transition: translate var(--settle) var(--ease-spring), opacity var(--dur-glide) var(--ease-out-soft);
-}
-.calendar.spine-leave-active {
-  transition: translate var(--dur-spring) ease-in-out var(--dur-glide),
-    opacity var(--dur-spring) ease-in-out var(--dur-glide);
-}
-.calendar.spine-enter-from, .calendar.spine-leave-to {
-  translate: var(--space-5) 0;
-}
 .ruler {
   position: fixed;
   inset: 0 0 0 auto;
@@ -756,7 +717,7 @@ function key(e: KeyboardEvent) {
   top: calc(50% + var(--size-l) + var(--space-5));
 }
 .cancelling .hairline { background: hsl(var(--neutral-light)); }
-.hairline .release-pill, .cancelling .calendar small {
+.hairline .release-pill {
   background: hsl(var(--surface-sunken));
   color: hsl(var(--neutral-light));
   outline: 1px solid currentColor;
@@ -773,65 +734,17 @@ function key(e: KeyboardEvent) {
   0%, 100% { translate: 0; }
   45% { translate: -4px 0; }
 }
-.calendar {
-  position: absolute;
-  top: 50%;
-  right: var(--size-l);
-  transform: translateY(-50%);
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  width: max-content;
-  padding: var(--space-3);
-  border-radius: var(--radius-m);
-  background: hsl(var(--surface-sunken) / 96%);
-  box-shadow: var(--popout-shadow);
-  font-variant-numeric: tabular-nums;
-  --strip: min(22vw, calc(var(--size-l) + var(--space-5)));
-}
-.calendar strong { color: var(--ink-tint); font-size: var(--type-body); }
-.scales { display: flex; flex-direction: row-reverse; }
-.strip {
-  width: calc(var(--strip) * var(--reveal));
-  opacity: var(--reveal);
-  overflow: hidden;
-}
-.wheel {
-  width: var(--strip);
-  text-align: center;
-  display: grid;
-  grid-template-rows: repeat(10, min(6dvh, var(--space-6)));
-  align-items: center;
-  mask-image: linear-gradient(black 9%, #0005 14%, black 43% 66%, #0004);
-}
 small {
   color: hsl(var(--text-muted));
   text-transform: uppercase;
   font-size: var(--type-label);
 }
-.precise small { color: var(--ink-tint); }
-.wheel span {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  color: hsl(var(--text-muted));
-}
-.wheel .chosen {
-  background: var(--fill-tint);
-  color: var(--ink-tint);
-  font-size: var(--type-body);
-}
-.precise .chosen {
-  background: var(--primary-gradient);
-  color: hsl(var(--surface-sunken));
-  border-radius: var(--radius-xs);
-}
-@media (max-height: 420px) {
-  .calendar { gap: var(--space-1); padding-block: var(--space-1); }
-  .wheel { grid-template-rows: repeat(6, var(--space-5)); }
-  .wheel span:nth-child(-n+3), .wheel span:nth-last-child(-n+2) { display: none; }
-}
 @media (max-width: 1024px) and (hover: none) {
+  .standalone .stop { right: 0; }
+  .standalone .stop::before { right: var(--space-2); }
+  .markers.resting .standalone:not(.open) .stop:not(:focus-visible) {
+    width: var(--margin);
+  }
   .mark-enter-active, .mark-leave-active {
     transition: opacity var(--dur-glide) var(--ease-out-soft);
   }
@@ -848,18 +761,18 @@ small {
       transition: opacity var(--dur-glide) var(--ease-out-soft), translate var(--dur-glide) var(--ease-out-soft);
     }
     html:not(.reduce-motion) .markers.resting .rail:not(.active, .closing, .loading, :focus-visible) .ticks,
-    html:not(.reduce-motion) .markers.resting .stops:not(.open) .stop:not(:focus-visible)::before {
+    html:not(.reduce-motion) .markers.resting .stops:not(.standalone, .open) .stop:not(:focus-visible)::before {
       translate: var(--space-2) 0;
     }
   }
   /* Sleeping controls leave the adjacent tile tappable. Touching the
      gutter or scrolling wakes their full 44px targets. */
   .markers.resting .rail:not(.active, .closing, .loading, :focus-visible) .handle,
-  .markers.resting .stops:not(.open) .stop:not(:focus-visible) { width: var(--margin); }
+  .markers.resting .stops:not(.standalone, .open) .stop:not(:focus-visible) { width: var(--margin); }
   .markers.resting .rail:not(.active, .closing, .loading, :focus-visible) {
     --line-length: var(--space-2);
   }
   .markers.resting .rail:not(.active, .closing, .loading, :focus-visible) .ticks,
-  .markers.resting .stops:not(.open) .stop:not(:focus-visible)::before { opacity: 0; }
+  .markers.resting .stops:not(.standalone, .open) .stop:not(:focus-visible)::before { opacity: 0; }
 }
 </style>

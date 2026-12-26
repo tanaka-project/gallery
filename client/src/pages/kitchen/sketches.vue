@@ -7,10 +7,10 @@ meta:
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import SketchStudy from '@/kitchen/SketchStudy.vue'
-import { studies } from '@/kitchen/sketchbookSamples'
-import MarginInk from '@/kitchen/MarginInk.vue'
-import { arrows, rareTags, tanakaTag, strokes, type sketches } from '@/kitchen/marginSketches'
+import SketchStudy from '@/components/gallery/SketchStudy.vue'
+import { studies } from '@/components/gallery/sketchbookSamples'
+import MarginInk from '@/components/gallery/MarginInk.vue'
+import { arrows, rareTags, tanakaTag, strokes, type sketches } from '@/components/gallery/marginSketches'
 
 const seed = ref(0)
 const filter = ref('All')

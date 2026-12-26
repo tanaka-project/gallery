@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { marginArt, marginStats } from '../src/kitchen/marginSketches.ts'
-import { studies } from '../src/kitchen/sketchbookSamples.ts'
+import { marginArt, marginStats } from '../src/components/gallery/marginSketches.ts'
+import { studies } from '../src/components/gallery/sketchbookSamples.ts'
 
 function draw(rows, { terms = [], hide = false, favorite = false, occupied = [], id = 1 } = {}) {
   const tiles = Array.from({ length: 40 }, (_, index) => ({
