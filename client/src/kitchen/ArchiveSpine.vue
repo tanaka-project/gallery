@@ -34,10 +34,19 @@ interface Drag {
   directionY: number
   date: number
   pull: number
+  cancelling: boolean
+  touch: boolean
   height: number
   viewport: number
 }
 const drag = shallowRef<Drag>()
+const maxPull = computed(() => props.columns ? 160 : 192)
+const lineLength = computed(() => {
+  const d = drag.value
+  if (!d) return '0px'
+  const gap = d.touch ? 32 : 12
+  return Math.max(0, Math.min(window.innerWidth - 8, window.innerWidth - d.x + gap)) + 'px'
+})
 // A released pointer no longer owns the ruler, but the pending jump owns
 // the handle until the gallery has either restored its anchor or failed.
 const pending = shallowRef<{ date: number; position: string }>()
@@ -253,7 +262,7 @@ function grab(e: PointerEvent, target = e.currentTarget as HTMLElement) {
   target.setPointerCapture(e.pointerId)
   drag.value = {
     id: e.pointerId, x: e.clientX, y: e.clientY, directionX: 0, directionY: 0,
-    date: selected.value, pull: 0, height: railHeight.value, viewport: window.innerHeight
+    date: selected.value, pull: 0, cancelling: false, touch: e.pointerType === 'touch', height: railHeight.value, viewport: window.innerHeight
   }
 }
 
@@ -281,16 +290,26 @@ function move(e: PointerEvent) {
   const directionY = memory * d.directionY + (1 - memory) * Math.abs(dy) / length
   const zoomWeight = weight(directionX, directionY)
   const timeWeight = weight(directionY, directionX)
-  const pull = Math.min(props.columns ? 160 : 192, Math.max(0, d.pull + dx * zoomWeight))
-  const extent = extentAt((pull + d.pull) / 2)
+  // Keep the distance beyond full zoom so reversing out of cancel
+  // returns to the same scale before it starts zooming out again.
+  const limit = maxPull.value
+  const travel = Math.min(1, window.innerWidth / 390)
+  const pull = Math.max(0, d.pull + dx * zoomWeight / travel)
+  const cancelling = pull >= limit + (d.cancelling ? 40 : 56)
+  const extent = extentAt((Math.min(pull, limit) + Math.min(d.pull, limit)) / 2)
   // At overview speed the pointer travels across the archive. Zooming in
   // adds a small counter-scroll so ticks travel underneath the pointer.
   const gain = props.columns ? 1 : 1 + 0.35 * (1 - extent / span.value)
-  const delta = dy * timeWeight * gain * extent / d.height * (props.ascending ? 1 : -1)
-  drag.value = { ...d, pull, x: e.clientX, y: e.clientY, directionX, directionY, date: clamp(d.date + delta) }
+  const delta = cancelling || d.cancelling ? 0 : dy * timeWeight * gain * extent / d.height * (props.ascending ? 1 : -1)
+  drag.value = { ...d, pull, cancelling, x: e.clientX, y: e.clientY, directionX, directionY, date: clamp(d.date + delta) }
 }
 async function release(e: PointerEvent) {
   if (drag.value?.id !== e.pointerId) return
+  move(e)
+  if (drag.value.cancelling) {
+    drag.value = undefined
+    return
+  }
   const target = iso(selected.value)
   if (target !== iso(Number.isFinite(props.current) ? props.current : range.value.end)) {
     pending.value = { date: selected.value, position: position.value }
@@ -305,7 +324,7 @@ async function release(e: PointerEvent) {
 }
 function key(e: KeyboardEvent) {
   if (e.key === 'Escape') drag.value = undefined
-  if (!['ArrowUp', 'ArrowDown'].includes(e.key) || loading.value) return
+  if (drag.value || !['ArrowUp', 'ArrowDown'].includes(e.key) || loading.value) return
   e.preventDefault()
   const direction = (e.key === 'ArrowDown') === props.ascending ? 1 : -1
   void props.jump?.(iso(clamp(selected.value + direction * (e.shiftKey ? 1 : 30) * 86400000)))
@@ -314,9 +333,12 @@ function key(e: KeyboardEvent) {
 
 <template>
   <SpineReadout v-if="singleDay || !jump" :visible="scrolling && !expanded" :date="chronological ? current : undefined" :text="readout" />
-  <div v-else ref="rail" class="rail" :class="{ active: drag, closing, loading, tracking: drag && !columns }" :style="{ '--position': position, '--rail-height': railHeight + 'px' }"
+  <div v-else ref="rail" class="rail"
+    :class="{ active: drag, closing, loading, tracking: drag && !columns, cancelling: drag?.cancelling,
+      lifted: drag && (drag.touch || drag.x < 190), below: drag && drag.y < 84 }"
+    :style="{ '--position': position, '--rail-height': railHeight + 'px', '--reach': lineLength }"
     role="slider" tabindex="0" :aria-busy="loading" :aria-disabled="loading" aria-orientation="vertical" aria-label="Archive date"
-    :aria-valuemin="range.start" :aria-valuemax="range.end" :aria-valuenow="selected" :aria-valuetext="title"
+    :aria-valuemin="range.start" :aria-valuemax="range.end" :aria-valuenow="selected" :aria-valuetext="drag?.cancelling ? 'Release to cancel' : title"
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
     @lostpointercapture="drag = undefined" @pointercancel="drag = undefined" @keydown.stop="key">
     <i class="handle" />
@@ -331,7 +353,18 @@ function key(e: KeyboardEvent) {
           <span><span :style="{ opacity: tick.label }">{{ tick.text }}</span></span>
         </div>
       </div>
-      <div class="hairline"><strong><SpineDate :value="selected" /></strong></div>
+      <div class="hairline">
+        <strong>
+          <template v-if="drag?.cancelling">× Release to cancel</template>
+          <template v-else>
+            <svg v-if="!drag || drag.pull < 28" class="tug" width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <path d="M8 3 3 8l5 5M14 3 9 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <SpineDate :value="selected" />
+            <small v-if="drag && drag.pull >= maxPull">← Cancel</small>
+          </template>
+        </strong>
+      </div>
       <SpineReadout v-if="!drag && !loading && !expanded && !closing"
         :visible="scrolling" :date="current" :text="readout" />
     </div>
@@ -347,7 +380,7 @@ function key(e: KeyboardEvent) {
             </div>
           </div>
         </div>
-        <small>{{ drag.pull < 160 ? '← Finer' : 'Coarser →' }}</small>
+        <small>{{ drag.cancelling ? '× Release to cancel' : drag.pull < maxPull ? '← Finer' : '← Cancel' }}</small>
       </div>
     </Transition>
   </div>
@@ -570,7 +603,7 @@ function key(e: KeyboardEvent) {
   --caption: 1;
 }
 .rail.tracking {
-  --line-length: calc(var(--space-7) * 2);
+  --line-length: var(--reach);
   --caption: 1;
 }
 .tracking .tick { --delay: calc(var(--wave) * var(--dur-glide)); }
@@ -622,9 +655,24 @@ function key(e: KeyboardEvent) {
   box-shadow: 0 1px 2px hsl(var(--surface-sunken) / 75%);
   transition: width var(--settle) var(--ease-spring);
 }
+.tracking .hairline { transition: none; }
+.tracking .hairline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: inherit;
+  translate: -50% -50%;
+}
 .closing .hairline { transition: width var(--dur-glide) var(--ease-out-soft) var(--dur-glide); }
 .hairline strong {
   position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   top: 50%;
   right: 100%;
   transform: translateY(-50%);
@@ -640,6 +688,38 @@ function key(e: KeyboardEvent) {
   transition: opacity var(--dur-glide) var(--ease-out-soft);
 }
 
+.hairline small {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  padding: var(--space-1) var(--space-2);
+  background: hsl(var(--surface-sunken));
+  color: hsl(var(--neutral-light));
+  border-radius: var(--radius-s);
+}
+.lifted .hairline strong {
+  right: clamp(8px, 100% - 4rem, 100vw - 9.5rem);
+  transform: translateY(calc(-100% - var(--size-l)));
+}
+.lifted.below .hairline strong { transform: translateY(var(--size-l)); }
+.cancelling.lifted .hairline strong { right: clamp(8px, 100% - 6rem, 100vw - 12rem); }
+.cancelling .hairline { background: hsl(var(--neutral-light)); }
+.cancelling .hairline strong, .cancelling .calendar small {
+  background: hsl(var(--surface-sunken));
+  color: hsl(var(--neutral-light));
+  outline: 1px solid currentColor;
+}
+.cancelling .ticks { opacity: .35; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .tracking .tug,
+  html:not(.reduce-motion) .rail:has(.handle:hover) .tug {
+    animation: tug 850ms var(--ease-out-soft) 2;
+  }
+}
+@keyframes tug {
+  0%, 100% { translate: 0; }
+  45% { translate: -4px 0; }
+}
 .calendar {
   position: absolute;
   top: 50%;

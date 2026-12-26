@@ -181,6 +181,13 @@ day and, for complete results, 1px per 8px of scroll travel, taking the
 smaller span with a 72px floor. Use the same projection for stops and grip.
 During capture the zoomed ruler can span the viewport. Keep the hairline at pointer
 height even outside the resting rail, moving the ticks beneath it at zoom.
+The line reaches just past the physical pointer. Lift the caption out of
+the way of a finger. Chevrons suggest pulling left. At full zoom, show
+the cancel hint, then enter Release to cancel 56px farther left. Leave
+that state at 40px beyond full zoom. Scale these distances and the zoom
+travel proportionally on displays narrower than 390px. Freeze the date
+while cancelling. Check release makes no board request and leaves the
+return stop intact. Pull back right before releasing to resume seeking.
 Within 25 degrees of either axis, only time or only zoom changes. Test an
 L-shaped drag without releasing, slight sideways drift and a diagonal.
 Smooth only the angle. At full zoom, 1 px and 0.25 px vertical steps should
