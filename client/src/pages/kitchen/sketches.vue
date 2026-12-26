@@ -18,8 +18,8 @@ const groups = [
   { title: 'Your favorites', rule: 'A single heart, a pair or a sparkling heart marks a post you favorited.', motifs: ['heart', 'hearts', 'love'] },
   { title: 'Time gaps', rule: 'In date order, the gap to the previous post exceeds both 24 hours and 12 times the median positive gap.', motifs: ['gap'] },
   { title: 'High scores', rule: 'Stars and crowns share one rank. With 12+ scored posts loaded, they mark the top 5% rounded up, excluding ties across the cutoff and scores below 1.', motifs: ['star', 'crown'] },
-  { title: 'Rare tags', rule: 'Only unblurred posts qualify. Searched tags and tags on 10% or more of loaded posts are skipped. The first matching tag wins.', motifs: rareTags },
-  { title: 'Tanaka’s corner', rule: `${tanakaTag} takes priority over other rare tags. Look for her face or a signature, Tanaka (田中) or Nakata (中田).`, motifs: ['tanaka', 'signature'] },
+  { title: 'Rare tags', rule: 'Only unblurred posts qualify. Searched tags and tags on 10% or more of loaded posts are skipped. Rarer tags win. Combinations count separately and need at least one unsearched tag.', motifs: rareTags },
+  { title: 'Tanaka’s corner', rule: `${tanakaTag} takes priority over other single tags. Look for her face or a signature, Tanaka (田中) or Nakata (中田).`, motifs: ['tanaka', 'signature'] },
   { title: 'Pen flourishes', rule: 'Just a doodle. About one in 97 posts without another sketch gets one.', motifs: ['swirl'] },
 ] as const satisfies readonly { title: string; rule: string; motifs: readonly (keyof typeof sketches)[] }[]
 const examples = ['2026', 'Dec 2026', '22 Feb 2026', '31 Aug · 14:45', '★ 500+']
@@ -32,8 +32,8 @@ const sample = ref('22 Feb 2026')
       <h1 class="page-title grad-type">Gallery sketchbook</h1>
       <button class="button button-m" type="button" @click="seed++">Vary handwriting</button>
     </header>
-    <h2 class="section-title">Sketchbook previews</h2>
-    <p>These ideas only appear here. Compare the margin on the left with the enlarged drawing on the right.</p>
+    <h2 class="section-title">Gallery reactions</h2>
+    <p>Compare the margin on the left with the enlarged drawing on the right.</p>
     <div class="samples">
       <button v-for="name in ['All', ...studies.map(group => group.title)]" :key="name"
         type="button" class="button button-m" :aria-pressed="filter === name" @click="filter = name">{{ name }}</button>

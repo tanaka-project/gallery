@@ -11,6 +11,7 @@ import { holdDelay } from '@/modules/controls'
 import type { ArchiveRange } from './archiveRange'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import ErasingBookmark from './ErasingBookmark.vue'
+import SketchStudy from './SketchStudy.vue'
 import MarginInk from './MarginInk.vue'
 import ArchiveSpine from './ArchiveSpine.vue'
 import type { GalleryPosition, Tile } from '@/modules/galleryLayout'
@@ -264,8 +265,10 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 <template>
   <div v-show="!hidden && !moving" class="markers" :class="{ resting: !railAwake && !scrolling && !busy, quiet: !scrolling }" role="presentation">
     <TransitionGroup tag="div" class="sketch-layer" name="ink" appear>
-      <MarginInk v-for="drawing in drawings" :key="drawing.key + drawing.motif" class="note centered decoration"
-        :style="{ top: drawing.top + 'px' }" :seed="drawing.seed" :motif="drawing.motif" />
+      <component v-for="drawing in drawings" :is="drawing.study ? SketchStudy : MarginInk"
+        :key="drawing.key + (drawing.tag ?? drawing.motif)" class="note centered decoration"
+        :style="{ top: drawing.top + 'px' }" :seed="drawing.seed"
+        v-bind="drawing.study ? { item: drawing.study } : { motif: drawing.motif }" />
     </TransitionGroup>
     <TransitionGroup name="ink" appear>
       <MarginInk v-for="flag in flags" :key="flag.index" class="note"

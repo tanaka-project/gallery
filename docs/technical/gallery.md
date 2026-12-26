@@ -209,12 +209,14 @@ tick matches the resting pink length and clears the readout. Score order uses a 
 
 /kitchen/sketches uses the same MarginInk renderer as the gallery. Check
 the actual gutter beside the enlarged samples and cycle all four strokes.
-Sketchbook previews are isolated in sketchbookSamples.ts. Check paired SVGs
-at narrow widths, vertical kana and rotated lettering before promoting any
-trigger or combination to the gallery.
+The grid and sketchbook share sketchbookSamples.ts and SketchStudy.vue.
+Check paired SVGs at narrow widths, vertical kana and rotated lettering.
+Within a trigger, available forms have relative weights of 50 for drawings,
+25 for Japanese lettering, 15 for other captions and 10 for kaomoji.
+Choose the variant within a form by post seed.
 Compare both drawings side by side. Keep the score motif choice independent
-of the drawing parity. Among eligible rare tags, tanaka_(fate) takes priority
-and selects a face or signature independently of drawing parity. Chapter labels
+of the drawing parity. Among eligible single tags, tanaka_(fate)
+takes priority and can draw a face, a signature or a comment. Chapter labels
 use 78% opacity beside 62% sketches. The six bookmark
 arrows use the saved UUID and post ID so they survive reload and reflow.
 Date and score labels use a small SVG alphabet with alternating digits,
@@ -227,7 +229,13 @@ for manual marks and chapter labels first. Then prioritize mirrored favorites
 high scores (apricot stars or crowns), rare tag sketches and occasional pen
 swirls. With at least 12 scored posts, take the top 5% rounded up, excluding
 ties at the cutoff. Statistics use loaded results and can change on paging.
-Skip tag hints on blurred posts and for explicit search terms. Check that
+Skip tag hints on blurred posts. Count combinations independently and prefer
+them over individual tags. Skip triggers at 10% or more of loaded posts or
+when every part is explicitly searched. For example, searching cat_ears can
+still show a rare cat_ears + sleeping pair. Within each tier prefer fewer
+matches. Keep 180px between tag notes, 540px for the same trigger, and
+allow extra clearance around captions near chapter labels and bookmarks.
+Check that
 cat_ears on one of 40 character results can draw a cat, while searching
 cat_ears or reaching 10% frequency suppresses it. Check heart updates after
 favoriting and after viewer return, narrow gutters, and reduced motion.

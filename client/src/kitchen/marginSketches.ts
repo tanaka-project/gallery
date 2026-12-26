@@ -1,3 +1,4 @@
+import { studies, type Study } from './sketchbookSamples.ts'
 import type { Tile } from '@/modules/galleryLayout'
 
 // Small pen strokes drawn for the 16px gutter. Each motif has a 16 × 32 canvas.
@@ -59,7 +60,42 @@ export const rareTags = [
   'fish', 'bow', 'ghost', 'musical_note'
 ] as const satisfies readonly Motif[]
 export const tanakaTag = 'tanaka_(fate)'
-const tagPriority = [tanakaTag, ...rareTags] as const
+type Ink = { motif: Motif; study?: never } | { study: Study; motif?: never }
+type Rule = { tag: string; parts: string[]; forms: Map<number, Ink[]> }
+
+// Weight forms, not phrases. Adding more captions shouldn't crowd out drawings.
+const rules = new Map<string, Rule>()
+function register(tag: string, weight: number, ink: Ink) {
+  const rule = rules.get(tag) ?? { tag, parts: tag.split(' + '), forms: new Map<number, Ink[]>() }
+  const variants = rule.forms.get(weight) ?? []
+  variants.push(ink)
+  rule.forms.set(weight, variants)
+  rules.set(tag, rule)
+}
+for (const motif of rareTags) register(motif, 50, { motif })
+for (const motif of ['tanaka', 'signature'] as const) register(tanakaTag, 50, { motif })
+for (const group of studies) {
+  for (const study of group.items) {
+    const weight = group.kaomoji ? 10 : !study.text ? 50 : /[ぁ-ヿ田中]/.test(study.text) ? 25 : 15
+    register(study.tag, weight, { study })
+  }
+}
+const byFirstTag = new Map<string, Rule[]>()
+for (const rule of rules.values()) {
+  const first = rule.parts[0]
+  byFirstTag.set(first, [...(byFirstTag.get(first) ?? []), rule])
+}
+
+function chooseInk(rule: Rule, seed: number) {
+  const total = [...rule.forms.keys()].reduce((sum, weight) => sum + weight, 0)
+  let pick = (seed >>> 8) % total
+  for (const [weight, variants] of rule.forms) {
+    if (pick < weight) return variants[(seed >>> 1) % variants.length]
+    pick -= weight
+  }
+  throw new Error('Empty margin rule')
+}
+
 export const strokes = ['M2 5Q6 3 14 3', 'M1 4L14 2M5 6L12 5', 'M1 5Q4 1 7 4T15 3', 'M2 3L13 5L5 5L12 2']
 
 export function seedFor(board: string, id: number) {
@@ -71,8 +107,24 @@ export function seedFor(board: string, id: number) {
 
 export function marginStats(tiles: Tile[], terms: string[]) {
   const searched = new Set(terms.map(term => term.toLowerCase().replace(/^[-~]+/, '')))
-  const rare = tagPriority.filter(tag => !searched.has(tag) &&
-    tiles.filter(t => t.post.tags?.all?.includes(tag)).length < tiles.length * .1)
+  // Count each conjunction independently, even if a member is common or searched.
+  const counts = new Map<Rule, number>()
+  const matches = tiles.map(({ post }) => {
+    const tags = post.tags?.all ?? []
+    const found: Rule[] = []
+    for (const tag of tags) {
+      const options = byFirstTag.get(tag)
+      if (!options) continue
+      for (const rule of options) {
+        if (rule.parts.every(part => searched.has(part))) continue
+        if (rule.parts.length > 1 && !rule.parts.every(part => tags.includes(part))) continue
+        counts.set(rule, (counts.get(rule) ?? 0) + 1)
+        found.push(rule)
+      }
+    }
+    return found
+  })
+  const rare = matches.map(found => found.filter(rule => counts.get(rule)! < tiles.length * .1))
   const scores = tiles.map(t => t.post.votes?.score).filter(Number.isFinite).sort((a, b) => b - a)
   const gaps: number[] = []
   for (let i = 1; i < tiles.length; i++) {
@@ -81,7 +133,7 @@ export function marginStats(tiles: Tile[], terms: string[]) {
   }
   gaps.sort((a, b) => a - b)
   return {
-    rare,
+    rare, counts,
     high: scores.length >= 12 ? Math.max(0, scores[Math.ceil(scores.length * .05)]) : Infinity,
     gap: Math.max(86400000, (gaps[Math.floor(gaps.length / 2)] ?? Infinity) * 12)
   }
@@ -94,31 +146,37 @@ function gapBefore(tiles: Tile[], i: number) {
 export function marginArt(screen: Tile[], all: Tile[], stats: ReturnType<typeof marginStats>,
   occupied: number[], chronological: boolean, source: (tile: Tile) => string,
   favorite: (board: string, id: number) => boolean | undefined, hidden: (post: Tile['post']) => boolean) {
-  const candidates: { key: string; top: number; seed: number; motif: Motif; priority: number }[] = []
+  type Candidate = Ink & { key: string; top: number; seed: number; priority: number; count: number; tag?: string }
+  const candidates: Candidate[] = []
   for (const tile of screen) {
     const { post, index } = tile
     const board = source(tile)
     const seed = seedFor(board, post.id)
     const key = board + ':' + post.id
     const top = tile.top + tile.height / 2
-    const add = (motif: Motif, priority: number) => candidates.push({ key, seed, top, motif, priority })
+    const add = (motif: Motif, priority: number) => candidates.push({ key, seed, top, motif, priority, count: 0 })
     if (favorite(board, post.id)) add((['heart', 'hearts', 'love'] as const)[seed % 3], 0)
     else if (chronological && index && gapBefore(all, index) > stats.gap) add('gap', 1)
     else if (post.votes?.score > stats.high) add((seed >>> 1) % 2 ? 'star' : 'crown', 2)
     else {
-      const tag = !hidden(post) && stats.rare.find(tag => post.tags?.all?.includes(tag))
-      if (tag === tanakaTag) add(seed & 2 ? 'signature' : 'tanaka', 3)
-      else if (tag) add(tag, 3)
-      else if (seed % 97 === 0) add('swirl', 4)
+      const options = hidden(post) ? [] : stats.rare[index]
+      if (!options.length && seed % 97 === 0) add('swirl', 6)
+      for (let i = 0; i < options.length; i++) {
+        const rule = options[(i + seed) % options.length]
+        const priority = rule.parts.length > 1 ? 3 : rule.tag === tanakaTag ? 4 : 5
+        candidates.push({ key, seed, top, priority, count: stats.counts.get(rule)!, tag: rule.tag, ...chooseInk(rule, seed) })
+      }
     }
   }
   const placed: typeof candidates = []
-  for (const item of candidates.sort((a, b) => a.priority - b.priority || a.seed - b.seed)) {
+  for (const item of candidates.sort((a, b) => a.priority - b.priority || a.count - b.count || a.seed - b.seed)) {
     const spacing = item.priority === 0 ? 56 : 180
     if (placed.some(other => Math.abs(other.top - item.top) < spacing)) continue
+    // Long captions can take up to 100px in the 16px gutter.
+    const extra = item.study?.text ? 34 : 0
     const top = [item.top, item.top + 44, item.top - 44].find(y =>
-      y >= 18 && occupied.every(at => y < at - 28 || y > at + 114) &&
-      placed.every(other => Math.abs(other.top - y) >= spacing))
+      y >= 18 + extra && occupied.every(at => y < at - 28 - extra || y > at + 114 + extra) &&
+      placed.every(other => Math.abs(other.top - y) >= (item.tag && item.tag === other.tag ? 540 : spacing)))
     if (top !== undefined) placed.push({ ...item, top })
   }
   return placed

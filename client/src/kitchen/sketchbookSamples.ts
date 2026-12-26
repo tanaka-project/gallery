@@ -1,4 +1,3 @@
-// Preview only. These drawings and triggers never enter the gallery selector.
 export type Study = { tag: string; path?: string; text?: string; caption?: string; sideways?: boolean }
 function picture(tag: string, path: string, caption?: string): Study {
   return { tag, path, caption }
@@ -13,7 +12,7 @@ function face(tag: string, caption: string, path: string): Study {
 export const studies = [
   { title: 'Little sketches', items: [
     picture('ahoge', 'M2 25Q8 20 14 24M8 22C-1 1 19 3 12 13M3 5V11M1 8H5'),
-    picture('wings', 'M7 22Q1 19 1 8L7 14M2 14L6 17M9 22Q15 19 15 7L9 14M14 14L10 17'),
+    picture('wings', 'M7 21C9 12 3 13 1 8Q0 14 4 16L1 15Q2 19 5 19L3 20Q4 23 7 21ZM9 21C7 12 13 13 15 7Q16 13 12 16L15 15Q14 19 11 19L13 20Q12 23 9 21Z'),
     picture('halo', 'M1 18C0 13 15 10 15 14S1 22 1 18M3 10L2 7M8 9L9 5M13 10L15 8'),
     picture('glasses', 'M7 16C7 10 0 12 1 17S8 21 7 16L9 15C9 10 16 9 15 15S9 20 9 15M2 13L4 9M14 11L13 8'),
     picture('fang', 'M1 12Q8 15 15 11Q10 26 1 12M9 14L11 17L13 13'),
@@ -46,14 +45,14 @@ export const studies = [
   ]},
   { title: 'Tanaka says', items: [
     ...words('food', 'mine!', 'hungry...', '!!!'), ...words('cake', 'for me?', 'nom nom'),
-    ...words('ahoge', 'antenna!', 'just like me!'), ...words('cat_ears', 'nya~', 'meow.'),
+    ...words('ahoge', 'antenna!'), ...words('cat_ears', 'nya~', 'meow.'),
     ...words('dog', 'woof!', 'good boy'), ...words('rabbit_ears', 'hop!'), ...words('chibi', 'smol', 'tiny!!'),
     ...words('glasses', 'smart.'), ...words('smug', 'heh.'), ...words('pout', 'hmph!'),
     ...words('crying', 'nooo...'), ...words('kiss', 'chu~'), ...words('sleeping', 'shhh...'),
     ...words('fire', 'hot!!'), ...words('sword', 'SHING!'), ...words('ghost', 'boo!'),
     ...words('drunk', 'hic!'), ...words('tanaka_(fate)', 'ME!!', '田中です！', 'not Nakata!', '中田田中!!'),
   ]},
-  { title: 'Kaomoji', items: [
+  { title: 'Kaomoji', kaomoji: true, items: [
     face(':3', '(・ω・)', 'M5 2Q0 8 5 14M27 2Q32 8 27 14M8 7H8.4M24 7H24.4M12 7Q11 14 16 9Q21 14 20 7'),
     face('>_<', '(>﹏<)', 'M4 2Q0 8 4 14M28 2Q32 8 28 14M7 5L11 8L7 11M25 5L21 8L25 11M12 12L14 10L16 12L18 10L20 12'),
     face('@_@', '(@_@)', 'M4 2Q0 8 4 14M28 2Q32 8 28 14M12 11C4 14 5 1 11 5S8 11 9 8L10 7M24 11C16 14 17 1 23 5S20 11 21 8L22 7M14 12H18'),
@@ -62,7 +61,7 @@ export const studies = [
     picture('spoken_question_mark', 'M3 11C2 4 15 5 13 12Q12 15 8 17V20M8 24V25', '？'),
     picture('spoken_exclamation_mark', 'M4 6L5 19M12 5L10 19M5 24V25M10 24V25', '!!'),
     face('smug', '(￣▽￣)', 'M4 2Q0 8 4 14M28 2Q32 8 28 14M6 6H12M20 6H26M12 8L16 13L20 8Z'),
-    face('pout', '( ˘³˘)', 'M4 2Q0 8 4 14M28 2Q32 8 28 14M7 6Q9 11 12 6M20 6Q23 11 25 6M15 5Q20 4 16 8Q20 11 14 11'),
+    face('pout', '( •̀ へ •́ )', 'M5 2Q-1 9 5 14M27 2Q33 9 27 14M7 4L12 6M20 6L25 4M10 8V9M22 8V9M12 12L16 9L20 12'),
   ]},
   { title: 'NSFW', items: [
     picture('nude', 'M1 13L15 12V18L1 19ZM2 17L4 14L5 18L7 13L8 18L10 13L11 17L14 13L13 17'),
@@ -83,7 +82,7 @@ export const studies = [
     picture('cat_ears + sleeping', 'M3 17L2 11L7 15H10L14 11L13 17Q16 25 8 25Q0 25 3 17M4 19Q5 21 6 19M10 19Q11 21 12 19M3 7H7L3 10H7M9 2H15L9 7H14'),
     picture('rabbit_ears + food', 'M3 28Q2 6 12 12Q15 15 3 28M8 11L7 5M10 11L13 3M11 12L15 9M4 15L7 16M8 19L10 20'),
     picture('rain + umbrella', 'M2 5L1 9M8 2L6 6M14 4L12 8M1 18Q8 3 15 18Q12 15 10 18Q8 15 6 18Q4 15 1 18M8 10V26Q8 30 12 26M3 21L1 25M15 21L13 25'),
-    picture('moon + sleeping', 'M11 13Q3 23 15 25Q1 28 2 16ZM2 16Q1 4 12 6L14 10L9 9L11 13M14 11L13 12M4 18L6 19'),
+    picture('moon + sleeping', 'M10 12C-5 13 1 35 15 25C7 26 4 18 10 12ZM3 19Q4 21 5 19M10 15H14L10 19H14M5 4H12L5 9H12'),
     picture('wings + halo', 'M4 6C2 2 14 2 12 6Q8 8 4 6M4 14C4 8 12 8 12 14S4 20 4 14M5 18L1 14Q0 22 5 22L4 27H12L11 22Q16 22 15 14L11 18M6 13V14M10 13V14'),
     picture('horns + demon_tail', 'M3 13L1 6L6 10H10L15 6L13 13Q16 21 8 21Q0 21 3 13M4 14L6 15M12 14L10 15M6 17Q8 20 10 17M8 21Q15 30 3 27L5 24L1 25L3 28'),
     picture('snow + winter', 'M4 12C4 5 12 5 12 12S4 18 4 12M5 16C-6 31 22 31 11 16M6 11V12M10 11V12M4 17H12L13 21M8 21V22M2 5H2.2M14 3V4'),
