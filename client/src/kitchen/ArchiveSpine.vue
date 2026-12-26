@@ -324,10 +324,12 @@ function key(e: KeyboardEvent) {
       <Transition name="spine" @after-leave="closing = undefined">
         <div v-if="drag && !columns" class="shade" />
       </Transition>
-      <div v-for="tick in ticks" :key="tick.t" class="tick"
-        :class="{ annual: tick.annual, monthly: tick.monthly, major: tick.major }"
-        :style="{ top: tick.top, opacity: tick.alpha, '--curve': tick.curve, '--wave': tick.wave }">
-        <span><span :style="{ opacity: tick.label }">{{ tick.text }}</span></span>
+      <div class="ticks">
+        <div v-for="tick in ticks" :key="tick.t" class="tick"
+          :class="{ annual: tick.annual, monthly: tick.monthly, major: tick.major }"
+          :style="{ top: tick.top, opacity: tick.alpha, '--curve': tick.curve, '--wave': tick.wave }">
+          <span><span :style="{ opacity: tick.label }">{{ tick.text }}</span></span>
+        </div>
       </div>
       <div class="hairline"><strong><SpineDate :value="selected" /></strong></div>
       <SpineReadout v-if="!drag && !loading && !expanded && !closing"
@@ -693,7 +695,7 @@ small {
   .wheel span:nth-child(-n+3), .wheel span:nth-last-child(-n+2) { display: none; }
 }
 @media (max-width: 1024px) and (hover: none) {
-  .ruler {
+  .ticks {
     transition: opacity var(--dur-glide) var(--ease-out-soft);
   }
   .stop::before {
@@ -703,7 +705,10 @@ small {
      gutter or scrolling wakes their full 44px targets. */
   .markers.resting .rail:not(.active, .closing, .loading, :focus-visible) .handle,
   .markers.resting .stops:not(.open) .stop:not(:focus-visible) { width: var(--margin); }
-  .markers.resting .rail:not(.active, .closing, .loading, :focus-visible) .ruler,
+  .markers.resting .rail:not(.active, .closing, .loading, :focus-visible) {
+    --line-length: var(--space-2);
+  }
+  .markers.resting .rail:not(.active, .closing, .loading, :focus-visible) .ticks,
   .markers.resting .stops:not(.open) .stop:not(:focus-visible)::before { opacity: 0; }
 }
 </style>

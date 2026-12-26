@@ -217,12 +217,14 @@ cat_ears on one of 40 character results can draw a cat, while searching
 cat_ears or reaching 10% frequency suppresses it. Check heart updates after
 favoriting and after viewer return, narrow gutters, and reduced motion.
 
-Hide the mouse cursor behind the mint guide and stretch it toward the
-posts as the pointer crosses the margin. Within 14px of a saved mark,
+On touch, fade only decorative sketches, ruler ticks and stops after idle.
+Keep dates, bookmark arrows with their ribbons, and an 8px coral hairline.
+Scroll or touch either edge to restore the full controls. On desktop keep
+the native arrow and extend a mint pencil nib past its hotspot. Over a ribbon,
 show the pointer and animate the removal tooltip in and out. Suppress text selection on
 the prototype masonry and check long presses on iOS.
 Click the left margin or hold for the configured delay to add a manual
-mark. The mint pointer preview uses the same slanted stroke as a chapter. Check touch scrolling cancels the
+mark. Check touch scrolling cancels the
 hold and resizing preserves the fractional position on the left-column post.
 Stagger the initial ticks outward from the grab height in both directions.
 Zooming must reveal subdivisions without replaying the entrance. On release

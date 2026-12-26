@@ -19,8 +19,12 @@ const angle = computed(() => props.label ? props.seed % 5 - 2 : props.seed % 17 
     </g>
     <text v-else transform="translate(12 110) rotate(-90)" fill="currentColor" stroke="none" font-size="11">{{ label }}</text>
   </svg>
-  <svg v-else-if="motif === 'bookmark'" class="ink bookmark" viewBox="0 0 42 24" aria-hidden="true">
+  <svg v-else-if="motif === 'bookmark'" class="ink bookmark" viewBox="0 0 42 70" aria-hidden="true">
     <path :d="arrows[seed % arrows.length]" />
+    <g :transform="'rotate(' + (seed % 9 - 4) + ' 21 47)'">
+      <path d="M9 29Q21 27 33 29L32 64L21 54L9 65Q10 49 9 29Z" fill="currentColor" fill-opacity=".2" />
+      <path d="M13 34L22 32M13 40L28 35M14 46L28 41" />
+    </g>
   </svg>
   <svg v-else-if="motif" class="ink" :class="motif" :style="{ rotate: angle + 'deg' }"
     aria-hidden="true" viewBox="0 0 16 32">
@@ -41,7 +45,7 @@ const angle = computed(() => props.label ? props.seed % 5 - 2 : props.seed % 17 
   color: hsl(var(--text-muted));
 }
 .chapter { transform-origin: top center; }
-.bookmark { opacity: .8; stroke-width: 2.5; color: hsl(var(--aer)); rotate: -4deg; }
+.bookmark { opacity: .86; stroke-width: 3.2; color: hsl(var(--aer)); rotate: -4deg; }
 .heart, .hearts, .love { color: hsl(var(--primary-light)); }
 .star, .crown { color: hsl(var(--lux)); }
 @media (prefers-reduced-motion: no-preference) {

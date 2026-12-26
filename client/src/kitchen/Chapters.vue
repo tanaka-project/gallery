@@ -77,14 +77,12 @@ const visibleMarks = computed(() => {
     return tile ? [{ mark, top: tile.top + tile.height * mark.within }] : []
   })
 })
-const hoverY = ref<number>()
-const guideScale = ref(1)
-const guide = computed(() => hoverY.value === undefined ? undefined : props.viewport.top + hoverY.value)
+const pencil = shallowRef<{ x: number; y: number }>()
 function nearbyMark(y: number) {
-  return visibleMarks.value.filter(item => Math.abs(y - item.top) < 14)
+  return visibleMarks.value.filter(item => y >= item.top - 14 && y <= item.top + 22)
     .sort((a, b) => Math.abs(y - a.top) - Math.abs(y - b.top))[0]
 }
-const removing = computed(() => guide.value === undefined ? undefined : nearbyMark(guide.value))
+const removing = computed(() => pencil.value && nearbyMark(props.viewport.top + pencil.value.y))
 let press: { x: number; y: number; timer: number } | undefined
 function cancelPress() {
   clearTimeout(press?.timer)
@@ -145,10 +143,7 @@ function releaseMargin(e: PointerEvent) {
 function moveMargin(e: PointerEvent) {
   if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress()
   if (e.pointerType !== 'mouse') return
-  hoverY.value = e.clientY
-  const margin = e.currentTarget as HTMLElement
-  const across = Math.max(0, Math.min(1, e.offsetX / margin.clientWidth))
-  guideScale.value = .65 + .5 * across
+  pencil.value = { x: e.clientX, y: e.clientY }
 }
 watch([line, () => props.moving, () => props.hidden, () => props.busy], cancelPress)
 onUnmounted(cancelPress)
@@ -240,19 +235,22 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   <div v-show="!hidden && !moving" class="markers" :class="{ resting: !edgeAwake && !scrolling && !busy }" role="presentation">
     <MarginInk v-for="flag in flags" :key="flag.index" class="note"
       :style="{ top: flag.top + 'px' }" :seed="flag.seed" :label="flag.text" />
-    <MarginInk v-for="drawing in drawings" :key="drawing.key + drawing.motif" class="note centered"
+    <MarginInk v-for="drawing in drawings" :key="drawing.key + drawing.motif" class="note centered decoration"
       :style="{ top: drawing.top + 'px' }" :seed="drawing.seed" :motif="drawing.motif" />
     <button type="button" class="margin" :class="{ removing }" aria-label="Bookmark this position"
       @selectstart.prevent
       @click="!$event.detail && !busy && markAt(header + 1)" @pointerdown="pressMargin" @pointerenter="moveMargin" @pointermove="moveMargin"
-      @pointerup="releaseMargin" @pointercancel="cancelPress" @pointerleave="hoverY = undefined; cancelPress()"
+      @pointerup="releaseMargin" @pointercancel="cancelPress" @pointerleave="pencil = undefined; cancelPress()"
       @contextmenu.prevent>
       <Transition name="tip">
         <span v-if="removing" class="remove-tip" aria-hidden="true" :style="{ top: removing.top + 'px' }">Remove bookmark</span>
       </Transition>
-      <span v-if="!removing && guide !== undefined" class="guide" :style="{ top: guide + 'px', scale: guideScale + ' 1' }" />
+      <svg v-if="pencil && !removing" class="nib" viewBox="0 0 12 14" aria-hidden="true"
+        :style="{ left: pencil.x + 'px', top: pencil.y + 'px' }">
+        <path d="M1 3Q1 1 3 2L11 9Q6 10 2 13Z" />
+      </svg>
     </button>
-    <MarginInk v-for="item in visibleMarks" :key="item.mark.key" class="note centered"
+    <MarginInk v-for="item in visibleMarks" :key="item.mark.key" class="note ribbon"
       :style="{ top: item.top + 'px' }" :seed="seedFor(item.mark.key, item.mark.id)" motif="bookmark" />
     <span v-if="pulse" :key="pulse.id" class="mark-pulse" aria-hidden="true"
       :style="{ left: pulse.x + 'px', top: pulse.y + 'px' }">
@@ -287,7 +285,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   padding: 0;
   border: 0;
   background: transparent;
-  cursor: none;
+  cursor: default;
   touch-action: pan-y;
   pointer-events: auto;
   -webkit-touch-callout: none;
@@ -300,7 +298,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 }
 .note { transition: opacity var(--dur-glide) var(--ease-out-soft); }
 @media (max-width: 1024px) and (hover: none) {
-  .resting .note { opacity: 0; }
+  .resting .decoration { opacity: 0; }
 }
 .mark-pulse {
   position: fixed;
@@ -365,29 +363,25 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   opacity: 0;
   translate: calc(-1 * var(--space-2)) 0;
 }
-.guide {
+.nib {
+  /* Native cursors paint above the page. Extend the cap beyond the hotspot. */
+  position: fixed;
   pointer-events: none;
-  transform-origin: 12.5% center;
-  position: absolute;
-  right: var(--inset);
-  width: var(--margin);
-  display: grid;
-  justify-items: center;
-  color: hsl(var(--aer));
-  z-index: 1;
+  translate: -4px -6px;
+  width: 12px;
+  height: 14px;
+  fill: hsl(var(--aer));
+  stroke: hsl(var(--surface-sunken) / 85%);
+  stroke-linejoin: round;
+  z-index: 2;
 }
 .note {
   position: absolute;
   right: calc(100% + var(--inset));
 }
 .centered { translate: 0 -50%; }
-.guide::before {
-  content: '';
-  width: 75%;
-  border-top: 1px solid currentColor;
-  transform: rotate(-5deg);
-  margin-bottom: var(--space-1);
-}
+/* Keep the arrow at the saved offset, with the ribbon underneath. */
+.ribbon { translate: 0 -17.14%; }
 .stamp {
   position: fixed;
   top: calc(var(--header-bottom) + var(--space-3));
