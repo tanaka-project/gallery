@@ -11,6 +11,10 @@ const ink: Record<string, string[]> = {
   '7': ['M0 2L6 1L2 10M1 6L6 5', 'M0 3L0 1L6 1Q3 6 2 10'],
   '8': ['M4 1C-4 3 9 8 4 10S-1 7 3 5S7 0 4 1','M3 5C-3 1 8 -1 5 3L1 7C-2 12 9 11 4 6Z'],
   '9': ['M5 4C6 -2 0 2 1 5Q2 7 5 4L3 10', 'M5 2C1 -2 -1 8 4 5L6 2Q5 9 1 10'],
+  H: ['M1 1L0 10M6 1L5 10M1 6L5 5'], I: ['M2 1H5M4 1L3 10M1 10H5'],
+  K: ['M1 1L0 10M6 1L1 6L6 10'], W: ['M0 1L1 10L3 5L5 10L6 1'],
+  '!': ['M4 1L3 7M3 10H3.2'], '?': ['M0 3C1 -1 8 1 5 4L3 7M3 10H3.2'],
+  '.': ['M3 10H3.3'], '~': ['M0 6Q1 4 3 6T6 5'],
   A: ['M0 10L4 1L6 10M1 7L5 6'], B: ['M1 10L2 1C8 0 6 4 2 5C8 4 7 10 1 10'],
   C: ['M6 2C2 -2 -2 12 5 9'], D: ['M1 10L2 1C8 1 7 10 1 10'],
   E: ['M6 1L2 2L1 10L6 9M1 6L5 5'], F: ['M1 10L2 2L6 1M1 6L5 5'],
@@ -25,19 +29,19 @@ const ink: Record<string, string[]> = {
   '-': ['M0 6L6 5'], '★': ['M0 4L6 4L1 9L3 1L6 9Z']
 }
 
-export function lettering(text: string, seed: number) {
+export function lettering(text: string, seed: number, lowercase?: Record<string, string>) {
   let width = 0
   const repeats = new Map<string, number>()
   const letters = []
-  for (const char of text.toUpperCase()) {
-    const paths = ink[char]
+  for (const char of text) {
+    const paths = lowercase?.[char] ? [lowercase[char]] : ink[char.toUpperCase()]
     if (paths) {
       const n = repeats.get(char) ?? 0
       repeats.set(char, n + 1)
       const tilt = ((seed % 31 + width * 3) % 7) - 3
       letters.push({ x: width, path: paths[(seed + n) % paths.length], tilt })
     } else if (char.trim()) return
-    width += char === ' ' ? 4 : ':·,'.includes(char) ? 5 : 8
+    width += char === ' ' ? 4 : ':·,.!'.includes(char) ? 5 : 8
   }
   return { width, letters }
 }

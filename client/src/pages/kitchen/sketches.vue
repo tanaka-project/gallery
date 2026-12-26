@@ -7,10 +7,13 @@ meta:
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import SketchStudy from '@/kitchen/SketchStudy.vue'
+import { studies } from '@/kitchen/sketchbookSamples'
 import MarginInk from '@/kitchen/MarginInk.vue'
 import { arrows, rareTags, tanakaTag, strokes, type sketches } from '@/kitchen/marginSketches'
 
 const seed = ref(0)
+const filter = ref('All')
 const groups = [
   { title: 'Your favorites', rule: 'A single heart, a pair or a sparkling heart marks a post you favorited.', motifs: ['heart', 'hearts', 'love'] },
   { title: 'Time gaps', rule: 'In date order, the gap to the previous post exceeds both 24 hours and 12 times the median positive gap.', motifs: ['gap'] },
@@ -29,6 +32,25 @@ const sample = ref('22 Feb 2026')
       <h1 class="page-title grad-type">Gallery sketchbook</h1>
       <button class="button button-m" type="button" @click="seed++">Vary handwriting</button>
     </header>
+    <h2 class="section-title">Sketchbook previews</h2>
+    <p>These ideas only appear here. Compare the margin on the left with the enlarged drawing on the right.</p>
+    <div class="samples">
+      <button v-for="name in ['All', ...studies.map(group => group.title)]" :key="name"
+        type="button" class="button button-m" :aria-pressed="filter === name" @click="filter = name">{{ name }}</button>
+    </div>
+    <section v-for="group in studies" v-show="filter === 'All' || filter === group.title" :key="group.title">
+      <h3>{{ group.title }}</h3>
+      <ul class="sheet studies">
+        <li v-for="(item, i) in group.items" :key="i">
+          <div class="pair">
+            <div class="gutter"><SketchStudy :item="item" :seed="seed + i" /></div>
+            <SketchStudy class="detail" :item="item" :seed="seed + i" />
+          </div>
+          <div>{{ item.tag }}</div>
+          <strong v-if="item.text || item.caption">{{ item.text === '中田田中!!' ? '中田 → 田中!!' : item.text || item.caption }}</strong>
+        </li>
+      </ul>
+    </section>
     <h2 class="section-title">Saved positions</h2>
     <p>Each arrow points to a bookmark you placed in this search.</p>
     <ul class="sheet arrows">
@@ -90,6 +112,10 @@ p {
   font-size: var(--type-meta);
   max-width: 70ch;
 }
+h3 { margin-bottom: var(--space-2); }
+.studies li { overflow-wrap: anywhere; }
+.studies .detail { --margin: var(--space-6); }
+.studies .pair { padding-block: var(--space-1); }
 .sheet.motifs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
 .variants, .variants .pair {
   display: flex;

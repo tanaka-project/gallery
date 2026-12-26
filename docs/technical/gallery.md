@@ -209,6 +209,9 @@ tick matches the resting pink length and clears the readout. Score order uses a 
 
 /kitchen/sketches uses the same MarginInk renderer as the gallery. Check
 the actual gutter beside the enlarged samples and cycle all four strokes.
+Sketchbook previews are isolated in sketchbookSamples.ts. Check paired SVGs
+at narrow widths, vertical kana and rotated lettering before promoting any
+trigger or combination to the gallery.
 Compare both drawings side by side. Keep the score motif choice independent
 of the drawing parity. Among eligible rare tags, tanaka_(fate) takes priority
 and selects a face or signature independently of drawing parity. Chapter labels
