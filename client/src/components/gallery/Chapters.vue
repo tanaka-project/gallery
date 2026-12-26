@@ -254,10 +254,9 @@ const drawings = computed(() => props.screen.flatMap(tile => {
 // The gutter stays a single bookmark target. Hit-test the ink without
 // intercepting clicks or opening a post preview.
 const hoveredSketch = computed(() => {
-  if (hoverY.value === undefined || props.hidden || props.moving || !showTagArt.value) return
+  if (hoverY.value === undefined || props.hidden || props.moving || !showHighlights.value) return
   const y = props.viewport.top + hoverY.value
-  return drawings.value.find(item => item.tag &&
-    Math.abs(item.top - y) <= (item.study?.text ? 44 : 18))?.index
+  return drawings.value.find(item => Math.abs(item.top - y) <= (item.study?.text ? 44 : 18))?.index
 })
 watch(hoveredSketch, index => props.highlightPost(index))
 onUnmounted(() => props.highlightPost())
@@ -307,7 +306,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
     <TransitionGroup tag="div" class="sketch-layer" name="ink" appear>
       <component v-for="drawing in drawings" :is="drawing.study ? SketchStudy : MarginInk"
         :key="drawing.key + (drawing.tag ?? drawing.motif)" class="note centered decoration"
-        :class="{ linked: drawing.tag && (drawing.index === hoveredPost || drawing.index === hoveredSketch) }"
+        :class="{ linked: drawing.index === hoveredPost || drawing.index === hoveredSketch, tinted: drawing.priority === 0 || drawing.priority === 2 }"
         :style="{ top: drawing.top + 'px' }" :seed="drawing.seed"
         v-bind="drawing.study ? { item: drawing.study } : { motif: drawing.motif }" />
     </TransitionGroup>
@@ -468,7 +467,8 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 }
 @media (hover: hover) {
   .decoration { transition: opacity var(--dur-snap) var(--ease-out-soft), color var(--dur-snap) var(--ease-out-soft); }
-  .decoration.linked { opacity: 1; color: hsl(var(--neutral-light)); }
+  .decoration.linked { opacity: 1; }
+  .decoration.linked:not(.tinted) { color: hsl(var(--neutral-light)); }
 }
 .centered { --alignment: -50%; translate: 0 var(--alignment); }
 /* Keep the arrow at the saved offset, with the ribbon underneath. */

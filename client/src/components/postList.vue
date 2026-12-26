@@ -1017,7 +1017,7 @@ function peekTarget(element: HTMLElement, tile: Tile, source: PeekTarget['source
 }
 function pointerPeek(event: PointerEvent, tile: Tile) {
   if (event.pointerType === 'touch' || !hoverable.matches || zoom.value || glide.value) return
-  if (slots.markers && tile.left === 0) hoveredPost.value = tile.index
+  if (slots.markers) hoveredPost.value = tile.index
   peek.want(peekTarget(event.currentTarget as HTMLElement, tile, 'pointer'))
 }
 function focusPeek(event: FocusEvent, tile: Tile) {

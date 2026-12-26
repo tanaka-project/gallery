@@ -159,7 +159,11 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
     const board = source(tile)
     const seed = seedFor(board, post.id)
     const key = board + ':' + post.id
-    const top = tile.top + tile.height / 2
+    // Mix separately from candidate ranking so winning seeds don't all sit high.
+    // Leave room for the longest caption and keep the anchor on the same tile.
+    const drift = Math.max(0, Math.min(tile.height * .2, tile.height / 2 - 52))
+    const bias = (Math.imul(seed, 0x9e3779b1) >>> 0) / 0x80000000 - 1
+    const top = tile.top + tile.height / 2 + Math.round(drift * bias)
     const liked = !!favorite(board, post.id)
     const saved = previous.get(key)
     const canDecorate = stats.tagArt && tile.left === 0

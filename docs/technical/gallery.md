@@ -241,7 +241,7 @@ high scores (apricot stars or crowns), rare tag sketches and occasional pen
 swirls. With at least 12 scored posts, take the top 5% rounded up, excluding
 ties at the cutoff. Place notes across the loaded window and only render the
 visible slice. On paging, keep each placed drawing and its offset from the
-post center by board and post ID. Updated statistics guide new placements.
+seeded anchor by board and post ID. Updated statistics guide new placements.
 Drop stale placements when posts leave the window or the query changes.
 Check scroll reversal, append and prepend, including when a previously rare
 tag passes 10%. Live favorites, blur and bookmark clearance still apply.
@@ -250,12 +250,14 @@ them over individual tags. Skip triggers at 10% or more of loaded posts or
 when every part is explicitly searched. For example, searching cat_ears can
 still show a rare cat_ears + sleeping pair. Within each tier prefer fewer
 matches. Count tags across all results but draw only beside the first
-column, including after a zoom or resize. Center each decorative note on
-its tile or skip it on collision. Favorites, scores and gaps can still use
+column, including after a zoom or resize. Use a stable vertical anchor within the
+middle 40% of each tile for sketches and highlights. Reduce the variation on
+short tiles. Skip decorative notes on collision. Favorites, scores and gaps can still use
 any column and shift to fit. Leave at least 0.8 visible grid heights between
 decorations, two for the same trigger and four between Tanaka comments.
-On desktop check that hovering a post brightens its sketch and hovering
-the sketch lifts that post without blocking bookmark clicks.
+On desktop check both directions of hover for sketches and highlights in
+all eligible columns. Brighten the note while retaining heart and score
+colors. Lift the post without blocking bookmark clicks.
 Check that cat_ears on one of 40 character results can draw a cat, while searching
 cat_ears or reaching 10% frequency suppresses it. Check heart updates after
 favoriting and after viewer return, narrow gutters, and reduced motion.

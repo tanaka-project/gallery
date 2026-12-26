@@ -25,7 +25,7 @@ test('rarity breaks ties and a repeated tag leaves room for a different reaction
   assert.equal(draw(rows)[0].tag, 'ghost')
   const near = draw([['fire'], ['fire']])
   assert.equal(near.filter(item => item.tag).length, 1)
-  const far = draw([['fire'], [], [], [], [], [], ['fire']])
+  const far = draw([['fire'], [], [], [], [], [], [], ['fire']])
   assert.equal(far.filter(item => item.tag).length, 2)
   const fallback = draw([['fire'], [], [], ['fire', 'book'], ['book'], ['book']])
   assert.equal(fallback.filter(item => item.tag === 'fire').length, 1)
@@ -48,7 +48,7 @@ test('all sketchbook reactions are reachable and stable for a board and post', (
   }
 })
 
-test('paging preserves a centered drawing even when its tag becomes common', () => {
+test('paging preserves the position of a drawing even when its tag becomes common', () => {
   const tile = (id, top, tags) => ({ left: 0, top, height: 200, post: { id, tags: { all: tags } } })
   const first = Array.from({ length: 20 }, (_, i) => tile(i, i * 200, i ? [] : ['wings']))
   function layout(rows, previous, hide = false, liked = false) {
@@ -85,7 +85,7 @@ test('highlights keep favorites and high scores but remove retained tag sketches
   assert.deepEqual(highlights.map(item => item.priority), [0, 2])
 })
 
-test('tag drawings stay in column one, centered or omitted, including after reflow', () => {
+test('tag drawings stay in column one, anchored or omitted, including after reflow', () => {
   const tiles = Array.from({ length: 40 }, (_, index) => ({
     index, left: index % 2 * 300, top: Math.floor(index / 2) * 400, height: 200,
     post: { id: index, tags: { all: index === 0 ? ['wings'] : index === 1 ? ['cat_ears', 'sleeping'] : [] } }
@@ -94,11 +94,12 @@ test('tag drawings stay in column one, centered or omitted, including after refl
   const layout = (occupied, previous) => marginArt(tiles, stats, occupied, false,
     () => 'board', (_, id) => id === 5, () => false, 800, previous)
   const initial = new Map(layout([]).map(item => [item.key, item]))
-  assert.equal(initial.get('board:0').top, 100)
+  const anchor = initial.get('board:0').top
+  assert.ok(anchor >= 60 && anchor <= 140)
   assert.ok(!initial.has('board:1'))
   assert.equal(initial.get('board:5').priority, 0)
-  // 56px would clear the chapter at 120px, but would detach the drawing.
-  assert.ok(!layout([120], initial).some(item => item.tag))
+  // A 44px nudge could clear this chapter, but would detach the drawing.
+  assert.ok(!layout([anchor + 20], initial).some(item => item.tag))
   tiles[0].left = 300
   tiles[1].left = 0
   assert.deepEqual(layout([], initial).filter(item => item.tag).map(item => item.tag), ['cat_ears + sleeping'])
@@ -110,6 +111,19 @@ test('space decorative notes by viewport height, with longer pauses between comm
   assert.equal(tags([['wings'], [], [], ['halo']]).length, 2)
   const rows = [['dog'], ...Array(10).fill([]), ['chibi']]
   assert.equal(tags(rows).length, 1)
-  rows.splice(1, 0, [])
+  rows.splice(1, 0, [], [])
   assert.equal(tags(rows).length, 2)
+})
+
+test('sketch heights vary within the middle of the post and repeat for each seed', () => {
+  for (const favorite of [false, true]) {
+    const positions = Array.from({ length: 32 }, (_, id) => {
+      const sample = () => draw([['wings']], { favorite, id })[0].top
+      const top = sample()
+      assert.equal(top, sample())
+      assert.ok(top >= 60 && top <= 140)
+      return top
+    })
+    assert.ok(Math.min(...positions) < 80 && Math.max(...positions) > 120)
+  }
 })
