@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { holdDelay } from '@/modules/controls'
 import SpineReadout from './SpineReadout.vue'
+import type { ArchiveRange } from './archiveRange'
 import ArchiveSpine from './ArchiveSpine.vue'
 import type { GalleryPosition, Tile } from '@/modules/galleryLayout'
 import { galleryChapters } from '@/modules/devMode'
@@ -16,6 +17,7 @@ const props = defineProps<{
   moving: boolean
   hidden: boolean
   order?: string
+  bounds?: ArchiveRange
   busy: boolean
   seek?: (target: string | GalleryPosition) => Promise<string | undefined>
 }>()
@@ -154,6 +156,8 @@ async function jump(target: string | GalleryPosition, returning = false) {
   } else return
   origin.value = returning ? undefined : origin.value ?? from
 }
+const minDate = computed(() => new Date(props.bounds?.start ?? Date.UTC(2005, 0, 1)).toISOString().slice(0, 10))
+const maxDate = computed(() => new Date(props.bounds?.end ?? Date.now()).toISOString().slice(0, 10))
 const ascending = computed(() => props.order === 'id' || props.order === 'id_asc')
 </script>
 
@@ -174,10 +178,10 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       </svg>
     </span>
     <ArchiveSpine v-if="seek && (scrub || busy) && current && !open"
-      :readout="label(current)" :scrolling="scrolling"
+      :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
       :origin="origin?.time" @return-to-origin="origin && jump(origin, true)"
       :columns="columns" :current="+date(current)" :ascending="ascending" :busy="busy" :jump="jump" />
-    <SpineReadout v-else-if="current && !open" :position="35" :visible="scrolling" :text="label(current)" />
+    <SpineReadout v-else-if="current && !open" :position="35" :date="chronological ? +date(current) : undefined" :visible="scrolling" :text="label(current)" />
     <div ref="panel" class="dock" @keydown.esc.stop="open = false">
       <div class="row">
         <span class="visually-hidden" role="status">{{ busy ? 'Loading archive posts' : '' }}</span>
@@ -189,11 +193,11 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
         <select v-if="chronological" v-model="unit" aria-label="Chapter interval" class="button button-m">
           <option v-for="item in ['Auto', 'Hour', 'Day', 'Month', 'Year']" :key="item" :value="item">{{ item }}</option>
         </select>
-        <label v-if="seek"><input v-model="scrub" type="checkbox"> Archive</label>
-        <label v-if="seek && scrub"><input v-model="columns" type="checkbox"> Calendar columns</label>
-        <form v-if="seek" @submit.prevent="jump(chosenDate)">
+        <label v-if="seek && minDate !== maxDate"><input v-model="scrub" type="checkbox"> Archive</label>
+        <label v-if="seek && minDate !== maxDate && scrub"><input v-model="columns" type="checkbox"> Calendar columns</label>
+        <form v-if="seek && minDate !== maxDate" @submit.prevent="jump(chosenDate)">
           <input v-model="chosenDate" required type="date" class="button button-m" aria-label="Jump to date"
-            min="2005-01-01" :max="new Date().toISOString().slice(0, 10)">
+            :min="minDate" :max="maxDate">
           <button class="button button-m" :disabled="busy">Go</button>
         </form>
         <button v-if="origin" class="button button-m" @click="jump(origin, true)">Return to previous spot</button>
@@ -229,8 +233,11 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 @media (max-width: 1024px) { .margin { width: var(--margin); } }
 .guide {
   position: absolute;
-  inset-inline: 0;
-  border-top: 2px solid var(--ink-tint);
+  right: 0;
+  width: var(--margin);
+  display: grid;
+  justify-items: center;
+  color: var(--ink-tint);
   z-index: 1;
 }
 .chapter, .bookmark {
@@ -245,7 +252,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   text-transform: uppercase;
   container-type: inline-size;
 }
-.chapter::before {
+.guide::before, .chapter::before {
   content: '';
   width: 75%;
   border-top: 1px solid currentColor;

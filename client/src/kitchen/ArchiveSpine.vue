@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import type { ArchiveRange } from './archiveRange'
+import SpineDate from './SpineDate.vue'
 import SpineReadout from './SpineReadout.vue'
 import { onClickOutside, useWindowSize } from '@vueuse/core'
 
 const props = defineProps<{
   readout: string
   scrolling: boolean
+  bounds?: ArchiveRange
   origin?: number
   columns: boolean
   current: number
@@ -14,10 +17,10 @@ const props = defineProps<{
   jump: (date: string) => Promise<void>
 }>()
 const emit = defineEmits<{ returnToOrigin: [] }>()
-const today = Date.now()
-const start = Date.UTC(2005, 0, 1)
-const span = today - start
-const clamp = (n: number) => Math.min(today, Math.max(start, n))
+const fallback = { start: Date.UTC(2005, 0, 1), end: Date.now() }
+const range = shallowRef(props.bounds ?? fallback)
+const span = computed(() => Math.max(1, range.value.end - range.value.start))
+const clamp = (n: number) => Math.min(range.value.end, Math.max(range.value.start, n))
 interface Drag {
   id: number
   x: number
@@ -34,15 +37,16 @@ const drag = shallowRef<Drag>()
 // the handle until the gallery has either restored its anchor or failed.
 const pending = shallowRef<{ date: number; position: string }>()
 const loading = computed(() => props.busy || !!pending.value)
-const selected = computed(() => drag.value?.date ?? pending.value?.date ?? (Number.isFinite(props.current) ? props.current : today))
+const selected = computed(() => drag.value?.date ?? pending.value?.date ?? clamp(Number.isFinite(props.current) ? props.current : range.value.end))
 function overview(time: number) {
-  const ratio = (clamp(time) - start) / span
+  const ratio = (clamp(time) - range.value.start) / span.value
   return 25 + (props.ascending ? ratio : 1 - ratio) * 50
 }
 const position = computed(() => pending.value?.position ?? (drag.value && !props.columns
   ? drag.value.y + 'px'
   : overview(selected.value) + 'dvh'))
 const iso = (value: number) => new Date(value).toISOString().slice(0, 10)
+const singleDay = computed(() => iso(range.value.start) === iso(range.value.end))
 const title = computed(() => new Date(selected.value).toLocaleDateString('en-GB', {
   timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'
 }))
@@ -53,14 +57,17 @@ const depth = (pull: number) => reveal(pull, 16) + reveal(pull, 96)
 const monthName = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' })
 const dayMs = 86400000
 function extentAt(pull: number) {
+  const width = span.value
+  const closest = Math.min(10 * dayMs, Math.max(dayMs, width / 12))
   if (!props.columns) {
     // Equal horizontal distances multiply the scale by the same factor.
     const progress = Math.max(0, Math.min(1, (pull - 8) / 184))
-    return span * (10 * dayMs / span) ** progress
+    return width * (Math.min(width, closest) / width) ** progress
   }
   const zoom = depth(pull)
-  const year = 365.25 * dayMs
-  return zoom <= 1 ? span * (year / span) ** zoom : year / 12 ** (zoom - 1)
+  const year = Math.min(width, 365.25 * dayMs)
+  const month = Math.min(year, 31 * dayMs)
+  return zoom <= 1 ? width * (year / width) ** zoom : year * (month / year) ** (zoom - 1)
 }
 
 const returnMark = computed(() => {
@@ -76,8 +83,10 @@ const returnMark = computed(() => {
     return { top: y + 'px', label }
   }
   const top = overview(time)
-  const gap = Math.abs(top - overview(selected.value))
-  return { top: top + 'dvh', label, gap: gap + 'dvh' }
+  const active = overview(selected.value)
+  const gap = Math.abs(top - active)
+  const besideReadout = active > 50 ? top < active : top > active
+  return { top: top + 'dvh', label, gap: gap + 'dvh', besideReadout }
 })
 
 const returnButton = ref<HTMLButtonElement>()
@@ -109,6 +118,11 @@ watch(drag, (next, previous) => {
   else if (!props.columns) closing.value = previous
 }, { flush: 'sync' })
 
+// A late endpoint must not change the sensitivity or reproject the reverse wave.
+watch([() => props.bounds, () => !!drag.value || !!closing.value || !!pending.value], ([bounds, frozen]) => {
+  if (!frozen) range.value = bounds ?? fallback
+})
+
 // The pointer sensitivity and the tick positions share one time scale.
 // Generate only visible calendar boundaries, keeping each tick keyed by date
 // as finer divisions fade into the gaps between the existing ones.
@@ -124,8 +138,8 @@ const ticks = computed(() => {
   // resting rail. Clip the dates, never the pointer, at the archive ends.
   const above = d.y
   const below = d.viewport - above
-  const lower = Math.max(start, d.date - (props.ascending ? above : below) / px)
-  const upper = Math.min(today, d.date + (props.ascending ? below : above) / px)
+  const lower = Math.max(range.value.start, d.date - (props.ascending ? above : below) / px)
+  const upper = Math.min(range.value.end, d.date + (props.ascending ? below : above) / px)
   const first = new Date(lower)
   const result = []
   const fade = (space: number, threshold: number) => Math.min(1, Math.max(0, (space - threshold) / threshold))
@@ -173,7 +187,9 @@ const strips = computed(() => {
       const value = new Date(index === 0 ? Date.UTC(year + n, 0, 1)
         : index === 1 ? Date.UTC(year, month + n, 1) : Date.UTC(year, month, day + n))
       const text = index === 0 ? value.getUTCFullYear() : index === 1 ? monthName.format(value) : value.getUTCDate()
-      rows.push({ row, text: +value < start || +value > today ? '' : text })
+      const next = index === 0 ? Date.UTC(value.getUTCFullYear() + 1, 0, 1)
+        : index === 1 ? Date.UTC(value.getUTCFullYear(), value.getUTCMonth() + 1, 1) : +value + dayMs
+      rows.push({ row, text: next <= range.value.start || +value > range.value.end ? '' : text })
     }
     return { name, rows, visible: Math.min(1, Math.max(0, zoom + 1 - index)), active: Math.round(zoom) === index }
   })
@@ -217,14 +233,14 @@ function move(e: PointerEvent) {
   const extent = extentAt((pull + d.pull) / 2)
   // At overview speed the pointer travels across the archive. Zooming in
   // adds a small counter-scroll so ticks travel underneath the pointer.
-  const gain = props.columns ? 1 : 1 + 0.35 * (1 - extent / span)
+  const gain = props.columns ? 1 : 1 + 0.35 * (1 - extent / span.value)
   const delta = dy * timeWeight * gain * extent / d.height * (props.ascending ? 1 : -1)
   drag.value = { ...d, pull, x: e.clientX, y: e.clientY, directionX, directionY, date: clamp(d.date + delta) }
 }
 async function release(e: PointerEvent) {
   if (drag.value?.id !== e.pointerId) return
   const target = iso(selected.value)
-  if (target !== iso(Number.isFinite(props.current) ? props.current : today)) {
+  if (target !== iso(Number.isFinite(props.current) ? props.current : range.value.end)) {
     pending.value = { date: selected.value, position: position.value }
   }
   drag.value = undefined
@@ -245,9 +261,10 @@ function key(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="rail" :class="{ active: drag, closing, loading, tracking: drag && !columns }" :style="{ '--position': position }"
+  <SpineReadout v-if="singleDay" :position="35" :visible="scrolling" :date="current" :text="readout" />
+  <div v-else class="rail" :class="{ active: drag, closing, loading, tracking: drag && !columns }" :style="{ '--position': position }"
     role="slider" tabindex="0" :aria-busy="loading" :aria-disabled="loading" aria-orientation="vertical" aria-label="Archive date"
-    :aria-valuemin="start" :aria-valuemax="today" :aria-valuenow="selected" :aria-valuetext="title"
+    :aria-valuemin="range.start" :aria-valuemax="range.end" :aria-valuenow="selected" :aria-valuetext="title"
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
     @lostpointercapture="drag = undefined" @pointercancel="drag = undefined" @keydown.stop="key">
     <i class="handle">
@@ -262,13 +279,13 @@ function key(e: KeyboardEvent) {
         :style="{ top: tick.top, opacity: tick.alpha, '--curve': tick.curve, '--wave': tick.wave }">
         <span><span :style="{ opacity: tick.label }">{{ tick.text }}</span></span>
       </div>
-      <div class="hairline"><strong>{{ title }}</strong></div>
+      <div class="hairline"><strong><SpineDate :value="selected" /></strong></div>
       <SpineReadout v-if="!drag && !loading && !expanded && !closing" :position="overview(selected)"
-        :visible="scrolling" :text="readout" />
+        :visible="scrolling" :date="current" :text="readout" />
     </div>
     <Transition name="spine">
       <div v-if="drag && columns" class="calendar" aria-hidden="true">
-        <strong>{{ title }}</strong>
+        <strong><SpineDate :value="selected" /></strong>
         <div class="scales">
           <div v-for="strip in strips" :key="strip.name" class="strip"
             :class="{ precise: strip.active }" :style="{ '--reveal': strip.visible }">
@@ -282,8 +299,8 @@ function key(e: KeyboardEvent) {
       </div>
     </Transition>
   </div>
-  <button v-if="returnMark && !loading" ref="returnButton" type="button" class="return-mark"
-    :class="{ expanded }" :aria-expanded="expanded"
+  <button v-if="!singleDay && returnMark && !loading" ref="returnButton" type="button" class="return-mark"
+    :class="{ expanded, beside: returnMark.besideReadout }" :aria-expanded="expanded"
     :style="{ top: returnMark.top, '--gap': returnMark.gap }"
     :aria-label="(expanded ? 'Return to ' : 'Show return point for ') + returnMark.label" :disabled="!!drag"
     @keydown.esc.stop="dismiss" @click="activateReturn">
@@ -337,13 +354,17 @@ function key(e: KeyboardEvent) {
   pointer-events: none;
 }
 
-/* Keep the white stop at its date. If the hit areas overlap, extend the
-   line left and give its outer end to the return button. */
+/* Reserve separate lanes for the white stop, the time label and the handle. */
+.rail, .return-mark { --rest-length: var(--space-4); }
+@media (max-width: 1024px) {
+  .rail, .return-mark { --rest-length: var(--space-3); }
+}
+.return-mark.beside { --inset: var(--space-5); }
 .return-mark {
   --shift: clamp(0px, (var(--size-l) * 1.4 - var(--gap, 0px)) * 8, var(--size-l));
   position: fixed;
   z-index: 2;
-  right: var(--shift);
+  right: max(var(--shift), var(--inset, 0px));
   transform: translateY(-50%);
   display: grid;
   align-items: center;
@@ -361,7 +382,7 @@ function key(e: KeyboardEvent) {
   content: '';
   position: absolute;
   right: 0;
-  width: var(--size-m);
+  width: var(--rest-length);
   height: 2px;
   background: white;
   box-shadow: 0 1px 3px hsl(var(--surface-sunken));
@@ -443,11 +464,11 @@ function key(e: KeyboardEvent) {
 }
 .rail {
   --peek: var(--space-3);
-  --line-length: var(--space-4);
+  --line-length: var(--rest-length);
   --caption: 0;
 }
 @media (max-width: 1024px) {
-  .rail { --peek: var(--space-2); --line-length: var(--space-3); }
+  .rail { --peek: var(--space-2); }
 }
 @media (hover: hover) {
   .rail:not(.active, .loading, .closing):has(.handle:hover) {

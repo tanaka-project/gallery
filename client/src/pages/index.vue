@@ -11,6 +11,7 @@ meta:
 </route>
 
 <script setup lang="ts">
+import { archiveRanges, type ArchiveRange } from '@/kitchen/archiveRange'
 import { devMode, galleryChapters } from '@/modules/devMode'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, defineAsyncComponent, inject, nextTick, onDeactivated, ref, shallowRef, watch } from 'vue'
@@ -93,6 +94,8 @@ let retryVersion = -1
 let firstPage = 1
 let nextPage = 1
 let failedDirection: Direction = 'initial'
+const rangeFor = archiveRanges()
+const archiveRange = shallowRef<ArchiveRange>()
 const cursorMode = ref(false)
 const seeking = ref(false)
 let rankedAscending = false
@@ -113,6 +116,7 @@ function postKey(post: Post) {
 function begin(page: number) {
   flushPosition()
   generation++
+  archiveRange.value = undefined
   seeking.value = false
   clearTimeout(retryTimer)
   saved = page === 1 && !everywhere.value ? readGalleryPosition(signature.value) : undefined
@@ -168,6 +172,33 @@ watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVer
   window.scrollTo(0, 0)
   begin(page)
 }, { immediate: true })
+
+// Run only after a window is displayed, never on every appended page.
+const archiveKey = computed(() => devMode.value && galleryChapters.value && cursorMode.value && entries.value.length
+  && route.name === 'posts' && loadedSignature === signature.value ? signature.value : undefined)
+watch(archiveKey, async (key, _, onCleanup) => {
+  const source = board.value
+  if (!key || !source) return
+  let stale = false
+  onCleanup(() => { stale = true })
+  const results = entries.value
+  const first = canLoadEarlier.value ? undefined : Date.parse(results[0].post.createdAt ?? '')
+  const last = ended.value ? Date.parse(results[results.length - 1].post.createdAt ?? '') : undefined
+  const terms = tags.value.filter(term => !/^order:/i.test(term))
+  const options = filters.value
+  const known = rankedAscending ? { oldest: first, newest: last } : { oldest: last, newest: first }
+  try {
+    const bounds = await rangeFor(key, known, async edge => {
+      const order = edge === 'oldest' ? 'order:id' : 'order:id_desc'
+      const [post] = await source.searchPosts([...terms, order], options, 1, 1)
+      if (!post || (options.ratings && !terms.some(t => /^-?rating:/i.test(t)) && !options.ratings.includes(post.rating))) return NaN
+      return Date.parse(post.createdAt ?? '')
+    })
+    if (!stale && bounds) archiveRange.value = bounds
+  } catch {
+    // A board can reject extra metatags. Keep the full archive usable.
+  }
+})
 
 function cursor(postId: number, newerInResults: boolean): PostCursor {
   return `${newerInResults === rankedAscending ? 'b' : 'a'}${postId}`
@@ -473,7 +504,7 @@ onDeactivated(sealSearch)
       >
         <template v-if="devMode && galleryChapters" #markers="grid">
           <Chapters v-bind="grid" :key="signature" :order="searchOrder(tags)" :hidden="uiState.isOpen"
-            :seek="cursorMode ? seekArchive : undefined" :busy="seeking" />
+            :bounds="archiveRange" :seek="cursorMode ? seekArchive : undefined" :busy="seeking" />
         </template>
       </PostList>
       <!-- A network failure keeps this same loader and toggles its failed state. -->

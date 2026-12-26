@@ -1,10 +1,15 @@
 <script setup lang="ts">
-defineProps<{ position: number; visible: boolean; text: string }>()
+import SpineDate from './SpineDate.vue'
+
+defineProps<{ position: number; visible: boolean; text: string; date?: number }>()
 </script>
 
 <template>
   <span class="readout" :class="{ visible, above: position > 50 }"
-    :style="{ top: position + 'dvh' }" aria-hidden="true">{{ text }}</span>
+    :style="{ top: position + 'dvh' }" aria-hidden="true">
+    <SpineDate v-if="date !== undefined && Number.isFinite(date)" :value="date" clock />
+    <template v-else>{{ text }}</template>
+  </span>
 </template>
 
 <style scoped>
@@ -12,6 +17,9 @@ defineProps<{ position: number; visible: boolean; text: string }>()
   position: fixed;
   right: 0;
   writing-mode: vertical-rl;
+  box-sizing: border-box;
+  block-size: var(--space-5);
+  text-align: center;
   transform: translateY(var(--space-7));
   pointer-events: none;
   padding: var(--space-2) var(--space-1);

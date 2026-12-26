@@ -163,8 +163,16 @@ dates on the first tile of an unfiltered gallery and on later boundaries.
 Auto uses quarter hours when the first sample spans less than an hour.
 Turning chapters off leaves the tiles in place.
 
-Only ID cursor searches expose the archive handle. Drag vertically to travel
-between 2005 and today. Pulling left continuously zooms the ruler around
+Only ID cursor searches expose the archive handle. Start with 2005 to today
+while resolving the first and last post dates for the current search. Reuse
+known ends and fetch only missing ends with the original terms and ratings,
+ID order and limit one. Keep up to 24 ranges for five minutes in the mounted
+gallery. A failed bound lookup keeps the fallback. Check both ID directions,
+a restored window missing both ends, a search change mid-request and a late
+response during a drag. Apply new bounds after the gesture, reverse wave and
+pending jump finish. A single UTC day only needs the readout.
+
+Pulling left continuously zooms the ruler around
 the selected UTC date. Months appear between years, then days between months.
 During capture the ruler spans the viewport. Keep the hairline at pointer
 height even outside the resting rail, moving the ticks beneath it at zoom.
@@ -182,10 +190,11 @@ during a jump. Scroll updates tick lengths and vertical positions directly.
 Use spring motion for hover and a horizontal glide for the stagger. Never
 interpolate tick heights between the released and overview scales.
 The vertical readout sits on the roomier side of the handle and fades after
-scrolling. Score order uses a standalone readout without an archive handle.
+scrolling. Keep day, month, year and clock in fixed tracks. The white return
+tick matches the resting pink length and clears the readout. Score order uses a standalone readout without an archive handle.
 
 Click the left margin or hold for the configured delay to replace the manual
-mark. A pointer preview follows the mouse. Check touch scrolling cancels the
+mark. The pink pointer preview uses the same slanted stroke as a chapter. Check touch scrolling cancels the
 hold and resizing preserves the fractional position on the left-column post.
 Stagger the initial ticks outward from the grab height in both directions.
 Zooming must reveal subdivisions without replaying the entrance. On release
