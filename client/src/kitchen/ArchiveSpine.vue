@@ -495,7 +495,8 @@ function key(e: KeyboardEvent) {
   position: fixed;
   z-index: 3;
   right: var(--space-2);
-  transform: translateY(-50%);
+  /* Apply centering outside the closing scale so the tick stays fixed. */
+  translate: 0 -50%;
   max-height: 46dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -703,10 +704,10 @@ function key(e: KeyboardEvent) {
 .hairline .release-pill, .cancelling .date-pill {
   opacity: 0;
   scale: .86;
-  translate: 0 6px;
+  translate: 0 -10px;
   transition-duration: var(--dur-snap);
 }
-.cancelling .date-pill { translate: 0 -6px; }
+.cancelling .date-pill { translate: 0 10px; }
 .cancelling .release-pill {
   opacity: var(--caption);
   scale: 1;
@@ -744,10 +745,16 @@ function key(e: KeyboardEvent) {
 .lifted .hairline strong {
   transform-origin: center;
   right: clamp(8px, 100% - 4rem, 100vw - 9.5rem);
-  transform: translateY(calc(-100% - var(--size-l)));
+  transform: none;
+  top: auto;
+  bottom: calc(50% + var(--size-l));
 }
 .lifted .hairline .release-pill { right: clamp(8px, 100% - 6rem, 100vw - 12rem); }
-.below .hairline strong { transform: translateY(calc(var(--size-l) + var(--space-5))); }
+.below .hairline strong {
+  transform: none;
+  bottom: auto;
+  top: calc(50% + var(--size-l) + var(--space-5));
+}
 .cancelling .hairline { background: hsl(var(--neutral-light)); }
 .hairline .release-pill, .cancelling .calendar small {
   background: hsl(var(--surface-sunken));
