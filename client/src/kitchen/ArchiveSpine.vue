@@ -407,7 +407,7 @@ function key(e: KeyboardEvent) {
   .rail, .stop { --rest-length: var(--space-3); }
 }
 .stops { display: contents; }
-.stop, .choice { --mark: var(--lux); }
+.stop, .choice { --mark: var(--primary-dark); }
 .stop.bookmark, .choice.bookmark { --mark: var(--aer); }
 .stop {
   position: fixed;

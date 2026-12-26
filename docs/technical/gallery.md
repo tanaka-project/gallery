@@ -189,7 +189,7 @@ date. Keep the invisible touch target full size. The active line pulses during a
 Use spring motion for hover and a horizontal glide for the stagger. Never
 interpolate tick heights between the released and overview scales.
 The pale coral date readout is centered on the active tick, gives way to the hover caption and fades after
-scrolling. Keep day, month, year and clock in fixed tracks. The apricot return
+scrolling. Keep day, month, year and clock in fixed tracks. The deep coral return
 tick matches the resting pink length and clears the readout. Score order uses a standalone readout without an archive handle.
 
 Click the left margin or hold for the configured delay to add a manual
@@ -211,14 +211,14 @@ a release on the same day skips loading.
 Release to fetch a matching window on the board, keeping
 the original terms and ratings. Subsequent requests use the original query
 and ID cursors in both directions. Check sparse results, empty dates, a failed
-request, and the apricot return tick after multiple jumps. The mint bookmark
-and apricot return tick stay on the edge as the active curve scrolls past.
+request, and the deep coral return tick after multiple jumps. The mint bookmark
+and deep coral return tick stay on the edge as the active curve scrolls past.
 Tap to show the date and icon, tap again to jump, or let the pill retract
 after 3.5 seconds. Adjacent stops open together in a scrollable stack. Dragging over a stop
 that overlaps the grip must still scrub. Click or hold the existing mark
 in the left margin to clear it.
 Restore by post ID and pixel offset, retaining the stops on failure.
-The apricot return tick lasts for the mounted search. Mint bookmarks use the
+The deep coral return tick lasts for the mounted search. Mint bookmarks use the
 gallery signature (board, terms, filters and combined board selection).
 Signed-in bookmarks live in gallery_bookmarks and are included in account
 exports. POST /tanaka-api/activity/bookmarks reads a search, PUT and DELETE

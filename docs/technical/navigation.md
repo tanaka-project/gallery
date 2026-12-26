@@ -33,7 +33,11 @@ the URL kept. Turning dev mode on reopens the page in view; turning it off on
 a kitchen page goes to the gallery.
 
 **Konami swipes (2026-12-18):** touch events, not pointer events, because
-iOS cancels the pointer when the page scrolls. Not yet checked on a phone.
+iOS cancels the pointer when the page scrolls. Use eight separate finger
+strokes, each at least 28 CSS pixels along its main axis, with drift up to
+75% of that distance. Each stroke must finish in under a second, with at
+most three seconds between completions. Ignore taps and cancelled strokes.
+Check both toggle directions on /kitchen. Physical iPhone testing is pending.
 
 ## Keyboard shortcuts and focus
 

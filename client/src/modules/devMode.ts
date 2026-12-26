@@ -36,11 +36,11 @@ const arrowSteps = 8
 const patience = 2000
 
 /** Follows the code one step at a time; returns how far it has got. */
-function tracker(length: number) {
+function tracker(length: number, timeout = patience) {
   let done = 0
   let at = -Infinity
   return (step: Step | undefined, time: number) => {
-    if (time - at > patience) done = 0
+    if (time - at > timeout) done = 0
     at = time
     if (step === code[done]) done++
     // A third ↑ still leaves the first two in place.
@@ -74,23 +74,26 @@ export function installDevMode() {
 
   // Touch events rather than pointer events: iOS cancels the pointer once it
   // scrolls, but touchend still says where the finger left the screen.
-  const swiped = tracker(arrowSteps)
+  const swiped = tracker(arrowSteps, 3000)
   let start: { x: number; y: number; t: number } | undefined
   window.addEventListener('touchstart', (event) => {
     const touch = event.touches.length === 1 ? event.touches[0] : undefined
     start = touch && { x: touch.clientX, y: touch.clientY, t: event.timeStamp }
+  }, { capture: true, passive: true })
+  window.addEventListener('touchcancel', () => {
+    start = undefined
   }, { capture: true, passive: true })
   window.addEventListener('touchend', (event) => {
     const touch = event.changedTouches[0]
     if (!start || !touch || event.touches.length) return
     const dx = touch.clientX - start.x
     const dy = touch.clientY - start.y
-    const quick = event.timeStamp - start.t < 700
+    const quick = event.timeStamp - start.t < 1000
     start = undefined
     const distance = Math.max(Math.abs(dx), Math.abs(dy))
-    // A swipe moves at least 40 px, mostly along one axis. Taps are skipped,
+    // Allow short thumb strokes with some lateral drift. Taps are skipped,
     // so a tap between swipes does not break the code.
-    if (!quick || distance < 40 || Math.min(Math.abs(dx), Math.abs(dy)) > distance / 2) return
+    if (!quick || distance < 28 || Math.min(Math.abs(dx), Math.abs(dy)) > distance * .75) return
     const step: Step = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')
     if (swiped(step, event.timeStamp) === arrowSteps) setDevMode(!devMode.value)
   }, { capture: true, passive: true })
