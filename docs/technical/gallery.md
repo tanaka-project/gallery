@@ -155,7 +155,9 @@ button.
 ## Gallery timeline and margin notes
 
 Posts uses the timeline and notes directly. Other grids keep their existing
-controls. The desktop outer insets and search column gap are 1.5rem. Center
+controls. Posts, Favorites, album detail and the Pools list share 1.5rem
+desktop outer insets and column gap, independent of Timeline and notes.
+Keep the Pools grid flush with its results column. Center
 1rem notes in that gap. Mobile keeps 1rem on each side across column changes.
 The Posts Appearance popout remembers two browser-local choices.
 
@@ -169,7 +171,7 @@ Margin notes add bookmarks, date or score labels, highlights (favorites,
 gaps and high scores, the default), then optional tag art and flourishes.
 Preview each step while dragging and save on release. Off hides bookmark
 stops too and returns the left edge to ordinary tile holds without deleting
-saved marks. With both off, restore the normal grid insets. Check vertical
+saved marks. With both off, remove the extra mobile insets only. Check vertical
 dates on the first tile of an unfiltered gallery and on later boundaries.
 Auto uses quarter hours when the first sample spans less than an hour.
 

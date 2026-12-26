@@ -620,12 +620,6 @@ html:has(.chapter-grid .archive-rail)::-webkit-scrollbar { display: none; }
 .chapter-grid {
   --margin: var(--space-4);
 }
-@media (min-width: 1025px) {
-  .gallery:has(.chapter-grid) {
-    padding-inline: var(--space-5);
-    column-gap: var(--space-5);
-  }
-}
 @media (max-width: 1024px) {
   .chapter-grid { padding-inline: var(--margin); }
 }

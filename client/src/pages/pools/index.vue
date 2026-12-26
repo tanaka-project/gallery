@@ -217,9 +217,12 @@ function copyPoolLink() {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(44%, 15rem), 1fr));
   gap: var(--space-6) var(--space-5);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) 0;
   margin: 0;
   list-style: none;
+}
+@media (max-width: 1024px) {
+  .pool-grid { padding-inline: var(--space-4); }
 }
 .pool-grid a { display: grid; color: inherit; text-decoration: none; }
 .pool-grid strong {
