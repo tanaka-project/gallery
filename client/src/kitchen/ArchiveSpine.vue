@@ -62,6 +62,7 @@ const reveal = (pull: number, from: number) => Math.min(1, Math.max(0, (pull - f
 const depth = (pull: number) => reveal(pull, 16) + reveal(pull, 96)
 const monthName = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' })
 const dayMs = 86400000
+const subdaySteps = [12, 6, 3, 1, .5, .25].map(hours => hours * 3600000)
 function extentAt(pull: number) {
   const width = span.value
   const closest = Math.min(10 * dayMs, Math.max(dayMs, width / 12))
@@ -188,33 +189,42 @@ const ticks = computed(() => {
   const first = new Date(lower)
   const result = []
   const fade = (space: number, threshold: number) => Math.min(1, Math.max(0, (space - threshold) / threshold))
-  const days = dayMs * px > 3
+  // Fill the gap between month and day scales. Smaller subdivisions are
+  // visual guides only, since board searches resolve to a UTC day.
+  const dayPixels = dayMs * px
+  const days = dayPixels * 15 > 3
+  const tickStep = subdaySteps.findLast(step => step * px > 3) ?? dayMs
   const months = 28 * dayMs * px > 3
   // Quarter boundaries supply the short ticks between years at overview.
   const step = months ? 1 : 3
   let t = Date.UTC(first.getUTCFullYear(), Math.floor(first.getUTCMonth() / step) * step, days ? first.getUTCDate() : 1)
+  if (days) t = Math.ceil(lower / tickStep) * tickStep
   while (t <= upper) {
     const date = new Date(t)
     const year = date.getUTCFullYear()
     const month = date.getUTCMonth()
     const day = date.getUTCDate()
-    const annual = month === 0 && day === 1
-    const monthly = day === 1
-    const major = monthly ? month % 3 === 0 : day % 5 === 0 && day <= 25
+    const subdivision = subdaySteps.find(step => t % step === 0)
+    const midnight = t % dayMs === 0
+    const annual = midnight && month === 0 && day === 1
+    const monthly = midnight && day === 1
+    const major = monthly ? month % 3 === 0 : midnight && day % 5 === 0 && day <= 25
     const spacing = dayMs * px * (annual ? 365 : monthly ? 28 : 1)
     const y = d.y + (t - d.date) * px * (props.ascending ? 1 : -1)
     const text = annual ? year : monthly ? monthName.format(date) : day
-    const alpha = annual ? 1 : Math.max(monthly && major ? .6 : 0, fade(spacing, 3))
+    const interval = major && !monthly ? (day === 15 ? 15 : 5) : 1
+    const alpha = !midnight && subdivision ? .6 * fade(subdivision * px, 3)
+      : annual ? 1 : Math.max(monthly && major ? .6 : 0, fade(spacing * interval, 3))
     // Keep sparse reference labels until adjacent dates have room.
     const density = annual ? (year % 5 ? fade(spacing, 17) : 1)
       : Math.max(fade(spacing, 18), major ? fade(spacing, monthly ? 7 : 5) : 0)
-    const label = density * fade(Math.abs(t - d.date) * px, 6)
+    const label = midnight ? density * fade(Math.abs(t - d.date) * px, 6) : 0
     const distance = Math.abs(y - d.y)
     const wave = distance / Math.max(above, below, 1)
     const curve = (1 + Math.cos(Math.PI * Math.min(1, distance / 36))) / 2
-    if (t >= lower) result.push({ t, text, alpha, label, annual, monthly, major,
+    if (t >= lower && alpha > 0) result.push({ t, text, alpha, label, annual, monthly, major,
       top: y + 'px', wave, curve })
-    t = days ? t + dayMs : Date.UTC(year, month + step, 1)
+    t = days ? t + tickStep : Date.UTC(year, month + step, 1)
   }
   return result
 })

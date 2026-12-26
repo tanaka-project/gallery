@@ -170,7 +170,8 @@ ID order and limit one. Keep up to 24 ranges for five minutes in the mounted
 gallery. A failed bound lookup keeps the fallback. Check both ID directions,
 a restored window missing both ends, a search change mid-request and a late
 response during a drag. Apply new bounds after the gesture, reverse wave and
-pending jump finish. A single UTC day only needs the readout.
+pending jump finish. A single UTC day or a complete result of up to eight posts only needs
+the readout and saved stops. A partial page can still need the scrubber.
 
 Pulling left continuously zooms the ruler around
 the selected UTC date. Months appear between years, then days between months.
@@ -182,7 +183,9 @@ Smooth only the angle. At full zoom, 1 px and 0.25 px vertical steps should
 move a visible tick consistently opposite the pointer on every event, with
 no catch-up jump. Check both directions away from archive endpoints.
 The idle handle and expanded ruler share date-keyed ticks and a single
-pink hairline. At overview use quarter boundaries between years. The curve
+pink hairline. At overview use quarter boundaries between years.
+Fade in mid-month and five-day ticks before daily ticks. On short spans
+use unlabelled sub-day ticks as guides. Board jumps still resolve to UTC days. The curve
 controls the visible length of each tick. Keep zoomed ticks through collapse.
 Check that hover and keyboard focus extend the marks and show the current
 date. Keep the invisible touch target full size. The active line pulses during a jump. Scroll updates tick lengths and vertical positions directly.
@@ -192,6 +195,9 @@ The pale coral date readout is centered on the active tick, gives way to the hov
 scrolling. Keep day, month, year and clock in fixed tracks. The deep coral return
 tick matches the resting pink length and clears the readout. Score order uses a standalone readout without an archive handle.
 
+Hide the mouse cursor behind the mint guide. Within 14px of a saved mark,
+show the pointer and removal tooltip instead. Suppress text selection on
+the prototype masonry and check long presses on iOS.
 Click the left margin or hold for the configured delay to add a manual
 mark. The mint pointer preview uses the same slanted stroke as a chapter. Check touch scrolling cancels the
 hold and resizing preserves the fractional position on the left-column post.

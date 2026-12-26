@@ -525,7 +525,7 @@ onDeactivated(sealSearch)
         <template v-if="devMode && galleryChapters" #markers="grid">
           <Chapters v-bind="grid" :key="signature" :query="signature" :board="board?.key ?? ''"
             :restore-mark="seekArchive" :order="searchOrder(tags)" :hidden="uiState.isOpen"
-            :bounds="archiveRange" :seek="cursorMode ? seekArchive : undefined" :busy="seeking" />
+            :bounds="archiveRange" :seek="cursorMode && !(ended && !canLoadEarlier && entries.length <= 8) ? seekArchive : undefined" :busy="seeking" />
         </template>
       </PostList>
       <!-- A network failure keeps this same loader and toggles its failed state. -->
@@ -607,6 +607,10 @@ html:has(.chapter-grid)::-webkit-scrollbar { display: none; }
 </style>
 
 <style scoped>
+.chapter-grid :deep(.post-masonry) {
+  -webkit-user-select: none;
+  user-select: none;
+}
 .chapter-grid {
   --margin: var(--space-4);
 }

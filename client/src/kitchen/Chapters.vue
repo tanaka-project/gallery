@@ -54,6 +54,11 @@ const visibleMarks = computed(() => {
 })
 const hoverY = ref<number>()
 const guide = computed(() => hoverY.value === undefined ? undefined : props.viewport.top + hoverY.value)
+function nearbyMark(y: number) {
+  return visibleMarks.value.filter(item => Math.abs(y - item.top) < 14)
+    .sort((a, b) => Math.abs(y - a.top) - Math.abs(y - b.top))[0]
+}
+const removing = computed(() => guide.value === undefined ? undefined : nearbyMark(guide.value))
 let press: { x: number; y: number; timer: number } | undefined
 function cancelPress() {
   clearTimeout(press?.timer)
@@ -65,14 +70,13 @@ function markAt(clientY: number) {
   const tile = left.find(t => t.top <= y && y <= t.top + t.height)
     ?? left.find(t => t.top > y) ?? left.at(-1)
   if (!tile) return
-  const existing = visibleMarks.value.find(item => Math.abs(y - item.top) < 14)
+  const existing = nearbyMark(y)
   if (existing) update('DELETE', existing.mark)
   else update('PUT', {
     key: crypto.randomUUID(), board: source(tile), time: +date(tile) || null, id: tile.post.id,
     page: tile.page, offset: tile.top - props.viewport.top,
     within: Math.max(0, Math.min(1, (y - tile.top) / tile.height))
   })
-  hoverY.value = undefined
 }
 function pressMargin(e: PointerEvent) {
   cancelPress()
@@ -174,11 +178,13 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
     <span v-for="flag in flags" :key="flag.index" class="chapter" :style="{ top: flag.top + 'px' }" aria-hidden="true">
       <span>{{ flag.text }}</span>
     </span>
-    <button type="button" class="margin" aria-label="Bookmark this position"
-      @click="!$event.detail && !busy && markAt(header + 1)" @pointerdown="pressMargin" @pointermove="moveMargin"
+    <button type="button" class="margin" :class="{ removing }" aria-label="Bookmark this position"
+      @selectstart.prevent
+      @click="!$event.detail && !busy && markAt(header + 1)" @pointerdown="pressMargin" @pointerenter="moveMargin" @pointermove="moveMargin"
       @pointerup="releaseMargin" @pointercancel="cancelPress" @pointerleave="hoverY = undefined; cancelPress()"
       @contextmenu.prevent>
-      <span v-if="guide !== undefined" class="guide" :style="{ top: guide + 'px' }" />
+      <span v-if="removing" class="remove-tip" aria-hidden="true" :style="{ top: removing.top + 'px' }">Remove bookmark</span>
+      <span v-else-if="guide !== undefined" class="guide" :style="{ top: guide + 'px' }" />
     </button>
     <span v-for="item in visibleMarks" :key="item.mark.key" class="bookmark" :style="{ top: item.top + 'px' }">
       <span>Bookmark</span>
@@ -214,13 +220,29 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   padding: 0;
   border: 0;
   background: transparent;
-  cursor: crosshair;
+  cursor: none;
   touch-action: pan-y;
   pointer-events: auto;
   -webkit-touch-callout: none;
+  -webkit-user-select: none;
   user-select: none;
 }
 @media (max-width: 1024px) { .margin { width: var(--margin); } }
+.margin.removing { cursor: pointer; }
+.remove-tip {
+  position: absolute;
+  left: calc(100% + var(--space-2));
+  transform: translateY(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: var(--type-meta);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  color: hsl(var(--surface-sunken));
+  background: hsl(var(--aer));
+  box-shadow: var(--popout-shadow);
+  z-index: 2;
+}
 .guide {
   position: absolute;
   right: 0;
