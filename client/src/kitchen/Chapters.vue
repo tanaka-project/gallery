@@ -292,7 +292,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   padding: 0;
   border: 0;
   background: transparent;
-  cursor: url('./cursor-marker.svg') 3 28, crosshair;
+  cursor: url('./cursor-marker.svg') 3 2, crosshair;
   touch-action: pan-y;
   pointer-events: auto;
   -webkit-touch-callout: none;
@@ -346,7 +346,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   html:not(.reduce-motion) .mark-pulse::before { animation: bloom 800ms linear both; }
 }
 @keyframes bloom { from { scale: .05; } to { scale: 1.4; } }
-.margin.removing { cursor: url('./cursor-eraser.svg') 11 28, pointer; }
+.margin.removing { cursor: url('./cursor-eraser.svg') 8 21, pointer; }
 .remove-tip {
   position: absolute;
   left: calc(100% + var(--space-2));
