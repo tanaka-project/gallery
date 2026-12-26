@@ -222,6 +222,9 @@ Keep dates, bookmark arrows with their ribbons, and an 8px coral hairline.
 Scroll or touch either edge to restore the full controls. On desktop use a mint marker cursor
 with its hotspot on the chisel tip.
 On desktop draw only a newly saved arrow, ribbon and hatching in sequence.
+A successful mouse deletion in the margin runs the eraser along the same
+zigzag path as its SVG mask. Restore the native cursor on movement, skip
+the animation with reduced motion and never replay it on virtualization.
 Touch edits instead pulse at the contact point, expanding through fade-out
 with a plus or minus diagonally above the finger. Check reduced motion. Over a ribbon,
 switch to an eraser with the hotspot on its bottom edge and animate the removal tooltip in and out. Suppress text selection on

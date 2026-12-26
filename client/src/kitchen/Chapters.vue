@@ -9,6 +9,8 @@ import { useGalleryBookmarks, type Bookmark } from './galleryBookmarks'
 import { scrollTime } from './scrollTime'
 import { holdDelay } from '@/modules/controls'
 import type { ArchiveRange } from './archiveRange'
+import { reduceMotion } from '@/modules/interfaceSettings'
+import ErasingBookmark from './ErasingBookmark.vue'
 import MarginInk from './MarginInk.vue'
 import ArchiveSpine from './ArchiveSpine.vue'
 import type { GalleryPosition, Tile } from '@/modules/galleryLayout'
@@ -40,6 +42,7 @@ const message = ref('')
 const { marks, update, scope } = useGalleryBookmarks(props.query, text => message.value = text)
 watch(scope, () => {
   origin.value = undefined
+  erasing.value = undefined
   message.value = ''
   cancelPress()
 })
@@ -90,6 +93,17 @@ function cancelPress() {
 }
 const pulse = shallowRef<{ id: number; x: number; y: number; removed: boolean }>()
 const drawingKey = ref<string>()
+const erasing = shallowRef<{ mark: Bookmark; top: number }>()
+const hideCursor = ref(false)
+let eraseTimer: ReturnType<typeof setTimeout>
+function rubOut(item: { mark: Bookmark; top: number }) {
+  if (reduceMotion()) return
+  erasing.value = item
+  hideCursor.value = hoverY.value !== undefined && Math.abs(props.viewport.top + hoverY.value - item.top) < 23
+  clearTimeout(eraseTimer)
+  eraseTimer = setTimeout(() => erasing.value = undefined, 680)
+}
+onUnmounted(() => clearTimeout(eraseTimer))
 let sequence = 0
 let pulseTimer: ReturnType<typeof setTimeout>
 function confirmMark(x: number, y: number, removed: boolean, touch: boolean, key?: string) {
@@ -117,7 +131,7 @@ function removeMark(mark: Bookmark, event: MouseEvent) {
 watch(() => props.marginHold, point => {
   if (point && !props.hidden && !props.busy && !props.moving) markAt(point.y, point.x, true)
 })
-function markAt(clientY: number, clientX = 0, touch = false) {
+function markAt(clientY: number, clientX?: number, touch = false) {
   const y = props.viewport.top + clientY
   const left = props.screen.filter(tile => tile.left === 0)
   const tile = left.find(t => t.top <= y && y <= t.top + t.height)
@@ -125,7 +139,11 @@ function markAt(clientY: number, clientX = 0, touch = false) {
   if (!tile) return
   const existing = nearbyMark(y)
   const key = existing ? undefined : crypto.randomUUID()
-  const saved = () => confirmMark(clientX, clientY, !!existing, touch, key)
+  const saved = () => {
+    confirmMark(clientX ?? 0, clientY, !!existing, touch, key)
+    if (!touch && existing && clientX !== undefined) rubOut(existing)
+    else erasing.value = undefined
+  }
   if (existing) update('DELETE', existing.mark, saved)
   else if (key) update('PUT', {
     key, board: source(tile), time: +date(tile) || null, id: tile.post.id,
@@ -154,6 +172,7 @@ function releaseMargin(e: PointerEvent) {
 function moveMargin(e: PointerEvent) {
   if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress()
   if (e.pointerType !== 'mouse') return
+  hideCursor.value = false
   hoverY.value = e.clientY
 }
 watch([line, () => props.moving, () => props.hidden, () => props.busy], cancelPress)
@@ -248,7 +267,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       :style="{ top: flag.top + 'px' }" :seed="flag.seed" :label="flag.text" />
     <MarginInk v-for="drawing in drawings" :key="drawing.key + drawing.motif" class="note centered decoration"
       :style="{ top: drawing.top + 'px' }" :seed="drawing.seed" :motif="drawing.motif" />
-    <button type="button" class="margin" :class="{ removing }" aria-label="Bookmark this position"
+    <button type="button" class="margin" :class="{ removing, rubbing: erasing && hideCursor }" aria-label="Bookmark this position"
       @selectstart.prevent
       @click="!$event.detail && !busy && markAt(header + 1)" @pointerdown="pressMargin" @pointerenter="moveMargin" @pointermove="moveMargin"
       @pointerup="releaseMargin" @pointercancel="cancelPress" @pointerleave="hoverY = undefined; cancelPress()"
@@ -259,6 +278,8 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
     </button>
     <MarginInk v-for="item in visibleMarks" :key="item.mark.key" class="note ribbon" :draw="drawingKey === item.mark.key"
       :style="{ top: item.top + 'px' }" :seed="seedFor(item.mark.key, item.mark.id)" motif="bookmark" />
+    <ErasingBookmark v-if="erasing" :key="erasing.mark.key" class="note ribbon"
+      :style="{ top: erasing.top + 'px' }" :seed="seedFor(erasing.mark.key, erasing.mark.id)" />
     <span v-if="pulse" :key="pulse.id" class="mark-pulse" aria-hidden="true"
       :style="{ left: pulse.x + 'px', top: pulse.y + 'px', '--rise': Math.min(64, Math.max(0, pulse.y - 24)) + 'px' }">
       <b :class="{ inward: pulse.x > 88 }">{{ pulse.removed ? '−' : '+' }}</b>
@@ -346,6 +367,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   html:not(.reduce-motion) .mark-pulse::before { animation: bloom 800ms linear both; }
 }
 @keyframes bloom { from { scale: .05; } to { scale: 1.4; } }
+.margin.rubbing { cursor: none; }
 .margin.removing { cursor: url('./cursor-eraser.svg') 8 21, pointer; }
 .remove-tip {
   position: absolute;
