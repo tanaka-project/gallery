@@ -15,20 +15,32 @@ function part(type: string) {
 
 <template>
   <span class="segments">
-    <span>{{ part('day') }}</span><span>{{ part('month') }}</span><span>{{ part('year') }}</span>
-    <span v-if="clock">· {{ part('hour') }}:{{ part('minute') }}</span>
+    <span>{{ part('day') }}</span>
+    <span class="month">{{ part('month')?.slice(0, 3) }}</span>
+    <span>{{ part('year') }}</span>
+    <template v-if="clock">
+      <i aria-hidden="true" />
+      <span>{{ part('hour') }}:{{ part('minute') }}</span>
+    </template>
   </span>
 </template>
 
 <style scoped>
 .segments {
-  display: inline-grid;
-  grid-template-columns: 2ch 2.8em 4ch;
-  column-gap: var(--space-1);
-  grid-auto-columns: 7ch;
-  grid-auto-flow: column;
+  display: inline-flex;
+  align-items: center;
+  gap: .28em;
+  line-height: 1;
   text-align: center;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.month { inline-size: 2em; }
+.segments i {
+  inline-size: .24em;
+  block-size: .24em;
+  border-radius: 50%;
+  margin-inline: .12em;
+  background: currentColor;
 }
 </style>

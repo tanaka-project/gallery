@@ -15,7 +15,7 @@ defineProps<{ position: number; visible: boolean; text: string; date?: number }>
 <style scoped>
 .readout {
   position: fixed;
-  right: 0;
+  right: var(--space-4);
   writing-mode: vertical-rl;
   box-sizing: border-box;
   block-size: var(--space-5);

@@ -156,12 +156,12 @@ button.
 
 In dev mode, /kitchen/gallery forwards the query to Posts and enables the
 prototype in memory. Search and viewer returns use the real gallery. Reload,
-leave Posts and its viewer, or choose Exit prototype to turn it off.
+or leave Posts and its viewer to turn it off.
 The desktop outer insets and search column gap are 1.5rem. Vertical notes
 occupy the 1rem nearest the posts. Mobile keeps 1rem on each side across column changes. Only the prototype hides the document scrollbar. Check vertical
 dates on the first tile of an unfiltered gallery and on later boundaries.
 Auto uses quarter hours when the first sample spans less than an hour.
-Turning chapters off leaves the tiles in place.
+The prototype has no floating menu.
 
 Only ID cursor searches expose the archive handle. Start with 2005 to today
 while resolving the first and last post dates for the current search. Reuse
@@ -185,8 +185,7 @@ The idle handle and expanded ruler share date-keyed ticks and a single
 pink hairline. At overview use quarter boundaries between years. The curve
 controls the visible length of each tick. Keep zoomed ticks through collapse.
 Check that hover and keyboard focus extend the marks and show the current
-date. Keep the invisible touch target full size. The loader fills the curve
-during a jump. Scroll updates tick lengths and vertical positions directly.
+date. Keep the invisible touch target full size. The active line pulses during a jump. Scroll updates tick lengths and vertical positions directly.
 Use spring motion for hover and a horizontal glide for the stagger. Never
 interpolate tick heights between the released and overview scales.
 The vertical readout sits on the roomier side of the handle and fades after
@@ -202,21 +201,23 @@ recompute the wave from the last hairline and retract the outer ticks first.
 Keep the radial backdrop centered on the right edge throughout.
 Never transition pointer height during capture. Check grabbing again mid-return,
 Escape, reduced motion and motion off against light and dark tiles.
-Calendar columns switches to the alternative three-strip picker. Check that
+Open /kitchen/gallery?columns=1 for the alternative three-strip picker. Check that
 horizontal motion alone preserves February 29 and year boundaries in both
 sort directions and that dragging right reverses the zoom.
-After release, keep the loader inside the handle at its last position until
+After release, keep the loading line at its last position until
 both board reads finish. Check that it settles once to the restored position
 on success or back to the original results on failure. A cancelled gesture or
 a release on the same day skips loading.
-Release or submit a date to fetch a matching window on the board, keeping
+Release to fetch a matching window on the board, keeping
 the original terms and ratings. Subsequent requests use the original query
 and ID cursors in both directions. Check sparse results, empty dates, a failed
-request, and the white return tick after multiple jumps. The tick tracks
-the first origin independently of the curve. Tap to show the date and arrow,
-tap again to return, or let the pill retract after 3.5 seconds.
-Restore by post ID and pixel offset, retaining the arrow on failure. The
-ribbon menu also offers return when the archive is off or dates are missing.
-The manual mark and jump origin belong to the mounted search. Neither is stored as a separate activity record.
-The ordinary gallery position still follows browsing. Check score ordering
-hides the handle and shows score markers instead.
+request, and the white return tick after multiple jumps. The pink bookmark
+and white return tick stay on the edge as the active curve scrolls past.
+Tap to show the date and icon, tap again to jump, or let the pill retract
+after 3.5 seconds. Adjacent stops open both pills. Dragging over a stop
+that overlaps the grip must still scrub. Click or hold the existing mark
+in the left margin to clear it.
+Restore by post ID and pixel offset, retaining the stops on failure.
+Both marks belong to the mounted search. Neither is stored as a separate
+activity record. The ordinary gallery position still follows browsing.
+Check score ordering hides the handle and shows score markers instead.

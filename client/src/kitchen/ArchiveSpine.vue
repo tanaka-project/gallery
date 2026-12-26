@@ -10,13 +10,15 @@ const props = defineProps<{
   scrolling: boolean
   bounds?: ArchiveRange
   origin?: number
+  bookmark?: number
+  chronological: boolean
   columns: boolean
   current: number
   ascending: boolean
   busy: boolean
-  jump: (date: string) => Promise<void>
+  jump?: (date: string) => Promise<void>
 }>()
-const emit = defineEmits<{ returnToOrigin: [] }>()
+const emit = defineEmits<{ returnToOrigin: []; goToBookmark: [] }>()
 const fallback = { start: Date.UTC(2005, 0, 1), end: Date.now() }
 const range = shallowRef(props.bounds ?? fallback)
 const span = computed(() => Math.max(1, range.value.end - range.value.start))
@@ -70,44 +72,71 @@ function extentAt(pull: number) {
   return zoom <= 1 ? width * (year / width) ** zoom : year * (month / year) ** (zoom - 1)
 }
 
-const returnMark = computed(() => {
-  const time = props.origin
-  if (time === undefined || !Number.isFinite(time)) return
+type Stop = 'origin' | 'bookmark'
+const rail = ref<HTMLElement>()
+const stopLayer = ref<HTMLElement>()
+const expanded = ref<Stop>()
+const stops = computed(() => {
   const d = drag.value
-  const label = new Date(time).toLocaleDateString('en-GB', {
-    day: 'numeric', month: 'short', year: 'numeric'
+  return (['origin', 'bookmark'] as const).flatMap(kind => {
+    const time = props[kind]
+    if (time === undefined) return []
+    const valid = Number.isFinite(time)
+    const label = valid ? new Date(time).toLocaleDateString('en-GB', {
+      day: 'numeric', month: 'short', year: 'numeric'
+    }) : kind === 'bookmark' ? 'Bookmark' : 'Return'
+    let y = valid ? overview(time) * viewportHeight.value / 100 : viewportHeight.value / 2
+    if (valid && d && !props.columns) {
+      y = d.y + (time - d.date) * d.height / extentAt(d.pull) * (props.ascending ? 1 : -1)
+      if (y < 0 || y > d.viewport) return []
+    }
+    return [{ kind, y, label }]
   })
-  if (d && !props.columns) {
-    const y = d.y + (time - d.date) * d.height / extentAt(d.pull) * (props.ascending ? 1 : -1)
-    if (y < 0 || y > d.viewport) return
-    return { top: y + 'px', label }
-  }
-  const top = overview(time)
-  const active = overview(selected.value)
-  const gap = Math.abs(top - active)
-  const besideReadout = active > 50 ? top < active : top > active
-  return { top: top + 'dvh', label, gap: gap + 'dvh', besideReadout }
 })
-
-const returnButton = ref<HTMLButtonElement>()
-const expanded = ref(false)
+const separation = computed(() => stops.value.length === 2
+  ? Math.abs(stops.value[0].y - stops.value[1].y) : Infinity)
+function isOpen(kind: Stop) {
+  return expanded.value === kind || (!!expanded.value && separation.value < 48)
+}
 let dismissTimer: ReturnType<typeof setTimeout>
 function dismiss() {
   clearTimeout(dismissTimer)
-  expanded.value = false
+  expanded.value = undefined
 }
-function activateReturn() {
-  if (expanded.value) {
+function activate(kind: Stop) {
+  if (loading.value || drag.value) return
+  if (isOpen(kind)) {
     dismiss()
-    emit('returnToOrigin')
+    if (kind === 'bookmark') emit('goToBookmark')
+    else emit('returnToOrigin')
   } else {
-    expanded.value = true
+    dismiss()
+    expanded.value = kind
     dismissTimer = setTimeout(dismiss, 3500)
   }
 }
-onClickOutside(returnButton, dismiss)
-watch([() => props.origin, () => props.busy, () => props.scrolling], dismiss)
+onClickOutside(stopLayer, dismiss)
+watch([() => props.origin, () => props.bookmark, () => props.busy, () => props.scrolling], dismiss)
 onUnmounted(dismiss)
+
+// A stop can sit directly over the grip. A tap opens its pill, but a drag
+// from that same point still belongs to the archive.
+let touch: PointerEvent | undefined
+function pressStop(e: PointerEvent) {
+  if (!rail.value || expanded.value || e.button !== 0 || !e.isPrimary) return
+  const grip = rail.value.querySelector('.handle')?.getBoundingClientRect()
+  if (!grip || e.clientY < grip.top || e.clientY > grip.bottom) return
+  touch = e
+  const button = e.currentTarget as HTMLElement
+  button.setPointerCapture(e.pointerId)
+}
+function moveStop(e: PointerEvent) {
+  if (!touch || touch.pointerId !== e.pointerId || !rail.value) return
+  if (Math.hypot(e.clientX - touch.clientX, e.clientY - touch.clientY) < 5) return
+  grab(touch, rail.value)
+  touch = undefined
+  move(e)
+}
 
 // Keep the released scale alive through the reverse wave, including
 // subdivisions that don't exist at the default archive zoom.
@@ -194,14 +223,13 @@ const strips = computed(() => {
     return { name, rows, visible: Math.min(1, Math.max(0, zoom + 1 - index)), active: Math.round(zoom) === index }
   })
 })
-function grab(e: PointerEvent) {
+function grab(e: PointerEvent, target = e.currentTarget as HTMLElement) {
   if (loading.value || drag.value || e.button !== 0) return
-  const rail = e.currentTarget as HTMLElement
   dismiss()
-  rail.setPointerCapture(e.pointerId)
+  target.setPointerCapture(e.pointerId)
   drag.value = {
     id: e.pointerId, x: e.clientX, y: e.clientY, directionX: 0, directionY: 0,
-    date: selected.value, pull: 0, height: rail.clientHeight, viewport: window.innerHeight
+    date: selected.value, pull: 0, height: target.clientHeight, viewport: window.innerHeight
   }
 }
 
@@ -246,7 +274,7 @@ async function release(e: PointerEvent) {
   drag.value = undefined
   if (!pending.value) return
   try {
-    await props.jump(target)
+    await props.jump?.(target)
   } finally {
     pending.value = undefined
   }
@@ -256,20 +284,18 @@ function key(e: KeyboardEvent) {
   if (!['ArrowUp', 'ArrowDown'].includes(e.key) || loading.value) return
   e.preventDefault()
   const direction = (e.key === 'ArrowDown') === props.ascending ? 1 : -1
-  void props.jump(iso(clamp(selected.value + direction * (e.shiftKey ? 1 : 30) * 86400000)))
+  void props.jump?.(iso(clamp(selected.value + direction * (e.shiftKey ? 1 : 30) * 86400000)))
 }
 </script>
 
 <template>
-  <SpineReadout v-if="singleDay" :position="35" :visible="scrolling" :date="current" :text="readout" />
-  <div v-else class="rail" :class="{ active: drag, closing, loading, tracking: drag && !columns }" :style="{ '--position': position }"
+  <SpineReadout v-if="singleDay || !jump" :position="35" :visible="scrolling && !expanded" :date="chronological ? current : undefined" :text="readout" />
+  <div v-else ref="rail" class="rail" :class="{ active: drag, closing, loading, tracking: drag && !columns }" :style="{ '--position': position }"
     role="slider" tabindex="0" :aria-busy="loading" :aria-disabled="loading" aria-orientation="vertical" aria-label="Archive date"
     :aria-valuemin="range.start" :aria-valuemax="range.end" :aria-valuenow="selected" :aria-valuetext="title"
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
     @lostpointercapture="drag = undefined" @pointercancel="drag = undefined" @keydown.stop="key">
-    <i class="handle">
-      <Loader v-if="loading" size="var(--space-5)" color="hsl(var(--surface-sunken))" />
-    </i>
+    <i class="handle" />
     <div class="ruler" aria-hidden="true">
       <Transition name="spine" @after-leave="closing = undefined">
         <div v-if="drag && !columns" class="shade" />
@@ -299,13 +325,16 @@ function key(e: KeyboardEvent) {
       </div>
     </Transition>
   </div>
-  <button v-if="!singleDay && returnMark && !loading" ref="returnButton" type="button" class="return-mark"
-    :class="{ expanded, beside: returnMark.besideReadout }" :aria-expanded="expanded"
-    :style="{ top: returnMark.top, '--gap': returnMark.gap }"
-    :aria-label="(expanded ? 'Return to ' : 'Show return point for ') + returnMark.label" :disabled="!!drag"
-    @keydown.esc.stop="dismiss" @click="activateReturn">
-    <span aria-hidden="true">{{ returnMark.label }}</span>
-  </button>
+  <div ref="stopLayer" class="stops">
+    <button v-for="stop in stops" :key="stop.kind" type="button" class="stop"
+      :class="[stop.kind, { expanded: isOpen(stop.kind), paired: separation < 48, coincident: separation < 4 }]"
+      :aria-expanded="isOpen(stop.kind)" :style="{ top: stop.y + 'px', '--offset': (stops[0].y - stop.y) + 'px' }"
+      :aria-label="(stop.kind === 'bookmark' ? 'Bookmark ' : 'Return to ') + stop.label"
+      :disabled="!!drag || loading" @pointerdown.stop="pressStop" @pointermove="moveStop"
+      @lostpointercapture="touch = undefined" @keydown.esc.stop="dismiss" @click.stop="activate(stop.kind)">
+      <span aria-hidden="true">{{ stop.label }}</span>
+    </button>
+  </div>
 </template>
 
 <style scoped>
@@ -336,35 +365,30 @@ function key(e: KeyboardEvent) {
   pointer-events: auto;
   cursor: grab;
   touch-action: none;
-  filter: drop-shadow(0 1px 1px hsl(var(--surface-sunken) / 75%));
 }
 .active .handle { cursor: grabbing; }
 .loading .handle { cursor: progress; }
-.rail.loading .handle::after {
-  content: '';
-  mask: url('./archive-notch.svg') center / 100% 100% no-repeat;
-  background: var(--primary-gradient);
+/* Keep the active line in place and run the loading highlight along it. */
+.rail.loading .hairline {
   width: var(--size-m);
-  height: calc(var(--size-l) * 2);
+  height: 3px;
+  background: linear-gradient(90deg, hsl(var(--primary-dark)), hsl(var(--primary-light)) 35%,
+    hsl(var(--neutral-light)) 50%, hsl(var(--primary-light)) 65%, hsl(var(--primary-dark))) 0 0 / 200% 100%;
+  animation: scan-line var(--settle) ease-in-out infinite alternate;
+  transition-delay: 0s;
 }
-.handle .loader {
-  position: absolute;
-  right: calc((var(--size-m) - var(--space-5)) / 2);
-  z-index: 1;
-  pointer-events: none;
-}
-
-/* Reserve separate lanes for the white stop, the time label and the handle. */
-.rail, .return-mark { --rest-length: var(--space-4); }
+@keyframes scan-line { to { background-position: 100% 0; } }
+.rail, .stop { --rest-length: var(--space-4); }
 @media (max-width: 1024px) {
-  .rail, .return-mark { --rest-length: var(--space-3); }
+  .rail, .stop { --rest-length: var(--space-3); }
 }
-.return-mark.beside { --inset: var(--space-5); }
-.return-mark {
-  --shift: clamp(0px, (var(--size-l) * 1.4 - var(--gap, 0px)) * 8, var(--size-l));
+.stops { display: contents; }
+.stop {
+  --mark: hsl(var(--neutral-light));
   position: fixed;
   z-index: 2;
-  right: max(var(--shift), var(--inset, 0px));
+  right: 0;
+  touch-action: pan-y;
   transform: translateY(-50%);
   display: grid;
   align-items: center;
@@ -378,28 +402,28 @@ function key(e: KeyboardEvent) {
   pointer-events: auto;
   color: hsl(var(--surface-sunken));
 }
-.return-mark::before {
+.stop::before {
   content: '';
   position: absolute;
   right: 0;
   width: var(--rest-length);
   height: 2px;
-  background: white;
+  background: var(--mark);
   box-shadow: 0 1px 3px hsl(var(--surface-sunken));
   pointer-events: none;
 }
-.return-mark span {
+.stop span {
   position: absolute;
   right: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   width: max-content;
-  height: var(--size-m);
+  height: var(--size-l);
   margin-right: var(--space-2);
   padding-inline: var(--space-3);
   border-radius: var(--radius-m);
-  background: hsl(var(--neutral-light));
+  background: var(--mark);
   box-shadow: var(--popout-shadow);
   font-size: var(--type-meta);
   font-weight: 700;
@@ -409,20 +433,30 @@ function key(e: KeyboardEvent) {
   transform: scaleX(.2) scaleY(.1);
   transition: transform var(--dur-glide) var(--ease-out-soft), opacity var(--dur-snap) var(--ease-out-soft);
 }
-.return-mark span::before {
+.stop span::before {
   content: '';
   width: var(--space-4);
   height: var(--space-4);
   background: currentColor;
   mask: url('@/assets/gallery/back.svg') center / contain no-repeat;
 }
-.return-mark.expanded span {
+.stop.expanded span {
   opacity: 1;
   pointer-events: auto;
   transform: none;
   transition: transform var(--dur-spring) var(--ease-spring), opacity var(--dur-snap) var(--ease-out-soft);
 }
-.return-mark:disabled { --shift: 0px; pointer-events: none; opacity: 1; }
+.stop:disabled { pointer-events: none; opacity: 1; }
+.stop.bookmark { --mark: hsl(var(--primary-light)); }
+.stop.bookmark span::before { mask-image: url('./bookmark.svg'); }
+.stop.expanded { z-index: 3; }
+/* Nearby targets open together. Anchor both pills to the same point,
+   independent of sort direction, without moving the ticks themselves. */
+.stop.paired.origin span { bottom: calc(50% + var(--space-1) - var(--offset)); }
+.stop.paired.bookmark span { top: calc(50% + var(--space-1) + var(--offset)); }
+.stop.coincident.bookmark::before { right: var(--rest-length); }
+.rail + .stops .stop { touch-action: none; }
+
 
 .spine-enter-active {
   transition: opacity calc(var(--dur-spring) + var(--dur-glide)) var(--ease-out-soft);
@@ -552,7 +586,7 @@ function key(e: KeyboardEvent) {
   opacity: var(--caption);
   transition: opacity var(--dur-glide) var(--ease-out-soft);
 }
-.rail:has(+ .return-mark):not(.active) .hairline strong { margin-right: var(--space-7); }
+
 .calendar {
   position: absolute;
   top: 50%;

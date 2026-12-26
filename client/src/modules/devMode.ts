@@ -97,3 +97,4 @@ export function installDevMode() {
 }
 
 export const galleryChapters = ref(false)
+export const chapterColumns = ref(false)

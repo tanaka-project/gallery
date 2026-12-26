@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { onClickOutside } from '@vueuse/core'
 import { holdDelay } from '@/modules/controls'
-import SpineReadout from './SpineReadout.vue'
 import type { ArchiveRange } from './archiveRange'
 import ArchiveSpine from './ArchiveSpine.vue'
 import type { GalleryPosition, Tile } from '@/modules/galleryLayout'
-import { galleryChapters } from '@/modules/devMode'
+import { chapterColumns } from '@/modules/devMode'
 
 const props = defineProps<{
   all: Tile[]
@@ -22,17 +20,10 @@ const props = defineProps<{
   seek?: (target: string | GalleryPosition) => Promise<string | undefined>
 }>()
 
-const panel = ref<HTMLElement>()
-const open = ref(false)
 const scrolling = ref(true)
-const chapters = ref(true)
-const scrub = ref(true)
-const columns = ref(false)
-const bookmark = shallowRef<GalleryPosition & { within: number }>()
+const bookmark = shallowRef<GalleryPosition & { within: number; time: number }>()
 const origin = shallowRef<GalleryPosition & { time: number }>()
 const message = ref('')
-const chosenDate = ref('')
-const unit = ref('Auto')
 const line = computed(() => Math.max(0, props.viewport.top + props.header))
 const current = computed(() => {
   let anchor: Tile | undefined
@@ -57,8 +48,13 @@ function markAt(clientY: number) {
   const tile = left.find(t => t.top <= y && y <= t.top + t.height)
     ?? left.find(t => t.top > y) ?? left.at(-1)
   if (!tile) return
+  if (markTop.value !== undefined && Math.abs(y - markTop.value) < 14) {
+    bookmark.value = undefined
+    hoverY.value = undefined
+    return
+  }
   bookmark.value = {
-    id: tile.post.id, page: tile.page, offset: tile.top - props.viewport.top,
+    time: +date(tile), id: tile.post.id, page: tile.page, offset: tile.top - props.viewport.top,
     within: Math.max(0, Math.min(1, (y - tile.top) / tile.height))
   }
   hoverY.value = undefined
@@ -96,7 +92,6 @@ const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digi
 
 // Sample the first batch only. Appending another page shouldn't re-label the grid.
 const scale = computed(() => {
-  if (unit.value !== 'Auto') return unit.value
   const sample = props.all.slice(0, 24)
   if (sample.length < 2) return 'Day'
   const hours = Math.abs(+date(sample[0]) - +date(sample[sample.length - 1])) / 3600000
@@ -116,7 +111,6 @@ function label(tile: Tile, chapter = false) {
   return day.format(d).replace(/,? \d{4}$/, '') + ' · ' + String(d.getHours()).padStart(2, '0') + ':' + String(minutes).padStart(2, '0')
 }
 const flags = computed(() => {
-  if (!chapters.value) return []
   const result: { top: number; text: string; index: number }[] = []
   let last = -Infinity
   for (const tile of props.screen) {
@@ -137,7 +131,6 @@ function reveal() {
 }
 watch(line, reveal, { immediate: true })
 onUnmounted(() => clearTimeout(timer))
-onClickOutside(panel, () => open.value = false)
 function here(): GalleryPosition {
   const tile = current.value
   return { id: tile.post.id, page: tile.page, offset: tile.top - props.viewport.top }
@@ -145,7 +138,6 @@ function here(): GalleryPosition {
 async function jump(target: string | GalleryPosition, returning = false) {
   if (props.busy) return
   const from = { ...here(), time: +date(current.value) }
-  open.value = false
   message.value = ''
   const tile = typeof target !== 'string' && props.all.find(t => t.post.id === target.id)
   if (tile && typeof target !== 'string') {
@@ -156,8 +148,6 @@ async function jump(target: string | GalleryPosition, returning = false) {
   } else return
   origin.value = returning ? undefined : origin.value ?? from
 }
-const minDate = computed(() => new Date(props.bounds?.start ?? Date.UTC(2005, 0, 1)).toISOString().slice(0, 10))
-const maxDate = computed(() => new Date(props.bounds?.end ?? Date.now()).toISOString().slice(0, 10))
 const ascending = computed(() => props.order === 'id' || props.order === 'id_asc')
 </script>
 
@@ -166,47 +156,25 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
     <span v-for="flag in flags" :key="flag.index" class="chapter" :style="{ top: flag.top + 'px' }" aria-hidden="true">
       <span>{{ flag.text }}</span>
     </span>
-    <div class="margin" aria-hidden="true" @pointerdown="pressMargin" @pointermove="moveMargin"
+    <button type="button" class="margin" aria-label="Bookmark this position"
+      @click="!$event.detail && !busy && markAt(header + 1)" @pointerdown="pressMargin" @pointermove="moveMargin"
       @pointerup="releaseMargin" @pointercancel="cancelPress" @pointerleave="hoverY = undefined; cancelPress()"
       @contextmenu.prevent>
       <span v-if="guide !== undefined" class="guide" :style="{ top: guide + 'px' }" />
-    </div>
+    </button>
     <span v-if="markTop !== undefined" class="bookmark" :style="{ top: markTop + 'px' }">
       <span>Last read!</span>
       <svg viewBox="0 0 42 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
         <path d="M3 21Q8 5 38 6M28 2L39 6 30 14" />
       </svg>
     </span>
-    <ArchiveSpine v-if="seek && (scrub || busy) && current && !open"
-      :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
-      :origin="origin?.time" @return-to-origin="origin && jump(origin, true)"
-      :columns="columns" :current="+date(current)" :ascending="ascending" :busy="busy" :jump="jump" />
-    <SpineReadout v-else-if="current && !open" :position="35" :date="chronological ? +date(current) : undefined" :visible="scrolling" :text="label(current)" />
-    <div ref="panel" class="dock" @keydown.esc.stop="open = false">
-      <div class="row">
-        <span class="visually-hidden" role="status">{{ busy ? 'Loading archive posts' : '' }}</span>
-        <button v-if="message" class="button stamp" @click="message = ''">{{ message }} ×</button>
-        <button class="ribbon" :disabled="busy" type="button" aria-label="Gallery chapters" :aria-expanded="open" @click="open = !open">栞</button>
-      </div>
-      <div v-if="open" class="options">
-        <label><input v-model="chapters" type="checkbox"> Chapters</label>
-        <select v-if="chronological" v-model="unit" aria-label="Chapter interval" class="button button-m">
-          <option v-for="item in ['Auto', 'Hour', 'Day', 'Month', 'Year']" :key="item" :value="item">{{ item }}</option>
-        </select>
-        <label v-if="seek && minDate !== maxDate"><input v-model="scrub" type="checkbox"> Archive</label>
-        <label v-if="seek && minDate !== maxDate && scrub"><input v-model="columns" type="checkbox"> Calendar columns</label>
-        <form v-if="seek && minDate !== maxDate" @submit.prevent="jump(chosenDate)">
-          <input v-model="chosenDate" required type="date" class="button button-m" aria-label="Jump to date"
-            :min="minDate" :max="maxDate">
-          <button class="button button-m" :disabled="busy">Go</button>
-        </form>
-        <button v-if="origin" class="button button-m" @click="jump(origin, true)">Return to previous spot</button>
-        <button class="button button-m" @click="bookmark = { ...here(), within: 0 }; open = false">Mark here</button>
-        <button v-if="bookmark" class="button button-m" @click="jump(bookmark)">Go to last read</button>
-        <button v-if="bookmark" class="button button-m" @click="bookmark = undefined">Remove mark</button>
-        <button class="button button-quiet" @click="galleryChapters = false">Exit prototype</button>
-      </div>
-    </div>
+    <ArchiveSpine v-if="current" :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
+      :origin="origin?.time" :bookmark="bookmark?.time"
+      @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="bookmark && jump(bookmark)"
+      :columns="chapterColumns" :current="+date(current)" :chronological="chronological" :ascending="ascending"
+      :busy="busy" :jump="seek ? jump : undefined" />
+    <span class="visually-hidden" role="status">{{ busy ? 'Loading archive posts' : '' }}</span>
+    <button v-if="message" class="button stamp" @click="message = ''">{{ message }} ×</button>
   </div>
 </template>
 
@@ -222,8 +190,12 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 .margin {
   position: absolute;
   inset-block: 0;
+  height: 100%;
   right: 100%;
   width: var(--space-5);
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: crosshair;
   touch-action: pan-y;
   pointer-events: auto;
@@ -277,53 +249,13 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 @container (max-width: 39px) {
   .bookmark span { writing-mode: vertical-rl; white-space: nowrap; font-size: var(--type-label); }
 }
-.dock {
+.stamp {
   position: fixed;
   top: calc(var(--header-bottom) + var(--space-3));
   right: var(--space-3);
-  display: grid;
-  justify-items: end;
-  gap: var(--space-2);
-}
-.row { max-width: calc(100vw - var(--space-6)); display: flex; flex-wrap: wrap-reverse; justify-content: end; align-items: center; gap: var(--space-2); }
-.stamp, .options {
+  pointer-events: auto;
   background: hsl(var(--surface-sunken) / 94%);
   color: hsl(var(--neutral-light));
   box-shadow: var(--popout-shadow);
-  border-radius: var(--radius-m);
-  padding: var(--space-2) var(--space-3);
-  font-variant-numeric: tabular-nums;
-}
-.stamp:empty { display: none; }
-.ribbon, .options, button.stamp { pointer-events: auto; }
-.ribbon {
-  flex-shrink: 0;
-  width: var(--size-l);
-  height: var(--size-l);
-  background: var(--primary-gradient);
-  color: hsl(var(--surface-sunken));
-  font-size: var(--type-heading);
-  font-weight: 700;
-  padding-bottom: var(--space-2);
-  cursor: pointer;
-  clip-path: polygon(10% 0, 90% 0, 90% 100%, 50% 80%, 10% 100%);
-}
-.ribbon:focus-visible { background: hsl(var(--neutral-light)); }
-.options {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  max-height: 60dvh;
-  overflow: auto;
-}
-.options label { display: flex; align-items: center; gap: var(--space-2); min-height: var(--size-m); }
-.options input { accent-color: hsl(var(--primary-light)); }
-@media (max-width: 1024px) {
-  .dock { top: calc(var(--safe-top) + var(--size-l) + var(--space-3)); right: var(--space-1); }
-  .ribbon:not([aria-expanded="true"]):not(:focus-visible) {
-    clip-path: polygon(35% 12%, 95% 12%, 95% 80%, 65% 65%, 35% 80%);
-    padding-left: var(--space-3);
-    font-size: var(--type-meta);
-  }
 }
 </style>
