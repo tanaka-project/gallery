@@ -17,7 +17,8 @@ const groups = [
   { title: 'High scores', rule: 'Stars and crowns share one rank. With 12+ scored posts loaded, they mark the top 5% rounded up, excluding ties across the cutoff and scores below 1.', motifs: ['star', 'crown'] },
   { title: 'Rare tags', rule: 'Each drawing matches the tag below it on an unblurred post. Searched tags and tags on 10% or more of loaded posts are skipped.', motifs: rareTags },
   { title: 'Pen flourishes', rule: 'Just a doodle. About one in 97 posts without another sketch gets one.', motifs: ['swirl'] },
-  { title: 'Sketchbook only', rule: 'Two candidates for rare tags. The moon would follow the moon tag, regardless of upload time.', motifs: ['moon', 'butterfly'] },
+  { title: 'Sketchbook only', rule: 'Candidates for rare tags. Each one would follow the tag below it.', motifs: ['moon', 'butterfly', 'cherry_blossoms', 'fish', 'bow', 'ghost', 'musical_note'] },
+  { title: 'Tanaka’s corner', rule: 'A cameo and her handwritten signature, 田中. Both live only in this sketchbook.', motifs: ['tanaka', 'signature'] },
 ] as const satisfies readonly { title: string; rule: string; motifs: readonly (keyof typeof sketches)[] }[]
 const examples = ['2026', 'Dec 2026', '22 Feb 2026', '31 Aug · 14:45', '★ 500+']
 const sample = ref('22 Feb 2026')
