@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import type { Bookmark } from './galleryBookmarks'
 import type { ArchiveRange } from './archiveRange'
 import SpineDate from './SpineDate.vue'
 import SpineReadout from './SpineReadout.vue'
@@ -10,7 +11,8 @@ const props = defineProps<{
   scrolling: boolean
   bounds?: ArchiveRange
   origin?: number
-  bookmark?: number
+  bookmarks: Bookmark[]
+  curveTime?: number
   chronological: boolean
   columns: boolean
   current: number
@@ -18,7 +20,7 @@ const props = defineProps<{
   busy: boolean
   jump?: (date: string) => Promise<void>
 }>()
-const emit = defineEmits<{ returnToOrigin: []; goToBookmark: [] }>()
+const emit = defineEmits<{ returnToOrigin: []; goToBookmark: [mark: Bookmark]; removeBookmark: [mark: Bookmark] }>()
 const fallback = { start: Date.UTC(2005, 0, 1), end: Date.now() }
 const range = shallowRef(props.bounds ?? fallback)
 const span = computed(() => Math.max(1, range.value.end - range.value.start))
@@ -40,13 +42,15 @@ const drag = shallowRef<Drag>()
 const pending = shallowRef<{ date: number; position: string }>()
 const loading = computed(() => props.busy || !!pending.value)
 const selected = computed(() => drag.value?.date ?? pending.value?.date ?? clamp(Number.isFinite(props.current) ? props.current : range.value.end))
+const curveDate = computed(() => drag.value || pending.value || props.curveTime === undefined
+  ? selected.value : clamp(props.curveTime))
 function overview(time: number) {
   const ratio = (clamp(time) - range.value.start) / span.value
   return 25 + (props.ascending ? ratio : 1 - ratio) * 50
 }
 const position = computed(() => pending.value?.position ?? (drag.value && !props.columns
   ? drag.value.y + 'px'
-  : overview(selected.value) + 'dvh'))
+  : overview(curveDate.value) + 'dvh'))
 const iso = (value: number) => new Date(value).toISOString().slice(0, 10)
 const singleDay = computed(() => iso(range.value.start) === iso(range.value.end))
 const title = computed(() => new Date(selected.value).toLocaleDateString('en-GB', {
@@ -72,51 +76,63 @@ function extentAt(pull: number) {
   return zoom <= 1 ? width * (year / width) ** zoom : year * (month / year) ** (zoom - 1)
 }
 
-type Stop = 'origin' | 'bookmark'
 const rail = ref<HTMLElement>()
 const stopLayer = ref<HTMLElement>()
-const expanded = ref<Stop>()
+const expanded = ref<string>()
+const formatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const points = computed(() => {
+  const list: { key: string; time: number | null; mark?: Bookmark }[] =
+    props.bookmarks.map(mark => ({ key: mark.key, mark, time: mark.time }))
+  if (props.origin !== undefined) list.unshift({ key: 'origin', time: props.origin })
+  return list.map(point => ({
+    ...point, label: point.time !== null && Number.isFinite(point.time)
+      ? formatter.format(point.time) : point.mark ? 'Bookmark' : 'Return'
+  }))
+})
 const stops = computed(() => {
   const d = drag.value
-  return (['origin', 'bookmark'] as const).flatMap(kind => {
-    const time = props[kind]
-    if (time === undefined) return []
-    const valid = Number.isFinite(time)
-    const label = valid ? new Date(time).toLocaleDateString('en-GB', {
-      day: 'numeric', month: 'short', year: 'numeric'
-    }) : kind === 'bookmark' ? 'Bookmark' : 'Return'
-    let y = valid ? overview(time) * viewportHeight.value / 100 : viewportHeight.value / 2
-    if (valid && d && !props.columns) {
-      y = d.y + (time - d.date) * d.height / extentAt(d.pull) * (props.ascending ? 1 : -1)
-      if (y < 0 || y > d.viewport) return []
+  return points.value.flatMap(point => {
+    const time = point.time ?? NaN
+    let y = viewportHeight.value / 2
+    if (Number.isFinite(time)) {
+      y = overview(time) * viewportHeight.value / 100
+      if (d && !props.columns) {
+        y = d.y + (time - d.date) * d.height / extentAt(d.pull) * (props.ascending ? 1 : -1)
+        if (y < 0 || y > d.viewport) return []
+      }
     }
-    return [{ kind, y, label }]
+    return [{ ...point, y }]
   })
 })
-const separation = computed(() => stops.value.length === 2
-  ? Math.abs(stops.value[0].y - stops.value[1].y) : Infinity)
-function isOpen(kind: Stop) {
-  return expanded.value === kind || (!!expanded.value && separation.value < 48)
-}
+const activeStop = computed(() => stops.value.find(stop => stop.key === expanded.value))
+const nearby = computed(() => {
+  const active = activeStop.value
+  return active ? stops.value.filter(stop => Math.abs(stop.y - active.y) < 48).sort((a, b) => a.y - b.y) : []
+})
 let dismissTimer: ReturnType<typeof setTimeout>
 function dismiss() {
   clearTimeout(dismissTimer)
   expanded.value = undefined
 }
-function activate(kind: Stop) {
+function delayDismiss() {
+  clearTimeout(dismissTimer)
+  dismissTimer = setTimeout(dismiss, 3500)
+}
+function activate(key: string) {
   if (loading.value || drag.value) return
-  if (isOpen(kind)) {
+  const stop = nearby.value.find(item => item.key === key)
+  if (stop) {
     dismiss()
-    if (kind === 'bookmark') emit('goToBookmark')
+    if (stop.mark) emit('goToBookmark', stop.mark)
     else emit('returnToOrigin')
   } else {
-    dismiss()
-    expanded.value = kind
-    dismissTimer = setTimeout(dismiss, 3500)
+    expanded.value = key
+    delayDismiss()
   }
 }
 onClickOutside(stopLayer, dismiss)
-watch([() => props.origin, () => props.bookmark, () => props.busy, () => props.scrolling], dismiss)
+watch([() => props.origin, () => props.bookmarks, () => props.busy], dismiss)
+watch(() => props.scrolling, scrolling => { if (scrolling) dismiss() })
 onUnmounted(dismiss)
 
 // A stop can sit directly over the grip. A tap opens its pill, but a drag
@@ -158,8 +174,8 @@ watch([() => props.bounds, () => !!drag.value || !!closing.value || !!pending.va
 const ticks = computed(() => {
   const viewport = viewportHeight.value
   const d = (!props.columns && drag.value) || closing.value || {
-    date: selected.value, pull: 0, viewport, height: viewport / 2,
-    y: overview(selected.value) * viewport / 100
+    date: curveDate.value, pull: 0, viewport, height: viewport / 2,
+    y: overview(curveDate.value) * viewport / 100
   }
   const extent = extentAt(d.pull)
   const px = d.height / extent
@@ -306,7 +322,7 @@ function key(e: KeyboardEvent) {
         <span><span :style="{ opacity: tick.label }">{{ tick.text }}</span></span>
       </div>
       <div class="hairline"><strong><SpineDate :value="selected" /></strong></div>
-      <SpineReadout v-if="!drag && !loading && !expanded && !closing" :position="overview(selected)"
+      <SpineReadout v-if="!drag && !loading && !expanded && !closing" :position="overview(curveDate)"
         :visible="scrolling" :date="current" :text="readout" />
     </div>
     <Transition name="spine">
@@ -326,14 +342,22 @@ function key(e: KeyboardEvent) {
     </Transition>
   </div>
   <div ref="stopLayer" class="stops">
-    <button v-for="stop in stops" :key="stop.kind" type="button" class="stop"
-      :class="[stop.kind, { expanded: isOpen(stop.kind), paired: separation < 48, coincident: separation < 4 }]"
-      :aria-expanded="isOpen(stop.kind)" :style="{ top: stop.y + 'px', '--offset': (stops[0].y - stop.y) + 'px' }"
-      :aria-label="(stop.kind === 'bookmark' ? 'Bookmark ' : 'Return to ') + stop.label"
+    <button v-for="stop in stops" :key="stop.key" type="button" class="stop"
+      :class="{ bookmark: stop.mark, coincident: stops[0].key === 'origin' && Math.abs(stop.y - stops[0].y) < 4 }"
+      :aria-expanded="expanded === stop.key" :style="{ top: stop.y + 'px' }"
+      :aria-label="(stop.mark ? 'Bookmark ' : 'Return to ') + stop.label"
       :disabled="!!drag || loading" @pointerdown.stop="pressStop" @pointermove="moveStop"
-      @lostpointercapture="touch = undefined" @keydown.esc.stop="dismiss" @click.stop="activate(stop.kind)">
-      <span aria-hidden="true">{{ stop.label }}</span>
-    </button>
+      @lostpointercapture="touch = undefined" @keydown.esc.stop="dismiss" @click.stop="activate(stop.key)" />
+    <div v-if="activeStop" class="choices" :style="{ top: activeStop.y + 'px' }"
+      @scroll="delayDismiss" @focusin="delayDismiss" @keydown.esc.stop="dismiss">
+      <div v-for="stop in nearby" :key="stop.key" class="choice" :class="{ bookmark: stop.mark }">
+        <button type="button" @click.stop="activate(stop.key)">
+          {{ stop.label }}<template v-if="nearby.length > 1 && stop.mark"> · #{{ stop.mark.id }}</template>
+        </button>
+        <button v-if="stop.mark" type="button" :aria-label="'Remove bookmark ' + stop.label"
+          @click.stop="dismiss(); emit('removeBookmark', stop.mark)">×</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -412,48 +436,62 @@ function key(e: KeyboardEvent) {
   box-shadow: 0 1px 3px hsl(var(--surface-sunken));
   pointer-events: none;
 }
-.stop span {
-  position: absolute;
-  right: 0;
+.stop:disabled { pointer-events: none; opacity: 1; }
+.stop.bookmark::before {
+  background: hsl(var(--primary-light));
+  transform-origin: right;
+  transition: transform var(--dur-spring) var(--ease-spring);
+}
+@media (hover: hover) {
+  .stop.bookmark:hover::before { transform: scaleX(1.7); }
+}
+.choices {
+  position: fixed;
+  z-index: 3;
+  right: var(--space-2);
+  transform: translateY(-50%);
+  max-height: 46dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+}
+.choice {
+  display: flex;
+  border-radius: var(--radius-m);
+  background: hsl(var(--neutral-light));
+  transform-origin: right;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .choice { animation: unfold var(--dur-spring) var(--ease-spring); }
+}
+@keyframes unfold { from { transform: scale(.2); opacity: 0; } }
+.choice.bookmark { background: hsl(var(--primary-light)); }
+.choice button {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: max-content;
-  height: var(--size-l);
-  margin-right: var(--space-2);
+  min-height: var(--size-l);
+  min-width: var(--size-l);
+  justify-content: center;
+  border: none;
   padding-inline: var(--space-3);
-  border-radius: var(--radius-m);
-  background: var(--mark);
-  box-shadow: var(--popout-shadow);
+  background: transparent;
+  cursor: pointer;
+  color: hsl(var(--surface-sunken));
   font-size: var(--type-meta);
   font-weight: 700;
-  opacity: 0;
-  pointer-events: none;
-  transform-origin: right center;
-  transform: scaleX(.2) scaleY(.1);
-  transition: transform var(--dur-glide) var(--ease-out-soft), opacity var(--dur-snap) var(--ease-out-soft);
 }
-.stop span::before {
+.choice button:first-child::before {
   content: '';
   width: var(--space-4);
   height: var(--space-4);
   background: currentColor;
   mask: url('@/assets/gallery/back.svg') center / contain no-repeat;
 }
-.stop.expanded span {
-  opacity: 1;
-  pointer-events: auto;
-  transform: none;
-  transition: transform var(--dur-spring) var(--ease-spring), opacity var(--dur-snap) var(--ease-out-soft);
-}
-.stop:disabled { pointer-events: none; opacity: 1; }
-.stop.bookmark { --mark: hsl(var(--primary-light)); }
-.stop.bookmark span::before { mask-image: url('./bookmark.svg'); }
-.stop.expanded { z-index: 3; }
-/* Nearby targets open together. Anchor both pills to the same point,
-   independent of sort direction, without moving the ticks themselves. */
-.stop.paired.origin span { bottom: calc(50% + var(--space-1) - var(--offset)); }
-.stop.paired.bookmark span { top: calc(50% + var(--space-1) + var(--offset)); }
+.choice.bookmark button:first-child::before { mask-image: url('./bookmark.svg'); }
 .stop.coincident.bookmark::before { right: var(--rest-length); }
 .rail + .stops .stop { touch-action: none; }
 

@@ -69,6 +69,7 @@ export const liveColumns = computed({
 })
 
 export interface GalleryPosition {
+  board?: string
   id: number
   offset: number
   page: number

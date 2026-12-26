@@ -155,8 +155,8 @@ button.
 ## Kitchen gallery chapters
 
 In dev mode, /kitchen/gallery forwards the query to Posts and enables the
-prototype in memory. Search and viewer returns use the real gallery. Reload,
-or leave Posts and its viewer to turn it off.
+prototype for the tab, including reloads. Search and viewer returns use the real gallery.
+Leave Posts and its viewer to turn it off.
 The desktop outer insets and search column gap are 1.5rem. Vertical notes
 occupy the 1rem nearest the posts. Mobile keeps 1rem on each side across column changes. Only the prototype hides the document scrollbar. Check vertical
 dates on the first tile of an unfiltered gallery and on later boundaries.
@@ -192,7 +192,7 @@ The vertical readout sits on the roomier side of the handle and fades after
 scrolling. Keep day, month, year and clock in fixed tracks. The white return
 tick matches the resting pink length and clears the readout. Score order uses a standalone readout without an archive handle.
 
-Click the left margin or hold for the configured delay to replace the manual
+Click the left margin or hold for the configured delay to add a manual
 mark. The pink pointer preview uses the same slanted stroke as a chapter. Check touch scrolling cancels the
 hold and resizing preserves the fractional position on the left-column post.
 Stagger the initial ticks outward from the grab height in both directions.
@@ -214,10 +214,20 @@ and ID cursors in both directions. Check sparse results, empty dates, a failed
 request, and the white return tick after multiple jumps. The pink bookmark
 and white return tick stay on the edge as the active curve scrolls past.
 Tap to show the date and icon, tap again to jump, or let the pill retract
-after 3.5 seconds. Adjacent stops open both pills. Dragging over a stop
+after 3.5 seconds. Adjacent stops open together in a scrollable stack. Dragging over a stop
 that overlaps the grip must still scrub. Click or hold the existing mark
 in the left margin to clear it.
 Restore by post ID and pixel offset, retaining the stops on failure.
-Both marks belong to the mounted search. Neither is stored as a separate
-activity record. The ordinary gallery position still follows browsing.
+The white return tick lasts for the mounted search. Pink bookmarks use the
+gallery signature (board, terms, filters and combined board selection).
+Signed-in bookmarks live in gallery_bookmarks and are included in account
+exports. POST /tanaka-api/activity/bookmarks reads a search, PUT and DELETE
+change one UUID at a time. Guests use local storage. Private sessions keep
+only temporary marks for the mounted search. Check account changes, reload,
+hover extension and deletion from overlapping pills. Ranked jumps look on
+the saved page and its neighbours before reporting an unavailable post.
+
+For sparse tags such as decantering, average timestamps by vertical distance
+within 35% of a viewport on each side (up to 360px). Only the resting curve
+uses this average. Check immediate reversal and exact post dates in the readout.
 Check score ordering hides the handle and shows score markers instead.

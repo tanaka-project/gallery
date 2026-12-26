@@ -26,6 +26,7 @@ func exportAccount(r *web.Request) *web.Response {
  'memberships', array(select row_to_json(m) from (select album_id,joined_at from album_members where user_id=u.id) m),
  'items', array(select row_to_json(i) from (select album_id,board,post_id,rating from album_items where added_by=u.id or album_id in (select id from albums where user_id=u.id) order by id) i),
  'history', array(select row_to_json(h) from (select kind,payload::json as item,seen_at,visit,source,source_id,pool_title from gallery_activity where user_id=u.id order by id) h),
+ 'galleryBookmarks', array(select row_to_json(b) from (select search_key::json as query,payload as mark,created_at from gallery_bookmarks where user_id=u.id) b),
  'pins', array(select row_to_json(p) from (select payload::json as item,pinned_at from pinned_searches where user_id=u.id) p),
  'webhooks', array(select row_to_json(w) from (select name,album_id,format,enabled,config from webhooks where user_id=u.id) w),
  'devices', array(select row_to_json(d) from (select ip_address,user_agent,last_activity from sessions where user_id=u.id) d)

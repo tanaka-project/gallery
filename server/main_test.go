@@ -183,6 +183,30 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	call(anonymous, "GET", sharedPath, "", http.StatusOK)
 
 	const activityPath = "/tanaka-api/activity"
+	const marksPath = activityPath + "/bookmarks"
+	owner := call(first, "GET", accountPrefix, "", http.StatusOK)["user"].(map[string]any)["id"]
+	other := call(second, "GET", accountPrefix, "", http.StatusOK)["user"].(map[string]any)["id"]
+	markBody := func(user any, tag string, n int) string {
+		query := fmt.Sprintf(`["testbooru.donmai.us",[%q],{},null]`, tag)
+		return fmt.Sprintf(`{"owner":%.0f,"query":%q,"mark":{"key":"11111111-2222-4333-8444-%012d","id":%d,"board":"testbooru.donmai.us","within":0.5,"page":1,"offset":35,"time":1640995200000}}`, user, query, n, n)
+	}
+	checkMarks := func(client *browserClient, method, body string, want int) {
+		t.Helper()
+		if got := call(client, method, marksPath, body, http.StatusOK)["marks"].([]any); len(got) != want {
+			t.Fatalf("%s bookmarks: %v, want %d", method, got, want)
+		}
+	}
+	markA := markBody(owner, "cat", 1)
+	call(anonymous, "POST", marksPath, markA, 419)
+	call(anonymous, "GET", accountPrefix, "", http.StatusOK)
+	call(anonymous, "POST", marksPath, markA, http.StatusUnauthorized)
+	call(first, "PUT", marksPath, markBody(owner, "cat", 0), http.StatusBadRequest)
+	checkMarks(first, "PUT", markA, 1)
+	checkMarks(first, "PUT", markA, 1)
+	checkMarks(first, "PUT", markBody(owner, "cat", 2), 2)
+	checkMarks(first, "POST", markBody(owner, "dog", 1), 0)
+	call(second, "DELETE", marksPath, markA, http.StatusConflict)
+	checkMarks(second, "DELETE", markBody(other, "cat", 1), 0)
 	const search = `{"kind":"search","board":"testbooru.donmai.us","tags":"hair_ribbon -blue_eyes","sort":"score","width":900}`
 	const pin = `{"kind":"search","board":"testbooru.donmai.us","tags":"hair_ribbon -blue_eyes","sort":"score","width":900,"pinned":true}`
 	const unpin = `{"kind":"search","board":"testbooru.donmai.us","tags":"hair_ribbon -blue_eyes","sort":"score","width":900,"pinned":false}`
@@ -207,6 +231,9 @@ func TestBoardAccountsAlbumsAndActivityRoundTrip(t *testing.T) {
 	call(fresh, "GET", accountPrefix, "", http.StatusOK)
 	login, _ := json.Marshal(accountInput{Email: emailA, Password: password})
 	call(fresh, "POST", accountPrefix+"/login", string(login), http.StatusOK)
+	checkMarks(fresh, "POST", markA, 2)
+	checkMarks(fresh, "DELETE", markA, 1)
+	checkMarks(fresh, "POST", markA, 1)
 	boards := listBoards(fresh)
 	last := boards[len(boards)-1]
 	if len(boards) != len(defaultBoards)+1 || last.Key != key || last.Account == nil || last.Account.Username != "example" ||

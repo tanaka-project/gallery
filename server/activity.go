@@ -91,6 +91,9 @@ func registerActivityRoutes(route *routing.Router) {
 	activity.Get("/timeline", timeline)
 	activity.Post("", recordActivity)
 	activity.Put("/pin", pinSearch)
+	activity.Post("/bookmarks", galleryBookmarks)
+	activity.Put("/bookmarks", galleryBookmarks)
+	activity.Delete("/bookmarks", galleryBookmarks)
 	activity.Post("/remove", removeActivity)
 	activity.Post("/undo", undoActivity)
 }

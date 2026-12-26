@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { postBoard } from '@/modules/boards'
+import { useGalleryBookmarks } from './galleryBookmarks'
+import { scrollTime } from './scrollTime'
 import { holdDelay } from '@/modules/controls'
 import type { ArchiveRange } from './archiveRange'
 import ArchiveSpine from './ArchiveSpine.vue'
@@ -7,6 +10,9 @@ import type { GalleryPosition, Tile } from '@/modules/galleryLayout'
 import { chapterColumns } from '@/modules/devMode'
 
 const props = defineProps<{
+  query: string
+  board: string
+  restoreMark: (position: GalleryPosition & { board: string }) => Promise<string | undefined>
   all: Tile[]
   screen: Tile[]
   height: number
@@ -21,9 +27,15 @@ const props = defineProps<{
 }>()
 
 const scrolling = ref(true)
-const bookmark = shallowRef<GalleryPosition & { within: number; time: number }>()
-const origin = shallowRef<GalleryPosition & { time: number }>()
+const origin = shallowRef<GalleryPosition & { time: number; board: string }>()
 const message = ref('')
+const { marks, update, scope } = useGalleryBookmarks(props.query, text => message.value = text)
+watch(scope, () => {
+  origin.value = undefined
+  message.value = ''
+  cancelPress()
+})
+const source = (tile: Tile) => tile.board ?? postBoard(tile.post) ?? props.board
 const line = computed(() => Math.max(0, props.viewport.top + props.header))
 const current = computed(() => {
   let anchor: Tile | undefined
@@ -32,9 +44,14 @@ const current = computed(() => {
   }
   return anchor ?? props.screen[0]
 })
-const marked = computed(() => bookmark.value && props.all.find(t => t.post.id === bookmark.value?.id))
-const markTop = computed(() => marked.value && bookmark.value
-  ? marked.value.top + marked.value.height * bookmark.value.within : undefined)
+const curveTime = computed(() => props.seek ? scrollTime(props.screen, line.value, props.viewport.height) : undefined)
+const visibleMarks = computed(() => {
+  const tiles = new Map(props.screen.map(tile => [source(tile) + ':' + tile.post.id, tile]))
+  return marks.value.flatMap(mark => {
+    const tile = tiles.get(mark.board + ':' + mark.id)
+    return tile ? [{ mark, top: tile.top + tile.height * mark.within }] : []
+  })
+})
 const hoverY = ref<number>()
 const guide = computed(() => hoverY.value === undefined ? undefined : props.viewport.top + hoverY.value)
 let press: { x: number; y: number; timer: number } | undefined
@@ -48,15 +65,13 @@ function markAt(clientY: number) {
   const tile = left.find(t => t.top <= y && y <= t.top + t.height)
     ?? left.find(t => t.top > y) ?? left.at(-1)
   if (!tile) return
-  if (markTop.value !== undefined && Math.abs(y - markTop.value) < 14) {
-    bookmark.value = undefined
-    hoverY.value = undefined
-    return
-  }
-  bookmark.value = {
-    time: +date(tile), id: tile.post.id, page: tile.page, offset: tile.top - props.viewport.top,
+  const existing = visibleMarks.value.find(item => Math.abs(y - item.top) < 14)
+  if (existing) update('DELETE', existing.mark)
+  else update('PUT', {
+    key: crypto.randomUUID(), board: source(tile), time: +date(tile) || null, id: tile.post.id,
+    page: tile.page, offset: tile.top - props.viewport.top,
     within: Math.max(0, Math.min(1, (y - tile.top) / tile.height))
-  }
+  })
   hoverY.value = undefined
 }
 function pressMargin(e: PointerEvent) {
@@ -115,7 +130,7 @@ const flags = computed(() => {
   let last = -Infinity
   for (const tile of props.screen) {
     const previous = props.all[tile.index - 1]
-    if (tile.top - last < 116 || (markTop.value !== undefined && Math.abs(tile.top - markTop.value) < 116)) continue
+    if (tile.top - last < 116 || visibleMarks.value.some(item => Math.abs(tile.top - item.top) < 116)) continue
     const text = label(tile, true)
     if (!text || (previous && text === label(previous, true))) continue
     result.push({ top: tile.top, text, index: tile.index })
@@ -131,21 +146,24 @@ function reveal() {
 }
 watch(line, reveal, { immediate: true })
 onUnmounted(() => clearTimeout(timer))
-function here(): GalleryPosition {
+function here() {
   const tile = current.value
-  return { id: tile.post.id, page: tile.page, offset: tile.top - props.viewport.top }
+  return { board: source(tile), id: tile.post.id, page: tile.page, offset: tile.top - props.viewport.top }
 }
-async function jump(target: string | GalleryPosition, returning = false) {
+async function jump(target: string | (GalleryPosition & { board: string }), returning = false) {
   if (props.busy) return
   const from = { ...here(), time: +date(current.value) }
   message.value = ''
-  const tile = typeof target !== 'string' && props.all.find(t => t.post.id === target.id)
+  const tile = typeof target !== 'string' && props.all.find(t => t.post.id === target.id && source(t) === target.board)
   if (tile && typeof target !== 'string') {
     window.scrollBy({ top: tile.top - props.viewport.top - target.offset, behavior: 'instant' })
-  } else if (props.seek) {
-    message.value = await props.seek(target) ?? ''
-    if (message.value) return
-  } else return
+  } else {
+    const error = typeof target === 'string' ? await props.seek?.(target) : await props.restoreMark(target)
+    if (error) {
+      message.value = error
+      return
+    }
+  }
   origin.value = returning ? undefined : origin.value ?? from
 }
 const ascending = computed(() => props.order === 'id' || props.order === 'id_asc')
@@ -162,15 +180,15 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       @contextmenu.prevent>
       <span v-if="guide !== undefined" class="guide" :style="{ top: guide + 'px' }" />
     </button>
-    <span v-if="markTop !== undefined" class="bookmark" :style="{ top: markTop + 'px' }">
-      <span>Last read!</span>
+    <span v-for="item in visibleMarks" :key="item.mark.key" class="bookmark" :style="{ top: item.top + 'px' }">
+      <span>Bookmark</span>
       <svg viewBox="0 0 42 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
         <path d="M3 21Q8 5 38 6M28 2L39 6 30 14" />
       </svg>
     </span>
     <ArchiveSpine v-if="current" :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
-      :origin="origin?.time" :bookmark="bookmark?.time"
-      @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="bookmark && jump(bookmark)"
+      :origin="origin?.time" :bookmarks="marks" :curve-time="curveTime"
+      @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="jump" @remove-bookmark="update('DELETE', $event)"
       :columns="chapterColumns" :current="+date(current)" :chronological="chronological" :ascending="ascending"
       :busy="busy" :jump="seek ? jump : undefined" />
     <span class="visually-hidden" role="status">{{ busy ? 'Loading archive posts' : '' }}</span>
@@ -247,7 +265,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 }
 .bookmark svg { width: 100%; grid-row: 1; }
 @container (max-width: 39px) {
-  .bookmark span { writing-mode: vertical-rl; white-space: nowrap; font-size: var(--type-label); }
+  .bookmark span { display: none; }
 }
 .stamp {
   position: fixed;

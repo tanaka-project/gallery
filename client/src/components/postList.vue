@@ -280,7 +280,9 @@ watch([layout, () => props.restore], ([next, restore], [previous]) => {
     // A settling count keeps its own anchor.
     anchored = false
   } else if (restore && width.value && grid.value && next.tiles.length) {
-    const tile = tileByKey.value.get(String(restore.id))
+    const tile = restore.board
+      ? tileByKey.value.get(restore.board + ':' + restore.id) ?? tileByKey.value.get(String(restore.id))
+      : tileByKey.value.get(String(restore.id))
     if (tile) window.scrollBy(0, grid.value.getBoundingClientRect().top + tile.top - restore.offset)
     viewport.value = { ...viewport.value, top: -grid.value.getBoundingClientRect().top }
     emit('restored')

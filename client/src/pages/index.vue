@@ -208,7 +208,7 @@ function cursor(postId: number, newerInResults: boolean): PostCursor {
 // leaves both the visible posts and pagination intact.
 async function seekArchive(target: string | GalleryPosition) {
   const source = board.value
-  if (!source || !cursorMode.value || loading.value || seeking.value || error.value) return 'Try again when the grid finishes loading.'
+  if (!source || (!cursorMode.value && typeof target === 'string') || loading.value || seeking.value || error.value) return 'Try again when the grid finishes loading.'
   const ticket = generation
   const query = tags.value
   const options = filters.value
@@ -216,11 +216,31 @@ async function seekArchive(target: string | GalleryPosition) {
   seeking.value = true
   try {
     const byDate = typeof target === 'string'
+    const ratings = query.some(term => /^-?rating:/i.test(term)) ? undefined : options.ratings
+    const allowed = (post: Post) => !ratings || ratings.includes(post.rating)
+    if (!byDate && !cursorMode.value) {
+      // Ranked positions can move a page in either direction since saving.
+      const pages = [target.page, target.page + 1]
+      if (target.page > 1) pages.push(target.page - 1)
+      for (const page of pages) {
+        const batch = await source.searchPosts(query, options, page, pageSize)
+        if (!valid()) return
+        const matches = batch.filter(allowed)
+        if (!matches.some(post => post.id === target.id && (postBoard(post) ?? source.key) === target.board)) continue
+        firstPage = page
+        nextPage = page + 1
+        canLoadEarlier.value = page > 1
+        ended.value = batch.length < pageSize
+        seen = new Set(matches.map(postKey))
+        restore.value = { ...target, page }
+        entries.value = matches.map(post => ({ post, page }))
+        return
+      }
+      return 'That post moved or is no longer in these results.'
+    }
     const terms = byDate ? [...query, 'date:' + (rankedAscending ? '>=' : '<=') + target] : query
     const posts = await source.searchPosts(terms, options, byDate ? 1 : cursor(target.id + (rankedAscending ? -1 : 1), false), pageSize)
     if (!valid()) return
-    const ratings = query.some(term => /^-?rating:/i.test(term)) ? undefined : options.ratings
-    const allowed = (post: Post) => !ratings || ratings.includes(post.rating)
     const compare = (a: Post, b: Post) => rankedAscending ? a.id - b.id : b.id - a.id
     const batch = posts.filter(allowed).sort(compare)
     const anchor = byDate ? batch[0] : batch.find(post => post.id === target.id)
@@ -503,7 +523,8 @@ onDeactivated(sealSearch)
         @earlier="load('earlier')"
       >
         <template v-if="devMode && galleryChapters" #markers="grid">
-          <Chapters v-bind="grid" :key="signature" :order="searchOrder(tags)" :hidden="uiState.isOpen"
+          <Chapters v-bind="grid" :key="signature" :query="signature" :board="board?.key ?? ''"
+            :restore-mark="seekArchive" :order="searchOrder(tags)" :hidden="uiState.isOpen"
             :bounds="archiveRange" :seek="cursorMode ? seekArchive : undefined" :busy="seeking" />
         </template>
       </PostList>

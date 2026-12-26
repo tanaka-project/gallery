@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { useLocalStorage } from '@vueuse/core'
+import { useLocalStorage, useSessionStorage } from '@vueuse/core'
 import type { Router } from 'vue-router'
 import { announce, inField } from '@/modules/shortcuts'
 
@@ -96,5 +96,5 @@ export function installDevMode() {
   }, { capture: true, passive: true })
 }
 
-export const galleryChapters = ref(false)
+export const galleryChapters = useSessionStorage('tanaka-kitchen-chapters', false, { writeDefaults: false })
 export const chapterColumns = ref(false)
