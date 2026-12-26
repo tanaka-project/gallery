@@ -43,7 +43,7 @@ export const studies = [
     ...words('kiss', 'ちゅっ'), ...words('surprised', 'えっ!?'), ...words('angry', 'ムカッ'),
     ...words('pout', 'むぅ'), ...words('smug', 'ドヤッ'), ...words('laughing', 'あはは'), ...words('drunk', 'ふらふら'),
   ]},
-  { title: 'Tanaka says', items: [
+  { title: 'Tanaka says', commentary: true, items: [
     ...words('food', 'mine!', 'hungry...', '!!!'), ...words('cake', 'for me?', 'nom nom'),
     ...words('ahoge', 'antenna!'), ...words('cat_ears', 'nya~', 'meow.'),
     ...words('dog', 'woof!', 'good boy'), ...words('rabbit_ears', 'hop!'), ...words('chibi', 'smol', 'tiny!!'),

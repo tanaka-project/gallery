@@ -64,6 +64,7 @@ type Ink = { motif: Motif; study?: never } | { study: Study; motif?: never }
 type Rule = { tag: string; parts: string[]; forms: Map<number, Ink[]> }
 
 // Weight forms, not phrases. Adding more captions shouldn't crowd out drawings.
+const comments = new Set<Study>()
 const rules = new Map<string, Rule>()
 function register(tag: string, weight: number, ink: Ink) {
   const rule = rules.get(tag) ?? { tag, parts: tag.split(' + '), forms: new Map<number, Ink[]>() }
@@ -76,6 +77,7 @@ for (const motif of rareTags) register(motif, 50, { motif })
 for (const motif of ['tanaka', 'signature'] as const) register(tanakaTag, 50, { motif })
 for (const group of studies) {
   for (const study of group.items) {
+    if (group.commentary) comments.add(study)
     const weight = group.kaomoji ? 10 : !study.text ? 50 : /[ぁ-ヿ田中]/.test(study.text) ? 25 : 15
     register(study.tag, weight, { study })
   }
@@ -149,7 +151,7 @@ export type Drawing = Candidate & { offset: number }
 export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
   occupied: number[], chronological: boolean, source: (tile: Tile) => string,
   favorite: (board: string, id: number) => boolean | undefined, hidden: (post: Tile['post']) => boolean,
-  previous: ReadonlyMap<string, Drawing> = new Map()) {
+  viewportHeight: number, previous: ReadonlyMap<string, Drawing> = new Map()) {
   const candidates: Candidate[] = []
   const retained: Drawing[] = []
   for (const tile of all) {
@@ -160,9 +162,10 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
     const top = tile.top + tile.height / 2
     const liked = !!favorite(board, post.id)
     const saved = previous.get(key)
+    const canDecorate = stats.tagArt && tile.left === 0
     // Paging changes rarity, scores and gaps. Keep the chosen ink and its
     // offset relative to the tile, but honor live favorites and visibility.
-    if (saved && (stats.tagArt || saved.priority <= 2) && liked === (saved.priority === 0) && (!saved.tag ||
+    if (saved && (canDecorate || saved.priority <= 2) && liked === (saved.priority === 0) && (!saved.tag ||
       (!hidden(post) && saved.tag.split(' + ').every(tag => post.tags?.all?.includes(tag))))) {
       retained.push({ ...saved, top })
       continue
@@ -171,7 +174,7 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
     if (liked) add((['heart', 'hearts', 'love'] as const)[seed % 3], 0)
     else if (chronological && index && gapBefore(all, index) > stats.gap) add('gap', 1)
     else if (post.votes?.score > stats.high) add((seed >>> 1) % 2 ? 'star' : 'crown', 2)
-    else if (stats.tagArt) {
+    else if (canDecorate) {
       const options = hidden(post) ? [] : stats.rare[index]
       if (!options.length && seed % 97 === 0) add('swirl', 6)
       for (let i = 0; i < options.length; i++) {
@@ -190,8 +193,27 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
     if (!reserved.has(row)) reserved.set(row, [])
     reserved.get(row)!.push(y)
   }
+  // Only decorative ink competes for this space. A comment gets a longer
+  // pause before the next comment, without suppressing ordinary sketches.
+  const page = Math.max(240, viewportHeight)
+  const decorations = new Map<number, Drawing[]>()
+  function crowded(item: Candidate) {
+    const row = Math.floor(item.top / page)
+    const comment = item.study && comments.has(item.study)
+    const radius = comment ? 4 : 2
+    for (let i = row - radius; i <= row + radius; i++) {
+      for (const other of decorations.get(i) ?? []) {
+        const pages = comment && other.study && comments.has(other.study) ? 4
+          : item.tag === other.tag ? 2 : .8
+        if (Math.abs(other.top - item.top) < page * pages) return true
+      }
+    }
+    return false
+  }
   const placed: Drawing[] = []
   function place(item: Candidate, offset?: number) {
+    const decorative = item.priority > 2
+    if (decorative && crowded(item)) return
     const spacing = (other: Drawing) => item.priority === 0 && other.priority === 0 ? 56 : 180
     const row = band(item.top)
     const rows = [row - 1, row, row + 1]
@@ -199,17 +221,22 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
     if (offset === undefined && nearby.some(other => Math.abs(other.top - item.top) < spacing(other))) return
     const extra = item.study?.text ? 34 : 0
     const blocks = rows.flatMap(n => reserved.get(n) ?? [])
-    const offsets = offset ? [offset, 0, -offset] : [0, 44, -44]
+    const offsets = decorative ? [0] : offset ? [offset, 0, -offset] : [0, 44, -44]
     const shift = offsets.find(delta => {
       const y = item.top + delta
       return y >= 18 + extra && blocks.every(at => y < at - 28 - extra || y > at + 114 + extra) &&
-        nearby.every(other => Math.abs(other.top - y) >= (item.tag && item.tag === other.tag ? 540 : spacing(other)))
+        nearby.every(other => Math.abs(other.top - y) >= spacing(other))
     })
     if (shift === undefined) return
     const drawing = { ...item, top: item.top + shift, offset: shift }
     const target = band(drawing.top)
     if (!bands.has(target)) bands.set(target, [])
     bands.get(target)!.push(drawing)
+    if (decorative) {
+      const row = Math.floor(drawing.top / page)
+      if (!decorations.has(row)) decorations.set(row, [])
+      decorations.get(row)!.push(drawing)
+    }
     placed.push(drawing)
   }
   // Reserve existing positions before any new arrivals, including favorites.

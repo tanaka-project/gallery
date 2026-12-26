@@ -5,11 +5,11 @@ import { studies } from '../src/components/gallery/sketchbookSamples.ts'
 
 function draw(rows, { terms = [], hide = false, favorite = false, occupied = [], id = 1 } = {}) {
   const tiles = Array.from({ length: 40 }, (_, index) => ({
-    index, top: 200 * index, height: 200,
+    index, left: 0, top: 200 * index, height: 200,
     post: { id: id + index, tags: { all: rows[index] ?? [] } }
   }))
   return marginArt(tiles, marginStats(tiles, terms), occupied,
-    false, () => 'danbooru', () => favorite, () => hide).filter(item => item.top < rows.length * 200)
+    false, () => 'danbooru', () => favorite, () => hide, 600).filter(item => item.top < rows.length * 200)
 }
 
 test('a rare pair can include a common search term, but not two searched terms', () => {
@@ -25,9 +25,9 @@ test('rarity breaks ties and a repeated tag leaves room for a different reaction
   assert.equal(draw(rows)[0].tag, 'ghost')
   const near = draw([['fire'], ['fire']])
   assert.equal(near.filter(item => item.tag).length, 1)
-  const far = draw([['fire'], [], [], ['fire']])
+  const far = draw([['fire'], [], [], [], [], [], ['fire']])
   assert.equal(far.filter(item => item.tag).length, 2)
-  const fallback = draw([['fire'], ['fire', 'book'], ['book'], ['book']])
+  const fallback = draw([['fire'], [], [], ['fire', 'book'], ['book'], ['book']])
   assert.equal(fallback.filter(item => item.tag === 'fire').length, 1)
   assert.ok(fallback.some(item => item.tag === 'book'))
   assert.ok(draw(Array(4).fill(['fire'])).every(item => !item.tag))
@@ -48,19 +48,19 @@ test('all sketchbook reactions are reachable and stable for a board and post', (
   }
 })
 
-test('paging preserves a displaced drawing even when its tag becomes common', () => {
-  const tile = (id, top, tags) => ({ top, height: 200, post: { id, tags: { all: tags } } })
+test('paging preserves a centered drawing even when its tag becomes common', () => {
+  const tile = (id, top, tags) => ({ left: 0, top, height: 200, post: { id, tags: { all: tags } } })
   const first = Array.from({ length: 20 }, (_, i) => tile(i, i * 200, i ? [] : ['wings']))
   function layout(rows, previous, hide = false, liked = false) {
     const tiles = rows.map((row, index) => ({ ...row, index }))
-    const placed = marginArt(tiles, marginStats(tiles, []), [120], false,
-      () => 'board', (_, id) => liked && !id, () => hide, previous)
+    const placed = marginArt(tiles, marginStats(tiles, []), [], false,
+      () => 'board', (_, id) => liked && !id, () => hide, 600, previous)
     return new Map(placed.map(item => [item.key, item]))
   }
   const initial = layout(first)
   const saved = initial.get('board:0')
   assert.equal(saved.tag, 'wings')
-  assert.equal(saved.offset, -44)
+  assert.equal(saved.offset, 0)
   const more = [...first, ...Array.from({ length: 10 }, (_, i) => tile(i + 20, 4000 + i * 200, ['wings']))]
   assert.notEqual(layout(more).get(saved.key)?.tag, 'wings')
   const appended = layout(more, initial)
@@ -74,13 +74,42 @@ test('paging preserves a displaced drawing even when its tag becomes common', ()
 
 test('highlights keep favorites and high scores but remove retained tag sketches', () => {
   const tiles = Array.from({ length: 40 }, (_, index) => ({
-    index, top: index * 200, height: 200,
+    index, left: 0, top: index * 200, height: 200,
     post: { id: index, tags: { all: index === 2 ? ['wings'] : [] }, votes: { score: index === 1 ? 100 : 0 } }
   }))
   const drawLevel = (tagArt, previous) => marginArt(tiles, marginStats(tiles, [], tagArt), [],
-    false, () => 'board', (_, id) => id === 0, () => false, previous)
+    false, () => 'board', (_, id) => id === 0, () => false, 600, previous)
   const full = new Map(drawLevel(true).map(item => [item.key, item]))
   assert.equal(full.get('board:2').tag, 'wings')
   const highlights = drawLevel(false, full)
   assert.deepEqual(highlights.map(item => item.priority), [0, 2])
+})
+
+test('tag drawings stay in column one, centered or omitted, including after reflow', () => {
+  const tiles = Array.from({ length: 40 }, (_, index) => ({
+    index, left: index % 2 * 300, top: Math.floor(index / 2) * 400, height: 200,
+    post: { id: index, tags: { all: index === 0 ? ['wings'] : index === 1 ? ['cat_ears', 'sleeping'] : [] } }
+  }))
+  const stats = marginStats(tiles, [])
+  const layout = (occupied, previous) => marginArt(tiles, stats, occupied, false,
+    () => 'board', (_, id) => id === 5, () => false, 800, previous)
+  const initial = new Map(layout([]).map(item => [item.key, item]))
+  assert.equal(initial.get('board:0').top, 100)
+  assert.ok(!initial.has('board:1'))
+  assert.equal(initial.get('board:5').priority, 0)
+  // 56px would clear the chapter at 120px, but would detach the drawing.
+  assert.ok(!layout([120], initial).some(item => item.tag))
+  tiles[0].left = 300
+  tiles[1].left = 0
+  assert.deepEqual(layout([], initial).filter(item => item.tag).map(item => item.tag), ['cat_ears + sleeping'])
+})
+
+test('space decorative notes by viewport height, with longer pauses between comments', () => {
+  const tags = rows => draw(rows).filter(item => item.tag)
+  assert.equal(tags([['wings'], [], ['halo']]).length, 1)
+  assert.equal(tags([['wings'], [], [], ['halo']]).length, 2)
+  const rows = [['dog'], ...Array(10).fill([]), ['chibi']]
+  assert.equal(tags(rows).length, 1)
+  rows.splice(1, 0, [])
+  assert.equal(tags(rows).length, 2)
 })

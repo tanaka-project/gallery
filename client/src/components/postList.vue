@@ -37,6 +37,8 @@ const slots = defineSlots<{
   overlay?: (props: { entry: Tile }) => unknown
   markers?: (props: {
     marginHold?: { x: number; y: number }
+    hoveredPost?: number
+    highlightPost: (index?: number) => void
     all: Tile[]
     screen: Tile[]
     height: number
@@ -1001,6 +1003,11 @@ watch([focusResults, () => layout.value.tiles.length], ([wanted, count]) => {
 // A post's details open beside it when the pointer rests on it or the
 // keyboard focuses it; see modules/postPeek.ts for the timing.
 const peek = usePostPeek()
+const hoveredPost = ref<number>()
+const highlightedPost = ref<number>()
+function highlightPost(index?: number) {
+  highlightedPost.value = index
+}
 const hoverable = window.matchMedia('(hover: hover)')
 function peekTarget(element: HTMLElement, tile: Tile, source: PeekTarget['source']) {
   // The card names the board only where it differs from the grid's own.
@@ -1010,6 +1017,7 @@ function peekTarget(element: HTMLElement, tile: Tile, source: PeekTarget['source
 }
 function pointerPeek(event: PointerEvent, tile: Tile) {
   if (event.pointerType === 'touch' || !hoverable.matches || zoom.value || glide.value) return
+  if (slots.markers && tile.left === 0) hoveredPost.value = tile.index
   peek.want(peekTarget(event.currentTarget as HTMLElement, tile, 'pointer'))
 }
 function focusPeek(event: FocusEvent, tile: Tile) {
@@ -1193,11 +1201,11 @@ function describe(tile: Tile) {
         :revealed="controls.reveal && controls.hold === 'preview' && pressed === tileKey(tile)"
         :held="pressed === tileKey(tile)"
         class="post-tile"
-        :class="{ 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
+        :class="{ 'from-margin': highlightedPost === tile.index, 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
         @focus="focused = tile.index; keyboardFocused($event); focusPeek($event, tile)"
         @blur="peek.release(tileKey(tile), 'focus')"
         @pointerenter="pointerPeek($event, tile)"
-        @pointerleave="peek.release(tileKey(tile), 'pointer')"
+        @pointerleave="hoveredPost = undefined; peek.release(tileKey(tile), 'pointer')"
         @keydown="moveFocus($event, tile)"
       />
       <span :id="`${uid}-${tile.index}`" class="visually-hidden">{{ describe(tile) }}</span>
@@ -1216,7 +1224,7 @@ function describe(tile: Tile) {
         <slot name="overlay" :entry="tile" />
       </div>
     </div>
-    <slot v-if="$slots.markers" name="markers" :margin-hold="marginHold" :all="layout.tiles" :screen="tiles"
+    <slot v-if="$slots.markers" name="markers" :hovered-post="hoveredPost" :highlight-post="highlightPost" :margin-hold="marginHold" :all="layout.tiles" :screen="tiles"
       :height="layout.height" :viewport="viewport" :header="headerHeight()" :moving="Boolean(zoom || glide)" />
     <PostPeek
       :target="peek.target.value"
@@ -1279,7 +1287,7 @@ function describe(tile: Tile) {
   --tile-scale: calc(1 + (var(--tile-lift-scale, 1) - 1) * var(--tile-lift-amount, 0));
 }
 @media (hover: hover) {
-  .post-masonry > .tile-item > :deep(.post-tile:hover) {
+  .post-masonry > .tile-item > :deep(.post-tile:is(:hover, .from-margin)) {
     z-index: 1;
     --tile-rise: calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0));
     --tile-scale: calc(1 + (var(--tile-lift-scale, 1) - 1) * var(--tile-lift-amount, 0));

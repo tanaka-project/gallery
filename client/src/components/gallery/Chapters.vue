@@ -21,6 +21,8 @@ const props = defineProps<{
   query: string
   terms: string[]
   marginHold?: { x: number; y: number }
+  hoveredPost?: number
+  highlightPost: (index?: number) => void
   board: string
   restoreMark: (position: GalleryPosition & { board: string }) => Promise<string | undefined>
   all: Tile[]
@@ -242,10 +244,23 @@ const layoutInk = computed<Map<string, Drawing>>(previous => {
   if (!showHighlights.value) return new Map()
   const occupied = [...allFlags.value, ...allMarks.value].map(item => item.top)
   const placed = marginArt(props.all, stats.value, occupied,
-    chronological.value, source, isFavorite, blurred, previous)
+    chronological.value, source, isFavorite, blurred, available.value, previous)
   return new Map(placed.map(item => [item.key, item]))
 })
-const drawings = computed(() => props.screen.flatMap(tile => layoutInk.value.get(tileKey(tile)) ?? []))
+const drawings = computed(() => props.screen.flatMap(tile => {
+  const drawing = layoutInk.value.get(tileKey(tile))
+  return drawing ? [{ ...drawing, index: tile.index }] : []
+}))
+// The gutter stays a single bookmark target. Hit-test the ink without
+// intercepting clicks or opening a post preview.
+const hoveredSketch = computed(() => {
+  if (hoverY.value === undefined || props.hidden || props.moving || !showTagArt.value) return
+  const y = props.viewport.top + hoverY.value
+  return drawings.value.find(item => item.tag &&
+    Math.abs(item.top - y) <= (item.study?.text ? 44 : 18))?.index
+})
+watch(hoveredSketch, index => props.highlightPost(index))
+onUnmounted(() => props.highlightPost())
 let timer: ReturnType<typeof setTimeout>
 function reveal() {
   scrolling.value = true
@@ -292,6 +307,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
     <TransitionGroup tag="div" class="sketch-layer" name="ink" appear>
       <component v-for="drawing in drawings" :is="drawing.study ? SketchStudy : MarginInk"
         :key="drawing.key + (drawing.tag ?? drawing.motif)" class="note centered decoration"
+        :class="{ linked: drawing.tag && (drawing.index === hoveredPost || drawing.index === hoveredSketch) }"
         :style="{ top: drawing.top + 'px' }" :seed="drawing.seed"
         v-bind="drawing.study ? { item: drawing.study } : { motif: drawing.motif }" />
     </TransitionGroup>
@@ -449,6 +465,10 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 .note {
   position: absolute;
   right: calc(100% + var(--inset));
+}
+@media (hover: hover) {
+  .decoration { transition: opacity var(--dur-snap) var(--ease-out-soft), color var(--dur-snap) var(--ease-out-soft); }
+  .decoration.linked { opacity: 1; color: hsl(var(--neutral-light)); }
 }
 .centered { --alignment: -50%; translate: 0 var(--alignment); }
 /* Keep the arrow at the saved offset, with the ribbon underneath. */
