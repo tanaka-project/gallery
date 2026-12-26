@@ -186,7 +186,9 @@ the way of a finger. Chevrons suggest pulling left. At full zoom, show
 the cancel hint, then enter Release to cancel 56px farther left. Leave
 that state at 40px beyond full zoom. Scale these distances and the zoom
 travel proportionally on displays narrower than 390px. Freeze the date
-while cancelling. Check release makes no board request and leaves the
+while cancelling. Keep the date, cancel hint and release pill mounted so
+their opacity and scale can reverse mid-gesture. Never ease the line position
+or delay the change in release behavior. Check release makes no board request and leaves the
 return stop intact. Pull back right before releasing to resume seeking.
 Within 25 degrees of either axis, only time or only zoom changes. Test an
 L-shaped drag without releasing, slight sideways drift and a diagonal.

@@ -354,16 +354,14 @@ function key(e: KeyboardEvent) {
         </div>
       </div>
       <div class="hairline">
-        <strong>
-          <template v-if="drag?.cancelling">× Release to cancel</template>
-          <template v-else>
-            <svg v-if="!drag || drag.pull < 28" class="tug" width="14" height="14" viewBox="0 0 16 16" fill="none">
-              <path d="M8 3 3 8l5 5M14 3 9 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <SpineDate :value="selected" />
-            <small v-if="drag && drag.pull >= maxPull">← Cancel</small>
-          </template>
+        <strong class="date-pill">
+          <svg class="tug" :class="{ tucked: drag && drag.pull >= 28 }" width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <path d="M8 3 3 8l5 5M14 3 9 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <SpineDate :value="selected" />
         </strong>
+        <strong class="release-pill">× Release to cancel</strong>
+        <small :class="{ offered: drag && !columns && drag.pull >= maxPull && !drag.cancelling }">← Cancel</small>
       </div>
       <SpineReadout v-if="!drag && !loading && !expanded && !closing"
         :visible="scrolling" :date="current" :text="readout" />
@@ -655,7 +653,7 @@ function key(e: KeyboardEvent) {
   box-shadow: 0 1px 2px hsl(var(--surface-sunken) / 75%);
   transition: width var(--settle) var(--ease-spring);
 }
-.tracking .hairline { transition: none; }
+.tracking .hairline { transition: background-color var(--dur-snap) var(--ease-out-soft); }
 .tracking .hairline::after {
   content: '';
   position: absolute;
@@ -685,30 +683,83 @@ function key(e: KeyboardEvent) {
   box-shadow: var(--popout-shadow);
   font-size: var(--type-body);
   opacity: var(--caption);
-  transition: opacity var(--dur-glide) var(--ease-out-soft);
+  transform-origin: right center;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), scale var(--dur-spring) var(--ease-spring),
+    translate var(--dur-glide) var(--ease-out-soft);
 }
-
+.hairline .release-pill, .cancelling .date-pill {
+  opacity: 0;
+  scale: .86;
+  translate: 0 6px;
+  transition-duration: var(--dur-snap);
+}
+.cancelling .date-pill { translate: 0 -6px; }
+.cancelling .release-pill {
+  opacity: var(--caption);
+  scale: 1;
+  translate: 0 0;
+  transition-duration: var(--dur-snap), var(--dur-spring), var(--dur-glide);
+}
+.tug {
+  transition: width var(--dur-glide) var(--ease-out-soft), opacity var(--dur-snap) var(--ease-out-soft);
+}
+.tug.tucked { opacity: 0; width: 0; }
 .hairline small {
   position: absolute;
-  top: calc(100% + var(--space-1));
-  left: 0;
+  top: calc(50% + var(--space-5));
+  right: calc(100% + var(--space-5));
+  white-space: nowrap;
+  font-weight: 700;
+  opacity: 0;
+  scale: .78;
+  translate: 8px -6px;
+  transform-origin: top right;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), scale var(--dur-snap) var(--ease-out-soft),
+    translate var(--dur-snap) var(--ease-out-soft);
   padding: var(--space-1) var(--space-2);
   background: hsl(var(--surface-sunken));
   color: hsl(var(--neutral-light));
   border-radius: var(--radius-s);
 }
+.hairline small.offered {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+  transition-duration: var(--dur-snap), var(--dur-spring), var(--dur-glide);
+  transition-timing-function: var(--ease-out-soft), var(--ease-spring), var(--ease-out-soft);
+}
+.lifted .hairline small {
+  right: clamp(8px, 100% - 2rem, 100vw - 8rem);
+  top: calc(50% - var(--size-l) + var(--space-1));
+}
+.lifted.below .hairline small { top: calc(50% + var(--size-l) + var(--size-l)); }
 .lifted .hairline strong {
+  transform-origin: center;
   right: clamp(8px, 100% - 4rem, 100vw - 9.5rem);
   transform: translateY(calc(-100% - var(--size-l)));
 }
 .lifted.below .hairline strong { transform: translateY(var(--size-l)); }
-.cancelling.lifted .hairline strong { right: clamp(8px, 100% - 6rem, 100vw - 12rem); }
+.cancelling.hairline small.offered {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+  transition-duration: var(--dur-snap), var(--dur-spring), var(--dur-glide);
+  transition-timing-function: var(--ease-out-soft), var(--ease-spring), var(--ease-out-soft);
+}
+.lifted .hairline small {
+  right: clamp(8px, 100% - 2rem, 100vw - 8rem);
+  top: calc(50% - var(--size-l) + var(--space-1));
+}
+.lifted.below .hairline small { top: calc(50% + var(--size-l) + var(--size-l)); }
+.lifted .hairline strong {
+  transform-origin: center; right: clamp(8px, 100% - 6rem, 100vw - 12rem); }
 .cancelling .hairline { background: hsl(var(--neutral-light)); }
-.cancelling .hairline strong, .cancelling .calendar small {
+.hairline .release-pill, .cancelling .calendar small {
   background: hsl(var(--surface-sunken));
   color: hsl(var(--neutral-light));
   outline: 1px solid currentColor;
 }
+.tracking .ticks { transition: opacity var(--dur-glide) var(--ease-out-soft); }
 .cancelling .ticks { opacity: .35; }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.reduce-motion) .tracking .tug,
