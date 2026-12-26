@@ -23,6 +23,7 @@ const props = defineProps<{
   order?: string
   bounds?: ArchiveRange
   busy: boolean
+  complete: boolean
   seek?: (target: string | GalleryPosition) => Promise<string | undefined>
 }>()
 
@@ -44,7 +45,12 @@ const current = computed(() => {
   }
   return anchor ?? props.screen[0]
 })
-const curveTime = computed(() => props.seek ? scrollTime(props.screen, line.value, props.viewport.height) : undefined)
+const showScrubber = computed(() => {
+  const available = props.viewport.height - props.header
+  // A partial window can be short even when the archive spans years.
+  return props.seek && available > 0 && (!props.complete || props.height - available >= available / 2)
+})
+const curveTime = computed(() => showScrubber.value ? scrollTime(props.screen, line.value, props.viewport.height) : undefined)
 const visibleMarks = computed(() => {
   const tiles = new Map(props.screen.map(tile => [source(tile) + ':' + tile.post.id, tile]))
   return marks.value.flatMap(mark => {
@@ -53,6 +59,7 @@ const visibleMarks = computed(() => {
   })
 })
 const hoverY = ref<number>()
+const guideScale = ref(1)
 const guide = computed(() => hoverY.value === undefined ? undefined : props.viewport.top + hoverY.value)
 function nearbyMark(y: number) {
   return visibleMarks.value.filter(item => Math.abs(y - item.top) < 14)
@@ -98,7 +105,11 @@ function releaseMargin(e: PointerEvent) {
 }
 function moveMargin(e: PointerEvent) {
   if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress()
-  if (e.pointerType === 'mouse') hoverY.value = e.clientY
+  if (e.pointerType !== 'mouse') return
+  hoverY.value = e.clientY
+  const margin = e.currentTarget as HTMLElement
+  const across = Math.max(0, Math.min(1, e.offsetX / margin.clientWidth))
+  guideScale.value = .65 + .5 * across
 }
 watch([line, () => props.moving, () => props.hidden, () => props.busy], cancelPress)
 onUnmounted(cancelPress)
@@ -183,8 +194,10 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       @click="!$event.detail && !busy && markAt(header + 1)" @pointerdown="pressMargin" @pointerenter="moveMargin" @pointermove="moveMargin"
       @pointerup="releaseMargin" @pointercancel="cancelPress" @pointerleave="hoverY = undefined; cancelPress()"
       @contextmenu.prevent>
-      <span v-if="removing" class="remove-tip" aria-hidden="true" :style="{ top: removing.top + 'px' }">Remove bookmark</span>
-      <span v-else-if="guide !== undefined" class="guide" :style="{ top: guide + 'px' }" />
+      <Transition name="tip">
+        <span v-if="removing" class="remove-tip" aria-hidden="true" :style="{ top: removing.top + 'px' }">Remove bookmark</span>
+      </Transition>
+      <span v-if="!removing && guide !== undefined" class="guide" :style="{ top: guide + 'px', scale: guideScale + ' 1' }" />
     </button>
     <span v-for="item in visibleMarks" :key="item.mark.key" class="bookmark" :style="{ top: item.top + 'px' }">
       <span>Bookmark</span>
@@ -196,7 +209,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       :origin="origin?.time" :bookmarks="marks" :curve-time="curveTime"
       @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="jump" @remove-bookmark="update('DELETE', $event)"
       :columns="chapterColumns" :current="+date(current)" :chronological="chronological" :ascending="ascending"
-      :busy="busy" :jump="seek ? jump : undefined" />
+      :busy="busy" :jump="showScrubber ? jump : undefined" />
     <span class="visually-hidden" role="status">{{ busy ? 'Loading archive posts' : '' }}</span>
     <button v-if="message" class="button stamp" @click="message = ''">{{ message }} ×</button>
   </div>
@@ -243,7 +256,19 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   box-shadow: var(--popout-shadow);
   z-index: 2;
 }
+.tip-enter-active {
+  transition: opacity var(--dur-snap) var(--ease-out-soft), translate var(--dur-spring) var(--ease-spring);
+}
+.tip-leave-active {
+  transition: opacity var(--dur-snap) var(--ease-out-soft), translate var(--dur-snap) var(--ease-out-soft);
+}
+.tip-enter-from, .tip-leave-to {
+  opacity: 0;
+  translate: calc(-1 * var(--space-2)) 0;
+}
 .guide {
+  pointer-events: none;
+  transform-origin: 12.5% center;
   position: absolute;
   right: 0;
   width: var(--margin);
