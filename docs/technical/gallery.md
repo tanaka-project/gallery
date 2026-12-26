@@ -173,7 +173,9 @@ L-shaped drag without releasing, slight sideways drift and a diagonal.
 Smooth only the angle. At full zoom, 1 px and 0.25 px vertical steps should
 move a visible tick consistently opposite the pointer on every event, with
 no catch-up jump. Check both directions away from archive endpoints.
-The idle handle shows curved tick lengths around a pink centre line.
+The idle handle and expanded ruler share date-keyed ticks and a single
+pink hairline. At overview use quarter boundaries between years. The curve
+controls the visible length of each tick. Keep zoomed ticks through collapse.
 Check that hover and keyboard focus extend the marks and show the current
 date. Keep the invisible touch target full size. The loader fills the curve
 during a jump. Spring the handle on release and slide the scale in horizontally.

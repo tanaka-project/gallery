@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
+import { useWindowSize } from '@vueuse/core'
 
 const props = defineProps<{
   origin?: number
@@ -76,12 +77,24 @@ const returnMark = computed(() => {
   return { top: top + 'dvh', label, gap: gap + 'dvh' }
 })
 
+// Keep the released scale alive through the reverse wave, including
+// subdivisions that don't exist at the default archive zoom.
+const { height: viewportHeight } = useWindowSize()
+const closing = shallowRef<Drag>()
+watch(drag, (next, previous) => {
+  if (next) closing.value = undefined
+  else if (!props.columns) closing.value = previous
+}, { flush: 'sync' })
+
 // The pointer sensitivity and the tick positions share one time scale.
 // Generate only visible calendar boundaries, keeping each tick keyed by date
 // as finer divisions fade into the gaps between the existing ones.
 const ticks = computed(() => {
-  const d = drag.value
-  if (!d) return []
+  const viewport = viewportHeight.value
+  const d = (!props.columns && drag.value) || closing.value || {
+    date: selected.value, pull: 0, viewport, height: viewport / 2,
+    y: overview(selected.value) * viewport / 100
+  }
   const extent = extentAt(d.pull)
   const px = d.height / extent
   // Keep the selected instant at the physical pointer, even beyond the
@@ -95,7 +108,9 @@ const ticks = computed(() => {
   const fade = (space: number, threshold: number) => Math.min(1, Math.max(0, (space - threshold) / threshold))
   const days = dayMs * px > 3
   const months = 28 * dayMs * px > 3
-  let t = Date.UTC(first.getUTCFullYear(), months ? first.getUTCMonth() : 0, days ? first.getUTCDate() : 1)
+  // Quarter boundaries supply the short ticks between years at overview.
+  const step = months ? 1 : 3
+  let t = Date.UTC(first.getUTCFullYear(), Math.floor(first.getUTCMonth() / step) * step, days ? first.getUTCDate() : 1)
   while (t <= upper) {
     const date = new Date(t)
     const year = date.getUTCFullYear()
@@ -107,14 +122,17 @@ const ticks = computed(() => {
     const spacing = dayMs * px * (annual ? 365 : monthly ? 28 : 1)
     const y = d.y + (t - d.date) * px * (props.ascending ? 1 : -1)
     const text = annual ? year : monthly ? monthName.format(date) : day
-    const alpha = annual ? 1 : fade(spacing, 3)
+    const alpha = annual ? 1 : Math.max(monthly && major ? .6 : 0, fade(spacing, 3))
     // Keep sparse reference labels until adjacent dates have room.
     const density = annual ? (year % 5 ? fade(spacing, 17) : 1)
       : Math.max(fade(spacing, 18), major ? fade(spacing, monthly ? 7 : 5) : 0)
     const label = density * fade(Math.abs(t - d.date) * px, 6)
+    const distance = Math.abs(y - d.y)
+    const wave = distance / Math.max(above, below, 1)
+    const curve = (1 + Math.cos(Math.PI * Math.min(1, distance / 36))) / 2
     if (t >= lower) result.push({ t, text, alpha, label, annual, monthly, major,
-      top: y + 'px' })
-    t = days ? t + dayMs : Date.UTC(year, month + (months ? 1 : 12), 1)
+      top: y + 'px', wave, curve })
+    t = days ? t + dayMs : Date.UTC(year, month + step, 1)
   }
   return result
 })
@@ -137,18 +155,6 @@ const strips = computed(() => {
     return { name, rows, visible: Math.min(1, Math.max(0, zoom + 1 - index)), active: Math.round(zoom) === index }
   })
 })
-// The departing ruler retains its last rendered pointer height after drag
-// clears. Re-sample its current ticks, including any revealed by zooming.
-function staggerTicks(el: Element, leaving = false) {
-  if (!(el instanceof HTMLElement) || !el.classList.contains('ruler')) return
-  const y = parseFloat(el.style.getPropertyValue('--position'))
-  const reach = Math.max(y, window.innerHeight - y, 1)
-  for (const tick of el.querySelectorAll<HTMLElement>('.tick')) {
-    const distance = Math.min(1, Math.abs(parseFloat(tick.style.top) - y) / reach)
-    tick.style.setProperty('--wave', String(leaving ? 1 - distance : distance))
-  }
-}
-
 function grab(e: PointerEvent) {
   if (loading.value || drag.value || e.button !== 0) return
   const rail = e.currentTarget as HTMLElement
@@ -215,25 +221,27 @@ function key(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="rail" :class="{ active: drag, loading, tracking: drag && !columns }" :style="{ '--position': position }"
+  <div class="rail" :class="{ active: drag, closing, loading, tracking: drag && !columns }" :style="{ '--position': position }"
     role="slider" tabindex="0" :aria-busy="loading" :aria-disabled="loading" aria-orientation="vertical" aria-label="Archive date"
     :aria-valuemin="start" :aria-valuemax="today" :aria-valuenow="selected" :aria-valuetext="title"
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
     @lostpointercapture="drag = undefined" @pointercancel="drag = undefined" @keydown.stop="key">
     <i class="handle">
-      <span class="preview-date" aria-hidden="true">{{ title }}</span>
       <Loader v-if="loading" size="var(--space-5)" color="hsl(var(--surface-sunken))" />
     </i>
-    <Transition name="spine" @before-enter="staggerTicks" @before-leave="staggerTicks($event, true)">
-      <div v-if="drag && !columns" class="ruler" :style="{ '--position': position }" aria-hidden="true">
-        <div v-for="tick in ticks" :key="tick.t" class="tick"
-          :class="{ annual: tick.annual, monthly: tick.monthly, major: tick.major }"
-          :style="{ top: tick.top, opacity: tick.alpha }">
-          <span :style="{ opacity: tick.label }">{{ tick.text }}</span>
-        </div>
-        <strong class="cursor-date">{{ title }}</strong>
+    <div class="ruler" aria-hidden="true">
+      <Transition name="spine" @after-leave="closing = undefined">
+        <div v-if="drag && !columns" class="shade" />
+      </Transition>
+      <div v-for="tick in ticks" :key="tick.t" class="tick"
+        :class="{ annual: tick.annual, monthly: tick.monthly, major: tick.major }"
+        :style="{ top: tick.top, opacity: tick.alpha, '--curve': tick.curve, '--wave': tick.wave }">
+        <span><span :style="{ opacity: tick.label }">{{ tick.text }}</span></span>
       </div>
-      <div v-else-if="drag" class="calendar" aria-hidden="true">
+      <div class="hairline"><strong>{{ title }}</strong></div>
+    </div>
+    <Transition name="spine">
+      <div v-if="drag && columns" class="calendar" aria-hidden="true">
         <strong>{{ title }}</strong>
         <div class="scales">
           <div v-for="strip in strips" :key="strip.name" class="strip"
@@ -287,52 +295,11 @@ function key(e: KeyboardEvent) {
   touch-action: none;
   filter: drop-shadow(0 1px 1px hsl(var(--surface-sunken) / 75%));
 }
-/* Clip the marks to the edge curve. Keep the centre tick aligned with
-   the pointer as the marks extend. */
-.handle::after {
-  content: '';
-  width: var(--space-4);
-  height: calc(var(--space-6) * 2);
-  mask: url('./archive-notch.svg') center / 100% 100% no-repeat;
-  background:
-    var(--primary-gradient) center / 100% 3px no-repeat,
-    linear-gradient(transparent calc(50% - 1px), hsl(var(--neutral-light) / 82%) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))
-      center / 100% var(--space-2) repeat-y;
-  transition: width var(--settle) var(--ease-spring), height var(--settle) var(--ease-spring),
-    opacity var(--dur-snap) var(--ease-out-soft);
-}
-.preview-date {
-  position: absolute;
-  right: var(--space-7);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-s);
-  white-space: nowrap;
-  font: inherit;
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-  background: hsl(var(--surface-sunken) / 94%);
-  color: var(--ink-tint);
-  box-shadow: var(--popout-shadow);
-  pointer-events: none;
-  opacity: 0;
-  translate: var(--space-3) 0;
-  transition: opacity var(--dur-snap) var(--ease-out-soft), translate var(--settle) var(--ease-spring);
-}
-/* Leave the return arrow clickable when it sits beside the handle. */
-.rail:has(+ .return-mark) .preview-date { right: calc(2 * var(--size-l)); }
-@media (max-width: 1024px) {
-  .handle::after { width: var(--space-3); }
-}
-@media (hover: hover) {
-  .rail:not(.active, .loading) .handle:hover::after { width: var(--size-m); }
-  .rail:not(.active, .loading) .handle:hover .preview-date { opacity: 1; translate: 0; }
-}
-.rail:focus-visible:not(.active, .loading) .handle::after { width: var(--size-m); }
-.rail:focus-visible:not(.active, .loading) .preview-date { opacity: 1; translate: 0; }
-.tracking .handle::after { opacity: 0; }
 .active .handle { cursor: grabbing; }
 .loading .handle { cursor: progress; }
 .rail.loading .handle::after {
+  content: '';
+  mask: url('./archive-notch.svg') center / 100% 100% no-repeat;
   background: var(--primary-gradient);
   width: var(--size-m);
   height: calc(var(--size-l) * 2);
@@ -411,15 +378,14 @@ function key(e: KeyboardEvent) {
   transition: opacity var(--dur-spring) ease-in-out var(--dur-glide);
 }
 .spine-enter-from, .spine-leave-to { opacity: 0; }
-.calendar.spine-enter-active, .spine-enter-active .cursor-date {
+.calendar.spine-enter-active {
   transition: translate var(--settle) var(--ease-spring), opacity var(--dur-glide) var(--ease-out-soft);
 }
-.calendar.spine-leave-active, .spine-leave-active .cursor-date {
+.calendar.spine-leave-active {
   transition: translate var(--dur-spring) ease-in-out var(--dur-glide),
     opacity var(--dur-spring) ease-in-out var(--dur-glide);
 }
-.calendar.spine-enter-from, .calendar.spine-leave-to,
-.spine-enter-from .cursor-date, .spine-leave-to .cursor-date {
+.calendar.spine-enter-from, .calendar.spine-leave-to {
   translate: var(--space-5) 0;
 }
 .ruler {
@@ -430,8 +396,7 @@ function key(e: KeyboardEvent) {
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px var(--space-1) hsl(var(--surface-sunken));
 }
-.ruler::before {
-  content: '';
+.shade {
   position: absolute;
   inset: 0 0 0 auto;
   width: min(94vw, calc(var(--space-7) * 9));
@@ -443,14 +408,41 @@ function key(e: KeyboardEvent) {
     hsl(var(--surface-sunken) / 12%) 85%,
     hsl(var(--surface-sunken) / 0%));
 }
-.spine-enter-active .tick, .spine-leave-active .tick {
-  transition: translate var(--dur-spring) var(--ease-spring)
-    calc(var(--wave, 0) * var(--dur-glide));
+.rail {
+  --peek: var(--space-3);
+  --line-length: var(--space-4);
+  --caption: 0;
 }
-.spine-leave-active .tick { transition-timing-function: ease-in-out; }
-.spine-enter-from .tick, .spine-leave-to .tick {
-  translate: calc(100% + var(--space-3)) 0;
+@media (max-width: 1024px) {
+  .rail { --peek: var(--space-2); --line-length: var(--space-3); }
 }
+@media (hover: hover) {
+  .rail:not(.active, .loading):has(.handle:hover) {
+    --peek: var(--space-5);
+    --line-length: var(--size-m);
+    --caption: 1;
+  }
+}
+.rail:focus-visible:not(.loading, .active) {
+  --peek: var(--space-5);
+  --line-length: var(--size-m);
+  --caption: 1;
+}
+.rail.tracking {
+  --line-length: calc(var(--space-7) * 2);
+  --caption: 1;
+}
+.tracking .tick { --delay: calc(var(--wave) * var(--dur-glide)); }
+.closing .tick {
+  --delay: calc((1 - var(--wave)) * var(--dur-glide));
+  --ease: ease-in-out;
+}
+.tick > span {
+  opacity: 0;
+  transition: opacity var(--dur-glide) var(--ease-out-soft) var(--delay, 0s);
+}
+.tracking .tick > span { opacity: 1; }
+.rail:not(.tracking, .closing) .tick { transition: top var(--settle) var(--ease-spring); }
 .tick {
   position: absolute;
   right: 0;
@@ -462,17 +454,36 @@ function key(e: KeyboardEvent) {
 }
 .tick::after {
   content: '';
-  width: var(--space-2);
+  width: calc(var(--curve) * var(--peek));
   height: 1px;
   background: currentColor;
+  box-shadow: 0 1px 1px hsl(var(--surface-sunken) / 75%);
+  transition: width var(--dur-spring) var(--ease, var(--ease-spring)) var(--delay, 0s);
 }
-.major::after { width: var(--space-4); }
+.tracking .tick::after { width: var(--space-2); }
+.tracking .major::after { width: var(--space-4); }
 .monthly { color: hsl(var(--neutral-light)); font-size: var(--type-meta); }
-.monthly::after { width: var(--space-5); }
-.annual::after { width: var(--space-6); height: 2px; }
-.cursor-date {
+.tracking .monthly::after { width: var(--space-5); }
+.annual::after { height: 2px; }
+.tracking .annual::after { width: var(--space-6); }
+.hairline {
   position: absolute;
   top: var(--position);
+  right: 0;
+  width: var(--line-length);
+  height: 2px;
+  transform: translateY(-50%);
+  background: hsl(var(--primary-light));
+  box-shadow: 0 1px 2px hsl(var(--surface-sunken) / 75%);
+  transition: width var(--settle) var(--ease-spring);
+}
+.rail:not(.tracking) .hairline {
+  transition: width var(--settle) var(--ease-spring), top var(--settle) var(--ease-spring);
+}
+.closing:not(.tracking) .hairline { transition-delay: var(--dur-glide), 0s; }
+.hairline strong {
+  position: absolute;
+  top: 50%;
   right: 100%;
   transform: translateY(-50%);
   white-space: nowrap;
@@ -483,17 +494,10 @@ function key(e: KeyboardEvent) {
   border-radius: var(--radius-s);
   box-shadow: var(--popout-shadow);
   font-size: var(--type-body);
+  opacity: var(--caption);
+  transition: opacity var(--dur-glide) var(--ease-out-soft);
 }
-.cursor-date::after {
-  content: '';
-  position: absolute;
-  top: calc(50% - 1px);
-  left: 100%;
-  width: calc(var(--space-7) * 2);
-  height: 2px;
-  background: hsl(var(--primary-light));
-}
-.ruler .tick { padding-right: var(--space-2); }
+.rail:has(+ .return-mark):not(.active) .hairline strong { margin-right: var(--space-7); }
 .calendar {
   position: absolute;
   top: 50%;
