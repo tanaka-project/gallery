@@ -76,12 +76,11 @@ function register(tag: string, weight: number, ink: Ink, chance = 1) {
 }
 for (const motif of rareTags) register(motif, 50, { motif })
 for (const motif of ['tanaka', 'signature'] as const) register(tanakaTag, 50, { motif })
-const restraint = new Set(['bondage', 'rope', 'leash', 'blindfold'])
 for (const group of studies) {
   for (const study of group.items) {
     if (group.commentary || (group.chance && study.text)) comments.add(study)
     const weight = group.kaomoji ? 10 : !study.text ? 50 : /[ぁ-ヿ田中]/.test(study.text) ? 25 : 15
-    register(study.tag, weight, { study }, restraint.has(study.tag) ? 12 : group.chance)
+    register(study.tag, weight, { study }, group.chance)
   }
 }
 const byFirstTag = new Map<string, Rule[]>()
@@ -197,14 +196,14 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
       const context = visible && stats.context?.(tile, seed)
       if (context) candidates.push({ key, seed, top, priority: 3, ...context })
       const options = visible ? stats.rare[index] : []
-      if (visible && !context && !options.length && seed % 97 === 0) add('swirl', 9)
+      if (visible && !context && !options.length && seed % 97 === 0) add('swirl', 8)
       // One roll per post. Having several related tags never buys extra chances.
       const roll = (Math.imul(seed, 0x27d4eb2d) >>> 0) / 0x100000000
       for (let i = 0; i < options.length; i++) {
         const rule = options[(i + seed) % options.length]
         if (roll >= 1 / rule.chance) continue
         const priority = rule.parts.length > 1 ? 4 : rule.tag === tanakaTag ? 5
-          : restraint.has(rule.tag) ? 8 : rule.chance > 1 ? 7 : 6
+          : rule.chance > 1 ? 7 : 6
         candidates.push({ key, seed, top, priority, count: stats.counts.get(rule)!, tag: rule.tag, ...chooseInk(rule, seed) })
       }
     }

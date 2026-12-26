@@ -168,8 +168,9 @@ test('artist notes need a strong baseline in the same board, artist and category
   assert.ok(!contextual(rows, ['painter'], { hidden: true })?.tag)
 })
 
-test('occasional reactions share one repeatable roll and favor non-restraint motifs', () => {
-  const count = { extras: 0, nsfw: 0, restraint: 0 }
+test('occasional reactions share one repeatable roll with equal odds across NSFW tags', () => {
+  const count = { extras: 0, nsfw: 0 }
+  const mixed = new Set()
   for (let id = 1; id <= 500; id++) {
     const pick = (...tags) => draw([tags], { id })[0]?.tag
     const extra = pick('coffee')
@@ -177,15 +178,17 @@ test('occasional reactions share one repeatable roll and favor non-restraint mot
     assert.equal(!!extra, !!spicy)
     assert.equal(!!extra, !!pick('coffee', 'hickey', 'frog', 'leash'))
     if (extra) count.extras++
-    if (pick('after_sex')) count.nsfw++
-    if (pick('leash')) {
-      count.restraint++
-      assert.equal(pick('leash', 'after_sex'), 'after_sex')
+    const nsfw = !!pick('after_sex')
+    for (const tag of ['bondage', 'rope', 'leash', 'blindfold']) assert.equal(!!pick(tag), nsfw)
+    if (nsfw) {
+      count.nsfw++
+      mixed.add(pick('leash', 'after_sex'))
     }
     assert.equal(pick('coffee', 'wings'), 'wings')
   }
   assert.ok(count.extras > 70 && count.extras < 135)
-  assert.ok(count.nsfw < count.extras && count.restraint < count.nsfw && count.restraint > 15)
+  assert.ok(count.nsfw < count.extras && count.nsfw > 40)
+  assert.deepEqual(mixed, new Set(['leash', 'after_sex']))
 })
 
 test('skip placeholders and exhausted image fallbacks, including already placed sketches', () => {

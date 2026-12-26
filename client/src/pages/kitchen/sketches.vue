@@ -17,8 +17,7 @@ const reactions = [
   { title: 'Character search', items: characterNotes, rule: 'Explicit variations on posts featuring the character you searched for.' },
   { title: 'Artist search', items: artistNotes, rule: 'Unusual characters or series among at least 100 loaded posts by this artist on one board.' },
   ...studies.map(group => ({ ...group, rule: group.chance
-    ? `About 1 in ${group.chance} eligible posts, before spacing checks.` +
-      (group.title === 'NSFW' ? ' Bondage, rope, leash and blindfold appear half as often.' : '')
+    ? `About 1 in ${group.chance} eligible posts, before spacing checks.`
     : '' }))
 ]
 const filter = ref('All')

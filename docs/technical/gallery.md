@@ -252,8 +252,7 @@ tiles from sketch placement and tag statistics, including failed samples
 once the preview fallback also fails. Keep chapter labels and manual marks.
 A deleted post with a working image can still have ink. Check recovery on
 a successful retry. One stable draw per board and post admits Little extras
-and Flirting on 1 in 5 eligible posts, NSFW on 1 in 6 and restraint motifs
-on 1 in 12. Ordinary motifs win over extras and spacing still applies.
+and Flirting on 1 in 5 eligible posts, all NSFW motifs on 1 in 6. Ordinary motifs win over extras and spacing still applies.
 
 In Tag sketches, prefer search-specific
 notes over combinations. Match positive terms against each post’s board
