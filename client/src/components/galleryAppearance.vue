@@ -2,7 +2,7 @@
 import { computed, useId } from 'vue'
 import { useRoute } from 'vue-router'
 import { devMode, galleryChapters } from '@/modules/devMode'
-import { noteLevel, noteLevels, scrubber } from '@/kitchen/galleryAppearance'
+import { noteLevel, noteLevels, notePreview, shownNoteLevel, scrubber } from '@/kitchen/galleryAppearance'
 import { useTimelineMode, timelineHeight, timelineHeightRange, timelineSquare, timelineLayout, narrowTimeline } from '@/modules/timeline'
 import { liveColumns, useGalleryLayout } from '@/modules/galleryLayout'
 import { blurredRatings, revealBlurred } from '@/modules/preferences'
@@ -88,16 +88,16 @@ const revealCaps = computed(() => {
       </div>
       <template v-if="devMode && galleryChapters && route.name === 'posts'">
         <div class="appearance-row">
-          <span :id="`${id}-scrubber`" class="appearance-title">Scrubber</span>
+          <span :id="`${id}-scrubber`" class="appearance-title">Timeline</span>
           <StateSwitch v-model="scrubber" :options="onOff" :labelledby="`${id}-scrubber`" />
         </div>
         <div class="appearance-size">
           <div class="appearance-head">
             <span :id="`${id}-notes`" class="appearance-title">Margin notes</span>
-            <span class="appearance-count" aria-hidden="true">{{ noteLevels[noteLevel] }}</span>
+            <span class="appearance-count" aria-hidden="true">{{ noteLevels[shownNoteLevel] }}</span>
           </div>
-          <RangeSlider v-model="noteLevel" :max="noteLevels.length - 1" dots
-            :labelledby="`${id}-notes`" :value-text="noteLevels[noteLevel]" />
+          <RangeSlider v-model="noteLevel" :max="noteLevels.length - 1" dots drag-preview-only @live="notePreview = $event"
+            :labelledby="`${id}-notes`" :value-text="noteLevels[shownNoteLevel]" />
         </div>
       </template>
     </template>
