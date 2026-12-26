@@ -13,6 +13,7 @@ const props = defineProps<{
   origin?: number
   bookmarks: Bookmark[]
   curveTime?: number
+  scrollRange: number
   chronological: boolean
   columns: boolean
   current: number
@@ -44,13 +45,19 @@ const loading = computed(() => props.busy || !!pending.value)
 const selected = computed(() => drag.value?.date ?? pending.value?.date ?? clamp(Number.isFinite(props.current) ? props.current : range.value.end))
 const curveDate = computed(() => drag.value || pending.value || props.curveTime === undefined
   ? selected.value : clamp(props.curveTime))
+const { height: viewportHeight } = useWindowSize()
+const dayMs = 86400000
+// Limit travel by both the scrollable distance and calendar resolution.
+// Keep the grip usable on very short archives, independent of tick count.
+const railHeight = computed(() => Math.min(viewportHeight.value / 2,
+  Math.max(72, Math.min(props.scrollRange / 8, span.value / dayMs * 7))))
 function overview(time: number) {
   const ratio = (clamp(time) - range.value.start) / span.value
-  return 25 + (props.ascending ? ratio : 1 - ratio) * 50
+  return viewportHeight.value / 2 + (props.ascending ? ratio - .5 : .5 - ratio) * railHeight.value
 }
 const position = computed(() => pending.value?.position ?? (drag.value && !props.columns
   ? drag.value.y + 'px'
-  : overview(curveDate.value) + 'dvh'))
+  : overview(curveDate.value) + 'px'))
 const iso = (value: number) => new Date(value).toISOString().slice(0, 10)
 const singleDay = computed(() => iso(range.value.start) === iso(range.value.end))
 const title = computed(() => new Date(selected.value).toLocaleDateString('en-GB', {
@@ -61,8 +68,6 @@ const title = computed(() => new Date(selected.value).toLocaleDateString('en-GB'
 const reveal = (pull: number, from: number) => Math.min(1, Math.max(0, (pull - from) / 64))
 const depth = (pull: number) => reveal(pull, 16) + reveal(pull, 96)
 const monthName = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' })
-const dayMs = 86400000
-const subdaySteps = [12, 6, 3, 1, .5, .25].map(hours => hours * 3600000)
 function extentAt(pull: number) {
   const width = span.value
   const closest = Math.min(10 * dayMs, Math.max(dayMs, width / 12))
@@ -96,7 +101,7 @@ const stops = computed(() => {
     const time = point.time ?? NaN
     let y = viewportHeight.value / 2
     if (Number.isFinite(time)) {
-      y = overview(time) * viewportHeight.value / 100
+      y = overview(time)
       if (d && !props.columns) {
         y = d.y + (time - d.date) * d.height / extentAt(d.pull) * (props.ascending ? 1 : -1)
         if (y < 0 || y > d.viewport) return []
@@ -157,7 +162,6 @@ function moveStop(e: PointerEvent) {
 
 // Keep the released scale alive through the reverse wave, including
 // subdivisions that don't exist at the default archive zoom.
-const { height: viewportHeight } = useWindowSize()
 const closing = shallowRef<Drag>()
 watch(drag, (next, previous) => {
   if (next) closing.value = undefined
@@ -175,8 +179,8 @@ watch([() => props.bounds, () => !!drag.value || !!closing.value || !!pending.va
 const ticks = computed(() => {
   const viewport = viewportHeight.value
   const d = (!props.columns && drag.value) || closing.value || {
-    date: curveDate.value, pull: 0, viewport, height: viewport / 2,
-    y: overview(curveDate.value) * viewport / 100
+    date: curveDate.value, pull: 0, viewport, height: railHeight.value,
+    y: overview(curveDate.value)
   }
   const extent = extentAt(d.pull)
   const px = d.height / extent
@@ -189,42 +193,36 @@ const ticks = computed(() => {
   const first = new Date(lower)
   const result = []
   const fade = (space: number, threshold: number) => Math.min(1, Math.max(0, (space - threshold) / threshold))
-  // Fill the gap between month and day scales. Smaller subdivisions are
-  // visual guides only, since board searches resolve to a UTC day.
+  // Board searches resolve to a UTC day.
   const dayPixels = dayMs * px
   const days = dayPixels * 15 > 3
-  const tickStep = subdaySteps.findLast(step => step * px > 3) ?? dayMs
   const months = 28 * dayMs * px > 3
   // Quarter boundaries supply the short ticks between years at overview.
   const step = months ? 1 : 3
   let t = Date.UTC(first.getUTCFullYear(), Math.floor(first.getUTCMonth() / step) * step, days ? first.getUTCDate() : 1)
-  if (days) t = Math.ceil(lower / tickStep) * tickStep
   while (t <= upper) {
     const date = new Date(t)
     const year = date.getUTCFullYear()
     const month = date.getUTCMonth()
     const day = date.getUTCDate()
-    const subdivision = subdaySteps.find(step => t % step === 0)
-    const midnight = t % dayMs === 0
-    const annual = midnight && month === 0 && day === 1
-    const monthly = midnight && day === 1
-    const major = monthly ? month % 3 === 0 : midnight && day % 5 === 0 && day <= 25
+    const annual = month === 0 && day === 1
+    const monthly = day === 1
+    const major = monthly ? month % 3 === 0 : day % 5 === 0 && day <= 25
     const spacing = dayMs * px * (annual ? 365 : monthly ? 28 : 1)
     const y = d.y + (t - d.date) * px * (props.ascending ? 1 : -1)
     const text = annual ? year : monthly ? monthName.format(date) : day
     const interval = major && !monthly ? (day === 15 ? 15 : 5) : 1
-    const alpha = !midnight && subdivision ? .6 * fade(subdivision * px, 3)
-      : annual ? 1 : Math.max(monthly && major ? .6 : 0, fade(spacing * interval, 3))
+    const alpha = annual ? 1 : Math.max(monthly && major ? .6 : 0, fade(spacing * interval, 3))
     // Keep sparse reference labels until adjacent dates have room.
     const density = annual ? (year % 5 ? fade(spacing, 17) : 1)
       : Math.max(fade(spacing, 18), major ? fade(spacing, monthly ? 7 : 5) : 0)
-    const label = midnight ? density * fade(Math.abs(t - d.date) * px, 6) : 0
+    const label = density * fade(Math.abs(t - d.date) * px, 6)
     const distance = Math.abs(y - d.y)
     const wave = distance / Math.max(above, below, 1)
     const curve = (1 + Math.cos(Math.PI * Math.min(1, distance / 36))) / 2
     if (t >= lower && alpha > 0) result.push({ t, text, alpha, label, annual, monthly, major,
       top: y + 'px', wave, curve })
-    t = days ? t + tickStep : Date.UTC(year, month + step, 1)
+    t = days ? t + dayMs : Date.UTC(year, month + step, 1)
   }
   return result
 })
@@ -255,7 +253,7 @@ function grab(e: PointerEvent, target = e.currentTarget as HTMLElement) {
   target.setPointerCapture(e.pointerId)
   drag.value = {
     id: e.pointerId, x: e.clientX, y: e.clientY, directionX: 0, directionY: 0,
-    date: selected.value, pull: 0, height: target.clientHeight, viewport: window.innerHeight
+    date: selected.value, pull: 0, height: railHeight.value, viewport: window.innerHeight
   }
 }
 
@@ -316,7 +314,7 @@ function key(e: KeyboardEvent) {
 
 <template>
   <SpineReadout v-if="singleDay || !jump" :visible="scrolling && !expanded" :date="chronological ? current : undefined" :text="readout" />
-  <div v-else ref="rail" class="rail" :class="{ active: drag, closing, loading, tracking: drag && !columns }" :style="{ '--position': position }"
+  <div v-else ref="rail" class="rail" :class="{ active: drag, closing, loading, tracking: drag && !columns }" :style="{ '--position': position, '--rail-height': railHeight + 'px' }"
     role="slider" tabindex="0" :aria-busy="loading" :aria-disabled="loading" aria-orientation="vertical" aria-label="Archive date"
     :aria-valuemin="range.start" :aria-valuemax="range.end" :aria-valuenow="selected" :aria-valuetext="title"
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
@@ -375,8 +373,8 @@ function key(e: KeyboardEvent) {
 .rail {
   --settle: calc(var(--dur-spring) + var(--dur-snap));
   position: fixed;
-  inset: 25dvh 0 auto auto;
-  height: 50dvh;
+  inset: calc(50dvh - var(--rail-height) / 2) 0 auto auto;
+  height: var(--rail-height);
   width: var(--size-l);
   pointer-events: none;
   user-select: none;

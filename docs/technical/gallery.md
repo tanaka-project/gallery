@@ -177,7 +177,10 @@ zoom and resize. Partial results may still need the full archive.
 
 Pulling left continuously zooms the ruler around
 the selected UTC date. Months appear between years, then days between months.
-During capture the ruler spans the viewport. Keep the hairline at pointer
+Center the overview and cap its height at half the viewport. Allow 7px per
+day and, for complete results, 1px per 8px of scroll travel, taking the
+smaller span with a 72px floor. Use the same projection for stops and grip.
+During capture the zoomed ruler can span the viewport. Keep the hairline at pointer
 height even outside the resting rail, moving the ticks beneath it at zoom.
 Within 25 degrees of either axis, only time or only zoom changes. Test an
 L-shaped drag without releasing, slight sideways drift and a diagonal.
@@ -186,8 +189,7 @@ move a visible tick consistently opposite the pointer on every event, with
 no catch-up jump. Check both directions away from archive endpoints.
 The idle handle and expanded ruler share date-keyed ticks and a single
 pink hairline. At overview use quarter boundaries between years.
-Fade in mid-month and five-day ticks before daily ticks. On short spans
-use unlabelled sub-day ticks as guides. Board jumps still resolve to UTC days. The curve
+Fade in mid-month and five-day ticks before daily ticks. Stop at UTC days, the finest board jump. The curve
 controls the visible length of each tick. Keep zoomed ticks through collapse.
 Check that hover and keyboard focus extend the marks and show the current
 date. Keep the invisible touch target full size. The active line pulses during a jump. Scroll updates tick lengths and vertical positions directly.

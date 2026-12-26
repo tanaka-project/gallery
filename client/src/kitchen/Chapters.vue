@@ -45,11 +45,10 @@ const current = computed(() => {
   }
   return anchor ?? props.screen[0]
 })
-const showScrubber = computed(() => {
-  const available = props.viewport.height - props.header
-  // A partial window can be short even when the archive spans years.
-  return props.seek && available > 0 && (!props.complete || props.height - available >= available / 2)
-})
+const available = computed(() => props.viewport.height - props.header)
+// A partial window can be short even when the archive spans years.
+const scrollRange = computed(() => props.complete ? Math.max(0, props.height - available.value) : Infinity)
+const showScrubber = computed(() => props.seek && available.value > 0 && scrollRange.value >= available.value / 2)
 const curveTime = computed(() => showScrubber.value ? scrollTime(props.screen, line.value, props.viewport.height) : undefined)
 const visibleMarks = computed(() => {
   const tiles = new Map(props.screen.map(tile => [source(tile) + ':' + tile.post.id, tile]))
@@ -206,7 +205,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       </svg>
     </span>
     <ArchiveSpine v-if="current" :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
-      :origin="origin?.time" :bookmarks="marks" :curve-time="curveTime"
+      :origin="origin?.time" :bookmarks="marks" :curve-time="curveTime" :scroll-range="scrollRange"
       @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="jump" @remove-bookmark="update('DELETE', $event)"
       :columns="chapterColumns" :current="+date(current)" :chronological="chronological" :ascending="ascending"
       :busy="busy" :jump="showScrubber ? jump : undefined" />
