@@ -325,6 +325,8 @@ html.reduce-motion .options-eye { transition: none; }
   right: 0;
   box-sizing: border-box;
   width: min(20rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - var(--safe-top, 0px) - 7rem);
+  overflow-y: auto;
   padding: 1.1rem;
   border-radius: var(--radius-m);
   background: var(--fill-glass);

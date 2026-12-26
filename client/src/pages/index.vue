@@ -12,6 +12,7 @@ meta:
 
 <script setup lang="ts">
 import { archiveRanges, type ArchiveRange } from '@/kitchen/archiveRange'
+import { scrubber, showBookmarks } from '@/kitchen/galleryAppearance'
 import { devMode, galleryChapters } from '@/modules/devMode'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, defineAsyncComponent, inject, nextTick, onDeactivated, ref, shallowRef, watch } from 'vue'
@@ -174,8 +175,9 @@ watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVer
 }, { immediate: true })
 
 // Run only after a window is displayed, never on every appended page.
-const archiveKey = computed(() => devMode.value && galleryChapters.value && cursorMode.value && entries.value.length
-  && route.name === 'posts' && loadedSignature === signature.value ? signature.value : undefined)
+const chapterGrid = computed(() => devMode.value && galleryChapters.value && route.name === 'posts')
+const archiveKey = computed(() => chapterGrid.value && scrubber.value && cursorMode.value && entries.value.length
+  && loadedSignature === signature.value ? signature.value : undefined)
 watch(archiveKey, async (key, _, onCleanup) => {
   const source = board.value
   if (!key || !source) return
@@ -499,7 +501,8 @@ onDeactivated(sealSearch)
     <aside v-if="!mobile" id="gallery-settings" class="gallery-column" aria-label="Search">
       <SearchPanel column />
     </aside>
-    <div class="gallery-results" :class="{ 'chapter-grid': devMode && galleryChapters && route.name === 'posts' }">
+    <div class="gallery-results" :class="{ 'chapter-grid': chapterGrid && (scrubber || showBookmarks),
+      'chapter-scrubber': chapterGrid && scrubber, 'chapter-bookmarks': chapterGrid && showBookmarks }">
       <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
         Not searched: {{ everywhereFailures.join(', ') }}
       </p>
@@ -508,6 +511,7 @@ onDeactivated(sealSearch)
         v-if="entries.length"
         ref="postList"
         :edge-to-edge="mobile"
+        :margin-bookmarks="chapterGrid && showBookmarks"
         v-model:size="previewSize"
         v-model:square="cropped"
         :entries="entries"
@@ -600,15 +604,15 @@ onDeactivated(sealSearch)
 </template>
 
 <style>
-html:has(.chapter-grid) {
+html:has(.chapter-scrubber) {
   scrollbar-width: none;
   scrollbar-gutter: auto;
 }
-html:has(.chapter-grid)::-webkit-scrollbar { display: none; }
+html:has(.chapter-scrubber)::-webkit-scrollbar { display: none; }
 </style>
 
 <style scoped>
-.chapter-grid :deep(.post-masonry) {
+.chapter-bookmarks :deep(.post-masonry) {
   -webkit-user-select: none;
   user-select: none;
 }

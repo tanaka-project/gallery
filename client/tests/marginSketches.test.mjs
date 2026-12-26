@@ -71,3 +71,16 @@ test('paging preserves a displaced drawing even when its tag becomes common', ()
   assert.equal(layout(first, initial, false, true).get(saved.key).priority, 0)
   assert.equal(layout([], initial).size, 0)
 })
+
+test('highlights keep favorites and high scores but remove retained tag sketches', () => {
+  const tiles = Array.from({ length: 40 }, (_, index) => ({
+    index, top: index * 200, height: 200,
+    post: { id: index, tags: { all: index === 2 ? ['wings'] : [] }, votes: { score: index === 1 ? 100 : 0 } }
+  }))
+  const drawLevel = (tagArt, previous) => marginArt(tiles, marginStats(tiles, [], tagArt), [],
+    false, () => 'board', (_, id) => id === 0, () => false, previous)
+  const full = new Map(drawLevel(true).map(item => [item.key, item]))
+  assert.equal(full.get('board:2').tag, 'wings')
+  const highlights = drawLevel(false, full)
+  assert.deepEqual(highlights.map(item => item.priority), [0, 2])
+})

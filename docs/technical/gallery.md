@@ -157,7 +157,13 @@ button.
 In dev mode, /kitchen/gallery forwards the query to Posts and enables the
 prototype for the tab, including reloads. Search and viewer returns use the real gallery.
 Leave Posts and its viewer to turn it off.
-The desktop outer insets and search column gap are 1.5rem. Center 1rem notes in that gap. Mobile keeps 1rem on each side across column changes. Only the prototype hides the document scrollbar. Check vertical
+The desktop outer insets and search column gap are 1.5rem. Center 1rem notes in that gap. Mobile keeps 1rem on each side across column changes. The Kitchen Posts Appearance popout remembers two browser-local choices.
+Scrubber (on by default) hides the document scrollbar and enables archive
+bounds queries. Turning it off restores native scrolling. Margin notes add
+bookmarks, date or score labels, highlights (favorites, gaps and high scores),
+then tag art and flourishes (default). Off hides bookmark stops too and
+returns the left edge to ordinary tile holds without deleting saved marks.
+With both off, restore the normal grid insets. Check vertical
 dates on the first tile of an unfiltered gallery and on later boundaries.
 Auto uses quarter hours when the first sample spans less than an hour.
 The prototype has no floating menu.

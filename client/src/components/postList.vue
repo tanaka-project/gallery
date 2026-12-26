@@ -20,6 +20,7 @@ import { shownBlurredRatings } from '@/modules/preferences'
 import { usePostPeek, type PeekTarget } from '@/modules/postPeek'
 
 const props = withDefaults(defineProps<{
+  marginBookmarks?: boolean
   edgeToEdge?: boolean
   selecting?: boolean
   removeFromAlbum?: (key: string) => (() => void) | undefined
@@ -1062,7 +1063,7 @@ function startHold(event: TouchEvent) {
   const { clientX: x, clientY: y } = event.touches[0]
   // Let a short tap through to the tile. Only a completed edge hold
   // belongs to the margin, and it shares pinch/scroll cancellation.
-  const margin = slots.markers && screenWidth.value <= 1024 && x < 44
+  const margin = props.marginBookmarks && slots.markers && screenWidth.value <= 1024 && x < 44
   if (!margin && controls.value.hold === 'system menu') return
   hold = {
     x, y,

@@ -105,11 +105,11 @@ export function seedFor(board: string, id: number) {
   return (n ^ (n >>> 16)) >>> 0
 }
 
-export function marginStats(tiles: Tile[], terms: string[]) {
+export function marginStats(tiles: Tile[], terms: string[], tagArt = true) {
   const searched = new Set(terms.map(term => term.toLowerCase().replace(/^[-~]+/, '')))
   // Count each conjunction independently, even if a member is common or searched.
   const counts = new Map<Rule, number>()
-  const matches = tiles.map(({ post }) => {
+  const matches = !tagArt ? [] : tiles.map(({ post }) => {
     const tags = post.tags?.all ?? []
     const found: Rule[] = []
     for (const tag of tags) {
@@ -133,7 +133,7 @@ export function marginStats(tiles: Tile[], terms: string[]) {
   }
   gaps.sort((a, b) => a - b)
   return {
-    rare, counts,
+    rare, counts, tagArt,
     high: scores.length >= 12 ? Math.max(0, scores[Math.ceil(scores.length * .05)]) : Infinity,
     gap: Math.max(86400000, (gaps[Math.floor(gaps.length / 2)] ?? Infinity) * 12)
   }
@@ -162,7 +162,7 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
     const saved = previous.get(key)
     // Paging changes rarity, scores and gaps. Keep the chosen ink and its
     // offset relative to the tile, but honor live favorites and visibility.
-    if (saved && liked === (saved.priority === 0) && (!saved.tag ||
+    if (saved && (stats.tagArt || saved.priority <= 2) && liked === (saved.priority === 0) && (!saved.tag ||
       (!hidden(post) && saved.tag.split(' + ').every(tag => post.tags?.all?.includes(tag))))) {
       retained.push({ ...saved, top })
       continue
@@ -171,7 +171,7 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
     if (liked) add((['heart', 'hearts', 'love'] as const)[seed % 3], 0)
     else if (chronological && index && gapBefore(all, index) > stats.gap) add('gap', 1)
     else if (post.votes?.score > stats.high) add((seed >>> 1) % 2 ? 'star' : 'crown', 2)
-    else {
+    else if (stats.tagArt) {
       const options = hidden(post) ? [] : stats.rare[index]
       if (!options.length && seed % 97 === 0) add('swirl', 6)
       for (let i = 0; i < options.length; i++) {

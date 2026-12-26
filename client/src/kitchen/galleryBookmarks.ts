@@ -1,4 +1,5 @@
 import { computed, shallowRef, watch } from 'vue'
+import { showBookmarks } from './galleryAppearance'
 import { privateSession } from '@/modules/browsing'
 import type { GalleryPosition } from '@/modules/galleryLayout'
 import { tanakaRequest } from '@/modules/tanakaApi'
@@ -54,7 +55,11 @@ export function useGalleryBookmarks(query: string, report: (text: string) => voi
     generation++
     queue = Promise.resolve()
     marks.value = []
-    if (scope.value !== undefined) update('POST')
+    if (showBookmarks.value && scope.value !== undefined) update('POST')
   }, { immediate: true, flush: 'sync' })
+  // Hiding the margin must not clear private marks or cancel pending writes.
+  watch(showBookmarks, enabled => {
+    if (enabled && scope.value !== undefined && scope.value !== 'private') update('POST')
+  })
   return { marks, update, scope }
 }

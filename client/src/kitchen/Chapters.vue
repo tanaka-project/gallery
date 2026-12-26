@@ -15,6 +15,7 @@ import SketchStudy from './SketchStudy.vue'
 import MarginInk from './MarginInk.vue'
 import ArchiveSpine from './ArchiveSpine.vue'
 import type { GalleryPosition, Tile } from '@/modules/galleryLayout'
+import { scrubber, showBookmarks, showDates, showHighlights, showTagArt } from './galleryAppearance'
 import { chapterColumns } from '@/modules/devMode'
 
 const props = defineProps<{
@@ -40,7 +41,15 @@ const props = defineProps<{
 const scrolling = ref(true)
 const origin = shallowRef<GalleryPosition & { time: number; board: string }>()
 const message = ref('')
-const { marks, update, scope } = useGalleryBookmarks(props.query, text => message.value = text)
+const { marks: savedMarks, update, scope } = useGalleryBookmarks(props.query, text => message.value = text)
+const marks = computed(() => showBookmarks.value ? savedMarks.value : [])
+watch(showBookmarks, enabled => {
+  if (enabled) return
+  cancelPress()
+  hoverY.value = undefined
+  erasing.value = undefined
+  pulse.value = undefined
+})
 watch(scope, () => {
   origin.value = undefined
   erasing.value = undefined
@@ -77,6 +86,7 @@ const curveTime = computed(() => showScrubber.value ? scrollTime(props.screen, l
 const tileKey = (tile: Tile) => source(tile) + ':' + tile.post.id
 const screenKeys = computed(() => new Set(props.screen.map(tileKey)))
 const allMarks = computed(() => {
+  if (!marks.value.length) return []
   const tiles = new Map(props.all.map(tile => [tileKey(tile), tile]))
   return marks.value.flatMap(mark => {
     const tile = tiles.get(mark.board + ':' + mark.id)
@@ -136,6 +146,7 @@ watch(() => props.marginHold, point => {
   if (point && !props.hidden && !props.busy && !props.moving) markAt(point.y, point.x, true)
 })
 function markAt(clientY: number, clientX?: number, touch = false) {
+  if (!showBookmarks.value) return
   const y = props.viewport.top + clientY
   const left = props.screen.filter(tile => tile.left === 0)
   const tile = left.find(t => t.top <= y && y <= t.top + t.height)
@@ -210,6 +221,7 @@ function label(tile: Tile, chapter = false) {
 }
 const allFlags = computed(() => {
   const result: { top: number; text: string; index: number; seed: number }[] = []
+  if (!showDates.value) return result
   let last = -Infinity
   for (const tile of props.all) {
     const previous = props.all[tile.index - 1]
@@ -225,9 +237,10 @@ const flags = computed(() => {
   const indices = new Set(props.screen.map(tile => tile.index))
   return allFlags.value.filter(flag => indices.has(flag.index))
 })
-const stats = computed(() => marginStats(props.all, props.terms))
+const stats = computed(() => marginStats(props.all, props.terms, showTagArt.value))
 // Chapters is keyed by query. Keep only the current loaded window's placements.
 const layoutInk = computed<Map<string, Drawing>>(previous => {
+  if (!showHighlights.value) return new Map()
   const occupied = [...allFlags.value, ...allMarks.value].map(item => item.top)
   const placed = marginArt(props.all, stats.value, occupied,
     chronological.value, source, isFavorite, blurred, previous)
@@ -244,7 +257,7 @@ function reveal() {
 const railAwake = ref(false)
 let edgeTimer: ReturnType<typeof setTimeout>
 useEventListener(window, 'pointerdown', e => {
-  if (props.hidden || e.pointerType !== 'touch' || window.innerWidth - e.clientX > 44) return
+  if (!scrubber.value || props.hidden || e.pointerType !== 'touch' || window.innerWidth - e.clientX > 44) return
   railAwake.value = true
   clearTimeout(edgeTimer)
   edgeTimer = setTimeout(() => railAwake.value = false, 1800)
@@ -276,7 +289,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 </script>
 
 <template>
-  <div v-show="!hidden && !moving" class="markers" :class="{ resting: !railAwake && !scrolling && !busy, quiet: !scrolling }" role="presentation">
+  <div v-if="scrubber || showBookmarks" v-show="!hidden && !moving" class="markers" :class="{ resting: !railAwake && !scrolling && !busy, quiet: !scrolling }" role="presentation">
     <TransitionGroup tag="div" class="sketch-layer" name="ink" appear>
       <component v-for="drawing in drawings" :is="drawing.study ? SketchStudy : MarginInk"
         :key="drawing.key + (drawing.tag ?? drawing.motif)" class="note centered decoration"
@@ -289,7 +302,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       <MarginInk v-for="item in visibleMarks" :key="item.mark.key" class="note ribbon" :draw="drawingKey === item.mark.key"
         :style="{ top: item.top + 'px' }" :seed="seedFor(item.mark.key, item.mark.id)" motif="bookmark" />
     </TransitionGroup>
-    <button type="button" class="margin" :class="{ removing, rubbing: erasing && hideCursor }" aria-label="Bookmark this position"
+    <button v-if="showBookmarks" type="button" class="margin" :class="{ removing, rubbing: erasing && hideCursor }" aria-label="Bookmark this position"
       @selectstart.prevent
       @click="!$event.detail && !busy && markAt(header + 1)" @pointerdown="pressMargin" @pointerenter="moveMargin" @pointermove="moveMargin"
       @pointerup="releaseMargin" @pointercancel="cancelPress" @pointerleave="hoverY = undefined; cancelPress()"
@@ -304,7 +317,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       :style="{ left: pulse.x + 'px', top: pulse.y + 'px', '--rise': Math.min(64, Math.max(0, pulse.y - 24)) + 'px' }">
       <b :class="{ inward: pulse.x > 88 }">{{ pulse.removed ? '−' : '+' }}</b>
     </span>
-    <ArchiveSpine v-if="current" :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
+    <ArchiveSpine v-if="scrubber && current" :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
       :origin="returnTime" :bookmarks="marks" :curve-time="curveTime" :scroll-range="scrollRange"
       @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="jump" @remove-bookmark="removeMark"
       :columns="chapterColumns" :current="+date(current)" :chronological="chronological" :ascending="ascending"
