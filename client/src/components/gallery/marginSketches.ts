@@ -1,3 +1,4 @@
+import type { CollectionAxis } from './collectionAxis'
 import { marginContext } from './marginContext.ts'
 import { artistNotes, characterNotes, studies, type Study } from './sketchbookSamples.ts'
 import type { Tile } from '@/modules/galleryLayout'
@@ -163,7 +164,7 @@ export type Drawing = Candidate & { offset: number }
 export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
   occupied: number[], chronological: boolean, source: (tile: Tile) => string,
   favorite: (board: string, id: number) => boolean | undefined, hidden: (post: Tile['post']) => boolean,
-  viewportHeight: number, previous: ReadonlyMap<string, Drawing> = new Map()) {
+  viewportHeight: number, previous: ReadonlyMap<string, Drawing> = new Map(), collection?: CollectionAxis) {
   const candidates: Candidate[] = []
   const retained: Drawing[] = []
   for (const tile of all) {
@@ -178,11 +179,28 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
     const bias = (Math.imul(seed, 0x9e3779b1) >>> 0) / 0x80000000 - 1
     const top = tile.top + tile.height / 2 + Math.round(drift * bias)
     const liked = !!favorite(board, post.id)
+    if (collection?.milestones && !hidden(post)) {
+      const n = collection.number(board, post.id)!
+      const rank = collection.oldest ? n : collection.count - n + 1
+      const older = collection.oldest ? -1 : 1
+      const streak = (field: 'artist' | 'character') => post.tags?.[field]?.some(tag =>
+        [1, 2].every(step => {
+          const prior = all[index + step * older]
+          return prior && source(prior) === board && stats.available[prior.index] && !hidden(prior.post)
+            && prior.post.tags?.[field]?.includes(tag)
+        }))
+      const text = rank === 1 ? 'first love!' : [10, 100, 500, 1000, 5000, 10000].includes(rank) ? rank + '!'
+        : tile.left === 0 && seed % 5 === 0 ? streak('character') ? 'again?' : streak('artist') ? 'a fan huh?' : undefined : undefined
+      if (text) {
+        candidates.push({ key, seed, top, priority: 1, count: 0, study: { tag: 'favorites', text } })
+        continue
+      }
+    }
     const saved = previous.get(key)
     const canDecorate = stats.tagArt && tile.left === 0
     // Paging changes rarity, scores and gaps. Keep the chosen ink and its
     // offset relative to the tile, but honor live favorites and visibility.
-    if (saved && (canDecorate || saved.priority <= 2) && liked === (saved.priority === 0) && (!saved.tag ||
+    if (saved && saved.study?.tag !== 'favorites' && (canDecorate || saved.priority <= 2) && liked === (saved.priority === 0) && (!saved.tag ||
       (!hidden(post) && saved.tag.split(' + ').every(tag => post.tags?.all?.includes(tag))))) {
       retained.push({ ...saved, top })
       continue

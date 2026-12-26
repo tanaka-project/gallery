@@ -953,7 +953,21 @@ function changeColumns(step: number) {
   announce(`${next} per row`)
 }
 
+const sought = ref<string>()
+let clearSought: ReturnType<typeof setTimeout>
+onUnmounted(() => clearTimeout(clearSought))
+
 defineExpose({
+  revealPost(board: string, id: number, offset = headerHeight() + 12) {
+    const tile = layout.value.tiles.find(t => t.post.id === id && entryBoard(t) === board)
+    if (!tile || !enabled || !grid.value?.isConnected) return false
+    clearTimeout(clearSought)
+    rememberedKey.value = sought.value = tileKey(tile)
+    clearSought = setTimeout(() => { sought.value = undefined }, 1300)
+    window.scrollBy({ top: grid.value.getBoundingClientRect().top + tile.top - offset, behavior: 'instant' })
+    measure()
+    return true
+  },
   openFirst(event: MouseEvent) {
     const first = layout.value.tiles[0]
     if (first) void openPost(event, first)
@@ -1208,7 +1222,7 @@ function describe(tile: Tile) {
         :revealed="controls.reveal && controls.hold === 'preview' && pressed === tileKey(tile)"
         :held="pressed === tileKey(tile)"
         class="post-tile"
-        :class="{ 'from-margin': highlightedPost === tile.index, 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
+        :class="{ 'is-sought': sought === tileKey(tile), 'from-margin': highlightedPost === tile.index, 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
         @focus="focused = tile.index; keyboardFocused($event); focusPeek($event, tile)"
         @blur="peek.release(tileKey(tile), 'focus')"
         @picture-available="pictureAvailable(tile, $event)"
@@ -1302,6 +1316,11 @@ function describe(tile: Tile) {
     --tile-shadow: 0 calc(1.4rem * var(--tile-lift-amount, 0)) calc(2.2rem * var(--tile-lift-amount, 0))
       calc(-1rem * var(--tile-lift-amount, 0)) var(--tile-lift-shadow, #0000);
   }
+}
+
+.post-masonry > .tile-item > :deep(.post-tile.is-sought) {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: -2px;
 }
 
 .post-masonry.is-live {

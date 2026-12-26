@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { numberTicks, rankAt, tickActivity, type CollectionAxis } from './collectionAxis'
 import type { Bookmark } from './galleryBookmarks'
 import type { ArchiveRange } from './archiveRange'
 import SpineDate from './SpineDate.vue'
@@ -7,6 +8,7 @@ import SpineReadout from './SpineReadout.vue'
 import { onClickOutside, useWindowSize } from '@vueuse/core'
 
 const props = defineProps<{
+  collection?: CollectionAxis
   readout: string
   scrolling: boolean
   bounds?: ArchiveRange
@@ -56,10 +58,17 @@ const curveDate = computed(() => drag.value || pending.value || props.curveTime 
   ? selected.value : clamp(props.curveTime))
 const { height: viewportHeight } = useWindowSize()
 const dayMs = 86400000
+const numbered = computed(() => props.collection && !props.collection.dates)
+const unit = computed(() => numbered.value ? 1 : dayMs)
+function counter(value: number) {
+  const axis = props.collection
+  if (!axis) return ''
+  return (axis.kind === 'favorites' ? '#' : 'p. ') + rankAt(axis, value) + ' / ' + axis.count
+}
 // Limit travel by both the scrollable distance and calendar resolution.
 // Keep the grip usable on very short archives, independent of tick count.
 const railHeight = computed(() => Math.min(viewportHeight.value / 2,
-  Math.max(72, Math.min(props.scrollRange / 8, span.value / dayMs * 7))))
+  Math.max(72, Math.min(props.scrollRange / 8, span.value / unit.value * 7))))
 function overview(time: number) {
   const ratio = (clamp(time) - range.value.start) / span.value
   return viewportHeight.value / 2 + (props.ascending ? ratio - .5 : .5 - ratio) * railHeight.value
@@ -67,16 +76,16 @@ function overview(time: number) {
 const position = computed(() => pending.value?.position ?? (drag.value
   ? drag.value.y + 'px'
   : overview(curveDate.value) + 'px'))
-const iso = (value: number) => new Date(value).toISOString().slice(0, 10)
+const iso = (value: number) => numbered.value ? String(Math.round(value)) : new Date(value).toISOString().slice(0, 10)
 const singleDay = computed(() => iso(range.value.start) === iso(range.value.end))
 const hasRail = computed(() => props.enabled && !!props.jump && !singleDay.value && Number.isFinite(props.current))
-const title = computed(() => new Date(selected.value).toLocaleDateString('en-GB', {
+const title = computed(() => numbered.value ? counter(selected.value) : new Date(selected.value).toLocaleDateString('en-GB', {
   timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'
 }))
 const monthName = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' })
 function extentAt(pull: number) {
   const width = span.value
-  const closest = Math.min(10 * dayMs, Math.max(dayMs, width / 12))
+  const closest = Math.min(10 * unit.value, Math.max(unit.value, width / 12))
   // Equal horizontal distances multiply the scale by the same factor.
   const progress = Math.max(0, Math.min(1, (pull - 8) / (maxPull - 8)))
   return width * (Math.min(width, closest) / width) ** progress
@@ -89,10 +98,11 @@ const formatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'nume
 const points = computed(() => {
   const list: { key: string; time: number | null; mark?: Bookmark }[] =
     props.bookmarks.map(mark => ({ key: mark.key, mark, time: mark.time }))
+  if (props.collection?.resume && props.jump) list.push({ key: 'resume', time: props.collection.resume })
   if (props.origin !== undefined) list.unshift({ key: 'origin', time: props.origin })
   return list.map(point => ({
-    ...point, label: point.time !== null && Number.isFinite(point.time)
-      ? formatter.format(point.time) : point.mark ? 'Bookmark' : 'Return'
+    ...point, label: point.key === 'resume' ? 'Resume · ' + counter(point.time!) : point.time !== null && Number.isFinite(point.time)
+      ? numbered.value ? counter(point.time) : formatter.format(point.time) : point.mark ? 'Bookmark' : 'Return'
   }))
 })
 const stops = computed(() => {
@@ -135,7 +145,8 @@ function activate(key: string, keyboard = false) {
   const stop = nearby.value.find(item => item.key === key)
   if (stop) {
     dismiss()
-    if (stop.mark) emit('goToBookmark', stop.mark)
+    if (stop.key === 'resume') void props.jump?.(String(stop.time))
+    else if (stop.mark) emit('goToBookmark', stop.mark)
     else emit('returnToOrigin')
   } else {
     expanded.value = key
@@ -196,6 +207,7 @@ const ticks = computed(() => {
   const below = d.viewport - above
   const lower = Math.max(range.value.start, d.date - (props.ascending ? above : below) / px)
   const upper = Math.min(range.value.end, d.date + (props.ascending ? below : above) / px)
+  if (numbered.value) return numberTicks(lower, upper, px, d.date, d.y, viewport)
   const first = new Date(lower)
   const result = []
   const fade = (space: number, threshold: number) => Math.min(1, Math.max(0, (space - threshold) / threshold))
@@ -218,6 +230,9 @@ const ticks = computed(() => {
     const y = d.y + (t - d.date) * px * (props.ascending ? 1 : -1)
     const text = annual ? year : monthly ? monthName.format(date) : day
     const interval = major && !monthly ? (day === 15 ? 15 : 5) : 1
+    const next = days ? t + dayMs : Date.UTC(year, month + step, 1)
+    const dates = props.collection?.dates
+    const strength = dates ? .4 + .6 * Math.min(1, Math.log2(1 + tickActivity(dates, props.ascending, t, next)) / 4) : 1
     const alpha = annual ? 1 : Math.max(monthly && major ? .6 : 0, fade(spacing * interval, 3))
     // Keep sparse reference labels until adjacent dates have room.
     const density = annual ? (year % 5 ? fade(spacing, 17) : 1)
@@ -226,9 +241,9 @@ const ticks = computed(() => {
     const distance = Math.abs(y - d.y)
     const wave = distance / Math.max(above, below, 1)
     const curve = (1 + Math.cos(Math.PI * Math.min(1, distance / 36))) / 2
-    if (t >= lower && alpha > 0) result.push({ t, text, alpha, label, annual, monthly, major,
+    if (t >= lower && alpha > 0) result.push({ t, text, alpha: alpha * strength, label, annual, monthly, major,
       top: y + 'px', wave, curve })
-    t = days ? t + dayMs : Date.UTC(year, month + step, 1)
+    t = next
   }
   return result
 })
@@ -310,17 +325,17 @@ function key(e: KeyboardEvent) {
   if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return
   e.preventDefault()
   const direction = (e.key === 'ArrowDown') === props.ascending ? 1 : -1
-  void props.jump?.(iso(clamp(selected.value + direction * (e.shiftKey ? 1 : 30) * 86400000)))
+  void props.jump?.(iso(clamp(selected.value + direction * (numbered.value ? (e.shiftKey ? 10 : 1) : (e.shiftKey ? 1 : 30) * dayMs))))
 }
 </script>
 
 <template>
-  <SpineReadout v-if="enabled && !hasRail" :visible="scrolling && !expanded" :date="chronological ? current : undefined" :text="readout" />
+  <SpineReadout v-if="enabled && !hasRail" :visible="scrolling && !expanded" :date="chronological && !collection ? current : undefined" :text="readout" />
   <div v-if="hasRail" ref="rail" class="rail archive-rail"
     :class="{ active: drag, closing, loading, tracking: drag, cancelling: drag?.cancelling,
       lifted: drag && (drag.touch || drag.x < 190), below: drag && drag.y < (drag.touch || drag.x < 190 ? 124 : 60) }"
     :style="{ '--position': position, '--rail-height': railHeight + 'px', '--reach': lineLength }"
-    role="slider" tabindex="0" :aria-busy="loading" :aria-disabled="loading" aria-orientation="vertical" aria-label="Archive date"
+    role="slider" tabindex="0" :aria-busy="loading" :aria-disabled="loading" aria-orientation="vertical" :aria-label="numbered ? (collection?.kind === 'favorites' ? 'Favorite number' : 'Pool page') : 'Archive date'"
     :aria-valuemin="range.start" :aria-valuemax="range.end" :aria-valuenow="selected" :aria-valuetext="drag?.cancelling ? 'Release to cancel' : title"
     @pointerdown.stop="grab" @pointermove.stop="move" @pointerup.stop="release"
     @lostpointercapture="drag = undefined" @pointercancel="drag = undefined" @keydown.stop="key">
@@ -341,19 +356,20 @@ function key(e: KeyboardEvent) {
           <svg class="tug" :class="{ tucked: drag && drag.pull >= 28 }" width="14" height="14" viewBox="0 0 16 16" fill="none">
             <path d="M8 3 3 8l5 5M14 3 9 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          <SpineDate :value="selected" />
+          <SpineDate v-if="!numbered" :value="selected" />
+          <span v-if="collection" class="counter">{{ counter(selected) }}</span>
           <small :class="{ offered: drag && drag.pull >= maxPull && !drag.cancelling }">← Cancel</small>
         </strong>
         <strong class="release-pill">× Release to cancel</strong>
       </div>
       <SpineReadout v-if="!drag && !loading && !expanded && !closing"
-        :visible="scrolling" :date="current" :text="readout" />
+        :visible="scrolling" :date="collection ? undefined : current" :text="readout" />
     </div>
   </div>
   <div ref="stopLayer" class="stops" :class="{ open: expanded, standalone: !hasRail }">
     <TransitionGroup name="mark" :css="!drag && !closing" appear>
       <button v-for="stop in stops" :key="stop.key" type="button" class="stop"
-        :class="{ bookmark: stop.mark, coincident: stops[0].key === 'origin' && Math.abs(stop.y - stops[0].y) < 4 }"
+        :class="{ bookmark: stop.mark || stop.key === 'resume', coincident: stops[0].key === 'origin' && Math.abs(stop.y - stops[0].y) < 4 }"
         :aria-expanded="expanded === stop.key" :style="{ top: stop.y + 'px' }"
         :aria-label="(stop.mark ? 'Bookmark ' : 'Return to ') + stop.label"
         :disabled="!!drag || loading" @pointerdown.stop="pressStop" @pointermove="moveStop"
@@ -362,7 +378,7 @@ function key(e: KeyboardEvent) {
     <Transition name="pill">
       <div v-if="activeStop" class="choices" :style="{ top: activeStop.y + 'px' }"
         @scroll="delayDismiss" @focusout="delayDismiss" @keydown.esc.stop="closeChoices">
-        <div v-for="stop in nearby" :key="stop.key" class="choice" :class="{ bookmark: stop.mark }">
+        <div v-for="stop in nearby" :key="stop.key" class="choice" :class="{ bookmark: stop.mark || stop.key === 'resume' }">
           <button type="button" @click.stop="activate(stop.key)">
             {{ stop.label }}<template v-if="nearby.length > 1 && stop.mark"> · #{{ stop.mark.id }}</template>
           </button>
@@ -375,6 +391,7 @@ function key(e: KeyboardEvent) {
 </template>
 
 <style scoped>
+.counter { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rail {
   --settle: calc(var(--dur-spring) + var(--dur-snap));
   position: fixed;

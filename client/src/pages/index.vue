@@ -604,26 +604,7 @@ onDeactivated(sealSearch)
   </section>
 </template>
 
-<style>
-html:has(.chapter-grid .archive-rail) {
-  scrollbar-width: none;
-  scrollbar-gutter: auto;
-}
-html:has(.chapter-grid .archive-rail)::-webkit-scrollbar { display: none; }
-</style>
-
 <style scoped>
-.chapter-bookmarks :deep(.post-masonry) {
-  -webkit-user-select: none;
-  user-select: none;
-}
-.chapter-grid {
-  --margin: var(--space-4);
-}
-@media (max-width: 1024px) {
-  .chapter-grid { padding-inline: var(--margin); }
-}
-
 .earlier-button {
   position: absolute;
   z-index: 1;

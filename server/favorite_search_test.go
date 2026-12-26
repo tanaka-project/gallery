@@ -176,7 +176,11 @@ func TestFavoriteSearch(t *testing.T) {
 	if miku := search(first, url.Values{"tags": {"hatsune_miku"}, "board": {moe}}); !slices.Equal(miku.Boards, []boardCount{{Board: dan, Count: 2}, {Board: moe, Count: 1}}) {
 		t.Errorf("board counts of a tag search: %+v", miku.Boards)
 	}
-	if got := ids(search(first, url.Values{"sort": {"posted"}})); !slices.Equal(got, []string{"konachan:3", "danbooru:1", "danbooru:2", "danbooru:4"}) {
+	posted := search(first, url.Values{"sort": {"posted"}})
+	if len(posted.Items) != 4 || posted.Items[0].TimelineAt == nil || *posted.Items[0].TimelineAt != 1_800_000_000_000 || posted.Items[3].TimelineAt != nil || all.Items[0].TimelineAt == nil {
+		t.Fatalf("timeline must follow sort and preserve missing post dates: %+v", posted.Items)
+	}
+	if got := ids(posted); !slices.Equal(got, []string{"konachan:3", "danbooru:1", "danbooru:2", "danbooru:4"}) {
 		t.Errorf("post date order: %v", got)
 	}
 	if got := ids(search(first, url.Values{"sort": {"oldest"}})); !slices.Equal(got, []string{"danbooru:1", "danbooru:2", "konachan:3", "danbooru:4"}) {

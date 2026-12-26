@@ -42,6 +42,11 @@ const searchKey = computed(() => JSON.stringify(favoriteSearchQuery(search.value
 const items = ref<AlbumItem[]>()
 // The grid starts over at the top when another search's list arrives.
 const itemsKey = ref('')
+const itemsSearch = ref(search.value)
+function acceptSearch() {
+  itemsKey.value = searchKey.value
+  itemsSearch.value = search.value
+}
 const error = ref('')
 // Nothing saved on this device yet, and the server is out of reach.
 const waiting = ref(false)
@@ -63,14 +68,14 @@ async function load() {
   }
   // Show the local mirror immediately while the server search is in flight.
   if (!items.value && !filtered.value && (mirror.favoritesComplete || mirror.favorites.size > 0)) {
-    itemsKey.value = searchKey.value
+    acceptSearch()
     items.value = favoritesList()
   }
   try {
     const result = await searchFavorites(search.value)
     if (current !== generation) return
     onDevice.value = false
-    itemsKey.value = searchKey.value
+    acceptSearch()
     items.value = result.items
     savedResults.value = { scope: favoritesScope, key: searchKey.value, facets: result.facets, boards: result.boards }
     untagged.value = result.waiting
@@ -92,14 +97,14 @@ async function fromDevice(current: number) {
   if (filtered.value) {
     const posts = await storedPosts(list)
     if (current !== generation) return
-    itemsKey.value = searchKey.value
+    acceptSearch()
     items.value = list.filter((item) => {
       const post = posts.get(`${item.board}:${item.postId}`)
       return post && matchesOnDevice(item.board, post, search.value)
     })
     onDevice.value = true
   } else {
-    itemsKey.value = searchKey.value
+    acceptSearch()
     items.value = list
     onDevice.value = false
   }
@@ -168,6 +173,7 @@ useAppearanceControl()
       <AlbumItems
         v-else-if="items"
         :key="itemsKey"
+        :favorites="{ key: itemsKey, search: itemsSearch }"
         :items="items"
         :empty="filtered ? 'Tanaka couldn’t find anything.' : 'Tanaka is still waiting for your first favorite!'"
       >

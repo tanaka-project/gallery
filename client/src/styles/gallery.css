@@ -84,3 +84,21 @@
   border-radius: var(--tile-radius, 0px);
 }
 .select-post:has(:checked) { box-shadow: inset 0 0 0 3px hsl(var(--primary-light)); background: var(--fill-tint); }
+
+html:has(.chapter-grid .archive-rail) {
+  scrollbar-width: none;
+  scrollbar-gutter: auto;
+}
+html:has(.chapter-grid .archive-rail)::-webkit-scrollbar { display: none; }
+.chapter-bookmarks .post-masonry {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.chapter-grid {
+  --margin: var(--space-4);
+}
+@media (max-width: 1024px) {
+  .gallery-results.chapter-grid { padding-inline: var(--margin); }
+  /* Favorites and pool detail already have the page inset. */
+  .page-wide .chapter-grid { margin-inline: calc(var(--margin) - 1.25rem); }
+}

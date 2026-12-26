@@ -1,6 +1,7 @@
 // A small monoline alphabet for English month abbreviations, dates and scores.
 // Each glyph has a 6 × 10 writing area. Repeated digits alternate pen shapes.
 const ink: Record<string, string[]> = {
+  '#': ['M2 1L1 10M5 1L4 10M0 4H6M0 7H6'],
   '0': ['M4 1C0 0 -1 10 2 10S8 0 4 1', 'M3 1C0 2 -1 10 3 10S7 -1 3 1M1 8L5 3'],
   '1': ['M1 4L4 1L3 10', 'M1 3L4 1L3 10M1 10L5 10'],
   '2': ['M1 3Q4 -1 5 2C7 5 2 7 0 10L6 9', 'M0 4C2 -2 9 1 4 6L1 9Q2 8 6 10'],

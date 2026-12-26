@@ -471,7 +471,7 @@ func searchProfileFavorites(r *web.Request) *web.Response {
 		// Favorites without a tag copy have no post date and go last.
 		order = "t.posted_at desc nulls last, f.favorited_at desc nulls last, f.id desc"
 	}
-	result, err := searchItems(r.Context(), favoritesOf(user.ID), q, order)
+	result, err := searchItems(r.Context(), favoritesOf(user.ID), q, order, true)
 	if err != nil {
 		return profileBoardProblem()
 	}
@@ -482,8 +482,16 @@ func searchProfileFavorites(r *web.Request) *web.Response {
 // the tags most common among them by category and the boards they come
 // from. Posts whose tags Tanaka has not read yet cannot match tags or
 // ratings; Waiting counts them, so the page can say the results may grow.
-func searchItems(ctx context.Context, set itemSet, q favoriteQuery, order string) (map[string]any, error) {
-	sql, args := q.matching(set, "f.board, f.post_id")
+func searchItems(ctx context.Context, set itemSet, q favoriteQuery, order string, favorites bool) (map[string]any, error) {
+	columns := "f.board, f.post_id"
+	if favorites {
+		stamp := "f.favorited_at"
+		if q.sort == "posted" {
+			stamp = "t.posted_at"
+		}
+		columns += ", floor(extract(epoch from " + stamp + ") * 1000)::bigint as timeline_at"
+	}
+	sql, args := q.matching(set, columns)
 	items, err := db.Select[albumItem](ctx, sql+" order by "+order, args...)
 	if err != nil {
 		return nil, err
@@ -536,7 +544,7 @@ func searchAlbum(r *web.Request) *web.Response {
 	if err != nil {
 		return problem(http.StatusUnprocessableEntity, err.Error())
 	}
-	result, err := searchItems(r.Context(), albumOf(user.ID, row.ID, row.policy()), q, "f.id")
+	result, err := searchItems(r.Context(), albumOf(user.ID, row.ID, row.policy()), q, "f.id", false)
 	if err != nil {
 		return albumProblem(err)
 	}

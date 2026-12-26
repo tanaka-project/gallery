@@ -8,6 +8,7 @@ import { postBoard } from '@/modules/boards'
 import { useGalleryBookmarks, type Bookmark } from './galleryBookmarks'
 import { scrollTime } from './scrollTime'
 import { holdDelay } from '@/modules/controls'
+import type { CollectionAxis } from './collectionAxis'
 import type { ArchiveRange } from './archiveRange'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import ErasingBookmark from './ErasingBookmark.vue'
@@ -18,6 +19,7 @@ import type { GalleryPosition, Tile } from '@/modules/galleryLayout'
 import { scrubber, showBookmarks, showDates, showHighlights, showTagArt } from './galleryAppearance'
 
 const props = defineProps<{
+  collection?: CollectionAxis
   query: string
   terms: string[]
   marginHold?: { x: number; y: number }
@@ -44,7 +46,16 @@ const scrolling = ref(true)
 const origin = shallowRef<GalleryPosition & { time: number; board: string }>()
 const message = ref('')
 const { marks: savedMarks, update, scope } = useGalleryBookmarks(props.query, text => message.value = text)
-const marks = computed(() => showBookmarks.value ? savedMarks.value : [])
+const marks = computed(() => {
+  if (!showBookmarks.value) return []
+  const axis = props.collection
+  if (!axis) return savedMarks.value
+  return savedMarks.value.flatMap(mark => {
+    const n = axis.number(mark.board, mark.id)
+    if (!n && axis.kind === 'favorites') return []
+    return [{ ...mark, time: n ? axis.dates?.[n - 1] ?? n : mark.time }]
+  })
+})
 watch(showBookmarks, enabled => {
   if (enabled) return
   cancelPress()
@@ -84,7 +95,7 @@ const returnTime = computed(() => {
 // A partial window can be short even when the archive spans years.
 const scrollRange = computed(() => props.complete ? Math.max(0, props.height - available.value) : Infinity)
 const showScrubber = computed(() => scrubber.value && props.seek && available.value > 0 && scrollRange.value >= available.value / 2)
-const curveTime = computed(() => showScrubber.value ? scrollTime(props.screen, line.value, props.viewport.height) : undefined)
+const curveTime = computed(() => showScrubber.value ? scrollTime(props.screen, line.value, props.viewport.height, coordinate) : undefined)
 const tileKey = (tile: Tile) => source(tile) + ':' + tile.post.id
 const screenKeys = computed(() => new Set(props.screen.map(tileKey)))
 const allMarks = computed(() => {
@@ -196,7 +207,13 @@ watch([line, () => props.moving, () => props.hidden, () => props.busy], cancelPr
 onUnmounted(cancelPress)
 const chronological = computed(() => !props.order || ['id', 'id_asc', 'id_desc'].includes(props.order))
 const score = computed(() => ['score', 'score_desc', 'score_asc'].includes(props.order ?? ''))
-const date = (tile: Tile) => new Date(String(tile.post.createdAt ?? ''))
+function coordinate(tile: Tile) {
+  const axis = props.collection
+  if (!axis) return Date.parse(tile.post.createdAt ?? '')
+  const n = axis.number(source(tile), tile.post.id) ?? tile.index + 1
+  return axis.dates?.[n - 1] ?? n
+}
+const date = (tile: Tile) => new Date(coordinate(tile))
 const day = new Intl.DateTimeFormat('en', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
 const month = new Intl.DateTimeFormat('en', { timeZone: 'UTC', month: 'short', year: 'numeric' })
 const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' })
@@ -209,12 +226,18 @@ const scale = computed(() => {
   return hours < 1 ? 'Quarter' : hours < 12 ? 'Hour' : hours < 240 ? 'Day' : hours < 24 * 180 ? 'Month' : 'Year'
 })
 function label(tile: Tile, chapter = false) {
+  const axis = props.collection
+  if (axis && !axis.dates) {
+    const n = coordinate(tile)
+    const prefix = axis.kind === 'favorites' ? '#' : 'p. '
+    return prefix + n + (chapter ? '' : ' / ' + axis.count)
+  }
   const value = tile.post.votes?.score
   if (score.value && Number.isFinite(value)) return chapter ? '★ ' + Math.floor(value / 100) * 100 + '+' : '★ ' + value
   if (!chronological.value) return chapter ? '' : '#' + (tile.index + 1)
   const d = date(tile)
   if (!Number.isFinite(+d)) return ''
-  if (!chapter) return day.format(d) + ' · ' + time.format(d)
+  if (!chapter) return day.format(d) + ' · ' + (axis ? axis.number(source(tile), tile.post.id) + ' / ' + axis.count : time.format(d))
   if (scale.value === 'Year') return String(d.getUTCFullYear())
   if (scale.value === 'Month') return month.format(d)
   if (scale.value === 'Day') return day.format(d)
@@ -227,6 +250,7 @@ const allFlags = computed(() => {
   let last = -Infinity
   let previous = ''
   for (const tile of props.all) {
+    if (props.collection && !props.collection.dates && tile.left !== 0) continue
     const text = label(tile, true)
     const boundary = text && text !== previous
     previous = text
@@ -242,10 +266,11 @@ const flags = computed(() => props.screen.flatMap(tile => flagsByIndex.value.get
 const stats = computed(() => marginStats(props.all, props.terms, showTagArt.value, source, props.failedPictures))
 // Chapters is keyed by query. Keep only the current loaded window's placements.
 const layoutInk = computed<Map<string, Drawing>>(previous => {
-  if (!showHighlights.value) return new Map()
+  if (!showHighlights.value || props.collection?.kind === 'series') return new Map()
   const occupied = [...allFlags.value, ...allMarks.value].map(item => item.top)
   const placed = marginArt(props.all, stats.value, occupied,
-    chronological.value, source, isFavorite, blurred, available.value, previous)
+    !props.collection && chronological.value, source, props.collection?.kind === 'favorites' ? () => false : isFavorite,
+    blurred, available.value, previous, props.collection)
   return new Map(placed.map(item => [item.key, item]))
 })
 const drawings = computed(() => props.screen.flatMap(tile => {
@@ -299,7 +324,14 @@ async function jump(target: string | (GalleryPosition & { board: string }), retu
   }
   origin.value = returning ? undefined : origin.value ?? from
 }
-const ascending = computed(() => props.order === 'id' || props.order === 'id_asc')
+const ascending = computed(() => props.collection?.ascending ?? (props.order === 'id' || props.order === 'id_asc'))
+const axisBounds = computed(() => {
+  const axis = props.collection
+  if (!axis) return props.bounds
+  if (!axis.dates) return { start: 1, end: Math.max(1, axis.count) }
+  const first = axis.dates[0], last = axis.dates[axis.count - 1]
+  return { start: Math.min(first, last), end: Math.max(first, last) }
+})
 </script>
 
 <template>
@@ -332,7 +364,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       :style="{ left: pulse.x + 'px', top: pulse.y + 'px', '--rise': Math.min(64, Math.max(0, pulse.y - 24)) + 'px' }">
       <b :class="{ inward: pulse.x > 88 }">{{ pulse.removed ? '−' : '+' }}</b>
     </span>
-    <ArchiveSpine v-if="current && (scrubber || marks.length || returnTime !== undefined)" :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
+    <ArchiveSpine v-if="current && (scrubber || marks.length || returnTime !== undefined)" :bounds="axisBounds" :collection="collection" :readout="label(current)" :scrolling="scrolling"
       :origin="returnTime" :bookmarks="marks" :curve-time="curveTime" :scroll-range="scrollRange"
       @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="jump" @remove-bookmark="removeMark"
       :enabled="scrubber" :current="+date(current)" :chronological="chronological" :ascending="ascending"

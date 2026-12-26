@@ -154,12 +154,11 @@ button.
 
 ## Gallery timeline and margin notes
 
-Posts uses the timeline and notes directly. Other grids keep their existing
-controls. Posts, Favorites, album detail and the Pools list share 1.5rem
+Posts, Favorites and pool detail share the timeline and notes. Posts, Favorites, album detail and the Pools list share 1.5rem
 desktop outer insets and column gap, independent of Timeline and notes.
 Keep the Pools grid flush with its results column. Center
 1rem notes in that gap. Mobile keeps 1rem on each side across column changes.
-The Posts Appearance popout remembers two browser-local choices.
+The Appearance popout remembers two browser-local choices.
 
 Timeline defaults on. Hide the document scrollbar only while an interactive
 rail is mounted. With Timeline off, offline or otherwise unavailable, retain
@@ -175,7 +174,25 @@ saved marks. With both off, remove the extra mobile insets only. Check vertical
 dates on the first tile of an unfiltered gallery and on later boundaries.
 Auto uses quarter hours when the first sample spans less than an hour.
 
-Only ID cursor searches expose the archive handle. Start with 2005 to today
+Favorites use the entire ordered search response. The private search returns
+`timelineAt` in UTC milliseconds from the active sort (save or upload).
+Imported save times may be estimates. Fall back to one-based ranks when
+any date is missing or the span is under a day. Calendar tick opacity
+reflects the number of items in the interval. Check both directions, gaps,
+filters, offline mirrors and duplicate IDs on different boards. Keep save
+milestones and English artist/character streaks to unfiltered save order.
+Never mark every favorite with a heart.
+
+Pool detail uses one-based positions in post_ids or the original numbered
+board batches. Preserve holes and the old window on unsuccessful jumps.
+Series keep the margin free of decorative sketches. A series tracks the
+last opened viewer post within a tab (sessionStorage by owner, board and
+pool), respecting post recording and Private. Check swiping in the viewer,
+Resume, and hiding bookmarks. Manual marks use the gallery bookmark store
+with distinct four-part collection signatures. Verify jumps across batches,
+earlier loading, the return stop, and Timeline off for both grids.
+
+In Posts, only ID cursor searches expose the archive handle. Start with 2005 to today
 while resolving the first and last post dates for the current search. Reuse
 known ends and fetch only missing ends with the original terms and ratings,
 ID order and limit one. Keep up to 24 ranges for five minutes in the mounted

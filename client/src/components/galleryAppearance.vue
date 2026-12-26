@@ -15,6 +15,8 @@ const { square, columns, range, setColumns, mobile } = useGalleryLayout()
 const id = useId()
 const route = useRoute()
 const timeline = useTimelineMode()
+const levels = computed(() => noteLevels.map((name, i) => i !== 2 ? name
+  : route.name === 'pool' ? '+ Page numbers' : route.name === 'favorites' ? '+ Dates & numbers' : name))
 const shape = computed({
   get: () => timeline.value ? timelineSquare.value : square.value,
   set: (value: boolean) => { (timeline.value ? timelineSquare : square).value = value }
@@ -85,7 +87,7 @@ const revealCaps = computed(() => {
           </template>
         </StateSwitch>
       </div>
-      <template v-if="route.name === 'posts'">
+      <template v-if="route.name === 'posts' || route.name === 'favorites' || route.name === 'pool'">
         <div class="appearance-row">
           <span :id="`${id}-scrubber`" class="appearance-title">Timeline</span>
           <StateSwitch v-model="scrubber" :options="onOff" :labelledby="`${id}-scrubber`" />
@@ -93,10 +95,10 @@ const revealCaps = computed(() => {
         <div class="appearance-size">
           <div class="appearance-head">
             <span :id="`${id}-notes`" class="appearance-title">Margin notes</span>
-            <span class="appearance-count" aria-hidden="true">{{ noteLevels[shownNoteLevel] }}</span>
+            <span class="appearance-count" aria-hidden="true">{{ levels[shownNoteLevel] }}</span>
           </div>
           <RangeSlider v-model="noteLevel" :max="noteLevels.length - 1" dots drag-preview-only @live="notePreview = $event"
-            :labelledby="`${id}-notes`" :value-text="noteLevels[shownNoteLevel]" />
+            :labelledby="`${id}-notes`" :value-text="levels[shownNoteLevel]" />
         </div>
       </template>
     </template>

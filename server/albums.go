@@ -51,6 +51,7 @@ type album struct {
 }
 
 type albumItem struct {
+	TimelineAt     *int64  `json:"timelineAt,omitempty"`
 	Board          string  `json:"board"`
 	PostID         int64   `json:"postId"`
 	AddedBy        *int64  `json:"addedBy,omitempty"`

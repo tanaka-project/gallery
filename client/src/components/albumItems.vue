@@ -1,13 +1,22 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { defineAsyncComponent, computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { albumBoardName, albumItemKey, fetchPosts, type AlbumItem } from '@/modules/albums'
 import { useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
 import { galleryHandoff } from '@/modules/galleryNavigation'
 import type { Post } from '@/modules/safebooru'
 
+import type { FavoriteSearch } from '@/modules/favoriteSearch'
+import { collectionKey, favoriteAxis, rankAt } from './gallery/collectionAxis'
+import { scrubber, showBookmarks } from './gallery/galleryAppearance'
+import { useUiStore } from '@/stores/ui'
+import type PostList from './postList.vue'
+
+const Chapters = defineAsyncComponent(() => import('./gallery/Chapters.vue'))
+const ui = useUiStore()
 const props = defineProps<{
   items: AlbumItem[]
+  favorites?: { key: string; search: FavoriteSearch }
   shareToken?: string
   editing?: boolean
   selected?: Set<string>
@@ -32,10 +41,59 @@ const limit = ref(batch)
 const loading = ref(false)
 const generation = ref(0)
 
-const shown = computed(() => props.items.slice(0, limit.value))
+const start = ref(0)
+const grid = ref<InstanceType<typeof PostList>>()
+const axis = computed(() => {
+  const search = props.favorites?.search
+  return search && favoriteAxis(props.items, search.sort === 'oldest',
+    !search.tags.length && !search.boards.length && !search.ratings && search.sort !== 'posted')
+})
+const shown = computed(() => props.items.slice(start.value, limit.value))
+const seeking = ref(false)
+async function seek(target: string | { board?: string; id: number; offset: number }) {
+  const scale = axis.value
+  if (!scale || loading.value || seeking.value) return
+  const list = props.items
+  const number = typeof target === 'string'
+    ? rankAt(scale, scale.dates ? Date.parse(target) : Number(target))
+    : scale.number(target.board ?? '', target.id)
+  const item = number && list[number - 1]
+  if (!item) return 'Favorite no longer here.'
+  const reveal = () => grid.value?.revealPost(item.board, item.postId, typeof target === 'string' ? undefined : target.offset)
+  if (reveal()) return
+  seeking.value = true
+  try {
+    const from = Math.max(0, Math.min(number - 1 - batch / 2, list.length - batch))
+    const slice = list.slice(from, from + batch)
+    const result = await fetchPosts(slice)
+    if (list !== props.items || route.name !== 'favorites') return
+    if (!result.posts[albumItemKey(item)]) return 'Favorite unavailable.'
+    const next = { ...posts.value }
+    for (const entry of slice) next[albumItemKey(entry)] = result.posts[albumItemKey(entry)] ?? null
+    posts.value = next
+    gone.value = new Set([...gone.value, ...result.gone])
+    start.value = from
+    limit.value = from + batch
+    await nextTick()
+    reveal()
+  } catch {
+    return 'Couldn’t load favorites.'
+  } finally {
+    seeking.value = false
+  }
+}
+function earlier() {
+  if (start.value && settled.value && !seeking.value) start.value = Math.max(0, start.value - batch)
+}
+watch(() => props.items, list => {
+  if (start.value && start.value >= list.length) {
+    start.value = Math.max(0, list.length - batch)
+    limit.value = Math.max(batch, list.length)
+  }
+})
 const entries = computed<GalleryEntry[]>(() => shown.value.flatMap((item) => {
   const post = posts.value[albumItemKey(item)]
-  return post ? [{ post, page: 1, board: item.board }] : []
+  return post ? [{ post, page: 1 + Math.ceil(start.value / batch), board: item.board }] : []
 }))
 const unavailable = computed(() => shown.value.filter((item) => posts.value[albumItemKey(item)] === null && !gone.value.has(albumItemKey(item))))
 const failedBoardSuffix = computed(() => {
@@ -96,7 +154,7 @@ watch([shown, generation], async ([visible], _, onCleanup) => {
 }, { immediate: true })
 
 function more() {
-  if (settled.value && limit.value < props.items.length) limit.value += batch
+  if (!seeking.value && settled.value && limit.value < props.items.length) limit.value += batch
 }
 
 function retry() {
@@ -132,7 +190,7 @@ defineExpose({ choosable })
 </script>
 
 <template>
-  <div class="album-items">
+  <div class="album-items" :class="{ 'chapter-grid': favorites && (scrubber || showBookmarks), 'chapter-bookmarks': favorites && showBookmarks }">
     <div v-if="!items.length" class="empty-state">
       <Icon name="page-posts" thickness="1.5" />
       <h2>{{ empty ?? 'This album is empty' }}</h2>
@@ -151,8 +209,10 @@ defineExpose({ choosable })
     <p v-if="removed.length && !loading && !editing" class="notice" role="status">
       {{ removed.length === 1 ? 'One post is' : `${removed.length} posts are` }} no longer available on {{ removed.length === 1 ? 'its board' : 'their boards' }}.
     </p>
+    <button v-if="start" type="button" class="button button-m previous" :disabled="loading || seeking" @click="earlier">Load earlier favorites</button>
     <PostList
-      v-if="entries.length"
+      v-if="entries.length" ref="grid" :start="!start" @earlier="earlier"
+      :margin-bookmarks="!!favorites && showBookmarks"
       v-model:size="size"
       v-model:square="square"
       :entries="entries"
@@ -163,6 +223,11 @@ defineExpose({ choosable })
       :remove-from-album="canSelect && !busy && !editing ? albumRemoval : undefined"
       @more="more"
     >
+      <template v-if="favorites && axis && (scrubber || showBookmarks)" #markers="layout">
+        <Chapters v-bind="layout" :query="collectionKey('favorites', favorites.key)" :terms="favorites.search.tags" board=""
+          :collection="axis" :hidden="ui.isOpen" :busy="loading || seeking" :restore-mark="seek" :seek="seek"
+          :complete="!start && settled && limit >= items.length" />
+      </template>
       <template v-if="editing" #overlay="{ entry }">
         <label v-if="selectable(keyOf(entry))" class="check select-post">
           <input type="checkbox" :disabled="busy" :checked="selected?.has(keyOf(entry))"
@@ -186,6 +251,7 @@ defineExpose({ choosable })
 </template>
 
 <style scoped>
+.previous { justify-self: center; }
 .album-items {
   display: grid;
   gap: var(--space-4);

@@ -83,6 +83,7 @@ export interface AlbumBoardInfo {
 }
 
 export interface AlbumItem {
+  timelineAt?: number
   board: string
   postId: number
   addedBy?: number | null
