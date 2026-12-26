@@ -506,7 +506,7 @@ function key(e: KeyboardEvent) {
 }
 .choice {
   display: flex;
-  border-radius: var(--radius-m);
+  border-radius: 999px;
   background: hsl(var(--mark));
   transform-origin: right;
 }
@@ -679,7 +679,7 @@ function key(e: KeyboardEvent) {
   color: hsl(var(--surface-sunken));
   text-shadow: none;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-s);
+  border-radius: 999px;
   box-shadow: var(--popout-shadow);
   font-size: var(--type-body);
   opacity: var(--caption);
@@ -719,7 +719,7 @@ function key(e: KeyboardEvent) {
   padding: var(--space-1) var(--space-2);
   background: hsl(var(--surface-sunken));
   color: hsl(var(--neutral-light));
-  border-radius: var(--radius-s);
+  border-radius: 999px;
 }
 .hairline small.offered {
   opacity: 1;
