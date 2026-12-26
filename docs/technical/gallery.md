@@ -220,7 +220,10 @@ favoriting and after viewer return, narrow gutters, and reduced motion.
 On touch, fade only decorative sketches, ruler ticks and stops after idle.
 Keep dates, bookmark arrows with their ribbons, and an 8px coral hairline.
 Scroll or touch either edge to restore the full controls. On desktop keep
-the native arrow and extend a mint pencil nib past its hotspot. Over a ribbon,
+the native arrow and extend a rounded, unoutlined mint nib past its hotspot.
+On desktop draw only a newly saved arrow, ribbon and hatching in sequence.
+Touch edits instead pulse at the contact point, expanding through fade-out
+with a plus or minus diagonally above the finger. Check reduced motion. Over a ribbon,
 show the pointer and animate the removal tooltip in and out. Suppress text selection on
 the prototype masonry and check long presses on iOS.
 Click the left margin or hold for the configured delay to add a manual

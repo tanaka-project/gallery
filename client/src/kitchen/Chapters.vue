@@ -89,9 +89,18 @@ function cancelPress() {
   press = undefined
 }
 const pulse = shallowRef<{ id: number; x: number; y: number; removed: boolean }>()
+const drawingKey = ref<string>()
 let sequence = 0
 let pulseTimer: ReturnType<typeof setTimeout>
-function confirmMark(x: number, y: number, removed: boolean) {
+function confirmMark(x: number, y: number, removed: boolean, touch: boolean, key?: string) {
+  if (!touch) {
+    drawingKey.value = key
+    clearTimeout(pulseTimer)
+    pulse.value = undefined
+    pulseTimer = setTimeout(() => drawingKey.value = undefined, 800)
+    return
+  }
+  drawingKey.value = undefined
   reveal()
   pulse.value = { id: ++sequence, x, y, removed }
   clearTimeout(pulseTimer)
@@ -102,22 +111,24 @@ function removeMark(mark: Bookmark, event: MouseEvent) {
   const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
   const x = event.clientX || box.left + box.width / 2
   const y = event.clientY || box.top + box.height / 2
-  update('DELETE', mark, () => confirmMark(x, y, true))
+  const touch = 'pointerType' in event ? event.pointerType === 'touch' : matchMedia('(hover: none)').matches
+  update('DELETE', mark, () => confirmMark(x, y, true, touch))
 }
 watch(() => props.marginHold, point => {
-  if (point && !props.hidden && !props.busy && !props.moving) markAt(point.y, point.x)
+  if (point && !props.hidden && !props.busy && !props.moving) markAt(point.y, point.x, true)
 })
-function markAt(clientY: number, clientX = 0) {
+function markAt(clientY: number, clientX = 0, touch = false) {
   const y = props.viewport.top + clientY
   const left = props.screen.filter(tile => tile.left === 0)
   const tile = left.find(t => t.top <= y && y <= t.top + t.height)
     ?? left.find(t => t.top > y) ?? left.at(-1)
   if (!tile) return
   const existing = nearbyMark(y)
-  const saved = () => confirmMark(clientX, clientY, !!existing)
+  const key = existing ? undefined : crypto.randomUUID()
+  const saved = () => confirmMark(clientX, clientY, !!existing, touch, key)
   if (existing) update('DELETE', existing.mark, saved)
-  else update('PUT', {
-    key: crypto.randomUUID(), board: source(tile), time: +date(tile) || null, id: tile.post.id,
+  else if (key) update('PUT', {
+    key, board: source(tile), time: +date(tile) || null, id: tile.post.id,
     page: tile.page, offset: tile.top - props.viewport.top,
     within: Math.max(0, Math.min(1, (y - tile.top) / tile.height))
   }, saved)
@@ -131,7 +142,7 @@ function pressMargin(e: PointerEvent) {
     return
   }
   const timer = window.setTimeout(() => {
-    markAt(y, x)
+    markAt(y, x, true)
     press = undefined
   }, holdDelay.value)
   press = { x, y, timer }
@@ -247,13 +258,13 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       </Transition>
       <svg v-if="pencil && !removing" class="nib" viewBox="0 0 12 14" preserveAspectRatio="none" aria-hidden="true"
         :style="{ left: pencil.x + 'px', top: pencil.y + 'px' }">
-        <path d="M1 3Q1 1 3 2L11 9Q6 10 2 13Z" />
+        <path d="M.6 5C.2 1 3.2 .1 6 1.8Q10 4 11.6 8Q12 10 9 10.4Q6 11 4 13Q1 15 .6 5Z" />
       </svg>
     </button>
-    <MarginInk v-for="item in visibleMarks" :key="item.mark.key" class="note ribbon"
+    <MarginInk v-for="item in visibleMarks" :key="item.mark.key" class="note ribbon" :draw="drawingKey === item.mark.key"
       :style="{ top: item.top + 'px' }" :seed="seedFor(item.mark.key, item.mark.id)" motif="bookmark" />
     <span v-if="pulse" :key="pulse.id" class="mark-pulse" aria-hidden="true"
-      :style="{ left: pulse.x + 'px', top: pulse.y + 'px' }">
+      :style="{ left: pulse.x + 'px', top: pulse.y + 'px', '--rise': Math.min(64, Math.max(0, pulse.y - 24)) + 'px' }">
       <b :class="{ inward: pulse.x > 88 }">{{ pulse.removed ? '−' : '+' }}</b>
     </span>
     <ArchiveSpine v-if="current" :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
@@ -305,7 +316,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   pointer-events: none;
   z-index: 5;
   color: hsl(var(--aer));
-  animation: confirm-mark 800ms var(--ease-out-soft) both;
+  animation: confirm-mark 800ms linear both;
 }
 .mark-pulse::before {
   content: '';
@@ -318,7 +329,8 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 }
 .mark-pulse b {
   position: absolute;
-  left: 3rem;
+  left: 2.5rem;
+  top: calc(-1 * var(--rise));
   translate: 0 -50%;
   display: grid;
   place-items: center;
@@ -329,15 +341,15 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   color: hsl(var(--surface-sunken));
   font-size: 1.35rem;
 }
-.mark-pulse b.inward { left: auto; right: 3rem; }
+.mark-pulse b.inward { left: auto; right: 2.5rem; }
 @keyframes confirm-mark {
   0%, 100% { opacity: 0; }
-  20%, 55% { opacity: 1; }
+  16%, 42% { opacity: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.reduce-motion) .mark-pulse::before { animation: bloom 800ms var(--ease-out-soft); }
+  html:not(.reduce-motion) .mark-pulse::before { animation: bloom 800ms linear both; }
 }
-@keyframes bloom { from { scale: .05; } }
+@keyframes bloom { from { scale: .05; } to { scale: 1.4; } }
 .margin.removing { cursor: pointer; }
 .remove-tip {
   position: absolute;
@@ -371,8 +383,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   width: 16px;
   height: 14px;
   fill: hsl(var(--aer));
-  stroke: hsl(var(--surface-sunken) / 85%);
-  stroke-linejoin: round;
+  stroke: none;
   z-index: 2;
 }
 .note {
