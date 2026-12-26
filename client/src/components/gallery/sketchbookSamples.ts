@@ -91,3 +91,25 @@ export const studies = [
     ...words('tanaka_(fate) + food', 'MINE!!'),
   ]},
 ]
+
+// These are only eligible in matching searches, never as generic tag reactions.
+export const characterNotes = [
+  picture('alternate_costume', 'M5 8C4 3 12 3 10 8L8 10V13L1 20Q0 22 3 22L14 21Q16 20 8 13M4 25L12 24'),
+  ...words('alternate_costume', 'new look!', 'cute!', '10/10'),
+  picture('alternate_hairstyle', 'M4 19L13 5M12 19L3 6M5 19C0 16 0 27 5 24Q8 22 5 19M11 19C16 16 16 27 11 24Q8 22 11 19'),
+  picture('alternate_hair_length', 'M4 4C-2 17 13 15 3 27M8 3Q4 10 10 15T7 29M13 5Q10 10 14 14'),
+  picture('alternate_hair_color', 'M6 17L12 4Q15 1 14 6L9 19ZM6 17Q2 17 3 22L1 26Q11 25 9 19M4 21L3 24'),
+  ...words('alternate_breast_size', '?!', 'えっ!?'),
+  ...words('aged_up', '+ YEARS'), ...words('aged_down', 'smol again'),
+  picture('genderbend', 'M11 15A5 5 0 1 1 1 15A5 5 0 1 1 11 15M10 11L15 5H10M15 5V10M6 20V28M2 24H10'),
+  picture('cosplay', 'M1 13Q4 9 8 13Q12 9 15 13L13 18L9 17L8 15L6 18L2 17ZM4 14H5M11 14H12M3 22Q8 19 13 22'),
+  ...words('cosplay', 'who?!'),
+  picture('character_swap', 'M2 7Q7 7 9 17T14 23M10 24L14 23L13 19M2 24Q5 24 7 13T14 7M10 4L14 7L11 10'),
+  picture('alternate_universe', 'M7 28V18Q7 13 3 10V4M7 19Q7 15 13 12V5M1 7L3 4L5 7M10 8L13 5L15 8M4 25H10'),
+]
+export const artistNotes = [
+  ...words('rare character', 'guest!', 'RARE!'),
+  picture('rare character', 'M2 8L12 6L15 23L4 25ZM5 14L11 13L7 18L8 10L11 17ZM6 22L12 21M2 3V6M1 5H4', 'Guest card'),
+  ...words('rare series', 'SSR!', 'new world?'),
+  ...words('tanaka_(fate)', 'ME?!'),
+]

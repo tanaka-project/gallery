@@ -127,3 +127,43 @@ test('sketch heights vary within the middle of the post and repeat for each seed
     assert.ok(Math.min(...positions) < 80 && Math.max(...positions) > 120)
   }
 })
+
+function contextual(rows, terms, { hidden = false, enabled = true, id = 1 } = {}) {
+  const tiles = rows.map(({ board = 'board', character = [], artist = [], copyright = [], general = [] }, index) => ({
+    board, index, left: index ? 200 : 0, top: 0, height: 300,
+    post: { id: id + index, tags: { all: [...character, ...artist, ...copyright, ...general], character, artist, copyright } }
+  }))
+  return marginArt(tiles, marginStats(tiles, terms, enabled), [], false, t => t.board,
+    () => false, () => hidden, 800)[0]
+}
+
+test('character variations need a positive character match and respect privacy and explicit terms', () => {
+  const rows = [{ character: ['hero'], general: ['alternate_costume'] }]
+  const picks = Array.from({ length: 64 }, (_, id) => contextual(rows, ['hero'], { id }))
+  assert.ok(picks.some(item => item?.tag === 'alternate_costume'))
+  assert.ok(picks.some(item => !item?.tag))
+  assert.deepEqual(picks, picks.map((_, id) => contextual(rows, ['hero'], { id })))
+  for (const terms of [[], ['-hero'], ['other'], ['hero', 'alternate_costume']]) {
+    assert.ok(!contextual(rows, terms)?.tag)
+  }
+  assert.ok(!contextual(rows, ['hero'], { hidden: true })?.tag)
+  assert.ok(!contextual(rows, ['hero'], { enabled: false }))
+})
+
+test('artist notes need a strong baseline in the same board, artist and category', () => {
+  const common = { character: ['hero'], copyright: ['comic'], artist: ['painter'] }
+  const guest = { ...common, character: ['visitor'], general: ['cat_ears', 'sleeping'] }
+  const rows = [guest, ...Array(99).fill(common)]
+  const pick = (items, terms = ['painter']) => contextual(items, terms)?.study?.tag
+  assert.equal(pick(rows), 'rare character')
+  assert.equal(pick([{ ...common, copyright: ['other'] }, ...rows.slice(1)]), 'rare series')
+  assert.equal(pick([{ ...guest, character: ['tanaka_(fate)'] }, ...rows.slice(1)]), 'tanaka_(fate)')
+  assert.equal(pick(rows, ['painter', 'visitor']), 'cat_ears + sleeping')
+  assert.equal(pick(rows.slice(0, 99)), 'cat_ears + sleeping')
+  for (const change of [{ board: 'other' }, { artist: ['other'] }, { character: [] }]) {
+    assert.equal(pick([...rows.slice(0, 99), { ...common, ...change }]), 'cat_ears + sleeping')
+  }
+  assert.equal(pick(rows.map((item, i) => ({ ...item, character: ['person_' + i] }))), 'cat_ears + sleeping')
+  assert.equal(pick([guest, guest, ...rows]), 'cat_ears + sleeping')
+  assert.ok(!contextual(rows, ['painter'], { hidden: true })?.tag)
+})

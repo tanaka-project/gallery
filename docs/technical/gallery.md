@@ -247,7 +247,18 @@ seeded anchor by board and post ID. Updated statistics guide new placements.
 Drop stale placements when posts leave the window or the query changes.
 Check scroll reversal, append and prepend, including when a previously rare
 tag passes 10%. Live favorites, blur and bookmark clearance still apply.
-Skip tag hints on blurred posts. Count combinations independently and prefer
+Skip tag hints on blurred posts. In Tag sketches, prefer search-specific
+notes over combinations. Match positive terms against each post’s board
+categories, without extra requests. A searched character can trigger explicit
+variations even on small pages. A stable roll admits three in four, skipping
+explicitly searched changes. For an artist, count separately per board,
+artist and category (character or copyright). Require 100 categorized posts
+and one tag on at least 25% of them. A guest tag appears on at most 2% of
+the sample, or 1% at 250+ posts. This describes the loaded window only.
+Test a missing category, a mixed-board search, blur and a query change.
+Character and artist notes share the existing spacing and comment limits.
+
+For ordinary reactions, count combinations independently and prefer
 them over individual tags. Skip triggers at 10% or more of loaded posts or
 when every part is explicitly searched. For example, searching cat_ears can
 still show a rare cat_ears + sleeping pair. Within each tier prefer fewer

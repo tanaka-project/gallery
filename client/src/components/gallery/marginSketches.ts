@@ -1,4 +1,5 @@
-import { studies, type Study } from './sketchbookSamples.ts'
+import { marginContext } from './marginContext.ts'
+import { artistNotes, characterNotes, studies, type Study } from './sketchbookSamples.ts'
 import type { Tile } from '@/modules/galleryLayout'
 
 // Small pen strokes drawn for the 16px gutter. Each motif has a 16 × 32 canvas.
@@ -64,7 +65,7 @@ type Ink = { motif: Motif; study?: never } | { study: Study; motif?: never }
 type Rule = { tag: string; parts: string[]; forms: Map<number, Ink[]> }
 
 // Weight forms, not phrases. Adding more captions shouldn't crowd out drawings.
-const comments = new Set<Study>()
+const comments = new Set([...characterNotes, ...artistNotes].filter(note => note.text))
 const rules = new Map<string, Rule>()
 function register(tag: string, weight: number, ink: Ink) {
   const rule = rules.get(tag) ?? { tag, parts: tag.split(' + '), forms: new Map<number, Ink[]>() }
@@ -107,7 +108,8 @@ export function seedFor(board: string, id: number) {
   return (n ^ (n >>> 16)) >>> 0
 }
 
-export function marginStats(tiles: Tile[], terms: string[], tagArt = true) {
+export function marginStats(tiles: Tile[], terms: string[], tagArt = true,
+  source: (tile: Tile) => string = tile => tile.board ?? '') {
   const searched = new Set(terms.map(term => term.toLowerCase().replace(/^[-~]+/, '')))
   // Count each conjunction independently, even if a member is common or searched.
   const counts = new Map<Rule, number>()
@@ -136,6 +138,7 @@ export function marginStats(tiles: Tile[], terms: string[], tagArt = true) {
   gaps.sort((a, b) => a - b)
   return {
     rare, counts, tagArt,
+    context: tagArt ? marginContext(tiles, terms, searched, source) : undefined,
     high: scores.length >= 12 ? Math.max(0, scores[Math.ceil(scores.length * .05)]) : Infinity,
     gap: Math.max(86400000, (gaps[Math.floor(gaps.length / 2)] ?? Infinity) * 12)
   }
@@ -179,11 +182,14 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
     else if (chronological && index && gapBefore(all, index) > stats.gap) add('gap', 1)
     else if (post.votes?.score > stats.high) add((seed >>> 1) % 2 ? 'star' : 'crown', 2)
     else if (canDecorate) {
-      const options = hidden(post) ? [] : stats.rare[index]
-      if (!options.length && seed % 97 === 0) add('swirl', 6)
+      const visible = !hidden(post)
+      const context = visible && stats.context?.(tile, seed)
+      if (context) candidates.push({ key, seed, top, priority: 3, ...context })
+      const options = visible ? stats.rare[index] : []
+      if (!context && !options.length && seed % 97 === 0) add('swirl', 7)
       for (let i = 0; i < options.length; i++) {
         const rule = options[(i + seed) % options.length]
-        const priority = rule.parts.length > 1 ? 3 : rule.tag === tanakaTag ? 4 : 5
+        const priority = rule.parts.length > 1 ? 4 : rule.tag === tanakaTag ? 5 : 6
         candidates.push({ key, seed, top, priority, count: stats.counts.get(rule)!, tag: rule.tag, ...chooseInk(rule, seed) })
       }
     }

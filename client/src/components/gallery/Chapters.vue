@@ -238,7 +238,7 @@ const allFlags = computed(() => {
 })
 const flagsByIndex = computed(() => new Map(allFlags.value.map(flag => [flag.index, flag])))
 const flags = computed(() => props.screen.flatMap(tile => flagsByIndex.value.get(tile.index) ?? []))
-const stats = computed(() => marginStats(props.all, props.terms, showTagArt.value))
+const stats = computed(() => marginStats(props.all, props.terms, showTagArt.value, source))
 // Chapters is keyed by query. Keep only the current loaded window's placements.
 const layoutInk = computed<Map<string, Drawing>>(previous => {
   if (!showHighlights.value) return new Map()

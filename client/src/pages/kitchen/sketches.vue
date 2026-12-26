@@ -8,11 +8,16 @@ meta:
 <script setup lang="ts">
 import { ref } from 'vue'
 import SketchStudy from '@/components/gallery/SketchStudy.vue'
-import { studies } from '@/components/gallery/sketchbookSamples'
+import { studies, artistNotes, characterNotes } from '@/components/gallery/sketchbookSamples'
 import MarginInk from '@/components/gallery/MarginInk.vue'
 import { arrows, rareTags, tanakaTag, strokes, type sketches } from '@/components/gallery/marginSketches'
 
 const seed = ref(0)
+const reactions = [
+  { title: 'Character search', items: characterNotes, rule: 'Explicit variations on posts featuring the character you searched for.' },
+  { title: 'Artist search', items: artistNotes, rule: 'Unusual characters or series among at least 100 loaded posts by this artist on one board.' },
+  ...studies.map(group => ({ ...group, rule: '' }))
+]
 const filter = ref('All')
 const groups = [
   { title: 'Your favorites', rule: 'A single heart, a pair or a sparkling heart marks a post you favorited.', motifs: ['heart', 'hearts', 'love'] },
@@ -35,11 +40,12 @@ const sample = ref('22 Feb 2026')
     <h2 class="section-title">Gallery reactions</h2>
     <p>Compare the margin on the left with the enlarged drawing on the right.</p>
     <div class="samples">
-      <button v-for="name in ['All', ...studies.map(group => group.title)]" :key="name"
+      <button v-for="name in ['All', ...reactions.map(group => group.title)]" :key="name"
         type="button" class="button button-m" :aria-pressed="filter === name" @click="filter = name">{{ name }}</button>
     </div>
-    <section v-for="group in studies" v-show="filter === 'All' || filter === group.title" :key="group.title">
+    <section v-for="group in reactions" v-show="filter === 'All' || filter === group.title" :key="group.title">
       <h3>{{ group.title }}</h3>
+      <p v-if="group.rule">{{ group.rule }}</p>
       <ul class="sheet studies">
         <li v-for="(item, i) in group.items" :key="i">
           <div class="pair">
