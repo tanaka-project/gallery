@@ -523,7 +523,7 @@ onDeactivated(sealSearch)
         @earlier="load('earlier')"
       >
         <template v-if="devMode && galleryChapters" #markers="grid">
-          <Chapters v-bind="grid" :key="signature" :query="signature" :board="board?.key ?? ''"
+          <Chapters v-bind="grid" :key="signature" :query="signature" :terms="tags" :board="board?.key ?? ''"
             :restore-mark="seekArchive" :order="searchOrder(tags)" :hidden="uiState.isOpen"
             :bounds="archiveRange"
             :seek="cursorMode ? seekArchive : undefined" :complete="ended && !canLoadEarlier" :busy="seeking" />

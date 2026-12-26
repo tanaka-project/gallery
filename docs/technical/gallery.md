@@ -199,6 +199,17 @@ The pale coral date readout is centered on the active tick, gives way to the hov
 scrolling. Keep day, month, year and clock in fixed tracks. The deep coral return
 tick matches the resting pink length and clears the readout. Score order uses a standalone readout without an archive handle.
 
+Margin sketches are decorative, seeded by board and post ID. Reserve room
+for manual marks and chapter labels first. Then prioritize mirrored favorites
+(coral hearts), chronological gaps over both a day and twelve median gaps,
+high scores (apricot stars or crowns), rare tag sketches and occasional pen
+swirls. With at least 12 scored posts, take the top 5% rounded up, excluding
+ties at the cutoff. Statistics use loaded results and can change on paging.
+Skip tag hints on blurred posts and for explicit search terms. Check that
+cat_ears on one of 40 character results can draw a cat, while searching
+cat_ears or reaching 10% frequency suppresses it. Check heart updates after
+favoriting and after viewer return, narrow gutters, and reduced motion.
+
 Hide the mouse cursor behind the mint guide and stretch it toward the
 posts as the pointer crosses the margin. Within 14px of a saved mark,
 show the pointer and animate the removal tooltip in and out. Suppress text selection on

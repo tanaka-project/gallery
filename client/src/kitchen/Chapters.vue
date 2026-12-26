@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { isFavorite } from '@/modules/accountMirror'
+import { blurred } from '@/modules/preferences'
+import { marginArt, marginStats, seedFor, sketches, strokes } from './marginSketches'
 import { postBoard } from '@/modules/boards'
 import { useGalleryBookmarks } from './galleryBookmarks'
 import { scrollTime } from './scrollTime'
@@ -11,6 +14,7 @@ import { chapterColumns } from '@/modules/devMode'
 
 const props = defineProps<{
   query: string
+  terms: string[]
   board: string
   restoreMark: (position: GalleryPosition & { board: string }) => Promise<string | undefined>
   all: Tile[]
@@ -153,18 +157,21 @@ function label(tile: Tile, chapter = false) {
   return day.format(d).replace(/,? \d{4}$/, '') + ' · ' + String(d.getHours()).padStart(2, '0') + ':' + String(minutes).padStart(2, '0')
 }
 const flags = computed(() => {
-  const result: { top: number; text: string; index: number }[] = []
+  const result: { top: number; text: string; index: number; seed: number }[] = []
   let last = -Infinity
   for (const tile of props.screen) {
     const previous = props.all[tile.index - 1]
     if (tile.top - last < 116 || visibleMarks.value.some(item => Math.abs(tile.top - item.top) < 116)) continue
     const text = label(tile, true)
     if (!text || (previous && text === label(previous, true))) continue
-    result.push({ top: tile.top, text, index: tile.index })
+    result.push({ top: tile.top, text, index: tile.index, seed: seedFor(source(tile), tile.post.id) })
     last = tile.top
   }
   return result
 })
+const stats = computed(() => marginStats(props.all, props.terms))
+const drawings = computed(() => marginArt(props.screen, props.all, stats.value,
+  [...flags.value, ...visibleMarks.value].map(item => item.top), chronological.value, source, isFavorite, blurred))
 let timer: ReturnType<typeof setTimeout>
 function reveal() {
   scrolling.value = true
@@ -198,9 +205,17 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 
 <template>
   <div v-show="!hidden && !moving" class="markers" role="presentation">
-    <span v-for="flag in flags" :key="flag.index" class="chapter" :style="{ top: flag.top + 'px' }" aria-hidden="true">
+    <span v-for="flag in flags" :key="flag.index" class="chapter" aria-hidden="true"
+      :style="{ top: flag.top + 'px', rotate: (flag.seed % 5 - 2) + 'deg', scale: .96 + flag.seed % 9 / 100 }">
+      <svg viewBox="0 0 16 8" class="pen"><path :d="strokes[flag.seed % strokes.length]" /></svg>
       <span>{{ flag.text }}</span>
     </span>
+    <svg v-for="drawing in drawings" :key="drawing.key + drawing.motif" class="pen sketch"
+      :class="{ love: drawing.priority === 0, prize: drawing.priority === 2 }"
+      :style="{ top: drawing.top + 'px', rotate: (drawing.seed % 17 - 8) + 'deg' }"
+      aria-hidden="true" viewBox="0 0 16 32">
+      <path :d="sketches[drawing.motif]" pathLength="1" />
+    </svg>
     <button type="button" class="margin" :class="{ removing }" aria-label="Bookmark this position"
       @selectstart.prevent
       @click="!$event.detail && !busy && markAt(header + 1)" @pointerdown="pressMargin" @pointerenter="moveMargin" @pointermove="moveMargin"
@@ -301,12 +316,39 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   text-transform: uppercase;
   container-type: inline-size;
 }
-.guide::before, .chapter::before {
+.guide::before {
   content: '';
   width: 75%;
   border-top: 1px solid currentColor;
   transform: rotate(-5deg);
   margin-bottom: var(--space-1);
+}
+.pen {
+  width: var(--margin);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sketch {
+  position: absolute;
+  right: 100%;
+  translate: 0 -50%;
+  color: hsl(var(--text-muted));
+}
+.sketch.love { color: hsl(var(--primary-light)); }
+.sketch.prize { color: hsl(var(--lux)); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .love path {
+    stroke-dasharray: 1;
+    animation: draw-heart var(--dur-spring) var(--ease-out-soft);
+  }
+}
+@keyframes draw-heart { from { stroke-dashoffset: 1; } }
+.chapter {
+  font-family: 'Chalkboard SE', 'Comic Sans MS', cursive;
+  transform-origin: top center;
 }
 .chapter span {
   writing-mode: vertical-rl;
