@@ -292,7 +292,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   padding: 0;
   border: 0;
   background: transparent;
-  cursor: url('./cursor-marker.svg') 3 2, crosshair;
+  cursor: url('./cursor-marker.svg') 3 0, crosshair;
   touch-action: pan-y;
   pointer-events: auto;
   -webkit-touch-callout: none;
