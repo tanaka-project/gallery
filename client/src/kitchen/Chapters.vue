@@ -263,11 +263,13 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 
 <template>
   <div v-show="!hidden && !moving" class="markers" :class="{ resting: !railAwake && !scrolling && !busy, quiet: !scrolling }" role="presentation">
+    <TransitionGroup tag="div" class="sketch-layer" name="ink" appear>
+      <MarginInk v-for="drawing in drawings" :key="drawing.key + drawing.motif" class="note centered decoration"
+        :style="{ top: drawing.top + 'px' }" :seed="drawing.seed" :motif="drawing.motif" />
+    </TransitionGroup>
     <TransitionGroup name="ink" appear>
       <MarginInk v-for="flag in flags" :key="flag.index" class="note"
         :style="{ top: flag.top + 'px' }" :seed="flag.seed" :label="flag.text" />
-      <MarginInk v-for="drawing in drawings" :key="drawing.key + drawing.motif" class="note centered decoration"
-        :style="{ top: drawing.top + 'px' }" :seed="drawing.seed" :motif="drawing.motif" />
       <MarginInk v-for="item in visibleMarks" :key="item.mark.key" class="note ribbon" :draw="drawingKey === item.mark.key"
         :style="{ top: item.top + 'px' }" :seed="seedFor(item.mark.key, item.mark.id)" motif="bookmark" />
     </TransitionGroup>
@@ -330,14 +332,25 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   .note {
     transition: opacity var(--dur-glide) var(--ease-out-soft);
   }
-  .quiet .decoration, .note.ink-enter-from, .note.ink-leave-to { opacity: 0; }
+  /* Keep the scroll fade independent of individual virtualized SVG nodes. */
+  .sketch-layer {
+    transition: opacity var(--dur-spring) ease-in-out;
+  }
+  .quiet .sketch-layer {
+    opacity: 0;
+    transition-duration: calc(var(--dur-spring) + var(--dur-glide));
+  }
+  .note.ink-enter-from, .note.ink-leave-to { opacity: 0; }
   @media (prefers-reduced-motion: no-preference) {
     html:not(.reduce-motion) .note {
       transition: opacity var(--dur-glide) var(--ease-out-soft), translate var(--dur-glide) var(--ease-out-soft);
     }
-    html:not(.reduce-motion) :is(.quiet .decoration, .note.ink-enter-from, .note.ink-leave-to) {
+    html:not(.reduce-motion) :is(.note.ink-enter-from, .note.ink-leave-to) {
       translate: -4px var(--alignment, 0%);
     }
+  }
+  html .note.decoration {
+    transition: opacity var(--dur-spring) ease-in-out;
   }
 }
 .mark-pulse {

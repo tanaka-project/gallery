@@ -218,6 +218,8 @@ cat_ears or reaching 10% frequency suppresses it. Check heart updates after
 favoriting and after viewer return, narrow gutters, and reduced motion.
 
 On touch, fade only decorative sketches, ruler ticks and stops after idle.
+Fade the entire sketch layer over 520ms in and 800ms out with ease-in-out.
+Sample the layer during scroll and settle, independently of SVG insertion.
 Keep dates, bookmark arrows with their ribbons, and an 8px coral hairline.
 Scrolling reveals both margins. A tap near the right edge wakes only
 the ruler. A tap on the left wakes neither margin. Check entry and exit
