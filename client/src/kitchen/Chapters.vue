@@ -2,12 +2,13 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { isFavorite } from '@/modules/accountMirror'
 import { blurred } from '@/modules/preferences'
-import { marginArt, marginStats, seedFor, sketches, strokes } from './marginSketches'
+import { marginArt, marginStats, seedFor } from './marginSketches'
 import { postBoard } from '@/modules/boards'
 import { useGalleryBookmarks } from './galleryBookmarks'
 import { scrollTime } from './scrollTime'
 import { holdDelay } from '@/modules/controls'
 import type { ArchiveRange } from './archiveRange'
+import MarginInk from './MarginInk.vue'
 import ArchiveSpine from './ArchiveSpine.vue'
 import type { GalleryPosition, Tile } from '@/modules/galleryLayout'
 import { chapterColumns } from '@/modules/devMode'
@@ -205,17 +206,10 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 
 <template>
   <div v-show="!hidden && !moving" class="markers" role="presentation">
-    <span v-for="flag in flags" :key="flag.index" class="chapter" aria-hidden="true"
-      :style="{ top: flag.top + 'px', rotate: (flag.seed % 5 - 2) + 'deg', scale: .96 + flag.seed % 9 / 100 }">
-      <svg viewBox="0 0 16 8" class="pen"><path :d="strokes[flag.seed % strokes.length]" /></svg>
-      <span>{{ flag.text }}</span>
-    </span>
-    <svg v-for="drawing in drawings" :key="drawing.key + drawing.motif" class="pen sketch"
-      :class="{ love: drawing.priority === 0, prize: drawing.priority === 2 }"
-      :style="{ top: drawing.top + 'px', rotate: (drawing.seed % 17 - 8) + 'deg' }"
-      aria-hidden="true" viewBox="0 0 16 32">
-      <path :d="sketches[drawing.motif]" pathLength="1" />
-    </svg>
+    <MarginInk v-for="flag in flags" :key="flag.index" class="note"
+      :style="{ top: flag.top + 'px' }" :seed="flag.seed" :label="flag.text" />
+    <MarginInk v-for="drawing in drawings" :key="drawing.key + drawing.motif" class="note centered"
+      :style="{ top: drawing.top + 'px' }" :seed="drawing.seed" :motif="drawing.motif" />
     <button type="button" class="margin" :class="{ removing }" aria-label="Bookmark this position"
       @selectstart.prevent
       @click="!$event.detail && !busy && markAt(header + 1)" @pointerdown="pressMargin" @pointerenter="moveMargin" @pointermove="moveMargin"
@@ -226,12 +220,8 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       </Transition>
       <span v-if="!removing && guide !== undefined" class="guide" :style="{ top: guide + 'px', scale: guideScale + ' 1' }" />
     </button>
-    <span v-for="item in visibleMarks" :key="item.mark.key" class="bookmark" :style="{ top: item.top + 'px' }">
-      <span>Bookmark</span>
-      <svg viewBox="0 0 42 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-        <path d="M3 21Q8 5 38 6M28 2L39 6 30 14" />
-      </svg>
-    </span>
+    <MarginInk v-for="item in visibleMarks" :key="item.mark.key" class="note centered"
+      :style="{ top: item.top + 'px' }" :seed="0" motif="bookmark" />
     <ArchiveSpine v-if="current" :bounds="bounds" :readout="label(current)" :scrolling="scrolling"
       :origin="returnTime" :bookmarks="marks" :curve-time="curveTime" :scroll-range="scrollRange"
       @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="jump" @remove-bookmark="update('DELETE', $event)"
@@ -244,6 +234,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
 
 <style scoped>
 .markers {
+  --inset: calc((var(--space-5) - var(--margin)) / 2);
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -267,7 +258,10 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   -webkit-user-select: none;
   user-select: none;
 }
-@media (max-width: 1024px) { .margin { width: var(--margin); } }
+@media (max-width: 1024px) {
+  .markers { --inset: 0px; }
+  .margin { width: var(--margin); }
+}
 .margin.removing { cursor: pointer; }
 .remove-tip {
   position: absolute;
@@ -297,76 +291,24 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   pointer-events: none;
   transform-origin: 12.5% center;
   position: absolute;
-  right: 0;
+  right: var(--inset);
   width: var(--margin);
   display: grid;
   justify-items: center;
   color: hsl(var(--aer));
   z-index: 1;
 }
-.chapter, .bookmark {
+.note {
   position: absolute;
-  right: 100%;
-  width: var(--margin);
-  display: grid;
-  justify-items: center;
-  color: hsl(var(--text-muted));
-  font-size: var(--type-label);
-  font-style: italic;
-  text-transform: uppercase;
-  container-type: inline-size;
+  right: calc(100% + var(--inset));
 }
+.centered { translate: 0 -50%; }
 .guide::before {
   content: '';
   width: 75%;
   border-top: 1px solid currentColor;
   transform: rotate(-5deg);
   margin-bottom: var(--space-1);
-}
-.pen {
-  width: var(--margin);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.sketch {
-  position: absolute;
-  right: 100%;
-  translate: 0 -50%;
-  color: hsl(var(--text-muted));
-}
-.sketch.love { color: hsl(var(--primary-light)); }
-.sketch.prize { color: hsl(var(--lux)); }
-@media (prefers-reduced-motion: no-preference) {
-  html:not(.reduce-motion) .love path {
-    stroke-dasharray: 1;
-    animation: draw-heart var(--dur-spring) var(--ease-out-soft);
-  }
-}
-@keyframes draw-heart { from { stroke-dashoffset: 1; } }
-.chapter {
-  font-family: 'Chalkboard SE', 'Comic Sans MS', cursive;
-  transform-origin: top center;
-}
-.chapter span {
-  writing-mode: vertical-rl;
-  line-height: 1;
-  transform: rotate(180deg);
-  white-space: nowrap;
-}
-.bookmark {
-  transform: translateY(calc(-1 * var(--space-1))) rotate(-4deg);
-  color: hsl(var(--aer));
-  background: hsl(var(--compl-background));
-  text-align: center;
-  font: bold italic var(--type-meta) 'Chalkboard SE', cursive;
-  text-transform: none;
-}
-.bookmark svg { width: 100%; grid-row: 1; }
-@container (max-width: 39px) {
-  .bookmark span { display: none; }
 }
 .stamp {
   position: fixed;

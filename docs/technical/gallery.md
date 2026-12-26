@@ -157,8 +157,7 @@ button.
 In dev mode, /kitchen/gallery forwards the query to Posts and enables the
 prototype for the tab, including reloads. Search and viewer returns use the real gallery.
 Leave Posts and its viewer to turn it off.
-The desktop outer insets and search column gap are 1.5rem. Vertical notes
-occupy the 1rem nearest the posts. Mobile keeps 1rem on each side across column changes. Only the prototype hides the document scrollbar. Check vertical
+The desktop outer insets and search column gap are 1.5rem. Center 1rem notes in that gap. Mobile keeps 1rem on each side across column changes. Only the prototype hides the document scrollbar. Check vertical
 dates on the first tile of an unfiltered gallery and on later boundaries.
 Auto uses quarter hours when the first sample spans less than an hour.
 The prototype has no floating menu.
@@ -198,6 +197,12 @@ interpolate tick heights between the released and overview scales.
 The pale coral date readout is centered on the active tick, gives way to the hover caption and fades after
 scrolling. Keep day, month, year and clock in fixed tracks. The deep coral return
 tick matches the resting pink length and clears the readout. Score order uses a standalone readout without an archive handle.
+
+/kitchen/sketches uses the same MarginInk renderer as the gallery. Check
+the actual gutter beside the enlarged samples and cycle all four strokes.
+Date and score labels use a small SVG alphabet with alternating digits,
+seeded glyph tilt and a gap after the divider. Keep the 116px chapter
+clearance when adding formats. Unsupported characters fall back to text.
 
 Margin sketches are decorative, seeded by board and post ID. Reserve room
 for manual marks and chapter labels first. Then prioritize mirrored favorites
