@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
+import { holdDelay } from '@/modules/controls'
+import SpineReadout from './SpineReadout.vue'
 import ArchiveSpine from './ArchiveSpine.vue'
 import type { GalleryPosition, Tile } from '@/modules/galleryLayout'
 import { galleryChapters } from '@/modules/devMode'
@@ -24,7 +26,7 @@ const scrolling = ref(true)
 const chapters = ref(true)
 const scrub = ref(true)
 const columns = ref(false)
-const bookmark = shallowRef<GalleryPosition>()
+const bookmark = shallowRef<GalleryPosition & { within: number }>()
 const origin = shallowRef<GalleryPosition & { time: number }>()
 const message = ref('')
 const chosenDate = ref('')
@@ -38,6 +40,51 @@ const current = computed(() => {
   return anchor ?? props.screen[0]
 })
 const marked = computed(() => bookmark.value && props.all.find(t => t.post.id === bookmark.value?.id))
+const markTop = computed(() => marked.value && bookmark.value
+  ? marked.value.top + marked.value.height * bookmark.value.within : undefined)
+const hoverY = ref<number>()
+const guide = computed(() => hoverY.value === undefined ? undefined : props.viewport.top + hoverY.value)
+let press: { x: number; y: number; timer: number } | undefined
+function cancelPress() {
+  clearTimeout(press?.timer)
+  press = undefined
+}
+function markAt(clientY: number) {
+  const y = props.viewport.top + clientY
+  const left = props.screen.filter(tile => tile.left === 0)
+  const tile = left.find(t => t.top <= y && y <= t.top + t.height)
+    ?? left.find(t => t.top > y) ?? left.at(-1)
+  if (!tile) return
+  bookmark.value = {
+    id: tile.post.id, page: tile.page, offset: tile.top - props.viewport.top,
+    within: Math.max(0, Math.min(1, (y - tile.top) / tile.height))
+  }
+  hoverY.value = undefined
+}
+function pressMargin(e: PointerEvent) {
+  cancelPress()
+  if (!e.isPrimary || e.button !== 0 || props.busy) return
+  const { clientX: x, clientY: y } = e
+  if (e.pointerType === 'mouse') {
+    press = { x, y, timer: 0 }
+    return
+  }
+  const timer = window.setTimeout(() => {
+    markAt(y)
+    press = undefined
+  }, holdDelay.value)
+  press = { x, y, timer }
+}
+function releaseMargin(e: PointerEvent) {
+  if (press && e.pointerType === 'mouse' && e.button === 0) markAt(e.clientY)
+  cancelPress()
+}
+function moveMargin(e: PointerEvent) {
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress()
+  if (e.pointerType === 'mouse') hoverY.value = e.clientY
+}
+watch([line, () => props.moving, () => props.hidden, () => props.busy], cancelPress)
+onUnmounted(cancelPress)
 const chronological = computed(() => !props.order || ['id', 'id_asc', 'id_desc'].includes(props.order))
 const score = computed(() => ['score', 'score_desc', 'score_asc'].includes(props.order ?? ''))
 const date = (tile: Tile) => new Date(String(tile.post.createdAt ?? ''))
@@ -72,7 +119,7 @@ const flags = computed(() => {
   let last = -Infinity
   for (const tile of props.screen) {
     const previous = props.all[tile.index - 1]
-    if (tile.top - last < 116 || (marked.value && Math.abs(tile.top - marked.value.top) < 116)) continue
+    if (tile.top - last < 116 || (markTop.value !== undefined && Math.abs(tile.top - markTop.value) < 116)) continue
     const text = label(tile, true)
     if (!text || (previous && text === label(previous, true))) continue
     result.push({ top: tile.top, text, index: tile.index })
@@ -115,20 +162,26 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
     <span v-for="flag in flags" :key="flag.index" class="chapter" :style="{ top: flag.top + 'px' }" aria-hidden="true">
       <span>{{ flag.text }}</span>
     </span>
-    <span v-if="marked" class="bookmark" :style="{ top: marked.top + 'px' }">
+    <div class="margin" aria-hidden="true" @pointerdown="pressMargin" @pointermove="moveMargin"
+      @pointerup="releaseMargin" @pointercancel="cancelPress" @pointerleave="hoverY = undefined; cancelPress()"
+      @contextmenu.prevent>
+      <span v-if="guide !== undefined" class="guide" :style="{ top: guide + 'px' }" />
+    </div>
+    <span v-if="markTop !== undefined" class="bookmark" :style="{ top: markTop + 'px' }">
       <span>Last read!</span>
       <svg viewBox="0 0 42 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
         <path d="M3 21Q8 5 38 6M28 2L39 6 30 14" />
       </svg>
     </span>
     <ArchiveSpine v-if="seek && (scrub || busy) && current && !open"
+      :readout="label(current)" :scrolling="scrolling"
       :origin="origin?.time" @return-to-origin="origin && jump(origin, true)"
       :columns="columns" :current="+date(current)" :ascending="ascending" :busy="busy" :jump="jump" />
+    <SpineReadout v-else-if="current && !open" :position="35" :visible="scrolling" :text="label(current)" />
     <div ref="panel" class="dock" @keydown.esc.stop="open = false">
       <div class="row">
         <span class="visually-hidden" role="status">{{ busy ? 'Loading archive posts' : '' }}</span>
         <button v-if="message" class="button stamp" @click="message = ''">{{ message }} ×</button>
-        <span v-else-if="!busy && current && (scrolling || open)" class="stamp">{{ label(current) }}</span>
         <button class="ribbon" :disabled="busy" type="button" aria-label="Gallery chapters" :aria-expanded="open" @click="open = !open">栞</button>
       </div>
       <div v-if="open" class="options">
@@ -144,7 +197,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
           <button class="button button-m" :disabled="busy">Go</button>
         </form>
         <button v-if="origin" class="button button-m" @click="jump(origin, true)">Return to previous spot</button>
-        <button class="button button-m" @click="bookmark = here(); open = false">Mark here</button>
+        <button class="button button-m" @click="bookmark = { ...here(), within: 0 }; open = false">Mark here</button>
         <button v-if="bookmark" class="button button-m" @click="jump(bookmark)">Go to last read</button>
         <button v-if="bookmark" class="button button-m" @click="bookmark = undefined">Remove mark</button>
         <button class="button button-quiet" @click="galleryChapters = false">Exit prototype</button>
@@ -161,6 +214,24 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   z-index: 4;
   font-size: var(--type-meta);
   font-weight: 700;
+}
+.margin {
+  position: absolute;
+  inset-block: 0;
+  right: 100%;
+  width: var(--space-5);
+  cursor: crosshair;
+  touch-action: pan-y;
+  pointer-events: auto;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+@media (max-width: 1024px) { .margin { width: var(--margin); } }
+.guide {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 2px solid var(--ink-tint);
+  z-index: 1;
 }
 .chapter, .bookmark {
   position: absolute;
@@ -188,7 +259,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   white-space: nowrap;
 }
 .bookmark {
-  transform: rotate(-4deg);
+  transform: translateY(calc(-1 * var(--space-1))) rotate(-4deg);
   color: var(--ink-tint);
   background: hsl(var(--compl-background));
   text-align: center;

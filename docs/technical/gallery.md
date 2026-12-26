@@ -178,7 +178,15 @@ pink hairline. At overview use quarter boundaries between years. The curve
 controls the visible length of each tick. Keep zoomed ticks through collapse.
 Check that hover and keyboard focus extend the marks and show the current
 date. Keep the invisible touch target full size. The loader fills the curve
-during a jump. Spring the handle on release and slide the scale in horizontally.
+during a jump. Scroll updates tick lengths and vertical positions directly.
+Use spring motion for hover and a horizontal glide for the stagger. Never
+interpolate tick heights between the released and overview scales.
+The vertical readout sits on the roomier side of the handle and fades after
+scrolling. Score order uses a standalone readout without an archive handle.
+
+Click the left margin or hold for the configured delay to replace the manual
+mark. A pointer preview follows the mouse. Check touch scrolling cancels the
+hold and resizing preserves the fractional position on the left-column post.
 Stagger the initial ticks outward from the grab height in both directions.
 Zooming must reveal subdivisions without replaying the entrance. On release
 recompute the wave from the last hairline and retract the outer ticks first.
@@ -195,11 +203,11 @@ a release on the same day skips loading.
 Release or submit a date to fetch a matching window on the board, keeping
 the original terms and ratings. Subsequent requests use the original query
 and ID cursors in both directions. Check sparse results, empty dates, a failed
-request, and the return arrow after multiple jumps. The arrow follows the
-first origin timestamp on the ruler and moves sideways near the handle.
+request, and the white return tick after multiple jumps. The tick tracks
+the first origin independently of the curve. Tap to show the date and arrow,
+tap again to return, or let the pill retract after 3.5 seconds.
 Restore by post ID and pixel offset, retaining the arrow on failure. The
 ribbon menu also offers return when the archive is off or dates are missing.
-The manual mark and jump origin
-belong to the mounted search. Neither is stored as a separate activity record.
+The manual mark and jump origin belong to the mounted search. Neither is stored as a separate activity record.
 The ordinary gallery position still follows browsing. Check score ordering
 hides the handle and shows score markers instead.

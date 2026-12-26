@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
-import { useWindowSize } from '@vueuse/core'
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import SpineReadout from './SpineReadout.vue'
+import { onClickOutside, useWindowSize } from '@vueuse/core'
 
 const props = defineProps<{
+  readout: string
+  scrolling: boolean
   origin?: number
   columns: boolean
   current: number
@@ -64,7 +67,7 @@ const returnMark = computed(() => {
   const time = props.origin
   if (time === undefined || !Number.isFinite(time)) return
   const d = drag.value
-  const label = 'Return to ' + new Date(time).toLocaleDateString('en-GB', {
+  const label = new Date(time).toLocaleDateString('en-GB', {
     day: 'numeric', month: 'short', year: 'numeric'
   })
   if (d && !props.columns) {
@@ -76,6 +79,26 @@ const returnMark = computed(() => {
   const gap = Math.abs(top - overview(selected.value))
   return { top: top + 'dvh', label, gap: gap + 'dvh' }
 })
+
+const returnButton = ref<HTMLButtonElement>()
+const expanded = ref(false)
+let dismissTimer: ReturnType<typeof setTimeout>
+function dismiss() {
+  clearTimeout(dismissTimer)
+  expanded.value = false
+}
+function activateReturn() {
+  if (expanded.value) {
+    dismiss()
+    emit('returnToOrigin')
+  } else {
+    expanded.value = true
+    dismissTimer = setTimeout(dismiss, 3500)
+  }
+}
+onClickOutside(returnButton, dismiss)
+watch([() => props.origin, () => props.busy, () => props.scrolling], dismiss)
+onUnmounted(dismiss)
 
 // Keep the released scale alive through the reverse wave, including
 // subdivisions that don't exist at the default archive zoom.
@@ -158,6 +181,7 @@ const strips = computed(() => {
 function grab(e: PointerEvent) {
   if (loading.value || drag.value || e.button !== 0) return
   const rail = e.currentTarget as HTMLElement
+  dismiss()
   rail.setPointerCapture(e.pointerId)
   drag.value = {
     id: e.pointerId, x: e.clientX, y: e.clientY, directionX: 0, directionY: 0,
@@ -239,6 +263,8 @@ function key(e: KeyboardEvent) {
         <span><span :style="{ opacity: tick.label }">{{ tick.text }}</span></span>
       </div>
       <div class="hairline"><strong>{{ title }}</strong></div>
+      <SpineReadout v-if="!drag && !loading && !expanded && !closing" :position="overview(selected)"
+        :visible="scrolling" :text="readout" />
     </div>
     <Transition name="spine">
       <div v-if="drag && columns" class="calendar" aria-hidden="true">
@@ -256,11 +282,12 @@ function key(e: KeyboardEvent) {
       </div>
     </Transition>
   </div>
-  <button v-if="returnMark && !loading" type="button" class="return-mark"
+  <button v-if="returnMark && !loading" ref="returnButton" type="button" class="return-mark"
+    :class="{ expanded }" :aria-expanded="expanded"
     :style="{ top: returnMark.top, '--gap': returnMark.gap }"
-    :aria-label="returnMark.label" :title="returnMark.label" :disabled="!!drag"
-    @click="emit('returnToOrigin')">
-    <span aria-hidden="true" />
+    :aria-label="(expanded ? 'Return to ' : 'Show return point for ') + returnMark.label" :disabled="!!drag"
+    @keydown.esc.stop="dismiss" @click="activateReturn">
+    <span aria-hidden="true">{{ returnMark.label }}</span>
   </button>
 </template>
 
@@ -276,9 +303,8 @@ function key(e: KeyboardEvent) {
   touch-action: none;
   color: hsl(var(--neutral-light));
 }
-/* Only the released handle settles. The captured pointer owns both
-   vertical positions, including while the ruler springs in from the edge. */
-.rail:not(.active) .handle { transition: top var(--settle) var(--ease-spring); }
+/* Neither pointer nor scroll positions interpolate. Only reveal horizontally. */
+
 .handle {
   z-index: 1;
   position: fixed;
@@ -311,15 +337,17 @@ function key(e: KeyboardEvent) {
   pointer-events: none;
 }
 
-/* Keep the return target outside the slider and its pointer capture.
-   Shift sideways only when the two touch areas would overlap. */
+/* Keep the white stop at its date. If the hit areas overlap, extend the
+   line left and give its outer end to the return button. */
 .return-mark {
+  --shift: clamp(0px, (var(--size-l) * 1.4 - var(--gap, 0px)) * 8, var(--size-l));
   position: fixed;
   z-index: 2;
-  right: 0;
+  right: var(--shift);
   transform: translateY(-50%);
   display: grid;
-  place-items: center;
+  align-items: center;
+  justify-items: end;
   width: var(--size-l);
   height: var(--size-l);
   padding: 0;
@@ -329,46 +357,51 @@ function key(e: KeyboardEvent) {
   pointer-events: auto;
   color: hsl(var(--surface-sunken));
 }
-.return-mark:not(:disabled) {
-  --shift: clamp(0px, (var(--size-l) * 1.4 - var(--gap, 0px)) * 8, var(--size-l));
-  right: var(--shift);
-  transition: right var(--dur-spring) var(--ease-spring);
-}
 .return-mark::before {
   content: '';
   position: absolute;
-  right: calc(-1 * var(--shift, 0px));
-  width: calc(var(--size-m) + var(--shift, 0px));
-  height: 1px;
-  background: hsl(var(--neutral-light));
-  box-shadow: var(--shadow-float);
+  right: 0;
+  width: var(--size-m);
+  height: 2px;
+  background: white;
+  box-shadow: 0 1px 3px hsl(var(--surface-sunken));
   pointer-events: none;
 }
 .return-mark span {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--size-m);
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: max-content;
   height: var(--size-m);
-  border-radius: 50%;
+  margin-right: var(--space-2);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-m);
   background: hsl(var(--neutral-light));
   box-shadow: var(--popout-shadow);
-  transition: scale var(--dur-spring) var(--ease-spring);
+  font-size: var(--type-meta);
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: right center;
+  transform: scaleX(.2) scaleY(.1);
+  transition: transform var(--dur-glide) var(--ease-out-soft), opacity var(--dur-snap) var(--ease-out-soft);
 }
-.return-mark span::after {
+.return-mark span::before {
   content: '';
   width: var(--space-4);
   height: var(--space-4);
   background: currentColor;
   mask: url('@/assets/gallery/back.svg') center / contain no-repeat;
 }
-.return-mark:is(:hover, :focus-visible) span { scale: 1.12; }
-.return-mark:disabled {
-  right: calc(var(--space-7) * 2);
-  pointer-events: none;
+.return-mark.expanded span {
   opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition: transform var(--dur-spring) var(--ease-spring), opacity var(--dur-snap) var(--ease-out-soft);
 }
-.return-mark:disabled::before { width: calc(var(--space-7) * 2); right: calc(-2 * var(--space-7)); }
+.return-mark:disabled { --shift: 0px; pointer-events: none; opacity: 1; }
 
 .spine-enter-active {
   transition: opacity calc(var(--dur-spring) + var(--dur-glide)) var(--ease-out-soft);
@@ -417,14 +450,14 @@ function key(e: KeyboardEvent) {
   .rail { --peek: var(--space-2); --line-length: var(--space-3); }
 }
 @media (hover: hover) {
-  .rail:not(.active, .loading):has(.handle:hover) {
-    --peek: var(--space-5);
+  .rail:not(.active, .loading, .closing):has(.handle:hover) {
+    --spread: 2;
     --line-length: var(--size-m);
     --caption: 1;
   }
 }
-.rail:focus-visible:not(.loading, .active) {
-  --peek: var(--space-5);
+.rail:focus-visible:not(.loading, .active, .closing) {
+  --spread: 2;
   --line-length: var(--size-m);
   --caption: 1;
 }
@@ -435,14 +468,13 @@ function key(e: KeyboardEvent) {
 .tracking .tick { --delay: calc(var(--wave) * var(--dur-glide)); }
 .closing .tick {
   --delay: calc((1 - var(--wave)) * var(--dur-glide));
-  --ease: ease-in-out;
 }
 .tick > span {
   opacity: 0;
   transition: opacity var(--dur-glide) var(--ease-out-soft) var(--delay, 0s);
 }
 .tracking .tick > span { opacity: 1; }
-.rail:not(.tracking, .closing) .tick { transition: top var(--settle) var(--ease-spring); }
+
 .tick {
   position: absolute;
   right: 0;
@@ -455,10 +487,15 @@ function key(e: KeyboardEvent) {
 .tick::after {
   content: '';
   width: calc(var(--curve) * var(--peek));
+  transform-origin: right;
+  scale: var(--spread, 1) 1;
+  transition: scale var(--dur-spring) var(--ease-spring);
   height: 1px;
   background: currentColor;
   box-shadow: 0 1px 1px hsl(var(--surface-sunken) / 75%);
-  transition: width var(--dur-spring) var(--ease, var(--ease-spring)) var(--delay, 0s);
+}
+.tracking .tick::after, .closing .tick::after {
+  transition: width var(--dur-glide) var(--ease-out-soft) var(--delay, 0s);
 }
 .tracking .tick::after { width: var(--space-2); }
 .tracking .major::after { width: var(--space-4); }
@@ -477,10 +514,7 @@ function key(e: KeyboardEvent) {
   box-shadow: 0 1px 2px hsl(var(--surface-sunken) / 75%);
   transition: width var(--settle) var(--ease-spring);
 }
-.rail:not(.tracking) .hairline {
-  transition: width var(--settle) var(--ease-spring), top var(--settle) var(--ease-spring);
-}
-.closing:not(.tracking) .hairline { transition-delay: var(--dur-glide), 0s; }
+.closing .hairline { transition: width var(--dur-glide) var(--ease-out-soft) var(--dur-glide); }
 .hairline strong {
   position: absolute;
   top: 50%;
