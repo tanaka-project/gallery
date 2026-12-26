@@ -245,7 +245,7 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
       <Transition name="tip">
         <span v-if="removing" class="remove-tip" aria-hidden="true" :style="{ top: removing.top + 'px' }">Remove bookmark</span>
       </Transition>
-      <svg v-if="pencil && !removing" class="nib" viewBox="0 0 12 14" aria-hidden="true"
+      <svg v-if="pencil && !removing" class="nib" viewBox="0 0 12 14" preserveAspectRatio="none" aria-hidden="true"
         :style="{ left: pencil.x + 'px', top: pencil.y + 'px' }">
         <path d="M1 3Q1 1 3 2L11 9Q6 10 2 13Z" />
       </svg>
@@ -367,8 +367,8 @@ const ascending = computed(() => props.order === 'id' || props.order === 'id_asc
   /* Native cursors paint above the page. Extend the cap beyond the hotspot. */
   position: fixed;
   pointer-events: none;
-  translate: -4px -6px;
-  width: 12px;
+  translate: -6px -9px;
+  width: 16px;
   height: 14px;
   fill: hsl(var(--aer));
   stroke: hsl(var(--surface-sunken) / 85%);
