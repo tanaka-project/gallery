@@ -760,15 +760,16 @@ const listPosition = computed<ListPosition | undefined>(() => {
   const list = sequence.posts()
   const index = list.findIndex((item) => item.post.id === id && item.board === boardKey.value)
   if (index < 0) return undefined
+  const absolute = sequence.position?.(boardKey.value, id)
   if (sequence.pool) return {
     title: sequence.pool.title, icon: 'page-pools', poolId: sequence.pool.id,
-    index, total: list.length, hasMore: sequence.hasMore()
+    index, total: list.length, absolute, hasMore: sequence.hasMore()
   }
   const target = router.resolve(sequence.returnTo)
   const tags = target.name === 'posts' ? parseTagQuery(target.query.tags).map(displayTag).join(' ') : ''
   const title = tags || (target.name === 'posts' ? 'Latest posts' : String(target.meta.title ?? 'This list'))
   const icon = tags ? 'mode-search' : target.name === 'album' ? 'page-albums' : String((target.meta.nav as { icon?: string } | undefined)?.icon ?? 'page-posts')
-  return { title, icon, index, total: list.length, hasMore: sequence.hasMore() }
+  return { title, icon, index, total: list.length, absolute, hasMore: sequence.hasMore() }
 })
 const canStep = (step: 1 | -1) => {
   const position = listPosition.value

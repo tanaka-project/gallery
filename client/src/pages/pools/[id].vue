@@ -10,18 +10,19 @@ import { computed, defineAsyncComponent, nextTick, provide, ref, shallowRef, wat
 import { useRoute, useRouter } from 'vue-router'
 import { defaultBoard, ensureBoard, galleryLink, type AnyBoard } from '@/modules/boards'
 import { fetchPosts } from '@/modules/albums'
-import { useGalleryLayout, type GalleryEntry, useAppearanceControl } from '@/modules/galleryLayout'
+import { useGalleryLayout, type GalleryEntry, type GalleryPosition, useAppearanceControl } from '@/modules/galleryLayout'
 import { coverIds, poolMeta, poolTitle } from '@/modules/pools'
 import type { PoolSummary, Post } from '@/modules/safebooru'
 import { openWikiKey } from '@/types/symbols'
 import type TagWiki from '@/components/tagWiki.vue'
 import type PostList from '@/components/postList.vue'
 
-import { scrubber, showBookmarks } from '@/components/gallery/galleryAppearance'
+import { scrubber, showBookmarks, useChapterMount } from '@/components/gallery/galleryAppearance'
 import { collectionKey, type CollectionAxis } from '@/components/gallery/collectionAxis'
 import { usePoolReading } from '@/modules/poolReading'
 import { useUiStore } from '@/stores/ui'
 
+const mountChapters = useChapterMount()
 const Chapters = defineAsyncComponent(() => import('@/components/gallery/Chapters.vue'))
 const ui = useUiStore()
 defineOptions({ name: 'PoolGallery' })
@@ -112,7 +113,7 @@ watch([() => route.fullPath, retry], async () => {
   if (token === generation && pool.value) void load()
 }, { immediate: true })
 
-type Target = { id?: number; number: number; offset?: number; viewer?: boolean }
+type Target = { id?: number; number: number; position?: GalleryPosition; viewer?: boolean }
 let retryDirection: 'more' | 'earlier' = 'more'
 async function load(direction: 'more' | 'earlier' = 'more', target?: Target) {
   const source = board.value
@@ -127,8 +128,12 @@ async function load(direction: 'more' | 'earlier' = 'more', target?: Target) {
     let end: boolean
     let absent = 0
     const base = (requested - 1) * batch
+    let first = requested
     if (source.family === 'danbooru2') {
-      const ids = detail.postIds.slice(base, base + batch)
+      // Resume at the start of a batch must still have a previous page.
+      // Keep requests aligned so prepending later doesn't skip or repeat IDs.
+      if (target && requested > 1 && target.number - base <= batch / 2) first--
+      const ids = detail.postIds.slice((first - 1) * batch, base + batch)
       const result = await fetchPosts(ids.map(postId => ({ board: source.key, postId })))
       if (token !== generation) return
       if (result.failed) throw new Error('Pool batch unavailable')
@@ -148,9 +153,13 @@ async function load(direction: 'more' | 'earlier' = 'more', target?: Target) {
     if (target && (!match || route.name !== 'pool')) return 'Page unavailable.'
     const existing = target ? [] : entries.value
     const seen = new Set(existing.map(item => item.post.id))
-    const fresh = posts.filter(post => !seen.has(post.id)).map(post => ({ post, board: source.key, page: requested }))
+    const fresh = posts.flatMap(post => {
+      if (seen.has(post.id)) return []
+      seen.add(post.id)
+      return [{ post, board: source.key, page: Math.ceil(numbers.value.get(post.id)! / batch) }]
+    })
     missing.value = (target ? 0 : missing.value) + absent
-    if (target || earlier) firstPage.value = requested
+    if (target || earlier) firstPage.value = first
     if (!earlier) {
       complete.value = end || (!!posts.length && !fresh.length)
       page = requested + 1
@@ -159,7 +168,7 @@ async function load(direction: 'more' | 'earlier' = 'more', target?: Target) {
     entries.value = earlier ? [...fresh, ...existing] : [...existing, ...fresh]
     if (match) {
       await nextTick()
-      if (token === generation && !target?.viewer) grid.value?.revealPost(source.key, match.id, target?.offset)
+      if (token === generation && !target?.viewer) grid.value?.revealPost(source.key, match.id, target?.position)
     }
   } catch {
     if (target) return 'Couldn’t load that page.'
@@ -172,14 +181,14 @@ async function load(direction: 'more' | 'earlier' = 'more', target?: Target) {
   }
 }
 
-async function seek(target: string | { id: number; time?: number | null; offset: number }) {
+async function seek(target: string | (GalleryPosition & { time?: number | null })) {
   const number = typeof target === 'string' ? Number(target) : numbers.value.get(target.id) ?? target.time
   if (!number || !board.value) return 'Page unavailable.'
   const id = typeof target === 'string' ? undefined : target.id
-  const offset = typeof target === 'string' ? undefined : target.offset
+  const position = typeof target === 'string' ? undefined : target
   const tile = entries.value.find(entry => id ? entry.post.id === id : numbers.value.get(entry.post.id) === number)
-  if (tile && grid.value?.revealPost(board.value.key, tile.post.id, offset)) return
-  return load('more', { number, id, offset })
+  if (tile && grid.value?.revealPost(board.value.key, tile.post.id, position)) return
+  return load('more', { number, id, position })
 }
 async function resumeReading(event: MouseEvent) {
   const id = reading.postId.value
@@ -242,9 +251,9 @@ useAppearanceControl(() => Boolean(pool.value))
     <template v-if="pool && board">
       <TagWiki ref="tagWiki" :board="board" :board-key="board.key" />
       <div :class="{ 'chapter-grid': scrubber || showBookmarks, 'chapter-bookmarks': showBookmarks }">
-        <PostList v-if="entries.length" :start="firstPage === 1" :margin-bookmarks="showBookmarks" ref="grid" v-model:size="size" v-model:square="square"
+        <PostList v-if="entries.length" :start="firstPage === 1" :margin-bookmarks="showBookmarks" ref="grid" :collection="count || complete ? axis : undefined" v-model:size="size" v-model:square="square"
           :entries="entries" :gap="gap" :pool="{ id: pool.id, title }" :label="title" :complete="complete" @more="load()" @earlier="load('earlier')">
-          <template v-if="scrubber || showBookmarks" #markers="layout">
+          <template v-if="mountChapters" #markers="layout">
             <Chapters v-bind="layout" :key="poolKey" :query="collectionKey('pool', board.key, pool.id)" :terms="[]" :board="board.key" :collection="axis"
               :hidden="ui.isOpen" :busy="loading" :restore-mark="seek" :seek="count || complete ? seek : undefined"
               :complete="complete && firstPage === 1" />

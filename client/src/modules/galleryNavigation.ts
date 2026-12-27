@@ -17,6 +17,8 @@ export const focusResults = ref(false)
  * is open and keeps this current; `more` asks it to load the next page.
  */
 export interface GallerySequence {
+  /** Absolute position for display. Swipe indexes stay local to the loaded window. */
+  position?: (board: string, id: number) => { number: number; count: number } | undefined
   pool?: { id: number; title: string }
   returnTo: string
   posts: () => { post: Post; board: string; key: string; location: RouteLocationRaw }[]

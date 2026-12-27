@@ -20,6 +20,7 @@ export interface ListPosition {
   icon: string
   index: number
   total: number
+  absolute?: { number: number; count: number }
   /** The list can load more posts at its end. */
   hasMore: boolean
 }
@@ -76,7 +77,10 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
       <Icon class="nav-icon" :name="list.icon" thickness="1.5" />
       <div class="nav-text">
         <p class="nav-title">{{ list.title }}</p>
-        <p class="nav-position" aria-live="polite">{{ list.index + 1 }} of {{ list.total }}{{ list.hasMore ? '+' : '' }}</p>
+        <p class="nav-position" aria-live="polite">
+          <template v-if="list.absolute">{{ list.absolute.number }} of {{ list.absolute.count }}</template>
+          <template v-else>{{ list.index + 1 }} of {{ list.total }}{{ list.hasMore ? '+' : '' }}</template>
+        </p>
       </div>
       <div class="nav-buttons">
         <button type="button" class="button button-icon button-m" :disabled="!hasPrevious" aria-label="Previous post" data-tip="Previous post" data-shortcut="post-previous" :aria-keyshortcuts="ariaKeys('post-previous')" @click="emit('step', -1)">

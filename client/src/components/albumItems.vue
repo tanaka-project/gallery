@@ -2,16 +2,17 @@
 import { defineAsyncComponent, computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { albumBoardName, albumItemKey, fetchPosts, type AlbumItem } from '@/modules/albums'
-import { useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
+import { useGalleryLayout, type GalleryEntry, type GalleryPosition } from '@/modules/galleryLayout'
 import { galleryHandoff } from '@/modules/galleryNavigation'
 import type { Post } from '@/modules/safebooru'
 
 import type { FavoriteSearch } from '@/modules/favoriteSearch'
 import { collectionKey, favoriteAxis, rankAt } from './gallery/collectionAxis'
-import { scrubber, showBookmarks } from './gallery/galleryAppearance'
+import { scrubber, showBookmarks, useChapterMount } from './gallery/galleryAppearance'
 import { useUiStore } from '@/stores/ui'
 import type PostList from './postList.vue'
 
+const mountChapters = useChapterMount()
 const Chapters = defineAsyncComponent(() => import('./gallery/Chapters.vue'))
 const ui = useUiStore()
 const props = defineProps<{
@@ -50,7 +51,10 @@ const axis = computed(() => {
 })
 const shown = computed(() => props.items.slice(start.value, limit.value))
 const seeking = ref(false)
-async function seek(target: string | { board?: string; id: number; offset: number }) {
+function windowStart(index: number) {
+  return Math.max(0, Math.min(index - batch / 2, props.items.length - batch))
+}
+async function seek(target: string | GalleryPosition) {
   const scale = axis.value
   if (!scale || loading.value || seeking.value) return
   const list = props.items
@@ -59,14 +63,15 @@ async function seek(target: string | { board?: string; id: number; offset: numbe
     : scale.number(target.board ?? '', target.id)
   const item = number && list[number - 1]
   if (!item) return 'Favorite no longer here.'
-  const reveal = () => grid.value?.revealPost(item.board, item.postId, typeof target === 'string' ? undefined : target.offset)
+  const reveal = () => grid.value?.revealPost(item.board, item.postId, typeof target === 'string' ? undefined : target)
   if (reveal()) return
   seeking.value = true
   try {
-    const from = Math.max(0, Math.min(number - 1 - batch / 2, list.length - batch))
+    const from = windowStart(number - 1)
     const slice = list.slice(from, from + batch)
     const result = await fetchPosts(slice)
-    if (list !== props.items || route.name !== 'favorites') return
+    if (route.name !== 'favorites') return
+    if (list !== props.items) return 'Favorites changed. Try that jump again.'
     if (!result.posts[albumItemKey(item)]) return 'Favorite unavailable.'
     const next = { ...posts.value }
     for (const entry of slice) next[albumItemKey(entry)] = result.posts[albumItemKey(entry)] ?? null
@@ -112,7 +117,10 @@ const handoff = galleryHandoff.value
 let returning = handoff?.returnTo === route.fullPath ? handoff : undefined
 if (returning) {
   const index = props.items.findIndex((item) => item.board === returning?.board && item.postId === returning.post.id)
-  if (index >= 0) limit.value = Math.max(batch, Math.ceil((index + 1) / batch) * batch)
+  if (props.favorites && index >= batch) {
+    start.value = windowStart(index)
+    limit.value = start.value + batch
+  } else if (index >= 0) limit.value = Math.max(batch, Math.ceil((index + 1) / batch) * batch)
   else returning = undefined
 }
 
@@ -147,7 +155,8 @@ watch([shown, generation], async ([visible], _, onCleanup) => {
     returning = undefined
     await nextTick()
     requestAnimationFrame(() => {
-      window.scrollTo(0, target.scrollTop)
+      if (!current || route.fullPath !== target.returnTo) return
+      if (!start.value || !grid.value?.revealPost(target.board, target.post.id)) window.scrollTo(0, target.scrollTop)
       window.dispatchEvent(new Event('tanaka-gallery-restored'))
     })
   }
@@ -211,7 +220,7 @@ defineExpose({ choosable })
     </p>
     <button v-if="start" type="button" class="button button-m previous" :disabled="loading || seeking" @click="earlier">Load earlier favorites</button>
     <PostList
-      v-if="entries.length" ref="grid" :start="!start" @earlier="earlier"
+      v-if="entries.length" ref="grid" :collection="axis" :start="!start" @earlier="earlier"
       :margin-bookmarks="!!favorites && showBookmarks"
       v-model:size="size"
       v-model:square="square"
@@ -223,7 +232,7 @@ defineExpose({ choosable })
       :remove-from-album="canSelect && !busy && !editing ? albumRemoval : undefined"
       @more="more"
     >
-      <template v-if="favorites && axis && (scrubber || showBookmarks)" #markers="layout">
+      <template v-if="favorites && mountChapters && axis" #markers="layout">
         <Chapters v-bind="layout" :query="collectionKey('favorites', favorites.key)" :terms="favorites.search.tags" board=""
           :collection="axis" :hidden="ui.isOpen" :busy="loading || seeking" :restore-mark="seek" :seek="seek"
           :complete="!start && settled && limit >= items.length" />

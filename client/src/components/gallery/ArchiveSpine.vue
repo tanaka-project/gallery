@@ -19,6 +19,7 @@ const props = defineProps<{
   scrollRange: number
   chronological: boolean
   enabled: boolean
+  interactive: boolean
   current: number
   ascending: boolean
   busy: boolean
@@ -88,7 +89,7 @@ const position = computed(() => pending.value?.position ?? (drag.value
   : overview(curveDate.value) + 'px'))
 const iso = (value: number) => numbered.value ? String(Math.round(value)) : new Date(value).toISOString().slice(0, 10)
 const singleDay = computed(() => iso(range.value.start) === iso(range.value.end))
-const hasRail = computed(() => props.enabled && !!props.jump && !singleDay.value && Number.isFinite(props.current))
+const hasRail = computed(() => props.enabled && props.interactive && !!props.jump && !singleDay.value && Number.isFinite(props.current))
 const title = computed(() => numbered.value ? counter(selected.value) : new Date(selected.value).toLocaleDateString('en-GB', {
   timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'
 }))
@@ -194,6 +195,19 @@ const closing = shallowRef<Drag>()
 watch(drag, (next, previous) => {
   closing.value = next ? undefined : previous
 }, { flush: 'sync' })
+
+watch(hasRail, enabled => {
+  if (!enabled) {
+    drag.value = undefined
+    closing.value = undefined
+    touch = undefined
+  }
+})
+
+// A press released before Vue paints the shade has no leave transition.
+watch(closing, value => {
+  if (value && !rail.value?.querySelector('.shade')) closing.value = undefined
+})
 
 // A late endpoint must not change the sensitivity or reproject the reverse wave.
 watch([() => props.bounds, () => !!drag.value || !!closing.value || !!pending.value], ([bounds, frozen]) => {
@@ -324,7 +338,10 @@ async function release(e: PointerEvent) {
   }
 }
 function key(e: KeyboardEvent) {
-  if (e.key === 'Escape') drag.value = undefined
+  if (e.key === 'Escape') {
+    drag.value = undefined
+    return
+  }
   if (drag.value || loading.value) return
   if (e.key === 'Home' || e.key === 'End') {
     e.preventDefault()
@@ -381,7 +398,7 @@ function key(e: KeyboardEvent) {
       <button v-for="stop in stops" :key="stop.key" type="button" class="stop"
         :class="{ bookmark: stop.mark || stop.key === 'resume', coincident: stops[0].key === 'origin' && Math.abs(stop.y - stops[0].y) < 4 }"
         :aria-expanded="expanded === stop.key" :style="{ top: stop.y + 'px' }"
-        :aria-label="(stop.mark ? 'Bookmark ' : 'Return to ') + stop.label"
+        :aria-label="stop.key === 'resume' ? stop.label : (stop.mark ? 'Bookmark ' : 'Return to ') + stop.label"
         :disabled="!!drag || loading" @pointerdown.stop="pressStop" @pointermove="moveStop"
         @lostpointercapture="touch = undefined" @keydown.esc.stop="dismiss" @click.stop="activate(stop.key, $event.detail === 0)" />
     </TransitionGroup>

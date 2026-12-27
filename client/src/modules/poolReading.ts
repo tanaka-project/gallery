@@ -19,6 +19,7 @@ export function usePoolReading(series: () => Series | undefined, active: () => b
     const source = series()
     if (source && recording.value.post && auth.loaded) return { ...source, owner: auth.user?.id }
   })
+  const connected = computed(() => offlineStatus.online && !offlineStatus.sessionCached)
   const postId = ref<number>()
   const syncError = ref('')
   const endpoint = '/activity/pool-reading'
@@ -38,7 +39,7 @@ export function usePoolReading(series: () => Series | undefined, active: () => b
       return
     }
     if (pending) return save()
-    if (saving || !offlineStatus.online) return
+    if (saving || !connected.value) return
     const ticket = ++revision
     try {
       const result = await tanakaRequest<{ postId: number }>(endpoint, 'POST', { owner, board, poolId }, auth.csrfToken)
@@ -54,7 +55,7 @@ export function usePoolReading(series: () => Series | undefined, active: () => b
   // response must never replace a newer local position or another account.
   async function save() {
     const current = scope.value
-    if (!current?.owner || saving || !pending) return
+    if (!current?.owner || saving || !pending || !connected.value) return
     const { owner, board, poolId } = current
     saving = true
     try {
@@ -84,7 +85,7 @@ export function usePoolReading(series: () => Series | undefined, active: () => b
     saving = false
     void refresh()
   }, { immediate: true })
-  watch([active, () => offlineStatus.online], ([visible, online]) => {
+  watch([active, connected], ([visible, online]) => {
     if (online && pending) void save()
     else if (visible && online) void refresh()
   })

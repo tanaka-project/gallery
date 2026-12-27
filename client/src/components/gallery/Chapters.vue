@@ -6,6 +6,7 @@ import { blurred } from '@/modules/preferences'
 import { marginArt, marginStats, seedFor, type Drawing } from './marginSketches'
 import { postBoard } from '@/modules/boards'
 import { useGalleryBookmarks, type Bookmark } from './galleryBookmarks'
+import { anchorOffset } from '@/modules/galleryAnchor'
 import { scrollTime } from './scrollTime'
 import { holdDelay } from '@/modules/controls'
 import type { CollectionAxis } from './collectionAxis'
@@ -90,7 +91,11 @@ const returnTime = computed(() => {
   // A replaced archive window may no longer contain the original post.
   const top = originTop.value
   if (top !== undefined && Math.abs(top - props.viewport.top) <= 2 * available.value) return
-  return origin.value?.time
+  const saved = origin.value
+  if (!saved || !props.collection) return saved?.time
+  const n = props.collection.number(saved.board, saved.id)
+  if (n) return props.collection.dates?.[n - 1] ?? n
+  return props.collection.kind === 'favorites' ? undefined : saved.time
 })
 // A partial window can be short even when the archive spans years.
 const scrollRange = computed(() => props.complete ? Math.max(0, props.height - available.value) : Infinity)
@@ -308,14 +313,16 @@ function here() {
   return { board: source(tile), id: tile.post.id, page: tile.page, offset: tile.top - props.viewport.top }
 }
 async function jump(target: string | (GalleryPosition & { board: string }), returning = false) {
-  if (props.busy) return
+  if (props.busy || !current.value) return
+  const owner = scope.value
   const from = { ...here(), time: +date(current.value) }
   message.value = ''
   const tile = typeof target !== 'string' && props.all.find(t => t.post.id === target.id && source(t) === target.board)
   if (tile && typeof target !== 'string') {
-    window.scrollBy({ top: tile.top - props.viewport.top - target.offset, behavior: 'instant' })
+    window.scrollBy({ top: tile.top - props.viewport.top - anchorOffset(target, tile.height, props.header, props.viewport.height), behavior: 'instant' })
   } else {
     const error = typeof target === 'string' ? await props.seek?.(target) : await props.restoreMark(target)
+    if (scope.value !== owner) return
     if (error) {
       message.value = error
       return
@@ -363,11 +370,12 @@ const axisBounds = computed(() => {
       :style="{ left: pulse.x + 'px', top: pulse.y + 'px', '--rise': Math.min(64, Math.max(0, pulse.y - 24)) + 'px' }">
       <b :class="{ inward: pulse.x > 88 }">{{ pulse.removed ? '−' : '+' }}</b>
     </span>
-    <ArchiveSpine v-if="current && (scrubber || marks.length || returnTime !== undefined)" :bounds="axisBounds" :collection="collection" :readout="label(current)" :scrolling="scrolling"
+    <ArchiveSpine v-if="current && (scrubber || marks.length || collection?.resume || returnTime !== undefined)"
+      :key="collection?.dates ? 'dated' : 'default'" :bounds="axisBounds" :collection="collection" :readout="label(current)" :scrolling="scrolling"
       :origin="returnTime" :bookmarks="marks" :curve-time="curveTime" :scroll-range="scrollRange"
       @return-to-origin="origin && jump(origin, true)" @go-to-bookmark="jump" @remove-bookmark="removeMark"
       :enabled="scrubber" :current="+date(current)" :chronological="chronological" :ascending="ascending"
-      :busy="busy" :jump="showScrubber ? jump : undefined" />
+      :busy="busy" :jump="seek ? jump : undefined" :interactive="!!showScrubber" />
     <span class="visually-hidden" role="status">{{ busy ? 'Loading archive posts' : '' }}</span>
     <button v-if="message" class="button stamp" @click="message = ''">{{ message }} ×</button>
   </div>

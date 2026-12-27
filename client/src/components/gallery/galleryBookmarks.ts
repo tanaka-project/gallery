@@ -2,6 +2,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { showBookmarks } from './galleryAppearance'
 import { privateSession } from '@/modules/browsing'
 import type { GalleryPosition } from '@/modules/galleryLayout'
+import { offlineStatus } from '@/modules/offlineStatus'
 import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
 
@@ -25,6 +26,10 @@ export function useGalleryBookmarks(query: string, report: (text: string) => voi
   function update(method: 'POST' | 'PUT' | 'DELETE', mark?: Bookmark, saved?: () => void) {
     const owner = scope.value
     if (owner === undefined) return report('Waiting for your account.')
+    if (typeof owner === 'number' && (!offlineStatus.online || offlineStatus.sessionCached)) {
+      if (method !== 'POST') report('Reconnect to change bookmarks.')
+      return
+    }
     const ticket = generation
     const token = auth.csrfToken
     queue = queue.then(async () => {
@@ -57,6 +62,9 @@ export function useGalleryBookmarks(query: string, report: (text: string) => voi
     marks.value = []
     if (showBookmarks.value && scope.value !== undefined) update('POST')
   }, { immediate: true, flush: 'sync' })
+  watch(() => offlineStatus.online && !offlineStatus.sessionCached, ready => {
+    if (ready && showBookmarks.value && typeof scope.value === 'number') update('POST')
+  })
   // Hiding the margin must not clear private marks or cancel pending writes.
   watch(showBookmarks, enabled => {
     if (enabled && scope.value !== undefined && scope.value !== 'private') update('POST')

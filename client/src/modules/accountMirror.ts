@@ -86,8 +86,8 @@ export function isFavorite(board: string, postId: number): boolean | undefined {
 
 export function setFavoriteLocal(board: string, postId: number, wanted: boolean) {
   const key = favoriteKey(board, postId)
-  if (wanted) mirror.favorites.add(key)
-  else mirror.favorites.delete(key)
+  if (wanted && !mirror.favorites.has(key)) mirror.favorites = new Set([key, ...mirror.favorites])
+  else if (!wanted) mirror.favorites.delete(key)
   void persist()
 }
 
@@ -181,7 +181,7 @@ export async function refreshAccountMirror(user: number) {
   await persist()
 }
 
-/** The favorites in the order the server returned them; a favorite made here follows. */
+/** Newest first, including recent saves waiting to sync. */
 export function favoritesList(): { board: string; postId: number }[] {
   return [...mirror.favorites].map((key) => {
     const [board, id] = key.split('|')

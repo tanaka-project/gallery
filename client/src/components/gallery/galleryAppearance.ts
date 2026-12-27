@@ -10,3 +10,9 @@ export const showBookmarks = computed(() => shownNoteLevel.value >= 1)
 export const showDates = computed(() => shownNoteLevel.value >= 2)
 export const showHighlights = computed(() => shownNoteLevel.value >= 3)
 export const showTagArt = computed(() => shownNoteLevel.value >= 4)
+
+// Lazy until first use. Both controls can be hidden without destroying
+// the current search's private marks, return anchor or in-flight writes.
+export function useChapterMount() {
+  return computed<boolean>(mounted => mounted || scrubber.value || showBookmarks.value)
+}

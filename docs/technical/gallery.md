@@ -194,7 +194,11 @@ in account exports. Guests keep the post ID in sessionStorage. Post recording
 off and Private suspend both reads and writes. Check rapid swipes, switching
 accounts, switching devices, Back, retry and hiding bookmarks. Manual marks use the gallery bookmark store
 with distinct four-part collection signatures. Verify jumps across batches,
-earlier loading, the return stop, and Timeline off for both grids.
+earlier loading, the return stop, and Timeline off for both grids. Last read
+remains a standalone stop when Timeline is off. Resume near a Danbooru
+batch boundary should include the preceding batch for backward swipes.
+The viewer displays absolute ranks even when the swipe track contains just
+one window. Test page 61, a missing page, and the short final batch.
 
 In Posts, only ID cursor searches expose the archive handle. Start with 2005 to today
 while resolving the first and last post dates for the current search. Reuse
@@ -329,6 +333,11 @@ Stagger the initial ticks outward from the grab height in both directions.
 Zooming must reveal subdivisions without replaying the entrance. On release
 recompute the wave from the last hairline and retract the outer ticks first.
 Keep the radial backdrop centered on the right edge throughout.
+**Simulated in WebKit.** A synthetic rail at 390 and 1280 px retained
+readout dimensions across digit and month changes. Checked Home/End,
+arrow keys, Escape, pull-to-cancel, a drag jump and the standalone Last
+read stop (tap and click).
+
 Never transition pointer height during capture. Check grabbing again mid-return,
 Escape, reduced motion and motion off against light and dark tiles.
 On iPhone, check with forward browser history available. A horizontal drag
@@ -350,7 +359,11 @@ Tap to show the date and icon, tap again to jump, or let the pill retract
 after 3.5 seconds. On desktop and touch, collapse toward the tick at the right edge. Check the vertical center stays on the tick throughout scaling. Adjacent stops open together in a scrollable stack. Dragging over a stop
 that overlaps the grip must still scrub. Click or hold the existing mark
 in the left margin to clear it.
-Restore by post ID and pixel offset, retaining the stops on failure.
+Restore by post ID and pixel offset, retaining the stops on failure. If a
+manual mark would land outside the usable viewport after a device or zoom
+change, center its fractional position instead. Keep Private marks across
+toggling both controls off and back on while the same grid is mounted.
+Refresh account marks on reconnect after session confirmation.
 Keep the return position for the mounted search. Hide its tick within two
 visible grid heights of the saved scroll offset in either direction. Show it
 again farther away or when the original post is outside the loaded window. Mint bookmarks use the

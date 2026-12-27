@@ -12,7 +12,7 @@ meta:
 
 <script setup lang="ts">
 import { archiveRanges, type ArchiveRange } from '@/components/gallery/archiveRange'
-import { scrubber, showBookmarks } from '@/components/gallery/galleryAppearance'
+import { scrubber, showBookmarks, useChapterMount } from '@/components/gallery/galleryAppearance'
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, defineAsyncComponent, inject, nextTick, onDeactivated, ref, shallowRef, watch } from 'vue'
 import { useEventListener, useLocalStorage, useOnline } from '@vueuse/core'
@@ -36,9 +36,7 @@ defineOptions({ name: 'PostsGallery' })
 const Chapters = defineAsyncComponent(() => import('@/components/gallery/Chapters.vue'))
 const route = useRoute()
 const online = useOnline()
-// Defer the whole margin chunk when both options start off. Once mounted,
-// keep private bookmarks in memory through off/on changes for this search.
-const mountChapters = computed<boolean>(mounted => mounted || scrubber.value || showBookmarks.value)
+const mountChapters = useChapterMount()
 const router = useRouter()
 const uiState = useUiStore()
 const mobile = inject(isMobileKey)
@@ -177,7 +175,7 @@ watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVer
 // Run only after a window is displayed, never on every appended page.
 const chapterGrid = computed(() => route.name === 'posts')
 const archiveKey = computed(() => chapterGrid.value && scrubber.value && online.value && cursorMode.value && entries.value.length
-  && loadedSignature === signature.value ? signature.value : undefined)
+  && loadedSignature === signature.value ? JSON.stringify([auth.user?.id, signature.value]) : undefined)
 watch(archiveKey, async (key, _, onCleanup) => {
   const source = board.value
   if (!key || !source) return
@@ -219,7 +217,8 @@ async function seekArchive(target: string | GalleryPosition) {
   seeking.value = true
   try {
     const byDate = typeof target === 'string'
-    const ratings = query.some(term => /^-?rating:/i.test(term)) ? undefined : options.ratings
+    const ratings = source.family === 'danbooru2' && !source.aggregate &&
+      !query.some(term => /^-?rating:/i.test(term)) ? options.ratings : undefined
     const allowed = (post: Post) => !ratings || ratings.includes(post.rating)
     if (!byDate && !cursorMode.value) {
       // Ranked positions can move a page in either direction since saving.

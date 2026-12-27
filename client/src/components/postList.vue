@@ -6,6 +6,8 @@ import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted,
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { Fidelity } from '@/types/common'
+import type { CollectionAxis } from './gallery/collectionAxis'
+import { anchorOffset } from '@/modules/galleryAnchor'
 import { tileLift, activeGrid, columnRange, masonry, sizeForColumns, visibleTiles, type GalleryEntry, type GalleryPosition, type Placement, type Tile } from '@/modules/galleryLayout'
 import { activePostTransition, focusResults, galleryHandoff, gallerySequence, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { postBoard } from '@/modules/boards'
@@ -20,6 +22,7 @@ import { shownBlurredRatings } from '@/modules/preferences'
 import { usePostPeek, type PeekTarget } from '@/modules/postPeek'
 
 const props = withDefaults(defineProps<{
+  collection?: CollectionAxis
   marginBookmarks?: boolean
   edgeToEdge?: boolean
   selecting?: boolean
@@ -288,7 +291,7 @@ watch([layout, () => props.restore], ([next, restore], [previous]) => {
     const tile = restore.board
       ? tileByKey.value.get(restore.board + ':' + restore.id) ?? tileByKey.value.get(String(restore.id))
       : tileByKey.value.get(String(restore.id))
-    if (tile) window.scrollBy(0, grid.value.getBoundingClientRect().top + tile.top - restore.offset)
+    if (tile) window.scrollBy(0, grid.value.getBoundingClientRect().top + tile.top - anchorOffset(restore, tile.height, headerHeight(), window.innerHeight))
     viewport.value = { ...viewport.value, top: -grid.value.getBoundingClientRect().top }
     emit('restored')
   } else if (!reactivating && width.value && previous.tiles.length && next.tiles.length) {
@@ -798,6 +801,11 @@ function publishSequence() {
   const startTop = window.scrollY
   gallerySequence.value = {
     pool: props.pool,
+    position: (board, id) => {
+      const axis = props.collection
+      const number = axis?.number(board, id)
+      if (axis && number && number <= axis.count) return { number, count: axis.count }
+    },
     returnTo,
     // Read from props.entries directly so the viewer sees newly loaded pages
     // even while this kept-alive grid's masonry layout is suspended.
@@ -959,9 +967,10 @@ let clearSought: ReturnType<typeof setTimeout>
 onUnmounted(() => clearTimeout(clearSought))
 
 defineExpose({
-  revealPost(board: string, id: number, offset = headerHeight() + 12) {
+  revealPost(board: string, id: number, position?: Pick<GalleryPosition, 'offset' | 'within'>) {
     const tile = layout.value.tiles.find(t => t.post.id === id && entryBoard(t) === board)
     if (!tile || !enabled || !grid.value?.isConnected) return false
+    const offset = position ? anchorOffset(position, tile.height, headerHeight(), window.innerHeight) : headerHeight()
     clearTimeout(clearSought)
     rememberedKey.value = sought.value = tileKey(tile)
     clearSought = setTimeout(() => { sought.value = undefined }, 1300)

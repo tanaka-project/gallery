@@ -92,20 +92,27 @@ async function load() {
 }
 
 async function fromDevice(current: number) {
-  const list = favoritesList()
+  const list: AlbumItem[] = favoritesList()
   savedResults.value = undefined
-  if (filtered.value) {
+  if (isFiltered({ ...search.value, sort: 'newest' }) || search.value.sort === 'posted') {
     const posts = await storedPosts(list)
     if (current !== generation) return
     acceptSearch()
-    items.value = list.filter((item) => {
+    const matches = list.filter((item) => {
       const post = posts.get(`${item.board}:${item.postId}`)
       return post && matchesOnDevice(item.board, post, search.value)
     })
+    if (search.value.sort === 'oldest') matches.reverse()
+    if (search.value.sort === 'posted') {
+      const posted = (item: AlbumItem) => Date.parse(posts.get(item.board + ':' + item.postId)?.createdAt ?? '')
+      for (const item of matches) item.timelineAt = posted(item)
+      matches.sort((a, b) => (b.timelineAt || 0) - (a.timelineAt || 0))
+    }
+    items.value = matches
     onDevice.value = true
   } else {
     acceptSearch()
-    items.value = list
+    items.value = search.value.sort === 'oldest' ? list.reverse() : list
     onDevice.value = false
   }
   waiting.value = !mirror.favoritesComplete && !list.length
