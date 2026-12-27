@@ -238,7 +238,10 @@ date. Keep the invisible touch target full size. The active line pulses during a
 Use spring motion for hover and a horizontal glide for the stagger. Never
 interpolate tick heights between the released and overview scales.
 The pale coral date readout is centered on the active tick, gives way to the hover caption and fades after
-scrolling. Keep day, month, year and clock in fixed tracks. The deep coral return
+scrolling. Keep the full pill one space-1 beyond the resting tick. Keep day,
+month, year and clock in fixed tracks. Reserve the full collection count for
+both rank fields in either writing direction. Check 9→10, 99→100, negative
+scores and short versus long month names without resizing the pill. The deep coral return
 tick matches the resting pink length and clears the readout. Score order uses a standalone readout without an archive handle.
 
 /kitchen/sketches uses the same MarginInk renderer as the gallery. Check

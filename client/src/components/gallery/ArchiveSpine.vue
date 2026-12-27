@@ -4,6 +4,7 @@ import { numberTicks, rankAt, tickActivity, type CollectionAxis } from './collec
 import type { Bookmark } from './galleryBookmarks'
 import type { ArchiveRange } from './archiveRange'
 import SpineDate from './SpineDate.vue'
+import SpineNumber from './SpineNumber.vue'
 import SpineReadout from './SpineReadout.vue'
 import { onClickOutside, useWindowSize } from '@vueuse/core'
 
@@ -65,6 +66,15 @@ function counter(value: number) {
   if (!axis) return ''
   return (axis.kind === 'favorites' ? '#' : 'p. ') + rankAt(axis, value) + ' / ' + axis.count
 }
+const reserve = computed(() => {
+  const axis = props.collection
+  if (axis) return (axis.kind === 'favorites' ? '#' : 'p. ') + axis.count + ' / ' + axis.count
+  return props.readout.startsWith('★') ? '★ -00000' : '#0000000'
+})
+const readoutProps = computed(() => ({
+  text: props.readout, reserve: reserve.value, datedCount: !!props.collection?.dates,
+  date: props.chronological && !numbered.value ? props.current : undefined
+}))
 // Limit travel by both the scrollable distance and calendar resolution.
 // Keep the grip usable on very short archives, independent of tick count.
 const railHeight = computed(() => Math.min(viewportHeight.value / 2,
@@ -330,7 +340,7 @@ function key(e: KeyboardEvent) {
 </script>
 
 <template>
-  <SpineReadout v-if="enabled && !hasRail" :visible="scrolling && !expanded" :date="chronological && !collection ? current : undefined" :text="readout" />
+  <SpineReadout v-if="enabled && !hasRail" :visible="scrolling && !expanded" v-bind="readoutProps" />
   <div v-if="hasRail" ref="rail" class="rail archive-rail"
     :class="{ active: drag, closing, loading, tracking: drag, cancelling: drag?.cancelling,
       lifted: drag && (drag.touch || drag.x < 190), below: drag && drag.y < (drag.touch || drag.x < 190 ? 124 : 60) }"
@@ -357,13 +367,13 @@ function key(e: KeyboardEvent) {
             <path d="M8 3 3 8l5 5M14 3 9 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
           <SpineDate v-if="!numbered" :value="selected" />
-          <span v-if="collection" class="counter">{{ counter(selected) }}</span>
+          <SpineNumber v-if="collection" :text="drag || pending ? counter(selected) : readout" :reserve="reserve" />
           <small :class="{ offered: drag && drag.pull >= maxPull && !drag.cancelling }">← Cancel</small>
         </strong>
         <strong class="release-pill">× Release to cancel</strong>
       </div>
       <SpineReadout v-if="!drag && !loading && !expanded && !closing"
-        :visible="scrolling" :date="collection ? undefined : current" :text="readout" />
+        :visible="scrolling" v-bind="readoutProps" />
     </div>
   </div>
   <div ref="stopLayer" class="stops" :class="{ open: expanded, standalone: !hasRail }">
@@ -391,7 +401,6 @@ function key(e: KeyboardEvent) {
 </template>
 
 <style scoped>
-.counter { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rail {
   --settle: calc(var(--dur-spring) + var(--dur-snap));
   position: fixed;
@@ -432,6 +441,7 @@ function key(e: KeyboardEvent) {
   transition-delay: 0s;
 }
 @keyframes scan-line { to { background-position: 100% 0; } }
+.tick::after, .hairline, .stop::before { border-radius: 999px 0 0 999px; }
 .rail, .stop { --rest-length: var(--space-4); }
 @media (max-width: 1024px) {
   .rail, .stop { --rest-length: var(--space-3); }

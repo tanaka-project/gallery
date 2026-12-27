@@ -216,7 +216,6 @@ function coordinate(tile: Tile) {
 const date = (tile: Tile) => new Date(coordinate(tile))
 const day = new Intl.DateTimeFormat('en', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
 const month = new Intl.DateTimeFormat('en', { timeZone: 'UTC', month: 'short', year: 'numeric' })
-const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' })
 
 // Sample the first batch only. Appending another page shouldn't re-label the grid.
 const scale = computed(() => {
@@ -237,7 +236,7 @@ function label(tile: Tile, chapter = false) {
   if (!chronological.value) return chapter ? '' : '#' + (tile.index + 1)
   const d = date(tile)
   if (!Number.isFinite(+d)) return ''
-  if (!chapter) return day.format(d) + ' · ' + (axis ? axis.number(source(tile), tile.post.id) + ' / ' + axis.count : time.format(d))
+  if (!chapter) return axis ? '#' + axis.number(source(tile), tile.post.id) + ' / ' + axis.count : ''
   if (scale.value === 'Year') return String(d.getUTCFullYear())
   if (scale.value === 'Month') return month.format(d)
   if (scale.value === 'Day') return day.format(d)

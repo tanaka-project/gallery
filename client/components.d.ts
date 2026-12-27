@@ -127,6 +127,7 @@ declare module 'vue' {
     SnowRescue: typeof import('./src/components/snowRescue.vue')['default']
     SnowStreetFooter: typeof import('./src/components/snowStreetFooter.vue')['default']
     SpineDate: typeof import('./src/components/gallery/SpineDate.vue')['default']
+    SpineNumber: typeof import('./src/components/gallery/SpineNumber.vue')['default']
     SpineReadout: typeof import('./src/components/gallery/SpineReadout.vue')['default']
     StageVideo: typeof import('./src/components/stageVideo.vue')['default']
     StateSwitch: typeof import('./src/components/stateSwitch.vue')['default']
