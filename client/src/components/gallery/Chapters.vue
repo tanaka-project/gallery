@@ -27,6 +27,7 @@ const props = defineProps<{
   failedPictures: WeakSet<Tile['post']>
   hoveredPost?: number
   highlightPost: (index?: number) => void
+  revealPost?: (board: string, id: number, position?: Pick<GalleryPosition, 'offset' | 'within'>, smooth?: boolean) => boolean
   board: string
   restoreMark: (position: GalleryPosition & { board: string }) => Promise<string | undefined>
   all: Tile[]
@@ -319,7 +320,9 @@ async function jump(target: string | (GalleryPosition & { board: string }), retu
   message.value = ''
   const tile = typeof target !== 'string' && props.all.find(t => t.post.id === target.id && source(t) === target.board)
   if (tile && typeof target !== 'string') {
-    window.scrollBy({ top: tile.top - props.viewport.top - anchorOffset(target, tile.height, props.header, props.viewport.height), behavior: 'instant' })
+    if (!props.revealPost?.(source(tile), tile.post.id, target, true)) {
+      window.scrollBy({ top: tile.top - props.viewport.top - anchorOffset(target, tile.height, props.header, props.viewport.height), behavior: reduceMotion() ? 'instant' : 'smooth' })
+    }
   } else {
     const error = typeof target === 'string' ? await props.seek?.(target) : await props.restoreMark(target)
     if (scope.value !== owner) return

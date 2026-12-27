@@ -260,7 +260,6 @@ export function marginArt(all: Tile[], stats: ReturnType<typeof marginStats>,
     const row = band(item.top)
     const rows = [row - 1, row, row + 1]
     const nearby = rows.flatMap(n => bands.get(n) ?? [])
-    if (offset === undefined && nearby.some(other => Math.abs(other.top - item.top) < spacing(other))) return
     const extra = item.study?.text ? 34 : 0
     const blocks = rows.flatMap(n => reserved.get(n) ?? [])
     const offsets = decorative ? [0] : offset ? [offset, 0, -offset] : [0, 44, -44]

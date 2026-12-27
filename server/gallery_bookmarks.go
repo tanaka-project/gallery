@@ -15,7 +15,8 @@ func createGalleryBookmarks(ctx context.Context) error {
 	_, err := db.Exec(ctx, `create table gallery_bookmarks (
  user_id bigint not null references users(id) on delete cascade,
  mark_key uuid not null, search_key text not null, payload jsonb not null,
- created_at timestamptz not null default now(), primary key(user_id,mark_key))`)
+ created_at timestamptz not null default now(), primary key(user_id,mark_key));
+ create index if not exists gallery_bookmarks_search on gallery_bookmarks(user_id,search_key)`)
 	return err
 }
 

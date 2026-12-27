@@ -12,6 +12,7 @@ test('favorites use UTC days and board-specific ranks, including across empty pe
     assert.equal(axis.number('a', 1), ascending ? 1 : 4)
     assert.equal(axis.number('b', 1), ascending ? 3 : 2)
     assert.equal(rankAt(axis, 2 * day), 2)
+    assert.equal(rankAt(axis, 3 * day), 2)
     assert.equal(rankAt(axis, 9 * day), ascending ? 4 : 1)
     assert.equal(tickActivity(axis.dates, ascending, 2 * day, 3 * day), 2)
     assert.equal(tickActivity(axis.dates, ascending, 3 * day, 10 * day), 0)

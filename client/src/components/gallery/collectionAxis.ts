@@ -32,14 +32,20 @@ export function rankAt(axis: CollectionAxis, value: number) {
   const dates = axis.dates
   if (!dates) return Math.max(1, Math.min(axis.count, Math.round(value)))
   const day = (t: number) => Math.floor(t / 86400000)
-  const target = day(value)
-  let lo = 0, hi = dates.length
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1
-    if (axis.ascending ? day(dates[mid]) < target : day(dates[mid]) > target) lo = mid + 1
-    else hi = mid
+  const firstOn = (target: number) => {
+    let lo = 0, hi = dates.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (axis.ascending ? day(dates[mid]) < target : day(dates[mid]) > target) lo = mid + 1
+      else hi = mid
+    }
+    return lo
   }
-  if (lo && (lo === dates.length || Math.abs(day(dates[lo - 1]) - target) < Math.abs(day(dates[lo]) - target))) return lo
+  const target = day(value)
+  const lo = firstOn(target)
+  if (lo && (lo === dates.length || Math.abs(day(dates[lo - 1]) - target) < Math.abs(day(dates[lo]) - target))) {
+    return firstOn(day(dates[lo - 1])) + 1
+  }
   return lo + 1
 }
 

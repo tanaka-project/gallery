@@ -51,6 +51,7 @@ const axis = computed(() => {
 })
 const shown = computed(() => props.items.slice(start.value, limit.value))
 const seeking = ref(false)
+let loadDirection: 'more' | 'earlier' = 'more'
 function windowStart(index: number) {
   return Math.max(0, Math.min(index - batch / 2, props.items.length - batch))
 }
@@ -63,8 +64,8 @@ async function seek(target: string | GalleryPosition) {
     : scale.number(target.board ?? '', target.id)
   const item = number && list[number - 1]
   if (!item) return 'Favorite no longer here.'
-  const reveal = () => grid.value?.revealPost(item.board, item.postId, typeof target === 'string' ? undefined : target)
-  if (reveal()) return
+  const reveal = (entry: AlbumItem, smooth = false) => grid.value?.revealPost(entry.board, entry.postId, typeof target === 'string' ? undefined : target, smooth)
+  if (reveal(item, true)) return
   seeking.value = true
   try {
     const from = windowStart(number - 1)
@@ -72,15 +73,22 @@ async function seek(target: string | GalleryPosition) {
     const result = await fetchPosts(slice)
     if (route.name !== 'favorites') return
     if (list !== props.items) return 'Favorites changed. Try that jump again.'
-    if (!result.posts[albumItemKey(item)]) return 'Favorite unavailable.'
+    const match = result.posts[albumItemKey(item)] ? item
+      : typeof target === 'string'
+        ? slice.map((entry, i) => ({ entry, dist: Math.abs(from + i - (number - 1)) }))
+            .filter(({ entry }) => result.posts[albumItemKey(entry)])
+            .sort((a, b) => a.dist - b.dist)[0]?.entry
+        : undefined
+    if (!match) return 'Favorite unavailable.'
     const next = { ...posts.value }
     for (const entry of slice) next[albumItemKey(entry)] = result.posts[albumItemKey(entry)] ?? null
     posts.value = next
     gone.value = new Set([...gone.value, ...result.gone])
+    loadDirection = 'more'
     start.value = from
     limit.value = from + batch
     await nextTick()
-    reveal()
+    reveal(match)
   } catch {
     return 'Couldn’t load favorites.'
   } finally {
@@ -88,7 +96,10 @@ async function seek(target: string | GalleryPosition) {
   }
 }
 function earlier() {
-  if (start.value && settled.value && !seeking.value) start.value = Math.max(0, start.value - batch)
+  if (start.value && settled.value && !seeking.value) {
+    loadDirection = 'earlier'
+    start.value = Math.max(0, start.value - batch)
+  }
 }
 watch(() => props.items, list => {
   if (start.value && start.value >= list.length) {
@@ -149,7 +160,7 @@ watch([shown, generation], async ([visible], _, onCleanup) => {
   if (result.failedBoards.length) failedBoards.value = [...new Set([...failedBoards.value, ...result.failedBoards])]
   loading.value = false
   // A batch that added nothing to the grid would not move it, so read on.
-  if (entries.value.length === before) more()
+  if (entries.value.length === before) (loadDirection === 'earlier' ? earlier : more)()
   if (returning) {
     const target = returning
     returning = undefined
@@ -163,7 +174,10 @@ watch([shown, generation], async ([visible], _, onCleanup) => {
 }, { immediate: true })
 
 function more() {
-  if (!seeking.value && settled.value && limit.value < props.items.length) limit.value += batch
+  if (!seeking.value && settled.value && limit.value < props.items.length) {
+    loadDirection = 'more'
+    limit.value += batch
+  }
 }
 
 function retry() {

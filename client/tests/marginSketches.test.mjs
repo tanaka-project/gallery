@@ -221,3 +221,13 @@ test('skip placeholders and exhausted image fallbacks, including already placed 
   for (const tile of tiles.slice(10)) tile.post.files = {}
   assert.equal(layout().some(item => item.tag === 'wings'), false)
 })
+
+test('nearby favorites shift vertically to avoid colliding with each other', () => {
+  const tiles = [
+    { index: 0, left: 0, top: 200, height: 100, post: { id: 1, files: { preview: 'a.jpg' }, tags: { all: [] } } },
+    { index: 1, left: 200, top: 220, height: 100, post: { id: 2, files: { preview: 'b.jpg' }, tags: { all: [] } } },
+  ]
+  const placed = marginArt(tiles, marginStats(tiles, [], false), [], false, () => 'board', () => true, () => false, 600)
+  assert.equal(placed.length, 2)
+  assert.ok(Math.abs(placed[0].top - placed[1].top) >= 56)
+})

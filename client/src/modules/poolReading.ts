@@ -19,6 +19,10 @@ export function usePoolReading(series: () => Series | undefined, active: () => b
     const source = series()
     if (source && recording.value.post && auth.loaded) return { ...source, owner: auth.user?.id }
   })
+  const scopeKey = computed(() => {
+    const current = scope.value
+    return current ? JSON.stringify([current.owner ?? null, current.board, current.poolId, current.path]) : ''
+  })
   const connected = computed(() => offlineStatus.online && !offlineStatus.sessionCached)
   const postId = ref<number>()
   const syncError = ref('')
@@ -55,18 +59,19 @@ export function usePoolReading(series: () => Series | undefined, active: () => b
   // response must never replace a newer local position or another account.
   async function save() {
     const current = scope.value
+    const key = scopeKey.value
     if (!current?.owner || saving || !pending || !connected.value) return
     const { owner, board, poolId } = current
     saving = true
     try {
-      while (pending && scope.value === current) {
+      while (pending && scopeKey.value === key) {
         const id: number = pending
         pending = undefined
         try {
           await tanakaRequest(endpoint, 'PUT', { owner, board, poolId, postId: id }, auth.csrfToken)
-          if (scope.value === current) syncError.value = ''
+          if (scopeKey.value === key) syncError.value = ''
         } catch {
-          if (scope.value === current) {
+          if (scopeKey.value === key) {
             pending ??= id
             syncError.value = 'Couldn’t sync your reading position.'
           }
@@ -74,11 +79,11 @@ export function usePoolReading(series: () => Series | undefined, active: () => b
         }
       }
     } finally {
-      if (scope.value === current) saving = false
+      if (scopeKey.value === key) saving = false
     }
   }
 
-  watch(scope, () => {
+  watch(scopeKey, () => {
     revision++
     postId.value = pending = undefined
     syncError.value = ''

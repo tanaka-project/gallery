@@ -53,13 +53,14 @@ const reading = usePoolReading(() => pool.value?.category === 'series' && board.
   () => route.name === 'pool')
 const resume = computed(() => {
   const id = reading.postId.value
-  return id ? numbers.value.get(id) : undefined
+  const n = id ? numbers.value.get(id) : undefined
+  return n && n <= (count.value ?? entries.value.length) ? n : undefined
 })
 const axis = computed<CollectionAxis>(() => ({
   kind: pool.value?.category === 'series' ? 'series' : 'pool', ascending: true,
   count: count.value ?? entries.value.length,
   number: (_, id) => numbers.value.get(id),
-  resume: showBookmarks.value && resume.value && resume.value <= (count.value ?? entries.value.length) ? resume.value : undefined
+  resume: showBookmarks.value ? resume.value : undefined
 }))
 let generation = 0
 let loaded = ''
@@ -187,7 +188,7 @@ async function seek(target: string | (GalleryPosition & { time?: number | null }
   const id = typeof target === 'string' ? undefined : target.id
   const position = typeof target === 'string' ? undefined : target
   const tile = entries.value.find(entry => id ? entry.post.id === id : numbers.value.get(entry.post.id) === number)
-  if (tile && grid.value?.revealPost(board.value.key, tile.post.id, position)) return
+  if (tile && grid.value?.revealPost(board.value.key, tile.post.id, position, true)) return
   return load('more', { number, id, position })
 }
 async function resumeReading(event: MouseEvent) {
@@ -229,10 +230,10 @@ useAppearanceControl(() => Boolean(pool.value))
           <p class="page-subtitle">{{ board.label }} · {{ poolMeta(pool) }}</p>
           <ExpandableDText v-if="description" :lines="6" :board="board" :description="description" expand-label="Show the full pool description" />
           <div class="pool-actions">
-            <button v-if="axis.resume" class="button button-primary" :disabled="loading" @click="resumeReading">
-              Resume · p. {{ axis.resume }}
+            <button v-if="resume" class="button button-primary" :disabled="loading" @click="resumeReading">
+              Resume · p. {{ resume }}
             </button>
-            <button v-if="entries.length && firstPage === 1" class="button" :class="{ 'button-primary': !axis.resume }" @click="grid?.openFirst($event)">
+            <button v-if="entries.length && firstPage === 1" class="button" :class="{ 'button-primary': !resume }" @click="grid?.openFirst($event)">
               Open first post
             </button>
             <button v-else-if="entries.length" class="button" :disabled="loading" @click="showPage(1)">Back to start</button>

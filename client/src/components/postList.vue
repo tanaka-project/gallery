@@ -43,6 +43,7 @@ const slots = defineSlots<{
     failedPictures: WeakSet<Tile['post']>
     hoveredPost?: number
     highlightPost: (index?: number) => void
+    revealPost: (board: string, id: number, position?: Pick<GalleryPosition, 'offset' | 'within'>, smooth?: boolean) => boolean
     all: Tile[]
     screen: Tile[]
     height: number
@@ -966,19 +967,22 @@ const sought = ref<string>()
 let clearSought: ReturnType<typeof setTimeout>
 onUnmounted(() => clearTimeout(clearSought))
 
+function revealPost(board: string, id: number, position?: Pick<GalleryPosition, 'offset' | 'within'>, smooth = false) {
+  const tile = layout.value.tiles.find(t => t.post.id === id && (entryBoard(t) ?? props.board ?? '') === board)
+  if (!tile || !enabled || !grid.value?.isConnected) return false
+  const offset = position ? anchorOffset(position, tile.height, headerHeight(), window.innerHeight) : headerHeight()
+  clearTimeout(clearSought)
+  rememberedKey.value = sought.value = tileKey(tile)
+  clearSought = setTimeout(() => { sought.value = undefined }, 1300)
+  window.scrollBy({ top: grid.value.getBoundingClientRect().top + tile.top - offset, behavior: smooth && !reduceMotion() ? 'smooth' : 'instant' })
+  measure()
+  return true
+}
+
 defineExpose({
-  revealPost(board: string, id: number, position?: Pick<GalleryPosition, 'offset' | 'within'>) {
-    const tile = layout.value.tiles.find(t => t.post.id === id && entryBoard(t) === board)
-    if (!tile || !enabled || !grid.value?.isConnected) return false
-    const offset = position ? anchorOffset(position, tile.height, headerHeight(), window.innerHeight) : headerHeight()
-    clearTimeout(clearSought)
-    rememberedKey.value = sought.value = tileKey(tile)
-    clearSought = setTimeout(() => { sought.value = undefined }, 1300)
-    window.scrollBy({ top: grid.value.getBoundingClientRect().top + tile.top - offset, behavior: 'instant' })
-    measure()
-    return true
-  },
+  revealPost,
   openById(event: MouseEvent, id: number) {
+    if (!width.value) measure()
     const tile = layout.value.tiles.find(item => item.post.id === id)
     if (!tile) return false
     void openPost(event, tile, true)
@@ -1262,7 +1266,7 @@ function describe(tile: Tile) {
         <slot name="overlay" :entry="tile" />
       </div>
     </div>
-    <slot v-if="$slots.markers" name="markers" :failed-pictures="failedPictures" :hovered-post="hoveredPost" :highlight-post="highlightPost" :margin-hold="marginHold" :all="layout.tiles" :screen="tiles"
+    <slot v-if="$slots.markers" name="markers" :failed-pictures="failedPictures" :hovered-post="hoveredPost" :highlight-post="highlightPost" :reveal-post="revealPost" :margin-hold="marginHold" :all="layout.tiles" :screen="tiles"
       :height="layout.height" :viewport="viewport" :header="headerHeight()" :moving="Boolean(zoom || glide)" />
     <PostPeek
       :target="peek.target.value"

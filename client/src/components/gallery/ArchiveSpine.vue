@@ -309,7 +309,7 @@ function move(e: PointerEvent) {
   // returns to the same scale before it starts zooming out again.
   const limit = maxPull
   const travel = Math.min(1, window.innerWidth / 390)
-  const pull = Math.max(0, d.pull + dx * zoomWeight / travel)
+  const pull = Math.min(limit + 72, Math.max(0, d.pull + dx * zoomWeight / travel))
   const cancelling = pull >= limit + (d.cancelling ? 40 : 56)
   const extent = extentAt((Math.min(pull, limit) + Math.min(d.pull, limit)) / 2)
   // At overview speed the pointer travels across the archive. Zooming in
@@ -343,16 +343,22 @@ function key(e: KeyboardEvent) {
     return
   }
   if (drag.value || loading.value) return
+  const currentIso = iso(Number.isFinite(props.current) ? props.current : range.value.end)
+  const jumpTo = (value: number) => {
+    const target = iso(value)
+    if (target !== currentIso) void props.jump?.(target)
+  }
   if (e.key === 'Home' || e.key === 'End') {
     e.preventDefault()
     const first = (e.key === 'Home') === props.ascending
-    void props.jump?.(iso(first ? range.value.start : range.value.end))
+    jumpTo(first ? range.value.start : range.value.end)
     return
   }
   if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return
   e.preventDefault()
   const direction = (e.key === 'ArrowDown') === props.ascending ? 1 : -1
-  void props.jump?.(iso(clamp(selected.value + direction * (numbered.value ? (e.shiftKey ? 10 : 1) : (e.shiftKey ? 1 : 30) * dayMs))))
+  const step = numbered.value ? (e.shiftKey || span.value <= 20 ? 1 : 10) : (e.shiftKey ? 1 : 30) * dayMs
+  jumpTo(clamp(selected.value + direction * step))
 }
 </script>
 
