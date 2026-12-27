@@ -2,6 +2,21 @@
 
 All notable changes to Tanaka are documented here.
 
+## [0.9.0] - 2026-12-27
+
+> Tanaka was told to mark the important parts. She may have drawn in the margins a little.
+
+### Added
+- Drag the Timeline on the right edge of Posts, Favorites and pools to jump through dates or positions.
+- Pull left while dragging to zoom in on a date, or keep pulling to cancel.
+- The Timeline remembers where you jumped from so you can easily return.
+- Click or long-press the left margin to bookmark your place in a search, Favorites or a pool.
+- Bookmarks sync across devices when signed in, stay on the device for guests and are temporary in Private sessions.
+- Margin notes highlight dates, favorites and high-scoring posts, with optional hand-drawn reactions to what you're browsing.
+- Use the gallery's layout menu to customize Margin notes or turn off the Timeline.
+- Resume a Series directly in the post viewer where you left off, even on another device when signed in.
+- Private sessions and disabled post recording pause reading progress.
+
 ## [0.8.1] - 2026-12-25
 
 > Okay, fine. You can peek at tomorrow's page.
