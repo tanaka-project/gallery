@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { controls, hoverDelay, holdDelay } from '@/modules/controls'
 import { blurredRatings, revealBlurred } from '@/modules/preferences'
 import {
+  autoOpenClearMatch,
   hasSauceNAOKey,
   imageSearchMode,
   loadServiceSecrets,
@@ -107,6 +108,13 @@ async function deleteSauceNAOKey() {
           label="Global image search"
           :options="['Hash only', 'Danbooru IQDB', 'SauceNAO'] as const"
         />
+      </SettingRow>
+      <SettingRow
+        name="image-search-auto-open"
+        label="Open clear match automatically"
+        help="Opens the post directly when there is one exact hash match or a single clear visual match (95%+)."
+      >
+        <PreferenceChoice v-model="autoOpenClearMatch" label="Open clear match automatically" :options="[false, true]" />
       </SettingRow>
       <SettingRow
         v-if="imageSearchMode === 'saucenao'"

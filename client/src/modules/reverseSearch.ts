@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/auth'
 export type ImageSearchMode = 'hash' | 'danbooru' | 'saucenao'
 
 const modeKey = 'tanaka-image-search-mode'
+const autoOpenKey = 'tanaka-image-search-auto-open'
 
 function readMode(): ImageSearchMode {
   try {
@@ -21,10 +22,27 @@ function readMode(): ImageSearchMode {
   return 'danbooru'
 }
 
+function readAutoOpen(): boolean {
+  try {
+    return localStorage.getItem(autoOpenKey) === '1'
+  } catch {
+    return false
+  }
+}
+
 export const imageSearchMode = ref<ImageSearchMode>(readMode())
 watch(imageSearchMode, (value) => {
   try {
     localStorage.setItem(modeKey, value)
+  } catch {
+    // Ignore storage errors.
+  }
+})
+
+export const autoOpenClearMatch = ref<boolean>(readAutoOpen())
+watch(autoOpenClearMatch, (value) => {
+  try {
+    localStorage.setItem(autoOpenKey, value ? '1' : '0')
   } catch {
     // Ignore storage errors.
   }
@@ -152,13 +170,33 @@ let activeController: AbortController | undefined
 let lastFile: Blob | undefined
 let pickerHandler: ((scopeBoard?: string) => void) | undefined
 let navigateHandler: ((scopeBoard?: string) => void) | undefined
+let openPostHandler: ((board: string, postId: number) => void) | undefined
 
 export function registerReverseSearchHandlers(handlers: {
   pick: (scopeBoard?: string) => void
   navigate: (scopeBoard?: string) => void
+  openPost: (board: string, postId: number) => void
 }) {
   pickerHandler = handlers.pick
   navigateHandler = handlers.navigate
+  openPostHandler = handlers.openPost
+}
+
+/**
+ * Picks a single unmistakable match for auto-open:
+ * - a unique 100% exact match (not tied across multiple boards), or
+ * - a >= 95% match with no close runner-up (< 85% or >= 10 points behind).
+ */
+export function pickClearMatch(matches: BoardMatch[]): BoardMatch | undefined {
+  if (!matches.length) return undefined
+  const [top, second] = matches
+  if (top.similarity >= 100) {
+    return !second || second.similarity < 100 ? top : undefined
+  }
+  if (top.similarity >= 95 && (!second || second.similarity < 85 || top.similarity - second.similarity >= 10)) {
+    return top
+  }
+  return undefined
 }
 
 export function openReverseSearchPicker(scopeBoard?: string) {
@@ -492,9 +530,15 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
     const rest = boardMatches.filter((m) => m.similarity < minSim)
     const hydrated = await hydrateBoardMatches(toHydrate, controller.signal)
     if (controller.signal.aborted) return
-    patchState({ boardMatches: mergeBoardMatches(hydrated, rest) })
+    boardMatches = mergeBoardMatches(hydrated, rest)
+    patchState({ boardMatches })
   }
   patchState({ busy: false })
+
+  if (autoOpenClearMatch.value && !options.forceVisual) {
+    const clear = pickClearMatch(boardMatches)
+    if (clear) openPostHandler?.(clear.board, clear.postId)
+  }
 }
 
 // When the user enables weak matches after a search, hydrate any unhydrated board matches on demand.

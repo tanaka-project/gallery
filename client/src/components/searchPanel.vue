@@ -1342,7 +1342,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               </li>
             </ul>
           </template>
-          <template v-if="unhydratedMatches.length">
+          <template v-if="!imageSearch.busy && unhydratedMatches.length">
             <p class="sp-heading tag-category-title">Board links</p>
             <ul class="sp-rows">
               <li v-for="match in unhydratedMatches" :key="`${match.board}:${match.postId}`">

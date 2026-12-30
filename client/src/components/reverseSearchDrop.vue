@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
+import { postLink } from '@/modules/boards'
 import {
   imageSearchMode,
   registerReverseSearchHandlers,
@@ -46,7 +47,10 @@ onMounted(() => {
       pendingScopeBoard = scopeBoard
       fileInput.value?.click()
     },
-    navigate: navigateToGallery
+    navigate: navigateToGallery,
+    openPost: (board: string, postId: number) => {
+      void router.push(postLink(board, postId))
+    }
   })
 })
 
