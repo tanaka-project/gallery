@@ -158,25 +158,35 @@ export function masonry(
   entries: GalleryEntry[], width: number, size: number, gap: number, square: boolean,
   keyOf: (entry: GalleryEntry) => string, previous?: Placement, atStart = true, maxHeight = 0
 ) {
-  const count = Math.max(1, Math.min(entries.length, columnCount(width, size, gap)))
+  const preferred = columnCount(width, size, gap)
+  const count = Math.max(1, Math.min(entries.length, preferred))
   const rawColumnWidth = Math.max(0, (width - gap * (count - 1)) / count)
   const cap = maxHeight > 0 ? Math.round(maxHeight) : 0
-  const columnWidth = square && cap > 0 ? Math.min(rawColumnWidth, cap) : rawColumnWidth
-  const signature = `${count}:${columnWidth}:${gap}:${square}:${cap}`
+  let columnWidth = rawColumnWidth
+  // When fewer results than columns would stretch tiles wider than normal,
+  // cap the extra stretch so tiles still fit within the visible viewport
+  // without shrinking below the normal column width or affecting full grids.
+  if (cap > 0 && entries.length > 0 && entries.length < preferred) {
+    const normalWidth = Math.max(0, (width - gap * (preferred - 1)) / preferred)
+    const maxRatio = entries.reduce((best, entry) => {
+      const { width: w, height: h } = entry.post.dimensions
+      const ratio = !square && w > 0 && h > 0 ? h / w : 1
+      return Math.max(best, ratio)
+    }, 0)
+    if (maxRatio > 0) {
+      columnWidth = Math.min(rawColumnWidth, Math.max(normalWidth, cap / maxRatio))
+    }
+  }
+  const signature = `${count}:${columnWidth}:${gap}:${square}`
   const keys = entries.map(keyOf)
   // Paging extends an ordered run. A reorder (such as revisiting a post in
   // Recents) must move the tiles even when every key is still present.
   const offset = previous?.signature === signature ? keys.indexOf(previous.keys[0]) : -1
   const first = offset >= 0 && previous?.keys.every((key, i) => keys[offset + i] === key) ? offset : -1
-  const boxOf = (entry: GalleryEntry) => {
+  const heightOf = (entry: GalleryEntry) => {
     const { width: w, height: h } = entry.post.dimensions
-    const natural = columnWidth * (!square && w > 0 && h > 0 ? h / w : 1)
-    if (cap > 0 && natural > cap) {
-      return { width: columnWidth * (cap / natural), height: cap }
-    }
-    return { width: columnWidth, height: natural }
+    return columnWidth * (!square && w > 0 && h > 0 ? h / w : 1)
   }
-  const heightOf = (entry: GalleryEntry) => boxOf(entry).height
 
   const bottoms = Array.from({ length: count }, () => 0)
   const tops = Array.from({ length: count }, () => 0)
@@ -213,9 +223,7 @@ export function masonry(
   const columns = Array.from({ length: count }, () => [] as Tile[])
   const tiles = entries.map((entry, index): Tile => {
     const { column, y, height } = placed[index]
-    const tileWidth = boxOf(entry).width
-    const left = column * (columnWidth + gap) + (count > 1 ? (columnWidth - tileWidth) / 2 : 0)
-    const tile = { ...entry, index, left, top: y + origin, y, width: tileWidth, height }
+    const tile = { ...entry, index, left: column * (columnWidth + gap), top: y + origin, y, width: columnWidth, height }
     columns[column].push(tile)
     return tile
   })

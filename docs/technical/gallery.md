@@ -21,10 +21,10 @@ the narrow layout and return from Preferences with the mobile pill.
 
 The virtualized masonry layout saves the visible post ID and
 its pixel offset in tab-local session storage, keyed by board, tags, and
-filters. Tile height is capped to the visible viewport space (viewport height
-minus desktop header or mobile dock clearance, floored at 240 px), scaling width
-proportionally to preserve aspect ratio so single-result or tall-strip tiles
-fit on screen without forcing vertical scroll. ID-ordered queries use Danbooru's before and after cursors to restore
+filters. When a short result list has fewer posts than the grid's preferred
+column count, the extra column stretch is capped so tiles stay within the
+visible viewport height without shrinking below the normal column width; full
+grids and tall strips keep their full column width untouched. ID-ordered queries use Danbooru's before and after cursors to restore
 the anchor. Ranked queries use the saved page and check adjacent pages for the
 post. The gallery can prepend and append results, compensating the scroll
 position when it adds cards above the viewport. Existing numbered links still
