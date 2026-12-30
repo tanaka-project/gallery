@@ -195,6 +195,7 @@ void main() {
   vec2 px = 1.0 / max(u_res, vec2(1.0));
   vec2 fragPx = v_uv * u_res;
   vec3 orig = texture2D(u_tex, v_uv).rgb;
+  float wScale = max(0.2, u_waveWidth);
 
   // Compute interactive surface-wave ripples spawned by cursor motion / clicks.
   vec2 aspect = vec2(u_res.x / max(u_res.y, 1.0), 1.0);
@@ -248,7 +249,6 @@ void main() {
   vec3 lux    = vec3(1.00, 0.90, 0.76);   // --lux
   vec3 rimBlue = vec3(0.56, 0.70, 0.96);  // --rim-blue
 
-  float wScale = max(0.2, u_waveWidth);
   // Diagonal scan coordinate (-0.35 .. 1.35) looping smoothly.
   float diag = v_uv.x * 0.42 + v_uv.y * 0.86;
   float sweepPos = fract(u_time * 0.34) * 1.75 - 0.38;
@@ -730,7 +730,7 @@ function step(now: number) {
 
   const ripplesLive = !reduced && hasActiveRipples()
   const keepRunning = props.active || mix > 0.001 || flash > 0.001 || ripplesLive
-  canvasVisible.value = keepRunning
+  canvasVisible.value = keepRunning && (!isWebGLMode(props.mode) || Boolean(glState))
   if (keepRunning && !(reduced && props.active && mix >= 1)) {
     rafId = requestAnimationFrame(step)
   } else {
