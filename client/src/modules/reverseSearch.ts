@@ -1,0 +1,452 @@
+import { computed, ref, shallowRef, watch } from 'vue'
+import { boards, resolveBoard, type Board } from '@/modules/boards'
+import { prepareSearchImage, type PreparedSearchImage } from '@/modules/imagePrep'
+import { offlineStatus } from '@/modules/offlineStatus'
+import type { Post } from '@/modules/safebooru'
+import { tanakaRequest, tanakaUpload } from '@/modules/tanakaApi'
+import { openSecret, openServiceSecret, sealServiceSecret, withVault } from '@/modules/vault'
+import { useAuthStore } from '@/stores/auth'
+
+export type ImageSearchMode = 'hash' | 'danbooru' | 'saucenao'
+
+const modeKey = 'tanaka-image-search-mode'
+
+function readMode(): ImageSearchMode {
+  try {
+    const saved = localStorage.getItem(modeKey)
+    if (saved === 'hash' || saved === 'danbooru' || saved === 'saucenao') return saved
+  } catch {
+    // Ignore storage errors.
+  }
+  return 'danbooru'
+}
+
+export const imageSearchMode = ref<ImageSearchMode>(readMode())
+watch(imageSearchMode, (value) => {
+  try {
+    localStorage.setItem(modeKey, value)
+  } catch {
+    // Ignore storage errors.
+  }
+})
+
+// Encrypted SauceNAO key stored on the server, decrypted only inside the browser vault.
+export const saucenaoCipher = ref<string | undefined>()
+export const serviceSecretsLoaded = ref(false)
+let loadedForUser: number | undefined
+
+export async function loadServiceSecrets(force = false) {
+  const auth = useAuthStore()
+  if (!auth.user) {
+    saucenaoCipher.value = undefined
+    loadedForUser = undefined
+    serviceSecretsLoaded.value = true
+    return
+  }
+  if (!force && loadedForUser === auth.user.id && serviceSecretsLoaded.value) return
+  try {
+    const data = await tanakaRequest<Record<string, string>>('/profile/services')
+    saucenaoCipher.value = typeof data?.saucenao === 'string' && data.saucenao ? data.saucenao : undefined
+    loadedForUser = auth.user.id
+    serviceSecretsLoaded.value = true
+  } catch {
+    // Leave current state untouched on transient failure.
+  }
+}
+
+export const hasSauceNAOKey = computed(() => Boolean(saucenaoCipher.value))
+
+export async function saveSauceNAOKey(rawKey: string) {
+  const key = rawKey.trim()
+  if (key.length < 8) throw new Error('Enter a valid SauceNAO API key.')
+  const auth = useAuthStore()
+  if (!auth.user) throw new Error('Sign in to save a SauceNAO key.')
+  const userId = auth.user.id
+  const secret = await withVault(() => sealServiceSecret(userId, 'saucenao', key))
+  await tanakaRequest('/profile/services/saucenao', 'PUT', { secret }, auth.csrfToken)
+  saucenaoCipher.value = secret
+  loadedForUser = userId
+  serviceSecretsLoaded.value = true
+}
+
+export async function removeSauceNAOKey() {
+  const auth = useAuthStore()
+  if (!auth.user) return
+  await tanakaRequest('/profile/services/saucenao', 'DELETE', undefined, auth.csrfToken)
+  saucenaoCipher.value = undefined
+  if (imageSearchMode.value === 'saucenao') imageSearchMode.value = 'danbooru'
+}
+
+export function clearServiceSecrets() {
+  saucenaoCipher.value = undefined
+  loadedForUser = undefined
+  serviceSecretsLoaded.value = false
+}
+
+export type EngineState = 'pending' | 'done' | 'skipped' | 'error'
+
+export interface EngineStatus {
+  id: string
+  label: string
+  state: EngineState
+  note?: string
+}
+
+export interface BoardMatch {
+  board: string
+  postId: number
+  similarity: number
+  via: string
+  post?: Post
+}
+
+export interface ExternalMatch {
+  similarity: number
+  url: string
+  sourceName: string
+  title?: string
+  author?: string
+}
+
+export interface ReverseSearchState {
+  open: boolean
+  busy: boolean
+  scopeBoard?: string
+  image?: PreparedSearchImage
+  engines: EngineStatus[]
+  boardMatches: BoardMatch[]
+  externalMatches: ExternalMatch[]
+  error?: string
+  limits?: { shortRemaining?: number; longRemaining?: number }
+  canExpandVisual: boolean
+}
+
+export const reverseSearchState = shallowRef<ReverseSearchState>({
+  open: false,
+  busy: false,
+  engines: [],
+  boardMatches: [],
+  externalMatches: [],
+  canExpandVisual: false
+})
+
+let activeController: AbortController | undefined
+let lastFile: Blob | undefined
+
+function patchState(patch: Partial<ReverseSearchState>) {
+  reverseSearchState.value = { ...reverseSearchState.value, ...patch }
+}
+
+export function openReverseSearchPicker(scopeBoard?: string) {
+  patchState({ open: true, scopeBoard, error: undefined })
+}
+
+export function closeReverseSearch() {
+  activeController?.abort()
+  activeController = undefined
+  const preview = reverseSearchState.value.image?.previewUrl
+  if (preview) URL.revokeObjectURL(preview)
+  lastFile = undefined
+  reverseSearchState.value = {
+    open: false,
+    busy: false,
+    engines: [],
+    boardMatches: [],
+    externalMatches: [],
+    canExpandVisual: false
+  }
+}
+
+interface DanbooruIqdbEntry {
+  score?: number
+  post_id?: number
+  post?: { id?: number }
+}
+
+async function queryDanbooruIqdb(board: Board, blob: Blob, signal: AbortSignal): Promise<{ matches: BoardMatch[]; note?: string }> {
+  const auth = useAuthStore()
+  if (!auth.user || !board.account) {
+    return { matches: [], note: 'Needs a connected board account' }
+  }
+  const apiKey = await withVault(() => openSecret(auth.user!.id, board.key, board.account!.secret))
+  const url = new URL('/iqdb_queries.json', board.base)
+  url.searchParams.set('login', board.account.username)
+  url.searchParams.set('api_key', apiKey)
+
+  const form = new FormData()
+  form.append('search[file]', blob, 'image.jpg')
+
+  let response: Response
+  try {
+    response = await fetch(url.toString(), { method: 'POST', body: form, signal })
+  } catch (reason) {
+    if (reason instanceof DOMException && reason.name === 'AbortError') throw reason
+    throw new Error('Blocked by CORS or unreachable')
+  }
+  if (response.status === 401) throw new Error('Account key rejected')
+  if (response.status === 403) throw new Error('Key needs iqdb_queries:show permission')
+  if (response.status === 404 || response.status === 501) throw new Error('IQDB is not enabled on this board')
+  if (response.status === 429) throw new Error('Rate limited')
+  if (!response.ok) throw new Error(`Board error (${response.status})`)
+
+  const payload = await response.json().catch(() => null)
+  if (!Array.isArray(payload)) return { matches: [] }
+  const matches: BoardMatch[] = []
+  for (const item of payload as DanbooruIqdbEntry[]) {
+    const postId = Number(item?.post_id ?? item?.post?.id)
+    const score = Number(item?.score ?? 0)
+    if (Number.isInteger(postId) && postId > 0) {
+      matches.push({ board: board.key, postId, similarity: Math.round(score * 10) / 10, via: `${board.label} IQDB` })
+    }
+  }
+  return { matches }
+}
+
+interface SauceNAOApiResponse {
+  matches: Array<{
+    similarity: number
+    board?: string
+    postId?: number
+    externalUrl?: string
+    sourceName?: string
+    title?: string
+    author?: string
+  }>
+  limits?: { shortRemaining?: number; longRemaining?: number }
+}
+
+async function querySauceNAO(blob: Blob, signal: AbortSignal) {
+  const auth = useAuthStore()
+  if (!auth.user || !saucenaoCipher.value) {
+    throw new Error('Add a SauceNAO API key in Preferences.')
+  }
+  const apiKey = await withVault(() => openServiceSecret(auth.user!.id, 'saucenao', saucenaoCipher.value!))
+  const form = new FormData()
+  form.append('file', blob, 'image.jpg')
+  form.append('api_key', apiKey)
+  return tanakaUpload<SauceNAOApiResponse>('/reverse-search/saucenao', form, auth.csrfToken, signal)
+}
+
+function mergeBoardMatches(existing: BoardMatch[], incoming: BoardMatch[]) {
+  const map = new Map<string, BoardMatch>()
+  for (const item of [...existing, ...incoming]) {
+    const key = `${item.board}:${item.postId}`
+    const prev = map.get(key)
+    if (!prev || item.similarity > prev.similarity) {
+      map.set(key, { ...prev, ...item, post: item.post ?? prev?.post })
+    } else if (item.post && !prev.post) {
+      map.set(key, { ...prev, post: item.post })
+    }
+  }
+  return [...map.values()].sort((a, b) => b.similarity - a.similarity)
+}
+
+async function hydrateBoardMatches(matches: BoardMatch[], signal: AbortSignal): Promise<BoardMatch[]> {
+  const missingByBoard = new Map<string, number[]>()
+  for (const match of matches) {
+    if (match.post) continue
+    const list = missingByBoard.get(match.board) ?? []
+    if (!list.includes(match.postId)) list.push(match.postId)
+    missingByBoard.set(match.board, list)
+  }
+  if (!missingByBoard.size) return matches
+
+  const hydrated = new Map<string, Post>()
+  await Promise.all([...missingByBoard.entries()].map(async ([boardKey, ids]) => {
+    const board = resolveBoard(boardKey)
+    if (!board || board.aggregate) return
+    try {
+      const posts = await board.posts([`id:${ids.join(',')}`], ids.length)
+      if (signal.aborted) return
+      for (const post of posts) hydrated.set(`${boardKey}:${post.id}`, post)
+    } catch {
+      // Keep unhydrated link if board read fails.
+    }
+  }))
+  return matches.map((match) => ({
+    ...match,
+    post: match.post ?? hydrated.get(`${match.board}:${match.postId}`)
+  }))
+}
+
+export async function runReverseSearch(file: Blob, options: { scopeBoard?: string; forceVisual?: boolean } = {}) {
+  if (!offlineStatus.online) {
+    patchState({ open: true, busy: false, error: 'Image search needs an internet connection.' })
+    return
+  }
+
+  activeController?.abort()
+  const controller = new AbortController()
+  activeController = controller
+  lastFile = file
+
+  const prevPreview = reverseSearchState.value.image?.previewUrl
+  if (prevPreview) URL.revokeObjectURL(prevPreview)
+
+  const scopeBoard = options.scopeBoard
+  patchState({
+    open: true,
+    busy: true,
+    scopeBoard,
+    image: undefined,
+    engines: [],
+    boardMatches: [],
+    externalMatches: [],
+    error: undefined,
+    limits: undefined,
+    canExpandVisual: false
+  })
+
+  let prepared: PreparedSearchImage
+  try {
+    prepared = await prepareSearchImage(file)
+  } catch (reason) {
+    if (controller.signal.aborted) return
+    patchState({ busy: false, error: reason instanceof Error ? reason.message : 'Could not read this image.' })
+    return
+  }
+  if (controller.signal.aborted) {
+    URL.revokeObjectURL(prepared.previewUrl)
+    return
+  }
+  patchState({ image: prepared })
+
+  const auth = useAuthStore()
+  if (auth.user && !serviceSecretsLoaded.value) await loadServiceSecrets()
+
+  const singleBoard = scopeBoard ? resolveBoard(scopeBoard) : undefined
+  const targetBoards: Board[] = singleBoard && !singleBoard.aggregate
+    ? [singleBoard]
+    : boards.value
+
+  const mode = imageSearchMode.value
+  const engines: EngineStatus[] = [{ id: 'md5', label: 'Exact hash (MD5)', state: 'pending' }]
+  const danbooruTargets = (singleBoard && !singleBoard.aggregate)
+    ? (singleBoard.family === 'danbooru2' ? [singleBoard] : [])
+    : (mode === 'danbooru' || mode === 'saucenao' ? targetBoards.filter((b) => b.family === 'danbooru2') : [])
+
+  for (const board of danbooruTargets) {
+    engines.push({ id: `iqdb:${board.key}`, label: `${board.label} IQDB`, state: 'pending' })
+  }
+  const wantsSauceNAO = mode === 'saucenao' && Boolean(auth.user && saucenaoCipher.value)
+  if (wantsSauceNAO) {
+    engines.push({ id: 'saucenao', label: 'SauceNAO', state: 'pending' })
+  }
+  patchState({ engines: [...engines] })
+
+  const setEngine = (id: string, state: EngineState, note?: string) => {
+    const next = reverseSearchState.value.engines.map((entry) => entry.id === id ? { ...entry, state, note } : entry)
+    patchState({ engines: next })
+  }
+
+  let boardMatches: BoardMatch[] = []
+  let externalMatches: ExternalMatch[] = []
+
+  // Stage 1: Exact MD5 lookup across target boards (free, works for guests & custom boards).
+  try {
+    const found: BoardMatch[] = []
+    await Promise.all(targetBoards.map(async (board) => {
+      try {
+        const posts = await board.posts([`md5:${prepared.md5}`], 1)
+        if (controller.signal.aborted) return
+        if (posts[0]) {
+          found.push({ board: board.key, postId: posts[0].id, similarity: 100, via: 'Exact hash', post: posts[0] })
+        }
+      } catch {
+        // Ignore individual board errors during hash sweep.
+      }
+    }))
+    if (controller.signal.aborted) return
+    boardMatches = mergeBoardMatches(boardMatches, found)
+    setEngine('md5', 'done', found.length ? `${found.length} exact` : 'No exact match')
+    patchState({ boardMatches })
+  } catch {
+    if (controller.signal.aborted) return
+    setEngine('md5', 'error', 'Failed')
+  }
+
+  // Save SauceNAO quota when a single-board search already found an exact MD5 match.
+  const skipSauceNAO = Boolean(wantsSauceNAO && singleBoard && !singleBoard.aggregate && boardMatches.length > 0 && !options.forceVisual)
+  if (skipSauceNAO) {
+    setEngine('saucenao', 'skipped', 'Exact match found')
+    patchState({ canExpandVisual: true })
+  }
+
+  // Stage 2 & 3 in parallel: Danbooru2 IQDB + SauceNAO (if enabled and not skipped).
+  const tasks: Promise<void>[] = []
+
+  for (const board of danbooruTargets) {
+    const engineId = `iqdb:${board.key}`
+    if (!auth.user || !board.account) {
+      setEngine(engineId, 'skipped', 'Connect a board account')
+      continue
+    }
+    tasks.push((async () => {
+      try {
+        const { matches, note } = await queryDanbooruIqdb(board, prepared.uploadBlob, controller.signal)
+        if (controller.signal.aborted) return
+        if (matches.length) {
+          boardMatches = mergeBoardMatches(boardMatches, matches)
+          patchState({ boardMatches })
+        }
+        setEngine(engineId, note && !matches.length ? 'skipped' : 'done', note ?? (matches.length ? `${matches.length} found` : 'No matches'))
+      } catch (reason) {
+        if (controller.signal.aborted) return
+        setEngine(engineId, 'error', reason instanceof Error ? reason.message : 'Failed')
+      }
+    })())
+  }
+
+  if (wantsSauceNAO && !skipSauceNAO) {
+    tasks.push((async () => {
+      try {
+        const result = await querySauceNAO(prepared.uploadBlob, controller.signal)
+        if (controller.signal.aborted) return
+        const incomingBoards: BoardMatch[] = []
+        const incomingExternal: ExternalMatch[] = []
+        for (const match of result.matches) {
+          if (match.similarity < 55) continue
+          if (match.board && match.postId) {
+            incomingBoards.push({
+              board: match.board,
+              postId: match.postId,
+              similarity: Math.round(match.similarity * 10) / 10,
+              via: 'SauceNAO'
+            })
+          } else if (match.externalUrl) {
+            incomingExternal.push({
+              similarity: Math.round(match.similarity * 10) / 10,
+              url: match.externalUrl,
+              sourceName: match.sourceName || 'External',
+              title: match.title,
+              author: match.author
+            })
+          }
+        }
+        boardMatches = mergeBoardMatches(boardMatches, incomingBoards)
+        externalMatches = incomingExternal.sort((a, b) => b.similarity - a.similarity)
+        patchState({ boardMatches, externalMatches, limits: result.limits })
+        setEngine('saucenao', 'done', `${incomingBoards.length + incomingExternal.length} found`)
+      } catch (reason) {
+        if (controller.signal.aborted) return
+        setEngine('saucenao', 'error', reason instanceof Error ? reason.message : 'Failed')
+      }
+    })())
+  }
+
+  await Promise.all(tasks)
+  if (controller.signal.aborted) return
+
+  // Hydrate any unhydrated board matches so they render as full Tanaka cards with blur/ratings.
+  if (boardMatches.some((m) => !m.post)) {
+    const hydrated = await hydrateBoardMatches(boardMatches, controller.signal)
+    if (controller.signal.aborted) return
+    patchState({ boardMatches: hydrated })
+  }
+  patchState({ busy: false })
+}
+
+export async function expandVisualSearch() {
+  if (!lastFile) return
+  await runReverseSearch(lastFile, { scopeBoard: reverseSearchState.value.scopeBoard, forceVisual: true })
+}

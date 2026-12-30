@@ -41,3 +41,39 @@ export async function tanakaRequest<T>(
   }
   return data as T
 }
+
+export async function tanakaUpload<T>(
+  path: string,
+  body: FormData,
+  csrfToken?: string,
+  signal?: AbortSignal
+): Promise<T> {
+  if (!offlineStatus.online) {
+    throw new TypeError('Offline')
+  }
+  const headers = new Headers({ Accept: 'application/json' })
+  if (csrfToken) headers.set('X-CSRF-TOKEN', csrfToken)
+
+  let response: Response
+  try {
+    response = await fetch('/tanaka-api' + path, {
+      method: 'POST',
+      headers,
+      body,
+      signal
+    })
+  } catch (reason) {
+    if (!(reason instanceof DOMException && reason.name === 'AbortError')) markApi(false)
+    throw reason
+  }
+  markApi(true)
+  const data = await response.json().catch(() => undefined)
+  if (!response.ok || !data) {
+    throw Object.assign(new Error(data?.message || 'Could not reach the Tanaka server.'), {
+      status: response.status,
+      reauthenticate: data?.reauthenticate === true,
+      permanent: data?.permanent === true
+    })
+  }
+  return data as T
+}

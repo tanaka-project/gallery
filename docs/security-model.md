@@ -141,7 +141,9 @@ the maintainer's approval.
 
 - A random data key (DEK, AES-GCM) encrypts board secrets in the browser,
   bound to the account and board (`board:${user}:${board}` as additional
-  data). The format is `v2`.
+  data), and optional external service keys such as a personal SauceNAO API
+  key (`service:${user}:${service}`, stored in `profile_service_secrets`). The
+  format is `v2`.
 - Wrappers encrypt the DEK, one per unlock method, in `vault_wraps`:
   - the vault password, through PBKDF2-SHA256 with 600,000 iterations;
   - each PRF-capable passkey, through the PRF output and HKDF bound to the
@@ -158,8 +160,8 @@ the maintainer's approval.
   passkey added then can wrap it without another prompt. IndexedDB keeps only
   a non-extractable copy.
 - When no wrapper is left that the user can open, Preferences › Privacy &
-  security › "Start over" deletes the wrappers, recovery codes and board
-  accounts.
+  security › "Start over" deletes the wrappers, recovery codes, board
+  accounts and saved service keys.
 
 ## Recovery
 
@@ -238,6 +240,12 @@ the maintainer's approval.
   on an `http://` board warns that the details travel unencrypted.
 - The board relay refuses loopback, private, link-local and other non-public
   addresses after DNS resolution, so a hostname cannot rebind to one.
+- **Reverse image search (SauceNAO BYOK).** SauceNAO omits CORS headers, so
+  `POST /tanaka-api/reverse-search/saucenao` forwards the uploaded image and
+  the unlocked personal `api_key` from the multipart form body (never in the
+  URL). The route requires a signed-in session and CSRF, keeps the key and
+  image in memory for that single request only, never stores or logs either,
+  and never echoes upstream error details.
 
 ## Account data
 

@@ -448,7 +448,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
             <h3>Blurring ratings in public</h3>
             <p>
               Pick which ratings stay blurred in the grid from the gallery appearance menu or
-              <RouterLink :to="settingsLink('content')">Content &amp; filters</RouterLink>.
+              <RouterLink :to="settingsLink('content')">Search &amp; filters</RouterLink>.
               Press
               <HelpKey id="reveal" /> to reveal everything for a moment, or hover / long-press a single post to peek.
               Tanaka will not look either.

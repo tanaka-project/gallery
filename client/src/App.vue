@@ -97,6 +97,7 @@ function skipToContent() {
   </main>
   <div class="modal-mount" />
   <VaultUnlock v-if="auth.user" />
+  <ReverseSearchDialog />
   <LoosePostPeek />
   <ShortcutLayer />
   <TourGuide />

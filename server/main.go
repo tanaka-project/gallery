@@ -83,6 +83,7 @@ func newApp(env *config.Env) (*laravel.App, error) {
 				registerFavoriteSearchRoutes(route)
 				registerActivityRoutes(route)
 				registerWebhookRoutes(route)
+				registerReverseSearchRoutes(route)
 				registerAvatarRoutes(route, newNakata(env))
 			},
 		},

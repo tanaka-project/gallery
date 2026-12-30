@@ -5,7 +5,7 @@ export const danbooruPermissions = [
   { purpose: 'Check the account', permissions: ['users:profile'] },
   {
     purpose: 'Browse and search',
-    permissions: ['posts:index', 'posts:show', 'posts:random', 'counts:posts', 'autocomplete:index', 'tags:index', 'related_tags:show', 'explore/posts:popular']
+    permissions: ['posts:index', 'posts:show', 'posts:random', 'counts:posts', 'autocomplete:index', 'tags:index', 'related_tags:show', 'explore/posts:popular', 'iqdb_queries:show']
   },
   {
     purpose: 'Post details',

@@ -54,6 +54,7 @@ func resetVault(r *web.Request) *web.Response {
 	err := db.Transaction(r.Context(), func(ctx context.Context) error {
 		for _, statement := range []string{
 			"delete from board_connections where user_id = ?",
+			"delete from profile_service_secrets where user_id = ?",
 			"delete from vault_wraps where user_id = ?",
 			"delete from recovery_codes where user_id = ?",
 		} {

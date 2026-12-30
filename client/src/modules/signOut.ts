@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
+import { clearServiceSecrets } from '@/modules/reverseSearch'
 
 export function useSignOut() {
   const auth = useAuthStore()
@@ -15,6 +16,7 @@ export function useSignOut() {
     error.value = ''
     try {
       await auth.logout()
+      clearServiceSecrets()
       uiState.close()
       const route = router.currentRoute.value
       if (route.matched.some((record) => record.meta.requiresAuth)) await router.replace({ name: 'posts' })

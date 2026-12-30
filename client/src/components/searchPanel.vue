@@ -18,8 +18,8 @@ import { apple, ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { isTagCategoryKnown, rememberTagCategory, tagCategories, tagCategoryKey, type TagCategoryKey } from '@/modules/tagCategories'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
+import { openReverseSearchPicker } from '@/modules/reverseSearch'
 import clearIcon from '@/assets/search/clear.svg'
-import removeIcon from '@/assets/search/remove.svg'
 import criteriaIcon from '@/assets/search/criteria.svg'
 import TagWiki from '@/components/tagWiki.vue'
 
@@ -175,7 +175,6 @@ function populate(draft: Draft) {
   ratings.value = [...draft.ratings]
   input.value = ''
   held = false
-  excludeNext.value = false
   historyOpen.value = false
   active.value = -1
 }
@@ -219,7 +218,7 @@ function manageBoards() {
 // --- Field and list -------------------------------------------------------------
 
 const input = ref('')
-const excludeNext = ref(false)
+const typingExclude = computed(() => input.value.trimStart().startsWith('-'))
 const historyOpen = ref(false)
 const active = ref(-1)
 const tab = ref<'tags' | 'filters'>('tags')
@@ -499,7 +498,7 @@ async function morph(update: () => void) {
 }
 
 /** Adds a tag; the same name replaces its other polarity in place. */
-function addTag(text: string, exclude = excludeNext.value) {
+function addTag(text: string, exclude = typingExclude.value) {
   const term = canonicalTag(text, exclude || text.trim().startsWith('-'))
   if (!term) return
   const name = tagName(term)
@@ -523,6 +522,16 @@ function toggleTerm(term: string) {
 
 function removeTerm(term: string) {
   void morph(() => { terms.value = terms.value.filter((item) => item !== term) })
+}
+
+function editTerm(term: string) {
+  terms.value = terms.value.filter((item) => item !== term)
+  input.value = (term.startsWith('-') ? '-' : '') + displayTag(term)
+  void nextTick(() => {
+    field.value?.focus()
+    const end = input.value.length
+    field.value?.setSelectionRange(end, end)
+  })
 }
 
 function clearTerms() {
@@ -696,7 +705,7 @@ function run(toResults = false, quiet = false) {
   if (input.value.trim()) {
     const typed = input.value
     input.value = ''
-    const term = canonicalTag(typed, excludeNext.value || typed.trim().startsWith('-'))
+    const term = canonicalTag(typed, typed.trim().startsWith('-'))
     const read = term && readTerm(term, scope.value.kind)
     if (read) applyMetatag(read)
     else if (term) terms.value = [...terms.value.filter((item) => tagName(item) !== tagName(term)), term]
@@ -716,14 +725,15 @@ function runLive() {
   if (live.value && stale.value) run(false, true)
 }
 
-function submit() {
+function submit(exclude?: boolean | Event) {
+  const excluded = exclude === true
   if (props.preview) return
   const chosen = options.value[active.value]
   if (mode.value === 'history' && chosen) return useHistory(chosen as SavedSearch)
   if (mode.value === 'history' && input.value.trim()) historyOpen.value = false
   if (chosen && 'label' in chosen) return applyMetatag(chosen)
-  if (chosen) return addTag((chosen as ListTag).name)
-  if (input.value.trim()) return addTag(input.value)
+  if (chosen) return addTag((chosen as ListTag).name, excluded || typingExclude.value)
+  if (input.value.trim()) return addTag(input.value, excluded || typingExclude.value)
   run()
 }
 
@@ -763,7 +773,7 @@ function keydown(event: KeyboardEvent) {
   } else if (event.key === 'Enter') {
     // Here rather than by the form: in the phone's pill the field is outside it.
     event.preventDefault()
-    submit()
+    submit(event.shiftKey)
   } else if (event.key === 'ArrowUp' && !props.mobile && mode.value === 'results' && !input.value && active.value < 0 && showHistory.value) {
     event.preventDefault()
     openHistory(true)
@@ -821,10 +831,7 @@ function termKeydown(event: KeyboardEvent, term: string) {
     focusTerm(next)
   } else if (event.key === 'Enter') {
     event.preventDefault()
-    terms.value = terms.value.filter((item) => item !== term)
-    excludeNext.value = term.startsWith('-')
-    input.value = displayTag(term)
-    field.value?.focus()
+    editTerm(term)
   } else if (event.key === 'Escape') {
     event.preventDefault()
     event.stopPropagation()
@@ -1102,18 +1109,24 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         <Teleport defer :to="inputTarget" :disabled="!inputTarget">
           <div
             class="tag-input on-light"
-            :class="{ 'is-excluding': excludeNext, 'is-stale': stale, 'pulse-flip': pulseFlip, 'tag-input-dock': inputTarget }"
+            :class="{ 'is-excluding': typingExclude, 'is-stale': stale, 'pulse-flip': pulseFlip, 'tag-input-dock': inputTarget }"
             data-near=".search-submit"
             :style="preview ? undefined : 'view-transition-name: sp-field'"
           >
             <button
-              class="button button-quiet button-icon exclude-toggle"
+              v-if="mode !== 'history'"
+              class="button button-quiet button-icon image-search-toggle"
               type="button"
-              aria-label="Exclude tags"
-              data-tip="Add tags as excluded"
-              :aria-pressed="excludeNext"
-              @click="excludeNext = !excludeNext; field?.focus()"
-            ><img :src="removeIcon" alt=""></button>
+              aria-label="Search by image"
+              data-tip="Search by image (or paste)"
+              @click="openReverseSearchPicker(scope.group === 'board' ? scope.id : undefined)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="3" />
+                <circle cx="9" cy="10.5" r="1.5" />
+                <path d="m21 15.5-4.5-4.5L7 19" />
+              </svg>
+            </button>
             <input
               ref="field"
               v-model="input"
@@ -1125,7 +1138,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               aria-expanded="true"
               :aria-controls="`${id}-list`"
               :aria-activedescendant="active >= 0 ? `${id}-option-${active}` : undefined"
-              :placeholder="mode === 'history' ? 'Search history...' : excludeNext ? 'Exclude tag...' : 'Add tag...'"
+              :placeholder="mode === 'history' ? 'Search history...' : 'Add tag...'"
               autocomplete="off"
               autocapitalize="off"
               :spellcheck="false"
@@ -1191,9 +1204,16 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
           @focus="termFocus = index"
           @keydown="termKeydown($event, term)"
         >
-          <span class="sp-term-name" :class="`tag-${termCategory(term)}`">
+          <button
+            type="button"
+            tabindex="-1"
+            class="sp-term-name sp-term-edit"
+            :class="`tag-${termCategory(term)}`"
+            :aria-label="`Edit ${displayTag(term)}`"
+            @click="editTerm(term)"
+          >
             <span class="visually-hidden">{{ term.startsWith('-') ? 'not ' : '' }}</span>{{ displayTag(term) }}
-          </span>
+          </button>
           <span class="sp-term-tools">
             <button
               type="button"
@@ -1723,18 +1743,17 @@ html.reduce-motion .tag-input.is-stale {
   padding-inline: 8px;
   --stale-x: calc(100% - 30px);
 }
-.exclude-toggle {
-  margin-inline-end: 0.35rem;
+.image-search-toggle {
+  margin-inline-end: 0.25rem;
+  color: hsl(var(--compl-background) / 60%);
 }
-.exclude-toggle img {
-  width: 16.5px;
-  height: 16.5px;
-  filter: brightness(0) saturate(100%) invert(27%) sepia(24%) saturate(1800%) hue-rotate(320deg);
-  opacity: 0.5;
-  transition: opacity var(--dur-snap);
+.image-search-toggle:hover {
+  color: hsl(var(--compl-background));
 }
-/* On: the wine tint of every toggle, and the field reads as excluding */
-.exclude-toggle[aria-pressed='true'] img { opacity: 1; }
+.image-search-toggle svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
 .is-excluding input { color: hsl(var(--primary-dark)); }
 .tag-input .button:focus-visible { outline-offset: -2px; }
 
@@ -1779,6 +1798,16 @@ html.reduce-motion .tag-input.is-stale {
   font-weight: 700;
 }
 .sp-term-name { min-width: 0; overflow-wrap: anywhere; }
+.sp-term-edit {
+  flex: 1 1 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-term-edit:hover { text-decoration: underline; text-underline-offset: 2px; }
 .sp-term:focus-visible { outline: 2px solid hsl(var(--primary-light)); outline-offset: 2px; }
 /* Excluded: the wine tint of a toggle that is on, the name struck and faded. */
 .sp-term.is-excluded { background: var(--fill-tint); }

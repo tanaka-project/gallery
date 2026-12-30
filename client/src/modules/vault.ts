@@ -397,6 +397,19 @@ export async function openSecret(user: number, board: string, blob: string) {
   return new TextDecoder().decode(await openBytes(unlockedKey(user), blob, secretContext(user, board)))
 }
 
+function serviceSecretContext(user: number, service: string) {
+  return `service:${user}:${service}`
+}
+
+/** External service keys (such as SauceNAO) use their own vault AAD context. */
+export async function sealServiceSecret(user: number, service: string, secret: string) {
+  return sealBytes(unlockedKey(user), encoder.encode(secret), serviceSecretContext(user, service))
+}
+
+export async function openServiceSecret(user: number, service: string, blob: string) {
+  return new TextDecoder().decode(await openBytes(unlockedKey(user), blob, serviceSecretContext(user, service)))
+}
+
 // Anything that finds the vault locked can ask to unlock it; the VaultUnlock
 // dialog answers whether it did. `fresh` asks even when the vault is open,
 // for work that needs the DEK's raw bytes again (adding a wrap).

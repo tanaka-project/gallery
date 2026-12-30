@@ -1,8 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { controls, hoverDelay, holdDelay } from '@/modules/controls'
 import { blurredRatings, revealBlurred } from '@/modules/preferences'
+import {
+  hasSauceNAOKey,
+  imageSearchMode,
+  loadServiceSecrets,
+  removeSauceNAOKey,
+  saveSauceNAOKey,
+  type ImageSearchMode
+} from '@/modules/reverseSearch'
 import { ratingPreference, type SearchRating } from '@/modules/searchQuery'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
 
 // A board search without chosen ratings starts from the last ones searched,
 // or from a fixed choice while Remember is off.
@@ -18,11 +29,67 @@ const startRatings = computed({
   get: () => ratingPreference.value.ratings,
   set: (ratings: SearchRating[]) => { ratingPreference.value = { ...ratingPreference.value, ratings } }
 })
+
+const modeLabels: Record<ImageSearchMode, string> = {
+  hash: 'Hash only',
+  danbooru: 'Danbooru IQDB',
+  saucenao: 'SauceNAO'
+}
+const reverseModeOption = computed({
+  get: () => modeLabels[imageSearchMode.value],
+  set: (label: string) => {
+    const found = (Object.entries(modeLabels) as [ImageSearchMode, string][]).find(([, text]) => text === label)
+    if (found) imageSearchMode.value = found[0]
+  }
+})
+const reverseModeHelp = computed(() => {
+  switch (imageSearchMode.value) {
+    case 'hash': return 'Checks exact MD5 hashes locally across your boards without uploading images.'
+    case 'saucenao': return hasSauceNAOKey.value
+      ? 'Uses exact MD5, connected Danbooru2 IQDB boards, and your SauceNAO key for multi-board & source lookup.'
+      : 'Add your SauceNAO API key below to enable SauceNAO lookup.'
+    default: return 'Uses exact MD5 plus IQDB on your connected Danbooru2 boards.'
+  }
+})
+
+const keyInput = ref('')
+const keyBusy = ref(false)
+const keyError = ref('')
+
+onMounted(() => {
+  if (auth.user) void loadServiceSecrets()
+})
+
+async function submitSauceNAOKey() {
+  keyBusy.value = true
+  keyError.value = ''
+  try {
+    await saveSauceNAOKey(keyInput.value)
+    keyInput.value = ''
+    imageSearchMode.value = 'saucenao'
+  } catch (reason) {
+    keyError.value = reason instanceof Error ? reason.message : 'Could not save the SauceNAO key.'
+  } finally {
+    keyBusy.value = false
+  }
+}
+
+async function deleteSauceNAOKey() {
+  keyBusy.value = true
+  keyError.value = ''
+  try {
+    await removeSauceNAOKey()
+  } catch (reason) {
+    keyError.value = reason instanceof Error ? reason.message : 'Could not remove the SauceNAO key.'
+  } finally {
+    keyBusy.value = false
+  }
+}
 </script>
 
 <template>
   <section class="preferences-panel">
-    <h2 class="section-title">Content &amp; filters</h2>
+    <h2 class="section-title">Search &amp; filters</h2>
     <PreferencePanel title="Search">
       <SettingRow name="remember-ratings" label="Remember the last ratings"
         :help="remember ? 'New searches start with the ratings you searched last.' : undefined">
@@ -31,6 +98,52 @@ const startRatings = computed({
       <SettingRow v-if="!remember" name="ratings" label="Ratings for new searches"
         help="Favorites and albums start with every rating.">
         <RatingStrip v-model="startRatings" kind="include" class="start-ratings" />
+      </SettingRow>
+    </PreferencePanel>
+    <PreferencePanel title="Image search">
+      <SettingRow name="image-search-mode" label="Global image search" :help="reverseModeHelp">
+        <PreferenceChoice
+          v-model="reverseModeOption"
+          label="Global image search"
+          :options="['Hash only', 'Danbooru IQDB', 'SauceNAO'] as const"
+        />
+      </SettingRow>
+      <SettingRow
+        name="saucenao-key"
+        label="SauceNAO API key"
+        :help="auth.user
+          ? 'Encrypted in your vault. Images are forwarded to SauceNAO through Tanaka only when you search.'
+          : 'Sign in to store a personal SauceNAO API key in your vault.'"
+      >
+        <div v-if="auth.user" class="saucenao-control">
+          <div v-if="hasSauceNAOKey" class="saucenao-saved">
+            <span class="saucenao-badge">Saved in vault</span>
+            <button type="button" class="button button-quiet button-s" :disabled="keyBusy" @click="deleteSauceNAOKey">
+              Remove
+            </button>
+          </div>
+          <form v-else class="saucenao-form" @submit.prevent="submitSauceNAOKey">
+            <input
+              v-model="keyInput"
+              type="password"
+              class="field field-s saucenao-input"
+              placeholder="Paste SauceNAO API key"
+              autocomplete="off"
+              :disabled="keyBusy"
+            >
+            <button type="submit" class="button button-tonal button-s" :disabled="keyBusy || keyInput.trim().length < 8">
+              Save
+            </button>
+          </form>
+          <p v-if="keyError" class="saucenao-error">{{ keyError }}</p>
+          <a
+            v-if="!hasSauceNAOKey"
+            class="saucenao-link"
+            href="https://saucenao.com/user.php?page=search-api"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Get a free API key on SauceNAO</a>
+        </div>
       </SettingRow>
     </PreferencePanel>
     <PreferencePanel title="Thumbnails">
@@ -63,5 +176,33 @@ const startRatings = computed({
 .start-ratings {
   flex: 1 1 16rem;
   max-width: 20rem;
+}
+.saucenao-control {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 16rem;
+  max-width: 22rem;
+}
+.saucenao-form,
+.saucenao-saved {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.saucenao-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.saucenao-badge {
+  font-size: var(--type-control-s);
+  color: hsl(var(--text-muted));
+}
+.saucenao-link {
+  font-size: var(--type-control-xs, 0.8rem);
+}
+.saucenao-error {
+  margin: 0;
+  font-size: var(--type-control-xs, 0.8rem);
+  color: hsl(var(--link));
 }
 </style>

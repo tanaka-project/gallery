@@ -1,0 +1,156 @@
+// Client-side image preparation for reverse image search:
+// 1. Compute MD5 of the original bytes (for exact-file lookup on any board).
+// 2. Downscale via canvas to max 1000 px JPEG (85%) to strip EXIF metadata and
+//    keep uploads fast and well within IQDB / SauceNAO limits.
+
+const md5Shifts = [
+  7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+  5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+  4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+  6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
+]
+
+const md5K = new Uint32Array(64)
+for (let i = 0; i < 64; i++) {
+  md5K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 0x100000000) >>> 0
+}
+
+/** Standard RFC 1321 MD5 hex digest for exact booru file lookup. */
+export function md5Bytes(input: Uint8Array): string {
+  const bitLen = input.length * 8
+  const paddedLen = (((input.length + 8) >>> 6) + 1) << 6
+  const padded = new Uint8Array(paddedLen)
+  padded.set(input)
+  padded[input.length] = 0x80
+  const view = new DataView(padded.buffer)
+  view.setUint32(paddedLen - 8, bitLen >>> 0, true)
+  view.setUint32(paddedLen - 4, Math.floor(bitLen / 0x100000000) >>> 0, true)
+
+  let a0 = 0x67452301
+  let b0 = 0xefcdab89
+  let c0 = 0x98badcfe
+  let d0 = 0x10325476
+
+  const words = new Uint32Array(16)
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) words[i] = view.getUint32(offset + i * 4, true)
+    let a = a0
+    let b = b0
+    let c = c0
+    let d = d0
+    for (let i = 0; i < 64; i++) {
+      let f = 0
+      let g = 0
+      if (i < 16) {
+        f = (b & c) | (~b & d)
+        g = i
+      } else if (i < 32) {
+        f = (d & b) | (~d & c)
+        g = (5 * i + 1) & 15
+      } else if (i < 48) {
+        f = b ^ c ^ d
+        g = (3 * i + 5) & 15
+      } else {
+        f = c ^ (b | ~d)
+        g = (7 * i) & 15
+      }
+      const sum = (a + f + md5K[i] + words[g]) >>> 0
+      const s = md5Shifts[i]
+      const rot = ((sum << s) | (sum >>> (32 - s))) >>> 0
+      a = d
+      d = c
+      c = b
+      b = (b + rot) >>> 0
+    }
+    a0 = (a0 + a) >>> 0
+    b0 = (b0 + b) >>> 0
+    c0 = (c0 + c) >>> 0
+    d0 = (d0 + d) >>> 0
+  }
+
+  const out = new Uint8Array(16)
+  const outView = new DataView(out.buffer)
+  outView.setUint32(0, a0, true)
+  outView.setUint32(4, b0, true)
+  outView.setUint32(8, c0, true)
+  outView.setUint32(12, d0, true)
+  return Array.from(out, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export interface PreparedSearchImage {
+  md5: string
+  uploadBlob: Blob
+  previewUrl: string
+  width: number
+  height: number
+  originalSize: number
+  name: string
+}
+
+const maxEdge = 1000
+const jpegQuality = 0.85
+
+function loadImageElement(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error('Could not decode this image.'))
+    img.src = url
+  })
+}
+
+export async function prepareSearchImage(file: Blob): Promise<PreparedSearchImage> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  if (!bytes.length) throw new Error('The image file is empty.')
+  const md5 = md5Bytes(bytes)
+  const previewUrl = URL.createObjectURL(file)
+  const name = file instanceof File && file.name ? file.name : 'Clipboard image'
+
+  try {
+    let source: ImageBitmap | HTMLImageElement
+    let width: number
+    let height: number
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await createImageBitmap(file)
+        source = bitmap
+        width = bitmap.width
+        height = bitmap.height
+      } catch {
+        const img = await loadImageElement(previewUrl)
+        source = img
+        width = img.naturalWidth
+        height = img.naturalHeight
+      }
+    } else {
+      const img = await loadImageElement(previewUrl)
+      source = img
+      width = img.naturalWidth
+      height = img.naturalHeight
+    }
+
+    const scale = Math.min(1, maxEdge / Math.max(width, height, 1))
+    const targetW = Math.max(1, Math.round(width * scale))
+    const targetH = Math.max(1, Math.round(height * scale))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = targetW
+    canvas.height = targetH
+    const ctx = canvas.getContext('2d')
+    let uploadBlob: Blob = file
+    if (ctx) {
+      // Fill transparent PNG/WebP backgrounds with neutral white before JPEG encoding.
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, targetW, targetH)
+      ctx.drawImage(source, 0, 0, targetW, targetH)
+      const encoded = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', jpegQuality))
+      if (encoded && encoded.size > 0) uploadBlob = encoded
+    }
+    if ('close' in source && typeof source.close === 'function') source.close()
+
+    return { md5, uploadBlob, previewUrl, width, height, originalSize: bytes.length, name }
+  } catch (reason) {
+    URL.revokeObjectURL(previewUrl)
+    throw reason
+  }
+}
