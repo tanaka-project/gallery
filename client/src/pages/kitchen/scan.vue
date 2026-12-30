@@ -41,26 +41,26 @@ const onOffOptions = [
 
 const scanning = ref(true)
 const intensity = ref(100)
-const speed = ref(100)
-const dotSize = ref(6.5)
-const waveCurve = ref(25)
-const waveWidth = ref(100)
-const refraction = ref(100)
+const speed = ref(150)
+const dotSize = ref(12)
+const waveCurve = ref(35)
+const waveWidth = ref(65)
+const refraction = ref(150)
 const edges = ref(100)
-const dotContrast = ref(100)
+const dotContrast = ref(125)
 const large = ref(false)
 const copied = ref(false)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
 function resetParams() {
   intensity.value = 100
-  speed.value = 100
-  dotSize.value = 6.5
-  waveCurve.value = 25
-  waveWidth.value = 100
-  refraction.value = 100
+  speed.value = 150
+  dotSize.value = 12
+  waveCurve.value = 35
+  waveWidth.value = 65
+  refraction.value = 150
   edges.value = 100
-  dotContrast.value = 100
+  dotContrast.value = 125
 }
 
 async function copyParams() {

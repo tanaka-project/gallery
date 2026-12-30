@@ -7,7 +7,7 @@ export type ScanEffectMode = 'screentone' | 'prism' | 'constellation' | 'combo'
 const props = withDefaults(defineProps<{
   src: string
   active: boolean
-  mode: ScanEffectMode
+  mode?: ScanEffectMode
   intensity?: number
   speed?: number
   dotSize?: number
@@ -17,18 +17,20 @@ const props = withDefaults(defineProps<{
   edges?: number
   dotContrast?: number
 }>(), {
+  mode: 'combo',
   intensity: 1,
-  speed: 1,
-  dotSize: 6.5,
-  waveCurve: 0.025,
-  waveWidth: 1,
-  refraction: 1,
+  speed: 1.5,
+  dotSize: 12,
+  waveCurve: 0.035,
+  waveWidth: 0.65,
+  refraction: 1.5,
   edges: 1,
-  dotContrast: 1
+  dotContrast: 1.25
 })
 
 const canvasEl = ref<HTMLCanvasElement>()
 const imgEl = ref<HTMLImageElement>()
+const canvasVisible = ref(props.active)
 
 // Decoded source image + extracted feature points for constellation mode.
 interface FeaturePoint {
@@ -579,6 +581,7 @@ function step(now: number) {
   }
 
   const keepRunning = props.active || mix > 0.001 || flash > 0.001
+  canvasVisible.value = keepRunning
   if (keepRunning && !(reduced && props.active && mix >= 1)) {
     rafId = requestAnimationFrame(step)
   } else {
@@ -649,7 +652,7 @@ onBeforeUnmount(() => {
       :key="mode === 'constellation' ? '2d' : 'gl'"
       ref="canvasEl"
       class="scan-canvas"
-      :class="{ 'is-visible': active || mix > 0.001 }"
+      :class="{ 'is-visible': canvasVisible }"
       aria-hidden="true"
     />
   </div>
@@ -659,6 +662,8 @@ onBeforeUnmount(() => {
 .scan-stage {
   position: relative;
   display: block;
+  max-width: 100%;
+  max-height: inherit;
   line-height: 0;
   overflow: hidden;
   border-radius: inherit;
@@ -666,10 +671,10 @@ onBeforeUnmount(() => {
 
 .scan-base {
   display: block;
-  width: 100%;
-  height: auto;
+  max-width: 100%;
   max-height: inherit;
-  object-fit: contain;
+  width: auto;
+  height: auto;
 }
 
 .scan-canvas {

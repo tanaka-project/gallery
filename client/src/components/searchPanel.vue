@@ -35,6 +35,7 @@ import {
 import { settingsLink } from '@/modules/settingsNavigation'
 import clearIcon from '@/assets/search/clear.svg'
 import criteriaIcon from '@/assets/search/criteria.svg'
+import ImageSearchCanvas from '@/components/imageSearchCanvas.vue'
 import TagWiki from '@/components/tagWiki.vue'
 
 // The search panel (docs/technical/navigation.md, Search panel): the scope as
@@ -1248,11 +1249,11 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 
       <div v-if="imageSearch.active && mode !== 'history'" class="sp-image-card">
         <div v-if="imageSearch.image" class="sp-image-tile">
-          <img
+          <ImageSearchCanvas
             :src="imageSearch.image.previewUrl"
-            alt="Searched image"
-            class="sp-image-preview"
-          >
+            :active="imageSearch.busy"
+            mode="combo"
+          />
           <span class="sp-image-dims">{{ imageSearch.image.width }} × {{ imageSearch.image.height }}</span>
           <button
             type="button"
@@ -2004,17 +2005,11 @@ html.reduce-motion .tag-input.is-stale {
   justify-self: center;
   width: fit-content;
   max-width: 100%;
+  max-height: 14rem;
   overflow: hidden;
   border-radius: var(--radius-s);
 }
-.sp-image-preview {
-  display: block;
-  max-width: 100%;
-  max-height: 14rem;
-  width: auto;
-  height: auto;
-}
-.sp-mobile .sp-image-preview {
+.sp-mobile .sp-image-tile {
   max-height: 8.5rem;
 }
 .sp-image-clear {
