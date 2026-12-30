@@ -41,20 +41,42 @@ interface FeaturePoint {
   hue: 'lux' | 'primary' | 'rim'
 }
 
+const MAX_RIPPLES = 6
+
+interface Ripple {
+  x: number
+  y: number
+  birth: number
+  strength: number
+  dx: number
+  dy: number
+}
+
 let decodedImg: HTMLImageElement | null = null
 let featurePoints: FeaturePoint[] = []
 let rafId = 0
 let lastFrameTime = 0
 let elapsed = 0
+let rippleClock = 0
 let mix = 0
 let flash = 0
 let prevActive = false
-let hovering = false
-let hoverMix = 0
-let pointerTargetX = 0.5
-let pointerTargetY = 0.5
-let pointerX = 0.5
-let pointerY = 0.5
+let lastPointerX = -1
+let lastPointerY = -1
+let lastPointerTime = 0
+let lastSpawnX = -1
+let lastSpawnY = -1
+let rippleCursor = 0
+const ripples: Ripple[] = Array.from({ length: MAX_RIPPLES }, () => ({
+  x: 0.5,
+  y: 0.5,
+  birth: -10,
+  strength: 0,
+  dx: 0,
+  dy: 0
+}))
+const rippleUniformData = new Float32Array(MAX_RIPPLES * 4)
+const rippleDirUniformData = new Float32Array(MAX_RIPPLES * 2)
 let glState: WebGLState | null = null
 
 interface WebGLState {
@@ -66,6 +88,7 @@ interface WebGLState {
     tex: WebGLUniformLocation | null
     res: WebGLUniformLocation | null
     time: WebGLUniformLocation | null
+    rippleTime: WebGLUniformLocation | null
     mix: WebGLUniformLocation | null
     flash: WebGLUniformLocation | null
     intensity: WebGLUniformLocation | null
@@ -76,8 +99,8 @@ interface WebGLState {
     refraction: WebGLUniformLocation | null
     edges: WebGLUniformLocation | null
     dotContrast: WebGLUniformLocation | null
-    hover: WebGLUniformLocation | null
-    pointer: WebGLUniformLocation | null
+    ripples: WebGLUniformLocation | null
+    rippleDirs: WebGLUniformLocation | null
   }
 }
 
@@ -96,6 +119,7 @@ precision mediump float;
 uniform sampler2D u_tex;
 uniform vec2 u_res;
 uniform float u_time;
+uniform float u_rippleTime;
 uniform float u_mix;
 uniform float u_flash;
 uniform float u_intensity;
@@ -106,8 +130,8 @@ uniform float u_waveWidth;
 uniform float u_refraction;
 uniform float u_edges;
 uniform float u_dotContrast;
-uniform float u_hover;
-uniform vec2 u_pointer;
+uniform vec4 u_ripples[6];
+uniform vec2 u_rippleDirs[6];
 varying vec2 v_uv;
 
 float luma(vec3 c) {
@@ -172,7 +196,49 @@ void main() {
   vec2 fragPx = v_uv * u_res;
   vec3 orig = texture2D(u_tex, v_uv).rgb;
 
-  if (u_mix <= 0.001 && u_flash <= 0.001 && u_hover <= 0.001) {
+  // Compute interactive surface-wave ripples spawned by cursor motion / clicks.
+  vec2 aspect = vec2(u_res.x / max(u_res.y, 1.0), 1.0);
+  float ripFront = 0.0;
+  float ripCrest = 0.0;
+  float ripTrail = 0.0;
+  vec2 ripDisp = vec2(0.0);
+  vec2 ripCaDir = vec2(0.0);
+
+  for (int i = 0; i < 6; i++) {
+    vec4 rp = u_ripples[i];
+    float age = u_rippleTime - rp.z;
+    if (rp.w > 0.005 && age >= 0.0 && age < 1.6) {
+      vec2 delta = (v_uv - rp.xy) * aspect;
+      float r = length(delta);
+      vec2 radialDir = r > 0.0005 ? normalize(delta) : vec2(0.0, 1.0);
+      vec2 velDir = u_rippleDirs[i];
+      // Directional water-wake bias: flicking pushes a slightly stronger & faster crest forward.
+      float dirBias = 1.0 + 0.35 * dot(radialDir, velDir);
+      float waveSpeed = 0.52 + 0.22 * rp.w;
+      float wavePos = age * waveSpeed;
+      // Subtle organic wobble along the ring circumference controlled by u_waveCurve.
+      float angle = atan(delta.y, delta.x);
+      float wobble = sin(angle * 4.0 - age * 5.5) * u_waveCurve * 0.45;
+      float rd = (r + wobble) - wavePos;
+
+      float decay = exp(-age * 2.15) * smoothstep(0.0, 0.04, age) * rp.w * clamp(dirBias, 0.55, 1.45);
+      float front = exp(-pow(rd / (0.075 * wScale), 2.0)) * decay;
+      float crest = exp(-pow(rd / (0.022 * wScale), 2.0)) * decay;
+      float trail = smoothstep(0.02 * wScale, -0.04 * wScale, rd) * smoothstep(-0.34 * wScale, -0.06 * wScale, rd) * decay;
+
+      // Surface wave oscillation inside the expanding ring.
+      float wavePush = sin(rd * 30.0) * front;
+      vec2 uvDir = radialDir / aspect;
+      ripDisp += uvDir * wavePush * 0.011 * u_intensity * u_refraction;
+      ripCaDir += uvDir * front * 0.008 * u_intensity * u_refraction;
+      ripFront = max(ripFront, front);
+      ripCrest = max(ripCrest, crest);
+      ripTrail = max(ripTrail, trail);
+    }
+  }
+
+  float ripEnergy = max(ripFront, ripTrail);
+  if (u_mix <= 0.001 && u_flash <= 0.001 && ripEnergy <= 0.001) {
     gl_FragColor = vec4(orig, 1.0);
     return;
   }
@@ -251,42 +317,27 @@ void main() {
 
   vec3 finalCol = mix(orig, col, u_mix);
 
-  // Interactive cursor optical lens (works even after scanning finishes).
-  if (u_hover > 0.001) {
-    vec2 aspect = vec2(u_res.x / max(u_res.y, 1.0), 1.0);
-    vec2 delta = (v_uv - u_pointer) * aspect;
-    float r = length(delta);
-    float lensRadius = 0.24 * clamp(wScale, 0.55, 1.45);
-    float inside = exp(-pow(r / lensRadius, 2.0));
-    float ring = exp(-pow((r - lensRadius * 0.78) / (lensRadius * 0.26), 2.0));
-    vec2 radialDir = r > 0.0005 ? normalize(delta) / aspect : vec2(0.0);
-
-    // Subtle glass dome refraction + chromatic split radiating from the cursor.
-    float dome = sin(clamp(r / lensRadius, 0.0, 1.0) * 3.14159) * inside * 0.010 * u_intensity * u_refraction;
-    vec2 lensUv = clamp(v_uv - radialDir * dome, 0.001, 0.999);
-    float lensCa = ring * 0.0065 * u_intensity * u_refraction;
-    vec3 lensSample = vec3(
-      texture2D(u_tex, clamp(lensUv + radialDir * lensCa, 0.001, 0.999)).r,
-      texture2D(u_tex, lensUv).g,
-      texture2D(u_tex, clamp(lensUv - radialDir * lensCa, 0.001, 0.999)).b
+  // Layer the expanding cursor water-ripples with the exact same Tanaka optical + halftone language.
+  if (ripEnergy > 0.001) {
+    vec2 ripUv = clamp(v_uv + ripDisp, 0.001, 0.999);
+    vec3 ripBase = vec3(
+      texture2D(u_tex, clamp(ripUv + ripCaDir, 0.001, 0.999)).r,
+      texture2D(u_tex, ripUv).g,
+      texture2D(u_tex, clamp(ripUv - ripCaDir, 0.001, 0.999)).b
     );
-
-    vec3 lensCol = lensSample;
+    vec3 ripCol = ripBase;
     if (u_mode < 0.5 || u_mode >= 1.5) {
-      // Halftone screentone ring / wake around the cursor lens.
-      vec3 lensHt = screentoneColor(fragPx, lensUv, lensSample, ring);
-      float htAmt = clamp((u_mode < 0.5 ? inside * 0.85 : ring * 0.62) * u_intensity * u_dotContrast, 0.0, 0.9);
-      lensCol = mix(lensCol, lensHt, htAmt);
+      vec3 ripHt = screentoneColor(fragPx, ripUv, ripBase, ripTrail);
+      float htAmt = clamp(ripTrail * (u_mode < 0.5 ? 0.92 : 0.78) * u_intensity * u_dotContrast, 0.0, 0.95);
+      ripCol = mix(ripCol, ripHt, htAmt);
     }
     if (u_mode >= 0.5) {
-      // Highlight real lineart edges under the glass lens.
-      float lensEdge = sobelEdge(lensUv, px * 1.25);
-      float lensEdgeLit = smoothstep(0.14, 0.56, lensEdge) * inside;
-      lensCol += mix(sunset, lux, smoothstep(0.25, 0.75, lensEdge)) * lensEdgeLit * 0.78 * u_intensity * u_edges;
-      lensCol += mix(rimBlue, lux, 0.65) * ring * 0.18 * u_intensity;
+      float ripEdge = sobelEdge(ripUv, px * 1.25);
+      float ripEdgeLit = smoothstep(0.15, 0.55, ripEdge) * ripFront;
+      ripCol += mix(sunset, lux, smoothstep(0.25, 0.75, ripEdge)) * ripEdgeLit * 0.85 * u_intensity * u_edges;
+      ripCol += mix(rimBlue, lux, 0.65) * ripCrest * 0.24 * u_intensity;
     }
-
-    finalCol = mix(finalCol, lensCol, clamp(inside * 1.25, 0.0, 1.0) * u_hover);
+    finalCol = mix(finalCol, ripCol, clamp(ripEnergy * 1.35, 0.0, 1.0));
   }
 
   // Brief completion glint when search finishes.
@@ -356,6 +407,7 @@ function initWebGL(canvas: HTMLCanvasElement): WebGLState | null {
       tex: gl.getUniformLocation(program, 'u_tex'),
       res: gl.getUniformLocation(program, 'u_res'),
       time: gl.getUniformLocation(program, 'u_time'),
+      rippleTime: gl.getUniformLocation(program, 'u_rippleTime'),
       mix: gl.getUniformLocation(program, 'u_mix'),
       flash: gl.getUniformLocation(program, 'u_flash'),
       intensity: gl.getUniformLocation(program, 'u_intensity'),
@@ -366,8 +418,8 @@ function initWebGL(canvas: HTMLCanvasElement): WebGLState | null {
       refraction: gl.getUniformLocation(program, 'u_refraction'),
       edges: gl.getUniformLocation(program, 'u_edges'),
       dotContrast: gl.getUniformLocation(program, 'u_dotContrast'),
-      hover: gl.getUniformLocation(program, 'u_hover'),
-      pointer: gl.getUniformLocation(program, 'u_pointer')
+      ripples: gl.getUniformLocation(program, 'u_ripples'),
+      rippleDirs: gl.getUniformLocation(program, 'u_rippleDirs')
     }
   }
 }
@@ -466,6 +518,14 @@ function sizeCanvas(): { width: number; height: number; dpr: number } | null {
   return { width, height, dpr }
 }
 
+function hasActiveRipples(): boolean {
+  for (const rp of ripples) {
+    const age = rippleClock - rp.birth
+    if (rp.strength > 0.005 && age >= 0 && age < 1.6) return true
+  }
+  return false
+}
+
 function drawConstellation2D(width: number, height: number, dpr: number) {
   const canvas = canvasEl.value
   if (!canvas || !decodedImg) return
@@ -474,49 +534,67 @@ function drawConstellation2D(width: number, height: number, dpr: number) {
 
   ctx.clearRect(0, 0, width, height)
   ctx.drawImage(decodedImg, 0, 0, width, height)
-  const effectMix = Math.max(mix, hoverMix)
-  if (effectMix <= 0.001 && flash <= 0.001) return
+  const ripplesLive = hasActiveRipples()
+  if (mix <= 0.001 && flash <= 0.001 && !ripplesLive) return
 
   const intensity = props.intensity
-  // Subtle indigo veil + traveling screentone spotlight (or cursor spotlight when hovering).
-  const autoY = ((elapsed * 0.36) % 1.45 - 0.22) * height
-  const autoX = (0.5 + 0.35 * Math.sin(elapsed * 0.9)) * width
-  const sweepX = autoX * (1 - hoverMix) + pointerX * width * hoverMix
-  const sweepY = autoY * (1 - hoverMix) + pointerY * height * hoverMix
+  const sweepY = ((elapsed * 0.36) % 1.45 - 0.22) * height
+  const sweepX = (0.5 + 0.35 * Math.sin(elapsed * 0.9)) * width
 
   ctx.save()
-  ctx.fillStyle = `rgba(18, 22, 38, ${0.26 * effectMix * intensity})`
-  ctx.fillRect(0, 0, width, height)
+  if (mix > 0.001) {
+    ctx.fillStyle = `rgba(18, 22, 38, ${0.26 * mix * intensity})`
+    ctx.fillRect(0, 0, width, height)
 
-  // Screentone dot grid lit near the scanning beam (scaled proportionally to tile size).
-  const step = Math.max(3, Math.min(22, Math.min(width, height) * (props.dotSize / 520)))
-  const beamRadius = Math.max(width, height) * 0.32 * props.waveWidth
-  ctx.fillStyle = `rgba(246, 152, 138, ${Math.min(0.85, 0.26 * effectMix * intensity * props.dotContrast)})`
-  for (let y = step * 0.5; y < height; y += step) {
-    const dy = Math.abs(y - sweepY)
-    if (dy > beamRadius) continue
-    const rowFade = 1 - dy / beamRadius
-    for (let x = step * 0.5; x < width; x += step) {
-      const dist = Math.hypot(x - sweepX, y - sweepY)
-      if (dist > beamRadius) continue
-      const r = (step * 0.22) * (1 - dist / beamRadius) * rowFade
-      if (r > 0.25) {
-        ctx.beginPath()
-        ctx.arc(x, y, r, 0, Math.PI * 2)
-        ctx.fill()
+    const step = Math.max(3, Math.min(22, Math.min(width, height) * (props.dotSize / 520)))
+    const beamRadius = Math.max(width, height) * 0.32 * props.waveWidth
+    ctx.fillStyle = `rgba(246, 152, 138, ${Math.min(0.85, 0.26 * mix * intensity * props.dotContrast)})`
+    for (let y = step * 0.5; y < height; y += step) {
+      const dy = Math.abs(y - sweepY)
+      if (dy > beamRadius) continue
+      const rowFade = 1 - dy / beamRadius
+      for (let x = step * 0.5; x < width; x += step) {
+        const dist = Math.hypot(x - sweepX, y - sweepY)
+        if (dist > beamRadius) continue
+        const r = (step * 0.22) * (1 - dist / beamRadius) * rowFade
+        if (r > 0.25) {
+          ctx.beginPath()
+          ctx.arc(x, y, r, 0, Math.PI * 2)
+          ctx.fill()
+        }
       }
     }
   }
 
-  // Real feature points + dynamic constellation edges.
+  // Draw expanding ripple rings from cursor motion/clicks in 2D mode too.
+  const diag = Math.max(width, height)
+  for (const rp of ripples) {
+    const age = rippleClock - rp.birth
+    if (rp.strength <= 0.005 || age < 0 || age >= 1.6) continue
+    const decay = Math.exp(-age * 2.15) * Math.min(1, age / 0.04) * rp.strength
+    const radius = age * (0.52 + 0.22 * rp.strength) * diag
+    ctx.strokeStyle = `rgba(255, 224, 186, ${Math.min(0.7, decay * 0.55 * intensity)})`
+    ctx.lineWidth = (1.6 * dpr) * Math.max(0.5, props.waveWidth)
+    ctx.beginPath()
+    ctx.arc(rp.x * width, rp.y * height, radius, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+
+  // Real feature points + dynamic constellation edges (woken by scan OR expanding ripples).
   const activePts = featurePoints.map((pt) => {
     const px = pt.x * width
     const py = pt.y * height
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.1 + pt.phase)
-    const beamProximity = hoverMix > 0.01
-      ? Math.exp(-Math.pow(Math.hypot(px - sweepX, py - sweepY) / (beamRadius * 0.9), 2))
-      : Math.exp(-Math.pow((py - sweepY) / (height * 0.28), 2))
-    const alpha = Math.min(1, (0.22 * mix + 0.48 * pulse * mix + 0.78 * beamProximity * effectMix) * intensity)
+    let beamProximity = mix > 0.001 ? Math.exp(-Math.pow((py - sweepY) / (height * 0.28), 2)) * mix : 0
+    for (const rp of ripples) {
+      const age = rippleClock - rp.birth
+      if (rp.strength <= 0.005 || age < 0 || age >= 1.6) continue
+      const radius = age * (0.52 + 0.22 * rp.strength) * diag
+      const dist = Math.hypot(px - rp.x * width, py - rp.y * height)
+      const hit = Math.exp(-Math.pow((dist - radius) / (diag * 0.09 * props.waveWidth), 2)) * Math.exp(-age * 2.15) * rp.strength
+      beamProximity = Math.max(beamProximity, hit)
+    }
+    const alpha = Math.min(1, (0.24 * mix + 0.44 * pulse * mix + 0.85 * beamProximity) * intensity)
     return { ...pt, px, py, alpha, beamProximity }
   })
 
@@ -594,6 +672,7 @@ function drawWebGL(width: number, height: number) {
   gl.uniform1i(uniforms.tex, 0)
   gl.uniform2f(uniforms.res, width, height)
   gl.uniform1f(uniforms.time, elapsed)
+  gl.uniform1f(uniforms.rippleTime, rippleClock)
   gl.uniform1f(uniforms.mix, mix)
   gl.uniform1f(uniforms.flash, flash)
   gl.uniform1f(uniforms.intensity, props.intensity)
@@ -604,8 +683,17 @@ function drawWebGL(width: number, height: number) {
   gl.uniform1f(uniforms.refraction, props.refraction)
   gl.uniform1f(uniforms.edges, props.edges)
   gl.uniform1f(uniforms.dotContrast, props.dotContrast)
-  gl.uniform1f(uniforms.hover, hoverMix)
-  gl.uniform2f(uniforms.pointer, pointerX, pointerY)
+  for (let i = 0; i < MAX_RIPPLES; i++) {
+    const rp = ripples[i]
+    rippleUniformData[i * 4] = rp.x
+    rippleUniformData[i * 4 + 1] = rp.y
+    rippleUniformData[i * 4 + 2] = rp.birth
+    rippleUniformData[i * 4 + 3] = rp.strength
+    rippleDirUniformData[i * 2] = rp.dx
+    rippleDirUniformData[i * 2 + 1] = rp.dy
+  }
+  gl.uniform4fv(uniforms.ripples, rippleUniformData)
+  gl.uniform2fv(uniforms.rippleDirs, rippleDirUniformData)
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 }
 
@@ -619,6 +707,7 @@ function step(now: number) {
   lastFrameTime = now
 
   const reduced = reduceMotion()
+  if (!reduced) rippleClock += dt * props.speed
   if (props.active) {
     mix = Math.min(1, mix + dt * (reduced ? 6 : 3.6))
     if (!reduced) elapsed += dt * props.speed
@@ -630,15 +719,6 @@ function step(now: number) {
   }
   prevActive = props.active
 
-  if (hovering && !reduced) {
-    hoverMix = Math.min(1, hoverMix + dt * 6.5)
-    const follow = 1 - Math.exp(-dt * 16)
-    pointerX += (pointerTargetX - pointerX) * follow
-    pointerY += (pointerTargetY - pointerY) * follow
-  } else {
-    hoverMix = Math.max(0, hoverMix - dt * 4.5)
-  }
-
   const sized = sizeCanvas()
   if (sized && decodedImg) {
     if (isWebGLMode(props.mode) && glState) {
@@ -648,37 +728,92 @@ function step(now: number) {
     }
   }
 
-  const keepRunning = props.active || mix > 0.001 || flash > 0.001 || hoverMix > 0.001
+  const ripplesLive = !reduced && hasActiveRipples()
+  const keepRunning = props.active || mix > 0.001 || flash > 0.001 || ripplesLive
   canvasVisible.value = keepRunning
-  if (keepRunning && !(reduced && props.active && mix >= 1 && hoverMix <= 0.001)) {
+  if (keepRunning && !(reduced && props.active && mix >= 1)) {
     rafId = requestAnimationFrame(step)
   } else {
     lastFrameTime = 0
   }
 }
 
-function updatePointer(event: PointerEvent) {
-  if (event.pointerType === 'touch' || reduceMotion()) return
-  const img = imgEl.value
-  if (!img) return
-  const rect = img.getBoundingClientRect()
-  if (rect.width < 2 || rect.height < 2) return
-  const nx = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))
-  const ny = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height))
-  if (!hovering) {
-    pointerX = nx
-    pointerY = ny
+function spawnRipple(x: number, y: number, strength: number, dx = 0, dy = 0) {
+  ripples[rippleCursor] = {
+    x,
+    y,
+    birth: rippleClock,
+    strength: Math.max(0.25, Math.min(1.45, strength)),
+    dx,
+    dy
   }
-  pointerTargetX = nx
-  pointerTargetY = ny
-  hovering = true
+  rippleCursor = (rippleCursor + 1) % MAX_RIPPLES
   kick()
 }
 
-function leavePointer() {
-  if (!hovering) return
-  hovering = false
-  kick()
+function pointerCoords(event: PointerEvent): { x: number; y: number } | null {
+  const img = imgEl.value
+  if (!img) return null
+  const rect = img.getBoundingClientRect()
+  if (rect.width < 2 || rect.height < 2) return null
+  return {
+    x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+    y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height))
+  }
+}
+
+function onPointerMove(event: PointerEvent) {
+  if (event.pointerType === 'touch' || reduceMotion()) return
+  const pt = pointerCoords(event)
+  if (!pt) return
+  const now = performance.now()
+  if (lastPointerX < 0) {
+    lastPointerX = pt.x
+    lastPointerY = pt.y
+    lastSpawnX = pt.x
+    lastSpawnY = pt.y
+    lastPointerTime = now
+    spawnRipple(pt.x, pt.y, 0.55)
+    return
+  }
+
+  const dt = Math.max(0.008, (now - lastPointerTime) / 1000)
+  const vx = (pt.x - lastPointerX) / dt
+  const vy = (pt.y - lastPointerY) / dt
+  const speed = Math.hypot(vx, vy)
+  const distFromLastSpawn = Math.hypot(pt.x - lastSpawnX, pt.y - lastSpawnY)
+
+  lastPointerX = pt.x
+  lastPointerY = pt.y
+  lastPointerTime = now
+
+  // Spawn a new surface wave every ~8% of tile travel, scaled by cursor velocity.
+  if (distFromLastSpawn >= 0.085 && speed > 0.12) {
+    const mag = Math.max(0.001, speed)
+    const strength = Math.min(1.4, 0.35 + speed * 0.32)
+    spawnRipple(pt.x, pt.y, strength, vx / mag, vy / mag)
+    lastSpawnX = pt.x
+    lastSpawnY = pt.y
+  }
+}
+
+function onPointerDown(event: PointerEvent) {
+  if (reduceMotion()) return
+  const pt = pointerCoords(event)
+  if (!pt) return
+  lastPointerX = pt.x
+  lastPointerY = pt.y
+  lastSpawnX = pt.x
+  lastSpawnY = pt.y
+  lastPointerTime = performance.now()
+  spawnRipple(pt.x, pt.y, 1.1)
+}
+
+function onPointerLeave() {
+  lastPointerX = -1
+  lastPointerY = -1
+  lastSpawnX = -1
+  lastSpawnY = -1
 }
 
 function kick() {
@@ -735,9 +870,9 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="scan-stage"
-    @pointerenter="updatePointer"
-    @pointermove="updatePointer"
-    @pointerleave="leavePointer"
+    @pointerdown="onPointerDown"
+    @pointermove="onPointerMove"
+    @pointerleave="onPointerLeave"
   >
     <img
       ref="imgEl"
