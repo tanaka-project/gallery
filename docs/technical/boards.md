@@ -71,7 +71,7 @@ The list includes planned operations and does not imply they all have UI.
 | Purpose | Permissions |
 |---|---|
 | Check the account | `users:profile` |
-| Browse and search | `posts:index`, `posts:show`, `posts:random`, `counts:posts`, `autocomplete:index`, `tags:index`, `related_tags:show`, `explore/posts:popular`, `iqdb_queries:show` |
+| Browse and search | `posts:index`, `posts:show`, `posts:random`, `counts:posts`, `autocomplete:index`, `tags:index`, `related_tags:show`, `explore/posts:popular`, `iqdb_queries:create` |
 | Post details | `notes:index`, `comments:index`, `artist_commentaries:index`, `pools:index`, `pools:show`, `wiki_pages:index`, `wiki_pages:show`, `artists:index`, `artists:show` |
 | Favorites | `favorites:index`, `favorites:create`, `favorites:destroy` |
 | Votes | `post_votes:index`, `post_votes:create`, `post_votes:destroy` |
@@ -94,14 +94,17 @@ device, declined unlock, one successful retry and a revoked key. Stubbed
 requests alone cannot establish CORS behavior on favorite creation or
 removal. Board writes require the approval described in the security plan.
 
-**Danbooru IQDB (`iqdb_queries.json`, observed 2026-12-30).** Anonymous `GET`
+**Danbooru IQDB (`iqdb_queries.json`, verified 2026-12-30).** Anonymous `GET`
 and `POST` requests to `/iqdb_queries.json` on Danbooru, Safebooru and Testbooru
 are refused (403 `Pundit::NotAuthorizedError` on `GET`, 403
-`InvalidAuthenticityToken` on `POST`). With `login` and `api_key` in the query,
-`POST` bypasses CSRF and authenticates via `iqdb_queries:show`. **Open:**
-verify on Testbooru with a real account whether a 200 `POST` response sends
-`Access-Control-Allow-Origin: *` (401 responses omit it); if not, route signed
-IQDB uploads through `allow_relay_reads`.
+`InvalidAuthenticityToken` on `POST`). File uploads use `POST /iqdb_queries.json`
+which routes to `IqdbQueriesController#create`, so restricted API keys require
+`iqdb_queries:create` (not `iqdb_queries:show`). Verified in Yab against
+Testbooru with an unrestricted key: `200 OK` includes
+`Access-Control-Allow-Origin: *` and works directly from the browser without a
+server relay. 401/403 `POST` rejections omit CORS headers because Danbooru's
+`add_headers` runs after auth/authorization, so a missing permission surfaces as
+a CORS/network error in the browser.
 
 ## Moebooru API keys and boards that refuse the server
 

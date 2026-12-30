@@ -181,10 +181,12 @@ async function queryDanbooruIqdb(board: Board, blob: Blob, signal: AbortSignal):
     response = await fetch(url.toString(), { method: 'POST', body: form, signal })
   } catch (reason) {
     if (reason instanceof DOMException && reason.name === 'AbortError') throw reason
-    throw new Error('Blocked by CORS or unreachable')
+    // Danbooru omits Access-Control-Allow-Origin on 401/403 POST rejections,
+    // so a missing iqdb_queries:create permission surfaces here as a TypeError.
+    throw new Error('Refused or unreachable (key needs iqdb_queries:create)')
   }
   if (response.status === 401) throw new Error('Account key rejected')
-  if (response.status === 403) throw new Error('Key needs iqdb_queries:show permission')
+  if (response.status === 403) throw new Error('Key needs iqdb_queries:create permission')
   if (response.status === 404 || response.status === 501) throw new Error('IQDB is not enabled on this board')
   if (response.status === 429) throw new Error('Rate limited')
   if (!response.ok) throw new Error(`Board error (${response.status})`)
