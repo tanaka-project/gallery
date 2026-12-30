@@ -134,18 +134,23 @@ useEventListener(window, 'drop', (event: DragEvent) => {
 .rs-drop-scrim {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: var(--z-chrome, 999);
   display: grid;
   place-items: center;
-  background: hsl(var(--surface-base) / 55%);
+  background: hsl(var(--compl-background) / 55%);
   backdrop-filter: blur(8px);
   pointer-events: none;
 }
 .rs-drop-card {
+  position: relative;
   display: grid;
   gap: var(--space-1);
   padding: var(--space-5) var(--space-6);
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-m);
+  background: hsl(var(--surface) / 86%);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--popout-shadow, var(--shadow-float));
+  color: hsl(var(--neutral-light));
   text-align: center;
 }
 .rs-drop-card span {

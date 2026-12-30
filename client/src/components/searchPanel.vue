@@ -1205,39 +1205,37 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
       </div>
 
       <div v-if="imageSearch.active && mode !== 'history'" class="sp-image-card">
-        <div class="sp-image-head">
+        <div v-if="imageSearch.image" class="sp-image-preview-wrap">
           <img
-            v-if="imageSearch.image"
             :src="imageSearch.image.previewUrl"
-            :alt="imageSearch.image.name"
-            class="sp-image-thumb"
+            alt="Searched image"
+            class="sp-image-preview"
           >
-          <div class="sp-image-info">
-            <strong class="sp-image-name">{{ imageSearch.image?.name ?? 'Image search' }}</strong>
-            <span v-if="imageSearch.image" class="sp-image-dims">{{ imageSearch.image.width }} × {{ imageSearch.image.height }}</span>
-          </div>
-          <button
-            type="button"
-            class="button button-quiet button-icon"
-            :class="mobile ? 'button-m' : 'button-s'"
-            aria-label="Clear image search"
-            data-tip="Clear image search"
-            @click="closeReverseSearch"
-          ><img :src="clearIcon" alt=""></button>
         </div>
-        <div class="sp-image-actions">
-          <button
-            type="button"
-            class="button button-quiet button-xs"
-            @click="openReverseSearchPicker(scope.group === 'board' ? scope.id : undefined)"
-          >Another image</button>
-          <button
-            v-if="imageSearch.canExpandVisual && !imageSearch.busy"
-            type="button"
-            class="button button-tonal button-xs"
-            @click="expandVisualSearch"
-          >Search visually</button>
-          <RouterLink class="button button-quiet button-xs" :to="settingsLink('content')" @click="emit('search')">Settings</RouterLink>
+        <div class="sp-image-foot">
+          <span v-if="imageSearch.image" class="sp-image-dims">{{ imageSearch.image.width }} × {{ imageSearch.image.height }}</span>
+          <span v-else class="sp-image-dims">Image search</span>
+          <div class="sp-image-actions">
+            <button
+              type="button"
+              class="button button-quiet button-xs"
+              @click="openReverseSearchPicker(scope.group === 'board' ? scope.id : undefined)"
+            >Another</button>
+            <button
+              v-if="imageSearch.canExpandVisual && !imageSearch.busy"
+              type="button"
+              class="button button-tonal button-xs"
+              @click="expandVisualSearch"
+            >Search visually</button>
+            <RouterLink class="button button-quiet button-xs" :to="settingsLink('content')" @click="emit('search')">Settings</RouterLink>
+            <button
+              type="button"
+              class="button button-quiet button-icon button-xs"
+              aria-label="Clear image search"
+              data-tip="Clear image search"
+              @click="closeReverseSearch"
+            ><img :src="clearIcon" alt=""></button>
+          </div>
         </div>
       </div>
 
@@ -1607,7 +1605,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 }
 .sp-title { order: 0; }
 .sp-entry { order: 1; }
-.sp-terms { order: 2; }
+.sp-terms,
+.sp-image-card { order: 2; }
 .sp-divider { order: 3; }
 .sp-region { order: 4; flex: 1 1 0; }
 .sp-filters { order: 6; }
@@ -1645,7 +1644,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 .sp-mobile .sp-filters { display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; padding: 0; border: 0; }
 .sp-mobile .sp-filters { max-height: none; }
 .sp-mobile .sp-divider { order: 2; }
-.sp-mobile .sp-terms { order: 3; }
+.sp-mobile .sp-terms,
+.sp-mobile .sp-image-card { order: 3; }
 .sp-mobile .sp-terms {
   max-height: 30%;
   overflow-y: auto;
@@ -1917,42 +1917,46 @@ html.reduce-motion .tag-input.is-stale {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-2);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-s);
   background: var(--fill-tonal);
 }
-.sp-image-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.sp-image-thumb {
-  width: 3rem;
-  height: 3rem;
-  object-fit: cover;
-  border-radius: calc(var(--radius-m) - var(--space-2));
-  flex: none;
-  background: hsl(var(--surface-base));
-}
-.sp-image-info {
+.sp-image-preview-wrap {
   display: grid;
-  min-width: 0;
-  flex: 1;
-}
-.sp-image-name {
-  font-size: var(--type-control-s);
+  place-items: center;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  border-radius: calc(var(--radius-s) - var(--space-2));
+  background: hsl(var(--compl-background) / 35%);
+}
+.sp-image-preview {
+  display: block;
+  width: 100%;
+  max-height: 11rem;
+  object-fit: contain;
+}
+.sp-mobile .sp-image-preview {
+  max-height: 7.5rem;
+}
+.sp-image-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
 }
 .sp-image-dims {
   font-size: var(--type-control-xs, 0.78rem);
   color: hsl(var(--text-muted));
+  font-variant-numeric: tabular-nums;
 }
 .sp-image-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-1);
+}
+.sp-image-actions .button-icon img {
+  width: 0.95em;
+  height: 0.95em;
 }
 .sp-image-region {
   display: grid;

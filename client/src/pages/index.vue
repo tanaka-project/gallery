@@ -541,7 +541,7 @@ onDeactivated(sealSearch)
         @earlier="load('earlier')"
       >
         <template v-if="isImageSearch" #overlay="{ entry }">
-          <span v-if="imageMatchBadge(entry.post)" class="rs-match-badge glass-rim">{{ imageMatchBadge(entry.post) }}</span>
+          <span v-if="imageMatchBadge(entry.post)" class="rs-match-badge">{{ imageMatchBadge(entry.post) }}</span>
         </template>
         <template v-if="mountChapters && !isImageSearch" #markers="grid">
           <Chapters v-bind="grid" :key="signature" :query="signature" :terms="tags" :board="board?.key ?? ''"
@@ -634,12 +634,17 @@ onDeactivated(sealSearch)
 <style scoped>
 .rs-match-badge {
   position: absolute;
-  inset-block-end: var(--space-2);
-  inset-inline-start: var(--space-2);
-  padding: 0.2rem 0.55rem;
+  inset-block-end: 0.4rem;
+  inset-inline-end: 0.4rem;
+  padding: 0.12rem 0.5rem;
   border-radius: 999px;
-  font-size: var(--type-control-xs, 0.78rem);
+  background: hsl(var(--compl-background) / 76%);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--glass-edge);
+  color: hsl(var(--neutral-light));
+  font-size: var(--type-control-s);
   font-weight: 700;
+  line-height: 1.4;
   pointer-events: none;
 }
 .earlier-button {
