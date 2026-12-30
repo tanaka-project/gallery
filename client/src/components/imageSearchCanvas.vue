@@ -41,11 +41,26 @@ interface FeaturePoint {
   hue: 'lux' | 'primary' | 'rim'
 }
 
-// 2D heightfield water simulation grid (96x96 = 9,216 cells, <0.1ms per tick).
-const SIM_SIZE = 96
+// 2D heightfield water simulation with an invisible absorbing sponge border so
+// waves leave the frame cleanly as if the surface were infinite (no edge bounce).
+const SIM_VIS = 96
+const SIM_PAD = 12
+const SIM_SIZE = SIM_VIS + SIM_PAD * 2
 const SIM_LEN = SIM_SIZE * SIM_SIZE
+const SIM_VIS_LEN = SIM_VIS * SIM_VIS
 const SIM_FIXED_DT = 1 / 60
 const SIM_DAMPING = 0.968
+
+// Precompute per-cell damping: normal inside the visible image, quadratic sponge in the margin.
+const simDampingMap = new Float32Array(SIM_LEN)
+for (let y = 0; y < SIM_SIZE; y++) {
+  const dy = y < SIM_PAD ? (SIM_PAD - y) / SIM_PAD : y >= SIM_SIZE - SIM_PAD ? (y - (SIM_SIZE - SIM_PAD - 1)) / SIM_PAD : 0
+  for (let x = 0; x < SIM_SIZE; x++) {
+    const dx = x < SIM_PAD ? (SIM_PAD - x) / SIM_PAD : x >= SIM_SIZE - SIM_PAD ? (x - (SIM_SIZE - SIM_PAD - 1)) / SIM_PAD : 0
+    const edge = Math.max(dx, dy)
+    simDampingMap[y * SIM_SIZE + x] = SIM_DAMPING * (1 - 0.36 * edge * edge)
+  }
+}
 
 let decodedImg: HTMLImageElement | null = null
 let featurePoints: FeaturePoint[] = []
@@ -62,7 +77,7 @@ let lastPointerTime = 0
 let wavePrev = new Float32Array(SIM_LEN)
 let waveCurr = new Float32Array(SIM_LEN)
 let waveNext = new Float32Array(SIM_LEN)
-const wavePixels = new Uint8Array(SIM_LEN * 4)
+const wavePixels = new Uint8Array(SIM_VIS_LEN * 4)
 let waveEnergy = 0
 let waveDirty = false
 let glState: WebGLState | null = null
@@ -367,7 +382,7 @@ function initWebGL(canvas: HTMLCanvasElement): WebGLState | null {
   wavePixels.fill(128)
   for (let i = 3; i < wavePixels.length; i += 4) wavePixels[i] = 255
   gl.bindTexture(gl.TEXTURE_2D, waveTexture)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SIM_SIZE, SIM_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, wavePixels)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SIM_VIS, SIM_VIS, 0, gl.RGBA, gl.UNSIGNED_BYTE, wavePixels)
 
   return {
     gl,
@@ -490,22 +505,19 @@ function sizeCanvas(): { width: number; height: number; dpr: number } | null {
   return { width, height, dpr }
 }
 
-/** Advance the 2D heightfield wave equation by one fixed step with reflective tile borders. */
+/** Advance the 2D heightfield wave equation by one fixed step with an absorbing outer sponge. */
 function stepWaveSim() {
   const N = SIM_SIZE
   let maxAbs = 0
-  for (let y = 0; y < N; y++) {
-    const ym = y > 0 ? y - 1 : 0
-    const yp = y < N - 1 ? y + 1 : N - 1
+  // Keep outer 1-cell rim at zero; the 12-cell sponge border absorbs waves before they reach it.
+  for (let y = 1; y < N - 1; y++) {
     const row = y * N
-    const rowUp = ym * N
-    const rowDn = yp * N
-    for (let x = 0; x < N; x++) {
-      const xm = x > 0 ? x - 1 : 0
-      const xp = x < N - 1 ? x + 1 : N - 1
+    const rowUp = (y - 1) * N
+    const rowDn = (y + 1) * N
+    for (let x = 1; x < N - 1; x++) {
       const idx = row + x
-      const avg = (waveCurr[row + xm] + waveCurr[row + xp] + waveCurr[rowUp + x] + waveCurr[rowDn + x]) * 0.5
-      let val = (avg - wavePrev[idx]) * SIM_DAMPING
+      const avg = (waveCurr[idx - 1] + waveCurr[idx + 1] + waveCurr[rowUp + x] + waveCurr[rowDn + x]) * 0.5
+      let val = (avg - wavePrev[idx]) * simDampingMap[idx]
       if (val > 1.5) val = 1.5
       else if (val < -1.5) val = -1.5
       waveNext[idx] = val
@@ -521,23 +533,23 @@ function stepWaveSim() {
   waveDirty = true
 }
 
-/** Pack height + 2D surface gradient into an RGBA8 texture for hardware-interpolated WebGL sampling. */
+/** Pack the visible inner region (height + 2D surface gradient) into an RGBA8 texture. */
 function packWaveTexture() {
   const N = SIM_SIZE
-  for (let y = 0; y < N; y++) {
-    const ym = y > 0 ? y - 1 : 0
-    const yp = y < N - 1 ? y + 1 : N - 1
+  const V = SIM_VIS
+  for (let vy = 0; vy < V; vy++) {
+    const y = vy + SIM_PAD
     const row = y * N
-    const rowUp = ym * N
-    const rowDn = yp * N
-    for (let x = 0; x < N; x++) {
-      const xm = x > 0 ? x - 1 : 0
-      const xp = x < N - 1 ? x + 1 : N - 1
+    const rowUp = (y - 1) * N
+    const rowDn = (y + 1) * N
+    const outRow = vy * V
+    for (let vx = 0; vx < V; vx++) {
+      const x = vx + SIM_PAD
       const idx = row + x
       const h = waveCurr[idx]
-      const gx = (waveCurr[row + xp] - waveCurr[row + xm]) * 2.2
+      const gx = (waveCurr[idx + 1] - waveCurr[idx - 1]) * 2.2
       const gy = (waveCurr[rowDn + x] - waveCurr[rowUp + x]) * 2.2
-      const o = idx * 4
+      const o = (outRow + vx) * 4
       wavePixels[o] = Math.max(0, Math.min(255, Math.round((h * 0.5 + 0.5) * 255)))
       wavePixels[o + 1] = Math.max(0, Math.min(255, Math.round((gx * 0.5 + 0.5) * 255)))
       wavePixels[o + 2] = Math.max(0, Math.min(255, Math.round((gy * 0.5 + 0.5) * 255)))
@@ -547,22 +559,22 @@ function packWaveTexture() {
   if (glState) {
     const { gl, waveTexture } = glState
     gl.bindTexture(gl.TEXTURE_2D, waveTexture)
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIM_SIZE, SIM_SIZE, gl.RGBA, gl.UNSIGNED_BYTE, wavePixels)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, V, V, gl.RGBA, gl.UNSIGNED_BYTE, wavePixels)
   }
   waveDirty = false
 }
 
-/** Inject a smooth Gaussian impulse into the water heightfield at normalized UV (nx, ny). */
+/** Inject a smooth Gaussian impulse into the visible inner region at normalized UV (nx, ny). */
 function splatWave(nx: number, ny: number, radiusCells: number, amount: number) {
   const N = SIM_SIZE
-  const cx = nx * (N - 1)
-  const cy = ny * (N - 1)
+  const cx = SIM_PAD + nx * (SIM_VIS - 1)
+  const cy = SIM_PAD + ny * (SIM_VIS - 1)
   const r = Math.max(1.5, radiusCells)
   const r2 = r * r
-  const x0 = Math.max(0, Math.floor(cx - r))
-  const x1 = Math.min(N - 1, Math.ceil(cx + r))
-  const y0 = Math.max(0, Math.floor(cy - r))
-  const y1 = Math.min(N - 1, Math.ceil(cy + r))
+  const x0 = Math.max(1, Math.floor(cx - r))
+  const x1 = Math.min(N - 2, Math.ceil(cx + r))
+  const y0 = Math.max(1, Math.floor(cy - r))
+  const y1 = Math.min(N - 2, Math.ceil(cy + r))
   for (let y = y0; y <= y1; y++) {
     const dy = y - cy
     const row = y * N
@@ -604,7 +616,7 @@ function drawConstellation2D(width: number, height: number, dpr: number) {
   const step = Math.max(3, Math.min(22, Math.min(width, height) * (props.dotSize / 520)))
   const beamRadius = Math.max(width, height) * 0.32 * props.waveWidth
   for (let y = step * 0.5; y < height; y += step) {
-    const sy = Math.min(SIM_SIZE - 1, Math.floor((y / height) * SIM_SIZE))
+    const sy = SIM_PAD + Math.min(SIM_VIS - 1, Math.floor((y / height) * SIM_VIS))
     for (let x = step * 0.5; x < width; x += step) {
       let lit = 0
       if (mix > 0.001) {
@@ -612,7 +624,7 @@ function drawConstellation2D(width: number, height: number, dpr: number) {
         if (dist < beamRadius) lit = (1 - dist / beamRadius) * mix
       }
       if (waveLive) {
-        const sx = Math.min(SIM_SIZE - 1, Math.floor((x / width) * SIM_SIZE))
+        const sx = SIM_PAD + Math.min(SIM_VIS - 1, Math.floor((x / width) * SIM_VIS))
         lit = Math.max(lit, Math.min(1, Math.abs(waveCurr[sy * SIM_SIZE + sx]) * 2.1))
       }
       if (lit > 0.08) {
@@ -632,8 +644,8 @@ function drawConstellation2D(width: number, height: number, dpr: number) {
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.1 + pt.phase)
     let beamProximity = mix > 0.001 ? Math.exp(-Math.pow((py - sweepY) / (height * 0.28), 2)) * mix : 0
     if (waveLive) {
-      const sx = Math.min(SIM_SIZE - 1, Math.floor(pt.x * SIM_SIZE))
-      const sy = Math.min(SIM_SIZE - 1, Math.floor(pt.y * SIM_SIZE))
+      const sx = SIM_PAD + Math.min(SIM_VIS - 1, Math.floor(pt.x * SIM_VIS))
+      const sy = SIM_PAD + Math.min(SIM_VIS - 1, Math.floor(pt.y * SIM_VIS))
       beamProximity = Math.max(beamProximity, Math.min(1, Math.abs(waveCurr[sy * SIM_SIZE + sx]) * 2.5))
     }
     const alpha = Math.min(1, (0.24 * mix + 0.44 * pulse * mix + 0.85 * beamProximity) * intensity)
@@ -825,7 +837,7 @@ function onPointerMove(event: PointerEvent) {
   const speed = dist / dt
   // Interpolate continuously along the cursor segment so even slow glides make a smooth V-wake
   // and fast flicks never leave dotted gaps.
-  const steps = Math.max(1, Math.min(16, Math.ceil(dist * SIM_SIZE * 0.9)))
+  const steps = Math.max(1, Math.min(16, Math.ceil(dist * SIM_VIS * 0.9)))
   const baseStrength = Math.min(0.85, 0.14 + speed * 0.16)
   const perStep = baseStrength / Math.sqrt(steps)
   const radius = Math.min(4.8, 2.4 + speed * 0.45)
