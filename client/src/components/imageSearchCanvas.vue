@@ -16,6 +16,11 @@ const props = withDefaults(defineProps<{
   refraction?: number
   edges?: number
   dotContrast?: number
+  waterDamping?: number
+  waterSpeed?: number
+  waterForce?: number
+  waterBrush?: number
+  waterRefract?: number
 }>(), {
   mode: 'combo',
   intensity: 1,
@@ -25,7 +30,12 @@ const props = withDefaults(defineProps<{
   waveWidth: 0.65,
   refraction: 1.5,
   edges: 1,
-  dotContrast: 1.25
+  dotContrast: 1.25,
+  waterDamping: 0.935,
+  waterSpeed: 0.46,
+  waterForce: 1,
+  waterBrush: 1,
+  waterRefract: 1
 })
 
 const canvasEl = ref<HTMLCanvasElement>()
@@ -49,17 +59,15 @@ const SIM_SIZE = SIM_VIS + SIM_PAD * 2
 const SIM_LEN = SIM_SIZE * SIM_SIZE
 const SIM_VIS_LEN = SIM_VIS * SIM_VIS
 const SIM_FIXED_DT = 1 / 60
-const SIM_DAMPING = 0.935
 
-// Precompute per-cell damping: calm natural decay inside the visible image,
-// quadratic sponge in the invisible margin so waves exit without bouncing.
-const simDampingMap = new Float32Array(SIM_LEN)
+// Precompute per-cell sponge factor (1 inside the visible image, quadratic drop in the invisible margin).
+const simSpongeMap = new Float32Array(SIM_LEN)
 for (let y = 0; y < SIM_SIZE; y++) {
   const dy = y < SIM_PAD ? (SIM_PAD - y) / SIM_PAD : y >= SIM_SIZE - SIM_PAD ? (y - (SIM_SIZE - SIM_PAD - 1)) / SIM_PAD : 0
   for (let x = 0; x < SIM_SIZE; x++) {
     const dx = x < SIM_PAD ? (SIM_PAD - x) / SIM_PAD : x >= SIM_SIZE - SIM_PAD ? (x - (SIM_SIZE - SIM_PAD - 1)) / SIM_PAD : 0
     const edge = Math.max(dx, dy)
-    simDampingMap[y * SIM_SIZE + x] = SIM_DAMPING * (1 - 0.42 * edge * edge)
+    simSpongeMap[y * SIM_SIZE + x] = 1 - 0.42 * edge * edge
   }
 }
 
@@ -107,6 +115,7 @@ interface WebGLState {
     edges: WebGLUniformLocation | null
     dotContrast: WebGLUniformLocation | null
     waveActive: WebGLUniformLocation | null
+    waterRefract: WebGLUniformLocation | null
   }
 }
 
@@ -137,6 +146,7 @@ uniform float u_refraction;
 uniform float u_edges;
 uniform float u_dotContrast;
 uniform float u_waveActive;
+uniform float u_waterRefract;
 varying vec2 v_uv;
 
 float luma(vec3 c) {
@@ -290,8 +300,8 @@ void main() {
   // Layer the 2D heightfield water simulation with Tanaka optical refraction + Sobel edges + screentone.
   if (wEnergy > 0.008) {
     vec2 aspectInv = vec2(max(u_res.y, 1.0) / max(u_res.x, 1.0), 1.0);
-    vec2 refrUv = clamp(v_uv + wGrad * aspectInv * 0.013 * u_intensity * u_refraction, 0.001, 0.999);
-    vec2 caShift = wGrad * aspectInv * 0.008 * u_intensity * u_refraction;
+    vec2 refrUv = clamp(v_uv + wGrad * aspectInv * 0.013 * u_intensity * u_refraction * u_waterRefract, 0.001, 0.999);
+    vec2 caShift = wGrad * aspectInv * 0.008 * u_intensity * u_refraction * u_waterRefract;
     vec3 wBase = vec3(
       texture2D(u_tex, clamp(refrUv + caShift, 0.001, 0.999)).r,
       texture2D(u_tex, refrUv).g,
@@ -408,7 +418,8 @@ function initWebGL(canvas: HTMLCanvasElement): WebGLState | null {
       refraction: gl.getUniformLocation(program, 'u_refraction'),
       edges: gl.getUniformLocation(program, 'u_edges'),
       dotContrast: gl.getUniformLocation(program, 'u_dotContrast'),
-      waveActive: gl.getUniformLocation(program, 'u_waveActive')
+      waveActive: gl.getUniformLocation(program, 'u_waveActive'),
+      waterRefract: gl.getUniformLocation(program, 'u_waterRefract')
     }
   }
 }
@@ -516,8 +527,10 @@ function stepWaveSim() {
   const N = SIM_SIZE
   // Scale X and Y Laplacian weights by (minSide / axisLen)^2 so waves expand
   // as true screen-space circles on any portrait, landscape, or clipped image.
-  const cx = 0.46 * simScaleX * simScaleX
-  const cy = 0.46 * simScaleY * simScaleY
+  const c2 = Math.max(0.08, Math.min(0.49, props.waterSpeed))
+  const damping = Math.max(0.8, Math.min(0.99, props.waterDamping))
+  const cx = c2 * simScaleX * simScaleX
+  const cy = c2 * simScaleY * simScaleY
   let maxAbs = 0
   for (let y = 1; y < N - 1; y++) {
     const row = y * N
@@ -528,7 +541,7 @@ function stepWaveSim() {
       const c = waveCurr[idx]
       const lap = cx * (waveCurr[idx - 1] + waveCurr[idx + 1] - 2 * c) +
         cy * (waveCurr[rowUp + x] + waveCurr[rowDn + x] - 2 * c)
-      let val = (2 * c - wavePrev[idx] + lap) * simDampingMap[idx]
+      let val = (2 * c - wavePrev[idx] + lap) * damping * simSpongeMap[idx]
       if (val > 1.1) val = 1.1
       else if (val < -1.1) val = -1.1
       waveNext[idx] = val
@@ -762,6 +775,7 @@ function drawWebGL(width: number, height: number) {
   gl.uniform1f(uniforms.edges, props.edges)
   gl.uniform1f(uniforms.dotContrast, props.dotContrast)
   gl.uniform1f(uniforms.waveActive, waveEnergy > 0.003 ? 1 : 0)
+  gl.uniform1f(uniforms.waterRefract, props.waterRefract)
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 }
 
@@ -856,9 +870,9 @@ function onPointerMove(event: PointerEvent) {
   // Interpolate continuously along the cursor segment so even slow glides make a smooth V-wake
   // and fast flicks never leave dotted gaps, without stacking into chaotic interference.
   const steps = Math.max(1, Math.min(14, Math.ceil(dist * SIM_VIS * 0.85)))
-  const target = Math.min(0.85, 0.24 + speed * 0.22)
-  const blend = Math.min(0.5, 0.22 / Math.sqrt(steps) + speed * 0.08)
-  const radius = Math.min(5.2, 3.0 + speed * 0.4)
+  const target = Math.min(1.0, (0.24 + speed * 0.22) * props.waterForce)
+  const blend = Math.min(0.65, (0.22 / Math.sqrt(steps) + speed * 0.08) * Math.max(0.5, props.waterForce))
+  const radius = Math.min(12, (3.0 + speed * 0.4) * props.waterBrush)
 
   for (let i = 1; i <= steps; i++) {
     const t = i / steps
@@ -878,7 +892,7 @@ function onPointerDown(event: PointerEvent) {
   lastPointerX = pt.x
   lastPointerY = pt.y
   lastPointerTime = performance.now()
-  splatWave(pt.x, pt.y, 4.8, 0.9, 0.75)
+  splatWave(pt.x, pt.y, Math.min(14, 4.8 * props.waterBrush), Math.min(1.05, 0.9 * props.waterForce), 0.75)
   kick()
 }
 

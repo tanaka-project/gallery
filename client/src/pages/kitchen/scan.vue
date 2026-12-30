@@ -48,6 +48,11 @@ const waveWidth = ref(65)
 const refraction = ref(150)
 const edges = ref(100)
 const dotContrast = ref(125)
+const waterDamping = ref(93.5)
+const waterSpeed = ref(46)
+const waterForce = ref(100)
+const waterBrush = ref(100)
+const waterRefract = ref(100)
 const large = ref(false)
 const copied = ref(false)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
@@ -61,10 +66,15 @@ function resetParams() {
   refraction.value = 150
   edges.value = 100
   dotContrast.value = 125
+  waterDamping.value = 93.5
+  waterSpeed.value = 46
+  waterForce.value = 100
+  waterBrush.value = 100
+  waterRefract.value = 100
 }
 
 async function copyParams() {
-  const text = `intensity=${intensity.value}%, speed=${speed.value}%, dotSize=${dotSize.value}px, waveCurve=${waveCurve.value}, waveWidth=${waveWidth.value}%, refraction=${refraction.value}%, edges=${edges.value}%, dotContrast=${dotContrast.value}%`
+  const text = `intensity=${intensity.value}%, speed=${speed.value}%, dotSize=${dotSize.value}px, waveCurve=${waveCurve.value}, waveWidth=${waveWidth.value}%, refraction=${refraction.value}%, edges=${edges.value}%, dotContrast=${dotContrast.value}% | waterDamping=${waterDamping.value}%, waterSpeed=${waterSpeed.value}, waterForce=${waterForce.value}%, waterBrush=${waterBrush.value}%, waterRefract=${waterRefract.value}%`
   try {
     await navigator.clipboard.writeText(text)
     copied.value = true
@@ -283,6 +293,26 @@ onBeforeUnmount(() => {
           <span>Edge glow ({{ edges }}%)</span>
           <RangeSlider v-model="edges" :min="0" :max="250" :step="10" />
         </div>
+        <div class="scan-slider">
+          <span>Water damping ({{ waterDamping.toFixed(1) }}%)</span>
+          <RangeSlider v-model="waterDamping" :min="84" :max="98.5" :step="0.5" />
+        </div>
+        <div class="scan-slider">
+          <span>Water speed ({{ waterSpeed }})</span>
+          <RangeSlider v-model="waterSpeed" :min="12" :max="49" :step="1" />
+        </div>
+        <div class="scan-slider">
+          <span>Water force ({{ waterForce }}%)</span>
+          <RangeSlider v-model="waterForce" :min="20" :max="200" :step="5" />
+        </div>
+        <div class="scan-slider">
+          <span>Water brush ({{ waterBrush }}%)</span>
+          <RangeSlider v-model="waterBrush" :min="40" :max="240" :step="10" />
+        </div>
+        <div class="scan-slider">
+          <span>Water refraction ({{ waterRefract }}%)</span>
+          <RangeSlider v-model="waterRefract" :min="0" :max="250" :step="10" />
+        </div>
       </div>
     </div>
 
@@ -302,6 +332,11 @@ onBeforeUnmount(() => {
             :refraction="refraction / 100"
             :edges="edges / 100"
             :dot-contrast="dotContrast / 100"
+            :water-damping="waterDamping / 100"
+            :water-speed="waterSpeed / 100"
+            :water-force="waterForce / 100"
+            :water-brush="waterBrush / 100"
+            :water-refract="waterRefract / 100"
           />
         </div>
         <div class="scan-copy">
