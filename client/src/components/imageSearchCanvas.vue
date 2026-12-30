@@ -49,6 +49,12 @@ let elapsed = 0
 let mix = 0
 let flash = 0
 let prevActive = false
+let hovering = false
+let hoverMix = 0
+let pointerTargetX = 0.5
+let pointerTargetY = 0.5
+let pointerX = 0.5
+let pointerY = 0.5
 let glState: WebGLState | null = null
 
 interface WebGLState {
@@ -70,6 +76,8 @@ interface WebGLState {
     refraction: WebGLUniformLocation | null
     edges: WebGLUniformLocation | null
     dotContrast: WebGLUniformLocation | null
+    hover: WebGLUniformLocation | null
+    pointer: WebGLUniformLocation | null
   }
 }
 
@@ -98,6 +106,8 @@ uniform float u_waveWidth;
 uniform float u_refraction;
 uniform float u_edges;
 uniform float u_dotContrast;
+uniform float u_hover;
+uniform vec2 u_pointer;
 varying vec2 v_uv;
 
 float luma(vec3 c) {
@@ -162,7 +172,7 @@ void main() {
   vec2 fragPx = v_uv * u_res;
   vec3 orig = texture2D(u_tex, v_uv).rgb;
 
-  if (u_mix <= 0.001 && u_flash <= 0.001) {
+  if (u_mix <= 0.001 && u_flash <= 0.001 && u_hover <= 0.001) {
     gl_FragColor = vec4(orig, 1.0);
     return;
   }
@@ -241,6 +251,44 @@ void main() {
 
   vec3 finalCol = mix(orig, col, u_mix);
 
+  // Interactive cursor optical lens (works even after scanning finishes).
+  if (u_hover > 0.001) {
+    vec2 aspect = vec2(u_res.x / max(u_res.y, 1.0), 1.0);
+    vec2 delta = (v_uv - u_pointer) * aspect;
+    float r = length(delta);
+    float lensRadius = 0.24 * clamp(wScale, 0.55, 1.45);
+    float inside = exp(-pow(r / lensRadius, 2.0));
+    float ring = exp(-pow((r - lensRadius * 0.78) / (lensRadius * 0.26), 2.0));
+    vec2 radialDir = r > 0.0005 ? normalize(delta) / aspect : vec2(0.0);
+
+    // Subtle glass dome refraction + chromatic split radiating from the cursor.
+    float dome = sin(clamp(r / lensRadius, 0.0, 1.0) * 3.14159) * inside * 0.010 * u_intensity * u_refraction;
+    vec2 lensUv = clamp(v_uv - radialDir * dome, 0.001, 0.999);
+    float lensCa = ring * 0.0065 * u_intensity * u_refraction;
+    vec3 lensSample = vec3(
+      texture2D(u_tex, clamp(lensUv + radialDir * lensCa, 0.001, 0.999)).r,
+      texture2D(u_tex, lensUv).g,
+      texture2D(u_tex, clamp(lensUv - radialDir * lensCa, 0.001, 0.999)).b
+    );
+
+    vec3 lensCol = lensSample;
+    if (u_mode < 0.5 || u_mode >= 1.5) {
+      // Halftone screentone ring / wake around the cursor lens.
+      vec3 lensHt = screentoneColor(fragPx, lensUv, lensSample, ring);
+      float htAmt = clamp((u_mode < 0.5 ? inside * 0.85 : ring * 0.62) * u_intensity * u_dotContrast, 0.0, 0.9);
+      lensCol = mix(lensCol, lensHt, htAmt);
+    }
+    if (u_mode >= 0.5) {
+      // Highlight real lineart edges under the glass lens.
+      float lensEdge = sobelEdge(lensUv, px * 1.25);
+      float lensEdgeLit = smoothstep(0.14, 0.56, lensEdge) * inside;
+      lensCol += mix(sunset, lux, smoothstep(0.25, 0.75, lensEdge)) * lensEdgeLit * 0.78 * u_intensity * u_edges;
+      lensCol += mix(rimBlue, lux, 0.65) * ring * 0.18 * u_intensity;
+    }
+
+    finalCol = mix(finalCol, lensCol, clamp(inside * 1.25, 0.0, 1.0) * u_hover);
+  }
+
   // Brief completion glint when search finishes.
   if (u_flash > 0.001) {
     float flashPos = (1.0 - u_flash) * 1.5 - 0.25;
@@ -317,7 +365,9 @@ function initWebGL(canvas: HTMLCanvasElement): WebGLState | null {
       waveWidth: gl.getUniformLocation(program, 'u_waveWidth'),
       refraction: gl.getUniformLocation(program, 'u_refraction'),
       edges: gl.getUniformLocation(program, 'u_edges'),
-      dotContrast: gl.getUniformLocation(program, 'u_dotContrast')
+      dotContrast: gl.getUniformLocation(program, 'u_dotContrast'),
+      hover: gl.getUniformLocation(program, 'u_hover'),
+      pointer: gl.getUniformLocation(program, 'u_pointer')
     }
   }
 }
@@ -424,21 +474,24 @@ function drawConstellation2D(width: number, height: number, dpr: number) {
 
   ctx.clearRect(0, 0, width, height)
   ctx.drawImage(decodedImg, 0, 0, width, height)
-  if (mix <= 0.001 && flash <= 0.001) return
+  const effectMix = Math.max(mix, hoverMix)
+  if (effectMix <= 0.001 && flash <= 0.001) return
 
   const intensity = props.intensity
-  // Subtle indigo veil + traveling screentone spotlight.
-  const sweepY = ((elapsed * 0.36) % 1.45 - 0.22) * height
-  const sweepX = (0.5 + 0.35 * Math.sin(elapsed * 0.9)) * width
+  // Subtle indigo veil + traveling screentone spotlight (or cursor spotlight when hovering).
+  const autoY = ((elapsed * 0.36) % 1.45 - 0.22) * height
+  const autoX = (0.5 + 0.35 * Math.sin(elapsed * 0.9)) * width
+  const sweepX = autoX * (1 - hoverMix) + pointerX * width * hoverMix
+  const sweepY = autoY * (1 - hoverMix) + pointerY * height * hoverMix
 
   ctx.save()
-  ctx.fillStyle = `rgba(18, 22, 38, ${0.26 * mix * intensity})`
+  ctx.fillStyle = `rgba(18, 22, 38, ${0.26 * effectMix * intensity})`
   ctx.fillRect(0, 0, width, height)
 
   // Screentone dot grid lit near the scanning beam (scaled proportionally to tile size).
   const step = Math.max(3, Math.min(22, Math.min(width, height) * (props.dotSize / 520)))
   const beamRadius = Math.max(width, height) * 0.32 * props.waveWidth
-  ctx.fillStyle = `rgba(246, 152, 138, ${Math.min(0.85, 0.26 * mix * intensity * props.dotContrast)})`
+  ctx.fillStyle = `rgba(246, 152, 138, ${Math.min(0.85, 0.26 * effectMix * intensity * props.dotContrast)})`
   for (let y = step * 0.5; y < height; y += step) {
     const dy = Math.abs(y - sweepY)
     if (dy > beamRadius) continue
@@ -460,8 +513,10 @@ function drawConstellation2D(width: number, height: number, dpr: number) {
     const px = pt.x * width
     const py = pt.y * height
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.1 + pt.phase)
-    const beamProximity = Math.exp(-Math.pow((py - sweepY) / (height * 0.28), 2))
-    const alpha = Math.min(1, (0.28 + 0.48 * pulse + 0.55 * beamProximity) * mix * intensity)
+    const beamProximity = hoverMix > 0.01
+      ? Math.exp(-Math.pow(Math.hypot(px - sweepX, py - sweepY) / (beamRadius * 0.9), 2))
+      : Math.exp(-Math.pow((py - sweepY) / (height * 0.28), 2))
+    const alpha = Math.min(1, (0.22 * mix + 0.48 * pulse * mix + 0.78 * beamProximity * effectMix) * intensity)
     return { ...pt, px, py, alpha, beamProximity }
   })
 
@@ -549,6 +604,8 @@ function drawWebGL(width: number, height: number) {
   gl.uniform1f(uniforms.refraction, props.refraction)
   gl.uniform1f(uniforms.edges, props.edges)
   gl.uniform1f(uniforms.dotContrast, props.dotContrast)
+  gl.uniform1f(uniforms.hover, hoverMix)
+  gl.uniform2f(uniforms.pointer, pointerX, pointerY)
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 }
 
@@ -573,6 +630,15 @@ function step(now: number) {
   }
   prevActive = props.active
 
+  if (hovering && !reduced) {
+    hoverMix = Math.min(1, hoverMix + dt * 6.5)
+    const follow = 1 - Math.exp(-dt * 16)
+    pointerX += (pointerTargetX - pointerX) * follow
+    pointerY += (pointerTargetY - pointerY) * follow
+  } else {
+    hoverMix = Math.max(0, hoverMix - dt * 4.5)
+  }
+
   const sized = sizeCanvas()
   if (sized && decodedImg) {
     if (isWebGLMode(props.mode) && glState) {
@@ -582,13 +648,37 @@ function step(now: number) {
     }
   }
 
-  const keepRunning = props.active || mix > 0.001 || flash > 0.001
+  const keepRunning = props.active || mix > 0.001 || flash > 0.001 || hoverMix > 0.001
   canvasVisible.value = keepRunning
-  if (keepRunning && !(reduced && props.active && mix >= 1)) {
+  if (keepRunning && !(reduced && props.active && mix >= 1 && hoverMix <= 0.001)) {
     rafId = requestAnimationFrame(step)
   } else {
     lastFrameTime = 0
   }
+}
+
+function updatePointer(event: PointerEvent) {
+  if (event.pointerType === 'touch' || reduceMotion()) return
+  const img = imgEl.value
+  if (!img) return
+  const rect = img.getBoundingClientRect()
+  if (rect.width < 2 || rect.height < 2) return
+  const nx = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))
+  const ny = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height))
+  if (!hovering) {
+    pointerX = nx
+    pointerY = ny
+  }
+  pointerTargetX = nx
+  pointerTargetY = ny
+  hovering = true
+  kick()
+}
+
+function leavePointer() {
+  if (!hovering) return
+  hovering = false
+  kick()
 }
 
 function kick() {
@@ -643,7 +733,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="scan-stage">
+  <div
+    class="scan-stage"
+    @pointerenter="updatePointer"
+    @pointermove="updatePointer"
+    @pointerleave="leavePointer"
+  >
     <img
       ref="imgEl"
       :src="src"
