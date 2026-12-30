@@ -445,6 +445,17 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
     setEngine('md5', 'error', 'Failed')
   }
 
+  // If auto-open is enabled and MD5 found a single unique 100% match, open it
+  // immediately without waiting for IQDB/SauceNAO (and keep Search visually available).
+  if (autoOpenClearMatch.value && !options.forceVisual && boardMatches.length === 1 && boardMatches[0].similarity >= 100) {
+    for (const engine of reverseSearchState.value.engines) {
+      if (engine.id !== 'md5') setEngine(engine.id, 'skipped', 'Exact match found')
+    }
+    patchState({ busy: false, canExpandVisual: wantsSauceNAO || danbooruTargets.length > 0 })
+    openPostHandler?.(boardMatches[0].board, boardMatches[0].postId)
+    return
+  }
+
   // Save SauceNAO quota when a single-board search already found an exact MD5 match.
   const skipSauceNAO = Boolean(wantsSauceNAO && singleBoard && !singleBoard.aggregate && boardMatches.length > 0 && !options.forceVisual)
   if (skipSauceNAO) {

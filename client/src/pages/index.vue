@@ -19,7 +19,7 @@ import { useEventListener, useLocalStorage, useOnline } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
 import { accountHint, boardLabel, boardRetryDelays, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
-import { reverseMatchFor, reverseSearchState, visibleBoardMatches, visibleExternalMatches, weakMatchCount, type BoardMatch } from '@/modules/reverseSearch'
+import { closeReverseSearch, reverseMatchFor, reverseSearchState, visibleBoardMatches, visibleExternalMatches, weakMatchCount, type BoardMatch } from '@/modules/reverseSearch'
 import { requestUnlock } from '@/modules/vault'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordSearch, returningToResults, savedSearch, sealSearch } from '@/modules/activity'
@@ -158,6 +158,9 @@ watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVer
   if (name !== 'posts') return
   const fresh = uiState.postsFresh
   uiState.postsFresh = false
+  if (isImageSearch.value && (fresh || (previous?.[0] === 'posts' && key !== previous[1]) || (previous?.[0] === 'post' && key !== loadedSignature))) {
+    closeReverseSearch()
+  }
   if (available && key === loadedSignature && retry === retryVersion && entries.value.length && previous?.[0] !== 'posts') {
     if (!returningToResults(route.fullPath) && activitySearch.value) {
       scrollSealed = ''
