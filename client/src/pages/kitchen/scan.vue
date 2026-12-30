@@ -42,7 +42,38 @@ const onOffOptions = [
 const scanning = ref(true)
 const intensity = ref(100)
 const speed = ref(100)
+const dotSize = ref(6.5)
+const waveCurve = ref(25)
+const waveWidth = ref(100)
+const refraction = ref(100)
+const edges = ref(100)
+const dotContrast = ref(100)
 const large = ref(false)
+const copied = ref(false)
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
+
+function resetParams() {
+  intensity.value = 100
+  speed.value = 100
+  dotSize.value = 6.5
+  waveCurve.value = 25
+  waveWidth.value = 100
+  refraction.value = 100
+  edges.value = 100
+  dotContrast.value = 100
+}
+
+async function copyParams() {
+  const text = `intensity=${intensity.value}%, speed=${speed.value}%, dotSize=${dotSize.value}px, waveCurve=${waveCurve.value}, waveWidth=${waveWidth.value}%, refraction=${refraction.value}%, edges=${edges.value}%, dotContrast=${dotContrast.value}%`
+  try {
+    await navigator.clipboard.writeText(text)
+    copied.value = true
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => { copied.value = false }, 1800)
+  } catch {
+    // Ignore clipboard failure.
+  }
+}
 const sampleUrl = ref('')
 const sampleLabel = ref('Procedural sample')
 const loadingSample = ref(false)
@@ -178,6 +209,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearTimeout(simTimer)
+  clearTimeout(copiedTimer)
   if (ownedObjectUrl) URL.revokeObjectURL(ownedObjectUrl)
 })
 </script>
@@ -202,21 +234,55 @@ onBeforeUnmount(() => {
     </p>
 
     <div class="scan-controls">
-      <label class="scan-toggle">
-        <span>Scanning</span>
-        <StateSwitch v-model="scanning" :options="onOffOptions" size="s" />
-      </label>
-      <label class="scan-toggle">
-        <span>Large tiles</span>
-        <StateSwitch v-model="large" :options="onOffOptions" size="s" />
-      </label>
-      <div class="scan-slider">
-        <span>Intensity ({{ intensity }}%)</span>
-        <RangeSlider v-model="intensity" :min="30" :max="160" :step="5" />
+      <div class="scan-control-row">
+        <label class="scan-toggle">
+          <span>Scanning</span>
+          <StateSwitch v-model="scanning" :options="onOffOptions" size="s" />
+        </label>
+        <label class="scan-toggle">
+          <span>Large tiles</span>
+          <StateSwitch v-model="large" :options="onOffOptions" size="s" />
+        </label>
+        <div class="scan-control-actions">
+          <button type="button" class="button button-quiet button-s" @click="copyParams">
+            {{ copied ? 'Copied' : 'Copy numbers' }}
+          </button>
+          <button type="button" class="button button-quiet button-s" @click="resetParams">Reset</button>
+        </div>
       </div>
-      <div class="scan-slider">
-        <span>Speed ({{ speed }}%)</span>
-        <RangeSlider v-model="speed" :min="40" :max="200" :step="10" />
+      <div class="scan-sliders">
+        <div class="scan-slider">
+          <span>Intensity ({{ intensity }}%)</span>
+          <RangeSlider v-model="intensity" :min="20" :max="180" :step="5" />
+        </div>
+        <div class="scan-slider">
+          <span>Speed ({{ speed }}%)</span>
+          <RangeSlider v-model="speed" :min="30" :max="220" :step="10" />
+        </div>
+        <div class="scan-slider">
+          <span>Dot size ({{ dotSize.toFixed(1) }} px)</span>
+          <RangeSlider v-model="dotSize" :min="3" :max="16" :step="0.5" />
+        </div>
+        <div class="scan-slider">
+          <span>Dot contrast ({{ dotContrast }}%)</span>
+          <RangeSlider v-model="dotContrast" :min="0" :max="200" :step="5" />
+        </div>
+        <div class="scan-slider">
+          <span>Wave curve ({{ waveCurve }})</span>
+          <RangeSlider v-model="waveCurve" :min="0" :max="100" :step="1" />
+        </div>
+        <div class="scan-slider">
+          <span>Wave width ({{ waveWidth }}%)</span>
+          <RangeSlider v-model="waveWidth" :min="25" :max="180" :step="5" />
+        </div>
+        <div class="scan-slider">
+          <span>Refraction &amp; prism ({{ refraction }}%)</span>
+          <RangeSlider v-model="refraction" :min="0" :max="250" :step="10" />
+        </div>
+        <div class="scan-slider">
+          <span>Edge glow ({{ edges }}%)</span>
+          <RangeSlider v-model="edges" :min="0" :max="250" :step="10" />
+        </div>
       </div>
     </div>
 
@@ -230,6 +296,12 @@ onBeforeUnmount(() => {
             :mode="item.id"
             :intensity="intensity / 100"
             :speed="speed / 100"
+            :dot-size="dotSize"
+            :wave-curve="waveCurve / 1000"
+            :wave-width="waveWidth / 100"
+            :refraction="refraction / 100"
+            :edges="edges / 100"
+            :dot-contrast="dotContrast / 100"
           />
         </div>
         <div class="scan-copy">
@@ -272,14 +344,31 @@ onBeforeUnmount(() => {
 }
 
 .scan-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-m);
   background: var(--fill-track);
   box-shadow: var(--sunk);
+}
+
+.scan-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.scan-control-actions {
+  display: flex;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+
+.scan-sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-3) var(--space-4);
 }
 
 .scan-toggle {

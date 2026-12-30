@@ -10,9 +10,21 @@ const props = withDefaults(defineProps<{
   mode: ScanEffectMode
   intensity?: number
   speed?: number
+  dotSize?: number
+  waveCurve?: number
+  waveWidth?: number
+  refraction?: number
+  edges?: number
+  dotContrast?: number
 }>(), {
   intensity: 1,
-  speed: 1
+  speed: 1,
+  dotSize: 6.5,
+  waveCurve: 0.025,
+  waveWidth: 1,
+  refraction: 1,
+  edges: 1,
+  dotContrast: 1
 })
 
 const canvasEl = ref<HTMLCanvasElement>()
@@ -50,6 +62,12 @@ interface WebGLState {
     flash: WebGLUniformLocation | null
     intensity: WebGLUniformLocation | null
     mode: WebGLUniformLocation | null
+    dotSize: WebGLUniformLocation | null
+    waveCurve: WebGLUniformLocation | null
+    waveWidth: WebGLUniformLocation | null
+    refraction: WebGLUniformLocation | null
+    edges: WebGLUniformLocation | null
+    dotContrast: WebGLUniformLocation | null
   }
 }
 
@@ -72,6 +90,12 @@ uniform float u_mix;
 uniform float u_flash;
 uniform float u_intensity;
 uniform float u_mode;
+uniform float u_dotSize;
+uniform float u_waveCurve;
+uniform float u_waveWidth;
+uniform float u_refraction;
+uniform float u_edges;
+uniform float u_dotContrast;
 varying vec2 v_uv;
 
 float luma(vec3 c) {
@@ -95,7 +119,7 @@ float sobelEdge(vec2 uv, vec2 px) {
 
 // Tanaka manga screentone dot pattern driven by real cell luminance.
 vec3 screentoneColor(vec2 fragPx, vec2 uv, vec3 baseCol, float wave) {
-  float cellSize = 6.5;
+  float cellSize = max(2.5, u_dotSize);
   // 45-degree manga screen rotation.
   mat2 rot = mat2(0.7071, -0.7071, 0.7071, 0.7071);
   mat2 invRot = mat2(0.7071, 0.7071, -0.7071, 0.7071);
@@ -144,34 +168,35 @@ void main() {
   vec3 lux    = vec3(1.00, 0.90, 0.76);   // --lux
   vec3 rimBlue = vec3(0.56, 0.70, 0.96);  // --rim-blue
 
+  float wScale = max(0.2, u_waveWidth);
   // Diagonal scan coordinate (-0.35 .. 1.35) looping smoothly.
   float diag = v_uv.x * 0.42 + v_uv.y * 0.86;
   float sweepPos = fract(u_time * 0.34) * 1.75 - 0.38;
-  // Subtle organic curve across the scan front.
-  float curve = sin(v_uv.x * 5.0 - u_time * 2.2) * 0.025;
+  // Organic curve across the scan front controlled by u_waveCurve.
+  float curve = sin(v_uv.x * 5.0 - u_time * 2.2) * u_waveCurve;
   float d = diag + curve - sweepPos;
 
   vec3 col = orig;
 
   if (u_mode < 0.5) {
     // Mode 0: Living Screentone Wave
-    float trail = smoothstep(0.10, -0.02, d) * smoothstep(-0.62, -0.06, d);
+    float trail = smoothstep(0.10 * wScale, -0.02 * wScale, d) * smoothstep(-0.62 * wScale, -0.06 * wScale, d);
     float ambientDots = 0.16 * (0.5 + 0.5 * sin(u_time * 1.6 + diag * 4.0));
-    float strength = clamp((trail * 0.92 + ambientDots) * u_intensity, 0.0, 1.0);
+    float strength = clamp((trail * 0.92 + ambientDots) * u_intensity * u_dotContrast, 0.0, 1.0);
     vec3 ht = screentoneColor(fragPx, v_uv, orig, trail);
     col = mix(orig, ht, strength);
   } else if (u_mode < 1.5) {
     // Mode 1: Kaleid Prism / Glass Refraction + Sobel Edges
-    float band = exp(-pow(d / 0.14, 2.0));
-    float sharpCrest = exp(-pow(d / 0.032, 2.0));
+    float band = exp(-pow(d / (0.14 * wScale), 2.0));
+    float sharpCrest = exp(-pow(d / (0.032 * wScale), 2.0));
     vec2 normalDir = normalize(vec2(0.42, 0.86));
 
     // Glass barrel/refraction warp inside the optical band.
-    float refractAmt = sin(d * 24.0) * band * 0.011 * u_intensity;
+    float refractAmt = sin(d * 24.0) * band * 0.011 * u_intensity * u_refraction;
     vec2 warpedUv = clamp(v_uv + normalDir * refractAmt, 0.001, 0.999);
 
     // Chromatic aberration (salmon vs ice-blue) along the glass band.
-    float ca = band * 0.009 * u_intensity;
+    float ca = band * 0.009 * u_intensity * u_refraction;
     float rCh = texture2D(u_tex, clamp(warpedUv + normalDir * ca, 0.001, 0.999)).r;
     float gCh = texture2D(u_tex, warpedUv).g;
     float bCh = texture2D(u_tex, clamp(warpedUv - normalDir * ca, 0.001, 0.999)).b;
@@ -183,18 +208,18 @@ void main() {
     vec3 edgeColor = mix(sunset, lux, smoothstep(0.25, 0.75, edge));
 
     // Subtle glass specular tint on the lens crest.
-    col = refracted + edgeColor * edgeLit * 0.85 * u_intensity;
+    col = refracted + edgeColor * edgeLit * 0.85 * u_intensity * u_edges;
     col += mix(rimBlue, lux, 0.55) * sharpCrest * 0.24 * u_intensity;
   } else {
     // Mode 2: Combo — Glass Edge Sweep + Halftone Trail
-    float frontBand = exp(-pow(d / 0.095, 2.0));
-    float sharpCrest = exp(-pow(d / 0.025, 2.0));
-    float trail = smoothstep(0.03, -0.05, d) * smoothstep(-0.52, -0.08, d);
+    float frontBand = exp(-pow(d / (0.095 * wScale), 2.0));
+    float sharpCrest = exp(-pow(d / (0.025 * wScale), 2.0));
+    float trail = smoothstep(0.03 * wScale, -0.05 * wScale, d) * smoothstep(-0.52 * wScale, -0.08 * wScale, d);
     vec2 normalDir = normalize(vec2(0.42, 0.86));
 
-    float refractAmt = sin(d * 26.0) * frontBand * 0.009 * u_intensity;
+    float refractAmt = sin(d * 26.0) * frontBand * 0.009 * u_intensity * u_refraction;
     vec2 warpedUv = clamp(v_uv + normalDir * refractAmt, 0.001, 0.999);
-    float ca = frontBand * 0.007 * u_intensity;
+    float ca = frontBand * 0.007 * u_intensity * u_refraction;
     vec3 refracted = vec3(
       texture2D(u_tex, clamp(warpedUv + normalDir * ca, 0.001, 0.999)).r,
       texture2D(u_tex, warpedUv).g,
@@ -202,11 +227,11 @@ void main() {
     );
 
     vec3 ht = screentoneColor(fragPx, warpedUv, refracted, trail);
-    col = mix(refracted, ht, clamp(trail * 0.78 * u_intensity, 0.0, 0.92));
+    col = mix(refracted, ht, clamp(trail * 0.78 * u_intensity * u_dotContrast, 0.0, 0.95));
 
     float edge = sobelEdge(warpedUv, px * 1.25);
     float edgeLit = smoothstep(0.15, 0.55, edge) * frontBand;
-    col += mix(sunset, lux, smoothstep(0.25, 0.75, edge)) * edgeLit * 0.8 * u_intensity;
+    col += mix(sunset, lux, smoothstep(0.25, 0.75, edge)) * edgeLit * 0.8 * u_intensity * u_edges;
     col += mix(rimBlue, lux, 0.65) * sharpCrest * 0.22 * u_intensity;
   }
 
@@ -282,7 +307,13 @@ function initWebGL(canvas: HTMLCanvasElement): WebGLState | null {
       mix: gl.getUniformLocation(program, 'u_mix'),
       flash: gl.getUniformLocation(program, 'u_flash'),
       intensity: gl.getUniformLocation(program, 'u_intensity'),
-      mode: gl.getUniformLocation(program, 'u_mode')
+      mode: gl.getUniformLocation(program, 'u_mode'),
+      dotSize: gl.getUniformLocation(program, 'u_dotSize'),
+      waveCurve: gl.getUniformLocation(program, 'u_waveCurve'),
+      waveWidth: gl.getUniformLocation(program, 'u_waveWidth'),
+      refraction: gl.getUniformLocation(program, 'u_refraction'),
+      edges: gl.getUniformLocation(program, 'u_edges'),
+      dotContrast: gl.getUniformLocation(program, 'u_dotContrast')
     }
   }
 }
@@ -401,9 +432,9 @@ function drawConstellation2D(width: number, height: number, dpr: number) {
   ctx.fillRect(0, 0, width, height)
 
   // Screentone dot grid lit near the scanning beam.
-  const step = 6 * dpr
-  const beamRadius = Math.max(width, height) * 0.32
-  ctx.fillStyle = `rgba(246, 152, 138, ${0.26 * mix * intensity})`
+  const step = Math.max(3, props.dotSize) * dpr
+  const beamRadius = Math.max(width, height) * 0.32 * props.waveWidth
+  ctx.fillStyle = `rgba(246, 152, 138, ${Math.min(0.85, 0.26 * mix * intensity * props.dotContrast)})`
   for (let y = step * 0.5; y < height; y += step) {
     const dy = Math.abs(y - sweepY)
     if (dy > beamRadius) continue
@@ -411,7 +442,7 @@ function drawConstellation2D(width: number, height: number, dpr: number) {
     for (let x = step * 0.5; x < width; x += step) {
       const dist = Math.hypot(x - sweepX, y - sweepY)
       if (dist > beamRadius) continue
-      const r = (1.15 * dpr) * (1 - dist / beamRadius) * rowFade
+      const r = (step * 0.22) * (1 - dist / beamRadius) * rowFade
       if (r > 0.25) {
         ctx.beginPath()
         ctx.arc(x, y, r, 0, Math.PI * 2)
@@ -508,6 +539,12 @@ function drawWebGL(width: number, height: number) {
   gl.uniform1f(uniforms.flash, flash)
   gl.uniform1f(uniforms.intensity, props.intensity)
   gl.uniform1f(uniforms.mode, props.mode === 'screentone' ? 0 : props.mode === 'prism' ? 1 : 2)
+  gl.uniform1f(uniforms.dotSize, props.dotSize)
+  gl.uniform1f(uniforms.waveCurve, props.waveCurve)
+  gl.uniform1f(uniforms.waveWidth, props.waveWidth)
+  gl.uniform1f(uniforms.refraction, props.refraction)
+  gl.uniform1f(uniforms.edges, props.edges)
+  gl.uniform1f(uniforms.dotContrast, props.dotContrast)
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 }
 
@@ -587,7 +624,7 @@ onMounted(() => {
 
 watch(() => props.src, (url) => loadSource(url))
 watch(() => props.active, () => kick())
-watch(() => [props.intensity, props.speed], () => kick())
+watch(() => [props.intensity, props.speed, props.dotSize, props.waveCurve, props.waveWidth, props.refraction, props.edges, props.dotContrast], () => kick())
 watch(() => props.mode, () => {
   // Switching between WebGL and 2D context on the same canvas element isn't allowed
   // by the browser spec, so we rely on :key="mode" or re-creating canvas in template.
