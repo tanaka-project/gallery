@@ -7,10 +7,13 @@ import (
 	"errors"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"go.laravel.com/auth"
@@ -23,6 +26,7 @@ import (
 const (
 	reverseSearchMaxBody  = 5 << 20
 	reverseSearchMaxImage = 4 << 20
+	reverseSearchMaxFetch = 12 << 20
 	reverseSearchMaxKey   = 256
 	reverseSearchMaxResp  = 2 << 20
 )
@@ -35,7 +39,44 @@ var (
 			return http.ErrUseLastResponse
 		},
 	}
+	reverseImageFetchClient = newReverseImageFetchClient()
 )
+
+func newReverseImageFetchClient() *http.Client {
+	dialer := &net.Dialer{
+		Timeout: 5 * time.Second,
+		// Control runs after DNS resolution, so a hostname or redirect cannot reach a private address.
+		Control: func(_, address string, _ syscall.RawConn) error {
+			host, _, err := net.SplitHostPort(address)
+			if err != nil {
+				return err
+			}
+			ip, err := netip.ParseAddr(host)
+			if err != nil || !allowAddress(ip) {
+				return errPrivateAddress
+			}
+			return nil
+		},
+	}
+	transport := &http.Transport{
+		Proxy:                 nil,
+		DialContext:           dialer.DialContext,
+		TLSHandshakeTimeout:   5 * time.Second,
+		ResponseHeaderTimeout: 10 * time.Second,
+		MaxIdleConnsPerHost:   4,
+		IdleConnTimeout:       30 * time.Second,
+	}
+	return &http.Client{
+		Timeout:   15 * time.Second,
+		Transport: transport,
+		CheckRedirect: func(next *http.Request, via []*http.Request) error {
+			if len(via) >= 3 || (next.URL.Scheme != "http" && next.URL.Scheme != "https") || next.URL.Host == "" {
+				return http.ErrUseLastResponse
+			}
+			return nil
+		},
+	}
+}
 
 func createProfileServiceSecrets(ctx context.Context) error {
 	_, err := db.Exec(ctx, `create table profile_service_secrets (
@@ -71,6 +112,7 @@ func registerReverseSearchRoutes(route *routing.Router) {
 	// while still sitting in the web middleware group (session + CSRF).
 	reverse := route.Prefix("/tanaka-api/reverse-search")
 	reverse.Middleware(middleware.ThrottlePerMinute(12).WithBucket("reverse-search")).Post("/saucenao", searchSauceNAO)
+	reverse.Middleware(middleware.ThrottlePerMinute(20).WithBucket("reverse-search-fetch")).Post("/fetch-image", fetchReverseSearchImage)
 }
 
 func listServiceSecrets(r *web.Request) *web.Response {
@@ -147,6 +189,116 @@ func imageExtension(data []byte) (string, bool) {
 	default:
 		return "", false
 	}
+}
+
+func imageContentType(ext string) string {
+	switch ext {
+	case ".jpg":
+		return "image/jpeg"
+	case ".png":
+		return "image/png"
+	case ".webp":
+		return "image/webp"
+	case ".gif":
+		return "image/gif"
+	default:
+		return "application/octet-stream"
+	}
+}
+
+func parseReverseImageURL(raw string) (*url.URL, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || len(trimmed) > 2048 {
+		return nil, false
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+		return nil, false
+	}
+	return u, true
+}
+
+func reverseImageReferer(host string) string {
+	h := strings.ToLower(strings.TrimSuffix(host, "."))
+	if h == "pximg.net" || strings.HasSuffix(h, ".pximg.net") {
+		return "https://www.pixiv.net/"
+	}
+	return ""
+}
+
+func fetchReverseSearchImageBytes(ctx context.Context, target *url.URL) ([]byte, string, int, string) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+	if err != nil {
+		return nil, "", http.StatusBadRequest, "Provide a valid http or https image URL."
+	}
+	req.Header.Set("Accept", "image/webp,image/png,image/jpeg,image/gif,*/*;q=0.5")
+	req.Header.Set("User-Agent", "Tanaka/1.0 (image board browser)")
+	if ref := reverseImageReferer(target.Hostname()); ref != "" {
+		req.Header.Set("Referer", ref)
+	}
+
+	resp, err := reverseImageFetchClient.Do(req)
+	if err != nil {
+		if errors.Is(err, errPrivateAddress) {
+			return nil, "", http.StatusBadRequest, "That address cannot be fetched."
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, "", http.StatusGatewayTimeout, "The image host took too long to respond."
+		}
+		return nil, "", http.StatusBadGateway, "Could not fetch that image URL."
+	}
+	defer resp.Body.Close()
+
+	switch resp.StatusCode {
+	case http.StatusNotFound, http.StatusGone:
+		return nil, "", http.StatusNotFound, "No image was found at that URL."
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return nil, "", http.StatusBadGateway, "The image host refused the request."
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return nil, "", http.StatusBadGateway, "The image host returned an unexpected error."
+	}
+
+	data, err := io.ReadAll(io.LimitReader(resp.Body, reverseSearchMaxFetch+1))
+	if err != nil {
+		return nil, "", http.StatusBadGateway, "Could not read the image from that URL."
+	}
+	if len(data) == 0 || len(data) > reverseSearchMaxFetch {
+		return nil, "", http.StatusRequestEntityTooLarge, "Image must be 12 MB or smaller."
+	}
+	ext, ok := imageExtension(data)
+	if !ok {
+		return nil, "", http.StatusUnsupportedMediaType, "That URL did not return a JPEG, PNG, WebP, or GIF image. Paste a direct image link."
+	}
+	return data, imageContentType(ext), http.StatusOK, ""
+}
+
+func fetchReverseSearchImage(r *web.Request) *web.Response {
+	if auth.User[User](r.Context()) == nil {
+		return loginRequired()
+	}
+	r.Body = http.MaxBytesReader(nil, r.Body, 4096)
+	var input struct {
+		URL string `json:"url"`
+	}
+	if err := r.JSONInto(&input); err != nil {
+		return problem(http.StatusBadRequest, "Provide an image URL.")
+	}
+	target, ok := parseReverseImageURL(input.URL)
+	if !ok {
+		return problem(http.StatusBadRequest, "Provide a valid http or https image URL.")
+	}
+	data, contentType, status, msg := fetchReverseSearchImageBytes(r.Context(), target)
+	if status != http.StatusOK {
+		return problem(status, msg)
+	}
+	return web.Stream(func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
+	}).
+		WithHeader("Content-Type", contentType).
+		WithHeader("Cache-Control", "private, no-store").
+		WithHeader("X-Content-Type-Options", "nosniff")
 }
 
 func validSauceNAOKey(key string) bool {

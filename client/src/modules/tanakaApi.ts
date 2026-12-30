@@ -77,3 +77,37 @@ export async function tanakaUpload<T>(
   }
   return data as T
 }
+
+export async function tanakaFetchBlob(
+  path: string,
+  body: object,
+  csrfToken?: string,
+  signal?: AbortSignal
+): Promise<Blob> {
+  if (!offlineStatus.online) {
+    throw new TypeError('Offline')
+  }
+  const headers = new Headers({ 'Content-Type': 'application/json' })
+  if (csrfToken) headers.set('X-CSRF-TOKEN', csrfToken)
+
+  let response: Response
+  try {
+    response = await fetch('/tanaka-api' + path, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal
+    })
+  } catch (reason) {
+    if (!(reason instanceof DOMException && reason.name === 'AbortError')) markApi(false)
+    throw reason
+  }
+  markApi(true)
+  if (!response.ok) {
+    const data = await response.json().catch(() => undefined)
+    throw Object.assign(new Error(data?.message || 'Could not fetch that image URL.'), {
+      status: response.status
+    })
+  }
+  return response.blob()
+}

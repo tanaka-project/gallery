@@ -2,11 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -157,5 +160,69 @@ func TestSauceNAOProxyMock(t *testing.T) {
 	}
 	if strings.Contains(mock.URL, receivedKey) {
 		t.Fatalf("api key must not appear in URL")
+	}
+}
+
+func TestParseReverseImageURLAndReferer(t *testing.T) {
+	if _, ok := parseReverseImageURL("https://cdn.donmai.us/original/ab/cd/test.png"); !ok {
+		t.Fatal("expected valid https image URL")
+	}
+	if _, ok := parseReverseImageURL("javascript:alert(1)"); ok {
+		t.Fatal("expected javascript: URL to be rejected")
+	}
+	if _, ok := parseReverseImageURL("https://user:pass@example.com/a.jpg"); ok {
+		t.Fatal("expected userinfo URL to be rejected")
+	}
+	if got := reverseImageReferer("i.pximg.net"); got != "https://www.pixiv.net/" {
+		t.Fatalf("expected pixiv referer, got %q", got)
+	}
+	if got := reverseImageReferer("cdn.donmai.us"); got != "" {
+		t.Fatalf("expected empty referer, got %q", got)
+	}
+}
+
+func TestFetchReverseSearchImageBytes(t *testing.T) {
+	pngBytes := append([]byte("\x89PNG\r\n\x1a\n"), []byte("fake-png-payload")...)
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ok.png":
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(pngBytes)
+		case "/html":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<html>not an image</html>"))
+		case "/missing":
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer mock.Close()
+
+	// Default allowAddress (publicAddress) must block loopback SSRF.
+	u, _ := url.Parse(mock.URL + "/ok.png")
+	_, _, status, _ := fetchReverseSearchImageBytes(context.Background(), u)
+	if status != http.StatusBadRequest {
+		t.Fatalf("expected 400 for loopback SSRF block, got %d", status)
+	}
+
+	// With loopback permitted for test fixture, verify image validation.
+	prevAllow := allowAddress
+	allowAddress = func(netip.Addr) bool { return true }
+	defer func() { allowAddress = prevAllow }()
+
+	data, ct, status, msg := fetchReverseSearchImageBytes(context.Background(), u)
+	if status != http.StatusOK || ct != "image/png" || !bytes.Equal(data, pngBytes) {
+		t.Fatalf("expected 200 image/png, got status=%d ct=%q msg=%q", status, ct, msg)
+	}
+
+	htmlURL, _ := url.Parse(mock.URL + "/html")
+	_, _, status, _ = fetchReverseSearchImageBytes(context.Background(), htmlURL)
+	if status != http.StatusUnsupportedMediaType {
+		t.Fatalf("expected 415 for HTML response, got %d", status)
+	}
+
+	missingURL, _ := url.Parse(mock.URL + "/missing")
+	_, _, status, _ = fetchReverseSearchImageBytes(context.Background(), missingURL)
+	if status != http.StatusNotFound {
+		t.Fatalf("expected 404 for missing image, got %d", status)
 	}
 }

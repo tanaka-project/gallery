@@ -3,7 +3,7 @@ import { boards, resolveBoard, tagPostBoard, type Board } from '@/modules/boards
 import { prepareSearchImage, type PreparedSearchImage } from '@/modules/imagePrep'
 import { offlineStatus } from '@/modules/offlineStatus'
 import type { Post } from '@/modules/safebooru'
-import { tanakaRequest, tanakaUpload } from '@/modules/tanakaApi'
+import { tanakaFetchBlob, tanakaRequest, tanakaUpload } from '@/modules/tanakaApi'
 import { openSecret, openServiceSecret, sealServiceSecret, withVault } from '@/modules/vault'
 import { useAuthStore } from '@/stores/auth'
 
@@ -571,4 +571,94 @@ export async function rerunReverseSearch(scopeBoard?: string, forceVisual = fals
 
 export async function expandVisualSearch() {
   await rerunReverseSearch(reverseSearchState.value.scopeBoard, true)
+}
+
+export function parseImageUrl(raw: string): string | undefined {
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 2048 || /\s/.test(trimmed)) return undefined
+  if (!/^https?:\/\//i.test(trimmed)) return undefined
+  try {
+    const parsed = new URL(trimmed)
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname || parsed.username || parsed.password) {
+      return undefined
+    }
+    return parsed.toString()
+  } catch {
+    return undefined
+  }
+}
+
+async function fetchImageBlobFromUrl(url: string, signal: AbortSignal): Promise<Blob> {
+  // Try a direct CORS fetch first (works for guests and CORS-enabled CDNs without server traffic).
+  try {
+    const response = await fetch(url, { mode: 'cors', signal })
+    if (response.ok) {
+      const contentType = (response.headers.get('content-type') || '').toLowerCase()
+      if (contentType.startsWith('text/') || contentType.includes('json') || contentType.includes('html')) {
+        throw Object.assign(new Error('That URL did not return an image. Paste a direct image link.'), { directFatal: true })
+      }
+      const blob = await response.blob()
+      if (blob.size > 0) return blob
+    }
+  } catch (reason) {
+    if (reason instanceof DOMException && reason.name === 'AbortError') throw reason
+    if (reason && typeof reason === 'object' && 'directFatal' in reason) throw reason
+  }
+
+  // Fallback through Tanaka's SSRF-protected image fetcher for non-CORS hosts (Pixiv, Twitter, Discord, etc.).
+  const auth = useAuthStore()
+  if (!auth.user) {
+    throw new Error('This host blocks direct downloads. Sign in to fetch image URLs through Tanaka, or paste or drop the image itself.')
+  }
+  return tanakaFetchBlob('/reverse-search/fetch-image', { url }, auth.csrfToken, signal)
+}
+
+export async function runReverseSearchFromUrl(rawUrl: string, options: { scopeBoard?: string; forceVisual?: boolean } = {}) {
+  const url = parseImageUrl(rawUrl)
+  if (!url) return
+
+  navigateHandler?.(options.scopeBoard)
+
+  if (!offlineStatus.online) {
+    patchState({ active: true, busy: false, error: 'Image search needs an internet connection.' })
+    return
+  }
+
+  activeController?.abort()
+  const controller = new AbortController()
+  activeController = controller
+  lastFile = undefined
+
+  const prevPreview = reverseSearchState.value.image?.previewUrl
+  if (prevPreview) URL.revokeObjectURL(prevPreview)
+
+  patchState({
+    active: true,
+    busy: true,
+    scopeBoard: options.scopeBoard,
+    image: undefined,
+    engines: [{ id: 'fetch', label: 'Fetch image', state: 'pending' }],
+    boardMatches: [],
+    externalMatches: [],
+    error: undefined,
+    limits: undefined,
+    canExpandVisual: false
+  })
+
+  let blob: Blob
+  try {
+    blob = await fetchImageBlobFromUrl(url, controller.signal)
+  } catch (reason) {
+    if (controller.signal.aborted) return
+    const message = reason instanceof Error ? reason.message : 'Could not fetch that image URL.'
+    patchState({
+      busy: false,
+      engines: [{ id: 'fetch', label: 'Fetch image', state: 'error', note: 'Failed' }],
+      error: message
+    })
+    return
+  }
+  if (controller.signal.aborted) return
+  activeController = undefined
+  await runReverseSearch(blob, options)
 }

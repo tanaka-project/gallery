@@ -23,8 +23,10 @@ import {
   closeReverseSearch,
   expandVisualSearch,
   openReverseSearchPicker,
+  parseImageUrl,
   rerunReverseSearch,
   reverseSearchState,
+  runReverseSearchFromUrl,
   showWeakMatches,
   visibleBoardMatches,
   visibleExternalMatches,
@@ -428,16 +430,39 @@ const shownHistory = computed(() => {
   })
 })
 
+/** A direct image URL typed or pasted into the field. */
+const imageUrlOption = computed(() => {
+  if (mode.value !== 'suggest') return
+  const url = parseImageUrl(input.value)
+  if (!url) return
+  let host = ''
+  try { host = new URL(url).hostname } catch { /* ignore */ }
+  return { imageUrl: url, host }
+})
+type ImageUrlOption = NonNullable<typeof imageUrlOption.value>
+
+function searchByImageUrl(url: string) {
+  input.value = ''
+  active.value = -1
+  emit('search')
+  void runReverseSearchFromUrl(url, { scopeBoard: scope.value.group === 'board' ? scope.value.id : undefined })
+}
+
 /** The options in their own order, the one next to the field first. */
-const options = computed<(ListTag | SavedSearch | MetaOption)[]>(() => mode.value === 'history'
+const options = computed<(ListTag | SavedSearch | MetaOption | ImageUrlOption)[]>(() => mode.value === 'history'
   ? shownHistory.value
-  : [...(metatag.value ? [metatag.value] : []), ...groups.value.flatMap((group) => group.tags)])
+  : [
+      ...(imageUrlOption.value ? [imageUrlOption.value] : []),
+      ...(metatag.value ? [metatag.value] : []),
+      ...groups.value.flatMap((group) => group.tags)
+    ])
 
 type Entry =
   | { kind: 'label'; key: string; text: string }
   | { kind: 'tag'; key: string; tag: ListTag; index: number }
   | { kind: 'past'; key: string; item: SavedSearch; index: number }
   | { kind: 'meta'; key: string; option: MetaOption; index: number }
+  | { kind: 'image-url'; key: string; option: ImageUrlOption; index: number }
 
 /** What the region draws, top to bottom. Where the field is below, the
     groups and their rows run upward, each group's label above its rows. */
@@ -448,6 +473,7 @@ const entries = computed<Entry[]>(() => {
   }
   const rows: Entry[] = []
   let index = 0
+  if (imageUrlOption.value) rows.push({ kind: 'image-url', key: 'image-url', option: imageUrlOption.value, index: index++ })
   if (metatag.value) rows.push({ kind: 'meta', key: 'meta', option: metatag.value, index: index++ })
   const blocks = groups.value.map((group) => {
     const block: Entry[] = group.tags.map((tag) => ({ kind: 'tag' as const, key: `${group.key}-${tag.name}`, tag, index: index++ }))
@@ -471,6 +497,7 @@ const emptyText = computed(() => {
     return historyStatus.value === 'loading' ? 'Loading recent searches…' : historyStatus.value === 'unavailable' ? 'Recent searches unavailable.' : 'No recent searches yet.'
   }
   if (mode.value === 'suggest') {
+    if (imageUrlOption.value) return ''
     if (suggestionStatus.value === 'loading') return 'Looking up tags…'
     if (suggestionStatus.value === 'unavailable') return 'Suggestions unavailable. Enter adds the tag anyway.'
     return typedName.value.length < 2 || metatag.value ? '' : 'Nothing like that here. Enter adds it anyway.'
@@ -722,6 +749,11 @@ async function go(location: RouteLocationRaw, toResults = false, quiet = false) 
 
 /** Runs the search, with any typed text added first. Run `quiet`, it keeps the sheet or popout open. */
 function run(toResults = false, quiet = false) {
+  const pastedUrl = parseImageUrl(input.value)
+  if (pastedUrl) {
+    searchByImageUrl(pastedUrl)
+    return
+  }
   if (reverseSearchState.value.active) closeReverseSearch()
   if (input.value.trim()) {
     const typed = input.value
@@ -752,8 +784,11 @@ function submit(exclude?: boolean | Event) {
   const chosen = options.value[active.value]
   if (mode.value === 'history' && chosen) return useHistory(chosen as SavedSearch)
   if (mode.value === 'history' && input.value.trim()) historyOpen.value = false
+  if (chosen && 'imageUrl' in chosen) return searchByImageUrl(chosen.imageUrl)
   if (chosen && 'label' in chosen) return applyMetatag(chosen)
   if (chosen) return addTag((chosen as ListTag).name, excluded || typingExclude.value)
+  const pastedUrl = parseImageUrl(input.value)
+  if (pastedUrl) return searchByImageUrl(pastedUrl)
   if (input.value.trim()) return addTag(input.value, excluded || typingExclude.value)
   run()
 }
@@ -1139,7 +1174,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               class="button button-quiet button-icon image-search-toggle"
               type="button"
               aria-label="Search by image"
-              :data-tip="imageSearch.active ? 'Choose another image' : 'Search by image (or paste)'"
+              :data-tip="imageSearch.active ? 'Choose another image' : 'Search by image (file, paste, or URL)'"
               :aria-pressed="imageSearch.active"
               @click="openReverseSearchPicker(scope.group === 'board' ? scope.id : undefined)"
             >
@@ -1376,6 +1411,22 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
           <ul :id="`${id}-list`" class="sp-rows" role="listbox" :aria-label="heading">
             <template v-for="entry in entries" :key="entry.key">
               <li v-if="entry.kind === 'label'" class="sp-group tag-category-title" role="presentation" aria-hidden="true">{{ entry.text }}</li>
+              <li v-else-if="entry.kind === 'image-url'" role="presentation">
+                <button
+                  :id="`${id}-option-${entry.index}`"
+                  :data-index="entry.index"
+                  type="button"
+                  class="list-row sp-row sp-meta"
+                  role="option"
+                  tabindex="-1"
+                  :aria-selected="entry.index === active"
+                  @mousedown.prevent
+                  @click="searchByImageUrl(entry.option.imageUrl)"
+                >
+                  <span class="sp-name">Search by image URL</span>
+                  <span v-if="entry.option.host" class="sp-count">{{ entry.option.host }}</span>
+                </button>
+              </li>
               <li v-else-if="entry.kind === 'meta'" role="presentation">
                 <button
                   :id="`${id}-option-${entry.index}`"

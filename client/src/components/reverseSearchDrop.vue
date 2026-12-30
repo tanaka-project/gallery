@@ -5,9 +5,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { postLink } from '@/modules/boards'
 import {
   imageSearchMode,
+  parseImageUrl,
   registerReverseSearchHandlers,
   reverseSearchState,
-  runReverseSearch
+  runReverseSearch,
+  runReverseSearchFromUrl
 } from '@/modules/reverseSearch'
 import { useUiStore } from '@/stores/ui'
 
@@ -17,6 +19,7 @@ const uiState = useUiStore()
 const fileInput = ref<HTMLInputElement>()
 const dragActive = ref(false)
 let dragDepth = 0
+let draggingInternal = false
 let pendingScopeBoard: string | undefined
 
 const modeLabel = computed(() => {
@@ -77,22 +80,65 @@ function imageFileFromTransfer(transfer: DataTransfer | null | undefined): File 
   }
 }
 
-// Global paste: pasting an image anywhere (including into the search field)
-// starts reverse image search directly in the gallery.
+function imageUrlFromTransfer(transfer: DataTransfer | null | undefined): string | undefined {
+  if (!transfer) return
+  const html = transfer.getData('text/html')
+  if (html) {
+    const match = html.match(/<img[^>]+src=["']([^"']+)["']/i)
+    if (match?.[1]) {
+      const parsed = parseImageUrl(match[1].replace(/&amp;/g, '&'))
+      if (parsed) return parsed
+    }
+  }
+  const uriList = transfer.getData('text/uri-list')
+  if (uriList) {
+    for (const line of uriList.split(/\r?\n/)) {
+      if (!line.trim() || line.startsWith('#')) continue
+      const parsed = parseImageUrl(line)
+      if (parsed) return parsed
+    }
+  }
+}
+
+function isImageDrag(transfer: DataTransfer | null | undefined): boolean {
+  if (!transfer || draggingInternal) return false
+  const types = Array.from(transfer.types ?? [])
+  return types.includes('Files') || types.includes('text/uri-list')
+}
+
+// Global paste: pasting an image anywhere (including into the search field),
+// or pasting an image URL outside editable inputs, starts reverse image search.
 useEventListener(window, 'paste', (event: ClipboardEvent) => {
-  const file = imageFileFromTransfer(event.clipboardData)
-  if (!file) return
   const target = event.target as HTMLElement | null
   if (target?.closest('dialog')) return
-  const isEditable = target && (target.tagName === 'TEXTAREA' || target.isContentEditable || (target.tagName === 'INPUT' && !target.classList.contains('field-inner')))
-  if (isEditable) return
+  const scopeBoard = reverseSearchState.value.active ? reverseSearchState.value.scopeBoard : activeScopeBoard()
+
+  const file = imageFileFromTransfer(event.clipboardData)
+  if (file) {
+    const isEditable = target && (target.tagName === 'TEXTAREA' || target.isContentEditable || (target.tagName === 'INPUT' && !target.classList.contains('field-inner')))
+    if (isEditable) return
+    event.preventDefault()
+    void runReverseSearch(file, { scopeBoard })
+    return
+  }
+
+  // Outside editable fields, pasting a bare http(s) URL starts URL image search immediately.
+  // Inside the search field, normal paste lets the URL option appear so Enter or click runs it.
+  const isAnyEditable = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+  if (isAnyEditable) return
+  const pastedUrl = parseImageUrl(event.clipboardData?.getData('text/plain') ?? '')
+  if (!pastedUrl) return
   event.preventDefault()
-  void runReverseSearch(file, { scopeBoard: reverseSearchState.value.active ? reverseSearchState.value.scopeBoard : activeScopeBoard() })
+  void runReverseSearchFromUrl(pastedUrl, { scopeBoard })
 })
 
-// Global drag & drop for image files.
+// Track internal drags (e.g. dragging a tile or link inside Tanaka) so we don't trigger drop search on them.
+useEventListener(window, 'dragstart', () => { draggingInternal = true })
+useEventListener(window, 'dragend', () => { draggingInternal = false })
+
+// Global drag & drop for image files and images dragged from other browser tabs.
 useEventListener(window, 'dragenter', (event: DragEvent) => {
-  if (!event.dataTransfer?.types?.includes('Files')) return
+  if (!isImageDrag(event.dataTransfer)) return
   dragDepth++
   dragActive.value = true
 })
@@ -103,16 +149,28 @@ useEventListener(window, 'dragleave', () => {
 })
 
 useEventListener(window, 'dragover', (event: DragEvent) => {
-  if (event.dataTransfer?.types?.includes('Files')) event.preventDefault()
+  if (isImageDrag(event.dataTransfer)) event.preventDefault()
 })
 
 useEventListener(window, 'drop', (event: DragEvent) => {
   dragDepth = 0
   dragActive.value = false
+  if (draggingInternal) {
+    draggingInternal = false
+    return
+  }
+  const scopeBoard = reverseSearchState.value.active ? reverseSearchState.value.scopeBoard : activeScopeBoard()
   const file = imageFileFromTransfer(event.dataTransfer)
-  if (!file) return
-  event.preventDefault()
-  void runReverseSearch(file, { scopeBoard: reverseSearchState.value.active ? reverseSearchState.value.scopeBoard : activeScopeBoard() })
+  if (file) {
+    event.preventDefault()
+    void runReverseSearch(file, { scopeBoard })
+    return
+  }
+  const url = imageUrlFromTransfer(event.dataTransfer)
+  if (url) {
+    event.preventDefault()
+    void runReverseSearchFromUrl(url, { scopeBoard })
+  }
 })
 </script>
 

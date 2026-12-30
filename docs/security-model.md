@@ -240,12 +240,17 @@ the maintainer's approval.
   on an `http://` board warns that the details travel unencrypted.
 - The board relay refuses loopback, private, link-local and other non-public
   addresses after DNS resolution, so a hostname cannot rebind to one.
-- **Reverse image search (SauceNAO BYOK).** SauceNAO omits CORS headers, so
-  `POST /tanaka-api/reverse-search/saucenao` forwards the uploaded image and
-  the unlocked personal `api_key` from the multipart form body (never in the
-  URL). The route requires a signed-in session and CSRF, keeps the key and
-  image in memory for that single request only, never stores or logs either,
-  and never echoes upstream error details.
+- **Reverse image search (SauceNAO BYOK and image URL fetch).** SauceNAO omits
+  CORS headers, so `POST /tanaka-api/reverse-search/saucenao` forwards the
+  uploaded image and the unlocked personal `api_key` from the multipart form
+  body (never in the URL). For non-CORS image URLs,
+  `POST /tanaka-api/reverse-search/fetch-image` downloads the image through an
+  SSRF-protected client (refusing loopback, private, link-local, and other
+  non-public addresses after DNS resolution across up to three HTTP/HTTPS
+  redirects), caps responses at 12 MB, and validates JPEG/PNG/WebP/GIF magic
+  bytes. Both routes require a signed-in session and CSRF, are throttled, keep
+  keys and images in memory for that single request only, never store or log
+  either, and never echo upstream error details.
 
 ## Account data
 
