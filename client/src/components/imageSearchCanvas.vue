@@ -41,54 +41,43 @@ interface FeaturePoint {
   hue: 'lux' | 'primary' | 'rim'
 }
 
-const MAX_RIPPLES = 6
-
-interface Ripple {
-  x: number
-  y: number
-  birth: number
-  strength: number
-  dx: number
-  dy: number
-}
+// 2D heightfield water simulation grid (96x96 = 9,216 cells, <0.1ms per tick).
+const SIM_SIZE = 96
+const SIM_LEN = SIM_SIZE * SIM_SIZE
+const SIM_FIXED_DT = 1 / 60
+const SIM_DAMPING = 0.968
 
 let decodedImg: HTMLImageElement | null = null
 let featurePoints: FeaturePoint[] = []
 let rafId = 0
 let lastFrameTime = 0
+let simAccum = 0
 let elapsed = 0
-let rippleClock = 0
 let mix = 0
 let flash = 0
 let prevActive = false
 let lastPointerX = -1
 let lastPointerY = -1
 let lastPointerTime = 0
-let lastSpawnX = -1
-let lastSpawnY = -1
-let rippleCursor = 0
-const ripples: Ripple[] = Array.from({ length: MAX_RIPPLES }, () => ({
-  x: 0.5,
-  y: 0.5,
-  birth: -10,
-  strength: 0,
-  dx: 0,
-  dy: 0
-}))
-const rippleUniformData = new Float32Array(MAX_RIPPLES * 4)
-const rippleDirUniformData = new Float32Array(MAX_RIPPLES * 2)
+let wavePrev = new Float32Array(SIM_LEN)
+let waveCurr = new Float32Array(SIM_LEN)
+let waveNext = new Float32Array(SIM_LEN)
+const wavePixels = new Uint8Array(SIM_LEN * 4)
+let waveEnergy = 0
+let waveDirty = false
 let glState: WebGLState | null = null
 
 interface WebGLState {
   gl: WebGLRenderingContext
   program: WebGLProgram
   texture: WebGLTexture
+  waveTexture: WebGLTexture
   buffer: WebGLBuffer
   uniforms: {
     tex: WebGLUniformLocation | null
+    waveTex: WebGLUniformLocation | null
     res: WebGLUniformLocation | null
     time: WebGLUniformLocation | null
-    rippleTime: WebGLUniformLocation | null
     mix: WebGLUniformLocation | null
     flash: WebGLUniformLocation | null
     intensity: WebGLUniformLocation | null
@@ -99,8 +88,7 @@ interface WebGLState {
     refraction: WebGLUniformLocation | null
     edges: WebGLUniformLocation | null
     dotContrast: WebGLUniformLocation | null
-    ripples: WebGLUniformLocation | null
-    rippleDirs: WebGLUniformLocation | null
+    waveActive: WebGLUniformLocation | null
   }
 }
 
@@ -117,9 +105,9 @@ void main() {
 const FRAG_SRC = `
 precision mediump float;
 uniform sampler2D u_tex;
+uniform sampler2D u_waveTex;
 uniform vec2 u_res;
 uniform float u_time;
-uniform float u_rippleTime;
 uniform float u_mix;
 uniform float u_flash;
 uniform float u_intensity;
@@ -130,8 +118,7 @@ uniform float u_waveWidth;
 uniform float u_refraction;
 uniform float u_edges;
 uniform float u_dotContrast;
-uniform vec4 u_ripples[6];
-uniform vec2 u_rippleDirs[6];
+uniform float u_waveActive;
 varying vec2 v_uv;
 
 float luma(vec3 c) {
@@ -197,49 +184,14 @@ void main() {
   vec3 orig = texture2D(u_tex, v_uv).rgb;
   float wScale = max(0.2, u_waveWidth);
 
-  // Compute interactive surface-wave ripples spawned by cursor motion / clicks.
-  vec2 aspect = vec2(u_res.x / max(u_res.y, 1.0), 1.0);
-  float ripFront = 0.0;
-  float ripCrest = 0.0;
-  float ripTrail = 0.0;
-  vec2 ripDisp = vec2(0.0);
-  vec2 ripCaDir = vec2(0.0);
+  // Sample 2D heightfield water simulation (R = height, GB = surface normal gradient).
+  vec3 waveSample = u_waveActive > 0.5 ? (texture2D(u_waveTex, v_uv).rgb * 2.0 - 1.0) : vec3(0.0);
+  float wh = waveSample.r;
+  vec2 wGrad = waveSample.gb;
+  float wSlope = length(wGrad);
+  float wEnergy = max(abs(wh) * 0.95, wSlope * 1.25);
 
-  for (int i = 0; i < 6; i++) {
-    vec4 rp = u_ripples[i];
-    float age = u_rippleTime - rp.z;
-    if (rp.w > 0.005 && age >= 0.0 && age < 1.6) {
-      vec2 delta = (v_uv - rp.xy) * aspect;
-      float r = length(delta);
-      vec2 radialDir = r > 0.0005 ? normalize(delta) : vec2(0.0, 1.0);
-      vec2 velDir = u_rippleDirs[i];
-      // Directional water-wake bias: flicking pushes a slightly stronger & faster crest forward.
-      float dirBias = 1.0 + 0.35 * dot(radialDir, velDir);
-      float waveSpeed = 0.52 + 0.22 * rp.w;
-      float wavePos = age * waveSpeed;
-      // Subtle organic wobble along the ring circumference controlled by u_waveCurve.
-      float angle = atan(delta.y, delta.x);
-      float wobble = sin(angle * 4.0 - age * 5.5) * u_waveCurve * 0.45;
-      float rd = (r + wobble) - wavePos;
-
-      float decay = exp(-age * 2.15) * smoothstep(0.0, 0.04, age) * rp.w * clamp(dirBias, 0.55, 1.45);
-      float front = exp(-pow(rd / (0.075 * wScale), 2.0)) * decay;
-      float crest = exp(-pow(rd / (0.022 * wScale), 2.0)) * decay;
-      float trail = smoothstep(0.02 * wScale, -0.04 * wScale, rd) * smoothstep(-0.34 * wScale, -0.06 * wScale, rd) * decay;
-
-      // Surface wave oscillation inside the expanding ring.
-      float wavePush = sin(rd * 30.0) * front;
-      vec2 uvDir = radialDir / aspect;
-      ripDisp += uvDir * wavePush * 0.011 * u_intensity * u_refraction;
-      ripCaDir += uvDir * front * 0.008 * u_intensity * u_refraction;
-      ripFront = max(ripFront, front);
-      ripCrest = max(ripCrest, crest);
-      ripTrail = max(ripTrail, trail);
-    }
-  }
-
-  float ripEnergy = max(ripFront, ripTrail);
-  if (u_mix <= 0.001 && u_flash <= 0.001 && ripEnergy <= 0.001) {
+  if (u_mix <= 0.001 && u_flash <= 0.001 && wEnergy <= 0.008) {
     gl_FragColor = vec4(orig, 1.0);
     return;
   }
@@ -317,27 +269,37 @@ void main() {
 
   vec3 finalCol = mix(orig, col, u_mix);
 
-  // Layer the expanding cursor water-ripples with the exact same Tanaka optical + halftone language.
-  if (ripEnergy > 0.001) {
-    vec2 ripUv = clamp(v_uv + ripDisp, 0.001, 0.999);
-    vec3 ripBase = vec3(
-      texture2D(u_tex, clamp(ripUv + ripCaDir, 0.001, 0.999)).r,
-      texture2D(u_tex, ripUv).g,
-      texture2D(u_tex, clamp(ripUv - ripCaDir, 0.001, 0.999)).b
+  // Layer the 2D heightfield water simulation with Tanaka optical refraction + Sobel edges + screentone.
+  if (wEnergy > 0.008) {
+    vec2 aspectInv = vec2(max(u_res.y, 1.0) / max(u_res.x, 1.0), 1.0);
+    vec2 refrUv = clamp(v_uv + wGrad * aspectInv * 0.019 * u_intensity * u_refraction, 0.001, 0.999);
+    vec2 caShift = wGrad * aspectInv * 0.011 * u_intensity * u_refraction;
+    vec3 wBase = vec3(
+      texture2D(u_tex, clamp(refrUv + caShift, 0.001, 0.999)).r,
+      texture2D(u_tex, refrUv).g,
+      texture2D(u_tex, clamp(refrUv - caShift, 0.001, 0.999)).b
     );
-    vec3 ripCol = ripBase;
+
+    vec3 wCol = wBase;
+    float crestMask = smoothstep(0.06, 0.55, abs(wh));
+    float slopeMask = smoothstep(0.04, 0.65, wSlope);
+
     if (u_mode < 0.5 || u_mode >= 1.5) {
-      vec3 ripHt = screentoneColor(fragPx, ripUv, ripBase, ripTrail);
-      float htAmt = clamp(ripTrail * (u_mode < 0.5 ? 0.92 : 0.78) * u_intensity * u_dotContrast, 0.0, 0.95);
-      ripCol = mix(ripCol, ripHt, htAmt);
+      vec3 wHt = screentoneColor(fragPx, refrUv, wBase, crestMask);
+      float htAmt = clamp(crestMask * (u_mode < 0.5 ? 0.92 : 0.72) * u_intensity * u_dotContrast, 0.0, 0.92);
+      wCol = mix(wCol, wHt, htAmt);
     }
     if (u_mode >= 0.5) {
-      float ripEdge = sobelEdge(ripUv, px * 1.25);
-      float ripEdgeLit = smoothstep(0.15, 0.55, ripEdge) * ripFront;
-      ripCol += mix(sunset, lux, smoothstep(0.25, 0.75, ripEdge)) * ripEdgeLit * 0.85 * u_intensity * u_edges;
-      ripCol += mix(rimBlue, lux, 0.65) * ripCrest * 0.24 * u_intensity;
+      float wEdge = sobelEdge(refrUv, px * 1.25);
+      float wEdgeLit = smoothstep(0.14, 0.55, wEdge) * slopeMask;
+      wCol += mix(sunset, lux, smoothstep(0.25, 0.75, wEdge)) * wEdgeLit * 0.9 * u_intensity * u_edges;
+      // Subtle glass specular highlight on steep water slopes.
+      float spec = smoothstep(0.18, 0.85, wSlope);
+      wCol += mix(rimBlue, lux, 0.6) * spec * 0.22 * u_intensity;
     }
-    finalCol = mix(finalCol, ripCol, clamp(ripEnergy * 1.35, 0.0, 1.0));
+
+    float blend = smoothstep(0.008, 0.14, wEnergy);
+    finalCol = mix(finalCol, wCol, blend);
   }
 
   // Brief completion glint when search finishes.
@@ -384,7 +346,8 @@ function initWebGL(canvas: HTMLCanvasElement): WebGLState | null {
 
   const buffer = gl.createBuffer()
   const texture = gl.createTexture()
-  if (!buffer || !texture) {
+  const waveTexture = gl.createTexture()
+  if (!buffer || !texture || !waveTexture) {
     gl.deleteProgram(program)
     return null
   }
@@ -392,22 +355,31 @@ function initWebGL(canvas: HTMLCanvasElement): WebGLState | null {
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
 
-  gl.bindTexture(gl.TEXTURE_2D, texture)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  for (const tex of [texture, waveTexture]) {
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  }
+
+  // Initialize neutral heightfield texture (0.5 = zero height & zero gradient).
+  wavePixels.fill(128)
+  for (let i = 3; i < wavePixels.length; i += 4) wavePixels[i] = 255
+  gl.bindTexture(gl.TEXTURE_2D, waveTexture)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SIM_SIZE, SIM_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, wavePixels)
 
   return {
     gl,
     program,
     texture,
+    waveTexture,
     buffer,
     uniforms: {
       tex: gl.getUniformLocation(program, 'u_tex'),
+      waveTex: gl.getUniformLocation(program, 'u_waveTex'),
       res: gl.getUniformLocation(program, 'u_res'),
       time: gl.getUniformLocation(program, 'u_time'),
-      rippleTime: gl.getUniformLocation(program, 'u_rippleTime'),
       mix: gl.getUniformLocation(program, 'u_mix'),
       flash: gl.getUniformLocation(program, 'u_flash'),
       intensity: gl.getUniformLocation(program, 'u_intensity'),
@@ -418,16 +390,16 @@ function initWebGL(canvas: HTMLCanvasElement): WebGLState | null {
       refraction: gl.getUniformLocation(program, 'u_refraction'),
       edges: gl.getUniformLocation(program, 'u_edges'),
       dotContrast: gl.getUniformLocation(program, 'u_dotContrast'),
-      ripples: gl.getUniformLocation(program, 'u_ripples'),
-      rippleDirs: gl.getUniformLocation(program, 'u_rippleDirs')
+      waveActive: gl.getUniformLocation(program, 'u_waveActive')
     }
   }
 }
 
 function disposeWebGL() {
   if (!glState) return
-  const { gl, program, texture, buffer } = glState
+  const { gl, program, texture, waveTexture, buffer } = glState
   gl.deleteTexture(texture)
+  gl.deleteTexture(waveTexture)
   gl.deleteBuffer(buffer)
   gl.deleteProgram(program)
   glState = null
@@ -518,12 +490,93 @@ function sizeCanvas(): { width: number; height: number; dpr: number } | null {
   return { width, height, dpr }
 }
 
-function hasActiveRipples(): boolean {
-  for (const rp of ripples) {
-    const age = rippleClock - rp.birth
-    if (rp.strength > 0.005 && age >= 0 && age < 1.6) return true
+/** Advance the 2D heightfield wave equation by one fixed step with reflective tile borders. */
+function stepWaveSim() {
+  const N = SIM_SIZE
+  let maxAbs = 0
+  for (let y = 0; y < N; y++) {
+    const ym = y > 0 ? y - 1 : 0
+    const yp = y < N - 1 ? y + 1 : N - 1
+    const row = y * N
+    const rowUp = ym * N
+    const rowDn = yp * N
+    for (let x = 0; x < N; x++) {
+      const xm = x > 0 ? x - 1 : 0
+      const xp = x < N - 1 ? x + 1 : N - 1
+      const idx = row + x
+      const avg = (waveCurr[row + xm] + waveCurr[row + xp] + waveCurr[rowUp + x] + waveCurr[rowDn + x]) * 0.5
+      let val = (avg - wavePrev[idx]) * SIM_DAMPING
+      if (val > 1.5) val = 1.5
+      else if (val < -1.5) val = -1.5
+      waveNext[idx] = val
+      const a = Math.abs(val)
+      if (a > maxAbs) maxAbs = a
+    }
   }
-  return false
+  const tmp = wavePrev
+  wavePrev = waveCurr
+  waveCurr = waveNext
+  waveNext = tmp
+  waveEnergy = maxAbs
+  waveDirty = true
+}
+
+/** Pack height + 2D surface gradient into an RGBA8 texture for hardware-interpolated WebGL sampling. */
+function packWaveTexture() {
+  const N = SIM_SIZE
+  for (let y = 0; y < N; y++) {
+    const ym = y > 0 ? y - 1 : 0
+    const yp = y < N - 1 ? y + 1 : N - 1
+    const row = y * N
+    const rowUp = ym * N
+    const rowDn = yp * N
+    for (let x = 0; x < N; x++) {
+      const xm = x > 0 ? x - 1 : 0
+      const xp = x < N - 1 ? x + 1 : N - 1
+      const idx = row + x
+      const h = waveCurr[idx]
+      const gx = (waveCurr[row + xp] - waveCurr[row + xm]) * 2.2
+      const gy = (waveCurr[rowDn + x] - waveCurr[rowUp + x]) * 2.2
+      const o = idx * 4
+      wavePixels[o] = Math.max(0, Math.min(255, Math.round((h * 0.5 + 0.5) * 255)))
+      wavePixels[o + 1] = Math.max(0, Math.min(255, Math.round((gx * 0.5 + 0.5) * 255)))
+      wavePixels[o + 2] = Math.max(0, Math.min(255, Math.round((gy * 0.5 + 0.5) * 255)))
+      wavePixels[o + 3] = 255
+    }
+  }
+  if (glState) {
+    const { gl, waveTexture } = glState
+    gl.bindTexture(gl.TEXTURE_2D, waveTexture)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIM_SIZE, SIM_SIZE, gl.RGBA, gl.UNSIGNED_BYTE, wavePixels)
+  }
+  waveDirty = false
+}
+
+/** Inject a smooth Gaussian impulse into the water heightfield at normalized UV (nx, ny). */
+function splatWave(nx: number, ny: number, radiusCells: number, amount: number) {
+  const N = SIM_SIZE
+  const cx = nx * (N - 1)
+  const cy = ny * (N - 1)
+  const r = Math.max(1.5, radiusCells)
+  const r2 = r * r
+  const x0 = Math.max(0, Math.floor(cx - r))
+  const x1 = Math.min(N - 1, Math.ceil(cx + r))
+  const y0 = Math.max(0, Math.floor(cy - r))
+  const y1 = Math.min(N - 1, Math.ceil(cy + r))
+  for (let y = y0; y <= y1; y++) {
+    const dy = y - cy
+    const row = y * N
+    for (let x = x0; x <= x1; x++) {
+      const dx = x - cx
+      const d2 = dx * dx + dy * dy
+      if (d2 >= r2) continue
+      const falloff = Math.exp(-d2 / (r2 * 0.42))
+      const idx = row + x
+      waveCurr[idx] = Math.max(-1.4, Math.min(1.4, waveCurr[idx] + amount * falloff))
+    }
+  }
+  waveEnergy = Math.max(waveEnergy, Math.abs(amount))
+  waveDirty = true
 }
 
 function drawConstellation2D(width: number, height: number, dpr: number) {
@@ -534,8 +587,8 @@ function drawConstellation2D(width: number, height: number, dpr: number) {
 
   ctx.clearRect(0, 0, width, height)
   ctx.drawImage(decodedImg, 0, 0, width, height)
-  const ripplesLive = hasActiveRipples()
-  if (mix <= 0.001 && flash <= 0.001 && !ripplesLive) return
+  const waveLive = waveEnergy > 0.004
+  if (mix <= 0.001 && flash <= 0.001 && !waveLive) return
 
   const intensity = props.intensity
   const sweepY = ((elapsed * 0.36) % 1.45 - 0.22) * height
@@ -545,54 +598,43 @@ function drawConstellation2D(width: number, height: number, dpr: number) {
   if (mix > 0.001) {
     ctx.fillStyle = `rgba(18, 22, 38, ${0.26 * mix * intensity})`
     ctx.fillRect(0, 0, width, height)
+  }
 
-    const step = Math.max(3, Math.min(22, Math.min(width, height) * (props.dotSize / 520)))
-    const beamRadius = Math.max(width, height) * 0.32 * props.waveWidth
-    ctx.fillStyle = `rgba(246, 152, 138, ${Math.min(0.85, 0.26 * mix * intensity * props.dotContrast)})`
-    for (let y = step * 0.5; y < height; y += step) {
-      const dy = Math.abs(y - sweepY)
-      if (dy > beamRadius) continue
-      const rowFade = 1 - dy / beamRadius
-      for (let x = step * 0.5; x < width; x += step) {
+  // Screentone dots lit by the scan beam AND by live water heightfield ripples.
+  const step = Math.max(3, Math.min(22, Math.min(width, height) * (props.dotSize / 520)))
+  const beamRadius = Math.max(width, height) * 0.32 * props.waveWidth
+  for (let y = step * 0.5; y < height; y += step) {
+    const sy = Math.min(SIM_SIZE - 1, Math.floor((y / height) * SIM_SIZE))
+    for (let x = step * 0.5; x < width; x += step) {
+      let lit = 0
+      if (mix > 0.001) {
         const dist = Math.hypot(x - sweepX, y - sweepY)
-        if (dist > beamRadius) continue
-        const r = (step * 0.22) * (1 - dist / beamRadius) * rowFade
-        if (r > 0.25) {
-          ctx.beginPath()
-          ctx.arc(x, y, r, 0, Math.PI * 2)
-          ctx.fill()
-        }
+        if (dist < beamRadius) lit = (1 - dist / beamRadius) * mix
+      }
+      if (waveLive) {
+        const sx = Math.min(SIM_SIZE - 1, Math.floor((x / width) * SIM_SIZE))
+        lit = Math.max(lit, Math.min(1, Math.abs(waveCurr[sy * SIM_SIZE + sx]) * 2.1))
+      }
+      if (lit > 0.08) {
+        const r = (step * 0.25) * lit
+        ctx.fillStyle = `rgba(246, 152, 138, ${Math.min(0.85, lit * 0.45 * intensity * props.dotContrast)})`
+        ctx.beginPath()
+        ctx.arc(x, y, r, 0, Math.PI * 2)
+        ctx.fill()
       }
     }
   }
 
-  // Draw expanding ripple rings from cursor motion/clicks in 2D mode too.
-  const diag = Math.max(width, height)
-  for (const rp of ripples) {
-    const age = rippleClock - rp.birth
-    if (rp.strength <= 0.005 || age < 0 || age >= 1.6) continue
-    const decay = Math.exp(-age * 2.15) * Math.min(1, age / 0.04) * rp.strength
-    const radius = age * (0.52 + 0.22 * rp.strength) * diag
-    ctx.strokeStyle = `rgba(255, 224, 186, ${Math.min(0.7, decay * 0.55 * intensity)})`
-    ctx.lineWidth = (1.6 * dpr) * Math.max(0.5, props.waveWidth)
-    ctx.beginPath()
-    ctx.arc(rp.x * width, rp.y * height, radius, 0, Math.PI * 2)
-    ctx.stroke()
-  }
-
-  // Real feature points + dynamic constellation edges (woken by scan OR expanding ripples).
+  // Real feature points woken by scan beam OR water waves passing over them.
   const activePts = featurePoints.map((pt) => {
     const px = pt.x * width
     const py = pt.y * height
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.1 + pt.phase)
     let beamProximity = mix > 0.001 ? Math.exp(-Math.pow((py - sweepY) / (height * 0.28), 2)) * mix : 0
-    for (const rp of ripples) {
-      const age = rippleClock - rp.birth
-      if (rp.strength <= 0.005 || age < 0 || age >= 1.6) continue
-      const radius = age * (0.52 + 0.22 * rp.strength) * diag
-      const dist = Math.hypot(px - rp.x * width, py - rp.y * height)
-      const hit = Math.exp(-Math.pow((dist - radius) / (diag * 0.09 * props.waveWidth), 2)) * Math.exp(-age * 2.15) * rp.strength
-      beamProximity = Math.max(beamProximity, hit)
+    if (waveLive) {
+      const sx = Math.min(SIM_SIZE - 1, Math.floor(pt.x * SIM_SIZE))
+      const sy = Math.min(SIM_SIZE - 1, Math.floor(pt.y * SIM_SIZE))
+      beamProximity = Math.max(beamProximity, Math.min(1, Math.abs(waveCurr[sy * SIM_SIZE + sx]) * 2.5))
     }
     const alpha = Math.min(1, (0.24 * mix + 0.44 * pulse * mix + 0.85 * beamProximity) * intensity)
     return { ...pt, px, py, alpha, beamProximity }
@@ -659,7 +701,9 @@ function drawConstellation2D(width: number, height: number, dpr: number) {
 
 function drawWebGL(width: number, height: number) {
   if (!glState || !decodedImg) return
-  const { gl, program, texture, buffer, uniforms } = glState
+  const { gl, program, texture, waveTexture, buffer, uniforms } = glState
+  if (waveDirty) packWaveTexture()
+
   gl.viewport(0, 0, width, height)
   gl.useProgram(program)
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
@@ -670,9 +714,13 @@ function drawWebGL(width: number, height: number) {
   gl.activeTexture(gl.TEXTURE0)
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.uniform1i(uniforms.tex, 0)
+
+  gl.activeTexture(gl.TEXTURE1)
+  gl.bindTexture(gl.TEXTURE_2D, waveTexture)
+  gl.uniform1i(uniforms.waveTex, 1)
+
   gl.uniform2f(uniforms.res, width, height)
   gl.uniform1f(uniforms.time, elapsed)
-  gl.uniform1f(uniforms.rippleTime, rippleClock)
   gl.uniform1f(uniforms.mix, mix)
   gl.uniform1f(uniforms.flash, flash)
   gl.uniform1f(uniforms.intensity, props.intensity)
@@ -683,17 +731,7 @@ function drawWebGL(width: number, height: number) {
   gl.uniform1f(uniforms.refraction, props.refraction)
   gl.uniform1f(uniforms.edges, props.edges)
   gl.uniform1f(uniforms.dotContrast, props.dotContrast)
-  for (let i = 0; i < MAX_RIPPLES; i++) {
-    const rp = ripples[i]
-    rippleUniformData[i * 4] = rp.x
-    rippleUniformData[i * 4 + 1] = rp.y
-    rippleUniformData[i * 4 + 2] = rp.birth
-    rippleUniformData[i * 4 + 3] = rp.strength
-    rippleDirUniformData[i * 2] = rp.dx
-    rippleDirUniformData[i * 2 + 1] = rp.dy
-  }
-  gl.uniform4fv(uniforms.ripples, rippleUniformData)
-  gl.uniform2fv(uniforms.rippleDirs, rippleDirUniformData)
+  gl.uniform1f(uniforms.waveActive, waveEnergy > 0.003 ? 1 : 0)
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 }
 
@@ -707,7 +745,6 @@ function step(now: number) {
   lastFrameTime = now
 
   const reduced = reduceMotion()
-  if (!reduced) rippleClock += dt * props.speed
   if (props.active) {
     mix = Math.min(1, mix + dt * (reduced ? 6 : 3.6))
     if (!reduced) elapsed += dt * props.speed
@@ -719,6 +756,21 @@ function step(now: number) {
   }
   prevActive = props.active
 
+  // Step the 2D water simulation at fixed 60 Hz steps (capped to avoid catch-up spikes).
+  if (!reduced && waveEnergy > 0.003) {
+    simAccum = Math.min(simAccum + dt, SIM_FIXED_DT * 3)
+    while (simAccum >= SIM_FIXED_DT) {
+      stepWaveSim()
+      simAccum -= SIM_FIXED_DT
+    }
+    if (waveEnergy <= 0.003) {
+      wavePrev.fill(0)
+      waveCurr.fill(0)
+      waveEnergy = 0
+      waveDirty = true
+    }
+  }
+
   const sized = sizeCanvas()
   if (sized && decodedImg) {
     if (isWebGLMode(props.mode) && glState) {
@@ -728,27 +780,15 @@ function step(now: number) {
     }
   }
 
-  const ripplesLive = !reduced && hasActiveRipples()
-  const keepRunning = props.active || mix > 0.001 || flash > 0.001 || ripplesLive
+  const waveLive = !reduced && waveEnergy > 0.003
+  const keepRunning = props.active || mix > 0.001 || flash > 0.001 || waveLive
   canvasVisible.value = keepRunning && (!isWebGLMode(props.mode) || Boolean(glState))
   if (keepRunning && !(reduced && props.active && mix >= 1)) {
     rafId = requestAnimationFrame(step)
   } else {
     lastFrameTime = 0
+    simAccum = 0
   }
-}
-
-function spawnRipple(x: number, y: number, strength: number, dx = 0, dy = 0) {
-  ripples[rippleCursor] = {
-    x,
-    y,
-    birth: rippleClock,
-    strength: Math.max(0.25, Math.min(1.45, strength)),
-    dx,
-    dy
-  }
-  rippleCursor = (rippleCursor + 1) % MAX_RIPPLES
-  kick()
 }
 
 function pointerCoords(event: PointerEvent): { x: number; y: number } | null {
@@ -770,31 +810,35 @@ function onPointerMove(event: PointerEvent) {
   if (lastPointerX < 0) {
     lastPointerX = pt.x
     lastPointerY = pt.y
-    lastSpawnX = pt.x
-    lastSpawnY = pt.y
     lastPointerTime = now
-    spawnRipple(pt.x, pt.y, 0.55)
+    splatWave(pt.x, pt.y, 3.2, 0.35)
+    kick()
     return
   }
 
   const dt = Math.max(0.008, (now - lastPointerTime) / 1000)
-  const vx = (pt.x - lastPointerX) / dt
-  const vy = (pt.y - lastPointerY) / dt
-  const speed = Math.hypot(vx, vy)
-  const distFromLastSpawn = Math.hypot(pt.x - lastSpawnX, pt.y - lastSpawnY)
+  const dx = pt.x - lastPointerX
+  const dy = pt.y - lastPointerY
+  const dist = Math.hypot(dx, dy)
+  if (dist < 0.0005) return
+
+  const speed = dist / dt
+  // Interpolate continuously along the cursor segment so even slow glides make a smooth V-wake
+  // and fast flicks never leave dotted gaps.
+  const steps = Math.max(1, Math.min(16, Math.ceil(dist * SIM_SIZE * 0.9)))
+  const baseStrength = Math.min(0.85, 0.14 + speed * 0.16)
+  const perStep = baseStrength / Math.sqrt(steps)
+  const radius = Math.min(4.8, 2.4 + speed * 0.45)
+
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps
+    splatWave(lastPointerX + dx * t, lastPointerY + dy * t, radius, perStep)
+  }
 
   lastPointerX = pt.x
   lastPointerY = pt.y
   lastPointerTime = now
-
-  // Spawn a new surface wave every ~8% of tile travel, scaled by cursor velocity.
-  if (distFromLastSpawn >= 0.085 && speed > 0.12) {
-    const mag = Math.max(0.001, speed)
-    const strength = Math.min(1.4, 0.35 + speed * 0.32)
-    spawnRipple(pt.x, pt.y, strength, vx / mag, vy / mag)
-    lastSpawnX = pt.x
-    lastSpawnY = pt.y
-  }
+  kick()
 }
 
 function onPointerDown(event: PointerEvent) {
@@ -803,17 +847,14 @@ function onPointerDown(event: PointerEvent) {
   if (!pt) return
   lastPointerX = pt.x
   lastPointerY = pt.y
-  lastSpawnX = pt.x
-  lastSpawnY = pt.y
   lastPointerTime = performance.now()
-  spawnRipple(pt.x, pt.y, 1.1)
+  splatWave(pt.x, pt.y, 4.5, 0.95)
+  kick()
 }
 
 function onPointerLeave() {
   lastPointerX = -1
   lastPointerY = -1
-  lastSpawnX = -1
-  lastSpawnY = -1
 }
 
 function kick() {
