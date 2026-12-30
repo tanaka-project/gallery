@@ -53,6 +53,8 @@ const waterSpeed = ref(46)
 const waterForce = ref(100)
 const waterBrush = ref(100)
 const waterRefract = ref(100)
+const waterViscosity = ref(35)
+const waterDots = ref(55)
 const large = ref(false)
 const copied = ref(false)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
@@ -71,10 +73,12 @@ function resetParams() {
   waterForce.value = 100
   waterBrush.value = 100
   waterRefract.value = 100
+  waterViscosity.value = 35
+  waterDots.value = 55
 }
 
 async function copyParams() {
-  const text = `intensity=${intensity.value}%, speed=${speed.value}%, dotSize=${dotSize.value}px, waveCurve=${waveCurve.value}, waveWidth=${waveWidth.value}%, refraction=${refraction.value}%, edges=${edges.value}%, dotContrast=${dotContrast.value}% | waterDamping=${waterDamping.value}%, waterSpeed=${waterSpeed.value}, waterForce=${waterForce.value}%, waterBrush=${waterBrush.value}%, waterRefract=${waterRefract.value}%`
+  const text = `intensity=${intensity.value}%, speed=${speed.value}%, dotSize=${dotSize.value}px, waveCurve=${waveCurve.value}, waveWidth=${waveWidth.value}%, refraction=${refraction.value}%, edges=${edges.value}%, dotContrast=${dotContrast.value}% | waterDamping=${waterDamping.value}%, waterSpeed=${waterSpeed.value}, waterForce=${waterForce.value}%, waterBrush=${waterBrush.value}%, waterRefract=${waterRefract.value}%, waterViscosity=${waterViscosity.value}%, waterDots=${waterDots.value}%`
   try {
     await navigator.clipboard.writeText(text)
     copied.value = true
@@ -313,6 +317,14 @@ onBeforeUnmount(() => {
           <span>Water refraction ({{ waterRefract }}%)</span>
           <RangeSlider v-model="waterRefract" :min="0" :max="250" :step="10" />
         </div>
+        <div class="scan-slider">
+          <span>Water viscosity ({{ waterViscosity }}%)</span>
+          <RangeSlider v-model="waterViscosity" :min="0" :max="85" :step="5" />
+        </div>
+        <div class="scan-slider">
+          <span>Water screentone ({{ waterDots }}%)</span>
+          <RangeSlider v-model="waterDots" :min="0" :max="150" :step="5" />
+        </div>
       </div>
     </div>
 
@@ -337,6 +349,8 @@ onBeforeUnmount(() => {
             :water-force="waterForce / 100"
             :water-brush="waterBrush / 100"
             :water-refract="waterRefract / 100"
+            :water-viscosity="waterViscosity / 100"
+            :water-dots="waterDots / 100"
           />
         </div>
         <div class="scan-copy">

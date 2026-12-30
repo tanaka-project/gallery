@@ -21,6 +21,8 @@ const props = withDefaults(defineProps<{
   waterForce?: number
   waterBrush?: number
   waterRefract?: number
+  waterViscosity?: number
+  waterDots?: number
 }>(), {
   mode: 'combo',
   intensity: 1,
@@ -35,7 +37,9 @@ const props = withDefaults(defineProps<{
   waterSpeed: 0.46,
   waterForce: 1,
   waterBrush: 1,
-  waterRefract: 1
+  waterRefract: 1,
+  waterViscosity: 0.35,
+  waterDots: 0.55
 })
 
 const canvasEl = ref<HTMLCanvasElement>()
@@ -116,6 +120,7 @@ interface WebGLState {
     dotContrast: WebGLUniformLocation | null
     waveActive: WebGLUniformLocation | null
     waterRefract: WebGLUniformLocation | null
+    waterDots: WebGLUniformLocation | null
   }
 }
 
@@ -147,6 +152,7 @@ uniform float u_edges;
 uniform float u_dotContrast;
 uniform float u_waveActive;
 uniform float u_waterRefract;
+uniform float u_waterDots;
 varying vec2 v_uv;
 
 float luma(vec3 c) {
@@ -309,12 +315,12 @@ void main() {
     );
 
     vec3 wCol = wBase;
-    float crestMask = smoothstep(0.08, 0.55, abs(wh));
-    float slopeMask = smoothstep(0.06, 0.65, wSlope);
+    float crestMask = smoothstep(0.14, 0.62, abs(wh));
+    float slopeMask = smoothstep(0.08, 0.68, wSlope);
 
     if (u_mode < 0.5 || u_mode >= 1.5) {
       vec3 wHt = screentoneColor(fragPx, refrUv, wBase, crestMask);
-      float htAmt = clamp(crestMask * (u_mode < 0.5 ? 0.88 : 0.68) * u_intensity * u_dotContrast, 0.0, 0.88);
+      float htAmt = clamp(crestMask * (u_mode < 0.5 ? 0.88 : 0.68) * u_intensity * u_dotContrast * u_waterDots, 0.0, 0.88);
       wCol = mix(wCol, wHt, htAmt);
     }
     if (u_mode >= 0.5) {
@@ -419,7 +425,8 @@ function initWebGL(canvas: HTMLCanvasElement): WebGLState | null {
       edges: gl.getUniformLocation(program, 'u_edges'),
       dotContrast: gl.getUniformLocation(program, 'u_dotContrast'),
       waveActive: gl.getUniformLocation(program, 'u_waveActive'),
-      waterRefract: gl.getUniformLocation(program, 'u_waterRefract')
+      waterRefract: gl.getUniformLocation(program, 'u_waterRefract'),
+      waterDots: gl.getUniformLocation(program, 'u_waterDots')
     }
   }
 }
@@ -529,6 +536,9 @@ function stepWaveSim() {
   // as true screen-space circles on any portrait, landscape, or clipped image.
   const c2 = Math.max(0.08, Math.min(0.49, props.waterSpeed))
   const damping = Math.max(0.8, Math.min(0.99, props.waterDamping))
+  // Viscosity smooths velocity across neighbors, melting sharp choppy interference
+  // into broad syrupy swells without killing overall wave travel.
+  const visc = Math.max(0, Math.min(0.85, props.waterViscosity))
   const cx = c2 * simScaleX * simScaleX
   const cy = c2 * simScaleY * simScaleY
   let maxAbs = 0
@@ -541,7 +551,15 @@ function stepWaveSim() {
       const c = waveCurr[idx]
       const lap = cx * (waveCurr[idx - 1] + waveCurr[idx + 1] - 2 * c) +
         cy * (waveCurr[rowUp + x] + waveCurr[rowDn + x] - 2 * c)
-      let val = (2 * c - wavePrev[idx] + lap) * damping * simSpongeMap[idx]
+      let vel = c - wavePrev[idx]
+      if (visc > 0.001) {
+        const vL = waveCurr[idx - 1] - wavePrev[idx - 1]
+        const vR = waveCurr[idx + 1] - wavePrev[idx + 1]
+        const vU = waveCurr[rowUp + x] - wavePrev[rowUp + x]
+        const vD = waveCurr[rowDn + x] - wavePrev[rowDn + x]
+        vel += visc * ((vL + vR + vU + vD) * 0.25 - vel)
+      }
+      let val = (c + vel + lap) * damping * simSpongeMap[idx]
       if (val > 1.1) val = 1.1
       else if (val < -1.1) val = -1.1
       waveNext[idx] = val
@@ -776,6 +794,7 @@ function drawWebGL(width: number, height: number) {
   gl.uniform1f(uniforms.dotContrast, props.dotContrast)
   gl.uniform1f(uniforms.waveActive, waveEnergy > 0.003 ? 1 : 0)
   gl.uniform1f(uniforms.waterRefract, props.waterRefract)
+  gl.uniform1f(uniforms.waterDots, props.waterDots)
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 }
 
