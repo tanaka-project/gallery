@@ -20,7 +20,7 @@ const props = withDefaults(defineProps<{
   mode: 'combo',
   intensity: 1,
   speed: 1.5,
-  dotSize: 12,
+  dotSize: 9,
   waveCurve: 0.035,
   waveWidth: 0.65,
   refraction: 1.5,
@@ -121,7 +121,9 @@ float sobelEdge(vec2 uv, vec2 px) {
 
 // Tanaka manga screentone dot pattern driven by real cell luminance.
 vec3 screentoneColor(vec2 fragPx, vec2 uv, vec3 baseCol, float wave) {
-  float cellSize = max(2.5, u_dotSize);
+  // Scale dot cell proportionally to the shorter rendered edge so density stays
+  // consistent across sidebar tiles, large previews, and 1x/2x displays.
+  float cellSize = clamp(min(u_res.x, u_res.y) * (u_dotSize / 520.0), 3.0, 22.0);
   // 45-degree manga screen rotation.
   mat2 rot = mat2(0.7071, -0.7071, 0.7071, 0.7071);
   mat2 invRot = mat2(0.7071, 0.7071, -0.7071, 0.7071);
@@ -433,8 +435,8 @@ function drawConstellation2D(width: number, height: number, dpr: number) {
   ctx.fillStyle = `rgba(18, 22, 38, ${0.26 * mix * intensity})`
   ctx.fillRect(0, 0, width, height)
 
-  // Screentone dot grid lit near the scanning beam.
-  const step = Math.max(3, props.dotSize) * dpr
+  // Screentone dot grid lit near the scanning beam (scaled proportionally to tile size).
+  const step = Math.max(3, Math.min(22, Math.min(width, height) * (props.dotSize / 520)))
   const beamRadius = Math.max(width, height) * 0.32 * props.waveWidth
   ctx.fillStyle = `rgba(246, 152, 138, ${Math.min(0.85, 0.26 * mix * intensity * props.dotContrast)})`
   for (let y = step * 0.5; y < height; y += step) {
@@ -662,8 +664,7 @@ onBeforeUnmount(() => {
 .scan-stage {
   position: relative;
   display: block;
-  max-width: 100%;
-  max-height: inherit;
+  width: 100%;
   line-height: 0;
   overflow: hidden;
   border-radius: inherit;
@@ -671,9 +672,7 @@ onBeforeUnmount(() => {
 
 .scan-base {
   display: block;
-  max-width: 100%;
-  max-height: inherit;
-  width: auto;
+  width: 100%;
   height: auto;
 }
 

@@ -42,7 +42,7 @@ const onOffOptions = [
 const scanning = ref(true)
 const intensity = ref(100)
 const speed = ref(150)
-const dotSize = ref(12)
+const dotSize = ref(9)
 const waveCurve = ref(35)
 const waveWidth = ref(65)
 const refraction = ref(150)
@@ -55,7 +55,7 @@ let copiedTimer: ReturnType<typeof setTimeout> | undefined
 function resetParams() {
   intensity.value = 100
   speed.value = 150
-  dotSize.value = 12
+  dotSize.value = 9
   waveCurve.value = 35
   waveWidth.value = 65
   refraction.value = 150
@@ -411,10 +411,8 @@ onBeforeUnmount(() => {
 
 .scan-tile {
   position: relative;
-  width: fit-content;
-  max-width: 100%;
+  width: 100%;
   max-height: 22rem;
-  justify-self: center;
   border-radius: var(--radius-s);
   overflow: hidden;
   background: var(--fill-track);

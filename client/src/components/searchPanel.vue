@@ -2002,15 +2002,13 @@ html.reduce-motion .tag-input.is-stale {
 }
 .sp-image-tile {
   position: relative;
-  justify-self: center;
-  width: fit-content;
-  max-width: 100%;
-  max-height: 14rem;
+  width: 100%;
+  max-height: 18rem;
   overflow: hidden;
   border-radius: var(--radius-s);
 }
 .sp-mobile .sp-image-tile {
-  max-height: 8.5rem;
+  max-height: 11rem;
 }
 .sp-image-clear {
   position: absolute;
