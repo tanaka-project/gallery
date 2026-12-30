@@ -49,16 +49,17 @@ const SIM_SIZE = SIM_VIS + SIM_PAD * 2
 const SIM_LEN = SIM_SIZE * SIM_SIZE
 const SIM_VIS_LEN = SIM_VIS * SIM_VIS
 const SIM_FIXED_DT = 1 / 60
-const SIM_DAMPING = 0.968
+const SIM_DAMPING = 0.935
 
-// Precompute per-cell damping: normal inside the visible image, quadratic sponge in the margin.
+// Precompute per-cell damping: calm natural decay inside the visible image,
+// quadratic sponge in the invisible margin so waves exit without bouncing.
 const simDampingMap = new Float32Array(SIM_LEN)
 for (let y = 0; y < SIM_SIZE; y++) {
   const dy = y < SIM_PAD ? (SIM_PAD - y) / SIM_PAD : y >= SIM_SIZE - SIM_PAD ? (y - (SIM_SIZE - SIM_PAD - 1)) / SIM_PAD : 0
   for (let x = 0; x < SIM_SIZE; x++) {
     const dx = x < SIM_PAD ? (SIM_PAD - x) / SIM_PAD : x >= SIM_SIZE - SIM_PAD ? (x - (SIM_SIZE - SIM_PAD - 1)) / SIM_PAD : 0
     const edge = Math.max(dx, dy)
-    simDampingMap[y * SIM_SIZE + x] = SIM_DAMPING * (1 - 0.36 * edge * edge)
+    simDampingMap[y * SIM_SIZE + x] = SIM_DAMPING * (1 - 0.42 * edge * edge)
   }
 }
 
@@ -67,6 +68,8 @@ let featurePoints: FeaturePoint[] = []
 let rafId = 0
 let lastFrameTime = 0
 let simAccum = 0
+let simScaleX = 1
+let simScaleY = 1
 let elapsed = 0
 let mix = 0
 let flash = 0
@@ -287,8 +290,8 @@ void main() {
   // Layer the 2D heightfield water simulation with Tanaka optical refraction + Sobel edges + screentone.
   if (wEnergy > 0.008) {
     vec2 aspectInv = vec2(max(u_res.y, 1.0) / max(u_res.x, 1.0), 1.0);
-    vec2 refrUv = clamp(v_uv + wGrad * aspectInv * 0.019 * u_intensity * u_refraction, 0.001, 0.999);
-    vec2 caShift = wGrad * aspectInv * 0.011 * u_intensity * u_refraction;
+    vec2 refrUv = clamp(v_uv + wGrad * aspectInv * 0.013 * u_intensity * u_refraction, 0.001, 0.999);
+    vec2 caShift = wGrad * aspectInv * 0.008 * u_intensity * u_refraction;
     vec3 wBase = vec3(
       texture2D(u_tex, clamp(refrUv + caShift, 0.001, 0.999)).r,
       texture2D(u_tex, refrUv).g,
@@ -296,24 +299,24 @@ void main() {
     );
 
     vec3 wCol = wBase;
-    float crestMask = smoothstep(0.06, 0.55, abs(wh));
-    float slopeMask = smoothstep(0.04, 0.65, wSlope);
+    float crestMask = smoothstep(0.08, 0.55, abs(wh));
+    float slopeMask = smoothstep(0.06, 0.65, wSlope);
 
     if (u_mode < 0.5 || u_mode >= 1.5) {
       vec3 wHt = screentoneColor(fragPx, refrUv, wBase, crestMask);
-      float htAmt = clamp(crestMask * (u_mode < 0.5 ? 0.92 : 0.72) * u_intensity * u_dotContrast, 0.0, 0.92);
+      float htAmt = clamp(crestMask * (u_mode < 0.5 ? 0.88 : 0.68) * u_intensity * u_dotContrast, 0.0, 0.88);
       wCol = mix(wCol, wHt, htAmt);
     }
     if (u_mode >= 0.5) {
       float wEdge = sobelEdge(refrUv, px * 1.25);
-      float wEdgeLit = smoothstep(0.14, 0.55, wEdge) * slopeMask;
-      wCol += mix(sunset, lux, smoothstep(0.25, 0.75, wEdge)) * wEdgeLit * 0.9 * u_intensity * u_edges;
+      float wEdgeLit = smoothstep(0.15, 0.55, wEdge) * slopeMask;
+      wCol += mix(sunset, lux, smoothstep(0.25, 0.75, wEdge)) * wEdgeLit * 0.82 * u_intensity * u_edges;
       // Subtle glass specular highlight on steep water slopes.
-      float spec = smoothstep(0.18, 0.85, wSlope);
-      wCol += mix(rimBlue, lux, 0.6) * spec * 0.22 * u_intensity;
+      float spec = smoothstep(0.20, 0.85, wSlope);
+      wCol += mix(rimBlue, lux, 0.6) * spec * 0.18 * u_intensity;
     }
 
-    float blend = smoothstep(0.008, 0.14, wEnergy);
+    float blend = smoothstep(0.008, 0.16, wEnergy);
     finalCol = mix(finalCol, wCol, blend);
   }
 
@@ -495,6 +498,9 @@ function sizeCanvas(): { width: number; height: number; dpr: number } | null {
   if (!canvas || !img) return null
   const rect = img.getBoundingClientRect()
   if (rect.width < 2 || rect.height < 2) return null
+  const minSide = Math.min(rect.width, rect.height)
+  simScaleX = minSide / rect.width
+  simScaleY = minSide / rect.height
   const dpr = Math.min(window.devicePixelRatio || 1, 2)
   const width = Math.max(2, Math.round(rect.width * dpr))
   const height = Math.max(2, Math.round(rect.height * dpr))
@@ -505,21 +511,26 @@ function sizeCanvas(): { width: number; height: number; dpr: number } | null {
   return { width, height, dpr }
 }
 
-/** Advance the 2D heightfield wave equation by one fixed step with an absorbing outer sponge. */
+/** Advance the 2D heightfield wave equation with aspect-corrected speed and absorbing sponge border. */
 function stepWaveSim() {
   const N = SIM_SIZE
+  // Scale X and Y Laplacian weights by (minSide / axisLen)^2 so waves expand
+  // as true screen-space circles on any portrait, landscape, or clipped image.
+  const cx = 0.46 * simScaleX * simScaleX
+  const cy = 0.46 * simScaleY * simScaleY
   let maxAbs = 0
-  // Keep outer 1-cell rim at zero; the 12-cell sponge border absorbs waves before they reach it.
   for (let y = 1; y < N - 1; y++) {
     const row = y * N
     const rowUp = (y - 1) * N
     const rowDn = (y + 1) * N
     for (let x = 1; x < N - 1; x++) {
       const idx = row + x
-      const avg = (waveCurr[idx - 1] + waveCurr[idx + 1] + waveCurr[rowUp + x] + waveCurr[rowDn + x]) * 0.5
-      let val = (avg - wavePrev[idx]) * simDampingMap[idx]
-      if (val > 1.5) val = 1.5
-      else if (val < -1.5) val = -1.5
+      const c = waveCurr[idx]
+      const lap = cx * (waveCurr[idx - 1] + waveCurr[idx + 1] - 2 * c) +
+        cy * (waveCurr[rowUp + x] + waveCurr[rowDn + x] - 2 * c)
+      let val = (2 * c - wavePrev[idx] + lap) * simDampingMap[idx]
+      if (val > 1.1) val = 1.1
+      else if (val < -1.1) val = -1.1
       waveNext[idx] = val
       const a = Math.abs(val)
       if (a > maxAbs) maxAbs = a
@@ -533,10 +544,12 @@ function stepWaveSim() {
   waveDirty = true
 }
 
-/** Pack the visible inner region (height + 2D surface gradient) into an RGBA8 texture. */
+/** Pack the visible inner region (height + aspect-corrected 2D surface gradient) into an RGBA8 texture. */
 function packWaveTexture() {
   const N = SIM_SIZE
   const V = SIM_VIS
+  const gxScale = 2.0 * simScaleX
+  const gyScale = 2.0 * simScaleY
   for (let vy = 0; vy < V; vy++) {
     const y = vy + SIM_PAD
     const row = y * N
@@ -547,8 +560,8 @@ function packWaveTexture() {
       const x = vx + SIM_PAD
       const idx = row + x
       const h = waveCurr[idx]
-      const gx = (waveCurr[idx + 1] - waveCurr[idx - 1]) * 2.2
-      const gy = (waveCurr[rowDn + x] - waveCurr[rowUp + x]) * 2.2
+      const gx = (waveCurr[idx + 1] - waveCurr[idx - 1]) * gxScale
+      const gy = (waveCurr[rowDn + x] - waveCurr[rowUp + x]) * gyScale
       const o = (outRow + vx) * 4
       wavePixels[o] = Math.max(0, Math.min(255, Math.round((h * 0.5 + 0.5) * 255)))
       wavePixels[o + 1] = Math.max(0, Math.min(255, Math.round((gx * 0.5 + 0.5) * 255)))
@@ -564,30 +577,35 @@ function packWaveTexture() {
   waveDirty = false
 }
 
-/** Inject a smooth Gaussian impulse into the visible inner region at normalized UV (nx, ny). */
-function splatWave(nx: number, ny: number, radiusCells: number, amount: number) {
+/**
+ * Inject a screen-circular Gaussian impulse into the heightfield.
+ * Blends smoothly toward `target` rather than blindly stacking so rapid back-and-forth
+ * cursor motion stays calm and cohesive instead of exploding into chaotic sloshing.
+ */
+function splatWave(nx: number, ny: number, radiusCells: number, target: number, blend = 0.45) {
   const N = SIM_SIZE
   const cx = SIM_PAD + nx * (SIM_VIS - 1)
   const cy = SIM_PAD + ny * (SIM_VIS - 1)
-  const r = Math.max(1.5, radiusCells)
-  const r2 = r * r
-  const x0 = Math.max(1, Math.floor(cx - r))
-  const x1 = Math.min(N - 2, Math.ceil(cx + r))
-  const y0 = Math.max(1, Math.floor(cy - r))
-  const y1 = Math.min(N - 2, Math.ceil(cy + r))
+  const rx = Math.max(1.4, radiusCells * simScaleX)
+  const ry = Math.max(1.4, radiusCells * simScaleY)
+  const x0 = Math.max(1, Math.floor(cx - rx))
+  const x1 = Math.min(N - 2, Math.ceil(cx + rx))
+  const y0 = Math.max(1, Math.floor(cy - ry))
+  const y1 = Math.min(N - 2, Math.ceil(cy + ry))
   for (let y = y0; y <= y1; y++) {
-    const dy = y - cy
+    const dy = (y - cy) / ry
     const row = y * N
     for (let x = x0; x <= x1; x++) {
-      const dx = x - cx
+      const dx = (x - cx) / rx
       const d2 = dx * dx + dy * dy
-      if (d2 >= r2) continue
-      const falloff = Math.exp(-d2 / (r2 * 0.42))
+      if (d2 >= 1) continue
+      const falloff = Math.exp(-d2 / 0.42)
       const idx = row + x
-      waveCurr[idx] = Math.max(-1.4, Math.min(1.4, waveCurr[idx] + amount * falloff))
+      const k = blend * falloff
+      waveCurr[idx] = waveCurr[idx] * (1 - k) + target * k
     }
   }
-  waveEnergy = Math.max(waveEnergy, Math.abs(amount))
+  waveEnergy = Math.max(waveEnergy, Math.abs(target) * blend)
   waveDirty = true
 }
 
@@ -836,15 +854,15 @@ function onPointerMove(event: PointerEvent) {
 
   const speed = dist / dt
   // Interpolate continuously along the cursor segment so even slow glides make a smooth V-wake
-  // and fast flicks never leave dotted gaps.
-  const steps = Math.max(1, Math.min(16, Math.ceil(dist * SIM_VIS * 0.9)))
-  const baseStrength = Math.min(0.85, 0.14 + speed * 0.16)
-  const perStep = baseStrength / Math.sqrt(steps)
-  const radius = Math.min(4.8, 2.4 + speed * 0.45)
+  // and fast flicks never leave dotted gaps, without stacking into chaotic interference.
+  const steps = Math.max(1, Math.min(14, Math.ceil(dist * SIM_VIS * 0.85)))
+  const target = Math.min(0.85, 0.24 + speed * 0.22)
+  const blend = Math.min(0.5, 0.22 / Math.sqrt(steps) + speed * 0.08)
+  const radius = Math.min(5.2, 3.0 + speed * 0.4)
 
   for (let i = 1; i <= steps; i++) {
     const t = i / steps
-    splatWave(lastPointerX + dx * t, lastPointerY + dy * t, radius, perStep)
+    splatWave(lastPointerX + dx * t, lastPointerY + dy * t, radius, target, blend)
   }
 
   lastPointerX = pt.x
@@ -860,7 +878,7 @@ function onPointerDown(event: PointerEvent) {
   lastPointerX = pt.x
   lastPointerY = pt.y
   lastPointerTime = performance.now()
-  splatWave(pt.x, pt.y, 4.5, 0.95)
+  splatWave(pt.x, pt.y, 4.8, 0.9, 0.75)
   kick()
 }
 
