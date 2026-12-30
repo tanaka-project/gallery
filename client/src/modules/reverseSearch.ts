@@ -130,6 +130,23 @@ export const reverseSearchState = shallowRef<ReverseSearchState>({
 })
 
 export const reverseSearchActive = computed(() => reverseSearchState.value.active)
+export const weakMatchThreshold = 55
+export const showWeakMatches = ref(false)
+
+export const visibleBoardMatches = computed(() => {
+  const min = showWeakMatches.value ? 0 : weakMatchThreshold
+  return reverseSearchState.value.boardMatches.filter((m) => m.similarity >= min)
+})
+
+export const visibleExternalMatches = computed(() => {
+  const min = showWeakMatches.value ? 0 : weakMatchThreshold
+  return reverseSearchState.value.externalMatches.filter((m) => m.similarity >= min)
+})
+
+export const weakMatchCount = computed(() =>
+  reverseSearchState.value.boardMatches.filter((m) => m.similarity < weakMatchThreshold).length +
+  reverseSearchState.value.externalMatches.filter((m) => m.similarity < weakMatchThreshold).length
+)
 
 let activeController: AbortController | undefined
 let lastFile: Blob | undefined
@@ -414,7 +431,10 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
           boardMatches = mergeBoardMatches(boardMatches, matches)
           patchState({ boardMatches })
         }
-        setEngine(engineId, note && !matches.length ? 'skipped' : 'done', note ?? (matches.length ? `${matches.length} found` : 'No matches'))
+        const strong = matches.filter((m) => m.similarity >= weakMatchThreshold).length
+        const weak = matches.length - strong
+        const summary = strong ? `${strong} found` : weak ? `${weak} weak` : 'No matches'
+        setEngine(engineId, note && !matches.length ? 'skipped' : 'done', note ?? summary)
       } catch (reason) {
         if (controller.signal.aborted) return
         setEngine(engineId, 'error', reason instanceof Error ? reason.message : 'Failed')
@@ -430,7 +450,6 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
         const incomingBoards: BoardMatch[] = []
         const incomingExternal: ExternalMatch[] = []
         for (const match of result.matches) {
-          if (match.similarity < 55) continue
           if (match.board && match.postId) {
             incomingBoards.push({
               board: match.board,
@@ -451,7 +470,11 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
         boardMatches = mergeBoardMatches(boardMatches, incomingBoards)
         externalMatches = incomingExternal.sort((a, b) => b.similarity - a.similarity)
         patchState({ boardMatches, externalMatches, limits: result.limits })
-        setEngine('saucenao', 'done', `${incomingBoards.length + incomingExternal.length} found`)
+        const total = incomingBoards.length + incomingExternal.length
+        const strong = incomingBoards.filter((m) => m.similarity >= weakMatchThreshold).length +
+          incomingExternal.filter((m) => m.similarity >= weakMatchThreshold).length
+        const weak = total - strong
+        setEngine('saucenao', 'done', strong ? `${strong} found` : weak ? `${weak} weak` : 'No matches')
       } catch (reason) {
         if (controller.signal.aborted) return
         setEngine('saucenao', 'error', reason instanceof Error ? reason.message : 'Failed')
@@ -462,14 +485,29 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
   await Promise.all(tasks)
   if (controller.signal.aborted) return
 
-  // Hydrate any unhydrated board matches so they render as full Tanaka cards with blur/ratings.
-  if (boardMatches.some((m) => !m.post)) {
-    const hydrated = await hydrateBoardMatches(boardMatches, controller.signal)
+  // Hydrate visible board matches so they render as full Tanaka cards with blur/ratings.
+  const minSim = showWeakMatches.value ? 0 : weakMatchThreshold
+  if (boardMatches.some((m) => !m.post && m.similarity >= minSim)) {
+    const toHydrate = boardMatches.filter((m) => m.similarity >= minSim)
+    const rest = boardMatches.filter((m) => m.similarity < minSim)
+    const hydrated = await hydrateBoardMatches(toHydrate, controller.signal)
     if (controller.signal.aborted) return
-    patchState({ boardMatches: hydrated })
+    patchState({ boardMatches: mergeBoardMatches(hydrated, rest) })
   }
   patchState({ busy: false })
 }
+
+// When the user enables weak matches after a search, hydrate any unhydrated board matches on demand.
+watch(showWeakMatches, async (enabled) => {
+  if (!enabled || !reverseSearchState.value.active) return
+  const current = reverseSearchState.value.boardMatches
+  if (!current.some((m) => !m.post)) return
+  const controller = activeController ?? new AbortController()
+  const hydrated = await hydrateBoardMatches(current, controller.signal)
+  if (!controller.signal.aborted && reverseSearchState.value.active) {
+    patchState({ boardMatches: hydrated })
+  }
+})
 
 export async function rerunReverseSearch(scopeBoard?: string, forceVisual = false) {
   if (!lastFile) return

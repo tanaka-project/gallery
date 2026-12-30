@@ -24,7 +24,11 @@ import {
   expandVisualSearch,
   openReverseSearchPicker,
   rerunReverseSearch,
-  reverseSearchState
+  reverseSearchState,
+  showWeakMatches,
+  visibleBoardMatches,
+  visibleExternalMatches,
+  weakMatchCount
 } from '@/modules/reverseSearch'
 import { settingsLink } from '@/modules/settingsNavigation'
 import clearIcon from '@/assets/search/clear.svg'
@@ -118,7 +122,7 @@ const inSaved = computed(() => isSavedKind(scope.value.kind))
 const albumId = computed(() => Number(albumOfScope(scopeId.value)) || undefined)
 const scopeGroups = computed(() => [
   { label: '', items: scopes.value.filter((item) => item.group === 'all') },
-  { label: 'Yours', items: scopes.value.filter((item) => item.group === 'yours') },
+  { label: 'Yours', items: imageSearch.value.active ? [] : scopes.value.filter((item) => item.group === 'yours') },
   { label: 'Boards', items: scopes.value.filter((item) => item.group === 'board') }
 ].filter((group) => group.items.length))
 
@@ -205,6 +209,11 @@ const sameRatings = (a: SearchRating[], b: SearchRating[]) => a.length === b.len
 
 function chooseScope(item: Scope) {
   if (item.id === scopeId.value) return
+  if (reverseSearchState.value.active) {
+    scopeId.value = item.id
+    void rerunReverseSearch(item.group === 'board' ? item.id : undefined)
+    return
+  }
   const before = scope.value
   void morph(() => {
     // Favorites show every rating by default, boards use the device default;
@@ -216,9 +225,6 @@ function chooseScope(item: Scope) {
     criteria.value = criteria.value.filter((criterion) => ids.includes(criterion.id))
     if (!isSavedKind(item.kind) && !boardSorts(item.kind).some((option) => option.value === order.value)) order.value = ''
   })
-  if (reverseSearchState.value.active && !isSavedKind(item.kind)) {
-    void rerunReverseSearch(item.group === 'board' ? item.id : undefined)
-  }
 }
 
 function manageBoards() {
@@ -231,7 +237,7 @@ function manageBoards() {
 const input = ref('')
 const typingExclude = computed(() => input.value.trimStart().startsWith('-'))
 const imageSearch = computed(() => reverseSearchState.value)
-const unhydratedMatches = computed(() => imageSearch.value.boardMatches.filter((m) => !m.post))
+const unhydratedMatches = computed(() => visibleBoardMatches.value.filter((m) => !m.post))
 const historyOpen = ref(false)
 const active = ref(-1)
 const tab = ref<'tags' | 'filters'>('tags')
@@ -736,7 +742,7 @@ const live = computed(() => route.name === 'posts' || route.name === 'favorites'
 let held = false
 function holdChange() { held = true }
 function runLive() {
-  if (props.preview) return
+  if (props.preview || reverseSearchState.value.active) return
   if (live.value && stale.value) run(false, true)
 }
 
@@ -756,7 +762,7 @@ function submit(exclude?: boolean | Event) {
 // the page shows: pinning means this search; history is a Clear all away.
 const shownSearch = computed(() => route.name === 'posts' && !stale.value ? savedSearch(route.query) : undefined)
 const pinButton = ref<HTMLButtonElement>()
-const showPin = computed(() => auth.isLoggedIn && Boolean(shownSearch.value) && !input.value && !historyOpen.value && (terms.value.length > 0 || criteria.value.some(isSet) || Boolean(order.value)))
+const showPin = computed(() => auth.isLoggedIn && !imageSearch.value.active && Boolean(shownSearch.value) && !input.value && !historyOpen.value && (terms.value.length > 0 || criteria.value.some(isSet) || Boolean(order.value)))
 const pinned = computed(() => pins.isPinned(shownSearch.value))
 function togglePin() {
   if (shownSearch.value) void pins.toggle(shownSearch.value, pinButton.value)
@@ -1133,7 +1139,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               class="button button-quiet button-icon image-search-toggle"
               type="button"
               aria-label="Search by image"
-              data-tip="Search by image (or paste)"
+              :data-tip="imageSearch.active ? 'Choose another image' : 'Search by image (or paste)'"
+              :aria-pressed="imageSearch.active"
               @click="openReverseSearchPicker(scope.group === 'board' ? scope.id : undefined)"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1153,7 +1160,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               aria-expanded="true"
               :aria-controls="`${id}-list`"
               :aria-activedescendant="active >= 0 ? `${id}-option-${active}` : undefined"
-              :placeholder="mode === 'history' ? 'Search history...' : 'Add tag...'"
+              :placeholder="mode === 'history' ? 'Search history...' : imageSearch.active ? 'Search by tags...' : 'Add tag...'"
               autocomplete="off"
               autocapitalize="off"
               :spellcheck="false"
@@ -1191,10 +1198,10 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             <button
               type="button"
               class="button button-quiet button-icon search-submit"
-              :aria-label="stale || !live ? 'Search' : 'Search again'"
-              :data-tip="stale || !live ? 'Search' : 'Search again'"
+              :aria-label="imageSearch.active && !input.trim() ? 'Search image again' : stale || !live ? 'Search' : 'Search again'"
+              :data-tip="imageSearch.active && !input.trim() ? 'Search image again' : stale || !live ? 'Search' : 'Search again'"
               data-shortcut="submit"
-              @click="run()"
+              @click="imageSearch.active && !input.trim() ? rerunReverseSearch(scope.group === 'board' ? scope.id : undefined) : run()"
             >
               <svg v-for="layer in (stale ? ['lens', 'glint'] : ['lens'])" :key="layer === 'glint' ? `glint-${pulseFlip}` : layer" :class="`search-${layer}`" width="36.7" height="36.7" viewBox="0 0 36.7077 36.7065" fill="none" aria-hidden="true">
                 <path d="M28 24L23.514 19.506L28 24ZM26 13.5C26 15.7543 25.1045 17.9163 23.5104 19.5104C21.9163 21.1045 19.7543 22 17.5 22C15.2457 22 13.0837 21.1045 11.4896 19.5104C9.89553 17.9163 9 15.7543 9 13.5C9 11.2457 9.89553 9.08365 11.4896 7.48959C13.0837 5.89553 15.2457 5 17.5 5C19.7543 5 21.9163 5.89553 23.5104 7.48959C25.1045 9.08365 26 11.2457 26 13.5V13.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -1205,37 +1212,38 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
       </div>
 
       <div v-if="imageSearch.active && mode !== 'history'" class="sp-image-card">
-        <div v-if="imageSearch.image" class="sp-image-preview-wrap">
+        <div v-if="imageSearch.image" class="sp-image-tile">
           <img
             :src="imageSearch.image.previewUrl"
             alt="Searched image"
             class="sp-image-preview"
           >
+          <button
+            type="button"
+            class="sp-image-clear"
+            aria-label="Clear image search"
+            data-tip="Clear image search"
+            @click="closeReverseSearch"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
         </div>
-        <div class="sp-image-foot">
+        <div class="sp-image-meta">
           <span v-if="imageSearch.image" class="sp-image-dims">{{ imageSearch.image.width }} × {{ imageSearch.image.height }}</span>
-          <span v-else class="sp-image-dims">Image search</span>
-          <div class="sp-image-actions">
-            <button
-              type="button"
-              class="button button-quiet button-xs"
-              @click="openReverseSearchPicker(scope.group === 'board' ? scope.id : undefined)"
-            >Another</button>
-            <button
-              v-if="imageSearch.canExpandVisual && !imageSearch.busy"
-              type="button"
-              class="button button-tonal button-xs"
-              @click="expandVisualSearch"
-            >Search visually</button>
-            <RouterLink class="button button-quiet button-xs" :to="settingsLink('content')" @click="emit('search')">Settings</RouterLink>
-            <button
-              type="button"
-              class="button button-quiet button-icon button-xs"
-              aria-label="Clear image search"
-              data-tip="Clear image search"
-              @click="closeReverseSearch"
-            ><img :src="clearIcon" alt=""></button>
-          </div>
+          <button
+            v-if="!imageSearch.image"
+            type="button"
+            class="button button-quiet button-xs"
+            @click="closeReverseSearch"
+          >Clear image search</button>
+          <button
+            v-if="imageSearch.canExpandVisual && !imageSearch.busy"
+            type="button"
+            class="button button-tonal button-xs"
+            @click="expandVisualSearch"
+          >Search visually</button>
         </div>
       </div>
 
@@ -1292,7 +1300,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         <button v-if="terms.length > 1" type="button" class="button button-quiet button-xs" @click="clearTerms">Clear all</button>
       </div>
 
-      <div v-if="mobile" class="sp-mobile-bar">
+      <div v-if="mobile && !imageSearch.active" class="sp-mobile-bar">
         <Transition name="sp-hint">
           <p v-if="ratingHint" :key="ratingHint.key" class="sp-rating-hint glass-rim" aria-live="polite">
             <b>{{ ratingHint.label }}</b>
@@ -1345,10 +1353,10 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               </li>
             </ul>
           </template>
-          <template v-if="imageSearch.externalMatches.length">
+          <template v-if="visibleExternalMatches.length">
             <p class="sp-heading tag-category-title">Other sources</p>
             <ul class="sp-rows">
-              <li v-for="(item, idx) in imageSearch.externalMatches" :key="`${item.url}-${idx}`">
+              <li v-for="(item, idx) in visibleExternalMatches" :key="`${item.url}-${idx}`">
                 <a class="list-row sp-row" :href="item.url" target="_blank" rel="noopener noreferrer">
                   <span class="sp-name">{{ item.sourceName }}<template v-if="item.author"> · {{ item.author }}</template></span>
                   <span class="sp-count">{{ item.similarity }}%</span>
@@ -1444,7 +1452,18 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </div>
       </section>
 
-    <div v-show="!mobile || tab === 'filters'" ref="foot" class="sp-filters">
+    <div v-if="imageSearch.active" class="sp-image-footer">
+      <label class="sp-weak-toggle">
+        <input v-model="showWeakMatches" type="checkbox" class="sp-weak-input">
+        <span class="sp-weak-track" aria-hidden="true"><span class="sp-weak-thumb" /></span>
+        <span class="sp-weak-label">
+          Show weak matches<template v-if="weakMatchCount"> ({{ weakMatchCount }})</template>
+        </span>
+      </label>
+      <RouterLink class="button button-quiet button-xs" :to="settingsLink('content')" @click="emit('search')">Settings</RouterLink>
+    </div>
+
+    <div v-else v-show="!mobile || tab === 'filters'" ref="foot" class="sp-filters">
       <div v-if="!mobile" class="sp-rating">
         <span :id="`${id}-rating`" class="tag-category-title">Rating</span>
         <RatingStrip v-model="ratings" kind="include" :labelledby="`${id}-rating`" />
@@ -1609,7 +1628,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 .sp-image-card { order: 2; }
 .sp-divider { order: 3; }
 .sp-region { order: 4; flex: 1 1 0; }
-.sp-filters { order: 6; }
+.sp-filters,
+.sp-image-footer { order: 6; }
 
 /* Browsing history: the field glides down above the criteria and the past
    searches open above it, newest nearest. */
@@ -1654,7 +1674,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 .sp-mobile .sp-region,
 .sp-mobile .sp-scroll { min-height: 0; }
 .sp-mobile .sp-scroll { --top-fade-limit: var(--space-5); }
-.sp-mobile .sp-mobile-bar { order: 4; }
+.sp-mobile .sp-mobile-bar,
+.sp-mobile .sp-image-footer { order: 4; }
 .sp-mobile .sp-entry { order: 5; }
 
 /* Title: the scope trigger, the panel's salmon heading. */
@@ -1839,8 +1860,9 @@ html.reduce-motion .tag-input.is-stale {
   margin-inline-end: 0.25rem;
   color: hsl(var(--compl-background) / 60%);
 }
-.image-search-toggle:hover {
-  color: hsl(var(--compl-background));
+.image-search-toggle:hover,
+.image-search-toggle[aria-pressed='true'] {
+  color: hsl(var(--primary-dark));
 }
 .image-search-toggle svg {
   width: 1.2rem;
@@ -1915,48 +1937,115 @@ html.reduce-motion .tag-input.is-stale {
 
 .sp-image-card {
   display: grid;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border-radius: var(--radius-s);
-  background: var(--fill-tonal);
+  gap: var(--space-1);
 }
-.sp-image-preview-wrap {
-  display: grid;
-  place-items: center;
+.sp-image-tile {
+  position: relative;
+  display: flex;
+  justify-content: center;
   overflow: hidden;
-  border-radius: calc(var(--radius-s) - var(--space-2));
+  border-radius: var(--radius-s);
   background: hsl(var(--compl-background) / 35%);
 }
 .sp-image-preview {
   display: block;
   width: 100%;
-  max-height: 11rem;
+  height: auto;
+  max-height: 14rem;
   object-fit: contain;
 }
 .sp-mobile .sp-image-preview {
-  max-height: 7.5rem;
+  max-height: 8.5rem;
 }
-.sp-image-foot {
+.sp-image-clear {
+  position: absolute;
+  inset-block-start: 0.4rem;
+  inset-inline-end: 0.4rem;
+  display: grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: hsl(var(--compl-background) / 76%);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--glass-edge);
+  color: hsl(var(--neutral-light));
+  cursor: pointer;
+}
+.sp-image-clear:hover {
+  background: hsl(var(--compl-background) / 92%);
+}
+.sp-image-clear svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.sp-image-meta {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-2);
+  padding-inline: 0.15rem;
 }
 .sp-image-dims {
   font-size: var(--type-control-xs, 0.78rem);
   color: hsl(var(--text-muted));
   font-variant-numeric: tabular-nums;
 }
-.sp-image-actions {
+.sp-image-footer {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid hsl(var(--neutral-light) / 10%);
 }
-.sp-image-actions .button-icon img {
-  width: 0.95em;
-  height: 0.95em;
+.sp-weak-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-control-s);
+  color: hsl(var(--text-muted));
+  cursor: pointer;
+  user-select: none;
+}
+.sp-weak-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.sp-weak-track {
+  position: relative;
+  width: 2.1rem;
+  height: 1.2rem;
+  border-radius: 999px;
+  background: var(--fill-tonal);
+  transition: background var(--dur-snap);
+  flex: none;
+}
+.sp-weak-thumb {
+  position: absolute;
+  inset-block-start: 0.15rem;
+  inset-inline-start: 0.15rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: hsl(var(--neutral-light) / 75%);
+  transition: transform var(--dur-snap), background var(--dur-snap);
+}
+.sp-weak-input:checked + .sp-weak-track {
+  background: hsl(var(--primary-dark));
+}
+.sp-weak-input:checked + .sp-weak-track .sp-weak-thumb {
+  transform: translateX(0.9rem);
+  background: hsl(var(--neutral-light));
+}
+.sp-weak-input:focus-visible + .sp-weak-track {
+  outline: 2px solid hsl(var(--primary-light));
+  outline-offset: 2px;
 }
 .sp-image-region {
   display: grid;

@@ -19,7 +19,7 @@ import { useEventListener, useLocalStorage, useOnline } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
 import { accountHint, boardLabel, boardRetryDelays, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
-import { reverseMatchFor, reverseSearchState, type BoardMatch } from '@/modules/reverseSearch'
+import { reverseMatchFor, reverseSearchState, visibleBoardMatches, visibleExternalMatches, weakMatchCount, type BoardMatch } from '@/modules/reverseSearch'
 import { requestUnlock } from '@/modules/vault'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordSearch, returningToResults, savedSearch, sealSearch } from '@/modules/activity'
@@ -59,7 +59,7 @@ const boardName = computed(() => board.value?.label ?? 'Board')
 const isImageSearch = computed(() => reverseSearchState.value.active)
 const displayedEntries = computed<GalleryEntry[]>(() => {
   if (!isImageSearch.value) return entries.value
-  return reverseSearchState.value.boardMatches
+  return visibleBoardMatches.value
     .filter((match): match is BoardMatch & { post: Post } => Boolean(match.post))
     .map((match) => ({ post: match.post, page: 1 }))
 })
@@ -558,8 +558,9 @@ onDeactivated(sealSearch)
       />
       <div v-else-if="isImageSearch && !displayedEntries.length" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
         <Icon name="page-posts" thickness="1.5" />
-        <h2>No board matches found.</h2>
-        <p v-if="reverseSearchState.externalMatches.length">Check Other sources in the search panel.</p>
+        <h2>No strong board matches found.</h2>
+        <p v-if="visibleExternalMatches.length">Check Other sources in the search panel.</p>
+        <p v-else-if="weakMatchCount">Turn on Show weak matches in the search panel to inspect {{ weakMatchCount }} lower-similarity results.</p>
       </div>
       <!-- A network failure keeps this same loader and toggles its failed state. -->
       <LoaderStatus
