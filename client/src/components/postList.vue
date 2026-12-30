@@ -79,9 +79,13 @@ const suspended = ref(false)
 // preference. The computed size stays equal when the parent echoes it back.
 const previewSize = ref<number>()
 const layoutSize = computed(() => previewSize.value ?? size.value)
+const maxTileHeight = computed(() => {
+  const chrome = screenWidth.value > 1024 ? 84 + 32 : 104
+  return Math.max(240, viewport.value.height - chrome)
+})
 const layout = computed<ReturnType<typeof masonry>>((previous) => {
   if (suspended.value && previous) return previous
-  const next = masonry(props.entries, width.value, layoutSize.value, props.gap, square.value, tileKey, placement, atStart.value)
+  const next = masonry(props.entries, width.value, layoutSize.value, props.gap, square.value, tileKey, placement, atStart.value, maxTileHeight.value)
   placement = next.placement
   return next
 })

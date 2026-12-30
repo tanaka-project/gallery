@@ -156,20 +156,27 @@ export function sizeForColumns(width: number, gap: number, count: number) {
  */
 export function masonry(
   entries: GalleryEntry[], width: number, size: number, gap: number, square: boolean,
-  keyOf: (entry: GalleryEntry) => string, previous?: Placement, atStart = true
+  keyOf: (entry: GalleryEntry) => string, previous?: Placement, atStart = true, maxHeight = 0
 ) {
   const count = Math.max(1, Math.min(entries.length, columnCount(width, size, gap)))
-  const columnWidth = Math.max(0, (width - gap * (count - 1)) / count)
-  const signature = `${count}:${columnWidth}:${gap}:${square}`
+  const rawColumnWidth = Math.max(0, (width - gap * (count - 1)) / count)
+  const cap = maxHeight > 0 ? Math.round(maxHeight) : 0
+  const columnWidth = square && cap > 0 ? Math.min(rawColumnWidth, cap) : rawColumnWidth
+  const signature = `${count}:${columnWidth}:${gap}:${square}:${cap}`
   const keys = entries.map(keyOf)
   // Paging extends an ordered run. A reorder (such as revisiting a post in
   // Recents) must move the tiles even when every key is still present.
   const offset = previous?.signature === signature ? keys.indexOf(previous.keys[0]) : -1
   const first = offset >= 0 && previous?.keys.every((key, i) => keys[offset + i] === key) ? offset : -1
-  const heightOf = (entry: GalleryEntry) => {
-    const { width, height } = entry.post.dimensions
-    return columnWidth * (!square && width > 0 && height > 0 ? height / width : 1)
+  const boxOf = (entry: GalleryEntry) => {
+    const { width: w, height: h } = entry.post.dimensions
+    const natural = columnWidth * (!square && w > 0 && h > 0 ? h / w : 1)
+    if (cap > 0 && natural > cap) {
+      return { width: columnWidth * (cap / natural), height: cap }
+    }
+    return { width: columnWidth, height: natural }
   }
+  const heightOf = (entry: GalleryEntry) => boxOf(entry).height
 
   const bottoms = Array.from({ length: count }, () => 0)
   const tops = Array.from({ length: count }, () => 0)
@@ -206,7 +213,9 @@ export function masonry(
   const columns = Array.from({ length: count }, () => [] as Tile[])
   const tiles = entries.map((entry, index): Tile => {
     const { column, y, height } = placed[index]
-    const tile = { ...entry, index, left: column * (columnWidth + gap), top: y + origin, y, width: columnWidth, height }
+    const tileWidth = boxOf(entry).width
+    const left = column * (columnWidth + gap) + (count > 1 ? (columnWidth - tileWidth) / 2 : 0)
+    const tile = { ...entry, index, left, top: y + origin, y, width: tileWidth, height }
     columns[column].push(tile)
     return tile
   })
