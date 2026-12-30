@@ -1218,6 +1218,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             alt="Searched image"
             class="sp-image-preview"
           >
+          <span class="sp-image-dims">{{ imageSearch.image.width }} × {{ imageSearch.image.height }}</span>
           <button
             type="button"
             class="button button-icon button-s glass sp-image-clear"
@@ -1230,8 +1231,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             </svg>
           </button>
         </div>
-        <div class="sp-image-meta">
-          <span v-if="imageSearch.image" class="sp-image-dims">{{ imageSearch.image.width }} × {{ imageSearch.image.height }}</span>
+        <div v-if="!imageSearch.image || (imageSearch.canExpandVisual && !imageSearch.busy)" class="sp-image-meta">
           <button
             v-if="!imageSearch.image"
             type="button"
@@ -1728,6 +1728,9 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
   flex: 1;
   width: 0;
 }
+.tag-input > input:first-child {
+  padding-inline-start: var(--inset-m);
+}
 
 .tag-input:has(> input:focus) {
   outline: 2px solid hsl(var(--primary-light));
@@ -1947,18 +1950,18 @@ html.reduce-motion .tag-input.is-stale {
 }
 .sp-image-tile {
   position: relative;
-  display: flex;
-  justify-content: center;
+  justify-self: center;
+  width: fit-content;
+  max-width: 100%;
   overflow: hidden;
   border-radius: var(--radius-s);
-  background: hsl(var(--compl-background) / 35%);
 }
 .sp-image-preview {
   display: block;
-  width: 100%;
-  height: auto;
+  max-width: 100%;
   max-height: 14rem;
-  object-fit: contain;
+  width: auto;
+  height: auto;
 }
 .sp-mobile .sp-image-preview {
   max-height: 8.5rem;
@@ -1972,17 +1975,27 @@ html.reduce-motion .tag-input.is-stale {
   width: 0.95rem;
   height: 0.95rem;
 }
+.sp-image-dims {
+  position: absolute;
+  inset-block-end: 0.4rem;
+  inset-inline-start: 0.4rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: hsl(var(--compl-background) / 76%);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--glass-edge);
+  color: hsl(var(--neutral-light));
+  font-size: var(--type-control-s);
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
 .sp-image-meta {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: var(--space-2);
-  padding-inline: 0.15rem;
-}
-.sp-image-dims {
-  font-size: var(--type-control-xs, 0.78rem);
-  color: hsl(var(--text-muted));
-  font-variant-numeric: tabular-nums;
 }
 .sp-image-footer {
   display: grid;
