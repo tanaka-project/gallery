@@ -1220,7 +1220,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
           >
           <button
             type="button"
-            class="sp-image-clear"
+            class="button button-icon button-s glass sp-image-clear"
             aria-label="Clear image search"
             data-tip="Clear image search"
             @click="closeReverseSearch"
@@ -1453,14 +1453,20 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
       </section>
 
     <div v-if="imageSearch.active" class="sp-image-footer">
-      <label class="sp-weak-toggle">
-        <input v-model="showWeakMatches" type="checkbox" class="sp-weak-input">
-        <span class="sp-weak-track" aria-hidden="true"><span class="sp-weak-thumb" /></span>
-        <span class="sp-weak-label">
-          Show weak matches<template v-if="weakMatchCount"> ({{ weakMatchCount }})</template>
+      <div class="sp-line">
+        <span :id="`${id}-weak`" class="sp-line-label">
+          Weak matches<template v-if="weakMatchCount"> ({{ weakMatchCount }})</template>
         </span>
-      </label>
-      <RouterLink class="button button-quiet button-xs" :to="settingsLink('content')" @click="emit('search')">Settings</RouterLink>
+        <StateSwitch
+          v-model="showWeakMatches"
+          :options="[{ value: false, label: 'Off' }, { value: true, label: 'On' }]"
+          :labelledby="`${id}-weak`"
+          size="s"
+        />
+      </div>
+      <RouterLink class="button button-quiet button-s sp-image-settings" :to="settingsLink('content')" @click="emit('search')">
+        <Icon name="page-preferences" /> Image search settings
+      </RouterLink>
     </div>
 
     <div v-else v-show="!mobile || tab === 'filters'" ref="foot" class="sp-filters">
@@ -1961,21 +1967,6 @@ html.reduce-motion .tag-input.is-stale {
   position: absolute;
   inset-block-start: 0.4rem;
   inset-inline-end: 0.4rem;
-  display: grid;
-  place-items: center;
-  width: 1.85rem;
-  height: 1.85rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: hsl(var(--compl-background) / 76%);
-  backdrop-filter: blur(8px);
-  box-shadow: var(--glass-edge);
-  color: hsl(var(--neutral-light));
-  cursor: pointer;
-}
-.sp-image-clear:hover {
-  background: hsl(var(--compl-background) / 92%);
 }
 .sp-image-clear svg {
   width: 0.95rem;
@@ -1994,58 +1985,13 @@ html.reduce-motion .tag-input.is-stale {
   font-variant-numeric: tabular-nums;
 }
 .sp-image-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
   gap: var(--space-2);
   padding-top: var(--space-2);
   border-top: 1px solid hsl(var(--neutral-light) / 10%);
 }
-.sp-weak-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--type-control-s);
-  color: hsl(var(--text-muted));
-  cursor: pointer;
-  user-select: none;
-}
-.sp-weak-input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
-}
-.sp-weak-track {
-  position: relative;
-  width: 2.1rem;
-  height: 1.2rem;
-  border-radius: 999px;
-  background: var(--fill-tonal);
-  transition: background var(--dur-snap);
-  flex: none;
-}
-.sp-weak-thumb {
-  position: absolute;
-  inset-block-start: 0.15rem;
-  inset-inline-start: 0.15rem;
-  width: 0.9rem;
-  height: 0.9rem;
-  border-radius: 50%;
-  background: hsl(var(--neutral-light) / 75%);
-  transition: transform var(--dur-snap), background var(--dur-snap);
-}
-.sp-weak-input:checked + .sp-weak-track {
-  background: hsl(var(--primary-dark));
-}
-.sp-weak-input:checked + .sp-weak-track .sp-weak-thumb {
-  transform: translateX(0.9rem);
-  background: hsl(var(--neutral-light));
-}
-.sp-weak-input:focus-visible + .sp-weak-track {
-  outline: 2px solid hsl(var(--primary-light));
-  outline-offset: 2px;
+.sp-image-settings {
+  justify-content: flex-start;
 }
 .sp-image-region {
   display: grid;
