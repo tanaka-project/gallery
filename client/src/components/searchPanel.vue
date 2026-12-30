@@ -18,7 +18,15 @@ import { apple, ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { isTagCategoryKnown, rememberTagCategory, tagCategories, tagCategoryKey, type TagCategoryKey } from '@/modules/tagCategories'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
-import { openReverseSearchPicker } from '@/modules/reverseSearch'
+import { postLink } from '@/modules/boards'
+import {
+  closeReverseSearch,
+  expandVisualSearch,
+  openReverseSearchPicker,
+  rerunReverseSearch,
+  reverseSearchState
+} from '@/modules/reverseSearch'
+import { settingsLink } from '@/modules/settingsNavigation'
 import clearIcon from '@/assets/search/clear.svg'
 import criteriaIcon from '@/assets/search/criteria.svg'
 import TagWiki from '@/components/tagWiki.vue'
@@ -208,6 +216,9 @@ function chooseScope(item: Scope) {
     criteria.value = criteria.value.filter((criterion) => ids.includes(criterion.id))
     if (!isSavedKind(item.kind) && !boardSorts(item.kind).some((option) => option.value === order.value)) order.value = ''
   })
+  if (reverseSearchState.value.active && !isSavedKind(item.kind)) {
+    void rerunReverseSearch(item.group === 'board' ? item.id : undefined)
+  }
 }
 
 function manageBoards() {
@@ -219,6 +230,8 @@ function manageBoards() {
 
 const input = ref('')
 const typingExclude = computed(() => input.value.trimStart().startsWith('-'))
+const imageSearch = computed(() => reverseSearchState.value)
+const unhydratedMatches = computed(() => imageSearch.value.boardMatches.filter((m) => !m.post))
 const historyOpen = ref(false)
 const active = ref(-1)
 const tab = ref<'tags' | 'filters'>('tags')
@@ -499,6 +512,7 @@ async function morph(update: () => void) {
 
 /** Adds a tag; the same name replaces its other polarity in place. */
 function addTag(text: string, exclude = typingExclude.value) {
+  if (reverseSearchState.value.active) closeReverseSearch()
   const term = canonicalTag(text, exclude || text.trim().startsWith('-'))
   if (!term) return
   const name = tagName(term)
@@ -702,6 +716,7 @@ async function go(location: RouteLocationRaw, toResults = false, quiet = false) 
 
 /** Runs the search, with any typed text added first. Run `quiet`, it keeps the sheet or popout open. */
 function run(toResults = false, quiet = false) {
+  if (reverseSearchState.value.active) closeReverseSearch()
   if (input.value.trim()) {
     const typed = input.value
     input.value = ''
@@ -1189,8 +1204,45 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </Teleport>
       </div>
 
+      <div v-if="imageSearch.active && mode !== 'history'" class="sp-image-card">
+        <div class="sp-image-head">
+          <img
+            v-if="imageSearch.image"
+            :src="imageSearch.image.previewUrl"
+            :alt="imageSearch.image.name"
+            class="sp-image-thumb"
+          >
+          <div class="sp-image-info">
+            <strong class="sp-image-name">{{ imageSearch.image?.name ?? 'Image search' }}</strong>
+            <span v-if="imageSearch.image" class="sp-image-dims">{{ imageSearch.image.width }} × {{ imageSearch.image.height }}</span>
+          </div>
+          <button
+            type="button"
+            class="button button-quiet button-icon"
+            :class="mobile ? 'button-m' : 'button-s'"
+            aria-label="Clear image search"
+            data-tip="Clear image search"
+            @click="closeReverseSearch"
+          ><img :src="clearIcon" alt=""></button>
+        </div>
+        <div class="sp-image-actions">
+          <button
+            type="button"
+            class="button button-quiet button-xs"
+            @click="openReverseSearchPicker(scope.group === 'board' ? scope.id : undefined)"
+          >Another image</button>
+          <button
+            v-if="imageSearch.canExpandVisual && !imageSearch.busy"
+            type="button"
+            class="button button-tonal button-xs"
+            @click="expandVisualSearch"
+          >Search visually</button>
+          <RouterLink class="button button-quiet button-xs" :to="settingsLink('content')" @click="emit('search')">Settings</RouterLink>
+        </div>
+      </div>
+
       <p :id="`${id}-term-keys`" class="visually-hidden">Delete removes the tag. Enter edits it.</p>
-      <ul v-if="terms.length && mode !== 'history'" ref="termList" class="sp-terms" aria-label="Search tags">
+      <ul v-if="terms.length && mode !== 'history' && !imageSearch.active" ref="termList" class="sp-terms" aria-label="Search tags">
         <li
           v-for="(term, index) in terms"
           :key="tagName(term)"
@@ -1238,7 +1290,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </li>
       </ul>
 
-      <div v-if="terms.length && mode !== 'history'" class="sp-divider">
+      <div v-if="terms.length && mode !== 'history' && !imageSearch.active" class="sp-divider">
         <button v-if="terms.length > 1" type="button" class="button button-quiet button-xs" @click="clearTerms">Clear all</button>
       </div>
 
@@ -1272,8 +1324,48 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </div>
       </div>
 
-      <section v-if="!preview?.hideRegion" v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="heading" :style="preview ? undefined : 'view-transition-name: sp-list'">
-        <div ref="list" class="sp-scroll" :class="{ 'sp-scroll-below': fieldBelow }">
+      <section v-if="!preview?.hideRegion" v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="imageSearch.active && mode === 'results' ? 'Image search engines' : heading" :style="preview ? undefined : 'view-transition-name: sp-list'">
+        <div v-if="imageSearch.active && mode === 'results'" ref="list" class="sp-scroll sp-image-region">
+          <p v-if="imageSearch.error" class="sp-image-error">{{ imageSearch.error }}</p>
+          <template v-if="imageSearch.engines.length">
+            <p class="sp-heading tag-category-title">Engines</p>
+            <ul class="sp-image-engines">
+              <li v-for="engine in imageSearch.engines" :key="engine.id" class="sp-image-engine" :class="`is-${engine.state}`">
+                <span class="sp-image-engine-name">{{ engine.label }}</span>
+                <span class="sp-image-engine-note">{{ engine.state === 'pending' ? 'Searching…' : (engine.note || 'Done') }}</span>
+              </li>
+            </ul>
+          </template>
+          <template v-if="unhydratedMatches.length">
+            <p class="sp-heading tag-category-title">Board links</p>
+            <ul class="sp-rows">
+              <li v-for="match in unhydratedMatches" :key="`${match.board}:${match.postId}`">
+                <RouterLink class="list-row sp-row" :to="postLink(match.board, match.postId)" @click="emit('search')">
+                  <span class="sp-name">{{ boardLabel(match.board) }} #{{ match.postId }}</span>
+                  <span class="sp-count">{{ match.similarity }}%</span>
+                </RouterLink>
+              </li>
+            </ul>
+          </template>
+          <template v-if="imageSearch.externalMatches.length">
+            <p class="sp-heading tag-category-title">Other sources</p>
+            <ul class="sp-rows">
+              <li v-for="(item, idx) in imageSearch.externalMatches" :key="`${item.url}-${idx}`">
+                <a class="list-row sp-row" :href="item.url" target="_blank" rel="noopener noreferrer">
+                  <span class="sp-name">{{ item.sourceName }}<template v-if="item.author"> · {{ item.author }}</template></span>
+                  <span class="sp-count">{{ item.similarity }}%</span>
+                </a>
+              </li>
+            </ul>
+          </template>
+          <p v-if="!imageSearch.busy" class="sp-image-manual">
+            Try manually:
+            <a href="https://saucenao.com/" target="_blank" rel="noopener noreferrer">SauceNAO</a> ·
+            <a href="https://iqdb.org/" target="_blank" rel="noopener noreferrer">IQDB</a> ·
+            <a href="https://ascii2d.net/" target="_blank" rel="noopener noreferrer">Ascii2D</a>
+          </p>
+        </div>
+        <div v-else ref="list" class="sp-scroll" :class="{ 'sp-scroll-below': fieldBelow }">
           <p v-if="entries.length" class="sp-heading tag-category-title" aria-hidden="true">{{ heading }}</p>
           <ul :id="`${id}-list`" class="sp-rows" role="listbox" :aria-label="heading">
             <template v-for="entry in entries" :key="entry.key">
@@ -1819,6 +1911,93 @@ html.reduce-motion .tag-input.is-stale {
 .sp-term.is-excluded .sp-term-name {
   color: hsl(var(--text-muted));
   text-decoration: line-through 1.5px hsl(var(--link));
+}
+
+.sp-image-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-m);
+  background: var(--fill-tonal);
+}
+.sp-image-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.sp-image-thumb {
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: calc(var(--radius-m) - var(--space-2));
+  flex: none;
+  background: hsl(var(--surface-base));
+}
+.sp-image-info {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.sp-image-name {
+  font-size: var(--type-control-s);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-image-dims {
+  font-size: var(--type-control-xs, 0.78rem);
+  color: hsl(var(--text-muted));
+}
+.sp-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.sp-image-region {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+.sp-image-error {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--fill-tint);
+  color: hsl(var(--link));
+  font-size: var(--type-control-s);
+}
+.sp-image-engines {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sp-image-engine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0.25rem var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--fill-tonal);
+  font-size: var(--type-control-s);
+}
+.sp-image-engine.is-error {
+  background: var(--fill-tint);
+  color: hsl(var(--link));
+}
+.sp-image-engine-note {
+  font-size: var(--type-control-xs, 0.78rem);
+  color: hsl(var(--text-muted));
+  text-align: right;
+}
+.sp-image-engine.is-error .sp-image-engine-note { color: inherit; }
+.sp-image-manual {
+  margin: var(--space-1) 0 0;
+  font-size: var(--type-control-xs, 0.78rem);
+  color: hsl(var(--text-muted));
 }
 
 /* A thin line between what is chosen and what can be added, Clear all in it. */

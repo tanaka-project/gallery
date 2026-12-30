@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, watch } from 'vue'
-import { boards, resolveBoard, type Board } from '@/modules/boards'
+import { boards, resolveBoard, tagPostBoard, type Board } from '@/modules/boards'
 import { prepareSearchImage, type PreparedSearchImage } from '@/modules/imagePrep'
 import { offlineStatus } from '@/modules/offlineStatus'
 import type { Post } from '@/modules/safebooru'
@@ -74,7 +74,6 @@ export async function removeSauceNAOKey() {
   if (!auth.user) return
   await tanakaRequest('/profile/services/saucenao', 'DELETE', undefined, auth.csrfToken)
   saucenaoCipher.value = undefined
-  if (imageSearchMode.value === 'saucenao') imageSearchMode.value = 'danbooru'
 }
 
 export function clearServiceSecrets() {
@@ -109,7 +108,7 @@ export interface ExternalMatch {
 }
 
 export interface ReverseSearchState {
-  open: boolean
+  active: boolean
   busy: boolean
   scopeBoard?: string
   image?: PreparedSearchImage
@@ -122,7 +121,7 @@ export interface ReverseSearchState {
 }
 
 export const reverseSearchState = shallowRef<ReverseSearchState>({
-  open: false,
+  active: false,
   busy: false,
   engines: [],
   boardMatches: [],
@@ -130,15 +129,27 @@ export const reverseSearchState = shallowRef<ReverseSearchState>({
   canExpandVisual: false
 })
 
+export const reverseSearchActive = computed(() => reverseSearchState.value.active)
+
 let activeController: AbortController | undefined
 let lastFile: Blob | undefined
+let pickerHandler: ((scopeBoard?: string) => void) | undefined
+let navigateHandler: ((scopeBoard?: string) => void) | undefined
 
-function patchState(patch: Partial<ReverseSearchState>) {
-  reverseSearchState.value = { ...reverseSearchState.value, ...patch }
+export function registerReverseSearchHandlers(handlers: {
+  pick: (scopeBoard?: string) => void
+  navigate: (scopeBoard?: string) => void
+}) {
+  pickerHandler = handlers.pick
+  navigateHandler = handlers.navigate
 }
 
 export function openReverseSearchPicker(scopeBoard?: string) {
-  patchState({ open: true, scopeBoard, error: undefined })
+  pickerHandler?.(scopeBoard)
+}
+
+function patchState(patch: Partial<ReverseSearchState>) {
+  reverseSearchState.value = { ...reverseSearchState.value, ...patch }
 }
 
 export function closeReverseSearch() {
@@ -148,13 +159,17 @@ export function closeReverseSearch() {
   if (preview) URL.revokeObjectURL(preview)
   lastFile = undefined
   reverseSearchState.value = {
-    open: false,
+    active: false,
     busy: false,
     engines: [],
     boardMatches: [],
     externalMatches: [],
     canExpandVisual: false
   }
+}
+
+export function reverseMatchFor(board: string, postId: number): BoardMatch | undefined {
+  return reverseSearchState.value.boardMatches.find((m) => m.board === board && m.postId === postId)
 }
 
 interface DanbooruIqdbEntry {
@@ -260,7 +275,7 @@ async function hydrateBoardMatches(matches: BoardMatch[], signal: AbortSignal): 
     try {
       const posts = await board.posts([`id:${ids.join(',')}`], ids.length)
       if (signal.aborted) return
-      for (const post of posts) hydrated.set(`${boardKey}:${post.id}`, post)
+      for (const post of posts) hydrated.set(`${boardKey}:${post.id}`, tagPostBoard(post, boardKey))
     } catch {
       // Keep unhydrated link if board read fails.
     }
@@ -272,8 +287,10 @@ async function hydrateBoardMatches(matches: BoardMatch[], signal: AbortSignal): 
 }
 
 export async function runReverseSearch(file: Blob, options: { scopeBoard?: string; forceVisual?: boolean } = {}) {
+  navigateHandler?.(options.scopeBoard)
+
   if (!offlineStatus.online) {
-    patchState({ open: true, busy: false, error: 'Image search needs an internet connection.' })
+    patchState({ active: true, busy: false, error: 'Image search needs an internet connection.' })
     return
   }
 
@@ -287,7 +304,7 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
 
   const scopeBoard = options.scopeBoard
   patchState({
-    open: true,
+    active: true,
     busy: true,
     scopeBoard,
     image: undefined,
@@ -352,7 +369,13 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
         const posts = await board.posts([`md5:${prepared.md5}`], 1)
         if (controller.signal.aborted) return
         if (posts[0]) {
-          found.push({ board: board.key, postId: posts[0].id, similarity: 100, via: 'Exact hash', post: posts[0] })
+          found.push({
+            board: board.key,
+            postId: posts[0].id,
+            similarity: 100,
+            via: 'Exact hash',
+            post: tagPostBoard(posts[0], board.key)
+          })
         }
       } catch {
         // Ignore individual board errors during hash sweep.
@@ -448,7 +471,11 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
   patchState({ busy: false })
 }
 
-export async function expandVisualSearch() {
+export async function rerunReverseSearch(scopeBoard?: string, forceVisual = false) {
   if (!lastFile) return
-  await runReverseSearch(lastFile, { scopeBoard: reverseSearchState.value.scopeBoard, forceVisual: true })
+  await runReverseSearch(lastFile, { scopeBoard, forceVisual })
+}
+
+export async function expandVisualSearch() {
+  await rerunReverseSearch(reverseSearchState.value.scopeBoard, true)
 }

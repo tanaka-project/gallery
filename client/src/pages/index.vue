@@ -18,7 +18,8 @@ import { computed, defineAsyncComponent, inject, nextTick, onDeactivated, ref, s
 import { useEventListener, useLocalStorage, useOnline } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
-import { accountHint, boardRetryDelays, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
+import { accountHint, boardLabel, boardRetryDelays, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
+import { reverseMatchFor, reverseSearchState, type BoardMatch } from '@/modules/reverseSearch'
 import { requestUnlock } from '@/modules/vault'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordSearch, returningToResults, savedSearch, sealSearch } from '@/modules/activity'
@@ -55,6 +56,19 @@ const { size: previewSize, square: cropped, gap } = useGalleryLayout()
 
 const board = computed(() => resolveBoard(route.query.board))
 const boardName = computed(() => board.value?.label ?? 'Board')
+const isImageSearch = computed(() => reverseSearchState.value.active)
+const displayedEntries = computed<GalleryEntry[]>(() => {
+  if (!isImageSearch.value) return entries.value
+  return reverseSearchState.value.boardMatches
+    .filter((match): match is BoardMatch & { post: Post } => Boolean(match.post))
+    .map((match) => ({ post: match.post, page: 1 }))
+})
+function imageMatchBadge(post: Post) {
+  const source = postBoard(post) ?? board.value?.key ?? ''
+  const match = reverseMatchFor(source, post.id)
+  if (!match) return ''
+  return `${match.similarity}% · ${boardLabel(match.board)}`
+}
 const resolving = ref(false)
 // A board outside the user's list (from a shared link) is detected once.
 watch(() => route.query.board, async (key) => {
@@ -508,34 +522,48 @@ onDeactivated(sealSearch)
       </p>
       <button v-if="canLoadEarlier" type="button" class="earlier-button button button-m" :disabled="Boolean(loading)" @click="load('earlier')">Load earlier results</button>
       <PostList
-        v-if="entries.length"
+        v-if="displayedEntries.length"
         ref="postList"
         :edge-to-edge="mobile"
-        :margin-bookmarks="chapterGrid && showBookmarks"
+        :margin-bookmarks="!isImageSearch && chapterGrid && showBookmarks"
         v-model:size="previewSize"
         v-model:square="cropped"
-        :entries="entries"
+        :entries="displayedEntries"
         :board="board?.key ?? ''"
         :gap="gap"
-        :restore="restore"
-        :start="!canLoadEarlier"
-        :complete="ended"
-        paged
+        :restore="isImageSearch ? undefined : restore"
+        :start="isImageSearch || !canLoadEarlier"
+        :complete="isImageSearch || ended"
+        :paged="!isImageSearch"
         @position="savePosition"
         @restored="restore = undefined"
         @more="load('more', 0, true)"
         @earlier="load('earlier')"
       >
-        <template v-if="mountChapters" #markers="grid">
+        <template v-if="isImageSearch" #overlay="{ entry }">
+          <span v-if="imageMatchBadge(entry.post)" class="rs-match-badge glass-rim">{{ imageMatchBadge(entry.post) }}</span>
+        </template>
+        <template v-if="mountChapters && !isImageSearch" #markers="grid">
           <Chapters v-bind="grid" :key="signature" :query="signature" :terms="tags" :board="board?.key ?? ''"
             :restore-mark="seekArchive" :order="searchOrder(tags)" :hidden="uiState.isOpen"
             :bounds="archiveRange"
             :seek="cursorMode && online ? seekArchive : undefined" :complete="ended && !canLoadEarlier" :busy="seeking" />
         </template>
       </PostList>
+      <LoaderStatus
+        v-if="isImageSearch && reverseSearchState.busy"
+        class="gallery-feedback"
+        :class="{ 'gallery-feedback-initial': !displayedEntries.length }"
+        message="Searching by image…"
+      />
+      <div v-else-if="isImageSearch && !displayedEntries.length" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
+        <Icon name="page-posts" thickness="1.5" />
+        <h2>No board matches found.</h2>
+        <p v-if="reverseSearchState.externalMatches.length">Check Other sources in the search panel.</p>
+      </div>
       <!-- A network failure keeps this same loader and toggles its failed state. -->
       <LoaderStatus
-        v-if="loading || (error && errorNetwork && !entries.length)"
+        v-else-if="!isImageSearch && (loading || (error && errorNetwork && !entries.length))"
         class="gallery-feedback"
         :class="{ 'gallery-feedback-initial': !entries.length }"
         :failed="!loading"
@@ -543,34 +571,34 @@ onDeactivated(sealSearch)
       >
         <button v-if="!loading && board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
       </LoaderStatus>
-      <Oops v-else-if="error && !entries.length" class="gallery-feedback gallery-feedback-initial" :message="error" role="alert">
+      <Oops v-else-if="!isImageSearch && error && !entries.length" class="gallery-feedback gallery-feedback-initial" :message="error" role="alert">
         <button v-if="board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
         <button v-if="errorAction === 'unlock'" type="button" class="button button-primary" @click="unlockAndRetry">Unlock board accounts</button>
         <RouterLink v-else-if="errorAction === 'connect'" class="button button-primary" :to="{ name: 'profile/preference', hash: '#boards' }">Connect an account</RouterLink>
       </Oops>
-      <div v-else-if="error" class="gallery-feedback" role="alert">
+      <div v-else-if="!isImageSearch && error" class="gallery-feedback" role="alert">
         <p>{{ error }}</p>
         <button v-if="board" type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
         <button v-if="errorAction === 'unlock'" type="button" class="button button-primary" @click="unlockAndRetry">Unlock board accounts</button>
         <RouterLink v-else-if="errorAction === 'connect'" class="button button-primary" :to="{ name: 'profile/preference', hash: '#boards' }">Connect an account</RouterLink>
       </div>
-      <p v-else-if="resolving" class="gallery-feedback gallery-feedback-initial" role="status">
+      <p v-else-if="!isImageSearch && resolving" class="gallery-feedback gallery-feedback-initial" role="status">
         <Loader /> Connecting to the board…
       </p>
-      <div v-else-if="!board && !boards.length" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
+      <div v-else-if="!isImageSearch && !board && !boards.length" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
         <Icon name="page-posts" thickness="1.5" />
         <h2>Where should Tanaka look?</h2>
         <RouterLink class="button button-primary" :to="{ name: 'profile/preference', hash: '#boards' }">Add a board</RouterLink>
       </div>
-      <div v-else-if="!entries.length" class="gallery-feedback empty-state" role="status">
+      <div v-else-if="!isImageSearch && !entries.length" class="gallery-feedback empty-state" role="status">
         <Icon name="page-posts" thickness="1.5" />
         <h2>Tanaka couldn’t find anything.</h2>
         <p v-if="tags.length > 1">Maybe one fewer tag?</p>
       </div>
-      <div v-else-if="!ended" class="gallery-feedback">
+      <div v-else-if="!isImageSearch && !ended" class="gallery-feedback">
         <button ref="loadMoreButton" type="button" class="button" @click="load('more')">Load more</button>
       </div>
-      <div v-else class="gallery-feedback gallery-end">
+      <div v-else-if="!isImageSearch" class="gallery-feedback gallery-end">
         <svg class="continued" viewBox="0 0 482 112" role="img" aria-label="End of results"
           fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 58 16 44 31 30 55 4 57 4 57 31 Q161 32 236 31.5 L390 31 Q392 60 390 85 L322 86 177 85.5 57 86 57 109 40 95Z" />
@@ -604,6 +632,16 @@ onDeactivated(sealSearch)
 </template>
 
 <style scoped>
+.rs-match-badge {
+  position: absolute;
+  inset-block-end: var(--space-2);
+  inset-inline-start: var(--space-2);
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: var(--type-control-xs, 0.78rem);
+  font-weight: 700;
+  pointer-events: none;
+}
 .earlier-button {
   position: absolute;
   z-index: 1;

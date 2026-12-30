@@ -463,6 +463,11 @@ export function postBoard(post: Post) {
   return postBoards.get(post)
 }
 
+export function tagPostBoard(post: Post, board: string) {
+  postBoards.set(post, board)
+  return post
+}
+
 function uniquePost(current: Post, seen: Post[]) {
   return !current.md5 || ZenBridge.builtInComparers.posts(current, seen)
 }

@@ -117,7 +117,7 @@ declare module 'vue' {
     RelationNode: typeof import('./src/components/relationNode.vue')['default']
     RelationRow: typeof import('./src/components/relationRow.vue')['default']
     ReorderHandle: typeof import('./src/components/reorderHandle.vue')['default']
-    ReverseSearchDialog: typeof import('./src/components/reverseSearchDialog.vue')['default']
+    ReverseSearchDrop: typeof import('./src/components/reverseSearchDrop.vue')['default']
     SearchPanel: typeof import('./src/components/searchPanel.vue')['default']
     SettingLink: typeof import('./src/components/settingLink.vue')['default']
     SettingRow: typeof import('./src/components/settingRow.vue')['default']

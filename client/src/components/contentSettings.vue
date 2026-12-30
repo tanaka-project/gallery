@@ -109,6 +109,7 @@ async function deleteSauceNAOKey() {
         />
       </SettingRow>
       <SettingRow
+        v-if="imageSearchMode === 'saucenao'"
         name="saucenao-key"
         label="SauceNAO API key"
         :help="auth.user
