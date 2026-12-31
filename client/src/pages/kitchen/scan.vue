@@ -48,13 +48,13 @@ const waveWidth = ref(65)
 const refraction = ref(150)
 const edges = ref(100)
 const dotContrast = ref(125)
-const waterDamping = ref(93.5)
-const waterSpeed = ref(46)
-const waterForce = ref(100)
-const waterBrush = ref(100)
-const waterRefract = ref(100)
-const waterViscosity = ref(35)
-const waterDots = ref(55)
+const waterDamping = ref(98)
+const waterSpeed = ref(25)
+const waterForce = ref(115)
+const waterBrush = ref(140)
+const waterRefract = ref(140)
+const waterViscosity = ref(100)
+const waterDots = ref(85)
 const large = ref(false)
 const copied = ref(false)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
@@ -68,13 +68,13 @@ function resetParams() {
   refraction.value = 150
   edges.value = 100
   dotContrast.value = 125
-  waterDamping.value = 93.5
-  waterSpeed.value = 46
-  waterForce.value = 100
-  waterBrush.value = 100
-  waterRefract.value = 100
-  waterViscosity.value = 35
-  waterDots.value = 55
+  waterDamping.value = 98
+  waterSpeed.value = 25
+  waterForce.value = 115
+  waterBrush.value = 140
+  waterRefract.value = 140
+  waterViscosity.value = 100
+  waterDots.value = 85
 }
 
 async function copyParams() {

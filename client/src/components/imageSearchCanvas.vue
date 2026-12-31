@@ -33,13 +33,13 @@ const props = withDefaults(defineProps<{
   refraction: 1.5,
   edges: 1,
   dotContrast: 1.25,
-  waterDamping: 0.935,
-  waterSpeed: 0.46,
-  waterForce: 1,
-  waterBrush: 1,
-  waterRefract: 1,
-  waterViscosity: 0.35,
-  waterDots: 0.55
+  waterDamping: 0.98,
+  waterSpeed: 0.25,
+  waterForce: 1.15,
+  waterBrush: 1.4,
+  waterRefract: 1.4,
+  waterViscosity: 1,
+  waterDots: 0.85
 })
 
 const canvasEl = ref<HTMLCanvasElement>()
