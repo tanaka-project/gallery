@@ -1178,13 +1178,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               :data-tip="imageSearch.active ? 'Choose another image' : 'Search by image (file, paste, or URL)'"
               :aria-pressed="imageSearch.active"
               @click="openReverseSearchPicker(scope.group === 'board' ? scope.id : undefined)"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="5" width="18" height="14" rx="3" />
-                <circle cx="9" cy="10.5" r="1.5" />
-                <path d="m21 15.5-4.5-4.5L7 19" />
-              </svg>
-            </button>
+            ><Icon name="mode-image-search" thickness="1.8" /></button>
             <input
               ref="field"
               v-model="input"
