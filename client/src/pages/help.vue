@@ -173,33 +173,12 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
           <div class="help-block">
             <h3>Search by image</h3>
             <p>
-              Found a mystery screenshot? Drop it right onto Tanaka — matches appear in the gallery just like any other
-              search, with similarity badges on each post.
+              Paste an image or image URL anywhere, drop one onto the page, or click the image button in the search bar.
+              Tanaka checks exact file hashes across your boards first, then Danbooru IQDB (with a connected account)
+              and SauceNAO if you’ve added your own API key in the Vault.
             </p>
-            <div class="card help-list">
-              <p>
-                <strong>Four ways to start:</strong> paste an image or direct image URL anywhere on the page, drag a
-                file or an image from another tab, paste an image URL straight into the search field, or click the image
-                button inside it.
-              </p>
-              <p>
-                <strong>Exact hash first:</strong> Tanaka always checks MD5 hashes across your enabled boards first —
-                it’s instant, free, and works even without signing in.
-              </p>
-              <p>
-                <strong>Visual search (IQDB &amp; SauceNAO):</strong> On Danbooru2 boards with a connected account
-                (key permission <code>iqdb_queries:create</code>), Tanaka runs visual IQDB search directly from your
-                browser. Add your own SauceNAO API key (encrypted in your Vault) to search SauceNAO too and list
-                external sources like Pixiv in the sidebar.
-              </p>
-              <p>
-                <strong>Switch boards or jump straight in:</strong> Changing the board scope re-runs the same image on
-                that board. Turn on <strong>Open clear match automatically</strong> if you want unmistakable single hits
-                to open straight in the viewer.
-              </p>
-            </div>
             <p class="help-link-row">
-              Choose engines, add a SauceNAO key, or toggle auto-open in
+              Choose engines or auto-open clear matches in
               <RouterLink :to="settingsLink('content')">Preferences → Search &amp; filters</RouterLink>.
             </p>
           </div>
