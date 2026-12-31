@@ -319,7 +319,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="scan-slider">
           <span>Water viscosity ({{ waterViscosity }}%)</span>
-          <RangeSlider v-model="waterViscosity" :min="0" :max="85" :step="5" />
+          <RangeSlider v-model="waterViscosity" :min="0" :max="100" :step="5" />
         </div>
         <div class="scan-slider">
           <span>Water screentone ({{ waterDots }}%)</span>

@@ -92,6 +92,7 @@ let lastPointerTime = 0
 let wavePrev = new Float32Array(SIM_LEN)
 let waveCurr = new Float32Array(SIM_LEN)
 let waveNext = new Float32Array(SIM_LEN)
+let waveTmp = new Float32Array(SIM_LEN)
 const wavePixels = new Uint8Array(SIM_VIS_LEN * 4)
 let waveEnergy = 0
 let waveDirty = false
@@ -536,9 +537,7 @@ function stepWaveSim() {
   // as true screen-space circles on any portrait, landscape, or clipped image.
   const c2 = Math.max(0.08, Math.min(0.49, props.waterSpeed))
   const damping = Math.max(0.8, Math.min(0.99, props.waterDamping))
-  // Viscosity smooths velocity across neighbors, melting sharp choppy interference
-  // into broad syrupy swells without killing overall wave travel.
-  const visc = Math.max(0, Math.min(0.85, props.waterViscosity))
+  const visc = Math.max(0, Math.min(1, props.waterViscosity))
   const cx = c2 * simScaleX * simScaleX
   const cy = c2 * simScaleY * simScaleY
   let maxAbs = 0
@@ -551,21 +550,40 @@ function stepWaveSim() {
       const c = waveCurr[idx]
       const lap = cx * (waveCurr[idx - 1] + waveCurr[idx + 1] - 2 * c) +
         cy * (waveCurr[rowUp + x] + waveCurr[rowDn + x] - 2 * c)
-      let vel = c - wavePrev[idx]
-      if (visc > 0.001) {
-        const vL = waveCurr[idx - 1] - wavePrev[idx - 1]
-        const vR = waveCurr[idx + 1] - wavePrev[idx + 1]
-        const vU = waveCurr[rowUp + x] - wavePrev[rowUp + x]
-        const vD = waveCurr[rowDn + x] - wavePrev[rowDn + x]
-        vel += visc * ((vL + vR + vU + vD) * 0.25 - vel)
-      }
-      let val = (c + vel + lap) * damping * simSpongeMap[idx]
+      let val = (2 * c - wavePrev[idx] + lap) * damping * simSpongeMap[idx]
       if (val > 1.1) val = 1.1
       else if (val < -1.1) val = -1.1
       waveNext[idx] = val
-      const a = Math.abs(val)
-      if (a > maxAbs) maxAbs = a
     }
+  }
+
+  // Unconditionally stable viscosity filter: strictly convex 5-point kernel
+  // (k <= 0.5 guarantees all eigenvalues stay in [0, 1] -> zero checkerboard artifacts).
+  if (visc > 0.001) {
+    const passes = visc > 0.5 ? 2 : 1
+    const k = visc > 0.5 ? visc * 0.5 : visc
+    const centerW = 1 - k
+    const sideW = k * 0.25
+    for (let p = 0; p < passes; p++) {
+      for (let y = 1; y < N - 1; y++) {
+        const row = y * N
+        const rowUp = (y - 1) * N
+        const rowDn = (y + 1) * N
+        for (let x = 1; x < N - 1; x++) {
+          const idx = row + x
+          waveTmp[idx] = waveNext[idx] * centerW +
+            (waveNext[idx - 1] + waveNext[idx + 1] + waveNext[rowUp + x] + waveNext[rowDn + x]) * sideW
+        }
+      }
+      const swap = waveNext
+      waveNext = waveTmp
+      waveTmp = swap
+    }
+  }
+
+  for (let i = 0; i < SIM_LEN; i++) {
+    const a = Math.abs(waveNext[i])
+    if (a > maxAbs) maxAbs = a
   }
   const tmp = wavePrev
   wavePrev = waveCurr
