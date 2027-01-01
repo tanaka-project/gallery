@@ -19,7 +19,7 @@ import { useEventListener, useLocalStorage, useOnline } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { announce, runShortcut, useShortcuts } from '@/modules/shortcuts'
 import { accountHint, boardLabel, boardRetryDelays, boards, ensureBoard, everywhereFailures, everywhereId, needsSignInToRead, postBoard, postLink, resolveBoard, validBoardKey } from '@/modules/boards'
-import { closeReverseSearch, reverseMatchFor, reverseSearchState, visibleBoardMatches, visibleExternalMatches, weakMatchCount, type BoardMatch } from '@/modules/reverseSearch'
+import { closeReverseSearch, imageSearchMode, reverseMatchFor, reverseSearchState, visibleBoardMatches, visibleExternalMatches, weakMatchCount, type BoardMatch } from '@/modules/reverseSearch'
 import { requestUnlock } from '@/modules/vault'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordSearch, returningToResults, savedSearch, sealSearch } from '@/modules/activity'
@@ -57,6 +57,11 @@ const { size: previewSize, square: cropped, gap } = useGalleryLayout()
 const board = computed(() => resolveBoard(route.query.board))
 const boardName = computed(() => board.value?.label ?? 'Board')
 const isImageSearch = computed(() => reverseSearchState.value.active)
+const hashOnlyRun = computed(() => {
+  const engines = reverseSearchState.value.engines
+  if (!engines.length || reverseSearchState.value.error) return false
+  return !engines.some((engine) => engine.id !== 'md5' && engine.state === 'done')
+})
 const displayedEntries = computed<GalleryEntry[]>(() => {
   if (!isImageSearch.value) return entries.value
   return visibleBoardMatches.value
@@ -564,6 +569,27 @@ onDeactivated(sealSearch)
         <h2>No strong board matches found.</h2>
         <p v-if="visibleExternalMatches.length">Check Other sources in the search panel.</p>
         <p v-else-if="weakMatchCount">Turn on Show weak matches in the search panel to inspect {{ weakMatchCount }} lower-similarity results.</p>
+        <template v-else-if="hashOnlyRun">
+          <p v-if="!auth.isLoggedIn">
+            Only exact file hashes were checked. Sign in and connect a Danbooru account or add a SauceNAO key for visual search.
+          </p>
+          <p v-else-if="imageSearchMode === 'hash'">
+            Image search is set to exact hash only. Enable Danbooru IQDB or SauceNAO for visual search.
+          </p>
+          <p v-else>
+            Only exact file hashes were checked. Connect a Danbooru account for IQDB visual search or add a SauceNAO key in Search &amp; filters.
+          </p>
+          <div class="empty-actions">
+            <RouterLink v-if="!auth.isLoggedIn" class="button button-tonal button-m" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
+            <template v-else-if="imageSearchMode === 'hash'">
+              <RouterLink class="button button-tonal button-m" :to="settingsLink('content')">Search &amp; filters</RouterLink>
+            </template>
+            <template v-else>
+              <RouterLink class="button button-tonal button-m" :to="settingsLink('boards')">Board connections</RouterLink>
+              <RouterLink class="button button-quiet button-m" :to="settingsLink('content')">Search &amp; filters</RouterLink>
+            </template>
+          </div>
+        </template>
       </div>
       <!-- A network failure keeps this same loader and toggles its failed state. -->
       <LoaderStatus
@@ -701,7 +727,14 @@ onDeactivated(sealSearch)
   width: min(100%, 16rem);
   color: hsl(var(--line));
 }
-.gallery-feedback p { margin: 0; }
+.gallery-feedback p { margin: 0; max-width: 30rem; }
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
 p.gallery-feedback { display: flex; justify-content: center; align-items: center; gap: var(--space-2); }
 .gallery-feedback-initial { min-height: 50svh; align-content: center; }
 .gallery-feedback .loader { --loader-size: 1.75rem; color: hsl(var(--primary-light)); }
