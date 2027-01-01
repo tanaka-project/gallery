@@ -68,11 +68,9 @@ const displayedEntries = computed<GalleryEntry[]>(() => {
     .filter((match): match is BoardMatch & { post: Post } => Boolean(match.post))
     .map((match) => ({ post: match.post, page: 1 }))
 })
-function imageMatchBadge(post: Post) {
+function imageMatchSimilarity(post: Post) {
   const source = postBoard(post) ?? board.value?.key ?? ''
-  const match = reverseMatchFor(source, post.id)
-  if (!match) return ''
-  return `${match.similarity}% · ${boardLabel(match.board)}`
+  return reverseMatchFor(source, post.id)?.similarity
 }
 const resolving = ref(false)
 // A board outside the user's list (from a shared link) is detected once.
@@ -543,14 +541,12 @@ onDeactivated(sealSearch)
         :start="isImageSearch || !canLoadEarlier"
         :complete="isImageSearch || ended"
         :paged="!isImageSearch"
+        :match-for="isImageSearch ? imageMatchSimilarity : undefined"
         @position="savePosition"
         @restored="restore = undefined"
         @more="load('more', 0, true)"
         @earlier="load('earlier')"
       >
-        <template v-if="isImageSearch" #overlay="{ entry }">
-          <span v-if="imageMatchBadge(entry.post)" class="rs-match-badge">{{ imageMatchBadge(entry.post) }}</span>
-        </template>
         <template v-if="mountChapters && !isImageSearch" #markers="grid">
           <Chapters v-bind="grid" :key="signature" :query="signature" :terms="tags" :board="board?.key ?? ''"
             :restore-mark="seekArchive" :order="searchOrder(tags)" :hidden="uiState.isOpen"
@@ -662,21 +658,6 @@ onDeactivated(sealSearch)
 </template>
 
 <style scoped>
-.rs-match-badge {
-  position: absolute;
-  inset-block-end: 0.4rem;
-  inset-inline-end: 0.4rem;
-  padding: 0.12rem 0.5rem;
-  border-radius: 999px;
-  background: hsl(var(--compl-background) / 76%);
-  backdrop-filter: blur(8px);
-  box-shadow: var(--glass-edge);
-  color: hsl(var(--neutral-light));
-  font-size: var(--type-control-s);
-  font-weight: 700;
-  line-height: 1.4;
-  pointer-events: none;
-}
 .earlier-button {
   position: absolute;
   z-index: 1;

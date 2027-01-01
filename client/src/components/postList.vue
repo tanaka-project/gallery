@@ -35,6 +35,8 @@ const props = withDefaults(defineProps<{
   complete?: boolean
   /** Whether the entries come in numbered pages, which `a` and `d` step through. */
   paged?: boolean
+  /** Optional reverse-search similarity percentage (0–100) for a post. */
+  matchFor?: (post: GalleryEntry['post']) => number | undefined
 }>(), { start: true, complete: false, paged: false })
 const slots = defineSlots<{
   overlay?: (props: { entry: Tile }) => unknown
@@ -1245,6 +1247,8 @@ function describe(tile: Tile) {
         :censor="{ ratings: shownBlurredRatings }"
         :revealed="controls.reveal && controls.hold === 'preview' && pressed === tileKey(tile)"
         :held="pressed === tileKey(tile)"
+        :favorite="route.name !== 'favorites' && Boolean(isFavorite(entryBoard(tile) ?? props.board ?? '', tile.post.id))"
+        :match="props.matchFor?.(tile.post)"
         class="post-tile"
         :class="{ 'is-sought': sought === tileKey(tile), 'from-margin': highlightedPost === tile.index, 'is-arriving': glide && !glide.from.has(tileKey(tile)), 'is-handing-over': handsOver(tile) }"
         @focus="focused = tile.index; keyboardFocused($event); focusPeek($event, tile)"

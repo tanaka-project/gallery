@@ -32,6 +32,10 @@ const props = withDefaults(
     label?: string
     /** A finger holds this tile, which starts its motion when that waits for a hold. */
     held?: boolean
+    /** Show the favorite star in the tile's icon pill. */
+    favorite?: boolean
+    /** Reverse-search similarity percentage (0–100) shown in the bottom-right corner. */
+    match?: number
   }>(),
   {
     fidelity: Fidelity.Preview,
@@ -84,6 +88,20 @@ const preferred = computed(() => {
 // still once it can play, so starting and stopping never blanks the tile.
 const clip = computed(() => playableFile(props.data.files))
 const motionKind = computed(() => clip.value ? 'clip' : /\.gif(?:[?#]|$)/i.test(props.data.files.full ?? '') ? 'gif' : undefined)
+const mediaBadge = computed<'video' | 'frames' | undefined>(() => {
+  if (!motionKind.value) return undefined
+  return motionKind.value === 'gif' || isUgoira(props.data.files) ? 'frames' : 'video'
+})
+const showBlur = computed(() => Boolean(isCensored.value && source.value && !error.value))
+const showBlurIcon = computed(() => showBlur.value && (!revealHover.value || (!props.favorite && !mediaBadge.value)))
+const iconCount = computed(() => (showBlurIcon.value ? 1 : 0) + (props.favorite ? 1 : 0) + (mediaBadge.value ? 1 : 0))
+const blurOnly = computed(() => showBlur.value && !props.favorite && !mediaBadge.value)
+const matchTone = computed(() => {
+  if (props.match === undefined) return undefined
+  if (props.match >= 85) return 'is-strong'
+  if (props.match >= 55) return 'is-medium'
+  return 'is-weak'
+})
 const frame = ref<HTMLElement>()
 const inView = useElementVisibility(frame)
 const pointerRests = ref(false)
@@ -310,9 +328,23 @@ const aspect = computed(() => {
         </span>
         <span class="unavailable-label">{{ placeholder.text }}</span>
       </span>
-      <span v-if="deletedShown" class="state-badge">Deleted</span>
-      <span v-if="isCensored && source && !error" class="censor-tone" aria-hidden="true">
-        <span class="censor-badge"><RatingStateIcon state="blur" /></span>
+      <span v-if="showBlur" class="censor-tone" aria-hidden="true" />
+      <span v-if="deletedShown" class="tile-badge tile-state">Deleted</span>
+      <span
+        v-if="iconCount > 0"
+        class="tile-badge tile-icons"
+        :class="{ 'is-circle': iconCount === 1, 'is-blur-only': blurOnly }"
+        aria-hidden="true"
+      >
+        <RatingStateIcon v-if="showBlurIcon" state="blur" />
+        <svg v-if="props.favorite" class="tile-icon is-favorite" viewBox="4 0.5 20 20" aria-hidden="true" focusable="false">
+          <use href="#favorite-shape" fill="url(#tanaka-sunset-fill)" stroke="currentColor" stroke-width="1.8" />
+        </svg>
+        <Icon v-if="mediaBadge === 'video'" name="ui-play" class="tile-icon" />
+        <Icon v-else-if="mediaBadge === 'frames'" name="ui-frames" class="tile-icon" />
+      </span>
+      <span v-if="props.match !== undefined" class="tile-badge tile-match" :class="matchTone">
+        {{ Math.round(props.match) }}%
       </span>
       </span>
     </a>
@@ -381,17 +413,14 @@ const aspect = computed(() => {
 }
 
 /* A hidden preview reads as deliberately hidden, not as still loading:
-   a fine screentone over the blur and a glass eye badge. */
+   a fine screentone over the blur and the blur eye inside the icon pill. */
 .censor-tone {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: flex-end;
-  padding: 0.4rem;
   pointer-events: none;
 }
 
-/* Only the dots blend with the picture; the badge sits above them as glass.
+/* Only the dots blend with the picture; the badges sit above them.
    Each fades on its own, since a fading parent would isolate the blend. */
 .censor-tone::before {
   content: '';
@@ -402,41 +431,75 @@ const aspect = computed(() => {
   mix-blend-mode: overlay;
 }
 
-.censor-tone::before, .censor-badge { transition: opacity var(--dur-snap) var(--ease-out-soft); }
+.censor-tone::before, .tile-icons.is-blur-only { transition: opacity var(--dur-snap) var(--ease-out-soft); }
 
 @media (hover: hover) {
   .post-container.reveal-hover .censor-tone::before,
-  .post-container.reveal-hover .censor-badge { opacity: 0; }
+  .post-container.reveal-hover .tile-icons.is-blur-only { opacity: 0; }
 }
 
-.censor-badge {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 50%;
-  background: hsl(var(--compl-background) / 72%);
-  box-shadow: var(--glass-edge);
-  color: hsl(var(--neutral-light));
-  font-size: var(--type-control-m);
-}
-
-/* A deleted post keeps its picture, drawn quieter with a small label. */
-.post-image.is-deleted.ready { opacity: 0.5; }
-.state-badge {
+/* Unified passive tile badges (docs/design-system.md): one dark glass-edge
+   pill recipe without backdrop-filter so large grids stay fast. */
+.tile-badge {
+  --tile-badge-inset: calc(var(--space-1) * 1.5);
   position: absolute;
-  top: 0.4rem;
-  left: 0.4rem;
-  padding: 0.1rem 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-xs);
   border-radius: 999px;
   background: hsl(var(--compl-background) / 72%);
   box-shadow: var(--glass-edge);
   color: hsl(var(--neutral-light));
   font-size: var(--type-control-s);
-  line-height: 1.4;
+  font-weight: 700;
+  line-height: 1;
   pointer-events: none;
+  user-select: none;
 }
+
+/* Bottom-left icon cluster: a circle for one icon, a pill for two or more. */
+.tile-icons {
+  inset-block-end: var(--tile-badge-inset);
+  inset-inline-start: var(--tile-badge-inset);
+  height: 1.5rem;
+  min-width: 1.5rem;
+  padding-inline: 0.35rem;
+  gap: var(--space-1);
+  font-size: var(--type-control-m);
+}
+.tile-icons.is-circle {
+  width: 1.5rem;
+  padding-inline: 0;
+}
+.tile-icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+.tile-icon.is-favorite {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+/* A deleted post keeps its picture, drawn quieter with a small label. */
+.post-image.is-deleted.ready { opacity: 0.5; }
+.tile-state {
+  inset-block-start: var(--tile-badge-inset);
+  inset-inline-start: var(--tile-badge-inset);
+  padding-inline: var(--space-2);
+}
+
+/* Reverse-search similarity percentage in the bottom-right corner, tinted by confidence. */
+.tile-match {
+  inset-block-end: var(--tile-badge-inset);
+  inset-inline-end: var(--tile-badge-inset);
+  padding-inline: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.tile-match.is-strong { color: var(--tag-character); }
+.tile-match.is-medium { color: var(--tag-meta); }
+.tile-match.is-weak { color: hsl(var(--text-muted)); }
 
 /* Where tiles have gaps and corners, a hairline frame; never a tint. */
 .post-frame::after {
@@ -503,7 +566,7 @@ const aspect = computed(() => {
 
 /* No fade, but a blurred preview still waits before it clears. */
 
-html.reduce-motion .post-image, html.reduce-motion .post-image-censored, html.reduce-motion .post-container.reveal-hover .post-image-censored, html.reduce-motion .censor-tone::before, html.reduce-motion .censor-badge { transition-duration: 0s; }
+html.reduce-motion .post-image, html.reduce-motion .post-image-censored, html.reduce-motion .post-container.reveal-hover .post-image-censored, html.reduce-motion .censor-tone::before, html.reduce-motion .tile-icons.is-blur-only { transition-duration: 0s; }
 
 html.reduce-motion .post-frame { transition: none; }
 </style>

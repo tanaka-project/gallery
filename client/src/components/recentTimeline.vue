@@ -7,6 +7,7 @@ import { tileLift } from '@/modules/galleryLayout'
 import { vPostPeek, loosePeek } from '@/modules/postPeekLink'
 import { activityPostLink, boardLabel, type Visit } from '@/modules/activity'
 import { albumItemKey } from '@/modules/albums'
+import { isFavorite } from '@/modules/accountMirror'
 import { activePostTransition, galleryHandoff, gallerySequence, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { shownBlurredRatings } from '@/modules/preferences'
 import { announce } from '@/modules/shortcuts'
@@ -171,6 +172,7 @@ async function copyVisitLink() {
         <div v-if="tile.post" v-post-peek="{ board: tile.item.board, id: tile.item.postId, post: tile.post, labelBoard: true }"
           class="frame" :style="{ '--tile-lift-amount': tileLift(size * Math.max(1, ratio), width), '--tile-lift-origin': origin }">
           <Post class="picture" :data="tile.post" :crop="timelineSquare" :fidelity="Fidelity.Sample"
+            :favorite="Boolean(isFavorite(tile.item.board, tile.post.id))"
             :style="{ '--tile-transition-name': activePostTransition === tile.post.id && galleryHandoff?.tileKey === tile.key ? 'tanaka-post-image' : undefined }"
             :censor="{ ratings: shownBlurredRatings }" :to="tile.location" :navigate="(event: MouseEvent) => openPost(event, index, position)" />
         </div>
