@@ -1414,6 +1414,7 @@ kbd {
   width: max-content;
   white-space: nowrap;
   font: inherit;
+  font-variant-numeric: slashed-zero;
   padding-inline: 0.25rem;
   border-radius: var(--radius-xs);
   background: hsl(var(--neutral-light) / 0.14);
