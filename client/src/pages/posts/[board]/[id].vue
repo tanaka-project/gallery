@@ -1963,11 +1963,15 @@ a { color: inherit; }
 }
 .dock-action-enter-from, .dock-action-leave-to { opacity: 0; transform: translateY(0.65rem) scale(0.9); }
 @media (min-width: 1025px) {
+  /* Pulled up behind the glass header to fill the full viewport height, so
+     .post-info scrolls cleanly under the header and down to the bottom edge
+     while .post-stage stays non-sticky at its usual inset below the header. */
   .post-detail {
     position: relative;
     box-sizing: border-box;
-    height: calc(100svh - var(--header-bottom));
-    padding-block-end: 1rem;
+    height: 100svh;
+    margin-block-start: calc(-1 * (var(--header-height) + var(--safe-top)));
+    padding-block-end: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--info-width);
     gap: var(--space-4);
@@ -1986,7 +1990,9 @@ a { color: inherit; }
      keeps the stage fixed while .post-info scrolls its own column. */
   .post-stage {
     position: relative;
-    height: 100%;
+    align-self: start;
+    margin-block-start: var(--header-bottom);
+    height: calc(100svh - var(--header-bottom) - 1rem);
     min-height: 0;
     border-radius: var(--radius-s);
     clip-path: inset(0 round var(--radius-s));
@@ -2000,13 +2006,17 @@ a { color: inherit; }
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
+    padding-block: calc(var(--header-bottom) + 0.75rem) 2rem;
+    scroll-padding-top: calc(var(--header-bottom) + 1rem);
     scroll-margin-top: 1rem;
   }
   /* The information under the stage, which fills the window's width. */
   .post-detail.layout-below {
     display: block;
     height: auto;
+    margin-block-start: 0;
     padding-inline: 0;
+    padding-block-end: 1rem;
     overflow: visible;
   }
   .layout-below .post-stage, .layout-below .post-info { grid-column: auto; grid-row: auto; }
@@ -2031,7 +2041,8 @@ a { color: inherit; }
     height: auto;
     overflow: visible;
     margin-inline: auto;
-    padding-block-start: 1.5rem;
+    padding-block: 1.5rem 1rem;
+    scroll-padding-top: 0;
   }
 }
 @media (max-width: 1024px) {
