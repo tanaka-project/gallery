@@ -4,12 +4,12 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { Mode, useUiStore } from '@/stores/ui'
-import { searchKey, searchLabel, searchLink, type PinnedSearch } from '@/modules/activity'
+import { boardLabel, searchFiltersLabel, searchLabel, searchLink, type PinnedSearch } from '@/modules/activity'
 import { isFeedEligible } from '@/modules/feedEligibility'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
 import { useReorder } from '@/modules/reorder'
 import { announce, ariaKeys, useShortcuts } from '@/modules/shortcuts'
-import { boardLabel, postBoard, postLink, resolveBoard } from '@/modules/boards'
+import { postBoard, postLink, resolveBoard } from '@/modules/boards'
 import { blurred, thumbnail, thumbnailFallback } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
 import { vPostPeek } from '@/modules/postPeekLink'
@@ -34,6 +34,10 @@ const moreOpen = ref(false)
 const allPins = computed(() => pinsStore.list.value)
 const featuredPins = computed(() => allPins.value.slice(0, previewPinLimit))
 const overflowPins = computed(() => allPins.value.slice(previewPinLimit))
+
+function pinMeta(pin: PinnedSearch) {
+  return [boardLabel(pin.board), searchFiltersLabel(pin)].filter(Boolean).join(' · ')
+}
 
 const pinMenu = ref<InstanceType<typeof ContextMenu>>()
 const menuPin = ref<PinnedSearch>()
@@ -169,7 +173,7 @@ async function unpin(pin: PinnedSearch, position: number) {
             @contextmenu="openPinMenu($event, pin)"
           >
             <span class="pin-title">{{ searchLabel(pin) }}</span>
-            <span class="pin-board">{{ pin.board === 'all' ? 'All boards' : boardLabel(pin.board) }}</span>
+            <span class="pin-board">{{ pinMeta(pin) }}</span>
           </RouterLink>
           <div class="button-group pin-actions">
             <button
@@ -422,8 +426,11 @@ async function unpin(pin: PinnedSearch, position: number) {
 }
 
 .pin-board {
+  overflow: hidden;
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pin-actions {

@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
-import { boardLabel, loadActivity, savedSearch, searchKey, searchLabel, searchLink, searchParts, type SavedSearch } from '@/modules/activity'
+import { boardLabel, loadActivity, savedSearch, searchFiltersLabel, searchKey, searchLabel, searchLink, searchParts, type SavedSearch } from '@/modules/activity'
 import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
 import { albumOfScope, albumScope, favoriteSearchFrom, favoriteSearchQuery, favoritesScope, favoriteSortOptions, suggestAlbumTags, suggestFavoriteTags, type FavoriteSort } from '@/modules/favoriteSearch'
 import { clearFeedMutes, feedQueryFor, feedRatingsFromQuery, feedScope, isFeedEligible, isFeedPinMuted, toggleFeedPinMuted } from '@/modules/feed'
@@ -14,7 +14,7 @@ import {
   boardSorts, criteriaFor, criterionDef, criterionSummary, isSavedKind, isSet, joinTerms, readTerm, splitTerms,
   type Criterion, type CriterionDef, type SavedKind, type ScopeKind
 } from '@/modules/searchCriteria'
-import { boardSearch, canonicalTag, defaultRatings, displayTag, metatagName, parseTagQuery, ratingOptions, searchFilterParams, tagName, type SearchRating } from '@/modules/searchQuery'
+import { boardSearch, canonicalTag, defaultRatings, displayTag, metatagName, parseRatings, parseTagQuery, ratingOptions, searchFilterParams, tagName, type SearchRating } from '@/modules/searchQuery'
 import { apple, ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { isTagCategoryKnown, rememberTagCategory, tagCategories, tagCategoryKey, type TagCategoryKey } from '@/modules/tagCategories'
 import { useAuthStore } from '@/stores/auth'
@@ -1414,10 +1414,16 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
                 class="sp-term-name sp-feed-pin-btn"
                 :aria-pressed="!isFeedPinMuted(pin.id)"
                 :aria-label="`${isFeedPinMuted(pin.id) ? 'Enable' : 'Temporarily hide'} ${searchLabel(pin)}`"
+                :data-tip="searchFiltersLabel(pin) || undefined"
                 @click="toggleFeedPinMuted(pin.id)"
               >
                 <span class="sp-feed-pin-label">{{ searchLabel(pin) }}</span>
-                <span class="sp-feed-pin-board">{{ boardLabel(pin.board) }}</span>
+                <span class="sp-feed-pin-meta">
+                  <span v-if="parseRatings(pin.rating)" class="sp-feed-pin-ratings" aria-hidden="true">
+                    <Icon v-for="r in parseRatings(pin.rating)" :key="r" :name="`rating-${r}`" class="sp-feed-pin-rating" />
+                  </span>
+                  <span class="sp-feed-pin-board">{{ boardLabel(pin.board) }}</span>
+                </span>
               </button>
             </li>
           </ul>
@@ -2089,6 +2095,22 @@ html.reduce-motion .tag-input.is-stale {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.sp-feed-pin-meta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.sp-feed-pin-ratings {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  color: hsl(var(--text-muted));
+}
+.sp-feed-pin-rating {
+  width: 0.85em;
+  height: 0.85em;
 }
 .sp-feed-pin-board {
   flex: none;
