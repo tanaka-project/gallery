@@ -40,3 +40,10 @@ export function videoStill(post: Pick<Post, 'files'>) {
   const still = thumbnail(post, 'medium')
   return isVideoFile(still) ? post.files.preview : still
 }
+
+/** Whether a post has a picture a gallery tile can display. */
+export function hasTileImage(post: Pick<Post, 'files' | 'state'>) {
+  if (post.state === 'hidden' || post.state === 'banned') return false
+  const { preview, sample } = post.files
+  return Boolean(preview || (sample && !isVideoFile(sample)))
+}

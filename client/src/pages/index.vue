@@ -24,6 +24,8 @@ import { requestUnlock } from '@/modules/vault'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { recordSearch, returningToResults, savedSearch, sealSearch } from '@/modules/activity'
 import { galleryResults, rememberPostCategories } from '@/modules/galleryResults'
+import { hasTileImage } from '@/modules/postMedia'
+import { hidePictureless } from '@/modules/preferences'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
 import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalleryPosition, type GalleryEntry, type GalleryPosition, useAppearanceControl } from '@/modules/galleryLayout'
 import { boardSearch, rememberRatings, searchOrder } from '@/modules/searchQuery'
@@ -42,6 +44,8 @@ const router = useRouter()
 const uiState = useUiStore()
 const mobile = inject(isMobileKey)
 const pageSize = 30
+// Bound how many consecutive pages emptied by client filters load() skips at once.
+const maxSkippedPages = 5
 const entries = shallowRef<GalleryEntry[]>([])
 const loading = ref<'initial' | 'more' | 'retrying' | false>(false)
 const ended = ref(false)
@@ -106,9 +110,14 @@ const boardReady = computed(() => Boolean(board.value))
 
 let generation = 0
 let loadedSignature = ''
+let loadedHidePictureless = hidePictureless.value
 let retryVersion = -1
 let firstPage = 1
 let nextPage = 1
+// Cursor boundaries from the unfiltered board responses, so hiding edge posts
+// never stalls or repeats a cursor window.
+let firstRawId: number | undefined
+let lastRawId: number | undefined
 let failedDirection: Direction = 'initial'
 const rangeFor = archiveRanges()
 const archiveRange = shallowRef<ArchiveRange>()
@@ -137,6 +146,7 @@ function begin(page: number) {
   clearTimeout(retryTimer)
   saved = page === 1 && !everywhere.value ? readGalleryPosition(signature.value) : undefined
   firstPage = nextPage = navigator.onLine ? saved?.page ?? page : page
+  firstRawId = lastRawId = undefined
   // Posts in ID order can page by cursor; order:id runs oldest first.
   const order = searchOrder(tags.value)
   rankedAscending = order === 'id' || order === 'id_asc'
@@ -157,21 +167,21 @@ function begin(page: number) {
 }
 
 let scrollSealed = ''
-watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVersion, boardReady], ([name, key, page, retry, available], previous) => {
+watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVersion, boardReady, hidePictureless], ([name, key, page, retry, available, filterPictureless], previous) => {
   if (name !== 'posts') return
   const fresh = uiState.postsFresh
   uiState.postsFresh = false
   if (isImageSearch.value && (fresh || (previous?.[0] === 'posts' && key !== previous[1]) || (previous?.[0] === 'post' && key !== loadedSignature))) {
     closeReverseSearch()
   }
-  if (available && key === loadedSignature && retry === retryVersion && entries.value.length && previous?.[0] !== 'posts') {
+  if (available && key === loadedSignature && retry === retryVersion && filterPictureless === loadedHidePictureless && entries.value.length && previous?.[0] !== 'posts') {
     if (!returningToResults(route.fullPath) && activitySearch.value) {
       scrollSealed = ''
       recordSearch(activitySearch.value)
     }
     return
   }
-  if (available && key === loadedSignature && retry !== retryVersion && error.value && !fresh) {
+  if (available && key === loadedSignature && retry !== retryVersion && filterPictureless === loadedHidePictureless && error.value && !fresh) {
     retryVersion = retry
     error.value = ''
     errorAction.value = undefined
@@ -187,6 +197,7 @@ watch([() => route.name, signature, requestedPage, () => uiState.postsRequestVer
     clearGalleryPosition(key)
   }
   loadedSignature = key
+  loadedHidePictureless = filterPictureless
   retryVersion = retry
   window.scrollTo(0, 0)
   begin(page)
@@ -237,9 +248,10 @@ async function seekArchive(target: string | GalleryPosition) {
   seeking.value = true
   try {
     const byDate = typeof target === 'string'
+    const omitPictureless = hidePictureless.value
     const ratings = source.family === 'danbooru2' && !source.aggregate &&
       !query.some(term => /^-?rating:/i.test(term)) ? options.ratings : undefined
-    const allowed = (post: Post) => !ratings || ratings.includes(post.rating)
+    const allowed = (post: Post) => (!ratings || ratings.includes(post.rating)) && (!omitPictureless || hasTileImage(post))
     if (!byDate && !cursorMode.value) {
       // Ranked positions can move a page in either direction since saving.
       const pages = [target.page, target.page + 1]
@@ -251,6 +263,7 @@ async function seekArchive(target: string | GalleryPosition) {
         if (!matches.some(post => post.id === target.id && (postBoard(post) ?? source.key) === target.board)) continue
         firstPage = page
         nextPage = page + 1
+        firstRawId = lastRawId = undefined
         canLoadEarlier.value = page > 1
         ended.value = batch.length < pageSize
         seen = new Set(matches.map(postKey))
@@ -264,17 +277,21 @@ async function seekArchive(target: string | GalleryPosition) {
     const posts = await source.searchPosts(terms, options, byDate ? 1 : cursor(target.id + (rankedAscending ? -1 : 1), false), pageSize)
     if (!valid()) return
     const compare = (a: Post, b: Post) => rankedAscending ? a.id - b.id : b.id - a.id
-    const batch = posts.filter(allowed).sort(compare)
+    const orderedPosts = [...posts].sort(compare)
+    const batch = orderedPosts.filter(allowed)
     const anchor = byDate ? batch[0] : batch.find(post => post.id === target.id)
     if (!anchor) return 'No matching posts there.'
     const before = await source.searchPosts(query, options, cursor(anchor.id, true), pageSize)
     if (!valid()) return
-    const windowPosts = [...before.filter(allowed), ...batch].sort(compare)
+    const orderedBefore = [...before].sort(compare)
+    const windowPosts = [...orderedBefore.filter(allowed), ...batch].sort(compare)
     const unique = new Map(windowPosts.map(post => [postKey(post), post]))
     seen = new Set(unique.keys())
     firstPage = 1
     nextPage = 2
-    canLoadEarlier.value = before.length === pageSize
+    firstRawId = orderedBefore[0]?.id ?? orderedPosts[0]?.id
+    lastRawId = orderedPosts[orderedPosts.length - 1]?.id
+    canLoadEarlier.value = before.length >= pageSize
     ended.value = posts.length < pageSize
     restore.value = byDate ? { id: anchor.id, page: 1, offset: mobile?.value ? 0 : 84 } : target
     entries.value = Array.from(unique.values(), post => ({ post, page: 1 }))
@@ -307,48 +324,86 @@ async function load(direction: Direction, attempt = 0, background = false) {
   }
 
   try {
-    let pagination: number | PostCursor = page
-    if (cursorMode.value) {
-      if (direction === 'earlier' && entries.value.length) {
-        pagination = cursor(entries.value[0].post.id, true)
-      } else if (direction === 'more' && entries.value.length) {
-        pagination = cursor(entries.value[entries.value.length - 1].post.id, false)
-      } else if (initialPosition) {
-        pagination = cursor(initialPosition.id + (rankedAscending ? -1 : 1), false)
-      }
-    }
-
-    let results = await fetchPage(pagination)
-    if (ticket !== generation) return
-    if (direction === 'initial' && typeof pagination === 'string' && !results.length) {
-      results = await fetchPage(page)
-      if (ticket !== generation) return
-    }
-
+    const omitPictureless = hidePictureless.value
     const checkRatings = selected.family === 'danbooru2' && !selected.aggregate &&
       !query.some(term => /^-?rating:/i.test(term)) ? options.ratings : undefined
-    const collect = (posts: typeof results, at: number) => posts.flatMap((post) => {
-      const key = postKey(post)
-      // A board may ignore the rating term. Keep mismatches out of the grid and viewer.
-      if (checkRatings && !checkRatings.includes(post.rating)) return []
-      if (seen.has(key)) return []
-      seen.add(key)
-      return [{ post, page: at }]
-    })
+    const collect = (posts: Post[], at: number) => {
+      let sawFresh = false
+      const kept = posts.flatMap((post) => {
+        const key = postKey(post)
+        if (seen.has(key)) return []
+        seen.add(key)
+        sawFresh = true
+        // A board may ignore the rating term. Keep mismatches out of the grid and viewer.
+        if (checkRatings && !checkRatings.includes(post.rating)) return []
+        if (omitPictureless && !hasTileImage(post)) return []
+        return [{ post, page: at }]
+      })
+      return { kept, sawFresh }
+    }
 
     if (direction === 'earlier') {
-      const added = collect(results, page)
-      firstPage = page
-      canLoadEarlier.value = cursorMode.value ? results.length === pageSize && added.length > 0 : page > 1
-      entries.value = [...added, ...entries.value]
-      // Reading on through the results seals the search in Recents.
-      sealSearch()
+      let currentPage = page
+      let added: GalleryEntry[] = []
+      let hasEarlier = false
+      for (let skipped = 0; skipped <= maxSkippedPages; skipped++) {
+        const edgeId = firstRawId ?? entries.value[0]?.post.id
+        const pagination: number | PostCursor = cursorMode.value && edgeId !== undefined
+          ? cursor(edgeId, true) : currentPage
+        const results = await fetchPage(pagination)
+        if (ticket !== generation) return
+        if (results.length) firstRawId = results[0].id
+        const { kept, sawFresh } = collect(results, currentPage)
+        firstPage = currentPage
+        hasEarlier = cursorMode.value ? results.length >= pageSize && sawFresh : currentPage > 1 && sawFresh
+        if (kept.length) {
+          added = kept
+          break
+        }
+        if (!hasEarlier || skipped === maxSkippedPages) break
+        currentPage = Math.max(1, currentPage - 1)
+      }
+      canLoadEarlier.value = hasEarlier && added.length > 0
+      if (added.length) {
+        entries.value = [...added, ...entries.value]
+        // Reading on through the results seals the search in Recents.
+        sealSearch()
+      }
     } else if (direction === 'more') {
-      const added = collect(results, page)
-      entries.value = [...entries.value, ...added]
-      ended.value = results.length < pageSize || !added.length
-      nextPage++
+      let currentPage = page
+      let added: GalleryEntry[] = []
+      let hasMore = false
+      for (let skipped = 0; skipped <= maxSkippedPages; skipped++) {
+        const edgeId = lastRawId ?? entries.value[entries.value.length - 1]?.post.id
+        const pagination: number | PostCursor = cursorMode.value && edgeId !== undefined
+          ? cursor(edgeId, false) : currentPage
+        const results = await fetchPage(pagination)
+        if (ticket !== generation) return
+        if (results.length) lastRawId = results[results.length - 1].id
+        const { kept, sawFresh } = collect(results, currentPage)
+        currentPage++
+        hasMore = results.length >= pageSize && sawFresh
+        if (kept.length) {
+          added = kept
+          break
+        }
+        if (!hasMore || skipped === maxSkippedPages) break
+      }
+      nextPage = currentPage
+      if (added.length) entries.value = [...entries.value, ...added]
+      ended.value = !hasMore || !added.length
     } else {
+      let pagination: number | PostCursor = page
+      if (cursorMode.value && initialPosition) {
+        pagination = cursor(initialPosition.id + (rankedAscending ? -1 : 1), false)
+      }
+      let results = await fetchPage(pagination)
+      if (ticket !== generation) return
+      if (typeof pagination === 'string' && !results.length) {
+        results = await fetchPage(page)
+        if (ticket !== generation) return
+      }
+
       const preceding = results.length > 0 && (page > 1 || typeof pagination === 'string')
       const previousPage = Math.max(1, page - 1)
       const before = preceding
@@ -357,19 +412,38 @@ async function load(direction: Direction, attempt = 0, background = false) {
       if (ticket !== generation) return
 
       // In ranked searches the saved post can move into an adjacent page.
-      const following = navigator.onLine && !cursorMode.value && initialPosition && results.length === pageSize &&
+      const following = navigator.onLine && !cursorMode.value && initialPosition && results.length >= pageSize &&
         ![...results, ...(before ?? [])].some((post) => post.id === initialPosition.id)
         ? await fetchPage(page + 1).catch(() => undefined) : undefined
       if (ticket !== generation) return
 
       firstPage = before?.length ? previousPage : page
       nextPage = page + (following ? 2 : 1)
-      canLoadEarlier.value = preceding && (before === undefined || (cursorMode.value ? before.length === pageSize : previousPage > 1))
-      ended.value = (following ?? results).length < pageSize
-      const leading = collect(before ?? [], previousPage)
-      const current = collect(results, page)
-      const trailing = collect(following ?? [], page + 1)
+      firstRawId = before?.[0]?.id ?? results[0]?.id
+      const tailRaw = following?.length ? following : results
+      lastRawId = tailRaw[tailRaw.length - 1]?.id
+      canLoadEarlier.value = preceding && (before === undefined || (cursorMode.value ? before.length >= pageSize : previousPage > 1))
+      let hasMore = (following ?? results).length >= pageSize
+      const leading = collect(before ?? [], previousPage).kept
+      const current = collect(results, page).kept
+      const trailing = collect(following ?? [], page + 1).kept
       const combined = [...leading, ...current, ...trailing]
+
+      // If the opening page(s) were all pictureless/filtered out, advance until
+      // visible tiles appear or the board runs out.
+      for (let skipped = 0; !combined.length && hasMore && skipped < maxSkippedPages; skipped++) {
+        const nextPagination: number | PostCursor = cursorMode.value && lastRawId !== undefined
+          ? cursor(lastRawId, false) : nextPage
+        const extra = await fetchPage(nextPagination)
+        if (ticket !== generation) return
+        if (extra.length) lastRawId = extra[extra.length - 1].id
+        const { kept, sawFresh } = collect(extra, nextPage)
+        nextPage++
+        hasMore = extra.length >= pageSize && sawFresh
+        combined.push(...kept)
+      }
+
+      ended.value = !hasMore || !combined.length
       const anchor = combined.find((entry) => entry.post.id === initialPosition?.id)
       if (anchor && initialPosition) restore.value = initialPosition
       else if (preceding && current.length) {

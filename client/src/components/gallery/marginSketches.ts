@@ -1,6 +1,7 @@
 import type { CollectionAxis } from './collectionAxis'
 import { marginContext } from './marginContext.ts'
 import { artistNotes, characterNotes, studies, type Study } from './sketchbookSamples.ts'
+import { hasTileImage } from '@/modules/postMedia'
 import type { Tile } from '@/modules/galleryLayout'
 
 // Small pen strokes drawn for the 16px gutter. Each motif has a 16 × 32 canvas.
@@ -112,11 +113,7 @@ export function seedFor(board: string, id: number) {
 export function marginStats(tiles: Tile[], terms: string[], tagArt = true,
   source: (tile: Tile) => string = tile => tile.board ?? '',
   failed: WeakSet<Tile['post']> = new WeakSet()) {
-  const available = tiles.map(({ post }) => {
-    const { preview, sample } = post.files
-    return post.state !== 'hidden' && post.state !== 'banned' && !failed.has(post) &&
-      !!(preview || (sample && !/\.(?:mp4|webm)(?:[?#]|$)/i.test(sample)))
-  })
+  const available = tiles.map(({ post }) => !failed.has(post) && hasTileImage(post))
   const pictures = tiles.filter((_, i) => available[i])
   const searched = new Set(terms.map(term => term.toLowerCase().replace(/^[-~]+/, '')))
   // Count each conjunction independently, even if a member is common or searched.

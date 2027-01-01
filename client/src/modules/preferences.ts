@@ -17,6 +17,9 @@ function legacyBlur() {
  */
 export const blurredRatings = useLocalStorage<SearchRating[]>('tanaka-blurred-ratings', legacyBlur() ? ['explicit'] : [])
 
+/** Omit hidden, removed and other pictureless posts from main gallery results. */
+export const hidePictureless = useLocalStorage('tanaka-hide-pictureless', true)
+
 /**
  * `b` shows the blurred ratings until pressed again, like Danbooru's
  * blacklist toggle. It leaves the saved blur choice alone.

@@ -42,6 +42,16 @@ searches and ordered pools need numbered pages. Test a deep return after
 new posts arrive, then load in both directions. The original anchor should
 stay at the same viewport offset.
 
+Search & filters defaults to hiding posts without a tile image (`hidePictureless`
+in `modules/preferences.ts`, using `hasTileImage` in `modules/postMedia.ts`)
+in the main gallery only; favorites, albums, pools and direct post links still
+show them. Cursor pagination keeps the unfiltered boundary post IDs (`firstRawId`,
+`lastRawId`) so hiding edge posts never stalls or repeats a cursor window, and
+`load()` advances past up to five consecutive pages emptied by client filters
+before treating the feed as ended. Check toggling the setting off and back on,
+scrolling through a banned-artist or hidden-heavy query in both directions, and
+jumping via the archive scrubber.
+
 Keep existing masonry placements at the same column width. Prepend above
 the layout origin and compensate scroll. Rebuilding from the first row
 reshuffles visible tiles. Check that the top levels out on reaching page

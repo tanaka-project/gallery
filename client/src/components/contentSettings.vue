@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { controls, hoverDelay, holdDelay } from '@/modules/controls'
-import { blurredRatings, revealBlurred } from '@/modules/preferences'
+import { blurredRatings, hidePictureless, revealBlurred } from '@/modules/preferences'
 import {
   autoOpenClearMatch,
   hasSauceNAOKey,
@@ -99,6 +99,10 @@ async function deleteSauceNAOKey() {
       <SettingRow v-if="!remember" name="ratings" label="Ratings for new searches"
         help="Favorites and albums start with every rating.">
         <RatingStrip v-model="startRatings" kind="include" class="start-ratings" />
+      </SettingRow>
+      <SettingRow name="hide-pictureless" label="Hide posts without an image"
+        help="Applies to gallery results. Favorites, albums and pools still show them.">
+        <PreferenceChoice v-model="hidePictureless" label="Hide posts without an image" :options="[false, true]" />
       </SettingRow>
     </PreferencePanel>
     <PreferencePanel title="Image search">
