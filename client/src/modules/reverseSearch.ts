@@ -129,6 +129,7 @@ export interface ReverseSearchState {
   active: boolean
   busy: boolean
   scopeBoard?: string
+  sourceUrl?: string
   image?: PreparedSearchImage
   engines: EngineStatus[]
   boardMatches: BoardMatch[]
@@ -168,6 +169,7 @@ export const weakMatchCount = computed(() =>
 
 let activeController: AbortController | undefined
 let lastFile: Blob | undefined
+let lastSourceUrl: string | undefined
 let pickerHandler: ((scopeBoard?: string) => void) | undefined
 let navigateHandler: ((scopeBoard?: string) => void) | undefined
 let openPostHandler: ((board: string, postId: number) => void) | undefined
@@ -213,6 +215,7 @@ export function closeReverseSearch() {
   const preview = reverseSearchState.value.image?.previewUrl
   if (preview) URL.revokeObjectURL(preview)
   lastFile = undefined
+  lastSourceUrl = undefined
   reverseSearchState.value = {
     active: false,
     busy: false,
@@ -341,7 +344,7 @@ async function hydrateBoardMatches(matches: BoardMatch[], signal: AbortSignal): 
   }))
 }
 
-export async function runReverseSearch(file: Blob, options: { scopeBoard?: string; forceVisual?: boolean } = {}) {
+export async function runReverseSearch(file: Blob, options: { scopeBoard?: string; forceVisual?: boolean; sourceUrl?: string } = {}) {
   navigateHandler?.(options.scopeBoard)
 
   if (!offlineStatus.online) {
@@ -353,6 +356,7 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
   const controller = new AbortController()
   activeController = controller
   lastFile = file
+  lastSourceUrl = options.sourceUrl
 
   const prevPreview = reverseSearchState.value.image?.previewUrl
   if (prevPreview) URL.revokeObjectURL(prevPreview)
@@ -362,6 +366,7 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
     active: true,
     busy: true,
     scopeBoard,
+    sourceUrl: options.sourceUrl,
     image: undefined,
     engines: [],
     boardMatches: [],
@@ -523,7 +528,9 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
         const strong = incomingBoards.filter((m) => m.similarity >= weakMatchThreshold).length +
           incomingExternal.filter((m) => m.similarity >= weakMatchThreshold).length
         const weak = total - strong
-        setEngine('saucenao', 'done', strong ? `${strong} found` : weak ? `${weak} weak` : 'No matches')
+        const summary = strong ? `${strong} found` : weak ? `${weak} weak` : 'No matches'
+        const quota = typeof result.limits?.longRemaining === 'number' ? ` · ${result.limits.longRemaining} left` : ''
+        setEngine('saucenao', 'done', summary + quota)
       } catch (reason) {
         if (controller.signal.aborted) return
         setEngine('saucenao', 'error', reason instanceof Error ? reason.message : 'Failed')
@@ -566,7 +573,7 @@ watch(showWeakMatches, async (enabled) => {
 
 export async function rerunReverseSearch(scopeBoard?: string, forceVisual = false) {
   if (!lastFile) return
-  await runReverseSearch(lastFile, { scopeBoard, forceVisual })
+  await runReverseSearch(lastFile, { scopeBoard, forceVisual, sourceUrl: lastSourceUrl })
 }
 
 export async function expandVisualSearch() {
@@ -636,6 +643,7 @@ export async function runReverseSearchFromUrl(rawUrl: string, options: { scopeBo
     active: true,
     busy: true,
     scopeBoard: options.scopeBoard,
+    sourceUrl: url,
     image: undefined,
     engines: [{ id: 'fetch', label: 'Fetch image', state: 'pending' }],
     boardMatches: [],
@@ -660,5 +668,5 @@ export async function runReverseSearchFromUrl(rawUrl: string, options: { scopeBo
   }
   if (controller.signal.aborted) return
   activeController = undefined
-  await runReverseSearch(blob, options)
+  await runReverseSearch(blob, { ...options, sourceUrl: url })
 }

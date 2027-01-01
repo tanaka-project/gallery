@@ -58,6 +58,7 @@ import PostInfoStatus from '@/components/postInfoStatus.vue'
 import PostInfoFacts from '@/components/postInfoFacts.vue'
 import PostInfoTags from '@/components/postInfoTags.vue'
 import { ratingCodeFromPost } from '@/modules/albums'
+import { runReverseSearchFromUrl } from '@/modules/reverseSearch'
 
 const route = useRoute()
 const router = useRouter()
@@ -140,6 +141,16 @@ const canSetAvatar = computed(() => {
   const rating = ratingCodeFromPost(current.rating)
   return rating === 'g' || rating === 's' || rating === 'gs'
 })
+const findSimilarImageUrl = computed(() => {
+  const current = post.value
+  if (!current || current.state === 'deleted' || current.state === 'banned' || playableFile(current.files)) return ''
+  const candidate = current.files.sample || current.files.full || current.files.preview
+  return candidate && /\.(jpe?g|png|webp|gif)(?:[?#]|$)/i.test(candidate) ? candidate : ''
+})
+function findSimilarPost() {
+  if (!findSimilarImageUrl.value) return
+  void runReverseSearchFromUrl(findSimilarImageUrl.value)
+}
 const avatarInitialCrop = computed(() => {
   const saved = auth.user?.avatar
   const current = post.value
@@ -1703,9 +1714,11 @@ useShortcuts({
               :ids="visibleActions"
               :overflow-ids="hiddenActions"
               :can-set-avatar="canSetAvatar"
+              :can-search-image="Boolean(findSimilarImageUrl)"
               @share="share"
               @copy-image="copyImage()"
               @copy-link="copyPostLink"
+              @find-similar="findSimilarPost"
               @set-avatar="avatarCropOpen = true"
             />
             <p v-if="shareResult" class="share-result" role="status">{{ shareResult }}</p>

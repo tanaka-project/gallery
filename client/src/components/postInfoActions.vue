@@ -20,8 +20,9 @@ const props = defineProps<{
   boardName: string
   syncFavorites: boolean
   canSetAvatar?: boolean
+  canSearchImage?: boolean
 }>()
-defineEmits<{ share: []; 'copy-image': []; 'copy-link': []; 'set-avatar': [] }>()
+defineEmits<{ share: []; 'copy-image': []; 'copy-link': []; 'find-similar': []; 'set-avatar': [] }>()
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -34,6 +35,7 @@ watch(() => `${props.boardKey}:${props.postId}`, () => {
 
 function isAvailable(id: ActionId) {
   if (id === 'avatar' && !props.preview) return Boolean(props.canSetAvatar)
+  if (id === 'find-similar' && !props.preview) return Boolean(props.canSearchImage)
   return true
 }
 
@@ -87,6 +89,10 @@ defineExpose({
         </div>
         <button v-else-if="action === 'copy-image'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Copy image" data-shortcut="post-copy" :aria-keyshortcuts="ariaKeys('post-copy')" @click="$emit('copy-image')"><img :src="copyImageIcon" alt=""> Copy image</button>
         <button v-else-if="action === 'copy-link'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" @click="$emit('copy-link')"><img :src="copyLinkIcon" alt=""> Copy link</button>
+        <button v-else-if="action === 'find-similar'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Search this image across boards" @click="$emit('find-similar')">
+          <Icon name="mode-image-search" thickness="1.8" class="tile-svg" />
+          Find similar
+        </button>
         <button v-else-if="action === 'avatar'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Use as profile picture" @click="$emit('set-avatar')">
           <svg class="tile-svg" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="9" />

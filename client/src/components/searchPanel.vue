@@ -241,6 +241,22 @@ const input = ref('')
 const typingExclude = computed(() => input.value.trimStart().startsWith('-'))
 const imageSearch = computed(() => reverseSearchState.value)
 const unhydratedMatches = computed(() => visibleBoardMatches.value.filter((m) => !m.post))
+const manualLinks = computed(() => {
+  const src = imageSearch.value.sourceUrl
+  if (!src) {
+    return {
+      saucenao: 'https://saucenao.com/',
+      iqdb: 'https://iqdb.org/',
+      ascii2d: 'https://ascii2d.net/'
+    }
+  }
+  const enc = encodeURIComponent(src)
+  return {
+    saucenao: `https://saucenao.com/search.php?url=${enc}`,
+    iqdb: `https://iqdb.org/?url=${enc}`,
+    ascii2d: `https://ascii2d.net/search/url/${enc}`
+  }
+})
 const historyOpen = ref(false)
 const active = ref(-1)
 const tab = ref<'tags' | 'filters'>('tags')
@@ -1396,9 +1412,9 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
           </template>
           <p v-if="!imageSearch.busy" class="sp-image-manual">
             Try manually:
-            <a href="https://saucenao.com/" target="_blank" rel="noopener noreferrer">SauceNAO</a> ·
-            <a href="https://iqdb.org/" target="_blank" rel="noopener noreferrer">IQDB</a> ·
-            <a href="https://ascii2d.net/" target="_blank" rel="noopener noreferrer">Ascii2D</a>
+            <a :href="manualLinks.saucenao" target="_blank" rel="noopener noreferrer">SauceNAO</a> ·
+            <a :href="manualLinks.iqdb" target="_blank" rel="noopener noreferrer">IQDB</a> ·
+            <a :href="manualLinks.ascii2d" target="_blank" rel="noopener noreferrer">Ascii2D</a>
           </p>
         </div>
         <div v-else ref="list" class="sp-scroll" :class="{ 'sp-scroll-below': fieldBelow }">

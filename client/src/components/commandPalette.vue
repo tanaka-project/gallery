@@ -13,6 +13,7 @@ import { devMode, devPages, setDevMode } from '@/modules/devMode'
 import { shortcut, activeIds, catalog, keyCaps, runShortcut, suspended, type ShortcutGroup } from '@/modules/shortcuts'
 import { dataSaver, privateSession } from '@/modules/browsing'
 import { sections as preferenceSections } from '@/modules/settingsNavigation'
+import { openReverseSearchPicker, parseImageUrl, runReverseSearchFromUrl } from '@/modules/reverseSearch'
 import { startTour, tours } from '@/modules/tours'
 
 // The command palette (ctrl/⌘+K) and, in its reference view, the shortcut
@@ -92,7 +93,17 @@ const paletteRows = computed<Row[]>(() => {
     }
   }
   const query = text.value.trim()
-  if (query) {
+  const scopeBoard = currentBoard.value && !currentBoard.value.aggregate ? currentBoard.value.key : undefined
+  const pastedImageUrl = query ? parseImageUrl(query) : undefined
+  if (pastedImageUrl) {
+    let host = ''
+    try { host = new URL(pastedImageUrl).hostname } catch { /* ignore */ }
+    rows.push({
+      id: 'search-image-url', group: 'Search', label: 'Search by image URL',
+      detail: host || undefined, aliases: query, keys: ['Enter'],
+      run: act(() => runReverseSearchFromUrl(pastedImageUrl, { scopeBoard }))
+    })
+  } else if (query) {
     const tags = query.split(',').map((tag) => canonicalTag(tag)).filter((tag): tag is string => Boolean(tag))
     const board = currentBoard.value
     if (tags.length && board) {
@@ -107,6 +118,11 @@ const paletteRows = computed<Row[]>(() => {
       })
     }
   }
+  rows.push({
+    id: 'search-image-pick', group: 'Search', label: 'Search by image…',
+    detail: currentBoard.value?.label, aliases: 'reverse image photo iqdb saucenao visual',
+    run: act(() => openReverseSearchPicker(scopeBoard))
+  })
   searches.value.forEach((search, index) => rows.push({
     id: `recent-${index}`, group: 'Recent searches', label: searchLabel(search), detail: boardLabel(search.board),
     run: act(() => router.push(searchLink(search)))
@@ -251,7 +267,7 @@ const rows = computed(() => {
   if (!query) return source
   // Searching the typed tags wins over loose matches, not over a command
   // whose name contains the text.
-  const scored = source.map((row) => ({ row, value: row.id === 'search-text' ? 500 : score(row, query) })).filter((item) => item.value > 0)
+  const scored = source.map((row) => ({ row, value: row.id === 'search-image-url' ? 900 : row.id === 'search-text' ? 500 : score(row, query) })).filter((item) => item.value > 0)
   // Rows sort within their groups, and the group with the best row leads.
   const best = new Map<string, number>()
   const first = new Map<string, number>()

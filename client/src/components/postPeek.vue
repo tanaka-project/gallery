@@ -19,6 +19,8 @@ import { syncsFavorites } from '@/modules/boardAccounts'
 import { postTags } from '@/modules/favoriteSearch'
 import { announce } from '@/modules/shortcuts'
 import { rememberNewTabVisit } from '@/modules/activity'
+import { runReverseSearchFromUrl } from '@/modules/reverseSearch'
+import { playableFile } from '@/modules/postMedia'
 import scoreIcon from '@/assets/gallery/score.svg'
 import sourceIcon from '@/assets/gallery/source.svg'
 
@@ -61,6 +63,20 @@ const albumPicker = ref<InstanceType<typeof AddToAlbum>>()
 
 const isMenu = computed(() => Boolean(shown.value?.menu))
 const isSheet = computed(() => Boolean(shown.value?.menu && (shown.value.menu.touch || compactViewport.value)))
+
+const similarImageUrl = computed(() => {
+  const p = post.value
+  if (!p || playableFile(p.files)) return ''
+  const candidate = p.files.sample || p.files.full || p.files.preview
+  return candidate && /\.(jpe?g|png|webp|gif)(?:[?#]|$)/i.test(candidate) ? candidate : ''
+})
+
+function findSimilar() {
+  const url = similarImageUrl.value
+  if (!url) return
+  dismiss()
+  void runReverseSearchFromUrl(url)
+}
 
 function dismiss() {
   emit('dismiss')
@@ -684,6 +700,16 @@ useEventListener(window, 'resize', follow, { passive: true })
             <path d="M9 5 7 19M17 5l-2 14M4 9h16M3 15h16" />
           </svg>
           Copy post ID
+        </button>
+        <button
+          v-if="similarImageUrl"
+          type="button"
+          class="list-row pop-menu-item"
+          role="menuitem"
+          @click="findSimilar"
+        >
+          <Icon name="mode-image-search" thickness="1.8" class="menu-glyph" />
+          Find similar
         </button>
         <a
           v-if="boardPostUrl"

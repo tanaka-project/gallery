@@ -184,7 +184,7 @@ export const swipeNavigation = computed<boolean>({
  * page is offered here: the board, the source and the original file have
  * their own links.
  */
-export type ActionId = 'share' | 'album' | 'favorite' | 'copy-image' | 'copy-link' | 'avatar'
+export type ActionId = 'share' | 'album' | 'favorite' | 'copy-image' | 'copy-link' | 'find-similar' | 'avatar'
 
 export interface ActionItem {
   id: ActionId
@@ -197,6 +197,7 @@ export const defaultActions: readonly ActionItem[] = [
   { id: 'favorite', visible: true },
   { id: 'copy-image', visible: false },
   { id: 'copy-link', visible: false },
+  { id: 'find-similar', visible: false },
   { id: 'avatar', visible: false }
 ]
 
