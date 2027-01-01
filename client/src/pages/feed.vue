@@ -245,9 +245,12 @@ useAppearanceControl()
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
 }
 .feed-ratings {
-  width: min(16rem, 100%);
+  flex: 0 1 14rem;
+  width: 14rem;
+  max-width: 100%;
 }
 .gallery-feedback {
   display: grid;
