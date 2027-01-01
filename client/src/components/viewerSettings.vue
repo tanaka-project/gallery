@@ -48,8 +48,7 @@ watch(() => intensity.value > 0, enabled => {
     ambientGlow(sample).then(value => { ambient.value = value }).catch(() => { /* Keep the dark stage. */ })
   }
 }, { immediate: true })
-const device = ref<'Mobile' | 'Desktop'>(useMediaQuery('(max-width: 800px)').value ? 'Mobile' : 'Desktop')
-const mobile = computed(() => device.value === 'Mobile')
+const mobile = useMediaQuery('(max-width: 1024px)')
 const dialScale = 1.5
 const dialPosition = {
   '--dial-radius': dialLayout.radius + 'px',
@@ -95,13 +94,7 @@ function hideBlock() {
 
 <template>
   <section aria-label="Post viewer" :class="{ editing: panel }">
-    <div class="page-title-row">
-      <h2 class="section-title">Post viewer</h2>
-      <div class="field field-m">
-        Preview for
-        <PreferenceChoice v-model="device" label="Preview for" :options="['Desktop', 'Mobile'] as const" />
-      </div>
-    </div>
+    <h2 class="section-title">Post viewer</h2>
     <div class="toolbar">
       <div v-if="!mobile" class="field field-m">
         Information panel position
@@ -114,7 +107,7 @@ function hideBlock() {
         <button class="button button-m button-danger" @click="resetPostViewer(); confirming = false">Reset</button>
       </div>
     </div>
-    <div ref="preview" class="preview" :class="[mobile ? 'below' : infoSide, { mobile }]">
+    <div ref="preview" class="preview" :class="mobile ? 'below' : infoSide">
       <button type="button" class="stage" data-block="stage" :class="{ selected: panel === 'stage' }" aria-label="Edit Stage" @click="edit('stage')">
         <i v-if="intensity" class="ambient" :style="{ background: ambient, opacity: intensity / 100 }" />
         <img :src="sample" alt="">
@@ -211,8 +204,7 @@ function hideBlock() {
 
 <style scoped src="./zoomDialOverlay.css"></style>
 <style scoped>
-.page-title-row, .toolbar, header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
-.page-title-row { margin-bottom: var(--space-4); }
+.toolbar, header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
 .toolbar { align-items: end; margin-bottom: var(--space-3); }
 .toolbar > :last-child { margin-left: auto; }
 .preview {
@@ -229,7 +221,6 @@ function hideBlock() {
 .left { grid-template-columns: clamp(42%, 16rem, 61%) minmax(0, 1fr); }
 .left .stage { order: 1; }
 .below { grid-template-columns: minmax(0, 1fr); }
-.mobile { max-width: 25rem; margin-inline: auto; }
 .stage {
   container-type: inline-size;
   display: grid;
@@ -253,8 +244,8 @@ function hideBlock() {
   z-index: -1;
 }
 @container (max-width: 30rem) {
-  .preview:not(.mobile, .below) .stage-label { display: none; }
-  .preview:not(.mobile, .below) .stage { min-width: 0; padding: 0; }
+  .preview:not(.below) .stage-label { display: none; }
+  .preview:not(.below) .stage { min-width: 0; padding: 0; }
 }
 .stage-label {
   position: absolute;
