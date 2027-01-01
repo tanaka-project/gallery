@@ -88,6 +88,8 @@ export const defaults: ShortcutEntry[] = [
   { id: 'post-tags', keys: ['t'], label: 'Go to tags', group: 'Post' },
   { id: 'post-link', keys: ['l'], label: 'Share or copy the link', group: 'Post' },
   { id: 'post-copy', keys: ['mod+c'], label: 'Copy the image', group: 'Post' },
+  { id: 'post-similar', keys: [], label: 'Find similar', group: 'Post' },
+  { id: 'post-avatar', keys: [], label: 'Use as profile picture', group: 'Post' },
   { id: 'post-source', keys: ['o'], label: 'Open the original source', group: 'Post' },
   { id: 'post-board', keys: ['shift+o'], label: 'Open on the board', group: 'Post' },
 

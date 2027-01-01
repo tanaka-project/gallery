@@ -85,11 +85,15 @@ const currentBoard = computed(() => {
 const paletteRows = computed<Row[]>(() => {
   const rows: Row[] = []
   const ids = activeIds.value
+  const actionAliases: Partial<Record<string, string>> = {
+    'post-similar': 'reverse image iqdb saucenao',
+    'post-avatar': 'avatar icon pfp'
+  }
   // Actions of the current context, then the global ones.
   for (const group of contextOrder) {
     for (const entry of catalog) {
       if (entry.group !== group || entry.keyOnly || !ids.has(entry.id)) continue
-      rows.push({ id: entry.id, label: entry.label, group: 'Actions here', keys: entry.keys, run: act(() => runShortcut(entry.id)) })
+      rows.push({ id: entry.id, label: entry.label, group: 'Actions here', keys: entry.keys, aliases: actionAliases[entry.id], run: act(() => runShortcut(entry.id)) })
     }
   }
   const query = text.value.trim()
@@ -227,7 +231,7 @@ const sheetRows = computed<Row[]>(() => {
   // The current contexts come first, then Global and Go to, then the rest.
   const current = groups.filter((group) => !['Global', 'Go to'].includes(group) && catalog.some((entry) => entry.group === group && ids.has(entry.id)))
   const order = [...current, 'Global', 'Go to', ...groups.filter((group) => !current.includes(group) && !['Global', 'Go to'].includes(group))]
-  return order.flatMap((group) => catalog.filter((entry) => entry.group === group).map((entry) => {
+  return order.flatMap((group) => catalog.filter((entry) => entry.group === group && entry.keys.length > 0).map((entry) => {
     const available = ids.has(entry.id) && entry.id !== 'sheet'
     return {
       id: entry.id, label: entry.label, keys: entry.keys,

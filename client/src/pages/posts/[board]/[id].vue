@@ -1472,6 +1472,8 @@ useShortcuts({
   'post-tags': { when: ready, run: focusTags },
   'post-link': { when: ready, run: share },
   'post-copy': { when: ready, run: copyImage },
+  'post-similar': { when: () => ready() && Boolean(findSimilarImageUrl.value), run: findSimilarPost },
+  'post-avatar': { when: () => ready() && canSetAvatar.value, run: () => { avatarCropOpen.value = true } },
   'post-source': { when: ready, run: () => openExternal(source.value?.href, 'This post has no source link') },
   'post-board': { when: ready, run: () => openExternal(post.value && board.value?.postUrl(post.value.id), `This post cannot be opened on ${boardName.value}`) }
 })
