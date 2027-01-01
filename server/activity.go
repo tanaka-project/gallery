@@ -32,6 +32,8 @@ type activityRow struct {
 	Payload  string
 	SeenAt   *time.Time
 	PinnedAt *time.Time
+	InFeed   *bool
+	Position *int
 }
 
 type activityEntry struct {
@@ -39,6 +41,8 @@ type activityEntry struct {
 	activityItem
 	SeenAt   *time.Time `json:"seenAt,omitempty"`
 	PinnedAt *time.Time `json:"pinnedAt,omitempty"`
+	InFeed   *bool      `json:"inFeed,omitempty"`
+	Position *int       `json:"position,omitempty"`
 }
 
 func createActivity(ctx context.Context) error {
@@ -85,12 +89,21 @@ func addVisitSources(ctx context.Context) error {
 	return err
 }
 
+func addPinFeedAndOrder(ctx context.Context) error {
+	_, err := db.Exec(ctx, `alter table pinned_searches
+ add column if not exists in_feed boolean not null default true,
+ add column if not exists position integer`)
+	return err
+}
+
 func registerActivityRoutes(route *routing.Router) {
 	activity := route.Prefix("/tanaka-api/activity").JSON()
 	activity.Get("", listActivity)
 	activity.Get("/timeline", timeline)
 	activity.Post("", recordActivity)
 	activity.Put("/pin", pinSearch)
+	activity.Put("/pins/feed", updatePinFeed)
+	activity.Put("/pins/order", reorderPins)
 	activity.Post("/pool-reading", poolReading)
 	activity.Put("/pool-reading", poolReading)
 	activity.Post("/bookmarks", galleryBookmarks)
@@ -119,7 +132,7 @@ func listActivity(r *web.Request) *web.Response {
  order by l.seen_at desc,l.id desc limit ?`
 		args := []any{user.ID, kind, user.ID, limit}
 		if name == "pinned" {
-			q = `select id,payload,pinned_at from pinned_searches where user_id=? order by pinned_at desc,id desc`
+			q = `select id,payload,pinned_at,in_feed,position from pinned_searches where user_id=? order by position asc nulls last, pinned_at desc, id desc`
 			args = []any{user.ID}
 		}
 		rows, err := db.Select[activityRow](r.Context(), q, args...)
@@ -128,7 +141,7 @@ func listActivity(r *web.Request) *web.Response {
 		}
 		entries := make([]activityEntry, 0, len(rows))
 		for _, row := range rows {
-			entry := activityEntry{ID: row.ID, SeenAt: row.SeenAt, PinnedAt: row.PinnedAt}
+			entry := activityEntry{ID: row.ID, SeenAt: row.SeenAt, PinnedAt: row.PinnedAt, InFeed: row.InFeed, Position: row.Position}
 			if err := json.Unmarshal([]byte(row.Payload), &entry.activityItem); err != nil {
 				return activityProblem()
 			}
@@ -217,6 +230,7 @@ type activityInput struct {
 	Search     *activityItem `json:"search,omitempty"`
 	activityItem
 	Pinned  *bool  `json:"pinned"`
+	InFeed  *bool  `json:"inFeed"`
 	Replace int64  `json:"replace"`
 	Visit   string `json:"visit"`
 	Source  string `json:"source"`
@@ -433,10 +447,15 @@ func pinSearch(r *web.Request) *web.Response {
 	payload, _ := json.Marshal(item)
 	var err error
 	if *pinned {
+		inFeed := true
+		if input.InFeed != nil {
+			inFeed = *input.InFeed
+		}
 		_, err = db.Exec(r.Context(), `
-			insert into pinned_searches (user_id, payload, pinned_at) values (?, ?, now())
+			insert into pinned_searches (user_id, payload, pinned_at, in_feed, position)
+			values (?, ?, now(), ?, (select coalesce(min(position), 1) - 1 from pinned_searches where user_id = ?))
 			on conflict (user_id, payload) do nothing
-		`, user.ID, string(payload))
+		`, user.ID, string(payload), inFeed, user.ID)
 	} else {
 		_, err = db.Exec(r.Context(), "delete from pinned_searches where user_id = ? and payload = ?", user.ID, string(payload))
 	}
@@ -444,6 +463,68 @@ func pinSearch(r *web.Request) *web.Response {
 		return activityProblem()
 	}
 	return web.JSON(map[string]bool{"pinned": *pinned})
+}
+
+func updatePinFeed(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	r.Body = http.MaxBytesReader(nil, r.Body, 1024)
+	var input struct {
+		ID     int64 `json:"id"`
+		InFeed *bool `json:"inFeed"`
+	}
+	if r.JSONInto(&input) != nil || input.ID <= 0 || input.InFeed == nil {
+		return problem(http.StatusBadRequest, "Choose a pinned search to update.")
+	}
+	if _, err := db.Exec(r.Context(), "update pinned_searches set in_feed = ? where id = ? and user_id = ?", *input.InFeed, input.ID, user.ID); err != nil {
+		return activityProblem()
+	}
+	return web.JSON(map[string]any{"id": input.ID, "inFeed": *input.InFeed})
+}
+
+func validPinOrderIDs(ids []int64) bool {
+	if len(ids) == 0 || len(ids) > 500 {
+		return false
+	}
+	seen := make(map[int64]struct{}, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			return false
+		}
+		if _, dup := seen[id]; dup {
+			return false
+		}
+		seen[id] = struct{}{}
+	}
+	return true
+}
+
+func reorderPins(r *web.Request) *web.Response {
+	user := auth.User[User](r.Context())
+	if user == nil {
+		return loginRequired()
+	}
+	r.Body = http.MaxBytesReader(nil, r.Body, 8192)
+	var input struct {
+		IDs []int64 `json:"ids"`
+	}
+	if r.JSONInto(&input) != nil || !validPinOrderIDs(input.IDs) {
+		return problem(http.StatusBadRequest, "Provide a valid pin order.")
+	}
+	err := db.Transaction(r.Context(), func(ctx context.Context) error {
+		for index, id := range input.IDs {
+			if _, err := db.Exec(ctx, "update pinned_searches set position = ? where id = ? and user_id = ?", index, id, user.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return activityProblem()
+	}
+	return web.JSON(map[string]bool{"ordered": true})
 }
 
 func activityProblem() *web.Response {

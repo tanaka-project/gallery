@@ -19,7 +19,7 @@ const route = useRoute()
 const router = useRouter()
 const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
-const hasSidebar = computed(() => route.name === 'posts' || route.name === 'favorites' || route.name === 'album' || route.name === 'pools')
+const hasSidebar = computed(() => route.name === 'posts' || route.name === 'feed' || route.name === 'favorites' || route.name === 'album' || route.name === 'pools')
 
 const keyIcon = ref<SVGSVGElement>()
 
@@ -147,7 +147,17 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
 
     <Modal :active="uiState.mode == Mode.Home" :dock="[0, 0]">
       <section class="pins-popout" aria-label="Pinned searches">
-        <h2 class="popout-title">Pins</h2>
+        <div class="pins-popout-head">
+          <h2 class="popout-title">Pins</h2>
+          <RouterLink
+            v-if="authStore.isLoggedIn"
+            class="button button-quiet button-s pins-feed-link"
+            :to="{ name: 'feed' }"
+            @click="uiState.close"
+          >
+            Open feed <Icon name="ui-arrow-up-right" />
+          </RouterLink>
+        </div>
         <Pins v-if="authStore.isLoggedIn" />
         <div v-else class="pins-signin">
           <p class="page-subtitle">Sign in to pin searches.</p>
@@ -388,6 +398,22 @@ html.reduce-motion .account-sync-inner {
   .account-label { display: none; }
   .trigger.account-chip { padding-inline-end: 0.25rem; }
   .trigger.account-chip.has-sync { padding-inline-end: 0.7rem; }
+}
+
+.pins-popout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 1rem;
+}
+
+.pins-popout-head .popout-title {
+  margin: 0;
+}
+
+.pins-feed-link {
+  color: hsl(var(--link));
 }
 
 .popout-title {

@@ -28,7 +28,7 @@ func exportAccount(r *web.Request) *web.Response {
  'history', array(select row_to_json(h) from (select kind,payload::json as item,seen_at,visit,source,source_id,pool_title from gallery_activity where user_id=u.id order by id) h),
  'galleryBookmarks', array(select row_to_json(b) from (select search_key::json as query,payload as mark,created_at from gallery_bookmarks where user_id=u.id) b),
  'poolReading', array(select row_to_json(p) from (select board,pool_id,post_id,updated_at from pool_reading where user_id=u.id) p),
- 'pins', array(select row_to_json(p) from (select payload::json as item,pinned_at from pinned_searches where user_id=u.id) p),
+ 'pins', array(select row_to_json(p) from (select payload::json as item,pinned_at,in_feed,position from pinned_searches where user_id=u.id order by position asc nulls last, pinned_at desc, id desc) p),
  'webhooks', array(select row_to_json(w) from (select name,album_id,format,enabled,config from webhooks where user_id=u.id) w),
  'devices', array(select row_to_json(d) from (select ip_address,user_agent,last_activity from sessions where user_id=u.id) d)
  )::text as archive from users u where u.id = ?`, user.ID)

@@ -6,6 +6,7 @@ import { routes } from 'vue-router/auto-routes'
 import { boardSearch, hasLegacyFilters } from '@/modules/searchQuery'
 import { resolveScrollPosition } from '@/modules/scrollBehavior'
 import { devMode, isKitchenPath } from '@/modules/devMode'
+import { startPage } from '@/modules/preferences'
 import { watch } from 'vue'
 
 // Post links used to be /posts/123?board=danbooru, with Safebooru as default.
@@ -77,6 +78,11 @@ router.beforeEach(async (to, from) => {
     if (authStore.isLoggedIn) return false
     openSignIn(signInRedirect(to.query.redirect))
     return false
+  }
+  // On a fresh open of the bare root URL, honor the Feed start page for signed-in users.
+  if (from.matched.length === 0 && to.path === '/' && !Object.keys(to.query).length && startPage.value === 'feed') {
+    await authStore.ensureSession()
+    if (authStore.isLoggedIn) return { name: 'feed', replace: true }
   }
   if (!to.matched.some((record) => record.meta.requiresAuth)) {
     void authStore.ensureSession()

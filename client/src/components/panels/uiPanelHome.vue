@@ -37,7 +37,12 @@ function showSignin() {
       <Navigation />
 
       <section v-if="authStore.isLoggedIn" class="pins">
-        <h2 class="pins-title">Pins</h2>
+        <div class="pins-heading">
+          <h2 class="pins-title">Pins</h2>
+          <RouterLink class="button button-quiet button-s pins-feed-link" :to="{ name: 'feed' }" @click="uiState.close">
+            Open feed <Icon name="ui-arrow-up-right" />
+          </RouterLink>
+        </div>
         <Pins />
       </section>
       <section v-else ref="signin" class="signin" tabindex="-1" aria-label="Sign in">
@@ -124,9 +129,21 @@ function showSignin() {
   margin-block-start: 0.5rem;
 }
 
-.pins-title {
+.pins-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   margin: 0.5rem 0 1rem;
+}
+
+.pins-title {
+  margin: 0;
   font-size: var(--type-title);
   font-weight: 800;
+}
+
+.pins-feed-link {
+  color: hsl(var(--link));
 }
 </style>

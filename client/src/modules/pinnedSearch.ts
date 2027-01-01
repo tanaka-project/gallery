@@ -1,50 +1,83 @@
-import { ref, watch } from 'vue'
-import { loadActivity, searchKey, setPinned, type SavedSearch } from '@/modules/activity'
+import { computed, ref, watch } from 'vue'
+import {
+  loadActivity, savePinOrder, searchKey, searchLabel, setPinInFeed, setPinned,
+  type PinnedSearch, type SavedSearch
+} from '@/modules/activity'
+import { isFeedEligible } from '@/modules/feedEligibility'
+import { clearFeedMutes } from '@/modules/feed'
 import { settle } from '@/modules/ignite'
 import { announce } from '@/modules/shortcuts'
 import { useAuthStore } from '@/stores/auth'
 
 /**
- * The signed-in user's pinned searches, by key, shared by every search panel
- * on the page (the gallery's column, the header's and the phone's sheet).
- * Each key keeps the records the server stores: an older record names sort,
- * width and height apart, and the server unpins only the record it was sent.
+ * The signed-in user's pinned searches, ordered as saved on the server and
+ * shared across the Pins panel, SearchPanel, and Feed.
  */
-const pinned = ref(new Map<string, SavedSearch[]>())
+const list = ref<PinnedSearch[]>([])
+const loaded = ref(false)
 const busy = ref(false)
 let watching = false
 let generation = 0
+let inFlight: Promise<PinnedSearch[]> | undefined
+
+const pinnedByKey = computed(() => {
+  const map = new Map<string, SavedSearch[]>()
+  for (const { id: _id, seenAt: _seen, pinnedAt: _pinned, inFeed: _inFeed, position: _pos, ...search } of list.value) {
+    const key = searchKey(search)
+    map.set(key, [...(map.get(key) ?? []), search])
+  }
+  return map
+})
+
+async function refresh(force = false): Promise<PinnedSearch[]> {
+  const auth = useAuthStore()
+  const owner = auth.user?.id
+  if (owner === undefined) {
+    list.value = []
+    loaded.value = true
+    return []
+  }
+  if (inFlight && !force) return inFlight
+  const ticket = ++generation
+  let run: Promise<PinnedSearch[]> | undefined
+  run = (async () => {
+    try {
+      const activity = await loadActivity()
+      if (ticket !== generation || auth.user?.id !== owner) return list.value
+      list.value = activity.pinned
+      loaded.value = true
+      return list.value
+    } catch {
+      return list.value
+    } finally {
+      if (inFlight === run) inFlight = undefined
+    }
+  })()
+  inFlight = run
+  return run
+}
 
 function follow() {
   if (watching) return
   watching = true
   const auth = useAuthStore()
-  watch(() => auth.user?.id, async (id) => {
-    const ticket = ++generation
-    pinned.value = new Map()
-    if (id === undefined) return
-    try {
-      const activity = await loadActivity()
-      if (ticket !== generation) return
-      const next = new Map<string, SavedSearch[]>()
-      for (const { id: _id, seenAt: _seen, pinnedAt: _pinned, ...search } of activity.pinned) {
-        const key = searchKey(search)
-        next.set(key, [...(next.get(key) ?? []), search])
-      }
-      pinned.value = next
-    } catch {
-      // Pinning stays available; the state shows once a pin succeeds.
-    }
+  watch(() => auth.user?.id, (id) => {
+    generation++
+    inFlight = undefined
+    list.value = []
+    clearFeedMutes()
+    loaded.value = id === undefined
+    if (id !== undefined) void refresh(true)
   }, { immediate: true })
 }
 
-/** Whether a search is pinned, and pinning or unpinning it. */
+/** Shared access to pinned searches: membership, feed flags, ordering and pinning. */
 export function usePinnedSearch() {
   follow()
   const auth = useAuthStore()
 
   function isPinned(search: SavedSearch | undefined) {
-    return Boolean(search && pinned.value.has(searchKey(search)))
+    return Boolean(search && pinnedByKey.value.has(searchKey(search)))
   }
 
   /** Pins or unpins; settles `button` on a pin and announces the outcome. */
@@ -53,20 +86,21 @@ export function usePinnedSearch() {
     if (!auth.isLoggedIn) return announce('Sign in to pin searches.')
     const user = auth.user?.id
     const key = searchKey(search)
-    const records = pinned.value.get(key)
+    const records = pinnedByKey.value.get(key)
     busy.value = true
     try {
       if (records) {
         for (const record of records) await setPinned(record, false, auth.csrfToken)
       } else {
-        await setPinned(search, true, auth.csrfToken)
+        await setPinned(search, true, auth.csrfToken, isFeedEligible(search))
       }
       if (auth.user?.id !== user) return
-      const next = new Map(pinned.value)
-      if (records) next.delete(key)
-      else next.set(key, [search])
-      pinned.value = next
-      if (!records) settle(button)
+      if (records) {
+        list.value = list.value.filter((item) => searchKey(item) !== key)
+      } else {
+        settle(button)
+        await refresh(true)
+      }
       announce(records ? 'Search unpinned' : 'Search pinned to Home')
     } catch (reason) {
       announce(reason instanceof Error ? reason.message : 'Could not update the pinned search.')
@@ -75,5 +109,49 @@ export function usePinnedSearch() {
     }
   }
 
-  return { isPinned, toggle, busy }
+  async function remove(pin: PinnedSearch) {
+    if (!auth.isLoggedIn) return false
+    const { id: _id, seenAt: _seen, pinnedAt: _pinned, inFeed: _inFeed, position: _pos, ...search } = pin
+    try {
+      await setPinned(search, false, auth.csrfToken)
+      list.value = list.value.filter((item) => item.id !== pin.id)
+      announce(`Unpinned ${searchLabel(pin)}`)
+      return true
+    } catch (reason) {
+      announce(reason instanceof Error ? reason.message : 'Could not unpin the search.')
+      return false
+    }
+  }
+
+  async function toggleInFeed(pin: PinnedSearch) {
+    if (!auth.isLoggedIn || !isFeedEligible(pin)) return
+    const next = pin.inFeed === false
+    const previous = pin.inFeed
+    list.value = list.value.map((item) => item.id === pin.id ? { ...item, inFeed: next } : item)
+    try {
+      await setPinInFeed(pin.id, next, auth.csrfToken)
+      announce(next ? `${searchLabel(pin)} added to Feed` : `${searchLabel(pin)} removed from Feed`)
+    } catch (reason) {
+      list.value = list.value.map((item) => item.id === pin.id ? { ...item, inFeed: previous } : item)
+      announce(reason instanceof Error ? reason.message : 'Could not update Feed setting.')
+    }
+  }
+
+  async function reorder(from: number, to: number) {
+    if (!auth.isLoggedIn || from === to || from < 0 || to < 0 || from >= list.value.length || to >= list.value.length) return
+    const previous = list.value
+    const next = [...list.value]
+    const [moved] = next.splice(from, 1)
+    if (!moved) return
+    next.splice(to, 0, moved)
+    list.value = next.map((item, index) => ({ ...item, position: index }))
+    try {
+      await savePinOrder(next.map((item) => item.id), auth.csrfToken)
+    } catch (reason) {
+      list.value = previous
+      announce(reason instanceof Error ? reason.message : 'Could not save pin order.')
+    }
+  }
+
+  return { list, loaded, busy, refresh, isPinned, toggle, remove, toggleInFeed, reorder }
 }

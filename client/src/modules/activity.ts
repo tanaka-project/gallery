@@ -35,10 +35,15 @@ interface ActivityDates {
   pinnedAt?: string
 }
 
+export interface PinnedSearch extends SavedSearch, ActivityDates {
+  inFeed?: boolean
+  position?: number
+}
+
 export interface Activity {
   searches: (SavedSearch & ActivityDates)[]
   posts: (ViewedPost & ActivityDates)[]
-  pinned: (SavedSearch & ActivityDates)[]
+  pinned: PinnedSearch[]
 }
 
 const pendingActivity = new Set<Promise<void>>()
@@ -354,7 +359,19 @@ export function recordSearch(search: SavedSearch) {
   recordActivity(search)
 }
 
-export function setPinned(search: SavedSearch, pinned: boolean, csrfToken: string) {
+export function setPinned(search: SavedSearch, pinned: boolean, csrfToken: string, inFeed?: boolean) {
   sealSearch()
-  return tanakaRequest<{ pinned: boolean }>('/activity/pin', 'PUT', { ...search, pinned }, csrfToken)
+  return tanakaRequest<{ pinned: boolean }>('/activity/pin', 'PUT', {
+    ...search,
+    pinned,
+    ...(inFeed !== undefined ? { inFeed } : {})
+  }, csrfToken)
+}
+
+export function setPinInFeed(id: number, inFeed: boolean, csrfToken: string) {
+  return tanakaRequest<{ id: number; inFeed: boolean }>('/activity/pins/feed', 'PUT', { id, inFeed }, csrfToken)
+}
+
+export function savePinOrder(ids: number[], csrfToken: string) {
+  return tanakaRequest<{ ordered: boolean }>('/activity/pins/order', 'PUT', { ids }, csrfToken)
 }

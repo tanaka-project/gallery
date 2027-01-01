@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { mediaReferrer } from '@/modules/preferences'
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { Mode, useUiStore } from '@/stores/ui'
-import { loadActivity, searchKey, searchLabel, searchLink, setPinned, type SavedSearch } from '@/modules/activity'
+import { searchKey, searchLabel, searchLink, type PinnedSearch } from '@/modules/activity'
+import { isFeedEligible } from '@/modules/feedEligibility'
+import { usePinnedSearch } from '@/modules/pinnedSearch'
+import { useReorder } from '@/modules/reorder'
 import { announce, ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { boardLabel, postBoard, postLink, resolveBoard } from '@/modules/boards'
 import { blurred, thumbnail, thumbnailFallback } from '@/modules/preferences'
@@ -13,30 +16,37 @@ import { vPostPeek } from '@/modules/postPeekLink'
 import { parseTagQuery, searchFilters } from '@/modules/searchQuery'
 import ContextMenu from '@/components/contextMenu.vue'
 
-interface Pin {
-  search: SavedSearch
+interface PreviewSlot {
   posts: Post[]
   state: 'loading' | 'ready' | 'failed'
 }
 
+const previewPinLimit = 4
 const previewCount = 12
 const router = useRouter()
 const auth = useAuthStore()
 const uiState = useUiStore()
-const pins = ref<Pin[]>([])
+const pinsStore = usePinnedSearch()
+const previews = reactive<Record<number, PreviewSlot>>({})
 const status = ref<'loading' | 'ready' | 'failed'>('loading')
+const moreOpen = ref(false)
+
+const allPins = computed(() => pinsStore.list.value)
+const featuredPins = computed(() => allPins.value.slice(0, previewPinLimit))
+const overflowPins = computed(() => allPins.value.slice(previewPinLimit))
 
 const pinMenu = ref<InstanceType<typeof ContextMenu>>()
-const menuPin = ref<Pin>()
-const menuPinHref = computed(() => (menuPin.value ? router.resolve(searchLink(menuPin.value.search)).href : ''))
+const menuPin = ref<PinnedSearch>()
+const menuPinIndex = computed(() => (menuPin.value ? allPins.value.findIndex((item) => item.id === menuPin.value?.id) : -1))
+const menuPinHref = computed(() => (menuPin.value ? router.resolve(searchLink(menuPin.value)).href : ''))
 
-function openPinMenu(event: MouseEvent, pin: Pin) {
+function openPinMenu(event: MouseEvent, pin: PinnedSearch) {
   if (!pinMenu.value?.open(event)) return
   menuPin.value = pin
 }
 
-function editPinnedSearch(pin: Pin) {
-  uiState.searchDraft = pin.search
+function editPinnedSearch(pin: PinnedSearch) {
+  uiState.searchDraft = pin
   uiState.mode = Mode.Search
 }
 
@@ -50,18 +60,29 @@ async function copyPinLink() {
   }
 }
 
-async function loadPreviews(pin: Pin) {
-  const board = resolveBoard(pin.search.board)
+async function loadPreviews(pin: PinnedSearch) {
+  const slot = previews[pin.id] ?? (previews[pin.id] = { posts: [], state: 'loading' })
+  if (slot.state === 'ready') return
+  slot.state = 'loading'
+  const board = resolveBoard(pin.board)
   if (!board) {
-    pin.state = 'failed'
+    slot.state = 'failed'
     return
   }
   try {
-    const posts = await board.searchPosts(parseTagQuery(pin.search.tags), searchFilters({ ...pin.search }), 1, previewCount)
-    pin.posts = posts.filter((post) => post.files.preview || post.files.sample)
-    pin.state = 'ready'
+    const posts = await board.searchPosts(parseTagQuery(pin.tags), searchFilters({ ...pin }), 1, previewCount)
+    slot.posts = posts.filter((post) => post.files.preview || post.files.sample)
+    slot.state = 'ready'
   } catch {
-    pin.state = 'failed'
+    slot.state = 'failed'
+  }
+}
+
+function ensureFeaturedPreviews() {
+  for (const pin of featuredPins.value) {
+    if (!previews[pin.id] || previews[pin.id].state === 'failed') {
+      void loadPreviews(pin)
+    }
   }
 }
 
@@ -71,80 +92,204 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
   if (previous && previous[0] === id && !open) return
   let current = true
   onCleanup(() => { current = false })
-  if (!pins.value.length) status.value = 'loading'
+  if (!allPins.value.length && !pinsStore.loaded.value) status.value = 'loading'
   try {
-    const activity = await loadActivity()
+    await pinsStore.refresh(true)
     if (!current) return
-    const known = new Map(pins.value.map((pin) => [searchKey(pin.search), pin]))
-    pins.value = activity.pinned.map((search) => known.get(searchKey(search)) ?? { search, posts: [], state: 'loading' })
     status.value = 'ready'
-    for (const pin of pins.value) if (pin.state !== 'ready') void loadPreviews(pin)
+    ensureFeaturedPreviews()
   } catch {
-    if (current && !pins.value.length) status.value = 'failed'
+    if (current && !allPins.value.length) status.value = 'failed'
   }
 }, { immediate: true })
 
-const pinList = ref<HTMLElement>()
+watch(featuredPins, () => {
+  if (status.value === 'ready') ensureFeaturedPreviews()
+})
+
+const topReorder = useReorder((from, to) => {
+  void movePin(from, to)
+})
+
+const moreReorder = useReorder((from, to) => {
+  void movePin(previewPinLimit + from, previewPinLimit + to)
+})
+
+async function movePin(from: number, to: number) {
+  if (from === to || to < 0 || to >= allPins.value.length) return
+  const moved = allPins.value[from]
+  await pinsStore.reorder(from, to)
+  if (moved) announce(`${searchLabel(moved)}, ${to + 1} of ${allPins.value.length}`)
+}
+
+const pinRoot = ref<HTMLElement>()
 useShortcuts({
   'pins-unpin': {
-    when: () => Boolean(pinList.value?.contains(document.activeElement) && document.activeElement?.matches('.pin-header')),
+    when: () => Boolean(pinRoot.value?.contains(document.activeElement) && document.activeElement?.matches('.pin-header')),
     run: () => {
-      const links = pinList.value?.querySelectorAll('.pin-header')
-      const index = Array.from(links ?? []).findIndex(link => link === document.activeElement)
-      if (pins.value[index]) return unpin(pins.value[index], index)
+      const links = pinRoot.value?.querySelectorAll('.pin-header')
+      const index = Array.from(links ?? []).findIndex((link) => link === document.activeElement)
+      if (allPins.value[index]) return unpin(allPins.value[index], index)
     }
   }
 })
 
-async function unpin(pin: Pin, position: number) {
-  try {
-    await setPinned(pin.search, false, auth.csrfToken)
-    pins.value = pins.value.filter((item) => item !== pin)
-    announce(`Unpinned ${searchLabel(pin.search)}`)
-    setTimeout(() => {
-      const rest = pinList.value?.querySelectorAll<HTMLElement>('.pin-header')
-      if (!rest) return
-      rest[Math.min(position, rest.length - 1)]?.focus()
-    }, 30)
-  } catch (reason) {
-    announce(reason instanceof Error ? reason.message : 'Could not unpin the search.')
-  }
+async function unpin(pin: PinnedSearch, position: number) {
+  const removed = await pinsStore.remove(pin)
+  if (!removed) return
+  delete previews[pin.id]
+  setTimeout(() => {
+    const rest = pinRoot.value?.querySelectorAll<HTMLElement>('.pin-header')
+    if (!rest?.length) return
+    rest[Math.min(position, rest.length - 1)]?.focus()
+  }, 30)
 }
 </script>
 
 <template>
   <p v-if="status === 'loading'" class="loading-state" role="status"><Loader /> Loading pins…</p>
   <p v-else-if="status === 'failed'" class="pins-note" role="alert">Pins could not be loaded.</p>
-  <p v-else-if="!pins.length" class="pins-note">Pin a search and Tanaka will keep it here!</p>
-  <ul v-else ref="pinList" class="pin-list">
-    <li v-for="pin in pins" :key="searchKey(pin.search)" class="pin-card">
-      <RouterLink class="nav-link pin-header" :to="searchLink(pin.search)" :aria-keyshortcuts="ariaKeys('pins-unpin')" @click="uiState.close" @contextmenu="openPinMenu($event, pin)">
-        <span class="pin-title">{{ searchLabel(pin.search) }}</span>
-        <span class="pin-board">{{ pin.search.board === 'all' ? 'All boards' : boardLabel(pin.search.board) }}</span>
-      </RouterLink>
-      <ul v-if="pin.posts.length" class="pin-strip" :aria-label="`Newest posts for ${searchLabel(pin.search)}`">
-        <li v-for="post in pin.posts" :key="`${postBoard(post) ?? pin.search.board}:${post.id}`">
-          <RouterLink v-post-peek="{ board: postBoard(post) ?? pin.search.board, id: post.id, post, labelBoard: pin.search.board === 'all' }" :to="postLink(postBoard(post) ?? pin.search.board, post.id)" :aria-label="`Post #${post.id}`" @click="uiState.close">
-            <img
-              :src="thumbnail(post)"
-              :class="{ blurred: blurred(post) }"
-              alt=""
-              loading="lazy"
-              :referrerpolicy="mediaReferrer(thumbnail(post))"
-              @error="thumbnailFallback(post)($event)"
-            >
+  <p v-else-if="!allPins.length" class="pins-note">Pin a search and Tanaka will keep it here!</p>
+  <div v-else ref="pinRoot" class="pins-body">
+    <ul :ref="topReorder.list" class="pin-list" :class="{ dragging: topReorder.drag.value }">
+      <li
+        v-for="(pin, index) in featuredPins"
+        :key="pin.id"
+        class="pin-card"
+        :class="{ lifted: topReorder.drag.value?.from === index }"
+        :style="{ translate: '0 ' + (topReorder.shift(index) || 0) + 'px' }"
+        v-bind="featuredPins.length > 1 ? topReorder.item(index) : {}"
+      >
+        <div class="pin-head">
+          <RouterLink
+            class="nav-link pin-header"
+            :to="searchLink(pin)"
+            :aria-keyshortcuts="ariaKeys('pins-unpin')"
+            @click="uiState.close"
+            @contextmenu="openPinMenu($event, pin)"
+          >
+            <span class="pin-title">{{ searchLabel(pin) }}</span>
+            <span class="pin-board">{{ pin.board === 'all' ? 'All boards' : boardLabel(pin.board) }}</span>
           </RouterLink>
+          <div class="button-group pin-actions">
+            <button
+              v-if="isFeedEligible(pin)"
+              type="button"
+              class="button button-quiet button-s button-icon pin-feed-toggle"
+              :class="{ 'is-active': pin.inFeed !== false }"
+              :aria-pressed="pin.inFeed !== false"
+              :aria-label="pin.inFeed !== false ? `Remove ${searchLabel(pin)} from Feed` : `Include ${searchLabel(pin)} in Feed`"
+              :data-tip="pin.inFeed !== false ? 'In feed' : 'Not in feed'"
+              @click="pinsStore.toggleInFeed(pin)"
+            >
+              <Icon name="ui-layout" />
+            </button>
+            <button
+              type="button"
+              class="button button-quiet button-s button-icon pin-unpin"
+              :aria-label="`Unpin ${searchLabel(pin)}`"
+              data-tip="Unpin"
+              @click="unpin(pin, index)"
+            >
+              <Icon name="ui-close" />
+            </button>
+            <ReorderHandle
+              v-if="allPins.length > 1"
+              v-bind="featuredPins.length > 1 ? topReorder.handle(index) : {}"
+              size="s"
+              :label="searchLabel(pin)"
+              @step="movePin(index, index + $event)"
+            />
+          </div>
+        </div>
+        <ul v-if="previews[pin.id]?.posts.length" class="pin-strip" :aria-label="`Newest posts for ${searchLabel(pin)}`">
+          <li v-for="post in previews[pin.id].posts" :key="`${postBoard(post) ?? pin.board}:${post.id}`">
+            <RouterLink
+              v-post-peek="{ board: postBoard(post) ?? pin.board, id: post.id, post, labelBoard: pin.board === 'all' }"
+              :to="postLink(postBoard(post) ?? pin.board, post.id)"
+              :aria-label="`Post #${post.id}`"
+              @click="uiState.close"
+            >
+              <img
+                :src="thumbnail(post)"
+                :class="{ blurred: blurred(post) }"
+                alt=""
+                loading="lazy"
+                :referrerpolicy="mediaReferrer(thumbnail(post))"
+                @error="thumbnailFallback(post)($event)"
+              >
+            </RouterLink>
+          </li>
+        </ul>
+        <p v-else-if="previews[pin.id]?.state === 'ready'" class="pin-empty">No posts match this search right now.</p>
+        <p v-else-if="previews[pin.id]?.state === 'failed'" class="pin-empty">Previews are unavailable.</p>
+        <span v-else class="pin-loading" role="status" aria-label="Loading previews"><Loader /></span>
+      </li>
+    </ul>
+
+    <details v-if="overflowPins.length" class="pins-more" :open="moreOpen" @toggle="moreOpen = ($event.target as HTMLDetailsElement).open">
+      <summary class="pins-more-summary">
+        <span>More pins ({{ overflowPins.length }})</span>
+        <Icon name="ui-chevron-down" class="pins-more-chevron" />
+      </summary>
+      <ul :ref="moreReorder.list" class="pin-list pin-list-compact" :class="{ dragging: moreReorder.drag.value }">
+        <li
+          v-for="(pin, offset) in overflowPins"
+          :key="pin.id"
+          class="pin-card pin-card-compact"
+          :class="{ lifted: moreReorder.drag.value?.from === offset }"
+          :style="{ translate: '0 ' + (moreReorder.shift(offset) || 0) + 'px' }"
+          v-bind="overflowPins.length > 1 ? moreReorder.item(offset) : {}"
+        >
+          <div class="pin-head">
+            <RouterLink
+              class="nav-link pin-header"
+              :to="searchLink(pin)"
+              :aria-keyshortcuts="ariaKeys('pins-unpin')"
+              @click="uiState.close"
+              @contextmenu="openPinMenu($event, pin)"
+            >
+              <span class="pin-title">{{ searchLabel(pin) }}</span>
+              <span class="pin-board">{{ pin.board === 'all' ? 'All boards' : boardLabel(pin.board) }}</span>
+            </RouterLink>
+            <div class="button-group pin-actions">
+              <button
+                v-if="isFeedEligible(pin)"
+                type="button"
+                class="button button-quiet button-s button-icon pin-feed-toggle"
+                :class="{ 'is-active': pin.inFeed !== false }"
+                :aria-pressed="pin.inFeed !== false"
+                :aria-label="pin.inFeed !== false ? `Remove ${searchLabel(pin)} from Feed` : `Include ${searchLabel(pin)} in Feed`"
+                :data-tip="pin.inFeed !== false ? 'In feed' : 'Not in feed'"
+                @click="pinsStore.toggleInFeed(pin)"
+              >
+                <Icon name="ui-layout" />
+              </button>
+              <button
+                type="button"
+                class="button button-quiet button-s button-icon pin-unpin"
+                :aria-label="`Unpin ${searchLabel(pin)}`"
+                data-tip="Unpin"
+                @click="unpin(pin, previewPinLimit + offset)"
+              >
+                <Icon name="ui-close" />
+              </button>
+              <ReorderHandle
+                v-bind="overflowPins.length > 1 ? moreReorder.handle(offset) : {}"
+                size="s"
+                :label="searchLabel(pin)"
+                @step="movePin(previewPinLimit + offset, previewPinLimit + offset + $event)"
+              />
+            </div>
+          </div>
         </li>
       </ul>
-      <p v-else-if="pin.state === 'ready'" class="pin-empty">No posts match this search right now.</p>
-      <p v-else-if="pin.state === 'failed'" class="pin-empty">Previews are unavailable.</p>
-      <span v-else class="pin-loading" role="status" aria-label="Loading previews"><Loader /></span>
-    </li>
-  </ul>
+    </details>
+  </div>
 
-  <ContextMenu ref="pinMenu" :label="menuPin ? searchLabel(menuPin.search) : 'Pinned search actions'">
+  <ContextMenu ref="pinMenu" :label="menuPin ? searchLabel(menuPin) : 'Pinned search actions'">
     <template v-if="menuPin">
-      <p class="pop-menu-label list-meta" aria-hidden="true">{{ searchLabel(menuPin.search) }}</p>
+      <p class="pop-menu-label list-meta" aria-hidden="true">{{ searchLabel(menuPin) }}</p>
       <a
         :href="menuPinHref"
         target="_blank"
@@ -159,11 +304,31 @@ async function unpin(pin: Pin, position: number) {
         <Icon name="ui-pencil" class="ctx-glyph" />
         Edit search
       </button>
+      <button
+        v-if="isFeedEligible(menuPin)"
+        type="button"
+        class="list-row pop-menu-item"
+        role="menuitem"
+        @click="pinsStore.toggleInFeed(menuPin)"
+      >
+        <Icon name="ui-layout" class="ctx-glyph" />
+        {{ menuPin.inFeed !== false ? 'Remove from Feed' : 'Include in Feed' }}
+      </button>
+      <button
+        v-if="menuPinIndex >= previewPinLimit"
+        type="button"
+        class="list-row pop-menu-item"
+        role="menuitem"
+        @click="movePin(menuPinIndex, 0)"
+      >
+        <Icon name="ui-arrow-up-down" class="ctx-glyph" />
+        Move to top
+      </button>
       <button type="button" class="list-row pop-menu-item" role="menuitem" @click="copyPinLink">
         <Icon name="ui-link" class="ctx-glyph" />
         Copy link
       </button>
-      <button type="button" class="list-row pop-menu-item danger" role="menuitem" @click="unpin(menuPin, pins.indexOf(menuPin))">
+      <button type="button" class="list-row pop-menu-item danger" role="menuitem" @click="unpin(menuPin, menuPinIndex)">
         <Icon name="ui-pin" class="ctx-glyph" />
         Unpin from Home
       </button>
@@ -179,13 +344,24 @@ async function unpin(pin: Pin, position: number) {
   font-size: var(--type-body);
 }
 
+.pins-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .pin-list {
   display: grid;
-  gap: var(--space-4);
+  position: relative;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
   text-align: start;
+}
+
+.pin-list-compact {
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 
 .pin-list > li {
@@ -194,6 +370,7 @@ async function unpin(pin: Pin, position: number) {
 
 .pin-card {
   display: grid;
+  position: relative;
   min-width: 0;
   gap: var(--space-2);
   padding-block: 0.35rem 0.9rem;
@@ -202,11 +379,33 @@ async function unpin(pin: Pin, position: number) {
   color: hsl(var(--neutral-light));
 }
 
+.pin-card-compact {
+  padding-block: 0.25rem;
+}
+
+.dragging .pin-card:not(.lifted) {
+  transition: translate var(--dur-glide) var(--ease-out-soft);
+}
+
+.pin-card.lifted {
+  z-index: 2;
+  box-shadow: var(--shadow-float);
+}
+
+.pin-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline: 0.4rem;
+  min-width: 0;
+}
+
 .pin-header {
+  flex: 1;
+  min-width: 0;
   display: grid;
   /* Lines of one item: the leading spaces them, not a gap */
-  margin-inline: 0.4rem;
-  padding: 0.55rem 0.85rem;
+  padding: 0.5rem 0.75rem;
   border-radius: var(--radius-s);
 }
 
@@ -218,9 +417,37 @@ async function unpin(pin: Pin, position: number) {
   white-space: nowrap;
 }
 
+.pin-card-compact .pin-title {
+  font-size: var(--type-control-l);
+}
+
 .pin-board {
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
+}
+
+.pin-actions {
+  flex: none;
+  margin-inline-end: 0.25rem;
+}
+
+.pin-feed-toggle {
+  color: hsl(var(--text-muted));
+  opacity: 0.55;
+}
+
+.pin-feed-toggle.is-active {
+  color: hsl(var(--link));
+  opacity: 1;
+}
+
+.pin-unpin {
+  color: hsl(var(--text-muted));
+}
+
+.pin-unpin:hover,
+.pin-unpin:focus-visible {
+  color: hsl(var(--danger));
 }
 
 .pin-strip {
@@ -298,4 +525,42 @@ async function unpin(pin: Pin, position: number) {
   font-size: var(--type-meta);
 }
 
+.pins-more {
+  text-align: start;
+}
+
+.pins-more-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--radius-m);
+  background: var(--fill-track);
+  color: hsl(var(--text-muted));
+  font-size: var(--type-control-m);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.pins-more-summary::-webkit-details-marker {
+  display: none;
+}
+
+.pins-more-summary:hover,
+.pins-more-summary:focus-visible {
+  color: hsl(var(--neutral-light));
+}
+
+.pins-more-chevron {
+  width: 1rem;
+  height: 1rem;
+  transition: transform var(--dur-snap) var(--ease-out-soft);
+}
+
+.pins-more[open] .pins-more-chevron {
+  transform: rotate(180deg);
+}
 </style>

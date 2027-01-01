@@ -38,3 +38,23 @@ func TestActivityBoardName(t *testing.T) {
 		}
 	}
 }
+
+func TestValidPinOrderIDs(t *testing.T) {
+	cases := []struct {
+		name string
+		ids  []int64
+		want bool
+	}{
+		{"valid", []int64{3, 1, 2}, true},
+		{"single", []int64{7}, true},
+		{"empty", nil, false},
+		{"zero", []int64{1, 0}, false},
+		{"negative", []int64{-1}, false},
+		{"duplicate", []int64{2, 2}, false},
+	}
+	for _, tc := range cases {
+		if got := validPinOrderIDs(tc.ids); got != tc.want {
+			t.Errorf("%s: validPinOrderIDs(%v) = %v, want %v", tc.name, tc.ids, got, tc.want)
+		}
+	}
+}
