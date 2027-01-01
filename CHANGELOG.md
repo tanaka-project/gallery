@@ -2,6 +2,13 @@
 
 All notable changes to Tanaka are documented here.
 
+## [0.10.1] - 2027-01-01
+
+> The icons have been practicing their formation for weeks!
+
+### Improved
+- Buttons and menus across Tanaka now use more consistent icon styles and sizes.
+
 ## [0.10.0] - 2027-01-01
 
 > Tanaka knows where that picture came from! Now, where did Tanaka come from?
