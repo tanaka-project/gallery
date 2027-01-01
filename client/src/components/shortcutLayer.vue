@@ -201,13 +201,16 @@ watch(paletteRequest, (mode) => {
   <Transition name="goto">
     <section v-if="sequenceHint" class="goto-hint glass-rim" aria-label="Shortcut sequence" @pointerdown.prevent="cancelSequence">
       <template v-if="showPins && (feedPinCap || pins?.length)">
-        <p class="goto-heading">Pinned searches</p>
-        <ul class="goto-pins">
-          <li v-if="feedPinCap">
+        <div class="goto-pins-head">
+          <p class="goto-heading">Pinned searches</p>
+          <span v-if="feedPinCap" class="goto-feed">
+            <Icon name="ui-layout" class="goto-feed-icon" />
+            <span>Feed</span>
             <kbd class="key-s key-zero">{{ feedPinCap }}</kbd>
-            <span class="goto-pin">Feed</span>
-          </li>
-          <li v-for="(pin, index) in (pins ?? []).slice(0, 9)" :key="index">
+          </span>
+        </div>
+        <ul v-if="pins?.length" class="goto-pins">
+          <li v-for="(pin, index) in pins.slice(0, 9)" :key="index">
             <kbd class="key-s">{{ index + 1 }}</kbd>
             <span class="goto-pin">{{ searchLabel(pin) }}</span>
           </li>
@@ -298,10 +301,30 @@ watch(paletteRequest, (mode) => {
   white-space: nowrap;
   font-size: var(--type-label);
 }
-.goto-heading {
+.goto-pins-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   margin: var(--space-2) var(--space-2) var(--space-3);
-  font-size: var(--type-label);
+}
+.goto-heading {
+  margin: 0;
+  font-size: var(--type-meta);
+  font-weight: 700;
   color: hsl(var(--text-muted));
+}
+.goto-feed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: hsl(var(--link));
+  font-size: var(--type-control-m);
+  font-weight: 700;
+}
+.goto-feed-icon {
+  width: 1rem;
+  height: 1rem;
 }
 .goto-pins {
   display: grid;
