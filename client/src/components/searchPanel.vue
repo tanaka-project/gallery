@@ -828,6 +828,7 @@ const shownSearch = computed(() => route.name === 'posts' && !stale.value ? save
 const pinButton = ref<HTMLButtonElement>()
 const showPin = computed(() => auth.isLoggedIn && !imageSearch.value.active && Boolean(shownSearch.value) && !input.value && !historyOpen.value && (terms.value.length > 0 || criteria.value.some(isSet) || Boolean(order.value)))
 const pinned = computed(() => pins.isPinned(shownSearch.value))
+const pinUpdating = computed(() => pins.hasSameTagsPin(shownSearch.value))
 function togglePin() {
   if (shownSearch.value) void pins.toggle(shownSearch.value, pinButton.value)
 }
@@ -1231,8 +1232,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               ref="pinButton"
               type="button"
               class="button button-quiet button-icon search-pin"
-              :aria-label="pinned ? 'Unpin this search' : 'Pin this search to Home'"
-              :data-tip="pinned ? 'Unpin this search' : 'Pin to Home'"
+              :aria-label="pinned ? 'Unpin this search' : pinUpdating ? 'Update pinned search' : 'Pin this search to Home'"
+              :data-tip="pinned ? 'Unpin this search' : pinUpdating ? 'Update pinned search' : 'Pin to Home'"
               data-shortcut="grid-pin"
               :aria-keyshortcuts="ariaKeys('grid-pin')"
               :aria-pressed="pinned"

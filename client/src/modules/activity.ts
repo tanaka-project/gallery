@@ -106,6 +106,12 @@ export function searchKey(search: SavedSearch) {
   return JSON.stringify(searchLink(search).query)
 }
 
+/** Key for matching the same board and tags regardless of chosen ratings. */
+export function searchBaseKey(search: SavedSearch) {
+  const { rating: _rating, ...rest } = searchLink(search).query as Record<string, unknown>
+  return JSON.stringify(rest)
+}
+
 export async function loadActivity() {
   await Promise.all(pendingActivity)
   return tanakaRequest<Activity>('/activity')
@@ -361,7 +367,7 @@ export function recordSearch(search: SavedSearch) {
 
 export function setPinned(search: SavedSearch, pinned: boolean, csrfToken: string, inFeed?: boolean) {
   sealSearch()
-  return tanakaRequest<{ pinned: boolean }>('/activity/pin', 'PUT', {
+  return tanakaRequest<{ pinned: boolean; updated?: boolean }>('/activity/pin', 'PUT', {
     ...search,
     pinned,
     ...(inFeed !== undefined ? { inFeed } : {})

@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import {
-  loadActivity, savePinOrder, searchKey, searchLabel, setPinInFeed, setPinned,
+  loadActivity, savePinOrder, searchBaseKey, searchKey, searchLabel, setPinInFeed, setPinned,
   type PinnedSearch, type SavedSearch
 } from '@/modules/activity'
 import { isFeedEligible } from '@/modules/feedEligibility'
@@ -27,6 +27,12 @@ const pinnedByKey = computed(() => {
     map.set(key, [...(map.get(key) ?? []), search])
   }
   return map
+})
+
+const pinnedByBaseKey = computed(() => {
+  const set = new Set<string>()
+  for (const pin of list.value) set.add(searchBaseKey(pin))
+  return set
 })
 
 async function refresh(force = false): Promise<PinnedSearch[]> {
@@ -80,6 +86,10 @@ export function usePinnedSearch() {
     return Boolean(search && pinnedByKey.value.has(searchKey(search)))
   }
 
+  function hasSameTagsPin(search: SavedSearch | undefined) {
+    return Boolean(search && !isPinned(search) && pinnedByBaseKey.value.has(searchBaseKey(search)))
+  }
+
   /** Pins or unpins; settles `button` on a pin and announces the outcome. */
   async function toggle(search: SavedSearch, button?: HTMLElement) {
     if (busy.value) return
@@ -89,10 +99,12 @@ export function usePinnedSearch() {
     const records = pinnedByKey.value.get(key)
     busy.value = true
     try {
+      let updated = false
       if (records) {
         for (const record of records) await setPinned(record, false, auth.csrfToken)
       } else {
-        await setPinned(search, true, auth.csrfToken, isFeedEligible(search))
+        const res = await setPinned(search, true, auth.csrfToken, isFeedEligible(search))
+        updated = Boolean(res.updated)
       }
       if (auth.user?.id !== user) return
       if (records) {
@@ -101,7 +113,7 @@ export function usePinnedSearch() {
         settle(button)
         await refresh(true)
       }
-      announce(records ? 'Search unpinned' : 'Search pinned to Home')
+      announce(records ? 'Search unpinned' : updated ? 'Pinned search updated' : 'Search pinned to Home')
     } catch (reason) {
       announce(reason instanceof Error ? reason.message : 'Could not update the pinned search.')
     } finally {
@@ -153,5 +165,5 @@ export function usePinnedSearch() {
     }
   }
 
-  return { list, loaded, busy, refresh, isPinned, toggle, remove, toggleInFeed, reorder }
+  return { list, loaded, busy, refresh, isPinned, hasSameTagsPin, toggle, remove, toggleInFeed, reorder }
 }

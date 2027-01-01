@@ -446,23 +446,50 @@ func pinSearch(r *web.Request) *web.Response {
 	}
 	payload, _ := json.Marshal(item)
 	var err error
+	updated := false
 	if *pinned {
 		inFeed := true
 		if input.InFeed != nil {
 			inFeed = *input.InFeed
 		}
-		_, err = db.Exec(r.Context(), `
-			insert into pinned_searches (user_id, payload, pinned_at, in_feed, position)
-			values (?, ?, now(), ?, (select coalesce(min(position), 1) - 1 from pinned_searches where user_id = ?))
-			on conflict (user_id, payload) do nothing
-		`, user.ID, string(payload), inFeed, user.ID)
+		err = db.Transaction(r.Context(), func(ctx context.Context) error {
+			existing, e := db.Select[struct{ ID int64 }](ctx,
+				"select id from pinned_searches where user_id = ? and payload = ? limit 1",
+				user.ID, string(payload))
+			if e != nil || len(existing) > 0 {
+				return e
+			}
+			replaced, e := db.Select[struct{ ID int64 }](ctx, `
+				update pinned_searches set payload = ?
+				where id = (
+					select id from pinned_searches
+					where user_id = ? and (payload::jsonb - 'rating') = (?::jsonb - 'rating')
+					order by position asc nulls last, pinned_at desc, id desc
+					limit 1
+				)
+				returning id
+			`, string(payload), user.ID, string(payload))
+			if e != nil {
+				return e
+			}
+			if len(replaced) > 0 {
+				updated = true
+				return nil
+			}
+			_, e = db.Exec(ctx, `
+				insert into pinned_searches (user_id, payload, pinned_at, in_feed, position)
+				values (?, ?, now(), ?, (select coalesce(min(position), 1) - 1 from pinned_searches where user_id = ?))
+				on conflict (user_id, payload) do nothing
+			`, user.ID, string(payload), inFeed, user.ID)
+			return e
+		})
 	} else {
 		_, err = db.Exec(r.Context(), "delete from pinned_searches where user_id = ? and payload = ?", user.ID, string(payload))
 	}
 	if err != nil {
 		return activityProblem()
 	}
-	return web.JSON(map[string]bool{"pinned": *pinned})
+	return web.JSON(map[string]bool{"pinned": *pinned, "updated": updated})
 }
 
 func updatePinFeed(r *web.Request) *web.Response {
