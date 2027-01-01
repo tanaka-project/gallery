@@ -1258,7 +1258,9 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
       </div>
 
       <div v-if="imageSearch.active && mode !== 'history'" class="sp-image-card">
-        <div v-if="imageSearch.image" class="sp-image-tile">
+        <div v-if="imageSearch.image" class="sp-image-tile"
+          :style="{ '--image-ratio': imageSearch.image.width / imageSearch.image.height }"
+        >
           <ImageSearchCanvas
             :src="imageSearch.image.previewUrl"
             :active="imageSearch.busy"
@@ -2018,7 +2020,17 @@ html.reduce-motion .tag-input.is-stale {
   border-radius: var(--radius-s);
 }
 .sp-mobile .sp-image-tile {
-  max-height: 11rem;
+  --preview-height: 11rem;
+  justify-self: center;
+  max-width: clamp(9rem, calc(var(--preview-height) * var(--image-ratio)), 24rem);
+  max-height: var(--preview-height);
+}
+.sp-mobile .sp-image-tile > .scan-stage {
+  max-width: calc(var(--preview-height) * var(--image-ratio));
+  margin-inline: auto;
+}
+.sp-mobile .sp-image-dims {
+  font-size: var(--type-meta);
 }
 .sp-image-clear {
   position: absolute;
@@ -2174,6 +2186,7 @@ html.reduce-motion .tag-input.is-stale {
 .sp-group:first-child { padding-block-start: 0; }
 .sp-row-wrap { position: relative; }
 .sp-row {
+  box-sizing: border-box;
   display: flex;
   align-items: baseline;
   justify-content: space-between;

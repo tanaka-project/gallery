@@ -184,3 +184,11 @@ extends to the top edge. Stopping blur at the inset produces a seam.
 Use `--header-bottom` for sticky offsets and available height below the
 desktop header. Check the stage, gallery panel, settings and modal height
 while scrolling on an installed iPad PWA. Physical retest remains open.
+
+## Image search results
+
+Keep the mobile preview centered and scale the image and scan canvas together
+to fit within 24rem × 11rem. Check a 3:4 portrait, a panorama and a tall
+screenshot while scanning and after results arrive. With weak matches enabled,
+long source names should wrap with the percentage visible and no horizontal
+scroll. Check that the SauceNAO daily API allowance fits on narrow screens.

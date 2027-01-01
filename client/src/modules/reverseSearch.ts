@@ -529,7 +529,10 @@ export async function runReverseSearch(file: Blob, options: { scopeBoard?: strin
           incomingExternal.filter((m) => m.similarity >= weakMatchThreshold).length
         const weak = total - strong
         const summary = strong ? `${strong} found` : weak ? `${weak} weak` : 'No matches'
-        const quota = typeof result.limits?.longRemaining === 'number' ? ` · ${result.limits.longRemaining} left` : ''
+        const remaining = result.limits?.longRemaining
+        const quota = typeof remaining === 'number'
+          ? ` · ${remaining} API ${remaining === 1 ? 'call' : 'calls'} left today for this key`
+          : ''
         setEngine('saucenao', 'done', summary + quota)
       } catch (reason) {
         if (controller.signal.aborted) return
