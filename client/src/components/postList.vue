@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Fidelity } from '@/types/common'
 import type { CollectionAxis } from './gallery/collectionAxis'
 import { anchorOffset } from '@/modules/galleryAnchor'
-import { tileLift, activeGrid, columnRange, masonry, sizeForColumns, visibleTiles, type GalleryEntry, type GalleryPosition, type Placement, type Tile } from '@/modules/galleryLayout'
+import { tileLift, applyTileLiftShift, activeGrid, columnRange, masonry, sizeForColumns, visibleTiles, type GalleryEntry, type GalleryPosition, type Placement, type Tile } from '@/modules/galleryLayout'
 import { activePostTransition, focusResults, galleryHandoff, gallerySequence, plainClick, transitionPost } from '@/modules/galleryNavigation'
 import { postBoard } from '@/modules/boards'
 import { useGalleryLayout } from '@/modules/galleryLayout'
@@ -181,6 +181,7 @@ const tiles = computed(() => {
 let frame = 0
 const lift = computed(() => tileLift(layout.value.tiles[0]?.width, screenWidth.value))
 let enabled = true
+let activeLiftEl: HTMLElement | undefined
 function measure() {
   if (!grid.value || !enabled) return
   const rect = grid.value.getBoundingClientRect()
@@ -190,6 +191,9 @@ function measure() {
   width.value = rect.width
   screenWidth.value = window.innerWidth
   viewport.value = { top, height }
+  if (activeLiftEl && activeLiftEl.isConnected && activeLiftEl.matches(':hover, :focus-visible, .from-margin')) {
+    applyTileLiftShift(activeLiftEl, grid.value)
+  }
   if (props.restore || top + height <= 0 || !layout.value.tiles.length) return
   const scan = Math.max(0, top + (window.innerWidth > 1024 ? 84 : 1))
   const visible = visibleTiles(layout.value.columns, scan, scan + props.gap)
@@ -1054,6 +1058,12 @@ const hoveredPost = ref<number>()
 const highlightedPost = ref<number>()
 function highlightPost(index?: number) {
   highlightedPost.value = index
+  if (index === undefined) return
+  const el = grid.value?.querySelector<HTMLElement>(`[data-tile="${index}"]`)
+  if (el) {
+    activeLiftEl = el
+    applyTileLiftShift(el, grid.value)
+  }
 }
 const hoverable = window.matchMedia('(hover: hover)')
 function peekTarget(element: HTMLElement, tile: Tile, source: PeekTarget['source']) {
@@ -1064,13 +1074,19 @@ function peekTarget(element: HTMLElement, tile: Tile, source: PeekTarget['source
 }
 function pointerPeek(event: PointerEvent, tile: Tile) {
   if (event.pointerType === 'touch' || !hoverable.matches || zoom.value || glide.value) return
+  const el = event.currentTarget as HTMLElement
+  activeLiftEl = el
+  applyTileLiftShift(el, grid.value)
   if (slots.markers) hoveredPost.value = tile.index
-  peek.want(peekTarget(event.currentTarget as HTMLElement, tile, 'pointer'))
+  peek.want(peekTarget(el, tile, 'pointer'))
 }
 function focusPeek(event: FocusEvent, tile: Tile) {
   // Only keyboard focus: a click focuses the tile too, on its way to the post.
-  if (!(event.currentTarget as HTMLElement).matches(':focus-visible')) return
-  peek.want(peekTarget(event.currentTarget as HTMLElement, tile, 'focus'))
+  const el = event.currentTarget as HTMLElement
+  if (!el.matches(':focus-visible')) return
+  activeLiftEl = el
+  applyTileLiftShift(el, grid.value)
+  peek.want(peekTarget(el, tile, 'focus'))
 }
 // Resizing the grid moves every tile out from under its card.
 watch(() => Boolean(zoom.value || glide.value), (busy) => { if (busy) peek.dismiss() })
@@ -1320,9 +1336,16 @@ function describe(tile: Tile) {
 .post-masonry > .tile-item > :deep(.post-tile) {
   position: absolute;
   inset: var(--origin, 0px) auto auto 0;
+  z-index: 0;
   border-radius: var(--tile-radius, 0);
   transform: translate(var(--tile-x), var(--tile-y));
-  transition: transform var(--dur-glide) var(--ease-out-soft), width var(--dur-glide) var(--ease-out-soft), height var(--dur-glide) var(--ease-out-soft);
+  /* Hold z-index above resting tiles while the lifted frame glides back,
+     dropping immediately below any newly hovered tile (z-index: 20). */
+  transition:
+    transform var(--dur-glide) var(--ease-out-soft),
+    width var(--dur-glide) var(--ease-out-soft),
+    height var(--dur-glide) var(--ease-out-soft),
+    z-index var(--tile-lift-dur, var(--dur-glide)) steps(20, start);
 }
 
 /* Tiles with gaps lift toward the viewer under the pointer: a rise, a scale
@@ -1333,16 +1356,29 @@ function describe(tile: Tile) {
    picture frame moves; the link keeps its box for the pointer. */
 /* A tile focused from the keyboard lifts the same way. */
 .post-masonry > .tile-item > :deep(.post-tile:focus-visible) {
-  --tile-rise: calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0));
+  z-index: 20;
+  transition:
+    transform var(--dur-glide) var(--ease-out-soft),
+    width var(--dur-glide) var(--ease-out-soft),
+    height var(--dur-glide) var(--ease-out-soft),
+    z-index 0s;
+  --tile-shift-x: var(--tile-lift-x, 0px);
+  --tile-shift-y: var(--tile-lift-y, calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0)));
   --tile-scale: calc(1 + (var(--tile-lift-scale, 1) - 1) * var(--tile-lift-amount, 0));
 }
 @media (hover: hover) {
   .post-masonry > .tile-item > :deep(.post-tile:is(:hover, .from-margin)) {
-    z-index: 1;
-    --tile-rise: calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0));
+    z-index: 20;
+    transition:
+      transform var(--dur-glide) var(--ease-out-soft),
+      width var(--dur-glide) var(--ease-out-soft),
+      height var(--dur-glide) var(--ease-out-soft),
+      z-index 0s;
+    --tile-shift-x: var(--tile-lift-x, 0px);
+    --tile-shift-y: var(--tile-lift-y, calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0)));
     --tile-scale: calc(1 + (var(--tile-lift-scale, 1) - 1) * var(--tile-lift-amount, 0));
-    --tile-shadow: 0 calc(1.4rem * var(--tile-lift-amount, 0)) calc(2.2rem * var(--tile-lift-amount, 0))
-      calc(-1rem * var(--tile-lift-amount, 0)) var(--tile-lift-shadow, #0000);
+    --tile-shadow: 0 calc(1.4rem * var(--tile-lift-shadow-amount, var(--tile-lift-amount, 0))) calc(2.2rem * var(--tile-lift-shadow-amount, var(--tile-lift-amount, 0)))
+      calc(-1rem * var(--tile-lift-shadow-amount, var(--tile-lift-amount, 0))) var(--tile-lift-shadow, #0000);
   }
 }
 
@@ -1356,12 +1392,12 @@ function describe(tile: Tile) {
 }
 
 .post-masonry.is-live > .tile-item.is-lifted > :deep(.post-tile) {
-  z-index: 2;
+  z-index: 25;
   --tile-rise: 0px;
   --tile-scale: 1;
   --tile-shadow: 0 0.8rem 1.6rem -0.4rem var(--tile-lift-shadow, hsl(226deg 40% 3% / 65%));
 }
-.post-masonry.is-live > .tile-item.is-lifted > .tile-overlay { z-index: 3; }
+.post-masonry.is-live > .tile-item.is-lifted > .tile-overlay { z-index: 26; }
 
 /* The tile handing over to the post view keeps its lift but drops the
    shadow, which the snapshot would otherwise carry into the box. */
@@ -1401,7 +1437,7 @@ function describe(tile: Tile) {
 /* Above the tile, its lift and its own overlay, and never in the pointer's way.
    It lifts with its tile, as the picture frame does (post.vue). */
 .post-masonry > .tile-item > .tile-burst {
-  z-index: 4;
+  z-index: 30;
 }
 .post-masonry > .tile-item > :deep(.post-tile:focus-visible) ~ .tile-burst {
   --tile-rise: calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0));
@@ -1431,7 +1467,6 @@ html.reduce-motion .tile-overlay.tile-burst :deep(.burst-star) { transition: non
 }
 
 .post-masonry > .tile-item > :deep(.post-tile:focus-visible) {
-  z-index: 1;
   outline-offset: -2px;
 }
 

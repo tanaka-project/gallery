@@ -370,11 +370,11 @@ const aspect = computed(() => {
   border-radius: inherit;
   background-color: hsl(var(--compl-dark));
   pointer-events: none;
-  transform: translateY(var(--tile-rise, 0px)) scale(var(--tile-scale, 1));
-  transform-origin: var(--tile-lift-origin, 50%) 50%;
+  transform: translate(var(--tile-shift-x, 0px), var(--tile-shift-y, var(--tile-rise, 0px))) scale(var(--tile-scale, 1));
+  transform-origin: 50% 50%;
   view-transition-name: var(--tile-transition-name, none);
   box-shadow: var(--tile-shadow, 0 0 #0000);
-  transition: transform var(--dur-glide) var(--ease-out-soft), box-shadow var(--dur-glide) var(--ease-out-soft);
+  transition: transform var(--tile-lift-dur, var(--dur-glide)) var(--ease-out-soft), box-shadow var(--dur-glide) var(--ease-out-soft);
 }
 
 .post-image {

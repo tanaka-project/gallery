@@ -331,8 +331,4 @@ export function visibleTiles(columns: Tile[][], top: number, bottom: number) {
 // tiles lift more, up to full at a fourteenth of the screen, where the lift
 // is a look at the picture rather than a nudge. The fifth power keeps the
 // lift faint through the middle sizes and saves it for the smallest previews.
-export function tileLift(tile: number | undefined, screenWidth: number) {
-  if (!tile || !screenWidth) return 0
-  const reach = Math.min(1, Math.max(0, (1 / 3 - tile / screenWidth) / (1 / 3 - 1 / 14)))
-  return Math.round(reach ** 5 * 1000) / 1000
-}
+export { tileLift, tileLiftShift, tileLiftDuration, applyTileLiftShift, type RectBounds } from './tileLift'

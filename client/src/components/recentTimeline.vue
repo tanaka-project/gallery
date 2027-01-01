@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { useWindowSize } from '@vueuse/core'
 import { galleryLink, poolLink } from '@/modules/boards'
-import { tileLift } from '@/modules/galleryLayout'
+import { tileLift, applyTileLiftShift } from '@/modules/galleryLayout'
 import { vPostPeek, loosePeek } from '@/modules/postPeekLink'
 import { activityPostLink, boardLabel, type Visit } from '@/modules/activity'
 import { albumItemKey } from '@/modules/albums'
@@ -170,7 +170,9 @@ async function copyVisitLink() {
         <!-- The gallery's lift (--tile-lift-*), which the peek card also
              reads to stand clear of the grown picture. -->
         <div v-if="tile.post" v-post-peek="{ board: tile.item.board, id: tile.item.postId, post: tile.post, labelBoard: true }"
-          class="frame" :style="{ '--tile-lift-amount': tileLift(size * Math.max(1, ratio), width), '--tile-lift-origin': origin }">
+          class="frame" :style="{ '--tile-lift-amount': tileLift(size * Math.max(1, ratio), width) }"
+          @pointerenter="applyTileLiftShift($event.currentTarget as HTMLElement, ($event.currentTarget as HTMLElement).closest('.timeline-list'))"
+          @focusin="applyTileLiftShift($event.currentTarget as HTMLElement, ($event.currentTarget as HTMLElement).closest('.timeline-list'))">
           <Post class="picture" :data="tile.post" :crop="timelineSquare" :fidelity="Fidelity.Sample"
             :favorite="Boolean(isFavorite(tile.item.board, tile.post.id))"
             :style="{ '--tile-transition-name': activePostTransition === tile.post.id && galleryHandoff?.tileKey === tile.key ? 'tanaka-post-image' : undefined }"
@@ -253,16 +255,27 @@ time { color: hsl(var(--neutral-light)); font-variant-numeric: tabular-nums; }
   --tile-lift-scale: 1.75;
   --tile-lift-shadow: hsl(226deg 40% 3% / 85%);
 }
+.frame {
+  position: relative;
+  z-index: 0;
+  transition: z-index var(--tile-lift-dur, var(--dur-glide)) steps(20, start);
+}
 .frame:has(:focus-visible) {
-  --tile-rise: calc(var(--tile-lift) * var(--tile-lift-amount, 0));
+  z-index: 20;
+  transition: z-index 0s;
+  --tile-shift-x: var(--tile-lift-x, 0px);
+  --tile-shift-y: var(--tile-lift-y, calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0)));
   --tile-scale: calc(1 + (var(--tile-lift-scale) - 1) * var(--tile-lift-amount, 0));
 }
 @media (hover: hover) {
   .frame:hover {
-    --tile-rise: calc(var(--tile-lift) * var(--tile-lift-amount, 0));
+    z-index: 20;
+    transition: z-index 0s;
+    --tile-shift-x: var(--tile-lift-x, 0px);
+    --tile-shift-y: var(--tile-lift-y, calc(var(--tile-lift, 0px) * var(--tile-lift-amount, 0)));
     --tile-scale: calc(1 + (var(--tile-lift-scale) - 1) * var(--tile-lift-amount, 0));
-    --tile-shadow: 0 calc(1.4rem * var(--tile-lift-amount, 0)) calc(2.2rem * var(--tile-lift-amount, 0))
-      calc(-1rem * var(--tile-lift-amount, 0)) var(--tile-lift-shadow);
+    --tile-shadow: 0 calc(1.4rem * var(--tile-lift-shadow-amount, var(--tile-lift-amount, 0))) calc(2.2rem * var(--tile-lift-shadow-amount, var(--tile-lift-amount, 0)))
+      calc(-1rem * var(--tile-lift-shadow-amount, var(--tile-lift-amount, 0))) var(--tile-lift-shadow);
   }
 }
 .missing { display: grid; place-items: center; background: hsl(var(--surface)); overflow-wrap: anywhere; }

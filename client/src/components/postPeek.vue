@@ -243,11 +243,13 @@ function anchorRect(element: HTMLElement, source: PeekTarget['source']) {
   const amount = parseFloat(style.getPropertyValue('--tile-lift-amount')) || 0
   const scale = 1 + ((parseFloat(style.getPropertyValue('--tile-lift-scale')) || 1) - 1) * amount
   const rise = (parseFloat(style.getPropertyValue('--tile-lift')) || 0) * amount
-  const origin = (parseFloat(style.getPropertyValue('--tile-lift-origin')) || 50) / 100
+  const shiftX = parseFloat(style.getPropertyValue('--tile-shift-x')) || 0
+  const rawShiftY = style.getPropertyValue('--tile-shift-y').trim()
+  const shiftY = rawShiftY ? (parseFloat(rawShiftY) || 0) : rise
   const width = box.width * scale
   const height = box.height * scale
-  const left = box.left + box.width * origin - width * origin
-  const top = box.top + box.height / 2 - height / 2 + rise
+  const left = box.left + (box.width - width) / 2 + shiftX
+  const top = box.top + (box.height - height) / 2 + shiftY
   return new DOMRect(left, top, width, height)
 }
 
