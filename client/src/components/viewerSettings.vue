@@ -108,7 +108,6 @@ function hideBlock() {
         <PreferenceChoice v-model="infoSide" label="Information panel position" :options="sides"
           :labels="{ left: 'Left', right: 'Right', below: 'Below' }" />
       </div>
-      <p class="page-subtitle">Select to edit. Drag to reorder.</p>
       <button v-if="!confirming" class="button button-m button-quiet button-danger" @click="confirming = true">Reset viewer</button>
       <div v-else class="row">
         <button class="button button-m" @click="confirming = false">Cancel</button>
@@ -116,10 +115,11 @@ function hideBlock() {
       </div>
     </div>
     <div ref="preview" class="preview" :class="[mobile ? 'below' : infoSide, { mobile }]">
-      <button class="stage" data-block="stage" :class="{ selected: panel === 'stage' }" aria-label="Edit Stage" @click="edit('stage')">
+      <button type="button" class="stage" data-block="stage" :class="{ selected: panel === 'stage' }" aria-label="Edit Stage" @click="edit('stage')">
         <i v-if="intensity" class="ambient" :style="{ background: ambient, opacity: intensity / 100 }" />
         <img :src="sample" alt="">
-        <span class="stage-label">Stage <Icon name="page-preferences" size="1rem" /></span>
+        <span class="stage-label">Stage</span>
+        <span class="button button-s button-glass stage-edit" :class="{ 'button-primary': panel === 'stage' }" aria-hidden="true"><Icon name="ui-pencil" /> Edit</span>
         <span v-if="zoomDial" class="sample-dial" :style="dialPosition" aria-hidden="true">
           <span class="zoom-dial-shade" />
           <span class="zoom-dial-anchor"><ZoomDial :scale="dialScale" :max="8" /></span>
@@ -213,19 +213,16 @@ function hideBlock() {
 <style scoped>
 .page-title-row, .toolbar, header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
 .page-title-row { margin-bottom: var(--space-4); }
-.toolbar { align-items: center; margin-bottom: var(--space-3); }
+.toolbar { align-items: end; margin-bottom: var(--space-3); }
 .toolbar > :last-child { margin-left: auto; }
-.page-subtitle { margin: 0; flex: 1 1 9rem; }
-.toolbar:has(.field) .page-subtitle { order: 1; flex-basis: 100%; }
-.toolbar:has(.field) > :last-child { align-self: end; }
 .preview {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(42%, 16rem, 61%);
   gap: var(--space-3);
   padding: var(--space-3);
-  background: var(--fill-track);
-  /* Concentric with the blocks and the stage inside it */
-  border-radius: calc(var(--radius-s) + var(--space-3));
+  background: hsl(var(--surface));
+  /* Concentric with the stage and the sunken info rail inside it */
+  border-radius: calc(var(--radius-s) + var(--space-2) + var(--space-3));
   container-type: inline-size;
   min-width: 0;
 }
@@ -239,7 +236,7 @@ function hideBlock() {
   place-items: center;
   position: relative;
   min-height: 18rem;
-  border-radius: var(--radius-s);
+  border-radius: calc(var(--radius-s) + var(--space-2));
   background: #100e18;
   border: none;
   color: inherit;
@@ -247,6 +244,7 @@ function hideBlock() {
   isolation: isolate;
 }
 .stage:is(:hover, .selected) { outline: 2px solid hsl(var(--primary-light)); }
+.stage:hover .stage-edit { --_layer: var(--layer-hover); }
 .stage img { width: 90%; max-height: 32rem; object-fit: contain; }
 .below .stage img { max-height: 20rem; }
 .ambient {
@@ -255,21 +253,28 @@ function hideBlock() {
   z-index: -1;
 }
 @container (max-width: 30rem) {
-  .preview:not(.mobile, .below) .stage-label { font-size: 0; gap: 0; }
+  .preview:not(.mobile, .below) .stage-label { display: none; }
   .preview:not(.mobile, .below) .stage { min-width: 0; padding: 0; }
 }
 .stage-label {
   position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  min-height: var(--size-s);
   background: #100e18aa;
   border-radius: 999px;
-  padding: var(--space-1) var(--space-2);
+  padding: 0 var(--space-2);
   font-size: var(--type-meta);
   font-weight: 700;
 }
-.stage-label { top: 0.65rem; left: 0.65rem; }
+.stage-edit {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  pointer-events: none;
+}
 .sample-dial {
   position: absolute;
   left: 50%;

@@ -1,20 +1,23 @@
 import { ref, onBeforeUnmount } from 'vue'
 import { useEventListener } from '@vueuse/core'
 
+const dragThreshold = 6
+
 // Direct children of the positioned list are the sortable rows.
 export function useReorder(reorder: (from: number, to: number) => void) {
   const list = ref<HTMLElement>()
   const drag = ref<{ pointer: number; from: number; to: number; offset: number; y: number; dy: number; gap: number; scroller: HTMLElement | null }>()
+  let pending: { pointer: number; from: number; startX: number; startY: number; target: HTMLElement } | undefined
+  let suppressClick = false
   let frame = 0
 
-  function start(event: PointerEvent, from: number) {
-    if (event.button !== 0 || drag.value || !list.value || list.value.children.length < 2) return
-    const handle = event.currentTarget as HTMLElement
+  function start(event: PointerEvent, from: number, captureTarget = event.currentTarget as HTMLElement, startY = event.clientY) {
+    if (drag.value || !list.value || list.value.children.length < 2) return
     const row = list.value.children[from] as HTMLElement
     const scroller = list.value.closest<HTMLElement>('[data-order-scroll]')
-    handle.setPointerCapture(event.pointerId)
+    captureTarget.setPointerCapture(event.pointerId)
     drag.value = { scroller, pointer: event.pointerId, from, to: from, y: event.clientY,
-      offset: event.clientY - row.getBoundingClientRect().top, dy: 0,
+      offset: startY - row.getBoundingClientRect().top, dy: 0,
       gap: row.offsetHeight + parseFloat(getComputedStyle(list.value).rowGap) }
     frame = requestAnimationFrame(update)
   }
@@ -50,18 +53,43 @@ export function useReorder(reorder: (from: number, to: number) => void) {
   }
 
   function cancel() {
+    pending = undefined
     cancelAnimationFrame(frame)
     drag.value = undefined
   }
   function drop(event: PointerEvent) {
+    if (pending?.pointer === event.pointerId) pending = undefined
     const d = drag.value
     if (!d || event.pointerId !== d.pointer) return
     d.y = event.clientY
     cancelAnimationFrame(frame)
     update()
     cancel()
+    if (suppressClick) setTimeout(() => { suppressClick = false }, 0)
     if (list.value?.children[d.from]) reorder(d.from, d.to)
   }
+
+  useEventListener(window, 'pointermove', (event: PointerEvent) => {
+    if (!pending || pending.pointer !== event.pointerId) return
+    if (Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY) < dragThreshold) return
+    const { from, target, startY } = pending
+    pending = undefined
+    suppressClick = true
+    start(event, from, target, startY)
+  })
+  useEventListener(window, 'pointerup', (event: PointerEvent) => {
+    if (pending?.pointer === event.pointerId) pending = undefined
+  })
+  useEventListener(window, 'pointercancel', (event: PointerEvent) => {
+    if (pending?.pointer === event.pointerId) pending = undefined
+  })
+  useEventListener(window, 'click', (event: MouseEvent) => {
+    if (!suppressClick) return
+    suppressClick = false
+    event.preventDefault()
+    event.stopPropagation()
+  }, true)
+
   useEventListener(window, 'keydown', event => {
     if (drag.value && event.key === 'Escape') {
       event.preventDefault()
@@ -74,7 +102,9 @@ export function useReorder(reorder: (from: number, to: number) => void) {
 
   function handle(index: number) {
     return {
-      onPointerdown: (event: PointerEvent) => start(event, index),
+      onPointerdown: (event: PointerEvent) => {
+        if (event.button === 0) start(event, index)
+      },
       onPointermove: (event: PointerEvent) => {
         if (drag.value?.pointer === event.pointerId) drag.value.y = event.clientY
       },
@@ -83,5 +113,31 @@ export function useReorder(reorder: (from: number, to: number) => void) {
       onPointercancel: cancel
     }
   }
-  return { list, drag, shift, handle }
+
+  // Whole-item drag for mouse and pen: waits for a small movement threshold so
+  // plain clicks still activate the item. Touch keeps scrolling and drags from the handle.
+  function item(index: number) {
+    return {
+      onPointerdown: (event: PointerEvent) => {
+        if (event.button !== 0 || event.pointerType === 'touch' || drag.value || !list.value || list.value.children.length < 2) return
+        if ((event.target as Element | null)?.closest('.grip')) return
+        suppressClick = false
+        pending = {
+          pointer: event.pointerId,
+          from: index,
+          startX: event.clientX,
+          startY: event.clientY,
+          target: event.currentTarget as HTMLElement
+        }
+      },
+      onPointermove: (event: PointerEvent) => {
+        if (drag.value?.pointer === event.pointerId) drag.value.y = event.clientY
+      },
+      onPointerup: drop,
+      onLostpointercapture: cancel,
+      onPointercancel: cancel
+    }
+  }
+
+  return { list, drag, shift, handle, item }
 }
