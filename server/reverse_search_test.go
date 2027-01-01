@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"go.laravel.com/web"
 )
 
 func TestNormalizeSauceNAO(t *testing.T) {
@@ -125,36 +127,36 @@ func TestSauceNAOProxyMock(t *testing.T) {
 	saucenaoEndpoint = mock.URL
 	defer func() { saucenaoEndpoint = prevEndpoint }()
 
-	// Verify multipart upload against mock directly through the same client helper logic
+	image := []byte{0xff, 0xd8, 0xff, 0xe0, 0x00}
 	var body bytes.Buffer
 	w := multipart.NewWriter(&body)
-	_ = w.WriteField("output_type", "2")
+	part, err := w.CreateFormFile("file", "image.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = part.Write(image)
 	_ = w.WriteField("api_key", "super-secret-key-123")
-	part, _ := w.CreateFormFile("file", "image.jpg")
-	_, _ = part.Write([]byte{0xff, 0xd8, 0xff, 0xe0, 0x00})
 	_ = w.Close()
-
-	req, err := http.NewRequest(http.MethodPost, saucenaoEndpoint, &body)
-	if err != nil {
-		t.Fatal(err)
-	}
+	req := httptest.NewRequest(http.MethodPost, "/", &body)
 	req.Header.Set("Content-Type", w.FormDataContentType())
-	resp, err := reverseSearchClient.Do(req)
-	if err != nil {
+	resp := httptest.NewRecorder()
+	kernel := web.Kernel{Handler: func(r *web.Request) *web.Response {
+		if err := r.ParseInput(); err != nil {
+			return web.Fail(err)
+		}
+		return proxySauceNAO(r)
+	}}
+	kernel.ServeHTTP(resp, req)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("got %d: %s", resp.Code, resp.Body)
+	}
+	if receivedKey != "super-secret-key-123" || !bytes.Equal(receivedFile, image) {
+		t.Fatal("proxy changed the API key or image")
+	}
+	var norm reverseSearchResponse
+	if err := json.Unmarshal(resp.Body.Bytes(), &norm); err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200, got %d", resp.StatusCode)
-	}
-	if receivedKey != "super-secret-key-123" || len(receivedFile) != 5 {
-		t.Fatalf("unexpected received key=%q len=%d", receivedKey, len(receivedFile))
-	}
-	var parsed saucenaoRawResponse
-	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
-		t.Fatal(err)
-	}
-	norm := normalizeSauceNAO(parsed)
 	if len(norm.Matches) != 1 || norm.Matches[0].Board != "danbooru.donmai.us" || norm.Matches[0].PostID != 42 {
 		t.Fatalf("unexpected normalized response: %+v", norm)
 	}

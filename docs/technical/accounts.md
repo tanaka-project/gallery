@@ -348,3 +348,11 @@ GitHub private vulnerability reporting. Before publishing this build,
 check that the repository and linked files on neoslop are public and
 that Issues and private vulnerability reporting are enabled. Verify the
 private report form as a signed-in non-maintainer without submitting it.
+
+## SauceNAO uploads
+
+Laravel Go parses multipart input before the handler runs. Bind the API key
+and `*web.Upload` from that input. Reading the raw body again returns EOF.
+The route allows one file and 5 MiB total, including multipart overhead.
+The proxy checks the image signature and enforces the 4 MiB image limit.
+Keep `ParseInput` in `TestSauceNAOProxyMock` to reproduce the router's behavior.

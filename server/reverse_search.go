@@ -111,7 +111,8 @@ func registerReverseSearchRoutes(route *routing.Router) {
 	// Multipart upload route: do not wrap in .JSON() so form uploads pass cleanly,
 	// while still sitting in the web middleware group (session + CSRF).
 	reverse := route.Prefix("/tanaka-api/reverse-search")
-	reverse.Middleware(middleware.ThrottlePerMinute(12).WithBucket("reverse-search")).Post("/saucenao", searchSauceNAO)
+	reverse.Middleware(middleware.ThrottlePerMinute(12).WithBucket("reverse-search")).Post("/saucenao", searchSauceNAO).
+		Limits(web.Limits{Uploads: reverseSearchMaxBody, Files: 1})
 	reverse.Middleware(middleware.ThrottlePerMinute(20).WithBucket("reverse-search-fetch")).Post("/fetch-image", fetchReverseSearchImage)
 }
 
@@ -474,20 +475,28 @@ func searchSauceNAO(r *web.Request) *web.Response {
 	if auth.User[User](r.Context()) == nil {
 		return loginRequired()
 	}
-	r.Body = http.MaxBytesReader(nil, r.Body, reverseSearchMaxBody)
-	if err := r.ParseMultipartForm(reverseSearchMaxImage); err != nil {
-		return problem(http.StatusBadRequest, "Upload a JPEG, PNG, WebP, or GIF image up to 4 MB.")
+	return proxySauceNAO(r)
+}
+
+func proxySauceNAO(r *web.Request) *web.Response {
+	// Routing already parsed multipart input and stored the upload in a temporary file.
+	var form struct {
+		APIKey string      `json:"api_key"`
+		File   *web.Upload `json:"file"`
 	}
-	if r.MultipartForm != nil {
-		defer r.MultipartForm.RemoveAll()
+	if err := r.BindInto(&form); err != nil {
+		return web.Fail(err)
 	}
-	apiKey := strings.TrimSpace(r.FormValue("api_key"))
+	apiKey := strings.TrimSpace(form.APIKey)
 	if !validSauceNAOKey(apiKey) {
 		return problem(http.StatusBadRequest, "Provide a valid SauceNAO API key.")
 	}
-	file, _, err := r.FormFile("file")
-	if err != nil {
+	if form.File == nil {
 		return problem(http.StatusBadRequest, "Attach an image file to search.")
+	}
+	file, err := form.File.Open()
+	if err != nil {
+		return problem(http.StatusInternalServerError, "Could not open the uploaded image.")
 	}
 	defer file.Close()
 	imageBytes, err := io.ReadAll(io.LimitReader(file, reverseSearchMaxImage+1))
