@@ -2,6 +2,22 @@
 
 All notable changes to Tanaka are documented here.
 
+## [0.10.2] - 2027-01-01
+
+> Tanaka caught a thumbnail trying to escape through the edge of the screen!
+
+### Improved
+- The Post viewer editor makes it easier to edit and rearrange sections.
+- Gallery thumbnails group their icons together and distinguish animations from videos.
+- Image search results color-code match percentages by similarity.
+- Enlarged thumbnails stay within the visible area when you hover over them.
+
+### Fixed
+- Opening a new page starts at the top even if you scrolled down on the previous one.
+- You can click anywhere on a two-way switch to toggle it.
+- Fixed a gap at the bottom of the post viewer's side panel.
+- Previously viewed images are less likely to fail when copying them or displaying ambient glow.
+
 ## [0.10.1] - 2027-01-01
 
 > The icons have been practicing their formation for weeks!
