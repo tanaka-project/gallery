@@ -102,14 +102,21 @@ export function searchFiltersLabel(search: SavedSearch) {
   return [...searchParts(search).details, ratings].filter(Boolean).join(', ')
 }
 
+const allRatingsKey = ratingOptions.map((option) => option.value).join(',')
+
 export function searchKey(search: SavedSearch) {
-  return JSON.stringify(searchLink(search).query)
+  const { terms, filters } = boardSearch({ ...search })
+  // Stored pins without an explicit rating came from before ratings were written out (all four).
+  const rating = search.rating
+    ? (filters.ratings ?? ratingOptions.map((option) => option.value)).join(',')
+    : allRatingsKey
+  return JSON.stringify({ board: search.board, tags: terms.join(' ') || undefined, rating })
 }
 
 /** Key for matching the same board and tags regardless of chosen ratings. */
 export function searchBaseKey(search: SavedSearch) {
-  const { rating: _rating, ...rest } = searchLink(search).query as Record<string, unknown>
-  return JSON.stringify(rest)
+  const { terms } = boardSearch({ ...search })
+  return JSON.stringify({ board: search.board, tags: terms.join(' ') || undefined })
 }
 
 export async function loadActivity() {
