@@ -1435,6 +1435,10 @@ kbd.key-s {
   --key-size: var(--size-s);
   font-size: var(--type-control-m);
 }
+kbd.key-zero {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: slashed-zero;
+}
 kbd.key-l {
   --key-size: var(--size-l);
   padding-inline: var(--space-2);

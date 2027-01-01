@@ -132,12 +132,20 @@ useShortcuts({
 
 // --- The Go to hint ---------------------------------------------------------
 
+const showPins = computed(() => pendingSequence.value === 'g')
+const feedPinCap = computed(() => {
+  if (!showPins.value || !auth.isLoggedIn) return undefined
+  const entry = catalog.find((item) => item.id === 'go-feed')
+  const key = entry?.keys.find((k) => k === 'g Digit0')
+  return key ? keyCaps(key.split(' ')[1])[0] : undefined
+})
+
 const goTargets = computed(() => catalog.flatMap(entry => {
   if (!activeIds.value.has(entry.id) || entry.id === 'go-pin') return []
+  if (entry.id === 'go-feed' && feedPinCap.value) return []
   return entry.keys.filter(key => key.startsWith(pendingSequence.value + ' '))
     .map(key => ({ label: entry.label, key, icon: goIcons[entry.id], caps: keyCaps(key.split(' ')[1]) }))
 }))
-const showPins = computed(() => pendingSequence.value === 'g')
 
 // The destinations fit one row when they can. Otherwise they split into
 // even rows (3 and 4 rather than 6 and 1) that stay centred.
@@ -192,10 +200,14 @@ watch(paletteRequest, (mode) => {
   <div class="shortcut-toast glass-rim" :class="{ 'is-shown': announcement }" role="status" aria-live="polite">{{ announcement }}<CountdownLine v-if="announcement" :key="announcement" :duration="announceFor" /></div>
   <Transition name="goto">
     <section v-if="sequenceHint" class="goto-hint glass-rim" aria-label="Shortcut sequence" @pointerdown.prevent="cancelSequence">
-      <template v-if="showPins && pins?.length">
+      <template v-if="showPins && (feedPinCap || pins?.length)">
         <p class="goto-heading">Pinned searches</p>
         <ul class="goto-pins">
-          <li v-for="(pin, index) in pins.slice(0, 9)" :key="index">
+          <li v-if="feedPinCap">
+            <kbd class="key-s key-zero">{{ feedPinCap }}</kbd>
+            <span class="goto-pin">Feed</span>
+          </li>
+          <li v-for="(pin, index) in (pins ?? []).slice(0, 9)" :key="index">
             <kbd class="key-s">{{ index + 1 }}</kbd>
             <span class="goto-pin">{{ searchLabel(pin) }}</span>
           </li>
