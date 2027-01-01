@@ -4,7 +4,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { Mode, useUiStore } from '@/stores/ui'
-import { boardLabel, searchFiltersLabel, searchLabel, searchLink, type PinnedSearch } from '@/modules/activity'
+import { boardLabel, searchLabel, searchLink, searchParts, type PinnedSearch } from '@/modules/activity'
 import { isFeedEligible } from '@/modules/feedEligibility'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
 import { useReorder } from '@/modules/reorder'
@@ -13,7 +13,7 @@ import { postBoard, postLink, resolveBoard } from '@/modules/boards'
 import { blurred, thumbnail, thumbnailFallback } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
 import { vPostPeek } from '@/modules/postPeekLink'
-import { parseTagQuery, searchFilters } from '@/modules/searchQuery'
+import { parseRatings, parseTagQuery, searchFilters } from '@/modules/searchQuery'
 import ContextMenu from '@/components/contextMenu.vue'
 
 interface PreviewSlot {
@@ -36,7 +36,7 @@ const featuredPins = computed(() => allPins.value.slice(0, previewPinLimit))
 const overflowPins = computed(() => allPins.value.slice(previewPinLimit))
 
 function pinMeta(pin: PinnedSearch) {
-  return [boardLabel(pin.board), searchFiltersLabel(pin)].filter(Boolean).join(' · ')
+  return [boardLabel(pin.board), ...searchParts(pin).details].filter(Boolean).join(' · ')
 }
 
 const pinMenu = ref<InstanceType<typeof ContextMenu>>()
@@ -173,7 +173,12 @@ async function unpin(pin: PinnedSearch, position: number) {
             @contextmenu="openPinMenu($event, pin)"
           >
             <span class="pin-title">{{ searchLabel(pin) }}</span>
-            <span class="pin-board">{{ pinMeta(pin) }}</span>
+            <span class="pin-board">
+              <span class="pin-board-text">{{ pinMeta(pin) }}</span>
+              <span v-if="parseRatings(pin.rating)" class="pin-ratings" aria-hidden="true">
+                <Icon v-for="r in parseRatings(pin.rating)" :key="r" :name="`rating-${r}`" class="pin-rating" />
+              </span>
+            </span>
           </RouterLink>
           <div class="button-group pin-actions">
             <button
@@ -426,11 +431,31 @@ async function unpin(pin: PinnedSearch, position: number) {
 }
 
 .pin-board {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
   color: hsl(var(--text-muted));
   font-size: var(--type-meta);
+}
+
+.pin-board-text {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pin-ratings {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.pin-rating {
+  width: 0.9em;
+  height: 0.9em;
 }
 
 .pin-actions {
