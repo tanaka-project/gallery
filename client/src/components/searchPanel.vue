@@ -2,10 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
-import { boardLabel, loadActivity, savedSearch, searchFiltersLabel, searchKey, searchLabel, searchLink, searchParts, type SavedSearch } from '@/modules/activity'
+import { boardLabel, loadActivity, savedSearch, searchKey, searchLink, searchParts, type SavedSearch } from '@/modules/activity'
 import { boards, defaultBoard, everywhereId, resolveBoard } from '@/modules/boards'
 import { albumOfScope, albumScope, favoriteSearchFrom, favoriteSearchQuery, favoritesScope, favoriteSortOptions, suggestAlbumTags, suggestFavoriteTags, type FavoriteSort } from '@/modules/favoriteSearch'
-import { clearFeedMutes, feedQueryFor, feedRatingsFromQuery, feedScope, isFeedEligible, isFeedPinMuted, toggleFeedPinMuted } from '@/modules/feed'
 import { galleryResults, openAlbum, resultTags, savedResults } from '@/modules/galleryResults'
 import { focusResults } from '@/modules/galleryNavigation'
 import { reduceMotion } from '@/modules/interfaceSettings'
@@ -14,7 +13,7 @@ import {
   boardSorts, criteriaFor, criterionDef, criterionSummary, isSavedKind, isSet, joinTerms, readTerm, splitTerms,
   type Criterion, type CriterionDef, type SavedKind, type ScopeKind
 } from '@/modules/searchCriteria'
-import { boardSearch, canonicalTag, defaultRatings, displayTag, metatagName, parseRatings, parseTagQuery, ratingOptions, searchFilterParams, tagName, type SearchRating } from '@/modules/searchQuery'
+import { boardSearch, canonicalTag, defaultRatings, displayTag, metatagName, parseTagQuery, ratingOptions, searchFilterParams, tagName, type SearchRating } from '@/modules/searchQuery'
 import { apple, ariaKeys, useShortcuts } from '@/modules/shortcuts'
 import { isTagCategoryKnown, rememberTagCategory, tagCategories, tagCategoryKey, type TagCategoryKey } from '@/modules/tagCategories'
 import { useAuthStore } from '@/stores/auth'
@@ -78,7 +77,6 @@ const allRatings = ratingOptions.map((option) => option.value) as SearchRating[]
 interface Scope { id: string; label: string; kind: ScopeKind; group: 'all' | 'yours' | 'board' }
 
 function kindOf(scopeId: string): ScopeKind {
-  if (scopeId === feedScope) return 'feed'
   if (scopeId === favoritesScope) return 'favorites'
   if (albumOfScope(scopeId)) return 'album'
   if (scopeId === everywhereId) return 'all'
@@ -89,7 +87,6 @@ const scopeId = ref(defaultBoard.value?.key ?? '')
 const scopes = computed<Scope[]>(() => {
   const list: Scope[] = []
   if (boards.value.length > 1) list.push({ id: everywhereId, label: 'All boards', kind: 'all', group: 'all' })
-  if (auth.isLoggedIn) list.push({ id: feedScope, label: 'Feed', kind: 'feed', group: 'yours' })
   if (auth.isLoggedIn) list.push({ id: favoritesScope, label: 'Favorites', kind: 'favorites', group: 'yours' })
   // The album its page shows, while there or still chosen.
   const album = openAlbum.value
@@ -115,17 +112,14 @@ const scope = computed<Scope>(() => {
   }
   return scopes.value.find((item) => item.id === scopeId.value) ?? {
     id: scopeId.value,
-    label: scopeId.value === everywhereId ? 'All boards' : scopeId.value === feedScope ? 'Feed' : scopeId.value === favoritesScope ? 'Favorites' : albumOfScope(scopeId.value) ? 'Album' : resolveBoard(scopeId.value)?.label ?? 'Search',
+    label: scopeId.value === everywhereId ? 'All boards' : scopeId.value === favoritesScope ? 'Favorites' : albumOfScope(scopeId.value) ? 'Album' : resolveBoard(scopeId.value)?.label ?? 'Search',
     kind: kindOf(scopeId.value),
     group: 'board'
   }
 })
-const inFeed = computed(() => scope.value.kind === 'feed')
 const inFavorites = computed(() => scope.value.kind === 'favorites')
 /** Favorites or an album: posts Tanaka keeps, searched by Tanaka itself. */
 const inSaved = computed(() => isSavedKind(scope.value.kind))
-const feedPins = computed(() => pins.list.value.filter((pin) => pin.inFeed !== false && isFeedEligible(pin)))
-const hasMutedFeedPins = computed(() => feedPins.value.some((pin) => isFeedPinMuted(pin.id)))
 const albumId = computed(() => Number(albumOfScope(scopeId.value)) || undefined)
 const scopeGroups = computed(() => [
   { label: '', items: scopes.value.filter((item) => item.group === 'all') },
@@ -165,7 +159,6 @@ function savedDraft(query: Record<string, unknown>, scope = favoritesScope): Dra
 
 function routeDraft() {
   if (route.name === 'posts') return boardDraft(route.query)
-  if (route.name === 'feed') return { scope: feedScope, terms: [], criteria: [], order: '', favoriteSort: 'newest' as FavoriteSort, ratings: feedRatingsFromQuery(route.query) ?? [...allRatings] }
   if (route.name === 'favorites') return savedDraft(route.query)
   if (route.name === 'album') return savedDraft(route.query, albumScope(Number(route.params.id)))
 }
@@ -201,10 +194,10 @@ function populate(draft: Draft) {
 
 // --- Scope changes ------------------------------------------------------------
 
-// An album and the Feed keep their own order.
-const sortOptions = computed(() => scope.value.kind === 'album' || inFeed.value ? []
+// An album keeps its own order.
+const sortOptions = computed(() => scope.value.kind === 'album' ? []
   : inFavorites.value ? favoriteSortOptions.map((option) => ({ value: option.value as string, label: option.label }))
-  : boardSorts(scope.value.kind as Exclude<ScopeKind, SavedKind | 'feed'>))
+  : boardSorts(scope.value.kind as Exclude<ScopeKind, SavedKind>))
 const sort = computed({
   get: () => inFavorites.value ? favoriteSort.value : order.value,
   set: (value: string) => {
@@ -223,16 +216,15 @@ function chooseScope(item: Scope) {
     return
   }
   const before = scope.value
-  const allByDefault = (kind: ScopeKind) => isSavedKind(kind) || kind === 'feed'
   void morph(() => {
-    // Feed and Favorites show every rating by default, boards use the device default;
+    // Favorites show every rating by default, boards use the device default;
     // a choice of the user's own stays.
-    if (allByDefault(item.kind) && !allByDefault(before.kind) && sameRatings(ratings.value, defaultRatings.value)) ratings.value = [...allRatings]
-    if (!allByDefault(item.kind) && allByDefault(before.kind) && sameRatings(ratings.value, allRatings)) ratings.value = [...defaultRatings.value]
+    if (isSavedKind(item.kind) && !isSavedKind(before.kind) && sameRatings(ratings.value, defaultRatings.value)) ratings.value = [...allRatings]
+    if (!isSavedKind(item.kind) && isSavedKind(before.kind) && sameRatings(ratings.value, allRatings)) ratings.value = [...defaultRatings.value]
     scopeId.value = item.id
     const ids = criteriaFor(item.kind).map((def) => def.id)
     criteria.value = criteria.value.filter((criterion) => ids.includes(criterion.id))
-    if (!allByDefault(item.kind) && !boardSorts(item.kind as Exclude<ScopeKind, SavedKind | 'feed'>).some((option) => option.value === order.value)) order.value = ''
+    if (!isSavedKind(item.kind) && !boardSorts(item.kind).some((option) => option.value === order.value)) order.value = ''
   })
 }
 
@@ -724,12 +716,6 @@ function destination(): RouteLocationRaw | undefined {
       })
     }
   }
-  if (inFeed.value) {
-    return {
-      name: 'feed',
-      query: feedQueryFor(sameRatings(ratings.value, allRatings) ? undefined : ratings.value)
-    }
-  }
   if (inFavorites.value || own) {
     const boardDefault = !inFavorites.value && sameRatings(ratings.value, defaultRatings.value)
     return {
@@ -799,7 +785,7 @@ function run(toResults = false, quiet = false) {
 
 // While the page shows the panel's search, a change runs it at once, except
 // what the field and a typed number add: they wait for Enter or the lens.
-const live = computed(() => route.name === 'posts' || route.name === 'feed' || route.name === 'favorites' || route.name === 'album')
+const live = computed(() => route.name === 'posts' || route.name === 'favorites' || route.name === 'album')
 let held = false
 function holdChange() { held = true }
 function runLive() {
@@ -1041,7 +1027,7 @@ const addGroups = computed(() => {
   }
   return [...found].map(([label, items]) => ({ label, items }))
 })
-const scopeRatings = computed(() => inSaved.value || inFeed.value ? allRatings : defaultRatings.value)
+const scopeRatings = computed(() => inSaved.value ? allRatings : defaultRatings.value)
 /** Filters beyond ratings (sort and criteria), for the phone's filter button badge. */
 const extraFilterCount = computed(() => criteria.value.filter(isSet).length + (order.value && !inSaved.value ? 1 : 0) +
   (inFavorites.value && favoriteSort.value !== 'newest' ? 1 : 0))
@@ -1180,8 +1166,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               tabindex="-1"
               @click="chooseScope(item)"
             >
-              <Icon v-if="item.kind === 'feed'" name="ui-layout" />
-              <Icon v-else-if="item.kind === 'favorites'" name="page-favorites" />
+              <Icon v-if="item.kind === 'favorites'" name="page-favorites" />
               <Icon v-else-if="item.kind === 'album'" name="page-albums" />
               <Icon v-else-if="item.kind === 'all'" name="page-posts" />
               <Icon v-else name="gallery-board" />
@@ -1192,7 +1177,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </PopMenu>
       </h2>
 
-      <div v-if="!inFeed" class="sp-entry">
+      <div class="sp-entry">
         <Teleport defer :to="inputTarget" :disabled="!inputTarget">
           <div
             class="tag-input on-light"
@@ -1305,21 +1290,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </div>
       </div>
 
-      <Teleport v-if="inFeed && inputTarget" defer :to="inputTarget">
-        <div class="tag-input on-light tag-input-dock sp-feed-dock">
-          <span class="sp-feed-dock-label">
-            Feed · {{ feedPins.filter((pin) => !isFeedPinMuted(pin.id)).length }}/{{ feedPins.length }}
-          </span>
-          <button
-            type="button"
-            class="button button-quiet button-s"
-            @click="emit('search')"
-          >Done</button>
-        </div>
-      </Teleport>
-
       <p :id="`${id}-term-keys`" class="visually-hidden">Delete removes the tag. Enter edits it.</p>
-      <ul v-if="!inFeed && terms.length && mode !== 'history' && !imageSearch.active" ref="termList" class="sp-terms" aria-label="Search tags">
+      <ul v-if="terms.length && mode !== 'history' && !imageSearch.active" ref="termList" class="sp-terms" aria-label="Search tags">
         <li
           v-for="(term, index) in terms"
           :key="tagName(term)"
@@ -1367,7 +1339,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </li>
       </ul>
 
-      <div v-if="!inFeed && terms.length && mode !== 'history' && !imageSearch.active" class="sp-divider">
+      <div v-if="terms.length && mode !== 'history' && !imageSearch.active" class="sp-divider">
         <button v-if="terms.length > 1" type="button" class="button button-quiet button-xs" @click="clearTerms">Clear all</button>
       </div>
 
@@ -1388,7 +1360,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             class="sp-mobile-rating"
             @toggled="showRatingHint"
           />
-          <span v-if="!inFeed" class="sp-filter-wrap">
+          <span class="sp-filter-wrap">
             <button
               type="button"
               class="button button-icon sp-filter-toggle"
@@ -1401,39 +1373,8 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </div>
       </div>
 
-      <section v-if="!preview?.hideRegion" v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="inFeed ? 'Feed queries' : imageSearch.active && mode === 'results' ? 'Image search engines' : heading" :style="preview ? undefined : 'view-transition-name: sp-list'">
-        <div v-if="inFeed" ref="list" class="sp-scroll sp-feed-scroll">
-          <ul v-if="feedPins.length" class="sp-terms sp-feed-pins" aria-label="Feed queries">
-            <li
-              v-for="pin in feedPins"
-              :key="pin.id"
-              class="sp-term sp-feed-pin"
-              :class="{ 'is-excluded': isFeedPinMuted(pin.id) }"
-            >
-              <button
-                type="button"
-                class="sp-term-name sp-feed-pin-btn"
-                :aria-pressed="!isFeedPinMuted(pin.id)"
-                :aria-label="`${isFeedPinMuted(pin.id) ? 'Enable' : 'Temporarily hide'} ${searchLabel(pin)}`"
-                :data-tip="searchFiltersLabel(pin) || undefined"
-                @click="toggleFeedPinMuted(pin.id)"
-              >
-                <span class="sp-feed-pin-label">{{ searchLabel(pin) }}</span>
-                <span class="sp-feed-pin-meta">
-                  <span v-if="parseRatings(pin.rating)" class="sp-feed-pin-ratings" aria-hidden="true">
-                    <Icon v-for="r in parseRatings(pin.rating)" :key="r" :name="`rating-${r}`" class="sp-feed-pin-rating" />
-                  </span>
-                  <span class="sp-feed-pin-board">{{ boardLabel(pin.board) }}</span>
-                </span>
-              </button>
-            </li>
-          </ul>
-          <div v-if="hasMutedFeedPins" class="sp-divider">
-            <button type="button" class="button button-quiet button-xs" @click="clearFeedMutes">Enable all</button>
-          </div>
-          <p v-if="!feedPins.length" class="sp-empty" role="status">No pinned searches in your Feed yet.</p>
-        </div>
-        <div v-else-if="imageSearch.active && mode === 'results'" ref="list" class="sp-scroll sp-image-region">
+      <section v-if="!preview?.hideRegion" v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="imageSearch.active && mode === 'results' ? 'Image search engines' : heading" :style="preview ? undefined : 'view-transition-name: sp-list'">
+        <div v-if="imageSearch.active && mode === 'results'" ref="list" class="sp-scroll sp-image-region">
           <p v-if="imageSearch.error" class="sp-image-error">{{ imageSearch.error }}</p>
           <template v-if="imageSearch.engines.length">
             <p class="sp-heading tag-category-title">Engines</p>
@@ -2068,65 +2009,6 @@ html.reduce-motion .tag-input.is-stale {
 .sp-term.is-excluded .sp-term-name {
   color: hsl(var(--text-muted));
   text-decoration: line-through 1.5px hsl(var(--link));
-}
-.sp-feed-scroll {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.sp-feed-pin {
-  padding-inline: var(--inset-m);
-}
-.sp-feed-pin-btn {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.sp-feed-pin-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sp-feed-pin-meta {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.sp-feed-pin-ratings {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.1rem;
-  color: hsl(var(--text-muted));
-}
-.sp-feed-pin-rating {
-  width: 0.85em;
-  height: 0.85em;
-}
-.sp-feed-pin-board {
-  flex: none;
-  color: hsl(var(--text-muted));
-  font-size: var(--type-label);
-  font-weight: 600;
-}
-.sp-feed-dock {
-  justify-content: space-between;
-  padding-inline: var(--inset-m) var(--space-1);
-}
-.sp-feed-dock-label {
-  font-size: var(--type-control-m);
-  font-weight: 700;
-  color: hsl(var(--neutral-light));
 }
 
 .sp-image-card {

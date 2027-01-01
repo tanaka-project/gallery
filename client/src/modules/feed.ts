@@ -1,4 +1,3 @@
-import { ref } from 'vue'
 import { searchLabel, type PinnedSearch } from '@/modules/activity'
 import { postBoard, resolveBoard, tagPostBoard, type Board } from '@/modules/boards'
 import { isFeedEligible } from '@/modules/feedEligibility'
@@ -6,25 +5,7 @@ import { hasTileImage } from '@/modules/postMedia'
 import type { Post, PostCursor } from '@/modules/safebooru'
 import { boardSearch, ratingOptions, type SearchFilters, type SearchRating } from '@/modules/searchQuery'
 
-export const feedScope = 'feed'
 export { isFeedEligible }
-
-/** Pin IDs temporarily muted in the Feed for the current viewing session. */
-export const feedMutedIds = ref<number[]>([])
-
-export function isFeedPinMuted(id: number) {
-  return feedMutedIds.value.includes(id)
-}
-
-export function toggleFeedPinMuted(id: number) {
-  feedMutedIds.value = isFeedPinMuted(id)
-    ? feedMutedIds.value.filter((item) => item !== id)
-    : [...feedMutedIds.value, id]
-}
-
-export function clearFeedMutes() {
-  feedMutedIds.value = []
-}
 
 const allRatings = ratingOptions.map((option) => option.value) as SearchRating[]
 
@@ -32,7 +13,7 @@ export function feedRatingsFromQuery(query: Record<string, unknown>): SearchRati
   const raw = typeof query.rating === 'string' ? query.rating : ''
   if (!raw) return undefined
   const allowed = raw.split(',').filter((value): value is SearchRating => allRatings.includes(value as SearchRating))
-  return allowed.length ? allowed : undefined
+  return allowed.length && allowed.length < allRatings.length ? allowed : undefined
 }
 
 export function feedQueryFor(ratings: SearchRating[] | undefined): Record<string, string | undefined> {
@@ -161,7 +142,6 @@ export function createFeedSession(
         return
       }
     }
-    // Exhausted skip budget without visible tiles.
     source.exhausted = true
   }
 
@@ -187,16 +167,12 @@ export function createFeedSession(
         await Promise.all(needFill.map(fillSource))
       }
 
-      // If every single source failed and nothing is buffered, surface the error.
       const anyUsable = sources.some((s) => s.buffer.length > 0 || (!s.failed && !s.exhausted))
       const allFailed = sources.length > 0 && sources.every((s) => s.failed && s.buffer.length === 0)
       if (allFailed && out.length === 0) {
         throw sources[0].error
       }
 
-      // Compute chronological watermark: the newest "tail" among non-exhausted
-      // sources. Posts older than this might still be beaten by an unfetched
-      // page from that source.
       let watermark = -Infinity
       for (const s of sources) {
         if (!s.exhausted && !s.failed && s.buffer.length > 0) {
@@ -220,13 +196,11 @@ export function createFeedSession(
         }
         if (bestIndex === -1) break
         if (bestTime < watermark) {
-          // Refill the source(s) holding back the watermark before emitting older posts.
           const blockers = sources.filter(
             (s) => !s.exhausted && !s.failed && s.buffer.length > 0 && postTime(s.buffer[s.buffer.length - 1]) >= watermark
           )
           if (!blockers.length) break
           await Promise.all(blockers.map(fillSource))
-          // Recompute watermark and continue in the next round.
           drained = true
           break
         }

@@ -4,7 +4,6 @@ import {
   type PinnedSearch, type SavedSearch
 } from '@/modules/activity'
 import { isFeedEligible } from '@/modules/feedEligibility'
-import { clearFeedMutes } from '@/modules/feed'
 import { settle } from '@/modules/ignite'
 import { announce } from '@/modules/shortcuts'
 import { useAuthStore } from '@/stores/auth'
@@ -71,7 +70,6 @@ function follow() {
     generation++
     inFlight = undefined
     list.value = []
-    clearFeedMutes()
     loaded.value = id === undefined
     if (id !== undefined) void refresh(true)
   }, { immediate: true })

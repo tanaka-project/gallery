@@ -8,12 +8,13 @@ meta:
 <script setup lang="ts">
 import { BoardHttpError, BoardNetworkError } from 'zen-bridge'
 import { computed, inject, nextTick, ref, shallowRef, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { accountHint, boards } from '@/modules/boards'
-import { clearFeedMutes, createFeedSession, feedRatingsFromQuery, isFeedEligible, isFeedPinMuted } from '@/modules/feed'
+import { createFeedSession, feedQueryFor, feedRatingsFromQuery, isFeedEligible } from '@/modules/feed'
 import { useAppearanceControl, useGalleryLayout, type GalleryEntry } from '@/modules/galleryLayout'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
 import { hidePictureless } from '@/modules/preferences'
+import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
 import { requestUnlock } from '@/modules/vault'
 import { Mode, useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
@@ -21,11 +22,13 @@ import { isMobileKey } from '@/types/symbols'
 defineOptions({ name: 'FeedGallery' })
 
 const route = useRoute()
+const router = useRouter()
 const uiState = useUiStore()
 const mobile = inject(isMobileKey)
 const pins = usePinnedSearch()
 const { size: previewSize, square: cropped, gap } = useGalleryLayout()
 
+const allRatings = ratingOptions.map((option) => option.value) as SearchRating[]
 const entries = shallowRef<GalleryEntry[]>([])
 const failures = shallowRef<string[]>([])
 const loading = ref<'initial' | 'more' | false>(false)
@@ -35,9 +38,19 @@ const errorNetwork = ref(false)
 const errorAction = ref<'unlock' | 'connect'>()
 
 const ratings = computed(() => feedRatingsFromQuery(route.query))
-const eligiblePins = computed(() => pins.list.value.filter((pin) => pin.inFeed !== false && isFeedEligible(pin)))
-const activePins = computed(() => eligiblePins.value.filter((pin) => !isFeedPinMuted(pin.id)))
-const allMuted = computed(() => eligiblePins.value.length > 0 && activePins.value.length === 0)
+const hasRatingFilter = computed(() => Boolean(ratings.value))
+const activeRatings = computed<SearchRating[]>({
+  get: () => ratings.value ?? [...allRatings],
+  set: (next) => {
+    void router.replace({ name: 'feed', query: feedQueryFor(next) })
+  }
+})
+
+function resetRatings() {
+  void router.replace({ name: 'feed', query: { rating: undefined } })
+}
+
+const activePins = computed(() => pins.list.value.filter((pin) => pin.inFeed !== false && isFeedEligible(pin)))
 
 const signature = computed(() => JSON.stringify([
   activePins.value.map((pin) => [pin.id, pin.board, pin.tags, pin.rating]),
@@ -98,13 +111,6 @@ async function load(direction: 'initial' | 'more') {
 }
 
 watch(
-  () => route.name,
-  (name, previous) => {
-    if (previous === 'feed' && name !== 'feed' && name !== 'post') clearFeedMutes()
-  }
-)
-
-watch(
   [() => route.name, signature, () => pins.loaded.value, () => uiState.postsRequestVersion],
   ([name, key, pinsReady, retry], previous) => {
     if (name !== 'feed' || !pinsReady) return
@@ -139,11 +145,15 @@ useAppearanceControl()
 </script>
 
 <template>
-  <section class="gallery">
-    <h1 class="visually-hidden">Feed gallery</h1>
-    <aside v-if="!mobile" id="gallery-settings" class="gallery-column" aria-label="Feed">
-      <SearchPanel column />
-    </aside>
+  <section class="page page-wide feed-page">
+    <header class="page-header feed-header">
+      <h1 class="page-title grad-type">Feed</h1>
+      <div v-if="activePins.length" class="feed-controls">
+        <button v-if="hasRatingFilter" type="button" class="button button-quiet button-s" @click="resetRatings">Reset</button>
+        <RatingStrip v-model="activeRatings" kind="include" hide-caption />
+      </div>
+    </header>
+
     <div class="gallery-results">
       <p v-if="failures.length && entries.length" class="notice everywhere-notice" role="status">
         Not loaded: {{ failures.join(', ') }}
@@ -180,12 +190,7 @@ useAppearanceControl()
         <p>{{ error }}</p>
         <button type="button" class="button button-primary" @click="uiState.retryPosts">Try again</button>
       </div>
-      <div v-else-if="allMuted" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
-        <Icon name="ui-layout" />
-        <h2>Every feed query is muted.</h2>
-        <button type="button" class="button button-primary" @click="clearFeedMutes">Enable all</button>
-      </div>
-      <div v-else-if="!eligiblePins.length" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
+      <div v-else-if="!activePins.length" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
         <Icon name="mode-pin" />
         <h2>Your feed is empty.</h2>
         <p>Pin a search in the gallery or turn on a pin in Pins to see new posts here.</p>
@@ -197,7 +202,7 @@ useAppearanceControl()
       <div v-else-if="!entries.length" class="gallery-feedback empty-state" role="status">
         <Icon name="page-posts" />
         <h2>Tanaka couldn’t find anything.</h2>
-        <p v-if="ratings?.length">Try allowing more ratings in the Feed panel.</p>
+        <p v-if="hasRatingFilter">Try allowing more ratings above.</p>
       </div>
       <div v-else-if="!ended" class="gallery-feedback">
         <button ref="loadMoreButton" type="button" class="button" @click="load('more')">Load more</button>
@@ -228,6 +233,19 @@ useAppearanceControl()
 </template>
 
 <style scoped>
+.feed-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.feed-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
 .gallery-feedback {
   display: grid;
   justify-items: center;
@@ -253,4 +271,7 @@ useAppearanceControl()
 .gallery-feedback-initial { min-height: 50svh; align-content: center; }
 .gallery-feedback .loader { --loader-size: 1.75rem; color: hsl(var(--primary-light)); }
 .gallery-feedback-initial .loader { --loader-size: 3.5rem; }
+@media (max-width: 1024px) {
+  .feed-page { padding-inline: var(--space-3); }
+}
 </style>

@@ -19,7 +19,7 @@ const route = useRoute()
 const router = useRouter()
 const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
-const hasSidebar = computed(() => route.name === 'posts' || route.name === 'feed' || route.name === 'favorites' || route.name === 'album' || route.name === 'pools')
+const hasSidebar = computed(() => route.name === 'posts' || route.name === 'favorites' || route.name === 'album' || route.name === 'pools')
 
 const keyIcon = ref<SVGSVGElement>()
 

@@ -285,12 +285,12 @@ search disables cursor pagination and position restoration. See
 
 ## Pin Feed
 
-`/feed` (also the **Feed** scope under *Yours* in `searchPanel.vue`) merges
-the signed-in user's chronological pinned searches into one newest-first
-gallery (`modules/feed.ts`). Non-chronological pins (`order:score`,
-`order:favcount`, `order:random`, `order:id`, `ordfav:`, etc.) are excluded
-automatically (`isFeedEligible`). `pinned_searches` stores `in_feed` (default
-true for chronological pins) and `position` (migration 33) via
+`/feed` (opened from the **Feed** link in the Pins header) merges the signed-in
+user's chronological pinned searches into one full-width newest-first gallery
+(`modules/feed.ts`). Non-chronological pins (`order:score`, `order:favcount`,
+`order:random`, `order:id`, `ordfav:`, etc.) are excluded automatically
+(`isFeedEligible`). `pinned_searches` stores `in_feed` (default true for
+chronological pins) and `position` (migration 33) via
 `PUT /tanaka-api/activity/pins/feed` and `PUT /tanaka-api/activity/pins/order`,
 and both fields are included in account exports.
 
@@ -299,7 +299,7 @@ numbered pages) through the per-board gate. `createFeedSession` performs a
 chronological k-way merge using a watermark across non-exhausted buffers so a
 low-volume query never surfaces old posts ahead of a high-volume one,
 deduplicates by MD5 (falling back to `board:id`), intersects each pin's ratings
-with the Feed's rating strip, and surfaces partial failures without dropping
+with the header's rating strip, and surfaces partial failures without dropping
 working queries.
 
 In `pins.vue`, only the top four pins fetch and render preview strips; overflow
