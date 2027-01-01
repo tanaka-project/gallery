@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { postLink } from '@/modules/boards'
-import { isSupportedImageFile, SUPPORTED_IMAGE_ACCEPT } from '@/modules/imagePrep'
+import { isSupportedImageFile, SUPPORTED_IMAGE_ACCEPT, SUPPORTED_IMAGE_TYPES } from '@/modules/imagePrep'
 import {
   imageSearchMode,
   parseImageUrl,
@@ -76,11 +76,11 @@ function imageFileFromTransfer(transfer: DataTransfer | null | undefined): File 
   for (const item of Array.from(transfer.items ?? [])) {
     if (item.kind === 'file') {
       const file = item.getAsFile()
-      if (file && (isSupportedImageFile(file) || file.type.startsWith('image/'))) return file
+      if (file && (isSupportedImageFile(file) || !file.type)) return file
     }
   }
   for (const file of Array.from(transfer.files ?? [])) {
-    if (isSupportedImageFile(file) || file.type.startsWith('image/')) return file
+    if (isSupportedImageFile(file) || !file.type) return file
   }
 }
 
@@ -104,10 +104,21 @@ function imageUrlFromTransfer(transfer: DataTransfer | null | undefined): string
   }
 }
 
-function isImageDrag(transfer: DataTransfer | null | undefined): boolean {
-  if (!transfer || draggingInternal) return false
+type DragKind = 'supported' | 'unsupported-file' | 'ignore'
+
+function classifyDrag(transfer: DataTransfer | null | undefined): DragKind {
+  if (!transfer || draggingInternal) return 'ignore'
   const types = Array.from(transfer.types ?? [])
-  return types.includes('Files') || types.includes('text/uri-list')
+  if (types.includes('Files')) {
+    const fileItems = Array.from(transfer.items ?? []).filter((item) => item.kind === 'file')
+    if (fileItems.length > 0 && fileItems.every((item) => Boolean(item.type))) {
+      const hasSupported = fileItems.some((item) => (SUPPORTED_IMAGE_TYPES as readonly string[]).includes(item.type.toLowerCase()))
+      return hasSupported ? 'supported' : 'unsupported-file'
+    }
+    return 'supported'
+  }
+  if (types.includes('text/uri-list')) return 'supported'
+  return 'ignore'
 }
 
 // Global paste: pasting an image anywhere (including into the search field),
@@ -150,7 +161,7 @@ function updateDragPoint(event: DragEvent) {
 
 // Global drag & drop for image files and images dragged from other browser tabs.
 useEventListener(window, 'dragenter', (event: DragEvent) => {
-  if (!isImageDrag(event.dataTransfer)) return
+  if (classifyDrag(event.dataTransfer) !== 'supported') return
   dragDepth++
   dragActive.value = true
   updateDragPoint(event)
@@ -165,8 +176,14 @@ useEventListener(window, 'dragleave', () => {
 })
 
 useEventListener(window, 'dragover', (event: DragEvent) => {
-  if (!isImageDrag(event.dataTransfer)) return
+  const kind = classifyDrag(event.dataTransfer)
+  if (kind === 'ignore') return
   event.preventDefault()
+  if (kind === 'unsupported-file') {
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'none'
+    return
+  }
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
   updateDragPoint(event)
 })
 
@@ -178,6 +195,9 @@ useEventListener(window, 'drop', (event: DragEvent) => {
     draggingInternal = false
     return
   }
+  const hasFiles = Array.from(event.dataTransfer?.types ?? []).includes('Files')
+  if (hasFiles) event.preventDefault()
+
   const scopeBoard = reverseSearchState.value.active ? reverseSearchState.value.scopeBoard : activeScopeBoard()
   const file = imageFileFromTransfer(event.dataTransfer)
   if (file) {
@@ -185,6 +205,7 @@ useEventListener(window, 'drop', (event: DragEvent) => {
     void runReverseSearch(file, { scopeBoard })
     return
   }
+  if (hasFiles) return
   const url = imageUrlFromTransfer(event.dataTransfer)
   if (url) {
     event.preventDefault()
