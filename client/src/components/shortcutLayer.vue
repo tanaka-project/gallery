@@ -126,6 +126,7 @@ useShortcuts({
   'go-albums': () => router.push({ name: 'albums' }),
   'go-account': goAccount,
   'go-preferences': () => router.push({ name: 'profile/preference' }),
+  'go-feed': () => router.push({ name: 'feed' }),
   'go-pin': (_, digit) => runPin(digit)
 })
 
@@ -155,7 +156,7 @@ const goRows = computed(() => {
 const goIcons: Record<string, string> = {
   'go-gallery': 'page-posts', 'go-pools': 'page-pools', 'go-recents': 'page-recents',
   'go-favorites': 'page-favorites', 'go-albums': 'page-albums', 'go-account': 'preferences-account',
-  'go-preferences': 'page-preferences'
+  'go-preferences': 'page-preferences', 'go-feed': 'ui-layout'
 }
 watch(sequenceHint, (shown) => { if (shown && showPins.value) void loadPins() })
 

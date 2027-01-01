@@ -138,7 +138,11 @@ const paletteRows = computed<Row[]>(() => {
   }))
   for (const entry of catalog) {
     if (entry.group !== 'Go to' || entry.keyOnly) continue
-    rows.push({ id: entry.id, label: entry.label, group: 'Go to', keys: entry.keys, aliases: 'go page', run: act(() => runShortcut(entry.id)) })
+    rows.push({
+      id: entry.id, label: entry.label, group: 'Go to', keys: entry.keys,
+      aliases: entry.id === 'go-feed' ? 'go page pins stream home' : 'go page',
+      run: act(() => runShortcut(entry.id))
+    })
   }
   const onPost = ids.has('post-album-index')
   albums.value.forEach((album, index) => {

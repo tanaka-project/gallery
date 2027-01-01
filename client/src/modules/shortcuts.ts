@@ -48,6 +48,7 @@ export const defaults: ShortcutEntry[] = [
   { id: 'go-albums', keys: ['g a'], label: 'Albums', group: 'Go to' },
   { id: 'go-account', keys: ['g m'], label: 'Account', group: 'Go to' },
   { id: 'go-preferences', keys: ['g s'], label: 'Preferences', group: 'Go to' },
+  { id: 'go-feed', keys: ['g Digit0'], label: 'Feed', group: 'Go to' },
   { id: 'go-pin', keys: ['g digit'], label: 'Pinned search', group: 'Go to', keyOnly: true },
 
   { id: 'grid-previous', keys: ['a'], label: 'Previous page', group: 'Grid' },

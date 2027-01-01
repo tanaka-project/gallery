@@ -152,6 +152,8 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
           <RouterLink
             v-if="authStore.isLoggedIn"
             class="button button-m button-quiet"
+            data-tip="Feed"
+            data-shortcut="go-feed"
             :to="{ name: 'feed' }"
             @click="uiState.close"
           >
