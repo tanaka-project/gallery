@@ -53,7 +53,9 @@ function resetRatings() {
 const activePins = computed(() => pins.list.value.filter((pin) => pin.inFeed !== false && isFeedEligible(pin)))
 
 const signature = computed(() => JSON.stringify([
-  activePins.value.map((pin) => [pin.id, pin.board, pin.tags, pin.rating]),
+  [...activePins.value]
+    .sort((a, b) => a.id - b.id)
+    .map((pin) => [pin.id, pin.board, pin.tags, pin.rating]),
   ratings.value ?? null,
   hidePictureless.value,
   boards.value.map((item) => item.key)
