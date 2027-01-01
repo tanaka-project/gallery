@@ -155,7 +155,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
             :to="{ name: 'feed' }"
             @click="uiState.close"
           >
-            Open feed <Icon name="ui-arrow-up-right" />
+            Feed <Icon name="ui-layout" />
           </RouterLink>
         </div>
         <Pins v-if="authStore.isLoggedIn" />
@@ -414,6 +414,10 @@ html.reduce-motion .account-sync-inner {
 
 .pins-feed-link {
   color: hsl(var(--link));
+}
+
+.pins-feed-link.router-link-active {
+  background: var(--fill-tint);
 }
 
 .popout-title {
