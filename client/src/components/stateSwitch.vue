@@ -24,13 +24,21 @@ const index = computed(() => Math.max(0, props.options.findIndex((option) => opt
 // width whichever state is selected.
 const chars = computed(() => Math.max(...props.options.map((option) => option.label.length)))
 
-// With two states a tap anywhere flips it, the selected half included.
+// With two states a tap anywhere flips it, the selected half and track gap included.
 function choose(option: StateOption<T>) {
   if (option.disabled) return
   const other = props.options.length === 2 && option.value === model.value
     ? props.options.find((item) => item.value !== option.value && !item.disabled)
     : undefined
   model.value = (other ?? option).value
+}
+
+function flipTrack(event: MouseEvent) {
+  if (props.options.length !== 2) return
+  if ((event.target as Element | null)?.closest('button')) return
+  const other = props.options.find((item) => item.value !== model.value && !item.disabled)
+  if (!other) return
+  model.value = other.value
 }
 
 function navigate(event: KeyboardEvent) {
@@ -61,6 +69,7 @@ function navigate(event: KeyboardEvent) {
     :aria-label="label"
     :aria-labelledby="labelledby"
     :style="{ '--state-index': index, '--state-chars': chars, '--state-count': options.length }"
+    @click="flipTrack"
     @keydown="navigate"
   >
     <span class="seg-thumb is-placed state-thumb" aria-hidden="true" />
