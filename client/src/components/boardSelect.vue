@@ -30,7 +30,7 @@ function chooseBoard(event: Event) {
         <option disabled>──────────</option>
         <option :value="manageBoards">Manage boards…</option>
       </select>
-      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      <Icon name="ui-chevron-down" class="chevron" />
     </span>
   </div>
 </template>

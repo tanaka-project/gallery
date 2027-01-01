@@ -5,7 +5,6 @@ import { displayTag } from '@/modules/searchQuery'
 import { galleryLink } from '@/modules/boards'
 import { useTagSearchLinks } from '@/modules/tagSearchLinks'
 import { announce } from '@/modules/shortcuts'
-import TagGlyph from '@/components/tagGlyph.vue'
 import ContextMenu from '@/components/contextMenu.vue'
 
 const props = withDefaults(defineProps<{
@@ -56,7 +55,7 @@ function searchLabel(tag: string, excluded: boolean) {
           :data-tip="group.key === 'artist' ? 'Artist info' : 'Wiki'"
           aria-haspopup="dialog"
           @click="emit('wiki', tag, group.key, $event.currentTarget as HTMLElement)"
-        ><TagGlyph :name="group.key === 'artist' ? 'info' : 'wiki'" /></button>
+        ><Icon :name="group.key === 'artist' ? 'ui-circle-info' : 'ui-circle-help'" /></button>
         <RouterLink class="tag-name" :to="galleryLink(boardKey, { tags: tag })">{{ displayTag(tag) }}</RouterLink>
         <span v-if="tools" class="tag-tools button-group">
           <RouterLink
@@ -65,14 +64,14 @@ function searchLabel(tag: string, excluded: boolean) {
             :to="tagSearch.link(tag, false)"
             :aria-label="`${searchLabel(tag, false)}: ${displayTag(tag)}`"
             :data-tip="searchLabel(tag, false)"
-          ><TagGlyph name="add" /></RouterLink>
+          ><Icon name="ui-plus" /></RouterLink>
           <RouterLink
             class="button button-quiet button-icon button-xs tag-tool"
             :class="{ 'is-on': tagSearch.state(tag) === -1 }"
             :to="tagSearch.link(tag, true)"
             :aria-label="`${searchLabel(tag, true)}: ${displayTag(tag)}`"
             :data-tip="searchLabel(tag, true)"
-          ><TagGlyph name="exclude" /></RouterLink>
+          ><Icon name="ui-minus" /></RouterLink>
         </span>
       </li>
     </ul>
@@ -88,9 +87,7 @@ function searchLabel(tag: string, excluded: boolean) {
         class="list-row pop-menu-item"
         role="menuitem"
       >
-        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M14 4h6v6M10 14 20 4M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
-        </svg>
+        <Icon name="ui-external-link" class="ctx-glyph" />
         Open in new tab
       </a>
       <RouterLink
@@ -99,7 +96,7 @@ function searchLabel(tag: string, excluded: boolean) {
         class="list-row pop-menu-item"
         role="menuitem"
       >
-        <TagGlyph name="add" />
+        <Icon name="ui-plus" class="ctx-glyph" />
         {{ searchLabel(menuTag.tag, false) }}
       </RouterLink>
       <RouterLink
@@ -108,7 +105,7 @@ function searchLabel(tag: string, excluded: boolean) {
         class="list-row pop-menu-item"
         role="menuitem"
       >
-        <TagGlyph name="exclude" />
+        <Icon name="ui-minus" class="ctx-glyph" />
         {{ searchLabel(menuTag.tag, true) }}
       </RouterLink>
       <button
@@ -117,7 +114,7 @@ function searchLabel(tag: string, excluded: boolean) {
         role="menuitem"
         @click="emit('wiki', menuTag.tag, menuTag.category, menuTag.from)"
       >
-        <TagGlyph :name="menuTag.category === 'artist' ? 'info' : 'wiki'" />
+        <Icon :name="menuTag.category === 'artist' ? 'ui-circle-info' : 'ui-circle-help'" class="ctx-glyph" />
         {{ menuTag.category === 'artist' ? 'Artist info' : 'Wiki' }}
       </button>
       <button
@@ -126,10 +123,7 @@ function searchLabel(tag: string, excluded: boolean) {
         role="menuitem"
         @click="copyTag(menuTag.tag)"
       >
-        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="9" y="9" width="11" height="11" rx="2" />
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-        </svg>
+        <Icon name="ui-copy" class="ctx-glyph" />
         Copy tag
       </button>
     </template>
@@ -151,8 +145,7 @@ a { color: inherit; }
 /* Wiki before the name, add and exclude after it: quiet beside the tag,
    clear on its row's hover. */
 .tag-tool {
-  color: hsl(var(--neutral-light) / 72%);
-  font-size: 1.05rem;
+  color: hsl(var(--text-muted));
   opacity: 0.8;
 }
 .tag-wiki-open { margin-inline-start: -0.35rem; }

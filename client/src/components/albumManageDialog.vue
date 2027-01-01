@@ -440,7 +440,7 @@ function backdropClick(event: MouseEvent) {
               <button type="button" class="trigger" :aria-expanded="preview === album.shareToken"
                 :disabled="!!blocked || !!busy" @click="togglePreview(album.shareToken!)">
                 Preview
-                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                <Icon name="ui-chevron-down" class="chevron" />
               </button>
               <button
                 type="button"
@@ -480,7 +480,7 @@ function backdropClick(event: MouseEvent) {
                     <option :value="720">30 days</option>
                     <option :value="null">Never</option>
                   </select>
-                  <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  <Icon name="ui-chevron-down" class="chevron" />
                 </span>
               </label>
               <label class="field field-s">
@@ -492,7 +492,7 @@ function backdropClick(event: MouseEvent) {
                     <option :value="25">25 uses</option>
                     <option :value="null">Unlimited</option>
                   </select>
-                  <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  <Icon name="ui-chevron-down" class="chevron" />
                 </span>
               </label>
             </div>
@@ -512,7 +512,7 @@ function backdropClick(event: MouseEvent) {
                   :aria-expanded="preview === invite.token" :disabled="!!blocked || !!busy"
                   @click="togglePreview(invite.token)">
                   Preview
-                  <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  <Icon name="ui-chevron-down" class="chevron" />
                 </button>
                 <span class="row-meta">{{ inviteMeta(invite) }}</span>
               </div>

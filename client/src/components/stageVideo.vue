@@ -3,13 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useEventListener, useLocalStorage } from '@vueuse/core'
 import { vUgoira } from '@/directives/ugoira'
 import { ariaKeys } from '@/modules/shortcuts'
-import playIcon from '@/assets/gallery/play.svg'
-import pauseIcon from '@/assets/gallery/pause.svg'
-import soundIcon from '@/assets/gallery/sound.svg'
-import mutedIcon from '@/assets/gallery/muted.svg'
-import fullscreenIcon from '@/assets/gallery/fullscreen.svg'
-import fullscreenExitIcon from '@/assets/gallery/fullscreen-exit.svg'
-import loopIcon from '@/assets/gallery/loop.svg'
 
 // The stage's player (docs/design-system.md, the Stage exception). The
 // browser's own controls covered the picture on iOS and came back on every
@@ -265,7 +258,7 @@ defineExpose({ root, video, toggle, toggleMute })
         :aria-keyshortcuts="ariaKeys('post-play')"
         @click="play"
       >
-        <img :src="playIcon" alt="">
+        <Icon name="ui-play" />
       </button>
     </Transition>
     <Transition name="video-fade">
@@ -289,7 +282,7 @@ defineExpose({ root, video, toggle, toggleMute })
           :aria-keyshortcuts="ariaKeys('post-play')"
           @click="toggle"
         >
-          <img :src="playing ? pauseIcon : playIcon" alt="">
+          <Icon :name="playing ? 'ui-pause' : 'ui-play'" />
         </button>
         <span class="video-time" aria-hidden="true">{{ time }}</span>
         <RangeSlider
@@ -311,7 +304,7 @@ defineExpose({ root, video, toggle, toggleMute })
             :aria-pressed="looping"
             @click="toggleLoop"
           >
-            <img :src="loopIcon" alt="">
+            <Icon name="ui-loop" />
           </button>
           <button
             class="button button-quiet button-icon button-s"
@@ -322,7 +315,7 @@ defineExpose({ root, video, toggle, toggleMute })
             :aria-keyshortcuts="ariaKeys('post-mute')"
             @click="toggleMute"
           >
-            <img :src="muted ? mutedIcon : soundIcon" alt="">
+            <Icon :name="muted ? 'ui-muted' : 'ui-sound'" />
           </button>
           <button
             v-if="canFullscreen"
@@ -332,7 +325,7 @@ defineExpose({ root, video, toggle, toggleMute })
             :data-tip="fullscreen ? 'Exit full screen' : 'Full screen'"
             @click="toggleFullscreen"
           >
-            <img :src="fullscreen ? fullscreenExitIcon : fullscreenIcon" alt="">
+            <Icon :name="fullscreen ? 'ui-fullscreen-exit' : 'ui-fullscreen'" />
           </button>
         </div>
       </div>
@@ -381,8 +374,8 @@ defineExpose({ root, video, toggle, toggleMute })
   top: 50%;
   left: 50%;
   translate: -50% -50%;
+  color: hsl(var(--primary-light));
 }
-.video-play img { width: 1.25em; height: 1.25em; }
 
 .video-controls {
   /* A glass pill around size-s buttons, concentric like the zoom pill: the
@@ -399,7 +392,7 @@ defineExpose({ root, video, toggle, toggleMute })
   background: var(--fill-glass);
   box-shadow: var(--glass-hi);
 }
-.video-controls img { width: 1rem; height: 1rem; }
+.video-controls .button:not([aria-pressed='true']) { color: hsl(var(--primary-light)); }
 .video-time {
   flex: none;
   font-size: var(--type-control-s);

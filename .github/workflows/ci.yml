@@ -40,6 +40,8 @@ jobs:
           cache-dependency-path: server/go.sum
       - name: Validate CHANGELOG.md
         run: node scripts/changelog.mjs validate
+      - name: Validate icons
+        run: node scripts/icons.mjs validate
       - working-directory: client
         run: |
           npm ci

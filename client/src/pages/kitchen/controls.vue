@@ -25,15 +25,6 @@ import { kitchenKey, type Backdrop, type ForcedState } from '@/devtools/kitchenS
 import { preferences } from '@/modules/interfaceSettings'
 import type { SearchRating } from '@/modules/searchQuery'
 
-import backIcon from '@/assets/gallery/back.svg'
-import shareIcon from '@/assets/gallery/share.svg'
-import albumIcon from '@/assets/gallery/album.svg'
-import copyLinkIcon from '@/assets/gallery/copy-link.svg'
-import chevronIcon from '@/assets/gallery/chevron.svg'
-import layoutIcon from '@/assets/gallery/layout.svg'
-import languageIcon from '@/assets/gallery/language.svg'
-import moreIcon from '@/assets/search/more.svg'
-
 const forced = ref<ForcedState>('live')
 const backdrop = ref<Backdrop>('sky')
 const boxes = ref(false)
@@ -221,22 +212,22 @@ const sections = [
       </p>
       <div class="specs">
         <KitchenSpec id="I1" name="Quiet, tonal and small" origin="core" :where="['tagWiki back, close', 'postNavigation', 'searchPanel criteria']">
-          <button type="button" class="button button-quiet button-icon" aria-label="Back"><img :src="backIcon" alt=""></button>
-          <button type="button" class="button button-icon button-m" aria-label="Next"><img :src="chevronIcon" alt=""></button>
-          <button type="button" class="button button-quiet button-icon button-m" aria-label="Options"><img :src="moreIcon" alt="" class="kc-1rem"></button>
+          <button type="button" class="button button-quiet button-icon" aria-label="Back"><Icon name="ui-arrow-left" /></button>
+          <button type="button" class="button button-icon button-m" aria-label="Next"><Icon name="ui-chevron-left" /></button>
+          <button type="button" class="button button-quiet button-icon button-m" aria-label="Options"><Icon name="ui-ellipsis" /></button>
         </KitchenSpec>
         <KitchenSpec id="I2" name="Button group" origin="core" :where="['postInfoTags tag tools', 'viewerOrder up and down']">
           <div class="kc-row">
             <span>Tags</span>
             <div class="button-group">
-              <button type="button" class="button button-quiet button-icon button-s" aria-label="Up"><img :src="chevronIcon" alt="" class="kc-up"></button>
-              <button type="button" class="button button-quiet button-icon button-s" aria-label="Down"><img :src="chevronIcon" alt="" class="kc-down"></button>
+              <button type="button" class="button button-quiet button-icon button-s" aria-label="Up"><Icon name="ui-chevron-left" class="kc-up" /></button>
+              <button type="button" class="button button-quiet button-icon button-s" aria-label="Down"><Icon name="ui-chevron-left" class="kc-down" /></button>
             </div>
           </div>
         </KitchenSpec>
         <KitchenSpec id="I3" name="Glass over a picture" origin="core" stage="photo" :where="['[id].vue Post information, Fit image', 'artistCommentary translation', 'profileFavorite']">
-          <button type="button" class="button glass button-icon" aria-label="Information"><img :src="moreIcon" alt=""></button>
-          <button type="button" class="button glass button-icon button-m" :aria-pressed="translated" aria-label="Translation" @click="translated = !translated"><img :src="languageIcon" alt=""></button>
+          <button type="button" class="button glass button-icon" aria-label="Information"><Icon name="ui-ellipsis" /></button>
+          <button type="button" class="button glass button-icon button-m" :aria-pressed="translated" aria-label="Translation" @click="translated = !translated"><Icon name="ui-language" /></button>
           <button type="button" class="button glass button-icon" :aria-pressed="favorite" aria-label="Favorite" @click="toggleFavorite">
             <FavoriteStar />
           </button>
@@ -338,25 +329,25 @@ const sections = [
       </p>
       <div class="specs">
         <KitchenSpec id="D1" name="Triggers" origin="core" :where="['base.css .trigger', 'galleryOptions', 'theHeader account']">
-          <button type="button" class="trigger" :aria-expanded="accountOpen" @click="accountOpen = !accountOpen">Layout <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+          <button type="button" class="trigger" :aria-expanded="accountOpen" @click="accountOpen = !accountOpen">Layout <Icon name="ui-chevron-down" class="chevron" /></button>
           <button type="button" class="trigger trigger-large">Large</button>
         </KitchenSpec>
         <KitchenSpec id="D2" name="Glass trigger" origin="core" stage="photo" :where="['galleryOptions trigger', 'postInfoFacts facts pill']">
-          <button type="button" class="trigger glass" :aria-expanded="factsOpen" @click="factsOpen = !factsOpen"><img :src="layoutIcon" alt="" class="kc-11">5 <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+          <button type="button" class="trigger glass" :aria-expanded="factsOpen" @click="factsOpen = !factsOpen"><Icon name="ui-layout" class="kc-11" />5 <Icon name="ui-chevron-down" class="chevron" /></button>
         </KitchenSpec>
         <KitchenSpec id="D3" name="Select" origin="core" :where="['tagSearch board', 'offlineSettings limit', 'addToAlbum album']">
           <span class="trigger select">
             <select aria-label="Board"><option>Danbooru</option><option>Konachan</option><option>Testbooru</option></select>
-            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            <Icon name="ui-chevron-down" class="chevron" />
           </span>
           <span class="trigger select select-s">
             <select aria-label="Sort by"><option>Newest</option><option>Score</option><option>Favorites</option></select>
-            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            <Icon name="ui-chevron-down" class="chevron" />
           </span>
         </KitchenSpec>
         <KitchenSpec id="D4" name="Details" origin="core" :where="['commentItem quote', 'boardSettings permissions', 'tagWiki old links']">
           <details v-glide-size class="kc-details">
-            <summary class="trigger trigger-s">Quoting kotone <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
+            <summary class="trigger trigger-s">Quoting kotone <Icon name="ui-chevron-down" class="chevron" /></summary>
             <p class="kc-prose">The quoted text.</p>
           </details>
         </KitchenSpec>
@@ -365,7 +356,7 @@ const sections = [
             <template #trigger="{ id: menuId, open }">
               <button type="button" class="trigger" aria-haspopup="menu" :aria-expanded="open" :popovertarget="menuId">
                 {{ menuScopes.find((item) => item.value === menuScope)?.label }}
-                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                <Icon name="ui-chevron-down" class="chevron" />
               </button>
             </template>
             <p class="tag-category-title pop-menu-label" aria-hidden="true">Boards</p>
@@ -394,13 +385,13 @@ const sections = [
       <div class="specs">
         <KitchenSpec id="A1" name="Tile actions" origin="core" wide :where="['postInfoActions']">
           <div class="kc-tiles tile-grid" data-spotlight>
-            <button type="button" class="tile-action"><img :src="shareIcon" alt="">Share</button>
-            <button type="button" class="tile-action" aria-expanded="false"><img :src="albumIcon" alt="">Add to Album</button>
+            <button type="button" class="tile-action"><Icon name="ui-share" />Share</button>
+            <button type="button" class="tile-action" aria-expanded="false"><Icon name="ui-album" />Add to Album</button>
             <button type="button" class="tile-action" :aria-pressed="favorite" @click="toggleFavorite">
               <FavoriteStar />
               Favorite
             </button>
-            <button type="button" class="tile-action"><img :src="copyLinkIcon" alt="">Copy link</button>
+            <button type="button" class="tile-action"><Icon name="ui-link" />Copy link</button>
             <button type="button" class="tile-action" disabled><Icon name="gallery-board" />Disabled</button>
           </div>
         </KitchenSpec>

@@ -88,7 +88,7 @@ async function clearAll() {
           <select aria-label="Storage limit" :value="budgetIndex" :disabled="mode === 'off'" @change="chooseBudget(Number(($event.target as HTMLSelectElement).value))">
             <option v-for="(option, index) in budgetOptions" :key="option.label" :value="index">{{ option.label }}</option>
           </select>
-          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          <Icon name="ui-chevron-down" class="chevron" />
         </span>
       </SettingRow>
       <div class="row inset">

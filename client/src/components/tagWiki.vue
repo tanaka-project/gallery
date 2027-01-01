@@ -5,7 +5,6 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
 import DText from '@/components/dtext.vue'
 import Loader from '@/components/loader.vue'
-import TagGlyph from '@/components/tagGlyph.vue'
 import { galleryLink, wikiTitle, type AnyBoard } from '@/modules/boards'
 import { embeddedPosts, parseDText, wikiLinks, type Block } from '@/modules/dtext'
 import { easeInQuad } from '@/modules/motion'
@@ -17,9 +16,6 @@ import { isTagCategoryKnown, rememberTagCategory, tagCategoryKey } from '@/modul
 import { useTagSearchLinks } from '@/modules/tagSearchLinks'
 import { useAuthStore } from '@/stores/auth'
 import type { Artist } from '@/modules/artistLinks'
-import backIcon from '@/assets/gallery/back.svg'
-import sourceIcon from '@/assets/gallery/source.svg'
-import closeIcon from '@/assets/search/clear.svg'
 
 // A tag's wiki page. On desktop it floats beside the tag column, grown out
 // of the ? that opened it like the post details card; narrower screens get
@@ -278,11 +274,11 @@ defineExpose({ show, showTitle })
           :data-tip="`Back to ${displayTag(previous.title)}`"
           @click="back"
         >
-          <img :src="backIcon" alt="">
+          <Icon name="ui-arrow-left" />
         </button>
         <h2 :id="titleId" :key="current.key" class="wiki-title" :class="category && `tag-${category}`">{{ displayTag(current.title) }}</h2>
         <button class="button button-quiet button-icon button-m" type="button" aria-label="Close" data-tip="Close" data-shortcut="close" @click="close">
-          <img :src="closeIcon" alt="">
+          <Icon name="ui-close" />
         </button>
       </header>
       <div class="wiki-scroll">
@@ -303,19 +299,19 @@ defineExpose({ show, showTitle })
                   <a class="list-row" :href="link.href" target="_blank" rel="noopener noreferrer nofollow">
                     <span class="artist-site">{{ link.site }}</span>
                     <span class="artist-handle">{{ link.handle }}</span>
-                    <img :src="sourceIcon" alt="">
+                    <Icon name="ui-external-link" class="link-icon" />
                   </a>
                 </li>
               </ul>
               <p v-else-if="!oldLinks.length" class="artist-note">{{ boardName }} lists no links for this artist.</p>
               <details v-if="oldLinks.length" v-glide-size class="artist-old">
-                <summary class="trigger trigger-s">Old links ({{ oldLinks.length }})<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
+                <summary class="trigger trigger-s">Old links ({{ oldLinks.length }})<Icon name="ui-chevron-down" class="chevron" /></summary>
                 <ul class="artist-links">
                   <li v-for="link in oldLinks" :key="link.href">
                     <a class="list-row" :href="link.href" target="_blank" rel="noopener noreferrer nofollow">
                       <span class="artist-site">{{ link.site }}</span>
                       <span class="artist-handle">{{ link.handle }}</span>
-                      <img :src="sourceIcon" alt="">
+                      <Icon name="ui-external-link" class="link-icon" />
                     </a>
                   </li>
                 </ul>
@@ -342,7 +338,7 @@ defineExpose({ show, showTitle })
           aria-current="false"
           aria-label="Search this tag"
           data-tip="Search this tag"
-        ><TagGlyph name="search" /></RouterLink>
+        ><Icon name="ui-search" /></RouterLink>
         <RouterLink
           v-if="auth.user"
           class="button button-icon button-m"
@@ -358,7 +354,7 @@ defineExpose({ show, showTitle })
           aria-current="false"
           :aria-label="state === 1 ? 'Remove from search' : 'Add to search'"
           :data-tip="state === 1 ? 'Remove from search' : 'Add to search'"
-        ><TagGlyph name="add" /></RouterLink>
+        ><Icon name="ui-plus" /></RouterLink>
         <RouterLink
           class="button button-icon button-m"
           :class="{ 'is-on': state === -1 }"
@@ -366,7 +362,7 @@ defineExpose({ show, showTitle })
           aria-current="false"
           :aria-label="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
           :data-tip="state === -1 ? 'Stop excluding from search' : 'Exclude from search'"
-        ><TagGlyph name="exclude" /></RouterLink>
+        ><Icon name="ui-minus" /></RouterLink>
         <a
           v-if="viewUrl"
           class="button button-m wiki-external"
@@ -427,7 +423,7 @@ defineExpose({ show, showTitle })
 }
 .artist-site { font-weight: 700; }
 .artist-handle { overflow: hidden; color: hsl(var(--text-muted)); text-overflow: ellipsis; white-space: nowrap; }
-.artist-links img { width: 0.9rem; height: 0.9rem; opacity: 0.6; }
+.artist-links .link-icon { width: 0.9rem; height: 0.9rem; opacity: 0.6; }
 .artist-old { display: grid; gap: var(--space-2); }
 .artist-old summary { justify-self: start; }
 .artist-old .artist-links a { opacity: 0.7; }
@@ -447,9 +443,6 @@ defineExpose({ show, showTitle })
   padding: 0.75rem 1.25rem max(1rem, env(safe-area-inset-bottom));
   border-block-start: 1px solid hsl(var(--neutral-light) / 9%);
 }
-.wiki-actions .button-icon { font-size: 1.15rem; }
-/* The favorites icon takes the glyphs' size, which a button's icon rule exceeds. */
-.wiki-actions .button-icon > .icon { width: 1em; height: 1em; }
 .wiki-actions .is-on { --_fill: var(--fill-tint); color: hsl(var(--link)); }
 .wiki-external { min-width: 0; margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis; }
 .tag-wiki.is-floating .wiki-actions { padding-block-end: 1rem; }

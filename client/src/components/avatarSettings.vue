@@ -166,9 +166,7 @@ async function removeAvatar() {
             <button type="button" class="button button-m" aria-haspopup="menu" :aria-expanded="open" :popovertarget="id"
               :disabled="busy !== ''">
               {{ busy === 'adjust' ? 'Loading…' : busy === 'remove' ? 'Removing…' : 'Avatar' }}
-              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
+              <Icon name="ui-chevron-down" class="chevron" />
             </button>
           </template>
           <p v-if="mobile" class="pop-menu-label list-meta" aria-hidden="true">Avatar</p>

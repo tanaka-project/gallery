@@ -20,7 +20,6 @@ import { tanakaRequest } from '@/modules/tanakaApi'
 import { useAuthStore } from '@/stores/auth'
 import { enqueueAlbumCreate, enqueueAlbumItem } from '@/modules/outbox'
 import type { Post } from '@/modules/safebooru'
-import albumIcon from '@/assets/gallery/album.svg'
 import { announce, ariaKeys } from '@/modules/shortcuts'
 
 const props = defineProps<AlbumItem & { visual?: boolean; shortcutOnly?: boolean }>()
@@ -222,7 +221,7 @@ async function createAndAdd() {
       :aria-expanded="open"
       @click="toggle"
     >
-      <img v-if="visual" :src="albumIcon" alt="">
+      <Icon v-if="visual" name="ui-album" />
       {{ saved ? (savedPending ? 'Pending' : 'Saved') : 'Add to Album' }}
     </button>
     <component :is="shortcutOnly ? FloatingCard : PopTransition"

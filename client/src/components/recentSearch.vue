@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import moreIcon from '@/assets/search/more.svg'
 import { boardLabel, searchFiltersLabel, searchLabel, searchLink, searchParts, type Activity } from '@/modules/activity'
 import { displayTag, parseTagQuery, ratingOptions, searchFilters, tagName } from '@/modules/searchQuery'
 import { tagCategoryKey } from '@/modules/tagCategories'
@@ -96,7 +95,7 @@ function swipe(event: TouchEvent) {
           <template v-if="!tags.length">All posts</template>
         </span>
         <span class="list-meta details">
-          <svg v-if="timeline && search.pinnedAt" viewBox="0 0 24 24" aria-label="Pinned" class="pinned"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" /></svg>
+          <Icon v-if="timeline && search.pinnedAt" name="ui-pin" aria-label="Pinned" class="pinned" />
           <span class="board">{{ boardLabel(search.board) }}</span>
           <span class="ratings">
             <Icon v-for="rating in ratings" :key="rating.value" :name="'rating-' + rating.value" size="1rem"
@@ -112,22 +111,20 @@ function swipe(event: TouchEvent) {
         <template #trigger="{ id, open }">
           <button ref="trigger" type="button" class="button button-quiet button-icon button-m" aria-label="Search actions"
             data-tip="Search actions" aria-haspopup="menu" :aria-expanded="open" :popovertarget="id">
-            <img :src="moreIcon" alt="">
+            <Icon name="ui-ellipsis" />
           </button>
         </template>
         <p v-if="mobile" class="pop-menu-label list-meta" aria-hidden="true">{{ searchLabel(search) || 'All posts' }}</p>
         <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" :disabled="busy" @click="emit('pin')">
-          <svg viewBox="0 0 24 24" aria-hidden="true" :class="{ pinned: search.pinnedAt }">
-            <path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" />
-          </svg>
+          <Icon name="ui-pin" :class="{ pinned: search.pinnedAt }" />
           {{ pinLabel }}
         </button>
         <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="edit">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4" /></svg>
+          <Icon name="ui-pencil" />
           Edit search
         </button>
         <button type="button" class="list-row pop-menu-item danger" role="menuitem" tabindex="-1" :disabled="busy" @click="emit('remove')">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7" /></svg>
+          <Icon name="ui-trash" />
           {{ timeline ? 'Remove visit' : 'Remove from history' }}
         </button>
       </PopMenu>
@@ -135,35 +132,29 @@ function swipe(event: TouchEvent) {
     </span>
     <div v-if="!timeline" class="list-meta stamp">
       <time v-if="search.seenAt" :datetime="search.seenAt" :data-tip="timestamp.toLocaleString()" :aria-label="timestamp.toLocaleString()">{{ age }}</time>
-      <svg v-if="search.pinnedAt" viewBox="0 0 24 24" aria-label="Pinned" class="pinned"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" /></svg>
+      <Icon v-if="search.pinnedAt" name="ui-pin" aria-label="Pinned" class="pinned" />
     </div>
 
     <ContextMenu ref="ctxMenu" :label="searchLabel(search) || 'Search actions'">
       <p class="pop-menu-label list-meta" aria-hidden="true">{{ searchLabel(search) || 'All posts' }}</p>
       <a :href="searchHref" target="_blank" rel="noopener noreferrer" class="list-row pop-menu-item" role="menuitem">
-        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M14 4h6v6M10 14 20 4M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
-        </svg>
+        <Icon name="ui-external-link" class="ctx-glyph" />
         Open in new tab
       </a>
       <button type="button" class="list-row pop-menu-item" role="menuitem" :disabled="busy" @click="emit('pin')">
-        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true" :class="{ pinned: search.pinnedAt }">
-          <path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6Z" />
-        </svg>
+        <Icon name="ui-pin" class="ctx-glyph" :class="{ pinned: search.pinnedAt }" />
         {{ pinLabel }}
       </button>
       <button type="button" class="list-row pop-menu-item" role="menuitem" @click="edit">
-        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4" /></svg>
+        <Icon name="ui-pencil" class="ctx-glyph" />
         Edit search
       </button>
       <button type="button" class="list-row pop-menu-item" role="menuitem" @click="copySearchLink">
-        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11 7.2M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.7-1.7" />
-        </svg>
+        <Icon name="ui-link" class="ctx-glyph" />
         Copy link
       </button>
       <button type="button" class="list-row pop-menu-item danger" role="menuitem" :disabled="busy" @click="emit('remove')">
-        <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7" /></svg>
+        <Icon name="ui-trash" class="ctx-glyph" />
         {{ timeline ? 'Remove visit' : 'Remove from history' }}
       </button>
     </ContextMenu>
@@ -191,11 +182,10 @@ li.list-row { gap: var(--space-2); padding-inline-end: 0.75rem; touch-action: pa
 .board { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ratings { display: inline-flex; gap: var(--space-1); }
 .stamp { display: grid; justify-items: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
-svg:not(.icon) { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.pinned { color: hsl(var(--primary-light)); fill: currentColor; transform: rotate(30deg); }
-.stamp .pinned { width: 1rem; height: 1rem; }
+.pinned { color: hsl(var(--primary-light)); transform: rotate(30deg); }
+.stamp .pinned, .details .pinned { width: 1rem; height: 1rem; flex: none; }
 .row-actions { display: flex; }
 /* A remove action is quiet danger, in a menu as anywhere. */
 .pop-menu-item.danger { color: hsl(var(--danger)); }
-.pop-menu-item svg { width: 1.25em; height: 1.25em; flex: none; }
+.pop-menu-item .icon { width: 1.25em; height: 1.25em; flex: none; }
 </style>

@@ -180,9 +180,7 @@ function copyPoolLink() {
           class="list-row pop-menu-item"
           role="menuitem"
         >
-          <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M14 4h6v6M10 14 20 4M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
-          </svg>
+          <Icon name="ui-external-link" class="ctx-glyph" />
           Open in new tab
         </a>
         <button
@@ -191,9 +189,7 @@ function copyPoolLink() {
           role="menuitem"
           @click="copyPoolLink"
         >
-          <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11 7.2M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.7-1.7" />
-          </svg>
+          <Icon name="ui-link" class="ctx-glyph" />
           Copy link
         </button>
         <button
@@ -202,9 +198,7 @@ function copyPoolLink() {
           role="menuitem"
           @click="copyPoolText(String(menuPool.pool.id), `Copied pool #${menuPool.pool.id}`)"
         >
-          <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9 5 7 19M17 5l-2 14M4 9h16M3 15h16" />
-          </svg>
+          <Icon name="ui-hash" class="ctx-glyph" />
           Copy pool ID
         </button>
       </template>

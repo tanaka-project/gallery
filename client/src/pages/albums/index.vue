@@ -125,7 +125,7 @@ function metaOf(album: Album) {
       </template>
     </OfflineNotice>
     <div v-else-if="!albums.length && !error" class="empty-state">
-      <Icon name="page-albums" thickness="1.5" />
+      <Icon name="page-albums" />
       <h2>Every collection starts somewhere!</h2>
     </div>
     <div v-else class="album-sections">
@@ -165,9 +165,7 @@ function metaOf(album: Album) {
           class="list-row pop-menu-item"
           role="menuitem"
         >
-          <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M14 4h6v6M10 14 20 4M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
-          </svg>
+          <Icon name="ui-external-link" class="ctx-glyph" />
           Open in new tab
         </a>
         <button
@@ -176,9 +174,7 @@ function metaOf(album: Album) {
           role="menuitem"
           @click="copyUrl(menuAlbumHref, 'Link copied')"
         >
-          <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11 7.2M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.7-1.7" />
-          </svg>
+          <Icon name="ui-link" class="ctx-glyph" />
           Copy link
         </button>
         <button
@@ -188,12 +184,7 @@ function metaOf(album: Album) {
           role="menuitem"
           @click="copyUrl(`/a/${menuAlbum.shareToken}`, 'Share link copied')"
         >
-          <svg class="ctx-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="18" cy="5" r="3" />
-            <circle cx="6" cy="12" r="3" />
-            <circle cx="18" cy="19" r="3" />
-            <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
-          </svg>
+          <Icon name="ui-share-link" class="ctx-glyph" />
           Copy share link
         </button>
       </template>

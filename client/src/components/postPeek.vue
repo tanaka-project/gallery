@@ -21,8 +21,6 @@ import { announce } from '@/modules/shortcuts'
 import { rememberNewTabVisit } from '@/modules/activity'
 import { runReverseSearchFromUrl } from '@/modules/reverseSearch'
 import { playableFile } from '@/modules/postMedia'
-import scoreIcon from '@/assets/gallery/score.svg'
-import sourceIcon from '@/assets/gallery/source.svg'
 
 // Details of the post the pointer rests on or the keyboard focuses in a grid,
 // as Danbooru's post tooltips: a glass card beside the picture. At rest it
@@ -546,7 +544,7 @@ useEventListener(window, 'resize', follow, { passive: true })
           </header>
 
           <ul class="peek-facts">
-            <li v-if="Number.isFinite(post.votes?.score)" class="peek-score"><img :src="scoreIcon" alt="">{{ post.votes.score }}</li>
+            <li v-if="Number.isFinite(post.votes?.score)" class="peek-score"><Icon name="ui-score" class="score-icon" />{{ post.votes.score }}</li>
             <li v-if="post.dimensions.width">{{ post.dimensions.width }} × {{ post.dimensions.height }}</li>
             <li v-if="kind" :class="{ 'peek-moving': moving }">{{ kind }}</li>
             <li v-if="age" :data-tip="date">{{ age }}</li>
@@ -606,8 +604,8 @@ useEventListener(window, 'resize', follow, { passive: true })
               rel="noopener noreferrer"
               class="peek-source peek-link peek-source-link"
               @click="dismiss"
-            >{{ source }}<img :src="sourceIcon" alt=""></a>
-            <span v-else-if="source" class="peek-source">{{ source }}<img :src="sourceIcon" alt=""></span>
+            >{{ source }}<Icon name="ui-external-link" /></a>
+            <span v-else-if="source" class="peek-source">{{ source }}<Icon name="ui-external-link" /></span>
           </footer>
         </div>
       </FloatingCard>
@@ -634,9 +632,7 @@ useEventListener(window, 'resize', follow, { passive: true })
           role="menuitem"
           @click="rememberNewTabVisit(boardKey, post.id); dismiss()"
         >
-          <svg class="menu-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M14 4h6v6M10 14 20 4M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
-          </svg>
+          <Icon name="ui-external-link" class="menu-glyph" />
           Open in new tab
         </a>
         <button
@@ -647,9 +643,7 @@ useEventListener(window, 'resize', follow, { passive: true })
           :disabled="busyFavorite"
           @click="toggleFavorite"
         >
-          <svg class="menu-glyph" :class="{ 'is-favorited': favorited }" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9Z" />
-          </svg>
+          <Icon name="ui-star" class="menu-glyph" :class="{ 'is-favorited': favorited }" />
           {{ favorited ? 'Unfavorite' : 'Favorite' }}
         </button>
         <button
@@ -659,10 +653,7 @@ useEventListener(window, 'resize', follow, { passive: true })
           role="menuitem"
           @click="openAddToAlbum"
         >
-          <svg class="menu-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2.5" />
-            <path d="M12 9v6M9 12h6" />
-          </svg>
+          <Icon name="ui-square-plus" class="menu-glyph" />
           Add to album…
         </button>
         <button
@@ -672,10 +663,7 @@ useEventListener(window, 'resize', follow, { passive: true })
           role="menuitem"
           @click="removePost"
         >
-          <svg class="menu-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2.5" />
-            <path d="M9 12h6" />
-          </svg>
+          <Icon name="ui-square-minus" class="menu-glyph" />
           Remove from album
         </button>
         <button
@@ -685,9 +673,7 @@ useEventListener(window, 'resize', follow, { passive: true })
           role="menuitem"
           @click="copyLink"
         >
-          <svg class="menu-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11 7.2M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.7-1.7" />
-          </svg>
+          <Icon name="ui-link" class="menu-glyph" />
           Copy link
         </button>
         <button
@@ -696,9 +682,7 @@ useEventListener(window, 'resize', follow, { passive: true })
           role="menuitem"
           @click="copyPostId"
         >
-          <svg class="menu-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9 5 7 19M17 5l-2 14M4 9h16M3 15h16" />
-          </svg>
+          <Icon name="ui-hash" class="menu-glyph" />
           Copy post ID
         </button>
         <button
@@ -708,7 +692,7 @@ useEventListener(window, 'resize', follow, { passive: true })
           role="menuitem"
           @click="findSimilar"
         >
-          <Icon name="mode-image-search" thickness="1.8" class="menu-glyph" />
+          <Icon name="mode-image-search" class="menu-glyph" />
           Find similar
         </button>
         <a
@@ -720,10 +704,7 @@ useEventListener(window, 'resize', follow, { passive: true })
           role="menuitem"
           @click="dismiss"
         >
-          <svg class="menu-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 0 0 18M12 3a13 13 0 0 1 0 18" />
-          </svg>
+          <Icon name="ui-globe" class="menu-glyph" />
           Open on {{ boardLabel(boardKey) }}
         </a>
         <a
@@ -735,11 +716,7 @@ useEventListener(window, 'resize', follow, { passive: true })
           role="menuitem"
           @click="dismiss"
         >
-          <svg class="menu-glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="16" rx="2.5" />
-            <circle cx="8.5" cy="9.5" r="1.5" />
-            <path d="m21 16-5-5-6 6-3-3-4 4" />
-          </svg>
+          <Icon name="ui-image" class="menu-glyph" />
           Original file
         </a>
       </div>
@@ -865,9 +842,13 @@ useEventListener(window, 'resize', follow, { passive: true })
   gap: var(--space-1);
   color: hsl(var(--neutral-light));
 }
-.peek-score img, .peek-source img {
+.peek-score .icon, .peek-source .icon {
   width: 0.85rem;
   height: 0.85rem;
+  flex: none;
+}
+.peek-score .score-icon {
+  color: var(--tag-character);
 }
 .peek-moving {
   color: hsl(var(--lux));
@@ -968,19 +949,15 @@ useEventListener(window, 'resize', follow, { passive: true })
 
 .pop-menu-item.danger { color: hsl(var(--danger)); }
 .menu-glyph {
-  width: 1.15em;
-  height: 1.15em;
+  width: 1.25em;
+  height: 1.25em;
   flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
   color: hsl(var(--text-muted));
 }
+.pop-menu-item.danger .menu-glyph {
+  color: currentColor;
+}
 .menu-glyph.is-favorited {
-  fill: hsl(var(--primary-light));
-  stroke: hsl(var(--primary-light));
   color: hsl(var(--primary-light));
 }
 </style>

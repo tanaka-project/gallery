@@ -413,6 +413,7 @@ function key(e: KeyboardEvent) {
         @scroll="delayDismiss" @focusout="delayDismiss" @keydown.esc.stop="closeChoices">
         <div v-for="stop in nearby" :key="stop.key" class="choice" :class="{ bookmark: stop.mark || stop.key === 'resume' }">
           <button type="button" @click.stop="activate(stop.key)">
+            <Icon v-if="!stop.mark && stop.key !== 'resume'" name="ui-arrow-left" class="return-icon" />
             {{ stop.label }}<template v-if="nearby.length > 1 && stop.mark"> · #{{ stop.mark.id }}</template>
           </button>
           <button v-if="stop.mark" type="button" :aria-label="'Remove bookmark ' + stop.label"
@@ -564,14 +565,18 @@ function key(e: KeyboardEvent) {
   font-size: var(--type-meta);
   font-weight: 700;
 }
-.choice button:first-child::before {
+.choice .return-icon {
+  width: var(--space-4);
+  height: var(--space-4);
+  flex: none;
+}
+.choice.bookmark button:first-child::before {
   content: '';
   width: var(--space-4);
   height: var(--space-4);
   background: currentColor;
-  mask: url('@/assets/gallery/back.svg') center / contain no-repeat;
+  mask: url('./bookmark.svg') center / contain no-repeat;
 }
-.choice.bookmark button:first-child::before { mask-image: url('./bookmark.svg'); }
 .stop.coincident.bookmark::before { right: var(--rest-length); }
 .rail + .stops .stop { touch-action: none; }
 

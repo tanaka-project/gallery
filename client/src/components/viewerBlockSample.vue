@@ -4,7 +4,6 @@ import { commentaryOpen, factsMode, originalFirst, relationsMode, tagOrder, tagS
 import { tagCategories } from '@/modules/tagCategories'
 import type { Post } from '@/modules/safebooru'
 import sample from '@/assets/twilight.svg'
-import actualSize from '@/assets/gallery/actual-size.svg'
 
 defineProps<{ id: InfoBlockId }>()
 
@@ -34,8 +33,7 @@ const groups = computed(() => tagOrder.value.map((key, index) => ({
 <template>
   <div class="sample" inert aria-hidden="true">
     <template v-if="id === 'actions'">
-      <PostInfoTools :post="post" :image="sample" :full="sample" :video="false"
-        :step-action="{ label: 'Show at full size', icon: actualSize, shortcut: 'post-native' }"
+      <PostInfoTools :post="post" :full="sample"
         :quality="originalFirst ? { state: 'original', label: 'Original' } : { state: 'sample', label: 'Sample' }" quality-toggle />
       <PostInfoActions preview :ids="visibleActions" :overflow-ids="hiddenActions" :post-id="post.id" board-key="preview" board-name="" :sync-favorites="false" />
     </template>

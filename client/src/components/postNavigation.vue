@@ -10,7 +10,6 @@ import { poolLink, postLink, type AnyBoard } from '@/modules/boards'
 import { loadPostPools } from '@/modules/postPools'
 import { ariaKeys } from '@/modules/shortcuts'
 import type { PoolInfo, Post } from '@/modules/safebooru'
-import chevronIcon from '@/assets/gallery/chevron.svg'
 
 export interface ListPosition {
   poolId?: number
@@ -74,7 +73,7 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
 <template>
   <nav class="post-navigation" aria-label="Post navigation">
     <div v-if="list" class="nav-row">
-      <Icon class="nav-icon" :name="list.icon" thickness="1.5" />
+      <Icon class="nav-icon" :name="list.icon" />
       <div class="nav-text">
         <p class="nav-title">{{ list.title }}</p>
         <p class="nav-position" aria-live="polite">
@@ -84,15 +83,15 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
       </div>
       <div class="nav-buttons">
         <button type="button" class="button button-icon button-m" :disabled="!hasPrevious" aria-label="Previous post" data-tip="Previous post" data-shortcut="post-previous" :aria-keyshortcuts="ariaKeys('post-previous')" @click="emit('step', -1)">
-          <img :src="chevronIcon" alt="">
+          <Icon name="ui-chevron-left" />
         </button>
         <button type="button" class="button button-icon button-m is-next" :disabled="!hasNext" aria-label="Next post" data-tip="Next post" data-shortcut="post-next" :aria-keyshortcuts="ariaKeys('post-next')" @click="emit('step', 1)">
-          <img :src="chevronIcon" alt="">
+          <Icon name="ui-chevron-left" />
         </button>
       </div>
     </div>
     <div v-for="entry in otherPools" :key="entry.info.id" class="nav-row">
-      <Icon class="nav-icon" name="page-pools" thickness="1.5" />
+      <Icon class="nav-icon" name="page-pools" />
       <div class="nav-text">
         <RouterLink class="nav-title" :to="poolSearch(entry.info)">{{ poolName(entry.info) }}</RouterLink>
         <p class="nav-position" aria-live="polite">
@@ -102,16 +101,16 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
       </div>
       <div v-if="entry.index >= 0" class="nav-buttons">
         <RouterLink v-if="entry.previous" replace class="button button-icon button-m" :to="poolStep(entry.previous)" :aria-label="`Previous post in ${poolName(entry.info)}`" data-tip="Previous in the pool">
-          <img :src="chevronIcon" alt="">
+          <Icon name="ui-chevron-left" />
         </RouterLink>
         <button v-else type="button" class="button button-icon button-m" disabled :aria-label="`Previous post in ${poolName(entry.info)}`">
-          <img :src="chevronIcon" alt="">
+          <Icon name="ui-chevron-left" />
         </button>
         <RouterLink v-if="entry.next" replace class="button button-icon button-m is-next" :to="poolStep(entry.next)" :aria-label="`Next post in ${poolName(entry.info)}`" data-tip="Next in the pool">
-          <img :src="chevronIcon" alt="">
+          <Icon name="ui-chevron-left" />
         </RouterLink>
         <button v-else type="button" class="button button-icon button-m is-next" disabled :aria-label="`Next post in ${poolName(entry.info)}`">
-          <img :src="chevronIcon" alt="">
+          <Icon name="ui-chevron-left" />
         </button>
       </div>
     </div>
@@ -126,7 +125,7 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
   justify-content: space-between;
   gap: var(--space-3);
 }
-.nav-icon { flex: none; font-size: 1.4rem; color: hsl(var(--neutral-light) / 65%); }
+.nav-icon { flex: none; font-size: 1.4rem; color: hsl(var(--text-muted)); }
 .nav-text { min-width: 0; flex: 1; display: grid; }
 .nav-title {
   margin: 0;
@@ -140,5 +139,5 @@ const poolName = (pool: PoolInfo) => (pool.name || `Pool ${pool.id}`).replaceAll
 a.nav-title:hover { text-decoration: underline; }
 .nav-position { margin: 0; font-size: var(--type-meta); color: hsl(var(--neutral-light) / 65%); font-variant-numeric: tabular-nums; }
 .nav-buttons { display: flex; flex: none; gap: var(--space-1); }
-.is-next img { transform: scaleX(-1); }
+.is-next .icon { transform: scaleX(-1); }
 </style>

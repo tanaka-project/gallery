@@ -51,18 +51,18 @@ const factsLabel = computed(() => {
       @click="factsOpen = !factsOpen"
     >
       <span v-if="Number.isFinite(post.votes.score)" class="fact fact-score">
-        <span class="mark mark-score" aria-hidden="true" /><span>{{ post.votes.score }}</span>
+        <Icon name="ui-score" class="mark" /><span>{{ post.votes.score }}</span>
       </span>
       <span v-if="commentCount" class="fact fact-comments">
-        <span class="mark mark-comment" aria-hidden="true" /><span>{{ commentCountText }}</span>
+        <Icon name="ui-comment" class="mark" /><span>{{ commentCountText }}</span>
       </span>
       <span v-if="post.rating" class="fact fact-rating" :class="`rating-${post.rating}`">
-        <Icon :name="`rating-${post.rating}`" size="1.65rem" thickness="1.6" />
+        <Icon :name="`rating-${post.rating}`" size="1.65rem" />
       </span>
-      <svg class="chevron facts-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      <Icon name="ui-chevron-down" class="chevron facts-chevron" />
     </button>
     <a v-if="source" class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :data-tip="source.href" data-shortcut="post-source">
-      <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><span class="mark mark-source" role="img" aria-label="Source" />
+      <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><Icon name="ui-external-link" class="mark" aria-label="Source" />
     </a>
   </div>
   <div :id="factsId" class="facts-detail" :class="{ 'is-open': open, 'is-flat': flat }" :inert="!open">
@@ -73,23 +73,23 @@ const factsLabel = computed(() => {
         <dt>Source</dt>
         <dd class="fact-source">
           <a class="facts-source" :href="source.href" target="_blank" rel="noopener noreferrer" :data-tip="source.href" data-shortcut="post-source">
-            <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><span class="mark mark-source" role="img" aria-label="Source" />
+            <span class="facts-source-text"><bdi>{{ source.hostname.replace(/^www\./, '') }}</bdi></span><Icon name="ui-external-link" class="mark" aria-label="Source" />
           </a>
         </dd>
       </div>
       <div v-if="flat && Number.isFinite(post.votes.score)" class="facts-row">
         <dt>Score</dt>
-        <dd class="fact-score"><span class="mark mark-score" aria-hidden="true" />{{ post.votes.score }}</dd>
+        <dd class="fact-score"><Icon name="ui-score" class="mark" />{{ post.votes.score }}</dd>
       </div>
       <div v-if="post.rating" class="facts-row">
         <dt>Rating</dt>
-        <dd :class="`rating-${post.rating}`"><Icon :name="`rating-${post.rating}`" size="1.45rem" thickness="1.6" />{{ ratingName }}</dd>
+        <dd :class="`rating-${post.rating}`"><Icon :name="`rating-${post.rating}`" size="1.45rem" />{{ ratingName }}</dd>
       </div>
       <div v-if="Number.isFinite(post.votes.up) && Number.isFinite(post.votes.down)" class="facts-row">
         <dt>Votes</dt>
         <dd>
-          <span class="fact-up" data-tip="Upvotes"><span class="mark mark-score" aria-hidden="true" />{{ post.votes.up }}</span>
-          <span class="fact-down" data-tip="Downvotes"><span class="mark mark-score is-down" aria-hidden="true" />{{ Math.abs(post.votes.down) }}</span>
+          <span class="fact-up" data-tip="Upvotes"><Icon name="ui-score" class="mark" />{{ post.votes.up }}</span>
+          <span class="fact-down" data-tip="Downvotes"><Icon name="ui-score" class="mark is-down" />{{ Math.abs(post.votes.down) }}</span>
         </dd>
       </div>
     </dl>
@@ -118,19 +118,11 @@ const factsLabel = computed(() => {
 .fact-rating.rating-questionable, .facts-card .rating-questionable { --chip: var(--rating-questionable); }
 .fact-rating.rating-explicit, .facts-card .rating-explicit { --chip: var(--rating-explicit); }
 .facts-chevron { margin-inline-start: -0.35rem; }
-/* An icon painted in the surrounding text colour. */
 .mark {
-  display: inline-block;
   width: 1.1rem;
   height: 1.1rem;
   flex: none;
-  background: currentColor;
-  -webkit-mask: var(--mark) center / contain no-repeat;
-  mask: var(--mark) center / contain no-repeat;
 }
-.mark-score { --mark: url('@/assets/gallery/score.svg'); }
-.mark-source { --mark: url('@/assets/gallery/source.svg'); }
-.mark-comment { --mark: url('@/assets/gallery/comment.svg'); }
 .mark.is-down { transform: scaleY(-1); }
 /* The card grows below the pill so the source link stays in view. The height
    animates as a grid row; the padding lives inside the clip so it grows with it,

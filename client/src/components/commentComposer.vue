@@ -8,7 +8,6 @@ import type { Board } from '@/modules/boards'
 import type { PostComment } from '@/modules/safebooru'
 import { controls } from '@/modules/controls'
 import { keyCaps } from '@/modules/shortcuts'
-import sendIcon from '@/assets/gallery/send.svg'
 
 // Writing a comment at the end of the comment section. A reply shows whom it
 // answers as a chip; the quote Danbooru's reply button would write is added on
@@ -90,7 +89,7 @@ defineExpose({ focus })
     <p v-if="replyTo" class="composer-reply">
       <span>Replying to <strong>{{ replyTo.author }}</strong></span>
       <button class="button button-quiet button-icon button-xs composer-reply-cancel" type="button" aria-label="Cancel the reply" data-tip="Cancel the reply" @click="emit('cancelReply')">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        <Icon name="ui-close" />
       </button>
     </p>
     <div class="composer-box">
@@ -114,7 +113,7 @@ defineExpose({ focus })
       :aria-label="replyTo ? 'Send the reply' : 'Send the comment'"
       data-shortcut="submit"
       :data-tip="sending ? 'Sending…' : replyTo ? 'Send the reply' : 'Send the comment'"
-    ><img :src="sendIcon" alt=""></button>
+    ><Icon name="ui-send" /></button>
     </div>
     <p v-if="error" :id="errorId" class="composer-error" role="alert">{{ error }}</p>
     <p class="composer-hint"><template v-if="controls.hints && controls.keyboard"><kbd v-for="cap in sendKeys" :key="cap">{{ cap }}</kbd> to send · </template>DText formatting</p>
@@ -138,7 +137,6 @@ defineExpose({ focus })
   font-weight: 700;
 }
 .composer-reply strong { color: #fff; }
-.composer-reply-cancel svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .composer-box {
   /* The send button sits this far inside the field's edge, and the field's
      corners are the button's radius plus it, so the two curves are concentric. */
@@ -163,10 +161,10 @@ defineExpose({ focus })
 }
 .composer-error { margin: 0; color: hsl(var(--danger)); font-size: var(--type-meta); }
 .composer-send { position: absolute; inset-block-end: var(--send-inset); inset-inline-end: var(--send-inset); }
-.composer-send img { width: 0.9rem; height: 0.9rem; transform: translateX(0.05rem); }
-.composer-send:disabled img { opacity: 0.5; }
-.composer-send.is-sending img { animation: composer-sending 0.9s ease-in-out infinite alternate; }
+.composer-send .icon { transform: translateX(0.05rem); }
+.composer-send:disabled .icon { opacity: 0.5; }
+.composer-send.is-sending .icon { animation: composer-sending 0.9s ease-in-out infinite alternate; }
 @keyframes composer-sending { to { transform: translateX(0.3rem); opacity: 0.4; } }
 .composer-hint { display: flex; align-items: center; gap: var(--space-1); margin: 0 var(--field-inset); color: hsl(var(--text-muted) / 80%); font-size: var(--type-meta); }
-html.reduce-motion .composer-send.is-sending img { animation: none; opacity: 0.5; }
+html.reduce-motion .composer-send.is-sending .icon { animation: none; opacity: 0.5; }
 </style>

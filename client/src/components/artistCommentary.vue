@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
-import languageIcon from '@/assets/gallery/language.svg'
 import type { Board } from '@/modules/boards'
 import { knownCommentary, loadCommentary } from '@/modules/artistCommentary'
 import type { ArtistCommentary } from '@/modules/safebooru'
@@ -81,7 +80,7 @@ const shown = computed(() => {
           aria-label="Translation"
           :data-tip="translated ? 'Show the original text' : 'Show the translation'"
           @click="translated = !translated"
-        ><img :src="languageIcon" alt=""></button>
+        ><Icon name="ui-language" /></button>
       </template>
     </ExpandableDText>
   </section>

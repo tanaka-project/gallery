@@ -210,10 +210,7 @@ const navigableRoutes = computed(() =>
             </svg>
             <FavoriteStar v-else-if="route.meta.nav?.icon === 'page-favorites'" menu class="icon" />
             <RecentsIcon v-else-if="route.name === 'recents'" class="icon recents-icon" />
-            <Icon v-else
-              :name="route.meta!.nav!.icon"
-              thickness="1.5"
-            />
+            <Icon v-else :name="route.meta!.nav!.icon" />
             <div class="label">
               {{ route.meta!.title }}
             </div>

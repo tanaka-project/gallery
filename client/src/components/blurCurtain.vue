@@ -327,12 +327,13 @@ const curtainFraction = computed(() => Math.max(1 / slots, Math.min(1, (shown.va
   display: grid;
   place-items: center;
   min-height: 2.25rem;
-  color: hsl(var(--neutral-light) / 72%);
-  transition: color var(--dur-snap) var(--ease-out-soft);
+  color: hsl(var(--neutral-light));
+  opacity: 0.72;
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 
 .curtain-slot.is-covered {
-  color: hsl(var(--neutral-light) / 92%);
+  opacity: 0.92;
 }
 
 .curtain-off {

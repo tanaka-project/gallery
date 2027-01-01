@@ -3,10 +3,6 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ariaKeys } from '@/modules/shortcuts'
-import shareIcon from '@/assets/gallery/share.svg'
-import albumIcon from '@/assets/gallery/album.svg'
-import copyImageIcon from '@/assets/gallery/copy-image.svg'
-import copyLinkIcon from '@/assets/gallery/copy-link.svg'
 import type { ActionId } from '@/modules/postViewer'
 
 const props = defineProps<{
@@ -61,7 +57,7 @@ defineExpose({
   <div v-glide-size class="post-actions-wrap">
     <div class="post-actions tile-grid" data-spotlight>
       <template v-for="action in shownIds" :key="action">
-        <button v-if="action === 'share'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Share" data-shortcut="post-link" :aria-keyshortcuts="ariaKeys('post-link')" @click="$emit('share')"><img :src="shareIcon" alt=""> Share</button>
+        <button v-if="action === 'share'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Share" data-shortcut="post-link" :aria-keyshortcuts="ariaKeys('post-link')" @click="$emit('share')"><Icon name="ui-share" /> Share</button>
         <template v-else-if="action === 'album'">
           <AddToAlbum
             v-if="auth.user && !preview"
@@ -71,7 +67,7 @@ defineExpose({
             :post-id="postId"
             visual
           />
-          <RouterLink v-else :to="signIn" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Sign in to add to album" data-shortcut="post-album"><img :src="albumIcon" alt=""> Add to Album</RouterLink>
+          <RouterLink v-else :to="signIn" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Sign in to add to album" data-shortcut="post-album"><Icon name="ui-album" /> Add to Album</RouterLink>
         </template>
         <div v-else-if="action === 'favorite'" class="favorite-dock" :class="{ 'is-overflow-tile': extraSet.has(action) }">
           <ProfileFavorite
@@ -87,18 +83,14 @@ defineExpose({
             <FavoriteStar /><span>Favorite</span>
           </RouterLink>
         </div>
-        <button v-else-if="action === 'copy-image'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Copy image" data-shortcut="post-copy" :aria-keyshortcuts="ariaKeys('post-copy')" @click="$emit('copy-image')"><img :src="copyImageIcon" alt=""> Copy image</button>
-        <button v-else-if="action === 'copy-link'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" @click="$emit('copy-link')"><img :src="copyLinkIcon" alt=""> Copy link</button>
+        <button v-else-if="action === 'copy-image'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Copy image" data-shortcut="post-copy" :aria-keyshortcuts="ariaKeys('post-copy')" @click="$emit('copy-image')"><Icon name="ui-image" /> Copy image</button>
+        <button v-else-if="action === 'copy-link'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" @click="$emit('copy-link')"><Icon name="ui-link" /> Copy link</button>
         <button v-else-if="action === 'find-similar'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Search this image across boards" @click="$emit('find-similar')">
-          <Icon name="mode-image-search" thickness="1.8" class="tile-svg" />
+          <Icon name="mode-image-search" />
           Find similar
         </button>
         <button v-else-if="action === 'avatar'" type="button" class="tile-action" :class="{ 'is-overflow-tile': extraSet.has(action) }" data-tip="Use as profile picture" @click="$emit('set-avatar')">
-          <svg class="tile-svg" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <circle cx="12" cy="9.5" r="2.75" />
-            <path d="M7.2 18.2a5.5 5.5 0 0 1 9.6 0" />
-          </svg>
+          <Icon name="ui-avatar" />
           Avatar
         </button>
       </template>
@@ -113,10 +105,8 @@ defineExpose({
       :data-tip="expanded ? 'Fewer actions' : 'More actions'"
       @click="expanded = !expanded"
     >
-      <span v-if="!expanded" class="more-actions-icon" aria-hidden="true" />
-      <svg v-else class="overflow-glyph overflow-chevron" viewBox="0 0 24 12" aria-hidden="true">
-        <path d="m7 9 5-5 5 5" />
-      </svg>
+      <Icon v-if="!expanded" name="ui-ellipsis" class="overflow-glyph" />
+      <Icon v-else name="ui-chevron-down" class="overflow-glyph overflow-chevron" />
     </button>
   </div>
 </template>
@@ -144,16 +134,6 @@ a { color: inherit; }
 }
 .post-actions :deep(input), .post-actions :deep(select) { max-width: 100%; }
 
-.tile-svg {
-  width: 1.65rem;
-  height: 1.65rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Very low quiet bar under the action grid; keeps a 44px touch target via ::before. */
 .actions-overflow {
   position: relative;
@@ -177,18 +157,12 @@ a { color: inherit; }
 }
 
 .overflow-glyph {
-  width: 1.35rem;
-  height: 0.5rem;
-  fill: currentColor;
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
 .overflow-chevron {
-  height: 0.65rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  rotate: 180deg;
 }
 .is-overflow-tile {
   animation: overflow-tile-in 200ms var(--ease-out-soft) both;

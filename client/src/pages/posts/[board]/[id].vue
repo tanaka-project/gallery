@@ -36,9 +36,6 @@ import { tanakaRequest } from '@/modules/tanakaApi'
 import { albumsApi } from '@/modules/albums'
 import { tagCategories } from '@/modules/tagCategories'
 import { isMobileKey } from '@/types/symbols'
-import moreIcon from '@/assets/search/more.svg'
-import zoomIcon from '@/assets/gallery/zoom.svg'
-import zoomOutIcon from '@/assets/gallery/zoom-out.svg'
 import TagWiki from '@/components/tagWiki.vue'
 import { openWikiKey } from '@/types/symbols'
 import { factsMode, hiddenActions, infoColumnWidth, infoSide, originalFirst, relationsMode, stageGlow, tagOrder, tagSearchTools, visibleActions, zoomDial, visibleInfoBlocks, wheelZoom, swipeNavigation } from '@/modules/postViewer'
@@ -1652,13 +1649,13 @@ useShortcuts({
           >
             <div class="button-group">
               <button class="button button-quiet button-icon button-s" type="button" aria-label="Zoom out" data-tip="Zoom out" data-shortcut="post-zoom-out" :aria-keyshortcuts="ariaKeys('post-zoom-out')" :disabled="!zoomed" @click="zoomStep(1 / 1.5)">
-                <img :src="zoomOutIcon" alt="">
+                <Icon name="ui-zoom-out" />
               </button>
               <button class="button button-quiet button-s zoom-readout" :class="{ 'is-native': zoomReadout.native }" type="button" :aria-label="zoomed ? `${zoomReadout.text}. Fit image` : 'Show at full size'" :data-tip="zoomed ? 'Fit image' : 'Show at full size'" data-shortcut="post-native" :aria-keyshortcuts="ariaKeys('post-native')" @click="toggleNative">
                 {{ zoomReadout.text }}
               </button>
               <button class="button button-quiet button-icon button-s" type="button" aria-label="Zoom in" data-tip="Zoom in" data-shortcut="post-zoom-in" :aria-keyshortcuts="ariaKeys('post-zoom-in')" @click="zoomStep(1.5)">
-                <img :src="zoomIcon" alt="">
+                <Icon name="ui-zoom-in" />
               </button>
             </div>
           </div>
@@ -1679,7 +1676,7 @@ useShortcuts({
       </Transition>
       <Transition name="dock-action">
         <button v-if="mobile && !inDetails && !zoomed" class="button glass button-icon detail-more" data-tip="Post information" data-shortcut="post-info" type="button" aria-label="Post information" @click="showInfo">
-          <img :src="moreIcon" alt="">
+          <Icon name="ui-ellipsis" />
         </button>
       </Transition>
       <AddToAlbum v-if="auth.user && !hasAction('album')" ref="shortcutAlbum" shortcut-only
@@ -1898,6 +1895,7 @@ useShortcuts({
   top: max(var(--space-3), calc(var(--safe-top) + var(--space-2)));
   right: max(var(--space-3), env(safe-area-inset-right));
 }
+.zoom-controls .button-icon { color: hsl(var(--primary-light)); }
 .zoom-controls.below-find { translate: 0 calc(var(--size-m) + var(--space-3)); }
 .zoom-readout {
   min-width: 3.25rem;

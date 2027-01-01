@@ -251,14 +251,9 @@ defineExpose({ open: openAt, close })
   cursor: pointer;
 }
 .ctx-menu :deep(.ctx-glyph) {
-  width: 1.15em;
-  height: 1.15em;
+  width: 1.25em;
+  height: 1.25em;
   flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
   color: hsl(var(--text-muted));
 }
 .ctx-menu :deep(.pop-menu-item.danger .ctx-glyph) {

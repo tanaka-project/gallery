@@ -565,7 +565,7 @@ onDeactivated(sealSearch)
         message="Searching by image…"
       />
       <div v-else-if="isImageSearch && !displayedEntries.length" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
-        <Icon name="page-posts" thickness="1.5" />
+        <Icon name="page-posts" />
         <h2>No strong board matches found.</h2>
         <p v-if="visibleExternalMatches.length">Check Other sources in the search panel.</p>
         <p v-else-if="weakMatchCount">Turn on Show weak matches in the search panel to inspect {{ weakMatchCount }} lower-similarity results.</p>
@@ -616,12 +616,12 @@ onDeactivated(sealSearch)
         <Loader /> Connecting to the board…
       </p>
       <div v-else-if="!isImageSearch && !board && !boards.length" class="gallery-feedback gallery-feedback-initial empty-state" role="status">
-        <Icon name="page-posts" thickness="1.5" />
+        <Icon name="page-posts" />
         <h2>Where should Tanaka look?</h2>
         <RouterLink class="button button-primary" :to="{ name: 'profile/preference', hash: '#boards' }">Add a board</RouterLink>
       </div>
       <div v-else-if="!isImageSearch && !entries.length" class="gallery-feedback empty-state" role="status">
-        <Icon name="page-posts" thickness="1.5" />
+        <Icon name="page-posts" />
         <h2>Tanaka couldn’t find anything.</h2>
         <p v-if="tags.length > 1">Maybe one fewer tag?</p>
       </div>

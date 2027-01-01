@@ -725,8 +725,7 @@ input.field-inner {
 }
 
 /* Inside glass (the stage's video bar) a tint is unreadable over the picture,
-   so a toggle that is on lights with the sunset, as a glass toggle does. Its
-   glyph turns white, since the drawn icons carry their own colour. */
+   so a toggle that is on lights with the sunset, as a glass toggle does. */
 :where(.glass) :where(.button)[aria-pressed='true'] {
   --_fill: var(--sunset);
   --_hi: var(--lit-hi);
@@ -734,7 +733,6 @@ input.field-inner {
   --_drop: var(--lit-drop);
   color: #fff;
 }
-:where(.glass) :where(.button)[aria-pressed='true'] > img { filter: brightness(0) invert(1); }
 
 /* Hover warms the primary gradient toward lux */
 @media (hover: hover) {
@@ -863,6 +861,7 @@ input.field-inner {
   min-width: 0;
   width: 100%;
   justify-content: flex-start;
+  padding-block: 0.95rem 0.65rem;
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -954,11 +953,6 @@ html.reduce-motion .tile-action:has(> .favorite-star)::before {
   width: 1em;
   height: 1em;
   flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
   transition: rotate var(--dur-glide) var(--ease-out-soft);
 }
 
@@ -1485,8 +1479,6 @@ kbd.key-l {
 .more-actions-icon {
   display: inline-block;
   vertical-align: middle;
-  width: 1.35rem;
-  height: 0.5rem;
-  background: currentColor;
-  mask: url('../assets/gallery/more-actions.svg') center / contain no-repeat;
+  width: 1.15em;
+  height: 1.15em;
 }

@@ -71,7 +71,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
         data-spotlight>
         <RouterLink v-for="item in sections" :key="item.hash" class="nav-link" active-class="" exact-active-class=""
           :to="{ name: 'help', hash: item.hash }" :aria-current="!compact && current === item ? 'location' : undefined">
-          <Icon :name="item.icon" thickness="1.6" />
+          <Icon :name="item.icon" />
           {{ item.label }}
         </RouterLink>
       </nav>
@@ -92,7 +92,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
               <article v-for="tour in tours" :key="tour.id" class="tour-card card">
                 <div class="tour-head">
                   <span class="tour-icon" aria-hidden="true">
-                    <Icon :name="tour.icon" thickness="1.6" />
+                    <Icon :name="tour.icon" />
                   </span>
                   <span class="tour-meta">
                     {{ tour.steps.length }} steps<template v-if="tour.needsAccount && !auth.user"> · Account</template>
@@ -395,7 +395,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
             <div class="compare-grid">
               <article class="card compare-card">
                 <div class="compare-head">
-                  <Icon name="page-pools" thickness="1.6" />
+                  <Icon name="page-pools" />
                   <h4>Pools</h4>
                 </div>
                 <p>
@@ -406,7 +406,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
 
               <article class="card compare-card">
                 <div class="compare-head">
-                  <Icon name="page-albums" thickness="1.6" />
+                  <Icon name="page-albums" />
                   <h4>Albums</h4>
                 </div>
                 <p>

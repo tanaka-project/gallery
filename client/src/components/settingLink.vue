@@ -8,9 +8,7 @@ defineProps<{ section: string; panel: string; setting: string; label: string; va
   <RouterLink class="setting-link" :to="settingsLink(section, panel, setting)">
     <span class="destination">
       <span>{{ label }}</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M5 19 19 5M6 5h13v13" />
-      </svg>
+      <Icon name="ui-arrow-up-right" />
     </span>
     <span class="value">{{ value }}</span>
   </RouterLink>

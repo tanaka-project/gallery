@@ -2,7 +2,6 @@
 import { inject, onDeactivated, ref, watch } from 'vue'
 import { useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
-import layoutIcon from '@/assets/gallery/layout.svg'
 
 defineProps<{ label?: string }>()
 const uiState = useUiStore()
@@ -33,7 +32,7 @@ onDeactivated(() => closeSettings())
     :aria-expanded="settings"
     @click="settings = !settings"
     @keydown.esc.stop="closeSettings(true)"
-  ><img :src="layoutIcon" alt=""></button>
+  ><Icon name="ui-layout" /></button>
   <PopTransition origin="0% 100%">
     <aside
       v-show="!mobile || settings"

@@ -31,9 +31,7 @@ function toggle(item: T) {
         <button v-for="step in [-1, 1]" :key="step" class="button button-quiet button-icon button-s"
           :disabled="!items[i + step]" :aria-label="'Move ' + labels[item.id] + (step < 0 ? ' up' : ' down')"
           @click="move(i, i + step)">
-          <svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path :d="step < 0 ? 'M4 11l5-5 5 5' : 'M4 7l5 5 5-5'" />
-          </svg>
+          <Icon name="ui-chevron-down" :class="{ 'step-up': step < 0 }" />
         </button>
       </span>
       <ReorderHandle v-bind="handle(i)" size="s" :label="labels[item.id]" @step="move(i, i + $event)" />
@@ -53,4 +51,5 @@ function toggle(item: T) {
 .name { flex: 1; min-width: 0; min-height: var(--size-m); display: flex; align-items: center; font-size: var(--type-control-m); font-weight: 700; }
 .dragging .list-row:not(.lifted) { transition: translate var(--dur-glide) var(--ease-out-soft); }
 .lifted { z-index: 1; background: hsl(var(--surface)); box-shadow: var(--shadow-float); }
+.step-up { rotate: 180deg; }
 </style>

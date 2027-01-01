@@ -202,7 +202,7 @@ watch(paletteRequest, (mode) => {
       </template>
       <ul v-for="(row, index) in goRows" :key="index" class="goto-targets">
         <li v-for="entry in row" :key="entry.key" class="goto-target">
-          <Icon v-if="entry.icon" :name="entry.icon" size="1.5rem" thickness="1.5" />
+          <Icon v-if="entry.icon" :name="entry.icon" size="1.5rem" />
           <span class="goto-label">{{ entry.label }}</span>
           <span class="goto-caps"><kbd class="key-s" v-for="cap in entry.caps" :key="cap">{{ cap }}</kbd></span>
         </li>

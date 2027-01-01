@@ -110,10 +110,7 @@ async function submit() {
 <template>
   <dialog ref="dialog" class="vault-unlock glass-rim" aria-labelledby="vault-unlock-title" @cancel.prevent="!pending && finish(false)">
     <form class="stack" @submit.prevent="submit">
-      <svg class="vault-lock" viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="5" y="11" width="14" height="10" rx="2.5" />
-        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-      </svg>
+      <Icon name="ui-lock" class="vault-lock" />
       <template v-if="mode === 'confirm'">
         <h2 id="vault-unlock-title">{{ deleteUser ? 'Delete account permanently?' : 'Confirm it’s you' }}</h2>
         <p v-if="deleteUser">Verifying now permanently deletes <strong>{{ auth.user?.email || auth.user?.name }}</strong> and your Tanaka data. This can’t be undone.</p>

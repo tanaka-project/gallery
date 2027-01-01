@@ -289,7 +289,7 @@ function importedText(count: number) {
                 <input v-model="secret" type="password" autocomplete="off" required :disabled="busy === board.key">
               </label>
               <details v-if="board.family === 'danbooru2'" v-glide-size class="key-permissions">
-                <summary class="trigger trigger-s">Permissions for the API key<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
+                <summary class="trigger trigger-s">Permissions for the API key<Icon name="ui-chevron-down" class="chevron" /></summary>
                 <dl>
                   <template v-for="group in danbooruPermissions" :key="group.purpose">
                     <dt>{{ group.purpose }}</dt>

@@ -519,7 +519,7 @@ function backdropClick(event: MouseEvent) {
         <details v-glide-size class="advanced-options">
           <summary class="trigger trigger-s">
             <span>Options</span>
-            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            <Icon name="ui-chevron-down" class="chevron" />
           </summary>
 
           <div class="advanced-body">
@@ -542,7 +542,7 @@ function backdropClick(event: MouseEvent) {
                     <option value="">Any board</option>
                     <option v-for="b in boards" :key="b.key" :value="b.key">{{ b.label || b.key }}</option>
                   </select>
-                  <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  <Icon name="ui-chevron-down" class="chevron" />
                 </span>
               </label>
               <label v-if="showsAlbumEvents" class="field field-s">
@@ -552,7 +552,7 @@ function backdropClick(event: MouseEvent) {
                     <option :value="null">Any album</option>
                     <option v-for="a in userAlbums" :key="a.id" :value="a.id">{{ a.title }}</option>
                   </select>
-                  <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  <Icon name="ui-chevron-down" class="chevron" />
                 </span>
               </label>
             </div>
@@ -564,7 +564,7 @@ function backdropClick(event: MouseEvent) {
                   <select v-model="delayPreset" :disabled="busy !== ''">
                     <option v-for="opt in delayPresets" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
                   </select>
-                  <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  <Icon name="ui-chevron-down" class="chevron" />
                 </span>
                 <input
                   v-if="delayPreset === 'custom'"

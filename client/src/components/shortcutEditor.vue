@@ -177,9 +177,7 @@ function apply(remove = false) {
               </template>
             </button>
             <button v-if="!locked(action)" class="button button-icon button-m button-quiet add" :aria-label="'Add shortcut for ' + action.label" @click="open(action)">+</button>
-            <svg v-else class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" role="img" aria-label="Fixed shortcut">
-              <rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
-            </svg>
+            <Icon v-else name="ui-lock" class="lock" role="img" aria-label="Fixed shortcut" />
           </div>
         </li>
       </ul>

@@ -212,7 +212,8 @@ const captionKey = computed(() => `${caption.value.name}|${caption.value.state}`
 
 /* Include & policy: a left-out / blocked rating fades and is struck through. */
 :is(.strip-include, .strip-policy) .strip-toggle:not(.is-marked) .strip-glyph {
-  color: hsl(var(--neutral-light) / 40%);
+  color: hsl(var(--neutral-light));
+  opacity: 0.4;
 }
 
 .strip-policy .is-approve .strip-glyph {

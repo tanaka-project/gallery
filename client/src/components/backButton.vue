@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useRouter, type RouteLocationRaw } from 'vue-router'
-import backIcon from '@/assets/gallery/back.svg'
 
 const props = withDefaults(defineProps<{
   /** Target route when navigating back. */
@@ -36,7 +35,7 @@ function onClick(event: MouseEvent) {
     :aria-label="ariaLabel ?? `Back to ${label}`"
     @click.capture="onClick"
   >
-    <img class="back-icon" :src="backIcon" alt="">
+    <Icon name="ui-arrow-left" />
     <span>{{ label }}</span>
   </RouterLink>
 </template>
@@ -47,11 +46,5 @@ function onClick(event: MouseEvent) {
   margin-block-end: var(--space-4);
   padding-inline: 1.05rem 1.3rem;
   gap: var(--space-2);
-}
-
-.back-icon {
-  width: 1.15em;
-  height: 1.15em;
-  flex: none;
 }
 </style>

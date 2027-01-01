@@ -215,7 +215,7 @@ defineExpose({ choosable })
 <template>
   <div class="album-items" :class="{ 'chapter-grid': favorites && (scrubber || showBookmarks), 'chapter-bookmarks': favorites && showBookmarks }">
     <div v-if="!items.length" class="empty-state">
-      <Icon name="page-posts" thickness="1.5" />
+      <Icon name="page-posts" />
       <h2>{{ empty ?? 'This album is empty' }}</h2>
       <slot name="empty" />
     </div>

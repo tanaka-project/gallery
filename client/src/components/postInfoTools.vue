@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { Post } from '@/modules/safebooru'
-import downloadIcon from '@/assets/gallery/download.svg'
 
 defineProps<{
   post: Post
@@ -33,7 +32,7 @@ defineEmits<{ 'toggle-original': [] }>()
         <span v-if="quality" class="quality-label">{{ quality.label }}</span>
       </span>
     </component>
-    <a v-if="full" class="tool-original" :href="full" target="_blank" rel="noopener noreferrer" aria-label="Original file" data-tip="Original file"><span class="tool-label">Original file</span> <img :src="downloadIcon" alt=""></a>
+    <a v-if="full" class="tool-original" :href="full" target="_blank" rel="noopener noreferrer" aria-label="Original file" data-tip="Original file"><span class="tool-label">Original file</span> <Icon name="ui-download" class="tool-icon" /></a>
   </div>
 </template>
 
@@ -114,4 +113,5 @@ defineEmits<{ 'toggle-original': [] }>()
   text-decoration: none;
 }
 .post-tools a:is(:hover, :focus-visible) { text-decoration: underline; }
+.tool-icon { width: 1.25em; height: 1.25em; flex: none; }
 </style>

@@ -12,9 +12,6 @@ import { noMotion, reduceMotion } from '@/modules/interfaceSettings'
 import { easeInQuad, easeOutExpo } from '@/modules/motion'
 import { cardEnter, placeFor, pushes } from '@/modules/floatingCard'
 import FloatingCard from './floatingCard.vue'
-import languageIcon from '@/assets/gallery/language.svg'
-import chevronIcon from '@/assets/gallery/chevron.svg'
-import closeIcon from '@/assets/search/clear.svg'
 
 const props = defineProps<{
   board: Board
@@ -334,7 +331,7 @@ function region(n: Region, index: number) {
       <button type="button" class="button button-quiet button-s notes-toggle"
         :aria-busy="busy" :aria-expanded="open" data-shortcut="post-notes" :aria-keyshortcuts="ariaKeys('post-notes')" @click="flip">
         <Loader v-if="busy" size="1.25em" />
-        <img v-else :src="languageIcon" alt="">
+        <Icon v-else name="ui-language" />
         {{ busy ? 'Loading notes' : open ? 'Hide notes' : 'Notes' }}
       </button>
       <button ref="findButton" type="button" class="button button-quiet button-icon button-s find-notes"
@@ -349,14 +346,14 @@ function region(n: Region, index: number) {
       <output v-else-if="term" aria-live="polite">{{ pinned && position >= 0 ? (position + 1) + ' / ' : '' }}{{ order.length }}</output>
       <div class="button-group">
         <button type="button" class="button button-quiet button-icon button-s" aria-label="Previous match" :disabled="!order.length" @click="step(-1)">
-          <img class="up" :src="chevronIcon" alt="">
+          <Icon name="ui-chevron-left" class="up" />
         </button>
         <button type="button" class="button button-quiet button-icon button-s" aria-label="Next match" :disabled="!order.length" @click="step(1)">
-          <img class="down" :src="chevronIcon" alt="">
+          <Icon name="ui-chevron-left" class="down" />
         </button>
       </div>
       <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note search" @click="endFind">
-        <img :src="closeIcon" alt="">
+        <Icon name="ui-close" />
       </button>
     </template>
   </div>
@@ -367,15 +364,15 @@ function region(n: Region, index: number) {
     <div class="note-actions">
       <template v-if="showSteps">
         <button type="button" class="button button-quiet button-icon button-s" aria-label="Previous note" @click="step(-1)">
-          <img :src="chevronIcon" alt="">
+          <Icon name="ui-chevron-left" />
         </button>
         <span>{{ selected + 1 }} / {{ order.length }}</span>
         <button type="button" class="button button-quiet button-icon button-s" aria-label="Next note" @click="step(1)">
-          <img class="next" :src="chevronIcon" alt="">
+          <Icon name="ui-chevron-left" class="next" />
         </button>
       </template>
       <button type="button" class="button button-quiet button-icon button-s" aria-label="Close note" @click="clear">
-        <img :src="closeIcon" alt="">
+        <Icon name="ui-close" />
       </button>
     </div>
   </FloatingCard>

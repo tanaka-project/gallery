@@ -2,7 +2,6 @@
 import HelpPreview from '@/components/help/helpPreview.vue'
 import SearchPanel, { type SearchPanelPreview } from '@/components/searchPanel.vue'
 import PostInfoTags from '@/components/postInfoTags.vue'
-import TagGlyph from '@/components/tagGlyph.vue'
 
 // Live previews of the real SearchPanel and PostInfoTags components fed with
 // example data inside HelpPreview so Help always matches the real UI.
@@ -53,19 +52,19 @@ const exampleTagGroups = [
     <template #caption>
       <div class="tools-legend">
         <div class="tool-desc">
-          <TagGlyph name="info" />
+          <Icon name="ui-circle-info" />
           <span><strong>Artist info:</strong> opens the artist’s card with their links and wiki entry.</span>
         </div>
         <div class="tool-desc">
-          <TagGlyph name="wiki" />
+          <Icon name="ui-circle-help" />
           <span><strong>Wiki:</strong> peeks at the tag’s meaning without leaving the post.</span>
         </div>
         <div class="tool-desc">
-          <TagGlyph name="add" />
+          <Icon name="ui-plus" />
           <span><strong>Add:</strong> appends the tag to your current search.</span>
         </div>
         <div class="tool-desc">
-          <TagGlyph name="exclude" />
+          <Icon name="ui-minus" />
           <span><strong>Exclude:</strong> adds it as a minus tag so matching posts stay out.</span>
         </div>
       </div>
@@ -118,8 +117,10 @@ const exampleTagGroups = [
   font-weight: 700;
 }
 
-.tool-desc :deep(.tag-glyph) {
+.tool-desc .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
   color: hsl(var(--link));
-  font-size: 1rem;
 }
 </style>

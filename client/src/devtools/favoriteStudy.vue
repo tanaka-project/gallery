@@ -115,8 +115,9 @@ function playAll() {
 .narrow, .default {
   width: calc((var(--column) - 2.5rem - 2 * var(--space-2)) / 3);
   justify-content: flex-start;
+  padding-block: 0.95rem 0.65rem;
 }
-.narrow { min-height: calc(3rem + var(--space-2) + 2lh); }
+.narrow { min-height: calc(3.1rem + var(--space-2) + 2lh); }
 .wide { min-width: calc(var(--size-tile) * 2 + var(--space-2)); }
 /* The caption wraps to the tile's width instead of stretching the cell. */
 .name { width: 0; min-width: 100%; font-size: var(--type-meta); color: hsl(var(--text-muted)); text-align: center; overflow-wrap: anywhere; }

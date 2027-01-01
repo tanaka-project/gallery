@@ -5,7 +5,6 @@ import { previewMotion, printPose } from '@/modules/printMotion'
 import { publicPreview } from '@/modules/albums'
 import { blurred, mediaReferrer } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
-import albumIcon from '@/assets/gallery/album.svg'
 
 // The first image is always on top. Albums stack like collections and only
 // differ in their empty cover.
@@ -66,8 +65,7 @@ onBeforeUnmount(reset)
     </span>
     <span v-if="series && images.length" class="ribbon" />
     <span v-if="!images.length" class="print empty">
-      <img v-if="album" :src="albumIcon" alt="">
-      <Icon v-else name="page-pools" thickness="1.5" />
+      <Icon :name="album ? 'page-albums' : 'page-pools'" />
     </span>
   </div>
 </template>
@@ -165,5 +163,5 @@ onBeforeUnmount(reset)
   border-radius: var(--radius-s);
 }
 .empty { display: grid; place-items: center; color: hsl(var(--text-muted)); }
-.empty img { width: 2.5rem; opacity: .5; }
+.empty .icon { width: 2.5rem; height: 2.5rem; opacity: .5; }
 </style>

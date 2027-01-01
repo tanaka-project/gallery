@@ -89,7 +89,7 @@ watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
       <span v-else class="options-shape" :class="{ 'options-shape-square': square, 'options-shape-wide': shownColumns > 9 }" aria-hidden="true">{{ shownColumns }}</span>
       <span class="options-eye" aria-hidden="true"><span><RatingStateIcon state="on" /></span></span>
       <!-- Points up to the popout above; the shared rule turns it while open. -->
-      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
+      <Icon name="ui-chevron-down" class="chevron options-chevron" />
     </button>
     <button
       v-else
@@ -206,12 +206,13 @@ watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
   place-items: center;
   width: 1.5rem;
   height: 1.5rem;
-  color: hsl(var(--neutral-light) / 72%);
-  transition: color var(--dur-snap) var(--ease-out-soft);
+  color: hsl(var(--neutral-light));
+  opacity: 0.72;
+  transition: opacity var(--dur-snap) var(--ease-out-soft);
 }
 
 .options-rating.is-covered {
-  color: hsl(var(--neutral-light) / 92%);
+  opacity: 0.92;
 }
 
 /* Miniature frosted curtain over the covered ratings, matching BlurCurtain. */
@@ -345,4 +346,6 @@ html.reduce-motion .options-eye { transition: none; }
   max-height: calc(100dvh - var(--safe-bottom) - var(--safe-top, 0px) - 7rem);
   overflow-y: auto;
 }
+.options-chevron { rotate: 180deg; }
+[aria-expanded='true'] > .options-chevron { rotate: 0deg; }
 </style>

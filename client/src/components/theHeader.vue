@@ -8,12 +8,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { useSignOut } from '@/modules/signOut'
 import { plainClick, returnToGallery } from '@/modules/galleryNavigation'
 import { appearanceWanted } from '@/modules/galleryLayout'
-import chevron from '@/assets/gallery/chevron.svg'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { animateKey, mountKey } from '@/modules/flyKey'
 import { offlineStatus, visibleAttention, visibleSyncState } from '@/modules/offlineStatus'
 import { syncHeadline } from '@/modules/syncText'
-import backIcon from '@/assets/gallery/back.svg'
 
 const authStore = useAuthStore()
 const uiState = useUiStore()
@@ -108,7 +106,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <div class="tanaka-mode-toggles on-gradient">
           <RouterLink v-slot="{ href }" :to="galleryLink" custom>
             <a class="button button-quiet button-icon" :href="href" aria-label="Back to posts" data-tip="Back to posts" data-shortcut="close" @click="backToGallery">
-              <img :src="backIcon" alt="">
+              <Icon name="ui-arrow-left" />
             </a>
           </RouterLink>
         </div>
@@ -130,7 +128,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
       >
         <span class="account-avatar" aria-hidden="true">
           <Transition name="disguise">
-            <img v-if="uiState.mode === Mode.Account && authStore.isLoggedIn" :src="chevron" class="close-account" alt="">
+            <Icon v-if="uiState.mode === Mode.Account && authStore.isLoggedIn" name="ui-chevron-left" class="close-account" />
             <Avatar v-else-if="authStore.isLoggedIn" :masked="privateSession" />
           </Transition>
           <svg v-if="!authStore.isLoggedIn" ref="keyIcon" class="account-key" viewBox="0 0 24 24" fill="none" aria-hidden="true">

@@ -78,7 +78,7 @@ const score = computed(() => comment.value.score ?? 0)
         <span v-if="comment.sticky" class="comment-sticky">Pinned</span>
         <span class="comment-meta">
           <span v-if="score" class="comment-score" :class="{ 'is-down': score < 0 }" :data-tip="`Score ${score}`">
-            <span class="comment-mark" aria-hidden="true" />{{ Math.abs(score) }}
+            <Icon name="ui-score" class="comment-mark" />{{ Math.abs(score) }}
           </span>
           <time v-if="age" :datetime="comment.createdAt" :data-tip="exact">{{ age }}</time>
         </span>
@@ -88,7 +88,7 @@ const score = computed(() => comment.value.score ?? 0)
       </button>
       <template v-else>
         <details v-if="item.quote" v-glide-size class="comment-quote">
-          <summary class="trigger trigger-s">Quoting {{ item.quote.author }}<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
+          <summary class="trigger trigger-s">Quoting {{ item.quote.author }}<Icon name="ui-chevron-down" class="chevron" /></summary>
           <DText :blocks="quoteBlocks" :board="board.key" :board-base="board.base" :wiki-href="wikiHref" @wiki="readWiki" />
         </details>
         <div :id="bodyId" ref="body" class="comment-body" :class="{ 'is-clamped': overflows && !expanded, 'is-fadable': overflows }">
@@ -154,9 +154,7 @@ const score = computed(() => comment.value.score ?? 0)
 .comment-mark {
   width: 0.85rem;
   height: 0.85rem;
-  background: currentColor;
-  -webkit-mask: url('@/assets/gallery/score.svg') center / contain no-repeat;
-  mask: url('@/assets/gallery/score.svg') center / contain no-repeat;
+  flex: none;
 }
 .comment-score.is-down .comment-mark { transform: scaleY(-1); }
 .comment-deleted {

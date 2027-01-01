@@ -9,7 +9,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { dataSaver, privateSession } from '@/modules/browsing'
 import { preferenceSection, settingsLink } from '@/modules/settingsNavigation'
 import { returnToGallery } from '@/modules/galleryNavigation'
-import backIcon from '@/assets/gallery/back.svg'
 
 import { Home, Search } from '@/components/panels'
 
@@ -488,7 +487,7 @@ onBeforeUnmount(() => {
               :data-tip="actionLabel" :data-shortcut="onPost ? 'close' : inPreferences ? undefined : 'search'"
               @click="dockAction">
               <Transition name="mode-icon" mode="out-in">
-                <img v-if="backMode" :src="backIcon" alt="">
+                <Icon v-if="backMode" name="ui-arrow-left" />
                 <Icon v-else name="mode-search" />
               </Transition>
             </button>

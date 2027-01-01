@@ -14,6 +14,8 @@ const iconDir = join(src, 'icons')
 const changelogPath = fileURLToPath(new URL('../CHANGELOG.md', import.meta.url))
 const VIRTUAL_CHANGELOG_ID = 'virtual:changelog'
 const RESOLVED_CHANGELOG_ID = '\0' + VIRTUAL_CHANGELOG_ID
+const VIRTUAL_ICONS_ID = 'virtual:icons'
+const RESOLVED_ICONS_ID = '\0' + VIRTUAL_ICONS_ID
 
 function clientChangelog() {
   const { latestVersion, releases } = loadChangelog(changelogPath)
@@ -54,9 +56,10 @@ function changelogPlugin(): Plugin {
 // src/icons/<dir>/<name>.svg becomes <symbol id="icon-<dir>-<name>"> in an
 // inline sprite at the top of index.html, which the Icon component <use>s.
 function iconSprite(): Plugin {
-  const sprite = () => readdirSync(iconDir, { recursive: true, encoding: 'utf8' })
+  const list = () => readdirSync(iconDir, { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.svg'))
     .sort()
+  const sprite = () => list()
     .map((file) => {
       const id = 'icon-' + file.slice(0, -4).split(sep).join('-')
       const svg = readFileSync(join(iconDir, file), 'utf8')
@@ -67,6 +70,14 @@ function iconSprite(): Plugin {
     .join('')
   return {
     name: 'tanaka-icon-sprite',
+    resolveId(id) {
+      if (id === VIRTUAL_ICONS_ID) return RESOLVED_ICONS_ID
+    },
+    load(id) {
+      if (id !== RESOLVED_ICONS_ID) return
+      const names = list().map((file) => file.slice(0, -4).split(sep).join('/'))
+      return `export const iconPaths = ${JSON.stringify(names)};`
+    },
     transformIndexHtml: () => [{
       tag: 'svg',
       attrs: { xmlns: 'http://www.w3.org/2000/svg', 'aria-hidden': 'true', style: 'position:absolute;width:0;height:0' },
@@ -76,7 +87,11 @@ function iconSprite(): Plugin {
     configureServer(server) {
       server.watcher.add(iconDir)
       server.watcher.on('all', (_, file) => {
-        if (file.startsWith(iconDir) && file.endsWith('.svg')) server.ws.send({ type: 'full-reload' })
+        if (file.startsWith(iconDir) && file.endsWith('.svg')) {
+          const mod = server.moduleGraph.getModuleById(RESOLVED_ICONS_ID)
+          if (mod) server.moduleGraph.invalidateModule(mod)
+          server.ws.send({ type: 'full-reload' })
+        }
       })
     }
   }

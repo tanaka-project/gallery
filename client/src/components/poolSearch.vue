@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import sortingIcon from '@/assets/search/sorting.svg'
 import type { PoolFilters } from '@/modules/safebooru'
 import { boards } from '@/modules/boards'
 import { usePoolQuery } from '@/modules/pools'
@@ -57,7 +56,7 @@ function search() {
       </button>
     </div>
     <div class="search-group">
-      <h2 class="group-title"><img :src="sortingIcon" alt=""> Sort by</h2>
+      <h2 class="group-title"><Icon name="ui-arrow-up-down" /> Sort by</h2>
       <RadioList v-model="draft.order" size="s" :options="orders" label="Sort by" />
     </div>
     <button v-if="!inputTarget" class="button button-primary" :disabled="!key">Search</button>

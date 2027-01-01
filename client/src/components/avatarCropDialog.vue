@@ -1034,11 +1034,7 @@ onBeforeUnmount(() => {
           @click="save"
         >
           <Loader v-if="saving" size="1rem" />
-          <svg v-else class="shutter-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <circle cx="12" cy="12" r="3.5" />
-            <path d="m14.3 8 3.6 6.2M9.7 8h7.2M7.4 12l3.6-6.2M9.7 16 6.1 9.8M14.3 16H7.1M16.6 12 13 18.2" />
-          </svg>
+          <Icon v-else name="ui-aperture" class="shutter-icon" />
           <span>{{ saving ? 'Developing…' : 'Snap & save' }}</span>
         </button>
       </footer>

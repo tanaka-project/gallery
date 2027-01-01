@@ -315,7 +315,7 @@ watch(() => [selected.value?.hash, current.value.hash], () => {
         <svg v-else-if="item.hash === '#account'" class="icon account-key" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <g :ref="mountKey" class="flying-key" />
         </svg>
-        <Icon v-else :name="item.icon" thickness="1.6" />
+        <Icon v-else :name="item.icon" />
         {{ item.label }}
       </RouterLink>
     </nav>

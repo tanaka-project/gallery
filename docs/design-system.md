@@ -162,29 +162,25 @@ One family, Sora (variable, 400–800). Nine roles:
 - **R** Size classes are named after the tokens: `.button-m`, `.button-s`,
   `.button-xs` (they replace `.button-small` and `.button-tiny`). The same
   suffixes apply to segmented controls and chips.
-- **R** Glyphs in controls are sized as a ratio of the control's font size
-  (1.25em), not fixed; icon-only buttons keep their size class's font
-  size so the glyph follows. Tile actions use their own larger ratio.
-  Components do not override glyph sizes. The hand-drawn icons in
-  `client/src/icons` stay as drawn.
-- **Open: one glyph system.** The rule above holds only for the
-  hand-drawn icons (`Icon`). `TagGlyph` (the tag tools' and the wiki's
-  search, wiki, info, add and exclude) sets itself to 1em, about twenty
-  components draw their own inline SVG (the pin in Recents, history in the
-  search field), and components override sizes anyway (the wiki card's
-  button font size, and the 1em on its favorites icon that makes the star
-  match TagGlyph). To do, as its own task:
-  1. List every glyph by source and context, and measure its optical size
-     (how much of the box the drawing fills: a circle fills more than a
-     star), on desktop and on the phone, side by side in `/kitchen/controls`.
-  2. Decide whether TagGlyph and the inline SVGs follow the 1.25em ratio,
-     redrawing their outlines to the hand-drawn icons' optical size, or
-     whether a second ratio is written here with where it applies.
-  3. Move the inline SVGs into TagGlyph or a sibling component, so a glyph
-     has one source and the button's rule sizes it.
-  4. Remove the per-component overrides, the wiki's included, and check
-     each control's glyph against its neighbours. The hand-drawn icons stay
-     as drawn; only their box may change.
+- **R** All static UI glyphs live in `client/src/icons/<group>/<name>.svg`
+  and render through `<Icon>` (`components/icon.vue`, Vite SVG sprite) on a
+  `24×24` viewBox with default `2` stroke, round caps and round joins, coloured
+  via opaque `currentColor` (no `<img>` icons, no hardcoded hex fills/strokes
+  in `ui/`, no ad-hoc inline SVGs for standard actions or chevrons). Never put
+  alpha in an icon's `color` (e.g. `hsl(… / 65%)`): multi-path SVGs composite
+  their overlaps visibly; use an opaque token like `--text-muted`, or solid
+  `color` with `opacity` on the `<svg>` element itself. Generic UI glyphs in
+  `icons/ui/` come from Lucide; `icons/{page,preferences,rating,mode,gallery}/`
+  hold Tanaka's hand-drawn icons (which stay as drawn). Choreographed animated
+  icons (`navigation.vue`, `preferences.vue`, `FavoriteStar`, `RecentsIcon`,
+  `SyncGlyph`) stay inline because `<use>` cannot animate internal paths, and
+  share the same `.icon` sizing rules. `/kitchen/icons` lists every sprite icon
+  side by side in real control contexts, and `node scripts/icons.mjs validate`
+  guards the convention in CI.
+- **R** Glyphs in controls are sized by their context, not per-component
+  overrides: `1.25em` in `.button` and `.pop-menu-item` / `.ctx-menu`,
+  `1.5rem` (24 px) in `.tile-action`, and `1em` for `.chevron`. Icon-only
+  buttons keep their size class's font size so the glyph follows.
 
 ### Radii
 

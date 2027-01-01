@@ -35,13 +35,16 @@ const fillId = useId()
 
 <style scoped>
 .favorite-star { overflow: visible; }
-/* Reserve drawing room inside the SVG even when WebKit clips a filtered layer. */
-.glass .favorite-star { --star-size: 1.15rem; }
+/* Reserve drawing room inside the SVG even when WebKit clips a filtered layer.
+   A 5-point star carries less visual mass than a square or circle, so it draws
+   slightly larger than the 1.5rem layout box while keeping the label aligned. */
+.glass .favorite-star { --star-size: 1.15rem; --star-box: 1.15rem; }
 .favorite-star.expanded {
-  --drawing-size: var(--star-size, 2rem);
+  --drawing-size: var(--star-size, 1.75rem);
+  --layout-size: var(--star-box, 1.5rem);
   width: calc(3 * var(--drawing-size));
   height: calc(3 * var(--drawing-size));
-  margin: calc(-1 * var(--drawing-size));
+  margin: calc((var(--layout-size) - 3 * var(--drawing-size)) / 2);
   flex: none;
   pointer-events: none;
 }

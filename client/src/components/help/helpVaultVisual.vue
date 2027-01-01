@@ -7,7 +7,7 @@
     <div class="vault-steps">
       <div class="vault-step">
         <div class="vault-icon" aria-hidden="true">
-          <Icon name="preferences-boards" thickness="1.6" />
+          <Icon name="preferences-boards" />
         </div>
         <strong>1. Your browser</strong>
         <span>Encrypts your board keys before they ever leave this device.</span>
@@ -17,7 +17,7 @@
 
       <div class="vault-step">
         <div class="vault-icon" aria-hidden="true">
-          <Icon name="preferences-data" thickness="1.6" />
+          <Icon name="preferences-data" />
         </div>
         <strong>2. Tanaka’s server</strong>
         <span>Stores only the locked treasure box. Not even Tanaka can read it.</span>
@@ -27,7 +27,7 @@
 
       <div class="vault-step">
         <div class="vault-icon" aria-hidden="true">
-          <Icon name="preferences-account" thickness="1.6" />
+          <Icon name="preferences-account" />
         </div>
         <strong>3. Your unlock keys</strong>
         <span>Open the box on any device with a passkey, vault password, or recovery code.</span>

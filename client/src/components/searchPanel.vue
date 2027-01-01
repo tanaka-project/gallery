@@ -33,8 +33,6 @@ import {
   weakMatchCount
 } from '@/modules/reverseSearch'
 import { settingsLink } from '@/modules/settingsNavigation'
-import clearIcon from '@/assets/search/clear.svg'
-import criteriaIcon from '@/assets/search/criteria.svg'
 import ImageSearchCanvas from '@/components/imageSearchCanvas.vue'
 import TagWiki from '@/components/tagWiki.vue'
 
@@ -1152,7 +1150,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               :popovertarget="menuId"
             >
               {{ scope.label }}
-              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              <Icon name="ui-chevron-down" class="chevron" />
             </button>
           </template>
           <template v-for="group in scopeGroups" :key="group.label">
@@ -1194,7 +1192,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               :data-tip="imageSearch.active ? 'Choose another image' : 'Search by image (file, paste, or URL)'"
               :aria-pressed="imageSearch.active"
               @click="openReverseSearchPicker(scope.group === 'board' ? scope.id : undefined)"
-            ><Icon name="mode-image-search" thickness="1.8" /></button>
+            ><Icon name="mode-image-search" /></button>
             <input
               ref="field"
               v-model="input"
@@ -1237,9 +1235,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               @mousedown.prevent
               @click="openHistory(!historyOpen)"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 4v5h5m-5 0a9 9 0 1 1 .5 7m8.5-9v5l3 2" />
-              </svg>
+              <Icon name="ui-history" />
             </button>
             <button
               type="button"
@@ -1274,9 +1270,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             data-tip="Clear image search"
             @click="closeReverseSearch"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
+            <Icon name="ui-close" />
           </button>
         </div>
         <div v-if="!imageSearch.image || (imageSearch.canExpandVisual && !imageSearch.busy)" class="sp-image-meta">
@@ -1330,7 +1324,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               :data-tip="term.startsWith('-') ? 'Include' : 'Exclude'"
               data-shortcut="search-exclude"
               @click="toggleTerm(term)"
-            ><TagGlyph :name="term.startsWith('-') ? 'add' : 'exclude'" /></button>
+            ><Icon :name="term.startsWith('-') ? 'ui-plus' : 'ui-minus'" /></button>
             <button
               type="button"
               tabindex="-1"
@@ -1339,7 +1333,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               :aria-label="`Remove ${displayTag(term)}`"
               data-tip="Remove"
               @click="removeTerm(term)"
-            ><img :src="clearIcon" alt=""></button>
+            ><Icon name="ui-close" /></button>
           </span>
         </li>
       </ul>
@@ -1372,7 +1366,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               :aria-pressed="tab === 'filters'"
               :aria-label="extraFilterCount ? `Filters, ${extraFilterCount} active` : 'Filters'"
               @click="tab = tab === 'filters' ? 'tags' : 'filters'"
-            ><img :src="criteriaIcon" alt=""></button>
+            ><Icon name="ui-filter" /></button>
             <span v-if="extraFilterCount" class="sp-filter-badge" aria-hidden="true">{{ extraFilterCount }}</span>
           </span>
         </div>
@@ -1452,7 +1446,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
                   @mousedown.prevent
                   @click="applyMetatag(entry.option)"
                 >
-                  <span class="sp-name"><TagGlyph name="add" /> {{ entry.option.label }}</span>
+                  <span class="sp-name"><Icon name="ui-plus" class="sp-inline-icon" /> {{ entry.option.label }}</span>
                 </button>
               </li>
               <li v-else-if="entry.kind === 'past'" role="presentation">
@@ -1505,9 +1499,9 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
                     :data-tip="entry.tag.category === 'artist' ? 'Artist' : 'Wiki'"
                     @mousedown.prevent
                     @click="openWiki(entry.tag, ($event.currentTarget as HTMLElement).closest<HTMLElement>('.sp-row-wrap'))"
-                  ><TagGlyph :name="entry.tag.category === 'artist' ? 'info' : 'wiki'" /></button>
-                  <button type="button" class="button button-quiet button-icon button-xs" tabindex="-1" data-tip="Add" @mousedown.prevent @click="addTag(entry.tag.name, false)"><TagGlyph name="add" /></button>
-                  <button type="button" class="button button-quiet button-icon button-xs" tabindex="-1" data-tip="Exclude" @mousedown.prevent @click="addTag(entry.tag.name, true)"><TagGlyph name="exclude" /></button>
+                  ><Icon :name="entry.tag.category === 'artist' ? 'ui-circle-info' : 'ui-circle-help'" /></button>
+                  <button type="button" class="button button-quiet button-icon button-xs" tabindex="-1" data-tip="Add" @mousedown.prevent @click="addTag(entry.tag.name, false)"><Icon name="ui-plus" /></button>
+                  <button type="button" class="button button-quiet button-icon button-xs" tabindex="-1" data-tip="Exclude" @mousedown.prevent @click="addTag(entry.tag.name, true)"><Icon name="ui-minus" /></button>
                 </span>
               </li>
             </template>
@@ -1546,7 +1540,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
           <select v-model="sort">
             <option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
-          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          <Icon name="ui-chevron-down" class="chevron" />
         </span>
       </label>
 
@@ -1606,7 +1600,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
             :aria-label="`Remove ${criterionDef(criterion.id).label.toLowerCase()}`"
             data-tip="Remove"
             @click="removeCriterion(criterion.id)"
-          ><img :src="clearIcon" alt=""></button>
+          ><Icon name="ui-close" /></button>
         </li>
       </ul>
 
@@ -1619,7 +1613,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
               aria-haspopup="menu"
               :aria-expanded="open"
               :popovertarget="menuId"
-            ><TagGlyph name="add" /> Add criterion</button>
+            ><Icon name="ui-plus" /> Add criterion</button>
           </template>
           <template v-for="group in addGroups" :key="group.label">
             <p class="tag-category-title pop-menu-label" aria-hidden="true">{{ group.label }}</p>
@@ -1650,10 +1644,10 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
       </template>
       <template v-if="pressed">
         <p class="tag-category-title pop-menu-label" :class="`tag-${pressed.category}`" aria-hidden="true">{{ displayTag(pressed.name) }}</p>
-        <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="addTag(pressed.name, false)"><TagGlyph name="add" /> Add</button>
-        <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="addTag(pressed.name, true)"><TagGlyph name="exclude" /> Exclude</button>
+        <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="addTag(pressed.name, false)"><Icon name="ui-plus" /> Add</button>
+        <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="addTag(pressed.name, true)"><Icon name="ui-minus" /> Exclude</button>
         <button v-if="wikiBoard" type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="openWiki(pressed, holdTrigger)">
-          <TagGlyph :name="pressed.category === 'artist' ? 'info' : 'wiki'" /> {{ pressed.category === 'artist' ? 'Artist' : 'Wiki' }}
+          <Icon :name="pressed.category === 'artist' ? 'ui-circle-info' : 'ui-circle-help'" /> {{ pressed.category === 'artist' ? 'Artist' : 'Wiki' }}
         </button>
       </template>
     </PopMenu>
@@ -1931,11 +1925,18 @@ html.reduce-motion .tag-input.is-stale {
 }
 .image-search-toggle {
   margin-inline-end: 0.25rem;
-  color: hsl(var(--compl-background) / 60%);
+  color: hsl(var(--compl-background));
+}
+.image-search-toggle .icon {
+  opacity: 0.6;
 }
 .image-search-toggle:hover,
 .image-search-toggle[aria-pressed='true'] {
   color: hsl(var(--primary-dark));
+}
+.image-search-toggle:hover .icon,
+.image-search-toggle[aria-pressed='true'] .icon {
+  opacity: 1;
 }
 .image-search-toggle svg {
   width: 1.2rem;
@@ -1957,9 +1958,10 @@ html.reduce-motion .tag-input.is-stale {
 }
 
 
-.search-pin { color: hsl(var(--compl-background) / 55%); }
+.search-pin { color: hsl(var(--compl-background)); }
+.search-pin .icon { width: 1.25rem; height: 1.25rem; opacity: 0.55; }
 .search-pin[aria-pressed='true'] { color: hsl(var(--primary-dark)); }
-.search-pin .icon { width: 1.25rem; height: 1.25rem; }
+.search-pin[aria-pressed='true'] .icon { opacity: 1; }
 
 /* The chosen tags: filled tokens, so they never read as the list's rows.
    An excluded one is hollow, dashed and struck through. */
@@ -2000,8 +2002,7 @@ html.reduce-motion .tag-input.is-stale {
 .sp-term.is-excluded { background: var(--fill-tint); }
 /* Include or exclude, and remove: the same size, apart, each its own target. */
 .sp-term-tools { display: flex; gap: var(--space-2); }
-.sp-term .button img { width: 1.1em; height: 1.1em; }
-.sp-term .button .tag-glyph { width: 1.27em; height: 1.27em; }
+.sp-inline-icon { width: 1.15em; height: 1.15em; flex: none; }
 .sp-mobile .sp-term { --sp-term-gap: calc((var(--size-l) - var(--size-m)) / 2); min-height: var(--size-l); }
 .sp-term.is-excluded .sp-term-name {
   color: hsl(var(--text-muted));
