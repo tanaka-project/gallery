@@ -328,12 +328,20 @@ const curtainFraction = computed(() => Math.max(1 / slots, Math.min(1, (shown.va
   place-items: center;
   min-height: 2.25rem;
   color: hsl(var(--neutral-light));
-  opacity: 0.72;
-  transition: opacity var(--dur-snap) var(--ease-out-soft);
+  opacity: 0.76;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), filter var(--dur-snap) var(--ease-out-soft);
 }
 
+/* Blur covered icons directly rather than through a nested backdrop-filter
+   inside a glass popout, which paints a sharp ghost copy in Chromium. */
 .curtain-slot.is-covered {
-  opacity: 0.92;
+  opacity: 0.65;
+  filter: blur(2.2px);
+}
+
+.is-revealed .curtain-slot.is-covered {
+  opacity: 0.85;
+  filter: none;
 }
 
 .curtain-off {
@@ -363,16 +371,12 @@ const curtainFraction = computed(() => Math.max(1 / slots, Math.min(1, (shown.va
   overflow: hidden;
   pointer-events: none;
   background: hsl(var(--neutral-light) / 10%);
-  -webkit-backdrop-filter: blur(2.6px);
-  backdrop-filter: blur(2.6px);
   box-shadow:
     inset 0 0 0 1px hsl(var(--neutral-light) / 22%),
     -1px 0 6px hsl(var(--compl-background) / 35%);
   transition:
     background var(--dur-snap) var(--ease-out-soft),
-    box-shadow var(--dur-snap) var(--ease-out-soft),
-    backdrop-filter var(--dur-snap) var(--ease-out-soft),
-    -webkit-backdrop-filter var(--dur-snap) var(--ease-out-soft);
+    box-shadow var(--dur-snap) var(--ease-out-soft);
 }
 
 .curtain-dots {
@@ -416,8 +420,6 @@ html:not(.no-lighting) .is-dragging .curtain-dots::after {
    outline so its saved threshold stays visible. */
 .is-revealed .curtain-fill {
   background: hsl(var(--primary-light) / 10%);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
   box-shadow: inset 0 0 0 1.5px hsl(var(--primary-light) / 55%);
 }
 

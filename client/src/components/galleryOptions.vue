@@ -108,14 +108,13 @@ watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
       <span class="options-divider" aria-hidden="true" />
       <!-- Both states share one cell, so the pill keeps its width. -->
       <span class="options-status" aria-hidden="true">
-        <span class="options-ratings" :class="{ 'has-curtain': blurLevel > 0 }" :style="{ '--curtain': blurLevel / blurOrder.length }">
+        <span class="options-ratings">
           <span
             v-for="(option, index) in ratingOptions"
             :key="option.value"
             class="options-rating"
             :class="{ 'is-covered': blurOrder.length - index <= blurLevel }"
           ><Icon :name="`rating-${option.value}`" size="1.2rem" /></span>
-          <span class="options-curtain" aria-hidden="true"><span class="options-curtain-dots" /></span>
         </span>
         <span class="options-again">
           <kbd v-for="cap in revealCaps" :key="cap">{{ cap }}</kbd>
@@ -132,40 +131,40 @@ watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
 }
 
 /* The tiles in a row: the count drawn inside a tall tile for original
-   previews, or inside a square. */
+   previews, or inside a square. Sized to match the 1.2rem rating icons beside it. */
 .options-shape {
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  width: 1.05rem;
-  height: 1.4rem;
-  border: 2px solid currentColor;
-  border-radius: calc(var(--radius-xs) * 0.7);
-  font-size: 0.68rem;
+  width: 0.9rem;
+  height: 1.2rem;
+  border: 1.5px solid currentColor;
+  border-radius: calc(var(--radius-xs) * 0.65);
+  font-size: 0.65rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   transition: width var(--dur-snap) var(--ease-out-soft), height var(--dur-snap) var(--ease-out-soft);
 }
 
-.options-shape-landscape { width: 1.4rem; height: 1.05rem; }
+.options-shape-landscape { width: 1.2rem; height: 0.9rem; }
 .options-shape-square {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 /* Two digits widen both shapes just enough to sit inside the border; the
    tall one keeps its height over width so the shapes still read apart. */
 .options-shape-wide {
-  width: 1.3rem;
-  height: 1.55rem;
-  font-size: 0.64rem;
+  width: 1.1rem;
+  height: 1.3rem;
+  font-size: 0.6rem;
   letter-spacing: -0.04em;
 }
 
 .options-shape-wide.options-shape-square {
-  width: 1.45rem;
-  height: 1.45rem;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 /* Desktop pill */
@@ -193,60 +192,28 @@ watch(() => uiState.isOpen, (sheet) => { if (sheet) close() })
 }
 
 .options-ratings {
-  position: relative;
   display: grid;
-  grid-template-columns: repeat(4, 1.5rem);
+  grid-template-columns: repeat(4, 1.45rem);
   align-items: center;
   height: 1.5rem;
-  border-radius: 999px;
 }
 
 .options-rating {
   display: grid;
   place-items: center;
-  width: 1.5rem;
+  width: 1.45rem;
   height: 1.5rem;
   color: hsl(var(--neutral-light));
-  opacity: 0.72;
-  transition: opacity var(--dur-snap) var(--ease-out-soft);
+  opacity: 0.9;
+  transition: opacity var(--dur-snap) var(--ease-out-soft), filter var(--dur-snap) var(--ease-out-soft);
 }
 
 .options-rating.is-covered {
-  opacity: 0.92;
+  opacity: 0.32;
+  filter: blur(1px);
 }
 
-/* Miniature frosted curtain over the covered ratings, matching BlurCurtain. */
-.options-curtain {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  bottom: 0;
-  right: 0;
-  width: calc(100% * var(--curtain, 0));
-  border-radius: 999px;
-  overflow: hidden;
-  pointer-events: none;
-  background: hsl(var(--neutral-light) / 10%);
-  -webkit-backdrop-filter: blur(1.8px);
-  backdrop-filter: blur(1.8px);
-  box-shadow: inset 0 0 0 1px hsl(var(--neutral-light) / 24%);
-  opacity: 0;
-  transition: width var(--dur-glide) var(--ease-out-soft), opacity var(--dur-snap) var(--ease-out-soft);
-}
-
-.options-ratings.has-curtain .options-curtain {
-  opacity: 1;
-}
-
-.options-curtain-dots {
-  position: absolute;
-  inset: 1.5px;
-  border-radius: 999px;
-  background-image: radial-gradient(hsl(var(--neutral-light) / 36%) 0.85px, transparent 1.15px);
-  background-size: 4px 4px;
-}
-
-html.reduce-motion .options-curtain { transition: none; }
+html.reduce-motion .options-rating { transition: none; }
 
 /* While everything shows, the way back takes the ratings' place, in salmon. */
 .options-again {

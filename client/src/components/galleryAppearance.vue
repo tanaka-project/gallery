@@ -157,16 +157,17 @@ const revealCaps = computed(() => {
 /* Original previews draw as a tall tile, square ones as a square, as in the
    pill that opens these controls. */
 .shape-glyph {
-  width: 0.55rem;
-  height: 0.8rem;
-  border: 2px solid currentColor;
+  box-sizing: border-box;
+  width: 0.65rem;
+  height: 0.85rem;
+  border: 1.5px solid currentColor;
   border-radius: calc(var(--radius-xs) / 2);
 }
 
-.shape-glyph.landscape { width: 0.8rem; height: 0.55rem; }
+.shape-glyph.landscape { width: 0.85rem; height: 0.65rem; }
 .shape-glyph-square {
-  width: 0.7rem;
-  height: 0.7rem;
+  width: 0.78rem;
+  height: 0.78rem;
 }
 
 .appearance-title {
