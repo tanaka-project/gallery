@@ -1040,7 +1040,7 @@ const addGroups = computed(() => {
   }
   return [...found].map(([label, items]) => ({ label, items }))
 })
-const scopeRatings = computed(() => inSaved.value ? allRatings : defaultRatings.value)
+const scopeRatings = computed(() => inSaved.value || inFeed.value ? allRatings : defaultRatings.value)
 /** Filters beyond ratings (sort and criteria), for the phone's filter button badge. */
 const extraFilterCount = computed(() => criteria.value.filter(isSet).length + (order.value && !inSaved.value ? 1 : 0) +
   (inFavorites.value && favoriteSort.value !== 'newest' ? 1 : 0))
@@ -1317,30 +1317,6 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </div>
       </Teleport>
 
-      <ul v-if="inFeed && feedPins.length" class="sp-terms sp-feed-pins" aria-label="Feed queries">
-        <li
-          v-for="pin in feedPins"
-          :key="pin.id"
-          class="sp-term sp-feed-pin"
-          :class="{ 'is-excluded': isFeedPinMuted(pin.id) }"
-        >
-          <button
-            type="button"
-            class="sp-term-name sp-feed-pin-btn"
-            :aria-pressed="!isFeedPinMuted(pin.id)"
-            :aria-label="`${isFeedPinMuted(pin.id) ? 'Enable' : 'Temporarily hide'} ${searchLabel(pin)}`"
-            @click="toggleFeedPinMuted(pin.id)"
-          >
-            <span class="sp-feed-pin-label">{{ searchLabel(pin) }}</span>
-            <span class="sp-feed-pin-board">{{ boardLabel(pin.board) }}</span>
-          </button>
-        </li>
-      </ul>
-      <div v-if="inFeed && hasMutedFeedPins" class="sp-divider">
-        <button type="button" class="button button-quiet button-xs" @click="clearFeedMutes">Enable all</button>
-      </div>
-      <p v-if="inFeed && !feedPins.length" class="sp-empty" role="status">No pinned searches in your Feed yet.</p>
-
       <p :id="`${id}-term-keys`" class="visually-hidden">Delete removes the tag. Enter edits it.</p>
       <ul v-if="!inFeed && terms.length && mode !== 'history' && !imageSearch.active" ref="termList" class="sp-terms" aria-label="Search tags">
         <li
@@ -1424,8 +1400,33 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
         </div>
       </div>
 
-      <section v-if="!inFeed && !preview?.hideRegion" v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="imageSearch.active && mode === 'results' ? 'Image search engines' : heading" :style="preview ? undefined : 'view-transition-name: sp-list'">
-        <div v-if="imageSearch.active && mode === 'results'" ref="list" class="sp-scroll sp-image-region">
+      <section v-if="!preview?.hideRegion" v-show="!mobile || tab === 'tags'" class="sp-region" :aria-label="inFeed ? 'Feed queries' : imageSearch.active && mode === 'results' ? 'Image search engines' : heading" :style="preview ? undefined : 'view-transition-name: sp-list'">
+        <div v-if="inFeed" ref="list" class="sp-scroll sp-feed-scroll">
+          <ul v-if="feedPins.length" class="sp-terms sp-feed-pins" aria-label="Feed queries">
+            <li
+              v-for="pin in feedPins"
+              :key="pin.id"
+              class="sp-term sp-feed-pin"
+              :class="{ 'is-excluded': isFeedPinMuted(pin.id) }"
+            >
+              <button
+                type="button"
+                class="sp-term-name sp-feed-pin-btn"
+                :aria-pressed="!isFeedPinMuted(pin.id)"
+                :aria-label="`${isFeedPinMuted(pin.id) ? 'Enable' : 'Temporarily hide'} ${searchLabel(pin)}`"
+                @click="toggleFeedPinMuted(pin.id)"
+              >
+                <span class="sp-feed-pin-label">{{ searchLabel(pin) }}</span>
+                <span class="sp-feed-pin-board">{{ boardLabel(pin.board) }}</span>
+              </button>
+            </li>
+          </ul>
+          <div v-if="hasMutedFeedPins" class="sp-divider">
+            <button type="button" class="button button-quiet button-xs" @click="clearFeedMutes">Enable all</button>
+          </div>
+          <p v-if="!feedPins.length" class="sp-empty" role="status">No pinned searches in your Feed yet.</p>
+        </div>
+        <div v-else-if="imageSearch.active && mode === 'results'" ref="list" class="sp-scroll sp-image-region">
           <p v-if="imageSearch.error" class="sp-image-error">{{ imageSearch.error }}</p>
           <template v-if="imageSearch.engines.length">
             <p class="sp-heading tag-category-title">Engines</p>
@@ -1811,6 +1812,7 @@ defineExpose({ focus: () => { field.value?.focus(); settle() } })
 .sp-scope .chevron {
   width: 0.75em;
   height: 0.75em;
+  color: hsl(var(--link));
   stroke: hsl(var(--link));
   fill: none;
   stroke-width: 2.6;
@@ -2059,6 +2061,11 @@ html.reduce-motion .tag-input.is-stale {
 .sp-term.is-excluded .sp-term-name {
   color: hsl(var(--text-muted));
   text-decoration: line-through 1.5px hsl(var(--link));
+}
+.sp-feed-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 .sp-feed-pin {
   padding-inline: var(--inset-m);

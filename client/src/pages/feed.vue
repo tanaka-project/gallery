@@ -98,6 +98,13 @@ async function load(direction: 'initial' | 'more') {
 }
 
 watch(
+  () => route.name,
+  (name, previous) => {
+    if (previous === 'feed' && name !== 'feed' && name !== 'post') clearFeedMutes()
+  }
+)
+
+watch(
   [() => route.name, signature, () => pins.loaded.value, () => uiState.postsRequestVersion],
   ([name, key, pinsReady, retry], previous) => {
     if (name !== 'feed' || !pinsReady) return
