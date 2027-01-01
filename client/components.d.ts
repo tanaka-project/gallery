@@ -60,6 +60,7 @@ declare module 'vue' {
     HelpVaultVisual: typeof import('./src/components/help/helpVaultVisual.vue')['default']
     HistoryMeter: typeof import('./src/components/historyMeter.vue')['default']
     Icon: typeof import('./src/components/icon.vue')['default']
+    ImageSearchCanvas: typeof import('./src/components/imageSearchCanvas.vue')['default']
     InterfaceSettings: typeof import('./src/components/interfaceSettings.vue')['default']
     Ka: typeof import('./src/components/ka.vue')['default']
     Loader: typeof import('./src/components/loader.vue')['default']

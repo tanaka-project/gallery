@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { postLink } from '@/modules/boards'
+import { isSupportedImageFile, SUPPORTED_IMAGE_ACCEPT } from '@/modules/imagePrep'
 import {
   imageSearchMode,
   parseImageUrl,
@@ -73,13 +74,13 @@ function onFileChange(event: Event) {
 function imageFileFromTransfer(transfer: DataTransfer | null | undefined): File | undefined {
   if (!transfer) return
   for (const item of Array.from(transfer.items ?? [])) {
-    if (item.kind === 'file' && item.type.startsWith('image/')) {
+    if (item.kind === 'file') {
       const file = item.getAsFile()
-      if (file) return file
+      if (file && (isSupportedImageFile(file) || file.type.startsWith('image/'))) return file
     }
   }
   for (const file of Array.from(transfer.files ?? [])) {
-    if (file.type.startsWith('image/')) return file
+    if (isSupportedImageFile(file) || file.type.startsWith('image/')) return file
   }
 }
 
@@ -196,7 +197,7 @@ useEventListener(window, 'drop', (event: DragEvent) => {
   <input
     ref="fileInput"
     type="file"
-    accept="image/*"
+    :accept="SUPPORTED_IMAGE_ACCEPT"
     class="visually-hidden"
     @change="onFileChange"
   >

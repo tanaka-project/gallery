@@ -10,6 +10,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import ImageSearchCanvas, { type ScanEffectMode } from '@/components/imageSearchCanvas.vue'
 import { boards } from '@/modules/boards'
+import { SUPPORTED_IMAGE_ACCEPT } from '@/modules/imagePrep'
 
 const modes: Array<{ id: ScanEffectMode; title: string; summary: string }> = [
   {
@@ -238,7 +239,7 @@ onBeforeUnmount(() => {
           {{ loadingSample ? 'Loading…' : 'Random board post' }}
         </button>
         <button type="button" class="button button-quiet button-m" @click="fileInput?.click()">Pick image</button>
-        <input ref="fileInput" type="file" accept="image/*" class="visually-hidden" @change="onPickFile">
+        <input ref="fileInput" type="file" :accept="SUPPORTED_IMAGE_ACCEPT" class="visually-hidden" @change="onPickFile">
       </div>
     </header>
 
