@@ -85,8 +85,11 @@ Both switches must be off to resume copies.
 
 The worker caches images from its media host list. Evict unpinned
 entries by least recent use. Opaque responses hide their real size, so
-the budget counts each as 1 MB. Keep the worker's IndexedDB schema in
-sync with the client.
+the budget counts each as 1 MB. Never serve a cached opaque response to
+a `cors` image request (`ambientGlow` and `copyImage` load images with
+`crossOrigin = 'anonymous'`); refetch with CORS and replace the opaque
+entry so both `cors` and `no-cors` loads work from cache afterward.
+Keep the worker's IndexedDB schema in sync with the client.
 
 **Favorite copies need a production preview check.** `mediaCache.ts` pins
 URLs and uses `fetch()` for previews, samples and optional originals.

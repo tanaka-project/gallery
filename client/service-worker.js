@@ -180,7 +180,9 @@ async function image(event, request) {
   const allowed = canStore(event)
   const cache = await caches.open(mediaCache)
   const cached = await cache.match(request.url)
-  if (cached) {
+  // An opaque entry (from a plain <img>) cannot satisfy a CORS image load
+  // (ambient glow or Copy image); fetch with CORS and replace the opaque copy.
+  if (cached && (request.mode !== 'cors' || cached.type !== 'opaque')) {
     event.waitUntil(allowed.then((ok) => ok && touch(request.url)))
     return cached
   }
