@@ -150,7 +150,7 @@ useAppearanceControl()
       <h1 class="page-title grad-type">Feed</h1>
       <div v-if="activePins.length" class="feed-controls">
         <button v-if="hasRatingFilter" type="button" class="button button-quiet button-s" @click="resetRatings">Reset</button>
-        <RatingStrip v-model="activeRatings" kind="include" hide-caption />
+        <RatingStrip v-model="activeRatings" kind="include" hide-caption class="feed-ratings" />
       </div>
     </header>
 
@@ -245,6 +245,9 @@ useAppearanceControl()
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+.feed-ratings {
+  width: min(16rem, 100%);
 }
 .gallery-feedback {
   display: grid;
