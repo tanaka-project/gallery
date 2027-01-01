@@ -151,7 +151,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
           <h2 class="popout-title">Pins</h2>
           <RouterLink
             v-if="authStore.isLoggedIn"
-            class="button button-quiet button-s pins-feed-link"
+            class="button button-m button-quiet"
             :to="{ name: 'feed' }"
             @click="uiState.close"
           >
@@ -410,14 +410,6 @@ html.reduce-motion .account-sync-inner {
 
 .pins-popout-head .popout-title {
   margin: 0;
-}
-
-.pins-feed-link {
-  color: hsl(var(--link));
-}
-
-.pins-feed-link.router-link-active {
-  background: var(--fill-tint);
 }
 
 .popout-title {
