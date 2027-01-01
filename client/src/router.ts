@@ -4,6 +4,7 @@ import { offlineStatus } from '@/modules/offlineStatus'
 import { createRouter, createWebHistory, type RouteLocation } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 import { boardSearch, hasLegacyFilters } from '@/modules/searchQuery'
+import { resolveScrollPosition } from '@/modules/scrollBehavior'
 import { devMode, isKitchenPath } from '@/modules/devMode'
 import { watch } from 'vue'
 
@@ -30,16 +31,10 @@ export const router = createRouter({
     { path: '/posts/:id(\\d+)', redirect: legacyPost },
   ],
   scrollBehavior(to, from, savedPosition) {
-    if (to.name === 'posts' && from.name === 'posts' &&
-        ['board', 'tags', 'rating'].every((key) => to.query[key] === from.query[key])) {
-      return savedPosition ?? false
-    }
-    if (to.name === 'post' && from.name === 'post' && window.scrollY <= 1) {
-      return savedPosition ?? false
-    }
-    if (to.name === 'post' || to.name === 'posts' || to.name === 'pools' || to.name === 'pool') {
-      return savedPosition ?? { top: 0 }
-    }
+    return resolveScrollPosition(to, from, savedPosition, {
+      scrollY: window.scrollY,
+      findAnchor: (id) => document.getElementById(id)
+    })
   }
 })
 

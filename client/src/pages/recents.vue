@@ -421,7 +421,7 @@ let visited = false
 onActivated(() => {
   active = true
   if (visited && !busy.value) void refresh()
-  if (visited && section.value !== 'Posts') {
+  if (!visited || section.value !== 'Posts') {
     window.scrollTo({ top: offsets[section.value], behavior: 'instant' })
   }
   visited = true
