@@ -2,6 +2,23 @@
 
 All notable changes to Tanaka are documented here.
 
+## [0.10.0] - 2027-01-01
+
+> Tanaka knows where that picture came from! Now, where did Tanaka come from?
+
+### Added
+- Search by image by pasting a picture or an image URL, dropping a file onto the page, or using the image button in the search bar.
+- Tanaka checks your boards for exact matches before looking for visually similar images.
+- Connect your Danbooru account to use IQDB or save your own SauceNAO API key in the Vault.
+- Browse matches in the gallery, reveal weaker matches and follow links to other sources.
+- Use Find similar on a post to search with its image.
+- Choose which search engines to use and whether to open clear matches automatically in Preferences.
+
+### Improved
+- Click a selected search tag to edit it in place.
+- Press Shift+Enter to exclude a tag.
+- Small sets of search results leave more room around tall thumbnails.
+
 ## [0.9.0] - 2026-12-27
 
 > Tanaka was told to mark the important parts. She may have drawn in the margins a little.
