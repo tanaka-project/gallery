@@ -33,7 +33,8 @@ const moreOpen = ref(false)
 
 const allPins = computed(() => pinsStore.list.value)
 const featuredPins = computed(() => allPins.value.slice(0, previewPinLimit))
-const overflowPins = computed(() => allPins.value.slice(previewPinLimit))
+const overflowCount = computed(() => Math.max(0, allPins.value.length - previewPinLimit))
+const visiblePins = computed(() => moreOpen.value ? allPins.value : featuredPins.value)
 
 function pinMeta(pin: PinnedSearch) {
   return [boardLabel(pin.board), ...searchParts(pin).details].filter(Boolean).join(' · ')
@@ -111,12 +112,8 @@ watch(featuredPins, () => {
   if (status.value === 'ready') ensureFeaturedPreviews()
 })
 
-const topReorder = useReorder((from, to) => {
+const pinReorder = useReorder((from, to) => {
   void movePin(from, to)
-})
-
-const moreReorder = useReorder((from, to) => {
-  void movePin(previewPinLimit + from, previewPinLimit + to)
 })
 
 async function movePin(from: number, to: number) {
@@ -155,14 +152,18 @@ async function unpin(pin: PinnedSearch, position: number) {
   <p v-else-if="status === 'failed'" class="pins-note" role="alert">Pins could not be loaded.</p>
   <p v-else-if="!allPins.length" class="pins-note">Pin a search and Tanaka will keep it here!</p>
   <div v-else ref="pinRoot" class="pins-body">
-    <ul :ref="topReorder.list" class="pin-list" :class="{ dragging: topReorder.drag.value }">
+    <ul :ref="pinReorder.list" class="pin-list" :class="{ dragging: pinReorder.drag.value }">
       <li
-        v-for="(pin, index) in featuredPins"
+        v-for="(pin, index) in visiblePins"
         :key="pin.id"
         class="pin-card"
-        :class="{ lifted: topReorder.drag.value?.from === index }"
-        :style="{ translate: '0 ' + (topReorder.shift(index) || 0) + 'px' }"
-        v-bind="featuredPins.length > 1 ? topReorder.item(index) : {}"
+        :class="{
+          'pin-card-compact': index >= previewPinLimit,
+          'is-first-compact': index === previewPinLimit,
+          lifted: pinReorder.drag.value?.from === index
+        }"
+        :style="{ translate: '0 ' + (pinReorder.shift(index) || 0) + 'px' }"
+        v-bind="visiblePins.length > 1 ? pinReorder.item(index) : {}"
       >
         <div class="pin-head">
           <RouterLink
@@ -204,96 +205,51 @@ async function unpin(pin: PinnedSearch, position: number) {
             </button>
             <ReorderHandle
               v-if="allPins.length > 1"
-              v-bind="featuredPins.length > 1 ? topReorder.handle(index) : {}"
+              v-bind="visiblePins.length > 1 ? pinReorder.handle(index) : {}"
               size="s"
               :label="searchLabel(pin)"
               @step="movePin(index, index + $event)"
             />
           </div>
         </div>
-        <ul v-if="previews[pin.id]?.posts.length" class="pin-strip" :aria-label="`Newest posts for ${searchLabel(pin)}`">
-          <li v-for="post in previews[pin.id].posts" :key="`${postBoard(post) ?? pin.board}:${post.id}`">
-            <RouterLink
-              v-post-peek="{ board: postBoard(post) ?? pin.board, id: post.id, post, labelBoard: pin.board === 'all' }"
-              :to="postLink(postBoard(post) ?? pin.board, post.id)"
-              :aria-label="`Post #${post.id}`"
-              @click="uiState.close"
-            >
-              <img
-                :src="thumbnail(post)"
-                :class="{ blurred: blurred(post) }"
-                alt=""
-                loading="lazy"
-                :referrerpolicy="mediaReferrer(thumbnail(post))"
-                @error="thumbnailFallback(post)($event)"
+        <template v-if="index < previewPinLimit">
+          <ul v-if="previews[pin.id]?.posts.length" class="pin-strip" :aria-label="`Newest posts for ${searchLabel(pin)}`">
+            <li v-for="post in previews[pin.id].posts" :key="`${postBoard(post) ?? pin.board}:${post.id}`">
+              <RouterLink
+                v-post-peek="{ board: postBoard(post) ?? pin.board, id: post.id, post, labelBoard: pin.board === 'all' }"
+                :to="postLink(postBoard(post) ?? pin.board, post.id)"
+                :aria-label="`Post #${post.id}`"
+                @click="uiState.close"
               >
-            </RouterLink>
-          </li>
-        </ul>
-        <p v-else-if="previews[pin.id]?.state === 'ready'" class="pin-empty">No posts match this search right now.</p>
-        <p v-else-if="previews[pin.id]?.state === 'failed'" class="pin-empty">Previews are unavailable.</p>
-        <span v-else class="pin-loading" role="status" aria-label="Loading previews"><Loader /></span>
+                <img
+                  :src="thumbnail(post)"
+                  :class="{ blurred: blurred(post) }"
+                  alt=""
+                  loading="lazy"
+                  :referrerpolicy="mediaReferrer(thumbnail(post))"
+                  @error="thumbnailFallback(post)($event)"
+                >
+              </RouterLink>
+            </li>
+          </ul>
+          <p v-else-if="previews[pin.id]?.state === 'ready'" class="pin-empty">No posts match this search right now.</p>
+          <p v-else-if="previews[pin.id]?.state === 'failed'" class="pin-empty">Previews are unavailable.</p>
+          <span v-else class="pin-loading" role="status" aria-label="Loading previews"><Loader /></span>
+        </template>
       </li>
     </ul>
 
-    <details v-if="overflowPins.length" class="pins-more" :open="moreOpen" @toggle="moreOpen = ($event.target as HTMLDetailsElement).open">
-      <summary class="pins-more-summary">
-        <span>More pins ({{ overflowPins.length }})</span>
-        <Icon name="ui-chevron-down" class="pins-more-chevron" />
-      </summary>
-      <ul :ref="moreReorder.list" class="pin-list pin-list-compact" :class="{ dragging: moreReorder.drag.value }">
-        <li
-          v-for="(pin, offset) in overflowPins"
-          :key="pin.id"
-          class="pin-card pin-card-compact"
-          :class="{ lifted: moreReorder.drag.value?.from === offset }"
-          :style="{ translate: '0 ' + (moreReorder.shift(offset) || 0) + 'px' }"
-          v-bind="overflowPins.length > 1 ? moreReorder.item(offset) : {}"
-        >
-          <div class="pin-head">
-            <RouterLink
-              class="nav-link pin-header"
-              :to="searchLink(pin)"
-              :aria-keyshortcuts="ariaKeys('pins-unpin')"
-              @click="uiState.close"
-              @contextmenu="openPinMenu($event, pin)"
-            >
-              <span class="pin-title">{{ searchLabel(pin) }}</span>
-              <span class="pin-board">{{ pin.board === 'all' ? 'All boards' : boardLabel(pin.board) }}</span>
-            </RouterLink>
-            <div class="button-group pin-actions">
-              <button
-                v-if="isFeedEligible(pin)"
-                type="button"
-                class="button button-quiet button-s button-icon pin-feed-toggle"
-                :class="{ 'is-active': pin.inFeed !== false }"
-                :aria-pressed="pin.inFeed !== false"
-                :aria-label="pin.inFeed !== false ? `Remove ${searchLabel(pin)} from Feed` : `Include ${searchLabel(pin)} in Feed`"
-                :data-tip="pin.inFeed !== false ? 'In feed' : 'Not in feed'"
-                @click="pinsStore.toggleInFeed(pin)"
-              >
-                <Icon name="ui-layout" />
-              </button>
-              <button
-                type="button"
-                class="button button-quiet button-s button-icon pin-unpin"
-                :aria-label="`Unpin ${searchLabel(pin)}`"
-                data-tip="Unpin"
-                @click="unpin(pin, previewPinLimit + offset)"
-              >
-                <Icon name="ui-close" />
-              </button>
-              <ReorderHandle
-                v-bind="overflowPins.length > 1 ? moreReorder.handle(offset) : {}"
-                size="s"
-                :label="searchLabel(pin)"
-                @step="movePin(previewPinLimit + offset, previewPinLimit + offset + $event)"
-              />
-            </div>
-          </div>
-        </li>
-      </ul>
-    </details>
+    <button
+      v-if="overflowCount > 0"
+      type="button"
+      class="pins-more-summary"
+      :class="{ 'is-open': moreOpen }"
+      :aria-expanded="moreOpen"
+      @click="moreOpen = !moreOpen"
+    >
+      <span>{{ moreOpen ? 'Show fewer pins' : `More pins (${overflowCount})` }}</span>
+      <Icon name="ui-chevron-down" class="pins-more-chevron" />
+    </button>
   </div>
 
   <ContextMenu ref="pinMenu" :label="menuPin ? searchLabel(menuPin) : 'Pinned search actions'">
@@ -368,11 +324,6 @@ async function unpin(pin: PinnedSearch, position: number) {
   text-align: start;
 }
 
-.pin-list-compact {
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
 .pin-list > li {
   min-width: 0;
 }
@@ -390,6 +341,10 @@ async function unpin(pin: PinnedSearch, position: number) {
 
 .pin-card-compact {
   padding-block: 0.25rem;
+}
+
+.pin-card-compact.is-first-compact {
+  margin-top: var(--space-1);
 }
 
 .dragging .pin-card:not(.lifted) {
@@ -557,28 +512,22 @@ async function unpin(pin: PinnedSearch, position: number) {
   font-size: var(--type-meta);
 }
 
-.pins-more {
-  text-align: start;
-}
-
 .pins-more-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  width: 100%;
   padding: 0.55rem 0.9rem;
+  border: 0;
   border-radius: var(--radius-m);
   background: var(--fill-track);
   color: hsl(var(--text-muted));
+  font-family: inherit;
   font-size: var(--type-control-m);
   font-weight: 700;
   cursor: pointer;
-  list-style: none;
   user-select: none;
-}
-
-.pins-more-summary::-webkit-details-marker {
-  display: none;
 }
 
 .pins-more-summary:hover,
@@ -592,7 +541,7 @@ async function unpin(pin: PinnedSearch, position: number) {
   transition: transform var(--dur-snap) var(--ease-out-soft);
 }
 
-.pins-more[open] .pins-more-chevron {
+.pins-more-summary.is-open .pins-more-chevron {
   transform: rotate(180deg);
 }
 </style>
