@@ -9,7 +9,7 @@ import { isFeedEligible } from '@/modules/feedEligibility'
 import { usePinnedSearch } from '@/modules/pinnedSearch'
 import { useReorder } from '@/modules/reorder'
 import { announce, ariaKeys, useShortcuts } from '@/modules/shortcuts'
-import { postBoard, postLink, resolveBoard } from '@/modules/boards'
+import { boards, postBoard, postLink, resolveBoard } from '@/modules/boards'
 import { blurred, thumbnail, thumbnailFallback } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
 import { vPostPeek } from '@/modules/postPeekLink'
@@ -20,6 +20,8 @@ interface PreviewSlot {
   posts: Post[]
   state: 'loading' | 'ready' | 'failed'
 }
+
+const props = withDefaults(defineProps<{ active?: boolean; showAll?: boolean }>(), { active: true, showAll: false })
 
 const previewPinLimit = 4
 const previewCount = 12
@@ -34,7 +36,7 @@ const moreOpen = ref(false)
 const allPins = computed(() => pinsStore.list.value)
 const featuredPins = computed(() => allPins.value.slice(0, previewPinLimit))
 const overflowCount = computed(() => Math.max(0, allPins.value.length - previewPinLimit))
-const visiblePins = computed(() => moreOpen.value ? allPins.value : featuredPins.value)
+const visiblePins = computed(() => (props.showAll || moreOpen.value) ? allPins.value : featuredPins.value)
 
 function pinMeta(pin: PinnedSearch) {
   return [boardLabel(pin.board), ...searchParts(pin).details].filter(Boolean).join(' · ')
@@ -66,7 +68,8 @@ async function copyPinLink() {
 }
 
 async function loadPreviews(pin: PinnedSearch) {
-  const slot = previews[pin.id] ?? (previews[pin.id] = { posts: [], state: 'loading' })
+  if (!previews[pin.id]) previews[pin.id] = { posts: [], state: 'loading' }
+  const slot = previews[pin.id]
   if (slot.state === 'ready') return
   slot.state = 'loading'
   const board = resolveBoard(pin.board)
@@ -91,13 +94,17 @@ function ensureFeaturedPreviews() {
   }
 }
 
-// Reload when the panel opens so a search pinned from the gallery shows up right away.
-watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, onCleanup) => {
-  if (id === undefined) return
-  if (previous && previous[0] === id && !open) return
+// Reload whenever the pins view becomes active so newly pinned searches show up right away.
+watch([() => auth.user?.id, () => props.active], async ([id, active], _, onCleanup) => {
+  if (id === undefined || !active) return
   let current = true
   onCleanup(() => { current = false })
-  if (!allPins.value.length && !pinsStore.loaded.value) status.value = 'loading'
+  if (allPins.value.length || pinsStore.loaded.value) {
+    status.value = 'ready'
+    ensureFeaturedPreviews()
+  } else {
+    status.value = 'loading'
+  }
   try {
     await pinsStore.refresh(true)
     if (!current) return
@@ -108,8 +115,8 @@ watch([() => auth.user?.id, () => uiState.isOpen], async ([id, open], previous, 
   }
 }, { immediate: true })
 
-watch(featuredPins, () => {
-  if (status.value === 'ready') ensureFeaturedPreviews()
+watch([featuredPins, () => boards.value.length], () => {
+  if (props.active && status.value === 'ready') ensureFeaturedPreviews()
 })
 
 const pinReorder = useReorder((from, to) => {
@@ -151,7 +158,7 @@ async function unpin(pin: PinnedSearch, position: number) {
   <p v-if="status === 'loading'" class="loading-state" role="status"><Loader /> Loading pins…</p>
   <p v-else-if="status === 'failed'" class="pins-note" role="alert">Pins could not be loaded.</p>
   <p v-else-if="!allPins.length" class="pins-note">Pin a search and Tanaka will keep it here!</p>
-  <div v-else ref="pinRoot" class="pins-body">
+  <div v-else ref="pinRoot" class="pins-body" :class="{ 'pins-all': showAll }">
     <ul :ref="pinReorder.list" class="pin-list" :class="{ dragging: pinReorder.drag.value }">
       <li
         v-for="(pin, index) in visiblePins"
@@ -170,46 +177,47 @@ async function unpin(pin: PinnedSearch, position: number) {
             class="nav-link pin-header"
             :to="searchLink(pin)"
             :aria-keyshortcuts="ariaKeys('pins-unpin')"
-            @click="uiState.close"
             @contextmenu="openPinMenu($event, pin)"
           >
             <span class="pin-title">{{ searchLabel(pin) }}</span>
+          </RouterLink>
+          <div class="pin-subrow">
             <span class="pin-board">
               <span class="pin-board-text">{{ pinMeta(pin) }}</span>
               <span v-if="parseRatings(pin.rating)" class="pin-ratings" aria-hidden="true">
                 <Icon v-for="r in parseRatings(pin.rating)" :key="r" :name="`rating-${r}`" class="pin-rating" />
               </span>
             </span>
-          </RouterLink>
-          <div class="button-group pin-actions">
-            <button
-              v-if="isFeedEligible(pin)"
-              type="button"
-              class="button button-quiet button-s button-icon pin-feed-toggle"
-              :class="{ 'is-active': pin.inFeed !== false }"
-              :aria-pressed="pin.inFeed !== false"
-              :aria-label="pin.inFeed !== false ? `Remove ${searchLabel(pin)} from Feed` : `Include ${searchLabel(pin)} in Feed`"
-              :data-tip="pin.inFeed !== false ? 'In feed' : 'Not in feed'"
-              @click="pinsStore.toggleInFeed(pin)"
-            >
-              <Icon name="ui-layout" />
-            </button>
-            <button
-              type="button"
-              class="button button-quiet button-s button-icon pin-unpin"
-              :aria-label="`Unpin ${searchLabel(pin)}`"
-              data-tip="Unpin"
-              @click="unpin(pin, index)"
-            >
-              <Icon name="ui-close" />
-            </button>
-            <ReorderHandle
-              v-if="allPins.length > 1"
-              v-bind="visiblePins.length > 1 ? pinReorder.handle(index) : {}"
-              size="s"
-              :label="searchLabel(pin)"
-              @step="movePin(index, index + $event)"
-            />
+            <div class="button-group pin-actions">
+              <button
+                v-if="isFeedEligible(pin)"
+                type="button"
+                class="button button-quiet button-s button-icon pin-feed-toggle"
+                :class="{ 'is-active': pin.inFeed !== false }"
+                :aria-pressed="pin.inFeed !== false"
+                :aria-label="pin.inFeed !== false ? `Remove ${searchLabel(pin)} from Feed` : `Include ${searchLabel(pin)} in Feed`"
+                :data-tip="pin.inFeed !== false ? 'In feed' : 'Not in feed'"
+                @click="pinsStore.toggleInFeed(pin)"
+              >
+                <Icon name="ui-layout" />
+              </button>
+              <button
+                type="button"
+                class="button button-quiet button-s button-icon pin-unpin"
+                :aria-label="`Unpin ${searchLabel(pin)}`"
+                data-tip="Unpin"
+                @click="unpin(pin, index)"
+              >
+                <Icon name="ui-close" />
+              </button>
+              <ReorderHandle
+                v-if="allPins.length > 1"
+                v-bind="visiblePins.length > 1 ? pinReorder.handle(index) : {}"
+                size="s"
+                :label="searchLabel(pin)"
+                @step="movePin(index, index + $event)"
+              />
+            </div>
           </div>
         </div>
         <template v-if="index < previewPinLimit">
@@ -240,7 +248,7 @@ async function unpin(pin: PinnedSearch, position: number) {
     </ul>
 
     <button
-      v-if="overflowCount > 0"
+      v-if="!showAll && overflowCount > 0"
       type="button"
       class="pins-more-summary"
       :class="{ 'is-open': moreOpen }"
@@ -333,14 +341,14 @@ async function unpin(pin: PinnedSearch, position: number) {
   position: relative;
   min-width: 0;
   gap: var(--space-2);
-  padding-block: 0.35rem 0.9rem;
+  padding-block: 0.35rem 0.75rem;
   border-radius: var(--radius-m);
   background: var(--fill-track);
   color: hsl(var(--neutral-light));
 }
 
 .pin-card-compact {
-  padding-block: 0.25rem;
+  padding-block: 0.35rem 0.3rem;
 }
 
 .pin-card-compact.is-first-compact {
@@ -357,23 +365,21 @@ async function unpin(pin: PinnedSearch, position: number) {
 }
 
 .pin-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-inline: 0.4rem;
+  display: grid;
+  gap: 0.05rem;
+  margin-inline: 0.35rem;
   min-width: 0;
 }
 
 .pin-header {
-  flex: 1;
   min-width: 0;
-  display: grid;
-  /* Lines of one item: the leading spaces them, not a gap */
-  padding: 0.5rem 0.75rem;
+  display: block;
+  padding: 0.35rem 0.55rem 0.2rem;
   border-radius: var(--radius-s);
 }
 
 .pin-title {
+  display: block;
   overflow: hidden;
   font-size: var(--type-heading);
   font-weight: 700;
@@ -381,8 +387,18 @@ async function unpin(pin: PinnedSearch, position: number) {
   white-space: nowrap;
 }
 
+.pins-all .pin-title,
 .pin-card-compact .pin-title {
   font-size: var(--type-control-l);
+}
+
+.pin-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding-inline: 0.55rem 0.15rem;
+  min-width: 0;
 }
 
 .pin-board {
@@ -415,7 +431,6 @@ async function unpin(pin: PinnedSearch, position: number) {
 
 .pin-actions {
   flex: none;
-  margin-inline-end: 0.25rem;
 }
 
 .pin-feed-toggle {
@@ -441,12 +456,12 @@ async function unpin(pin: PinnedSearch, position: number) {
   display: flex;
   gap: var(--space-2);
   margin: 0;
-  padding: 0 1.25rem;
+  padding: 0 0.75rem;
   list-style: none;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  scroll-padding-inline: 1.25rem;
+  scroll-padding-inline: 0.75rem;
   scrollbar-width: none;
 }
 
@@ -468,11 +483,16 @@ async function unpin(pin: PinnedSearch, position: number) {
 .pin-strip img {
   display: block;
   flex: none;
-  width: 6.25rem;
-  height: 6.25rem;
+  width: 5.5rem;
+  height: 5.5rem;
   object-fit: cover;
   background: hsl(var(--surface));
   transition: transform var(--dur-snap), filter var(--dur-snap);
+}
+
+.pins-all .pin-strip img {
+  width: 4.25rem;
+  height: 4.25rem;
 }
 
 .pin-strip a:hover img {
@@ -483,8 +503,12 @@ async function unpin(pin: PinnedSearch, position: number) {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 6.25rem;
+  height: 5.5rem;
   color: hsl(var(--primary-light));
+}
+
+.pins-all .pin-loading {
+  height: 4.25rem;
 }
 
 /* Drawn larger so the blur's transparent edge falls outside the rounded crop. */

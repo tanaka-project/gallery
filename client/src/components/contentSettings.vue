@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { controls, hoverDelay, holdDelay } from '@/modules/controls'
-import { blurredRatings, hidePictureless, revealBlurred, startPage } from '@/modules/preferences'
+import { blurredRatings, hidePictureless, revealBlurred } from '@/modules/preferences'
 import {
   autoOpenClearMatch,
   hasSauceNAOKey,
@@ -103,10 +103,6 @@ async function deleteSauceNAOKey() {
       <SettingRow name="hide-pictureless" label="Hide posts without an image"
         help="Applies to gallery results. Favorites, albums and pools still show them.">
         <PreferenceChoice v-model="hidePictureless" label="Hide posts without an image" :options="[false, true]" />
-      </SettingRow>
-      <SettingRow v-if="auth.isLoggedIn" name="start-page" label="Start page"
-        help="Which gallery opens first on this device.">
-        <PreferenceChoice v-model="startPage" label="Start page" :options="(['posts', 'feed'] as const)" :labels="{ posts: 'Posts', feed: 'Feed' }" />
       </SettingRow>
     </PreferencePanel>
     <PreferencePanel title="Image search">

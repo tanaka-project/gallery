@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { Mode, useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
 import { loadActivity, searchLabel, searchLink, type SavedSearch } from '@/modules/activity'
-import { galleryHandoff } from '@/modules/galleryNavigation'
+import { galleryHandoff, lastGalleryMode } from '@/modules/galleryNavigation'
 import { dataSaver, privateSession } from '@/modules/browsing'
 import { revealBlurred } from '@/modules/preferences'
 import {
@@ -26,20 +26,21 @@ installShortcuts()
 let beforeSearch: HTMLElement | undefined
 function visibleField() {
   return [...document.querySelectorAll<HTMLInputElement>('input[aria-label="Add tag"], input[aria-label="Pool name"]')]
-    .find((field) => field.offsetParent !== null || field.getClientRects().length > 0)
+    .find((field) => !field.closest('[inert]') && (field.offsetParent !== null || field.getClientRects().length > 0))
 }
 async function focusSearch() {
   const active = document.activeElement
   beforeSearch = active instanceof HTMLElement && active !== document.body ? active : undefined
-  if (!mobile?.value && (route.name === 'posts' || route.name === 'pools')) {
+  if (!mobile?.value && (route.name === 'posts' || route.name === 'favorites' || route.name === 'album' || route.name === 'pools')) {
     uiState.close()
+    await nextTick()
   } else {
     uiState.mode = Mode.Search
     await nextTick()
     await new Promise((resolve) => setTimeout(resolve, 30))
   }
   const field = visibleField()
-  field?.focus({ preventScroll: Boolean(mobile?.value) })
+  field?.focus({ preventScroll: true })
   field?.select()
 }
 window.addEventListener('keydown', (event) => {
@@ -56,7 +57,7 @@ window.addEventListener('keydown', (event) => {
 // --- Go to ----------------------------------------------------------------
 
 const lastGallery = ref<string>()
-router.afterEach((to) => { if (to.name === 'posts') lastGallery.value = to.fullPath })
+router.afterEach((to) => { if (to.name === 'posts' || to.name === 'feed') lastGallery.value = to.fullPath })
 
 const pins = ref<SavedSearch[]>()
 async function loadPins() {
@@ -119,7 +120,7 @@ useShortcuts({
       form.requestSubmit()
     }
   },
-  'go-gallery': () => router.push(lastGallery.value ?? { name: 'posts' }),
+  'go-gallery': () => router.push(lastGallery.value ?? (auth.isLoggedIn && lastGalleryMode.value === 'feed' ? { name: 'feed' } : { name: 'posts' })),
   'go-pools': () => router.push({ name: 'pools' }),
   'go-recents': () => router.push({ name: 'recents' }),
   'go-favorites': () => router.push({ name: 'favorites' }),

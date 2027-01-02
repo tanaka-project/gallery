@@ -17,13 +17,17 @@
 .everywhere-notice { margin: 0.75rem; font-size: var(--type-meta); }
 @media (min-width: 1025px) {
   .gallery {
+    --dock-width: 19.5rem;
     display: grid;
-    grid-template-columns: minmax(16.5rem, 19.5rem) minmax(0, 1fr);
+    grid-template-columns: var(--dock-width) minmax(0, 1fr);
     column-gap: var(--space-5);
     padding-inline: var(--space-5);
     padding-block-start: var(--header-overhang);
     /* Matches the sticky panel's bottom gap, so an empty gallery fits the window */
     padding-block-end: 0.5rem;
+  }
+  .gallery-column-spacer {
+    min-width: 0;
   }
   .gallery-settings {
     position: sticky;

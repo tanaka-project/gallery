@@ -49,7 +49,7 @@ function dockAction() {
   else void returnToGallery(router, route)
 }
 
-watch(() => route.name, () => { if (uiState.isOpen) uiState.close() })
+watch(() => route.fullPath, () => { if (uiState.isOpen) uiState.close() })
 
 let peek = 0
 let layoutFrame = 0

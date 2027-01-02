@@ -1,7 +1,11 @@
 import { reduceMotion } from '@/modules/interfaceSettings'
+import { useLocalStorage } from '@vueuse/core'
 import { nextTick, ref, shallowRef } from 'vue'
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw, Router } from 'vue-router'
 import type { Post } from '@/modules/safebooru'
+
+/** Last gallery view visited on this device: board search ('posts') or merged pins ('feed'). */
+export const lastGalleryMode = useLocalStorage<'posts' | 'feed'>('tanaka-gallery-mode', 'posts')
 
 export const galleryHandoff = shallowRef<{
   post: Post; board: string; tileKey: string; returnTo: string; fromKeyboard: boolean; scrollTop: number

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { dataSaver, privateSession } from '@/modules/browsing'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore, Mode } from '@/stores/ui'
@@ -10,6 +10,7 @@ import { plainClick, returnToGallery } from '@/modules/galleryNavigation'
 import { appearanceWanted } from '@/modules/galleryLayout'
 import { reduceMotion } from '@/modules/interfaceSettings'
 import { animateKey, mountKey } from '@/modules/flyKey'
+import { springEnter, springLeave } from '@/modules/motion'
 import { offlineStatus, visibleAttention, visibleSyncState } from '@/modules/offlineStatus'
 import { syncHeadline } from '@/modules/syncText'
 
@@ -19,14 +20,79 @@ const route = useRoute()
 const router = useRouter()
 const { pending: signingOut, error: signOutError, signOut } = useSignOut()
 
-const hasSidebar = computed(() => route.name === 'posts' || route.name === 'favorites' || route.name === 'album' || route.name === 'pools')
+const mounted = ref(false)
+onMounted(() => { mounted.value = true })
+
+const hasSidebar = computed(() =>
+  route.name === 'posts' || route.name === 'feed' || route.name === 'favorites' || route.name === 'album' || route.name === 'pools'
+)
+const isSearchColumnRoute = computed(() =>
+  route.name === 'posts' || route.name === 'favorites' || route.name === 'album'
+)
+const defaultPanel = computed<Mode.Home | Mode.Search | null>(() =>
+  route.name === 'feed' ? Mode.Home : hasSidebar.value ? Mode.Search : null
+)
+const dockPanelOpen = computed(() =>
+  !uiState.immersive && (hasSidebar.value || uiState.mode === Mode.Home || uiState.mode === Mode.Search)
+)
+let lastDockSearch = defaultPanel.value !== Mode.Home
+const dockShowingSearch = computed(() => {
+  if (!dockPanelOpen.value) return lastDockSearch
+  const next = hasSidebar.value
+    ? (uiState.mode === Mode.Home || uiState.mode === Mode.Search
+        ? uiState.mode === Mode.Search
+        : defaultPanel.value === Mode.Search)
+    : uiState.activePanelMode === Mode.Search
+  lastDockSearch = next
+  return next
+})
+
+// Spring enter/leave applies only to the floating popout on non-sidebar pages;
+// docking and undocking across routes switches immediately with the page.
+let panelWasDocked = hasSidebar.value
+watch(hasSidebar, (_, before) => {
+  panelWasDocked = Boolean(before)
+}, { flush: 'sync' })
+
+function enterDockPanel(el: Element, done: () => void) {
+  if (hasSidebar.value) {
+    done()
+    return
+  }
+  springEnter(el, done)
+}
+
+function leaveDockPanel(el: Element, done: () => void) {
+  if (panelWasDocked || hasSidebar.value) {
+    panelWasDocked = false
+    done()
+    return
+  }
+  springLeave(el, done)
+}
 
 const keyIcon = ref<SVGSVGElement>()
 
+function focusDockedSearch() {
+  void nextTick(() => {
+    const field = document.querySelector<HTMLElement>('#gallery-settings input[aria-label="Add tag"], #gallery-settings .pool-search input')
+    if (field && !field.closest('[inert]')) field.focus({ preventScroll: true })
+  })
+}
+
 function toggleUi(mode: Mode) {
-  if (mode === Mode.Search && hasSidebar.value) {
-    uiState.close()
-    document.querySelector<HTMLElement>('#gallery-settings input[aria-label="Add tag"], .pool-search input')?.focus()
+  if (hasSidebar.value && (mode === Mode.Home || mode === Mode.Search)) {
+    if (mode === defaultPanel.value) {
+      uiState.close()
+      if (mode === Mode.Search) focusDockedSearch()
+      return
+    }
+    if (uiState.mode === mode) {
+      uiState.close()
+    } else {
+      uiState.mode = mode
+      if (mode === Mode.Search) focusDockedSearch()
+    }
     return
   }
   if (mode != uiState.mode) {
@@ -39,10 +105,15 @@ function toggleUi(mode: Mode) {
   }
 }
 
-// Popouts behave like menus: navigation, Escape and clicks elsewhere dismiss them.
-// The gallery always shows its search column, so search reads as active there
-// unless the pins popout covers it. Elsewhere it is active only while open.
-const searchVisible = computed(() => hasSidebar.value ? uiState.mode !== Mode.Home : uiState.mode === Mode.Search)
+// On sidebar pages the docked column always shows either Pins or Search, so one
+// of the two pill buttons reads as active. Elsewhere they open the floating panel.
+const activeDockedPanel = computed<Mode.Home | Mode.Search | null>(() => {
+  if (!hasSidebar.value) return null
+  if (uiState.mode === Mode.Home || uiState.mode === Mode.Search) return uiState.mode
+  return defaultPanel.value
+})
+const pinsVisible = computed(() => hasSidebar.value ? activeDockedPanel.value === Mode.Home : uiState.mode === Mode.Home)
+const searchVisible = computed(() => hasSidebar.value ? activeDockedPanel.value === Mode.Search : uiState.mode === Mode.Search)
 
 const onPost = computed(() => route.name === 'post')
 const showOptions = computed(() => appearanceWanted.value && !onPost.value)
@@ -66,7 +137,7 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
 })
 useEventListener(document, 'pointerdown', (event: PointerEvent) => {
   if (!uiState.isOpen || !(event.target instanceof Element)) return
-  if (!event.target.closest('.modal, .tanaka-mode-toggles, .account-chip, .sync-indicator')) uiState.close()
+  if (!event.target.closest('.modal, .dock-popout, #gallery-settings, .tanaka-mode-toggles, .account-chip, .sync-indicator')) uiState.close()
 })
 </script>
 
@@ -83,7 +154,8 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
           class="button button-quiet button-icon"
           aria-label="Pinned searches"
           data-tip="Pinned searches"
-          :aria-expanded="uiState.mode == Mode.Home"
+          :aria-expanded="hasSidebar ? undefined : pinsVisible"
+          :aria-pressed="hasSidebar ? pinsVisible : undefined"
           @click="toggleUi(Mode.Home)"
         >
           <Icon name="mode-pin" />
@@ -91,7 +163,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
         <button
           type="button"
           class="button button-quiet button-icon"
-          :aria-expanded="hasSidebar ? undefined : uiState.mode == Mode.Search"
+          :aria-expanded="hasSidebar ? undefined : searchVisible"
           :aria-pressed="hasSidebar ? searchVisible : undefined"
           aria-label="Open search"
           data-tip="Search" data-shortcut="search"
@@ -145,31 +217,30 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
       </button>
     </div>
 
-    <Modal :active="uiState.mode == Mode.Home" :dock="[0, 0]">
-      <section class="pins-popout" aria-label="Pinned searches">
-        <div class="pins-popout-head">
-          <h2 class="popout-title">Pins</h2>
-          <RouterLink
-            v-if="authStore.isLoggedIn"
-            class="button button-m button-quiet"
-            data-tip="Feed"
-            data-shortcut="go-feed"
-            :to="{ name: 'feed' }"
-            @click="uiState.close"
-          >
-            Feed <Icon name="ui-layout" />
-          </RouterLink>
-        </div>
-        <Pins v-if="authStore.isLoggedIn" />
-        <div v-else class="pins-signin">
-          <p class="page-subtitle">Sign in to pin searches.</p>
-          <RouterLink class="button button-primary" data-tip="Sign in" data-shortcut="go-account" :to="{ name: 'signin', query: { redirect: route.fullPath } }">Sign in</RouterLink>
-        </div>
-      </section>
-    </Modal>
-    <Modal v-if="!hasSidebar" :active="uiState.mode == Mode.Search" :dock="[0, 0]">
-      <UiPanelSearch />
-    </Modal>
+    <Teleport v-if="mounted" to=".modal-mount">
+      <Transition :css="false" @enter="enterDockPanel" @leave="leaveDockPanel">
+        <aside
+          v-show="dockPanelOpen"
+          id="gallery-settings"
+          class="dock-popout glass-rim"
+          :class="{ 'is-docked': hasSidebar }"
+          :aria-label="dockShowingSearch ? 'Search' : 'Pinned searches'"
+        >
+          <div class="dock-popout-track" :class="{ 'is-search': dockShowingSearch }">
+            <div class="dock-popout-pane" :inert="!dockPanelOpen || dockShowingSearch">
+              <PinsPanel :active="dockPanelOpen && !dockShowingSearch" :docked-feed="route.name === 'feed'" show-all />
+            </div>
+            <div class="dock-popout-pane" :inert="!dockPanelOpen || !dockShowingSearch">
+              <div v-if="route.name === 'pools'" class="pool-column">
+                <PoolSearch @search="uiState.close" />
+                <GalleryAppearance pool-previews />
+              </div>
+              <SearchPanel v-else :column="isSearchColumnRoute" @search="uiState.close" />
+            </div>
+          </div>
+        </aside>
+      </Transition>
+    </Teleport>
     <Modal :active="uiState.mode == Mode.Account" :dock="[100, 0]" width="21rem">
       <section class="account-popout" aria-label="Profile">
         <div v-if="authStore.isLoggedIn" class="account-identity">
@@ -402,28 +473,84 @@ html.reduce-motion .account-sync-inner {
   .trigger.account-chip.has-sync { padding-inline-end: 0.7rem; }
 }
 
-.pins-popout-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: 0 0 1rem;
+/* Single unified left panel: floats with shadow on non-sidebar pages and
+   docks in place with zero shadow on gallery/sidebar pages. */
+.dock-popout {
+  position: absolute;
+  inset-inline-start: var(--space-5);
+  inset-block-start: var(--header-overhang);
+  box-sizing: border-box;
+  width: min(var(--dock-width, 19.5rem), calc(100vw - 2 * var(--space-5)));
+  height: calc(100dvh - var(--header-bottom) - var(--header-overhang) - 0.5rem);
+  border-radius: var(--radius-m);
+  background: var(--fill-glass);
+  -webkit-backdrop-filter: var(--popout-filter);
+  backdrop-filter: var(--popout-filter);
+  box-shadow: var(--popout-shadow);
+  transition: box-shadow var(--dur-glide) var(--ease-out-soft);
+  overflow: clip;
+  pointer-events: all;
+  transform-origin: 0% 0%;
 }
 
-.pins-popout-head .popout-title {
-  margin: 0;
+.dock-popout.is-docked {
+  box-shadow: none;
+}
+
+.dock-popout-track {
+  display: flex;
+  width: 200%;
+  height: 100%;
+  transform: translateX(0);
+  transition: transform var(--dur-glide) var(--ease-out-soft);
+}
+
+.dock-popout-track.is-search {
+  transform: translateX(-50%);
+}
+
+html.reduce-motion .dock-popout,
+html.reduce-motion .dock-popout-track {
+  transition: none;
+}
+
+.dock-popout-pane {
+  box-sizing: border-box;
+  flex: 0 0 50%;
+  width: 50%;
+  height: 100%;
+  min-width: 0;
+  padding: 1.25rem;
+  overflow: hidden;
+}
+
+.dock-popout-pane :deep(.sp-column),
+.dock-popout-pane :deep(.sp-box) {
+  position: static;
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.pool-column {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  height: 100%;
+  overflow-y: auto;
+  color: hsl(var(--neutral-light));
+}
+
+.pool-column :deep(.search-title) {
+  justify-self: start;
+  font-size: var(--type-title);
 }
 
 .popout-title {
   margin: 0 0 1rem;
   font-size: var(--type-title);
   font-weight: 800;
-}
-
-.pins-signin {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-4);
 }
 
 .account-popout {

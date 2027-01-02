@@ -396,9 +396,7 @@ useAppearanceControl(() => Boolean(album.value))
   <!-- As the gallery: the search panel, named after the album, in a column
        on the desktop; on the phone the pill opens it. -->
   <article :class="[mobile ? 'page page-wide' : 'gallery', { editing }]">
-    <aside v-if="!mobile" id="gallery-settings" class="gallery-column" aria-label="Search">
-      <SearchPanel column />
-    </aside>
+    <div v-if="!mobile" class="gallery-column-spacer" aria-hidden="true" />
     <div :class="{ 'gallery-results': !mobile, 'album-results': !mobile }">
     <header class="page-header">
       <BackButton :to="{ name: 'albums' }" label="Albums" />

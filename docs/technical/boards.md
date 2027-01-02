@@ -285,8 +285,8 @@ search disables cursor pagination and position restoration. See
 
 ## Pin Feed
 
-`/feed` (opened from the **Feed** link in the Pins header) merges the signed-in
-user's chronological pinned searches into one full-width newest-first gallery
+`/feed` (opened from the **Feed** link in the Pins header or `g 0`) merges the
+signed-in user's chronological pinned searches into one newest-first gallery
 (`modules/feed.ts`). Non-chronological pins (`order:score`, `order:favcount`,
 `order:random`, `order:id`, `ordfav:`, etc.) are excluded automatically
 (`isFeedEligible`). `pinned_searches` stores `in_feed` (default true for
@@ -299,13 +299,18 @@ numbered pages) through the per-board gate. `createFeedSession` performs a
 chronological k-way merge using a watermark across non-exhausted buffers so a
 low-volume query never surfaces old posts ahead of a high-volume one,
 deduplicates by MD5 (falling back to `board:id`), intersects each pin's ratings
-with the header's rating strip, and surfaces partial failures without dropping
-working queries.
+with the rating strip (docked at the foot of the Pins column on desktop, in the
+page header on mobile), and surfaces partial failures without dropping working
+queries.
 
 In `pins.vue`, only the top four pins fetch and render preview strips; overflow
 pins sit in a collapsible *More pins* section so mobile Home keeps About and
-Help reachable. Search & filters offers a device-local **Start page** choice
-(`Posts` or `Feed`) that redirects a fresh visit to `/` while signed in.
+Help reachable. On desktop, `GalleryColumn` docks Pins on `/feed` and Search on
+`/`, `/favorites`, `/albums/:id` and `/pools`, sliding between the two panes in
+place when toggled from the header pill; non-sidebar pages float the same
+two-pane panel at the same width and offset. **Gallery** in navigation covers
+both `/` and `/feed` and remembers the last visited mode in
+`tanaka-gallery-mode` (also used on a fresh visit to bare `/` while signed in).
 
 ## Favorites and album search
 

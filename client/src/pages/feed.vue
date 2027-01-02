@@ -147,14 +147,18 @@ useAppearanceControl()
 </script>
 
 <template>
-  <section class="page page-wide feed-page">
-    <header class="page-header feed-header">
+  <section :class="mobile ? 'page page-wide feed-page' : 'gallery'">
+    <header v-if="mobile" class="page-header feed-header">
       <h1 class="page-title grad-type">Feed</h1>
       <div v-if="activePins.length" class="feed-controls">
         <button v-if="hasRatingFilter" type="button" class="button button-quiet button-s" @click="resetRatings">Reset</button>
         <RatingStrip v-model="activeRatings" kind="include" hide-caption class="feed-ratings" />
       </div>
     </header>
+    <template v-else>
+      <h1 class="visually-hidden">Feed</h1>
+      <div class="gallery-column-spacer" aria-hidden="true" />
+    </template>
 
     <div class="gallery-results">
       <p v-if="failures.length && entries.length" class="notice everywhere-notice" role="status">
@@ -198,7 +202,7 @@ useAppearanceControl()
         <p>Pin a search in the gallery or turn on a pin in Pins to see new posts here.</p>
         <div class="empty-actions">
           <RouterLink class="button button-primary" :to="{ name: 'posts' }">Browse posts</RouterLink>
-          <button type="button" class="button button-tonal" @click="uiState.mode = Mode.Home">Open Pins</button>
+          <button v-if="mobile" type="button" class="button button-tonal" @click="uiState.mode = Mode.Home">Open Pins</button>
         </div>
       </div>
       <div v-else-if="!entries.length" class="gallery-feedback empty-state" role="status">

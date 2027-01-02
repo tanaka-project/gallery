@@ -43,7 +43,7 @@ function showSignin() {
             Feed <Icon name="ui-layout" />
           </RouterLink>
         </div>
-        <Pins />
+        <Pins :active="uiState.mode === Mode.Home" />
       </section>
       <section v-else ref="signin" class="signin" tabindex="-1" aria-label="Sign in">
         <Auth embedded @done="uiState.close" />

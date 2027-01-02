@@ -1122,12 +1122,12 @@ watch(() => draftKey(current.value), () => {
   else runLive()
 })
 
-// Recents' "Edit search" fills the panel the header or the sheet shows.
+// Recents' and Pins' "Edit search" fills the active search panel.
 watch(() => uiState.searchDraft, (draft) => {
-  if (props.preview || !draft || props.column) return
+  if (props.preview || !draft) return
   uiState.searchDraft = null
   populate(boardDraft({ ...draft }))
-  void nextTick(() => field.value?.focus())
+  void nextTick(() => field.value?.focus({ preventScroll: true }))
 }, { immediate: true })
 
 defineExpose({ focus: () => { field.value?.focus(); settle() } })

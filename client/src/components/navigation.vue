@@ -4,9 +4,10 @@ import { ignite } from '@/modules/ignite'
 import { flipAlbum } from '@/modules/flipAlbum'
 import { shufflePool } from '@/modules/shufflePool'
 import { turnHem } from '@/modules/turnHem'
-import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type RouteRecordNormalized } from 'vue-router'
+import { isNavigationFailure, NavigationFailureType, useRoute, useRouter, type RouteLocationRaw, type RouteRecordNormalized } from 'vue-router'
 import RecentsLabel from '@/components/recentsLabel.vue'
 import { recentsWrites, recording } from '@/modules/activity'
+import { lastGalleryMode } from '@/modules/galleryNavigation'
 import { inject, computed, ref, watch } from 'vue'
 import { Mode, useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
@@ -41,10 +42,17 @@ watch(() => currentRoute.name, name => {
   if (name !== 'recents') waitingForReading = false
 })
 
-// On the posts page, the Posts link runs the search again from its newest
-// results. The grid's saved page is dropped from the query; without one the
-// navigation is a duplicate, and the search is re-run directly.
+// On the posts or feed page, the Gallery link refreshes from the newest
+// results. On other pages, Gallery returns to whichever mode was used last.
 const onPosts = computed(() => currentRoute.name === 'posts')
+const onFeed = computed(() => currentRoute.name === 'feed')
+
+function routeTarget(route: RouteRecordNormalized): RouteLocationRaw {
+  if (route.name === 'posts' && authStore.isLoggedIn && (onFeed.value || (!onPosts.value && lastGalleryMode.value === 'feed'))) {
+    return { name: 'feed' }
+  }
+  return route.path
+}
 
 async function newestPosts() {
   const query = { ...currentRoute.query }
@@ -66,6 +74,12 @@ function activate(event: MouseEvent, route: RouteRecordNormalized) {
     void newestPosts()
     return
   }
+  if (route.name === 'posts' && onFeed.value && plain) {
+    event.preventDefault()
+    window.scrollTo(0, 0)
+    uiState.retryPosts()
+    return
+  }
   if (isMobile?.value || reduceMotion() || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   if (route.name === 'recents') {
     const reading = currentRoute.name === 'recents' && uiState.recentsReading
@@ -82,7 +96,7 @@ const grid = ref<HTMLElement>()
 watch(() => uiState.mode, (mode, _, onCleanup) => {
   if (mode !== Mode.Home || !isMobile?.value || reduceMotion()) return
   const timer = setTimeout(() => {
-    const link = grid.value?.querySelector<HTMLElement>('.stack .router-link-active')
+    const link = grid.value?.querySelector<HTMLElement>('.stack .router-link-active, .stack .is-active')
     if (link?.isConnected && !reduceMotion()) playIcon(link)
   }, 320)
   onCleanup(() => clearTimeout(timer))
@@ -137,7 +151,7 @@ const navigableRoutes = computed(() =>
 <template>
   <nav ref="grid">
     <ul
-      v-thumb:sun="'.navigation-item:has(> .router-link-active)'"
+      v-thumb:sun="'.navigation-item:has(> .router-link-active, > .is-active)'"
       class="navigation-list"
       :class="{ linear: !isMobile, stack: isMobile }"
       data-spotlight
@@ -149,9 +163,10 @@ const navigableRoutes = computed(() =>
       >
         <router-link
           class="nav-link"
-          :data-tip="route.name === 'recents' ? recentsTip : route.name === 'posts' && onPosts ? 'Newest posts' : route.meta.title"
+          :class="{ 'is-active': route.name === 'posts' && onFeed }"
+          :data-tip="route.name === 'recents' ? recentsTip : route.name === 'posts' && onPosts ? 'Newest posts' : route.name === 'posts' && onFeed ? 'Refresh feed' : route.meta.title"
           :data-shortcut="route.name === 'posts' ? 'go-gallery' : 'go-' + String(route.name)"
-          :to="route.path"
+          :to="routeTarget(route)"
           @click="activate($event, route)"
           :aria-label="route.name === 'recents' ? recentsTip : undefined"
         >

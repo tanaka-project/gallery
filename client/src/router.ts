@@ -6,7 +6,7 @@ import { routes } from 'vue-router/auto-routes'
 import { boardSearch, hasLegacyFilters } from '@/modules/searchQuery'
 import { resolveScrollPosition } from '@/modules/scrollBehavior'
 import { devMode, isKitchenPath } from '@/modules/devMode'
-import { startPage } from '@/modules/preferences'
+import { lastGalleryMode } from '@/modules/galleryNavigation'
 import { watch } from 'vue'
 
 // Post links used to be /posts/123?board=danbooru, with Safebooru as default.
@@ -43,6 +43,8 @@ router.afterEach((to) => {
   const routeTitle = to.meta.title
   const appName = import.meta.env.DEV ? '[DEV] Tanaka' : 'Tanaka'
   document.title = routeTitle ? `${routeTitle} – ${appName}` : appName
+  if (to.name === 'feed') lastGalleryMode.value = 'feed'
+  else if (to.name === 'posts') lastGalleryMode.value = 'posts'
 })
 
 // Gallery links used to name sort, width and height apart; they are metatags
@@ -79,8 +81,8 @@ router.beforeEach(async (to, from) => {
     openSignIn(signInRedirect(to.query.redirect))
     return false
   }
-  // On a fresh open of the bare root URL, honor the Feed start page for signed-in users.
-  if (from.matched.length === 0 && to.path === '/' && !Object.keys(to.query).length && startPage.value === 'feed') {
+  // On a fresh open of the bare root URL, return signed-in users to Feed when that was their last gallery mode.
+  if (from.matched.length === 0 && to.path === '/' && !Object.keys(to.query).length && lastGalleryMode.value === 'feed') {
     await authStore.ensureSession()
     if (authStore.isLoggedIn) return { name: 'feed', replace: true }
   }

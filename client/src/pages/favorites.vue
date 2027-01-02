@@ -160,9 +160,7 @@ useAppearanceControl()
     </header>
     <template v-else>
       <h1 class="visually-hidden">Favorites</h1>
-      <aside id="gallery-settings" class="gallery-column" aria-label="Search">
-        <SearchPanel column />
-      </aside>
+      <div class="gallery-column-spacer" aria-hidden="true" />
     </template>
     <div class="gallery-results favorites-results">
       <UntaggedNotice v-if="(untagged > 0 || (tagIndex.running && tagIndex.favorites > 0)) && !onDevice && items" :count="untagged" kind="favorite" :filtered="filtered" />

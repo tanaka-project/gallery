@@ -20,9 +20,6 @@ export const blurredRatings = useLocalStorage<SearchRating[]>('tanaka-blurred-ra
 /** Omit hidden, removed and other pictureless posts from main gallery results. */
 export const hidePictureless = useLocalStorage('tanaka-hide-pictureless', true)
 
-/** Which gallery opens on a fresh visit while signed in. */
-export const startPage = useLocalStorage<'posts' | 'feed'>('tanaka-start-page', 'posts')
-
 /**
  * `b` shows the blurred ratings until pressed again, like Danbooru's
  * blacklist toggle. It leaves the saved blur choice alone.

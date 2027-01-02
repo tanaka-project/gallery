@@ -31,7 +31,7 @@ import { clearGalleryPosition, readGalleryPosition, useGalleryLayout, writeGalle
 import { boardSearch, rememberRatings, searchOrder } from '@/modules/searchQuery'
 import { useAuthStore } from '@/stores/auth'
 import { settingsLink } from '@/modules/settingsNavigation'
-import { useUiStore } from '@/stores/ui'
+import { Mode, useUiStore } from '@/stores/ui'
 import { isMobileKey } from '@/types/symbols'
 
 defineOptions({ name: 'PostsGallery' })
@@ -591,10 +591,8 @@ onDeactivated(sealSearch)
 <template>
   <section class="gallery">
     <h1 class="visually-hidden">{{ boardName }} gallery</h1>
-    <!-- The search panel runs the grid's height; its layers stick inside. -->
-    <aside v-if="!mobile" id="gallery-settings" class="gallery-column" aria-label="Search">
-      <SearchPanel column />
-    </aside>
+    <!-- Reserves the left column for the unified docked panel in TheHeader. -->
+    <div v-if="!mobile" class="gallery-column-spacer" aria-hidden="true" />
     <div class="gallery-results" :class="{ 'chapter-grid': chapterGrid && (scrubber || showBookmarks),
       'chapter-bookmarks': chapterGrid && showBookmarks }">
       <p v-if="everywhere && everywhereFailures.length && entries.length" class="notice everywhere-notice" role="status">
@@ -623,7 +621,7 @@ onDeactivated(sealSearch)
       >
         <template v-if="mountChapters && !isImageSearch" #markers="grid">
           <Chapters v-bind="grid" :key="signature" :query="signature" :terms="tags" :board="board?.key ?? ''"
-            :restore-mark="seekArchive" :order="searchOrder(tags)" :hidden="uiState.isOpen"
+            :restore-mark="seekArchive" :order="searchOrder(tags)" :hidden="mobile ? uiState.isOpen : uiState.mode === Mode.Account"
             :bounds="archiveRange"
             :seek="cursorMode && online ? seekArchive : undefined" :complete="ended && !canLoadEarlier" :busy="seeking" />
         </template>
