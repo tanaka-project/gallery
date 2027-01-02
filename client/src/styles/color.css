@@ -11,14 +11,14 @@
   --danger: 1deg 78% 66%;
   --accent: 359deg 44% 38%;
   --neutral-light: 34deg 16% 96%;
-  --compl: 223deg 31% 44%;
-  --compl-dark: 224deg 30% 29%;
+  --compl: 223deg 28% 36%;
+  --compl-dark: 224deg 27% 22%;
   --compl-background: 224deg 27% 14%;
   --primary-gradient: linear-gradient(to bottom, hsl(var(--primary-light)), hsl(var(--primary-dark)));
 
   /* Surfaces and text, derived from the palette above */
   --surface: var(--compl-dark);
-  --surface-raised: 224deg 27% 35%;
+  --surface-raised: 224deg 25% 27%;
   --surface-sunken: 225deg 28% 10%;
   --wine: 348deg 32% 23%;
   --text-muted: 224deg 18% 74%;
@@ -44,7 +44,7 @@
   --layer-press: hsl(var(--neutral-light) / 14%);
   --fill-tonal: hsl(var(--neutral-light) / 9%);
   --fill-track: hsl(var(--surface-sunken) / 55%);
-  --fill-glass: hsl(var(--compl-background) / 72%);
+  --fill-glass: hsl(var(--surface) / 78%);
   --fill-tint: hsl(var(--primary-dark) / 20%);
   --ink-tint: hsl(var(--link));
   /* The light on a glass edge: the glass hue (compl-background), lighter
