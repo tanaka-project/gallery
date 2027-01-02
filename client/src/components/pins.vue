@@ -47,7 +47,6 @@ function pinMeta(pin: PinnedSearch) {
 const pinMenu = ref<InstanceType<typeof ContextMenu>>()
 const menuPin = ref<PinnedSearch>()
 const menuPinIndex = computed(() => (menuPin.value ? allPins.value.findIndex((item) => item.id === menuPin.value?.id) : -1))
-const menuPinHref = computed(() => (menuPin.value ? router.resolve(searchLink(menuPin.value)).href : ''))
 
 function openPinMenu(event: MouseEvent, pin: PinnedSearch) {
   if (!pinMenu.value?.open(event)) return
@@ -210,11 +209,11 @@ async function unpin(pin: PinnedSearch, position: number) {
                 class="list-row pop-menu-item"
                 role="menuitem"
               >
-                <Icon name="ui-external-link" class="ctx-glyph" />
+                <Icon name="ui-external-link" />
                 Open in new tab
               </a>
               <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="editPinnedSearch(pin)">
-                <Icon name="ui-pencil" class="ctx-glyph" />
+                <Icon name="ui-pencil" />
                 Edit search
               </button>
               <button
@@ -225,15 +224,15 @@ async function unpin(pin: PinnedSearch, position: number) {
                 tabindex="-1"
                 @click="movePin(index, 0)"
               >
-                <Icon name="ui-arrow-up-down" class="ctx-glyph" />
+                <Icon name="ui-arrow-up-down" />
                 Move to top
               </button>
               <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="copyPinLink(pin)">
-                <Icon name="ui-link" class="ctx-glyph" />
+                <Icon name="ui-link" />
                 Copy link
               </button>
               <button type="button" class="list-row pop-menu-item danger" role="menuitem" tabindex="-1" @click="unpin(pin, index)">
-                <Icon name="ui-pin" class="ctx-glyph" />
+                <Icon name="ui-pin" />
                 Unpin
               </button>
             </PopMenu>
@@ -312,7 +311,7 @@ async function unpin(pin: PinnedSearch, position: number) {
     <template v-if="menuPin">
       <p class="pop-menu-label list-meta" aria-hidden="true">{{ searchLabel(menuPin) }}</p>
       <a
-        :href="menuPinHref"
+        :href="pinHref(menuPin)"
         target="_blank"
         rel="noopener noreferrer"
         class="list-row pop-menu-item"
@@ -336,7 +335,7 @@ async function unpin(pin: PinnedSearch, position: number) {
         {{ menuPin.inFeed !== false ? 'Remove from Feed' : 'Include in Feed' }}
       </button>
       <button
-        v-if="menuPinIndex >= previewPinLimit"
+        v-if="menuPinIndex > 0"
         type="button"
         class="list-row pop-menu-item"
         role="menuitem"

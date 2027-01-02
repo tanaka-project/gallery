@@ -8,12 +8,6 @@
   color: hsl(var(--neutral-light));
 }
 .gallery-results { position: relative; overflow-anchor: none; }
-/* The search panel's column, beside the gallery's and Favorites' grids. */
-.gallery-column {
-  --panel-top: calc(var(--header-bottom) + var(--header-overhang));
-  --panel-gap: 0.5rem;
-  --panel-full: calc(100dvh - var(--panel-top) - var(--panel-gap));
-}
 .everywhere-notice { margin: 0.75rem; font-size: var(--type-meta); }
 @media (min-width: 1025px) {
   .gallery {

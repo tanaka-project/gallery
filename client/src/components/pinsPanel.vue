@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
-import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { feedQueryFor, feedRatingsFromQuery } from '@/modules/feed'
+import { syncScrollFade, useScrollFade } from '@/modules/scrollFade'
 import { ratingOptions, type SearchRating } from '@/modules/searchQuery'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -49,40 +49,10 @@ function resetRatings() {
 
 const scrollBox = ref<HTMLElement>()
 const scrollInner = ref<HTMLElement>()
-
-function syncScrollFade(el: HTMLElement | undefined) {
-  if (!el) return
-  const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  const size = parseFloat(getComputedStyle(el).getPropertyValue('--fade-size')) * rootSize || 0
-  const max = el.scrollHeight - el.clientHeight
-  if (max <= 1 || size <= 0) {
-    el.style.setProperty('--fade-start', '0px')
-    el.style.setProperty('--fade-end', '0px')
-    return
-  }
-  const top = Math.max(0, Math.min(max, el.scrollTop))
-  const start = top <= 1 ? 0 : Math.min(size, top)
-  const remaining = max - top
-  const end = remaining <= 1 ? 0 : Math.min(size, remaining)
-  el.style.setProperty('--fade-start', `${start}px`)
-  el.style.setProperty('--fade-end', `${end}px`)
-}
-
-let fadeFrame = 0
-function scheduleFade() {
-  if (fadeFrame) return
-  fadeFrame = requestAnimationFrame(() => {
-    fadeFrame = 0
-    syncScrollFade(scrollBox.value)
-  })
-}
-
-useEventListener(scrollBox, 'scroll', scheduleFade, { passive: true })
-useResizeObserver(scrollBox, scheduleFade)
-useResizeObserver(scrollInner, scheduleFade)
-watch([scrollBox, () => props.active], () => {
+useScrollFade(scrollBox, scrollInner)
+watch(() => props.active, () => {
   void nextTick(() => syncScrollFade(scrollBox.value))
-}, { immediate: true })
+})
 </script>
 
 <template>
