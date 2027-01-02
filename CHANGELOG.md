@@ -2,6 +2,27 @@
 
 All notable changes to Tanaka are documented here.
 
+## [0.11.0] - 2027-01-02
+
+> A Feed full of pins?! Tanaka is hungry, but not THAT hungry!
+
+### Added
+- Feed brings your pinned searches together in one gallery, newest posts first, without duplicates.
+- Open Feed from Pins or press G then 0 when signed in.
+- Choose which pins to include in Feed, or filter the whole Feed by rating.
+- Only searches sorted by newest first are included by default.
+
+### Improved
+- Drag your pins to rearrange them, with thumbnail previews for the first four.
+- Pins show their saved ratings and filters.
+- Pin the same search again with different ratings to update the existing pin.
+- On desktop, switch between Pins and Search in the same side panel.
+- Gallery remembers whether you last browsed Posts or Feed.
+
+### Changed
+- The main gallery hides posts without an image by default, with an option to show them in Search & filters.
+- Favorites, albums and pools still show posts without an image.
+
 ## [0.10.2] - 2027-01-01
 
 > Tanaka caught a thumbnail trying to escape through the edge of the screen!
