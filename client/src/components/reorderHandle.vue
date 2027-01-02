@@ -12,5 +12,15 @@ defineEmits<{ step: [direction: number] }>()
 </template>
 
 <style scoped>
-.grip { touch-action: none; }
+.grip {
+  touch-action: none;
+  color: hsl(var(--text-muted));
+  opacity: 0.65;
+}
+
+.grip:hover,
+.grip:focus-visible {
+  color: hsl(var(--neutral-light));
+  opacity: 1;
+}
 </style>

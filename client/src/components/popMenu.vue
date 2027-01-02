@@ -229,9 +229,11 @@ defineExpose({ close })
   font: inherit;
   font-weight: 700;
   text-align: start;
+  text-decoration: none;
   /* iOS paints button text in its system blue unless told otherwise. */
   color: inherit;
 }
+a.pop-menu-item { cursor: pointer; }
 .pop-menu-item .icon { width: 1.25em; height: 1.25em; flex: none; }
 .pop-menu-item small { margin-inline-start: auto; color: hsl(var(--text-muted)); font-size: var(--type-meta); font-weight: 600; }
 /* The checked item is marked with the sun, as the current place is. */

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { mediaReferrer } from '@/modules/preferences'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, inject, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { Mode, useUiStore } from '@/stores/ui'
@@ -14,6 +14,7 @@ import { blurred, thumbnail, thumbnailFallback } from '@/modules/preferences'
 import type { Post } from '@/modules/safebooru'
 import { vPostPeek } from '@/modules/postPeekLink'
 import { parseRatings, parseTagQuery, searchFilters } from '@/modules/searchQuery'
+import { isMobileKey } from '@/types/symbols'
 import ContextMenu from '@/components/contextMenu.vue'
 
 interface PreviewSlot {
@@ -28,6 +29,7 @@ const previewCount = 12
 const router = useRouter()
 const auth = useAuthStore()
 const uiState = useUiStore()
+const mobile = inject(isMobileKey)
 const pinsStore = usePinnedSearch()
 const previews = reactive<Record<number, PreviewSlot>>({})
 const status = ref<'loading' | 'ready' | 'failed'>('loading')
@@ -57,10 +59,14 @@ function editPinnedSearch(pin: PinnedSearch) {
   uiState.mode = Mode.Search
 }
 
-async function copyPinLink() {
-  if (!menuPinHref.value) return
+function pinHref(pin: PinnedSearch) {
+  return router.resolve(searchLink(pin)).href
+}
+
+async function copyPinLink(pin = menuPin.value) {
+  if (!pin) return
   try {
-    await navigator.clipboard.writeText(new URL(menuPinHref.value, location.origin).href)
+    await navigator.clipboard.writeText(new URL(pinHref(pin), location.origin).href)
     announce('Link copied')
   } catch {
     announce('Could not copy to clipboard.')
@@ -173,14 +179,65 @@ async function unpin(pin: PinnedSearch, position: number) {
         v-bind="visiblePins.length > 1 ? pinReorder.item(index) : {}"
       >
         <div class="pin-head">
-          <RouterLink
-            class="nav-link pin-header"
-            :to="searchLink(pin)"
-            :aria-keyshortcuts="ariaKeys('pins-unpin')"
-            @contextmenu="openPinMenu($event, pin)"
-          >
-            <span class="pin-title">{{ searchLabel(pin) }}</span>
-          </RouterLink>
+          <div class="pin-toprow">
+            <RouterLink
+              class="nav-link pin-header"
+              :to="searchLink(pin)"
+              :aria-keyshortcuts="ariaKeys('pins-unpin')"
+              @contextmenu="openPinMenu($event, pin)"
+            >
+              <span class="pin-title">{{ searchLabel(pin) }}</span>
+            </RouterLink>
+            <PopMenu :label="`${searchLabel(pin)} actions`" :sheet="mobile" align="end">
+              <template #trigger="{ id: menuId, open }">
+                <button
+                  type="button"
+                  class="button button-quiet button-s button-icon pin-more"
+                  :aria-label="`${searchLabel(pin)} actions`"
+                  data-tip="Pin actions"
+                  aria-haspopup="menu"
+                  :aria-expanded="open"
+                  :popovertarget="menuId"
+                >
+                  <Icon name="ui-ellipsis" />
+                </button>
+              </template>
+              <p v-if="mobile" class="pop-menu-label list-meta" aria-hidden="true">{{ searchLabel(pin) }}</p>
+              <a
+                :href="pinHref(pin)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="list-row pop-menu-item"
+                role="menuitem"
+              >
+                <Icon name="ui-external-link" class="ctx-glyph" />
+                Open in new tab
+              </a>
+              <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="editPinnedSearch(pin)">
+                <Icon name="ui-pencil" class="ctx-glyph" />
+                Edit search
+              </button>
+              <button
+                v-if="index > 0"
+                type="button"
+                class="list-row pop-menu-item"
+                role="menuitem"
+                tabindex="-1"
+                @click="movePin(index, 0)"
+              >
+                <Icon name="ui-arrow-up-down" class="ctx-glyph" />
+                Move to top
+              </button>
+              <button type="button" class="list-row pop-menu-item" role="menuitem" tabindex="-1" @click="copyPinLink(pin)">
+                <Icon name="ui-link" class="ctx-glyph" />
+                Copy link
+              </button>
+              <button type="button" class="list-row pop-menu-item danger" role="menuitem" tabindex="-1" @click="unpin(pin, index)">
+                <Icon name="ui-pin" class="ctx-glyph" />
+                Unpin
+              </button>
+            </PopMenu>
+          </div>
           <div class="pin-subrow">
             <span class="pin-board">
               <span class="pin-board-text">{{ pinMeta(pin) }}</span>
@@ -200,15 +257,6 @@ async function unpin(pin: PinnedSearch, position: number) {
                 @click="pinsStore.toggleInFeed(pin)"
               >
                 <Icon name="ui-layout" />
-              </button>
-              <button
-                type="button"
-                class="button button-quiet button-s button-icon pin-unpin"
-                :aria-label="`Unpin ${searchLabel(pin)}`"
-                data-tip="Unpin"
-                @click="unpin(pin, index)"
-              >
-                <Icon name="ui-close" />
               </button>
               <ReorderHandle
                 v-if="allPins.length > 1"
@@ -297,13 +345,13 @@ async function unpin(pin: PinnedSearch, position: number) {
         <Icon name="ui-arrow-up-down" class="ctx-glyph" />
         Move to top
       </button>
-      <button type="button" class="list-row pop-menu-item" role="menuitem" @click="copyPinLink">
+      <button type="button" class="list-row pop-menu-item" role="menuitem" @click="copyPinLink()">
         <Icon name="ui-link" class="ctx-glyph" />
         Copy link
       </button>
       <button type="button" class="list-row pop-menu-item danger" role="menuitem" @click="unpin(menuPin, menuPinIndex)">
         <Icon name="ui-pin" class="ctx-glyph" />
-        Unpin from Home
+        Unpin
       </button>
     </template>
   </ContextMenu>
@@ -348,7 +396,7 @@ async function unpin(pin: PinnedSearch, position: number) {
 }
 
 .pin-card-compact {
-  padding-block: 0.35rem 0.3rem;
+  padding-block: 0.35rem;
 }
 
 .pin-card-compact.is-first-compact {
@@ -366,16 +414,24 @@ async function unpin(pin: PinnedSearch, position: number) {
 
 .pin-head {
   display: grid;
-  gap: 0.05rem;
+  gap: var(--space-1);
   margin-inline: 0.35rem;
   min-width: 0;
 }
 
+.pin-toprow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 .pin-header {
+  flex: 1;
   min-width: 0;
   display: block;
-  padding: 0.35rem 0.55rem 0.2rem;
-  border-radius: var(--radius-s);
+  padding: 0.4rem 0.55rem;
+  border-radius: calc(var(--radius-m) - 0.35rem);
 }
 
 .pin-title {
@@ -397,7 +453,7 @@ async function unpin(pin: PinnedSearch, position: number) {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
-  padding-inline: 0.55rem 0.15rem;
+  padding-inline: 0.55rem 0;
   min-width: 0;
 }
 
@@ -441,15 +497,6 @@ async function unpin(pin: PinnedSearch, position: number) {
 .pin-feed-toggle.is-active {
   color: hsl(var(--link));
   opacity: 1;
-}
-
-.pin-unpin {
-  color: hsl(var(--text-muted));
-}
-
-.pin-unpin:hover,
-.pin-unpin:focus-visible {
-  color: hsl(var(--danger));
 }
 
 .pin-strip {

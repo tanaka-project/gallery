@@ -534,10 +534,14 @@ html.reduce-motion .dock-popout-track {
 }
 
 .pool-column {
+  box-sizing: border-box;
   display: grid;
   align-content: start;
   gap: var(--space-4);
   height: 100%;
+  margin-inline: calc(var(--space-2) * -1);
+  padding-inline: var(--space-2);
+  padding-block: var(--space-1);
   overflow-y: auto;
   color: hsl(var(--neutral-light));
 }
